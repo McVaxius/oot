@@ -1,6 +1,9 @@
 #include "global.h"
 #include "vt.h"
+#include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "overlays/effects/ovl_Effect_Ss_HitMark/z_eff_ss_hitmark.h"
+#include "soh/Enhancements/Tesseract/Darunia.h"
+#include "soh/Enhancements/Tesseract/Saria.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include <assert.h>
 #include <libultraship/bridge/consolevariablebridge.h>
@@ -2615,12 +2618,25 @@ static ColChkVsFunc sACVsFuncs[4][4] = {
  */
 void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collider* colAT) {
     Collider** col;
+    bool sariaShot =
+        colAT->actor != NULL && colAT->actor->id == ACTOR_EN_ARROW && ((EnArrow*)colAT->actor)->isSariaArrow;
+
+    if (sariaShot && (colAT->actor->room != play->roomCtx.curRoom.num || !Tesseract_SariaCombatActive(play))) {
+        return;
+    }
 
     for (col = colChkCtx->colAC; col < colChkCtx->colAC + colChkCtx->colACCount; col++) {
         Collider* colAC = *col;
 
         if (colAC != NULL && colAC->acFlags & AC_ON) {
             if (colAC->actor != NULL && colAC->actor->update == NULL) {
+                continue;
+            }
+            if (colAT->actor != NULL && colAT->actor->category == ACTORCAT_NPC &&
+                !Tesseract_DaruniaAllowsHit(play, colAT, colAC)) {
+                continue;
+            }
+            if (sariaShot && !Tesseract_SariaCanTarget(play, colAC->actor)) {
                 continue;
             }
             if ((colAC->acFlags & colAT->atFlags & AC_TYPE_ALL) && (colAT != colAC)) {

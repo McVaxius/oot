@@ -23,7 +23,8 @@ typedef struct EnArrow {
     /* 0x024C */ Actor* hitActor;
     /* 0x0250 */ Vec3f unk_250;
     /* 0x025C */ EnArrowActionFunc actionFunc;
-} EnArrow; // size = 0x0260
+    bool isSariaArrow;
+} EnArrow;
 
 typedef enum {
     /* -10 */ ARROW_CS_NUT = -10, // cutscene deku nuts are allowed to update in blocking mode
@@ -38,7 +39,8 @@ typedef enum {
     /*  7  */ ARROW_0D,
     /*  8  */ ARROW_0E,
     /*  9  */ ARROW_SEED,
-    /*  10 */ ARROW_NUT
+    /*  10 */ ARROW_NUT,
+    /*  11 */ ARROW_SARIA, // Uses the normal arrow's model, flight and damage.
 } ArrowType;
 
 #endif

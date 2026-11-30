@@ -29,6 +29,7 @@
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/randomizer/randomizer_entrance.h"
 #include "soh/Enhancements/randomizer/randomizer_grotto.h"
+#include "soh/Enhancements/Tesseract/Saria.h"
 #include "soh/frame_interpolation.h"
 #include "soh/OTRGlobals.h"
 #include "soh/Enhancements/savestate_serialize.h"
@@ -11812,6 +11813,9 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
 
     Player_UpdateInterface(play, this);
     Player_UpdateZTargeting(this, play);
+    if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+        Tesseract_SariaProcessInput(play, this, input);
+    }
 
     if (this->heldItemAction == PLAYER_IA_DEKU_STICK &&
         GameInteractor_Should(VB_DEKU_STICK_BE_ON_FIRE, this->unk_860 != 0)) {

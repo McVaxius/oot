@@ -8,6 +8,7 @@
 #include "objects/gameplay_keep/gameplay_keep.h"
 #include "objects/object_gi_nuts/object_gi_nuts.h"
 
+#include "soh/Enhancements/Tesseract/Saria.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 
@@ -140,6 +141,11 @@ void EnArrow_Init(Actor* thisx, PlayState* play) {
 
     Actor_ProcessInitChain(&this->actor, sInitChain);
 
+    this->isSariaArrow = (this->actor.params == ARROW_SARIA);
+    if (this->isSariaArrow) {
+        this->actor.params = ARROW_NORMAL;
+    }
+
     if (this->actor.params == ARROW_CS_NUT) {
         this->isCsNut = true;
         this->actor.params = ARROW_NUT;
@@ -211,7 +217,7 @@ void EnArrow_Shoot(EnArrow* this, PlayState* play) {
     Player* player = GET_PLAYER(play);
 
     if (this->actor.parent == NULL) {
-        if ((this->actor.params != ARROW_NUT) && (player->unk_A73 == 0)) {
+        if (!this->isSariaArrow && (this->actor.params != ARROW_NUT) && (player->unk_A73 == 0)) {
             Actor_Kill(&this->actor);
             return;
         }
@@ -224,7 +230,7 @@ void EnArrow_Shoot(EnArrow* this, PlayState* play) {
             case ARROW_NORMAL_LIT:
             case ARROW_NORMAL_HORSE:
             case ARROW_NORMAL:
-                Player_PlaySfx(&player->actor, NA_SE_IT_ARROW_SHOT);
+                Player_PlaySfx(this->isSariaArrow ? &this->actor : &player->actor, NA_SE_IT_ARROW_SHOT);
                 break;
 
             case ARROW_FIRE:
@@ -386,7 +392,9 @@ void EnArrow_Fly(EnArrow* this, PlayState* play) {
         if ((this->touchedPoly =
                  BgCheck_ProjectileLineTest(&play->colCtx, &this->actor.prevPos, &this->actor.world.pos, &hitPoint,
                                             &this->actor.wallPoly, true, true, true, true, &bgId))) {
-            func_8002F9EC(play, &this->actor, this->actor.wallPoly, bgId, &hitPoint);
+            if (!this->isSariaArrow) {
+                func_8002F9EC(play, &this->actor, this->actor.wallPoly, bgId, &hitPoint);
+            }
             Math_Vec3f_Copy(&posCopy, &this->actor.world.pos);
             Math_Vec3f_Copy(&this->actor.world.pos, &hitPoint);
         }
@@ -444,6 +452,11 @@ void EnArrow_Update(Actor* thisx, PlayState* play) {
     s32 pad;
     EnArrow* this = (EnArrow*)thisx;
     Player* player = GET_PLAYER(play);
+
+    if (this->isSariaArrow && (this->actor.room != play->roomCtx.curRoom.num || !Tesseract_SariaCombatActive(play))) {
+        Actor_Kill(&this->actor);
+        return;
+    }
 
     if (this->isCsNut || ((this->actor.params >= ARROW_NORMAL_LIT) && (player->unk_A73 != 0)) ||
         !Player_InBlockingCsMode(play, player)) {
