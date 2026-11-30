@@ -230,12 +230,9 @@ void Sram_InitSave(FileChooseContext* fileChooseCtx) {
     u16* ptr;
     u16 checksum;
 
-    if (fileChooseCtx->buttonIndex != 0 ||
-        !Ship_QuestDebugEnabled(fileChooseCtx->questType[fileChooseCtx->buttonIndex])) {
-        Sram_InitNewSave();
-    } else {
-        Sram_InitDebugSave();
-    }
+    u8 currentQuest = fileChooseCtx->questType[fileChooseCtx->buttonIndex];
+    bool isDebug = fileChooseCtx->buttonIndex == 0 && Ship_QuestDebugEnabled(currentQuest);
+    Save_InitNewFile(isDebug);
 
     gSaveContext.entranceIndex = ENTR_LINKS_HOUSE_CHILD_SPAWN;
     gSaveContext.linkAge = 1;
@@ -248,8 +245,7 @@ void Sram_InitSave(FileChooseContext* fileChooseCtx) {
             (gSaveContext.language == LANGUAGE_JPN) ? NAME_LANGUAGE_NTSC_JPN : NAME_LANGUAGE_NTSC_ENG;
     }
 
-    if ((fileChooseCtx->buttonIndex == 0 &&
-         Ship_QuestDebugEnabled(fileChooseCtx->questType[fileChooseCtx->buttonIndex]))) {
+    if (isDebug) {
         gSaveContext.cutsceneIndex = 0;
     }
 
@@ -259,9 +255,10 @@ void Sram_InitSave(FileChooseContext* fileChooseCtx) {
 
     gSaveContext.n64ddFlag = fileChooseCtx->n64ddFlag;
 
-    u8 currentQuest = fileChooseCtx->questType[fileChooseCtx->buttonIndex];
-
-    if (currentQuest == QUEST_RANDOMIZER && (Randomizer_IsSeedGenerated() || Randomizer_IsSpoilerLoaded())) {
+    if (currentQuest == QUEST_TESSERACT) {
+        gSaveContext.ship.tesseractEnabled = true;
+        gSaveContext.ship.quest.id = QUEST_NORMAL;
+    } else if (currentQuest == QUEST_RANDOMIZER && (Randomizer_IsSeedGenerated() || Randomizer_IsSpoilerLoaded())) {
         gSaveContext.ship.quest.id = QUEST_RANDOMIZER;
 
         Randomizer_InitSaveFile();

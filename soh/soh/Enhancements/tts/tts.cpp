@@ -14,6 +14,7 @@
 #include "overlays/gamestates/ovl_file_choose/file_choose.h"
 #include "soh/Enhancements/boss-rush/BossRush.h"
 #include "soh/Enhancements/FileSelectEnhancements.h"
+#include "soh/SaveManager.h"
 
 extern "C" {
 extern MapData* gMapData;
@@ -546,13 +547,21 @@ void RegisterOnKaleidoscopeUpdateHook() {
     });
 }
 
+static void SpeakFileSlot(uint16_t slot) {
+    auto label = GetParameritizedText("file" + std::to_string(slot + 1), TEXT_BANK_FILECHOOSE, nullptr);
+    const auto& meta = SaveManager::Instance->fileMetaInfo[slot];
+    if (meta.valid && meta.tesseractEnabled) {
+        label += " - Tesseract";
+    }
+    SpeechSynthesizer::Instance->Speak(label.c_str(), GetLanguageCode());
+}
+
 void RegisterOnUpdateMainMenuSelection() {
     GameInteractor::Instance->RegisterGameHook<GameInteractor::OnPresentFileSelect>([]() {
         if (!CVarGetInteger(CVAR_SETTING("A11yTTS"), 0))
             return;
 
-        auto translation = GetParameritizedText("file1", TEXT_BANK_FILECHOOSE, nullptr);
-        SpeechSynthesizer::Instance->Speak(translation.c_str(), GetLanguageCode());
+        SpeakFileSlot(FS_BTN_MAIN_FILE_1);
     });
 
     GameInteractor::Instance->RegisterGameHook<GameInteractor::OnUpdateFileSelectSelection>([](uint16_t optionIndex) {
@@ -560,19 +569,10 @@ void RegisterOnUpdateMainMenuSelection() {
             return;
 
         switch (optionIndex) {
-            case FS_BTN_MAIN_FILE_1: {
-                auto translation = GetParameritizedText("file1", TEXT_BANK_FILECHOOSE, nullptr);
-                SpeechSynthesizer::Instance->Speak(translation.c_str(), GetLanguageCode());
-                break;
-            }
-            case FS_BTN_MAIN_FILE_2: {
-                auto translation = GetParameritizedText("file2", TEXT_BANK_FILECHOOSE, nullptr);
-                SpeechSynthesizer::Instance->Speak(translation.c_str(), GetLanguageCode());
-                break;
-            }
+            case FS_BTN_MAIN_FILE_1:
+            case FS_BTN_MAIN_FILE_2:
             case FS_BTN_MAIN_FILE_3: {
-                auto translation = GetParameritizedText("file3", TEXT_BANK_FILECHOOSE, nullptr);
-                SpeechSynthesizer::Instance->Speak(translation.c_str(), GetLanguageCode());
+                SpeakFileSlot(optionIndex);
                 break;
             }
             case FS_BTN_MAIN_OPTIONS: {
@@ -621,19 +621,10 @@ void RegisterOnUpdateMainMenuSelection() {
             return;
 
         switch (optionIndex) {
-            case FS_BTN_COPY_FILE_1: {
-                auto translation = GetParameritizedText("file1", TEXT_BANK_FILECHOOSE, nullptr);
-                SpeechSynthesizer::Instance->Speak(translation.c_str(), GetLanguageCode());
-                break;
-            }
-            case FS_BTN_COPY_FILE_2: {
-                auto translation = GetParameritizedText("file2", TEXT_BANK_FILECHOOSE, nullptr);
-                SpeechSynthesizer::Instance->Speak(translation.c_str(), GetLanguageCode());
-                break;
-            }
+            case FS_BTN_COPY_FILE_1:
+            case FS_BTN_COPY_FILE_2:
             case FS_BTN_COPY_FILE_3: {
-                auto translation = GetParameritizedText("file3", TEXT_BANK_FILECHOOSE, nullptr);
-                SpeechSynthesizer::Instance->Speak(translation.c_str(), GetLanguageCode());
+                SpeakFileSlot(optionIndex);
                 break;
             }
             case FS_BTN_COPY_QUIT: {
@@ -672,19 +663,10 @@ void RegisterOnUpdateMainMenuSelection() {
             return;
 
         switch (optionIndex) {
-            case FS_BTN_ERASE_FILE_1: {
-                auto translation = GetParameritizedText("file1", TEXT_BANK_FILECHOOSE, nullptr);
-                SpeechSynthesizer::Instance->Speak(translation.c_str(), GetLanguageCode());
-                break;
-            }
-            case FS_BTN_ERASE_FILE_2: {
-                auto translation = GetParameritizedText("file2", TEXT_BANK_FILECHOOSE, nullptr);
-                SpeechSynthesizer::Instance->Speak(translation.c_str(), GetLanguageCode());
-                break;
-            }
+            case FS_BTN_ERASE_FILE_1:
+            case FS_BTN_ERASE_FILE_2:
             case FS_BTN_ERASE_FILE_3: {
-                auto translation = GetParameritizedText("file3", TEXT_BANK_FILECHOOSE, nullptr);
-                SpeechSynthesizer::Instance->Speak(translation.c_str(), GetLanguageCode());
+                SpeakFileSlot(optionIndex);
                 break;
             }
             case FS_BTN_ERASE_QUIT: {
@@ -828,6 +810,9 @@ void RegisterOnUpdateMainMenuSelection() {
                 SpeechSynthesizer::Instance->Speak(translation.c_str(), GetLanguageCode());
                 break;
             }
+            case QUEST_TESSERACT:
+                SpeechSynthesizer::Instance->Speak("Ocarina of Tesseract", GetLanguageCode());
+                break;
             default:
                 break;
         }

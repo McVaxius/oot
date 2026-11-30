@@ -173,6 +173,19 @@ std::vector<RandomizerHint> Rando::StaticData::oldVerHintOrder{
 
 uint16_t Rando::StaticData::oldVerGossipStoneStart = 706;
 
+static constexpr char TesseractSection[] = "tesseract";
+static constexpr int TesseractSectionVersion = 1;
+
+static bool IsTesseractSave(const nlohmann::json& sections) {
+    auto section = sections.find(TesseractSection);
+    if (section == sections.end() || !section->contains("version") ||
+        (*section)["version"] != TesseractSectionVersion) {
+        return false;
+    }
+    auto data = section->find("data");
+    return data != section->end() && data->contains("enabled") && (*data)["enabled"] == true;
+}
+
 SaveManager::SaveManager() {
     coreSectionIDsByName["base"] = SECTION_ID_BASE;
     coreSectionIDsByName["randomizer"] = SECTION_ID_RANDOMIZER;
@@ -188,6 +201,13 @@ SaveManager::SaveManager() {
 
     AddLoadFunction("randomizer", 1, LoadRandomizer);
     AddSaveFunction("randomizer", 1, SaveRandomizer, true, SECTION_PARENT_NONE);
+
+    AddLoadFunction(TesseractSection, TesseractSectionVersion, []() { gSaveContext.ship.tesseractEnabled = true; });
+    AddSaveFunction(TesseractSection, TesseractSectionVersion,
+                    [](const SaveContext& saveContext, int, bool) {
+                        SaveManager::Instance->SaveData("enabled", saveContext.ship.tesseractEnabled);
+                    },
+                    true, SECTION_PARENT_NONE);
 
     AddInitFunction(InitFileImpl);
 
@@ -212,6 +232,7 @@ SaveManager::SaveManager() {
         }
 
         info.quest = QUEST_NORMAL;
+        info.tesseractEnabled = false;
         info.requiresMasterQuest = 0;
         info.requiresOriginal = 0;
 
@@ -693,6 +714,7 @@ void SaveManager::StartupCheckAndInitMeta(int fileNum) {
     // catch: a file we can't make sense of is left on disk and hidden rather than taking the game down.
     try {
         fileMetaInfo[fileNum].valid = true;
+        fileMetaInfo[fileNum].tesseractEnabled = IsTesseractSave(sections);
         nlohmann::json& baseBlock = sections["base"]["data"];
         fileMetaInfo[fileNum].deaths = baseBlock["deaths"];
         for (int i = 0; i < ARRAY_COUNT(fileMetaInfo[fileNum].playerName); i++) {
@@ -705,8 +727,9 @@ void SaveManager::StartupCheckAndInitMeta(int fileNum) {
         }
         fileMetaInfo[fileNum].equipment = baseBlock["inventory"]["equipment"];
         fileMetaInfo[fileNum].upgrades = baseBlock["inventory"]["upgrades"];
-        fileMetaInfo[fileNum].isMagicAcquired = baseBlock["isMagicAcquired"];
-        fileMetaInfo[fileNum].isDoubleMagicAcquired = baseBlock["isDoubleMagicAcquired"];
+        fileMetaInfo[fileNum].isMagicAcquired = baseBlock.value("isMagicAcquired", baseBlock.value("magicAcquired", 0));
+        fileMetaInfo[fileNum].isDoubleMagicAcquired =
+            baseBlock.value("isDoubleMagicAcquired", baseBlock.value("doubleMagic", 0));
         fileMetaInfo[fileNum].rupees = baseBlock["rupees"];
         fileMetaInfo[fileNum].gsTokens = baseBlock["inventory"]["gsTokens"];
         // base version 1 and 2 called this doubleDefense
@@ -756,7 +779,11 @@ void SaveManager::StartupCheckAndInitMeta(int fileNum) {
             fileMetaInfo[fileNum].requiresOriginal = randoBlock["masterQuestDungeonCount"] < 12;
         }
 
-        nlohmann::json& statsBlock = sections["sohStats"]["data"];
+        // Early Classic saves predate the gameplay stats section.
+        const nlohmann::json emptyStats = nlohmann::json::object();
+        const auto& statsBlock = fileType == FILE_TYPE_SAVE_VANILLA && !sections.contains("sohStats")
+                                     ? emptyStats
+                                     : sections.at("sohStats").at("data");
         fileMetaInfo[fileNum].buildVersionMajor = statsBlock.value("buildVersionMajor", 0);
         fileMetaInfo[fileNum].buildVersionMinor = statsBlock.value("buildVersionMinor", 0);
         fileMetaInfo[fileNum].buildVersionPatch = statsBlock.value("buildVersionPatch", 0);
@@ -769,7 +796,7 @@ void SaveManager::StartupCheckAndInitMeta(int fileNum) {
     }
 }
 
-void SaveManager::InitMeta(int fileNum) {
+void SaveManager::InitMeta(int fileNum, bool tesseractEnabled) {
     fileMetaInfo[fileNum].valid = true;
     fileMetaInfo[fileNum].deaths = gSaveContext.deaths;
     for (int i = 0; i < ARRAY_COUNT(fileMetaInfo[fileNum].playerName); i++) {
@@ -807,6 +834,7 @@ void SaveManager::InitMeta(int fileNum) {
     }
 
     fileMetaInfo[fileNum].quest = gSaveContext.ship.quest.id;
+    fileMetaInfo[fileNum].tesseractEnabled = tesseractEnabled;
     // If the file is marked as a Master Quest file or if we're randomized and have at least one master quest dungeon,
     // we need the mq otr.
     fileMetaInfo[fileNum].requiresMasterQuest =
@@ -829,6 +857,13 @@ void SaveManager::InitFile(bool isDebug) {
     }
 }
 
+void SaveManager::InitNewFile(bool isDebug) {
+    // Finish writes to the previous slot before discarding its document, including unknown mod sections.
+    ThreadPoolWait();
+    saveBlock = nlohmann::json::object();
+    InitFile(isDebug);
+}
+
 void SaveManager::InitFileImpl(bool isDebug) {
     if (isDebug) {
         InitFileDebug();
@@ -838,6 +873,7 @@ void SaveManager::InitFileImpl(bool isDebug) {
 }
 
 void SaveManager::InitFileNormal() {
+    gSaveContext.ship.tesseractEnabled = false;
     gSaveContext.totalDays = 0;
     gSaveContext.bgsDayCount = 0;
 
@@ -1265,7 +1301,8 @@ void SaveManager::SaveFileThreaded(int fileNum, const SaveContext& saveContext, 
             auto& saveFuncInfo = sectionHandlerPair.second;
             // Don't call SaveFuncs for sections that aren't tied to game save
             if (!saveFuncInfo.saveWithBase || (saveFuncInfo.name == "randomizer" && !IS_RANDO) ||
-                (saveFuncInfo.name == "speedrun" && !IS_SPEEDRUN)) {
+                (saveFuncInfo.name == "speedrun" && !IS_SPEEDRUN) ||
+                (saveFuncInfo.name == TesseractSection && !saveContext.ship.tesseractEnabled)) {
                 continue;
             }
             nlohmann::json& sectionBlock = saveBlock["sections"][saveFuncInfo.name];
@@ -1279,6 +1316,9 @@ void SaveManager::SaveFileThreaded(int fileNum, const SaveContext& saveContext, 
         }
     } else {
         SaveFuncInfo svi = sectionSaveHandlers.find(sectionID)->second;
+        if (svi.name == TesseractSection && !saveContext.ship.tesseractEnabled) {
+            return;
+        }
         auto& sectionName = svi.name;
         auto sectionVersion = svi.version;
         // If section has a parentSection, it is a subsection. Load parentSection version and set sectionBlock to parent
@@ -1298,7 +1338,7 @@ void SaveManager::SaveFileThreaded(int fileNum, const SaveContext& saveContext, 
         return;
     }
 
-    InitMeta(fileNum);
+    InitMeta(fileNum, saveContext.ship.tesseractEnabled);
     GameInteractor::Instance->ExecuteHooks<GameInteractor::OnSaveFile>(fileNum, sectionID);
     SPDLOG_INFO("Save File Finish - fileNum: {}", fileNum);
 }
@@ -1370,6 +1410,10 @@ void SaveManager::LoadFile(int fileNum) {
             case 1:
                 for (auto& block : saveBlock["sections"].items()) {
                     std::string sectionName = block.key();
+                    // Leave an unsupported section in the loaded document for the next save.
+                    if (sectionName == TesseractSection && !IsTesseractSave(saveBlock["sections"])) {
+                        continue;
+                    }
                     int sectionVersion = block.value()["version"];
                     if (sectionName == "randomizer" && sectionVersion != 1) {
                         sectionVersion = 1;
@@ -1405,7 +1449,7 @@ void SaveManager::LoadFile(int fileNum) {
                 assert(false);
                 break;
         }
-        InitMeta(fileNum);
+        InitMeta(fileNum, gSaveContext.ship.tesseractEnabled);
         GameInteractor::Instance->ExecuteHooks<GameInteractor::OnLoadFile>(fileNum);
     } catch ([[maybe_unused]] const std::exception& e) {
         input.close();
@@ -2503,6 +2547,7 @@ void SaveManager::DeleteZeldaFile(int fileNum) {
     }
     fileMetaInfo[fileNum].valid = false;
     fileMetaInfo[fileNum].quest = QUEST_NORMAL;
+    fileMetaInfo[fileNum].tesseractEnabled = false;
     fileMetaInfo[fileNum].requiresMasterQuest = false;
     fileMetaInfo[fileNum].requiresOriginal = false;
     GameInteractor::Instance->ExecuteHooks<GameInteractor::OnDeleteFile>(fileNum);
@@ -2849,10 +2894,9 @@ void SaveManager::ConvertFromUnversioned() {
             // If a save is valid, convert the save by storing the current save context, converting the file, loading
             // it, saving it, then restoring the save context.
             static SaveContext saveContextSave = gSaveContext;
-            InitFile(false);
+            InitNewFile(false);
             CopyV0Save(*file, gSaveContext);
             SaveSection(fileNum, SECTION_ID_BASE, false);
-            InitMeta(fileNum);
             gSaveContext = saveContextSave;
         }
     }
@@ -2869,6 +2913,10 @@ extern "C" void Save_Init(void) {
 
 extern "C" void Save_InitFile(int isDebug) {
     SaveManager::Instance->InitFile(isDebug != 0);
+}
+
+extern "C" void Save_InitNewFile(int isDebug) {
+    SaveManager::Instance->InitNewFile(isDebug != 0);
 }
 
 extern "C" void Save_SaveFile(void) {

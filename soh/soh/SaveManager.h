@@ -35,6 +35,7 @@ typedef struct {
     u8 maxTriforcePieces;
     bool hasFishingRod;
     bool fishingPoleShuffled;
+    bool tesseractEnabled;
 } SaveFileMetaInfo;
 
 typedef enum {
@@ -83,6 +84,7 @@ class SaveManager {
 
     void Init();
     void InitFile(bool isDebug);
+    void InitNewFile(bool isDebug);
     void SaveFile(int fileNum);
     void SaveSection(int fileNum, int sectionID, bool threaded);
     int GetSaveSectionID(std::string& name);
@@ -163,7 +165,7 @@ class SaveManager {
 
     void SaveFileThreaded(int fileNum, const SaveContext& saveContext, int sectionID);
 
-    void InitMeta(int slotNum);
+    void InitMeta(int slotNum, bool tesseractEnabled);
     void StartupCheckAndInitMeta(int slotNum);
     static void InitFileImpl(bool isDebug);
     static void InitFileNormal();
@@ -201,6 +203,7 @@ class SaveManager {
 
 void Save_Init(void);
 void Save_InitFile(int isDebug);
+void Save_InitNewFile(int isDebug);
 void Save_SaveFile(void);
 void Save_SaveSection(int sectionID);
 void Save_SaveGlobal(void);

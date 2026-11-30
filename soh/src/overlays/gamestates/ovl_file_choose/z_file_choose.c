@@ -29,7 +29,7 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 
 #define MIN_QUEST (ResourceMgr_GameHasOriginal() ? QUEST_NORMAL : QUEST_MASTER)
-#define MAX_QUEST QUEST_SPEEDRUN_MASTER
+#define MAX_QUEST QUEST_TESSERACT
 
 // #region SOH [Enhancement] - Hide Quest Modes
 // Step from quest in the given direction (1 or -1) to the next visible quest, wrapping around at the ends
@@ -43,11 +43,11 @@ static s8 NextVisibleQuest(s8 quest, s8 dir) {
             quest = MAX_QUEST;
         }
         if (!SohFileSelect_IsQuestHidden(quest)) {
-            break;
+            return quest;
         }
     }
 
-    return quest;
+    return MIN_QUEST;
 }
 // #endregion
 
@@ -650,6 +650,9 @@ void FileChoose_UpdateStickDirectionPromptAnim(GameState* thisx) {
 void FileChoose_StartQuestMenu(GameState* thisx) {
     FileChooseContext* this = (FileChooseContext*)thisx;
 
+    if (SohFileSelect_IsQuestHidden(this->questType[this->buttonIndex])) {
+        this->questType[this->buttonIndex] = NextVisibleQuest(this->questType[this->buttonIndex], 1);
+    }
     this->logoAlpha += 25;
 
     if (this->logoAlpha >= 255) {
@@ -791,6 +794,7 @@ void FileChoose_UpdateQuestMenu(GameState* thisx) {
     // to the next visible one.
     if (SohFileSelect_IsQuestHidden(this->questType[this->buttonIndex])) {
         this->questType[this->buttonIndex] = NextVisibleQuest(this->questType[this->buttonIndex], 1);
+        GameInteractor_ExecuteOnUpdateFileQuestSelection(this->questType[this->buttonIndex]);
     }
     // #endregion
 
@@ -813,7 +817,8 @@ void FileChoose_UpdateQuestMenu(GameState* thisx) {
     }
 
     if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
-        gSaveContext.ship.quest.id = this->questType[this->buttonIndex];
+        s8 quest = this->questType[this->buttonIndex];
+        gSaveContext.ship.quest.id = (quest == QUEST_TESSERACT) ? QUEST_NORMAL : quest;
 
         if (this->questType[this->buttonIndex] == QUEST_BOSSRUSH) {
             Audio_PlaySfxGeneral(NA_SE_SY_FSEL_DECIDE_L, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
@@ -976,13 +981,15 @@ void FileChoose_RotateToMain(GameState* thisx) {
 
 void FileChoose_RotateToQuest(GameState* thisx) {
     FileChooseContext* this = (FileChooseContext*)thisx;
+    // The campaign always requires an explicit choice, even when all other modes are hidden.
+    bool showQuestMenu = !SohFileSelect_IsQuestHidden(QUEST_TESSERACT) || SohFileSelect_CountVisibleQuests() > 1;
 
     if (this->configMode == CM_NAME_ENTRY_TO_QUEST_MENU || this->configMode == CM_BOSS_RUSH_TO_QUEST ||
         this->configMode == CM_SETTINGS_MENU_TO_QUEST) {
         this->windowRot -= VREG(16);
 
         if (this->windowRot <= 314.0f) {
-            if (SohFileSelect_CountVisibleQuests() > 1) {
+            if (showQuestMenu) {
                 this->windowRot = 314.0f;
                 this->configMode = CM_START_QUEST_MENU;
             } else {
@@ -994,7 +1001,7 @@ void FileChoose_RotateToQuest(GameState* thisx) {
         this->windowRot += VREG(16);
 
         if (this->windowRot >= 314.0f) {
-            if (SohFileSelect_CountVisibleQuests() > 1) {
+            if (showQuestMenu) {
                 this->windowRot = 314.0f;
                 this->configMode = CM_START_QUEST_MENU;
             } else {
@@ -1945,6 +1952,13 @@ void FileChoose_DrawWindowContents(GameState* thisx) {
                 FileChoose_DrawImageRGBA32(this->state.gfxCtx, 160, 135, gTitleZeldaShieldLogoTex, 160, 160);
                 break;
 
+            case QUEST_TESSERACT:
+                gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, this->logoAlpha);
+                FileChoose_DrawImageRGBA32(this->state.gfxCtx, 160, 135, gTitleZeldaShieldLogoTex, 160, 160);
+                Interface_DrawTextLine(this->state.gfxCtx, "Ocarina of Tesseract", 101, 176, 255, 220, 115,
+                                       this->logoAlpha, 1.0f, true);
+                break;
+
             case QUEST_MASTER:
                 gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, this->logoAlpha);
                 FileChoose_DrawTextureI8(this->state.gfxCtx, gTitleTheLegendOfTextTex, 72, 8, 156, 108, 72, 8, 1024,
@@ -2146,10 +2160,15 @@ void FileChoose_DrawWindowContents(GameState* thisx) {
                 gSP1Quadrangle(POLY_OPA_DISP++, 8, 10, 11, 9, 0);
             }
 
-            // draw quest label (rando, speedrun or MQ)
+            // Draw the save's mode in the label beside the file name.
             const char* questLabelText = NULL;
             u8 questLabelAlpha = 0;
             switch (Save_GetSaveMetaInfo(i)->quest) {
+                case QUEST_NORMAL:
+                    if (Save_GetSaveMetaInfo(i)->tesseractEnabled) {
+                        questLabelText = "TESS";
+                    }
+                    break;
                 case QUEST_RANDOMIZER:
                     questLabelText = "RAND";
                     break;
@@ -2194,7 +2213,7 @@ void FileChoose_DrawWindowContents(GameState* thisx) {
                                 G_TX_NOLOD, G_TX_NOLOD);
             gSP1Quadrangle(POLY_OPA_DISP++, 12, 14, 15, 13, 0);
 
-            if (this->n64ddFlags[i] || Save_GetSaveMetaInfo(i)->quest != QUEST_NORMAL) {
+            if (this->n64ddFlags[i] || Save_GetSaveMetaInfo(i)->quest != QUEST_NORMAL || questLabelText != NULL) {
                 gSP1Quadrangle(POLY_OPA_DISP++, 16, 18, 19, 17, 0);
             }
 
