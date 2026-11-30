@@ -270,8 +270,9 @@ static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& camp
         }
     }
     campaign.redPotionAssigned = number("redPotionAssigned", 0, 1);
-    campaign.naviHeard = CampaignNumber(CampaignField(data, "naviHeard"), 0, 0xF);
-    campaign.naviKnown = campaign.naviHeard | CampaignNumber(CampaignField(data, "naviKnown"), 0, 0xF);
+    // The low four bits keep their original meanings in earlier files.
+    campaign.naviHeard = number("naviHeard", 0, TESS_NAVI_HINT_MASK);
+    campaign.naviKnown = campaign.naviHeard | number("naviKnown", 0, TESS_NAVI_HINT_MASK);
     campaign.sheikStep = CampaignNumber(CampaignField(data, "sheikStep"), 0, 3);
     campaign.forgeStep = CampaignNumber(CampaignField(data, "forgeStep"), 0, 3);
     campaign.witnessedMeetings = CampaignNumber(CampaignField(data, "witnessedMeetings"), 0, 1);

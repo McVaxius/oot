@@ -80,9 +80,8 @@ void Tesseract_InheritCampaign(const TesseractCampaign* source) {
     next.recruits = source->recruits;
     next.learnedOrders = source->learnedOrders;
     next.naviLook = source->naviLook;
-    if (next.recruits & (1u << TESS_RECRUIT_NAVI)) {
-        next.naviKnown = next.naviHeard = 0xF;
-    }
+    next.naviKnown = source->naviKnown;
+    next.naviHeard = source->naviHeard;
     memcpy(next.activeParty, source->activeParty, sizeof(next.activeParty));
     memcpy(next.tactics, source->tactics, sizeof(next.tactics));
     memcpy(next.tacticTargets, source->tacticTargets, sizeof(next.tacticTargets));

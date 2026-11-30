@@ -12,6 +12,8 @@ const char* Tesseract_GetRumor(size_t index);
 unsigned Tesseract_NaviHeardCount(void);
 unsigned Tesseract_NaviKnownCount(void);
 const char* Tesseract_NaviMemoryName(unsigned index);
+bool Tesseract_NaviMemoryHeard(unsigned index);
+bool Tesseract_IsNaviStoryHint(u16 textId);
 bool Tesseract_ReplayNavi(unsigned index);
 void Tesseract_CompleteStoryText(PlayState* play, u16 textId, bool skipped);
 void Tesseract_ForgeTektite(PlayState* play, const ColliderInfo* hit);

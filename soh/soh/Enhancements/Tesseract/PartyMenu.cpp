@@ -75,7 +75,7 @@ const char* Name(u8 recruit) {
 }
 
 struct Choices {
-    u8 id[TESS_RECRUIT_COUNT]{};
+    u8 id[TESS_NAVI_HINT_COUNT]{};
     int count = 0;
     u8 At(int index) const {
         return index >= 0 && index < count ? id[index] : 0;
@@ -107,7 +107,7 @@ Choices Available(Page page) {
             }
             break;
         case Page::Navi:
-            for (u8 i = 0; i < 4; ++i) {
+            for (u8 i = 0; i < TESS_NAVI_HINT_COUNT; ++i) {
                 if (Tesseract_NaviMemoryName(i)) {
                     choices.id[choices.count++] = i;
                 }
@@ -636,24 +636,32 @@ void DrawPage(GfxPrint& printer) {
             }
             Footer(printer, "Up/Down Preview    A Equip");
             break;
-        case Page::Navi:
-            Text(printer, 18, 47, "Conversations heard  " + std::to_string(Tesseract_NaviHeardCount()) + " / 4",
-                 Ink::Gold);
+        case Page::Navi: {
+            const std::string total = "/" + std::to_string(TESS_NAVI_HINT_COUNT);
+            Text(printer, 18, 47, "Found " + std::to_string(Tesseract_NaviKnownCount()) + total + "   Heard " +
+                                      std::to_string(Tesseract_NaviHeardCount()) + total, Ink::Gold);
             if (!choices.count) {
-                Lines(printer, 78, "Return here as Navi discovers new places to talk.");
+                Lines(printer, 78, "Navi's hints appear here as you travel.");
             }
-            for (int i = 0; i < choices.count; ++i) {
-                int y = 70 + 29 * i;
-                Row(printer, y, Tesseract_NaviMemoryName(choices.id[i]), i == menu.cursor);
-                Text(printer, 27, y + 11, (data.naviHeard & (1 << choices.id[i])) ? "Heard" : "Available", Ink::Sage);
+            constexpr int visibleRows = 7;
+            const int first = (menu.cursor / visibleRows) * visibleRows;
+            for (int i = first; i < choices.count && i < first + visibleRows; ++i) {
+                const int y = 69 + 16 * (i - first);
+                const u8 id = choices.id[i];
+                Row(printer, y, Tesseract_NaviMemoryName(id), i == menu.cursor);
+                Text(printer, 248, y, Tesseract_NaviMemoryHeard(id) ? "Heard" : "Found", Ink::Sage);
             }
-            if (Tesseract_CanUseTechnique(TESS_RECRUIT_NAVI, TESS_ACTION_PERSONAL)) {
+            if (choices.count > visibleRows) {
+                Text(printer, 236, 184, std::to_string(menu.cursor + 1) + "/" + std::to_string(choices.count), Ink::Sage);
+            }
+            const bool canSwitchLook = Tesseract_CanUseTechnique(TESS_RECRUIT_NAVI, TESS_ACTION_PERSONAL);
+            if (canSwitchLook) {
                 Text(printer, 18, 184, data.naviLook ? "Look: Humanoid fairy" : "Look: Compact fairy", Ink::Gold);
-                Footer(printer, "A Replay hint    C-Right Switch look");
-            } else {
-                Footer(printer, choices.count ? "A Choose, then Start to hear it" : "");
             }
+            Footer(printer, choices.count ? (canSwitchLook ? "A Pick  Start Hear  C-Right Look" : "A Select    Start Replay")
+                                          : (canSwitchLook ? "C-Right Switch look" : ""));
             break;
+        }
         default:
             break;
     }

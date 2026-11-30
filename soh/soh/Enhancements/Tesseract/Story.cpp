@@ -10,6 +10,7 @@
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/ShipInit.hpp"
 
+#include <bit>
 #include <cfloat>
 
 extern "C" {
@@ -29,10 +30,58 @@ enum StoryText : u16 {
     ForgeProof, ForgeBlessing, ForgeJoin, MeetHero, PartyTalk, FourthMember, HeroJoined
 };
 
-constexpr u16 MemoryIds[] = { TEXT_NAVI_DEKU_TREE_SUMMONS, TEXT_NAVI_VISIT_THE_PRINCESS,
-                               TEXT_NAVI_SHOULD_WE_BELIEVE_SHEIK, TEXT_NAVI_CLOUD_OVER_DEATH_MOUNTAIN };
-constexpr const char* MemoryNames[] = { "The forest summons", "A visit to the princess",
-                                        "The stranger in the temple", "Clouds over the mountain" };
+// Bits 0-3 are the saved identities from the original four-entry log.
+enum NaviMemoryBit {
+    ForestSummons, VisitPrincess, TrustSheik, MountainClouds, EnterDekuTree, FindTalon, FindPrincess, AskSaria,
+    ImpaClue, BombFlower, MountainFairy, WaterStone, FindRuto, ThreeStones, CastleMoat, TempleOfTime,
+    ReturnToForest, ArcticWind, IronBoots, OtherSages, VillageWell, Nocturne, Desert, SpiritTemple,
+    SilverGauntlets, TempleMeeting, SaveZelda, NaviMemoryBitCount
+};
+struct NaviMemory {
+    u16 textId;
+    const char* name;
+    NaviMemoryBit bit;
+};
+// Field C-Up program order, including the Spirit Temple hint whose ID is out of order.
+constexpr NaviMemory Memories[] = {
+    { TEXT_NAVI_DEKU_TREE_SUMMONS, "The forest summons", ForestSummons },
+    { TEXT_NAVI_CMON_BE_BRAVE, "Inside the Great Deku Tree", EnterDekuTree },
+    { TEXT_NAVI_VISIT_THE_PRINCESS, "A visit to the princess", VisitPrincess },
+    { TEXT_NAVI_FIND_MALONS_FATHER, "The ranch girl's request", FindTalon },
+    { TEXT_NAVI_FIND_THE_PRINCESS, "Search the castle", FindPrincess },
+    { TEXT_NAVI_WHAT_WOULD_SARIA_SAY, "What would Saria say?", AskSaria },
+    { TEXT_NAVI_IMPA_SAID_DEATH_MOUNTAIN, "Impa's mountain clue", ImpaClue },
+    { TEXT_NAVI_USE_BOMB_FLOWER, "A Bomb Flower", BombFlower },
+    { TEXT_NAVI_FAIRY_LIVES_ON_DEATH_MOUNTAIN, "The mountain fairy", MountainFairy },
+    { TEXT_NAVI_SARIA_KNOWS_ABOUT_STONES, "The other Spiritual Stone", WaterStone },
+    { TEXT_NAVI_RUTO_INSIDE_JABUS_BELLY, "A search for Ruto", FindRuto },
+    { TEXT_NAVI_COLLECTED_THREE_STONES, "Three Spiritual Stones", ThreeStones },
+    { TEXT_NAVI_THREW_SOMETHING_IN_MOAT, "Something in the moat", CastleMoat },
+    { TEXT_NAVI_CHECK_TEMPLE_OF_TIME, "The Temple of Time", TempleOfTime },
+    { TEXT_NAVI_SHOULD_WE_BELIEVE_SHEIK, "The stranger in the temple", TrustSheik },
+    { TEXT_NAVI_WHATS_GOING_ON_IN_FOREST, "Worries about the forest", ReturnToForest },
+    { TEXT_NAVI_CLOUD_OVER_DEATH_MOUNTAIN, "Clouds over the mountain", MountainClouds },
+    { TEXT_NAVI_ARTIC_WIND_IS_BLOWING, "An arctic wind", ArcticWind },
+    { TEXT_NAVI_IRON_BOOTS_WEIGH_A_TON, "The heavy Iron Boots", IronBoots },
+    { TEXT_NAVI_LOOK_FOR_SOMONE_WHO_KNOWS, "The other sages", OtherSages },
+    { TEXT_NAVI_IT_CAME_OUT_OF_THE_WELL, "The village well", VillageWell },
+    { TEXT_NAVI_HAVE_YOU_EVER_PLAYED_NOCTURNE, "Sheik's Nocturne", Nocturne },
+    { TEXT_NAVI_WHERE_GANONDORF_WAS_BORN, "A lead in the desert", Desert },
+    { TEXT_NAVI_WHO_BUILT_THE_SPIRIT_TEMPLE, "The Spirit Temple", SpiritTemple },
+    { TEXT_NAVI_EQUIP_THE_SILVER_GAUNTLETS, "The Silver Gauntlets", SilverGauntlets },
+    { TEXT_NAVI_WHO_IS_WAITING_FOR_US, "Someone is waiting", TempleMeeting },
+    { TEXT_NAVI_SAVE_PRINCESS_ZELDA, "Rescue Princess Zelda", SaveZelda },
+};
+static_assert(ARRAY_COUNT(Memories) == TESS_NAVI_HINT_COUNT &&
+              static_cast<unsigned>(NaviMemoryBitCount) == TESS_NAVI_HINT_COUNT);
+
+u32 MemoryMask(u16 textId) {
+    if (textId < TEXT_NAVI_DEKU_TREE_SUMMONS || textId > TEXT_NAVI_SAVE_PRINCESS_ZELDA) return 0;
+    for (const auto& memory : Memories) {
+        if (memory.textId == textId) return 1u << memory.bit;
+    }
+    return 0;
+}
 constexpr const char* SheikHints[] = {
     "Forest: Return to the clearing where you learned the Minuet.",
     "Mountain: Trace the next lesson to the bridge over the crater.",
@@ -447,14 +496,74 @@ void OpenText(u16* id, bool* loadDefault) {
 
 void Discover(PlayState* play) {
     auto& r = gSaveContext.ship.tesseract;
-    // All four are native optional C-up hints in the 9.3.1 message table.
-    // Earlier hints remain replayable once their contemporary story has passed.
-    if (LINK_IS_CHILD || Flags_GetEventChkInf(EVENTCHKINF_PULLED_MASTER_SWORD_FROM_PEDESTAL)) r.naviKnown |= 1;
-    if (Flags_GetEventChkInf(EVENTCHKINF_USED_DEKU_TREE_BLUE_WARP)) r.naviKnown |= 2;
-    if (LINK_IS_ADULT || Flags_GetEventChkInf(EVENTCHKINF_PULLED_MASTER_SWORD_FROM_PEDESTAL)) r.naviKnown |= 4;
-    if (Flags_GetEventChkInf(EVENTCHKINF_USED_FOREST_TEMPLE_BLUE_WARP)) r.naviKnown |= 8;
-    const u16 nativeHint = ElfMessage_GetCUpText(play);
-    for (unsigned i = 0; i < 4; ++i) if (nativeHint == MemoryIds[i]) r.naviKnown |= 1u << i;
+    if (r.naviKnown == TESS_NAVI_HINT_MASK) return;
+
+    // Discover a hint when its story is known, even if its native window has already closed.
+    // Use story events for dungeon clears so shuffled medallions do not expose later entries.
+    const auto event = [](u16 flag) { return Flags_GetEventChkInf(flag); };
+    const auto discover = [&](NaviMemoryBit bit, bool reached) {
+        if (reached) r.naviKnown |= 1u << bit;
+    };
+    const bool deku = event(EVENTCHKINF_USED_DEKU_TREE_BLUE_WARP);
+    const bool dodongo = event(EVENTCHKINF_USED_DODONGOS_CAVERN_BLUE_WARP);
+    const bool jabu = event(EVENTCHKINF_USED_JABU_JABUS_BELLY_BLUE_WARP);
+    const bool castleEscape = event(EVENTCHKINF_ZELDA_FLED_HYRULE_CASTLE);
+    const bool zeldaLetter = event(EVENTCHKINF_OBTAINED_ZELDAS_LETTER) || castleEscape;
+    const bool talonMoved = event(EVENTCHKINF_TALON_RETURNED_FROM_CASTLE) || zeldaLetter;
+    const bool cavernOpen = event(EVENTCHKINF_BOMBED_DODONGOS_CAVERN_ENTRANCE) || dodongo;
+    const bool kingMoved = event(EVENTCHKINF_KING_ZORA_MOVED) || jabu;
+    const bool ocarinaScene = event(EVENTCHKINF_OBTAINED_OCARINA_OF_TIME);
+    const bool pulledSword = event(EVENTCHKINF_PULLED_MASTER_SWORD_FROM_PEDESTAL);
+    const bool adultStory = LINK_IS_ADULT || pulledSword || event(EVENTCHKINF_TIME_TRAVELED_TO_ADULT);
+    const auto strength = CUR_UPG_VALUE(UPG_STRENGTH);
+
+    discover(ForestSummons, true);
+    discover(EnterDekuTree, event(EVENTCHKINF_DEKU_TREE_OPENED_MOUTH) || deku);
+    discover(VisitPrincess, deku || zeldaLetter);
+    discover(FindTalon, event(EVENTCHKINF_SPOKE_TO_CHILD_MALON_AT_CASTLE_OR_MARKET) ||
+                            event(EVENTCHKINF_OBTAINED_POCKET_EGG) || talonMoved);
+    discover(FindPrincess, talonMoved);
+    discover(AskSaria, zeldaLetter);
+    discover(ImpaClue, zeldaLetter && (event(EVENTCHKINF_LEARNED_SARIAS_SONG) ||
+                                      CHECK_QUEST_ITEM(QUEST_SONG_SARIA) || cavernOpen ||
+                                      event(EVENTCHKINF_ENTERED_DEATH_MOUNTAIN_TRAIL)));
+    discover(BombFlower, cavernOpen || (strength > 0 && event(EVENTCHKINF_ENTERED_GORON_CITY)));
+    discover(MountainFairy, dodongo);
+    discover(WaterStone, dodongo && (gSaveContext.isMagicAcquired || event(EVENTCHKINF_ENTERED_ZORAS_DOMAIN) ||
+                                    kingMoved));
+    discover(FindRuto, kingMoved);
+    discover(ThreeStones, (deku && dodongo && jabu) || castleEscape ||
+                              (CHECK_QUEST_ITEM(QUEST_KOKIRI_EMERALD) && CHECK_QUEST_ITEM(QUEST_GORON_RUBY) &&
+                               CHECK_QUEST_ITEM(QUEST_ZORA_SAPPHIRE)));
+    discover(CastleMoat, castleEscape || ocarinaScene);
+    discover(TempleOfTime, ocarinaScene || event(EVENTCHKINF_OPENED_THE_DOOR_OF_TIME) || pulledSword);
+
+    if (!adultStory) return;
+    const bool forest = event(EVENTCHKINF_USED_FOREST_TEMPLE_BLUE_WARP);
+    const bool fire = event(EVENTCHKINF_USED_FIRE_TEMPLE_BLUE_WARP);
+    const bool water = event(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP);
+    const bool shadow = Flags_GetRandomizerInf(RAND_INF_DUNGEONS_DONE_SHADOW_TEMPLE);
+    const bool spirit = Flags_GetRandomizerInf(RAND_INF_DUNGEONS_DONE_SPIRIT_TEMPLE) ||
+                        event(EVENTCHKINF_OBTAINED_SPIRIT_MEDALLION);
+    const bool wellScene = event(EVENTCHKINF_BONGO_BONGO_ESCAPED_FROM_WELL);
+    const bool requiemScene = event(EVENTCHKINF_LEARNED_REQUIEM_OF_SPIRIT);
+    const bool colossus = event(EVENTCHKINF_ENTERED_DESERT_COLOSSUS);
+    const bool finalMeeting = Revealed();
+
+    discover(TrustSheik, true);
+    discover(ReturnToForest, INV_CONTENT(ITEM_HOOKSHOT) != ITEM_NONE || forest);
+    discover(MountainClouds, forest || fire);
+    discover(ArcticWind, fire || water || play->sceneNum == SCENE_ICE_CAVERN ||
+                              event(EVENTCHKINF_LEARNED_SERENADE_OF_WATER));
+    discover(IronBoots, CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, EQUIP_INV_BOOTS_IRON) || water);
+    discover(OtherSages, water || wellScene || shadow);
+    discover(VillageWell, wellScene || shadow);
+    discover(Nocturne, wellScene || event(EVENTCHKINF_LEARNED_NOCTURNE_OF_SHADOW) || shadow);
+    discover(Desert, shadow || colossus || spirit);
+    discover(SpiritTemple, requiemScene || play->sceneNum == SCENE_SPIRIT_TEMPLE || spirit);
+    discover(SilverGauntlets, (strength >= 2 && colossus) || spirit);
+    discover(TempleMeeting, (forest && fire && water && shadow && spirit) || finalMeeting);
+    discover(SaveZelda, finalMeeting || event(EVENTCHKINF_BEGAN_GANONDORF_BATTLE));
 }
 
 bool AtLesson(PlayState* play, unsigned step) {
@@ -475,9 +584,13 @@ void Tick() {
         witnessMask = 0;
         ClearBubble();
     }
+    auto* player = GET_PLAYER(play);
+    if (player && player->naviActor && play->msgCtx.talkActor == player->naviActor &&
+        play->msgCtx.msgMode != MSGMODE_NONE) {
+        gSaveContext.ship.tesseract.naviKnown |= MemoryMask(play->msgCtx.textId);
+    }
     if (!Free(play)) return;
     if (bubbleActor && (bubbleTimer == 0 || --bubbleTimer == 0)) ClearBubble();
-    auto* player = GET_PLAYER(play);
     if (!player || !player->naviActor || !player->naviActor->update) return;
     Discover(play);
     if (notification && !HasThreat(play)) {
@@ -489,8 +602,9 @@ void Tick() {
     if (replay >= 0) {
         const unsigned i = replay;
         replay = -1;
-        if ((gSaveContext.ship.tesseract.naviKnown & (1u << i)) && !HasThreat(play)) {
-            player->naviActor->textId = MemoryIds[i];
+        if (Tesseract_NaviMemoryName(i) && !HasThreat(play) && player->naviTextId >= 0 &&
+            !(player->actor.flags & ACTOR_FLAG_TALK)) {
+            player->naviActor->textId = Memories[i].textId;
             Player_StartTalking(play, player->naviActor);
             return;
         }
@@ -569,12 +683,6 @@ Actor* Speaker(u8 recruit) {
     return nullptr;
 }
 
-unsigned CountBits(u8 bits) {
-    unsigned n = 0;
-    for (unsigned i = 0; i < 4; ++i) n += (bits >> i) & 1;
-    return n;
-}
-
 const char* Rumor(unsigned type) {
     if (!Campaign()) return nullptr;
     auto& r = gSaveContext.ship.tesseract;
@@ -603,13 +711,21 @@ extern "C" const char* Tesseract_GetRumor(size_t index) {
 }
 
 extern "C" unsigned Tesseract_NaviHeardCount() {
-    return Campaign() ? CountBits(gSaveContext.ship.tesseract.naviHeard) : 0;
+    return Campaign() ? std::popcount(gSaveContext.ship.tesseract.naviHeard) : 0;
 }
 extern "C" unsigned Tesseract_NaviKnownCount() {
-    return Campaign() ? CountBits(gSaveContext.ship.tesseract.naviKnown) : 0;
+    return Campaign() ? std::popcount(gSaveContext.ship.tesseract.naviKnown) : 0;
 }
 extern "C" const char* Tesseract_NaviMemoryName(unsigned i) {
-    return Campaign() && i < 4 && (gSaveContext.ship.tesseract.naviKnown & (1u << i)) ? MemoryNames[i] : nullptr;
+    return Campaign() && i < ARRAY_COUNT(Memories) && (gSaveContext.ship.tesseract.naviKnown & (1u << Memories[i].bit))
+               ? Memories[i].name
+               : nullptr;
+}
+extern "C" bool Tesseract_NaviMemoryHeard(unsigned i) {
+    return Campaign() && i < ARRAY_COUNT(Memories) && (gSaveContext.ship.tesseract.naviHeard & (1u << Memories[i].bit));
+}
+extern "C" bool Tesseract_IsNaviStoryHint(u16 textId) {
+    return MemoryMask(textId) != 0;
 }
 extern "C" bool Tesseract_ReplayNavi(unsigned i) {
     if (!Tesseract_NaviMemoryName(i) || replay >= 0 || HasThreat(gPlayState)) return false;
@@ -621,12 +737,16 @@ extern "C" void Tesseract_CompleteStoryText(PlayState* play, u16 id, bool skippe
     if (!Campaign() || play != gPlayState || play->transitionTrigger != TRANS_TRIGGER_OFF) return;
     auto& r = gSaveContext.ship.tesseract;
     auto* player = GET_PLAYER(play);
-    if (play->msgCtx.talkActor == player->naviActor && player->naviActor && !skipped) {
-        for (unsigned i = 0; i < 4; ++i) {
-            if (id != MemoryIds[i]) continue;
-            r.naviKnown |= 1u << i;
-            r.naviHeard |= 1u << i;
-            if (r.naviHeard == 15 && Tesseract_UnlockRecruit(TESS_RECRUIT_NAVI)) notification = FourthMember;
+    if (player && player->naviActor && play->msgCtx.talkActor == player->naviActor) {
+        const u32 bit = MemoryMask(id);
+        if (bit) {
+            r.naviKnown |= bit;
+            if (!skipped && !(r.naviHeard & bit)) {
+                r.naviHeard |= bit;
+                if (r.naviHeard == TESS_NAVI_HINT_MASK && Tesseract_UnlockRecruit(TESS_RECRUIT_NAVI)) {
+                    notification = FourthMember;
+                }
+            }
             return;
         }
     }

@@ -316,6 +316,7 @@ typedef struct {
     u8 mastery;
 } TesseractFighter;
 enum { TESS_TACTIC_ROWS = 3, TESS_ORDER_ENEMY_CASTING = 1, TESS_ORDER_ENEMY_GROUPED = 2 };
+enum { TESS_NAVI_HINT_COUNT = 27, TESS_NAVI_HINT_MASK = (1u << TESS_NAVI_HINT_COUNT) - 1 };
 
 typedef struct {
     u8 lead;
@@ -328,8 +329,7 @@ typedef struct {
     u8 tacticTargets[TESS_RECRUIT_COUNT][TESS_TACTIC_ROWS];
     u8 tacticActions[TESS_RECRUIT_COUNT][TESS_TACTIC_ROWS];
     u8 redPotionAssigned;
-    u8 naviKnown;
-    u8 naviHeard;
+    u8 reservedNaviLog[2]; // Preserve offsets of the following campaign state.
     u8 sheikStep;
     u8 forgeStep;
     u8 witnessedMeetings;
@@ -355,6 +355,8 @@ typedef struct {
     u8 eventDefeats[3];
     u8 eventParticipation;
     TesseractGearState gear;
+    u32 naviKnown;
+    u32 naviHeard;
 } TesseractCampaign;
 
 typedef struct ShipSaveContextData {

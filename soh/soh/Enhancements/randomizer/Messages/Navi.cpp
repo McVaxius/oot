@@ -8,6 +8,7 @@
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/custom-message/CustomMessageManager.h"
 #include "soh/Enhancements/custom-message/CustomMessageTypes.h"
+#include "soh/Enhancements/Tesseract/Story.h"
 #include "soh/ShipInit.hpp"
 #include "soh/ShipUtils.h"
 
@@ -119,6 +120,9 @@ static CustomMessage NaviMessages[] = {
 };
 
 void BuildNaviMessage(uint16_t* textId, bool* loadFromMessageTable) {
+    if (gSaveContext.ship.tesseractEnabled && Tesseract_IsNaviStoryHint(*textId)) {
+        return; // Let the native message table load the localized story hint.
+    }
     CustomMessage msg = ShipUtils::RandomElement(NaviMessages);
     msg.AutoFormat();
     msg.LoadIntoFont();
