@@ -2,7 +2,7 @@
 #include "Campaign.h"
 #include "Companions.h"
 #include "Darunia.h"
-#include "Gear.h"
+#include "Gear.hpp"
 #include "HeroCombat.h"
 #include "soh/ActorDB.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <string>
 
 extern "C" {
 #include "global.h"
@@ -53,7 +54,9 @@ constexpr const char* moves[TESS_RECRUIT_COUNT][TESS_ACTION_COUNT] = {
 constexpr const char* bursts[] = {"Hero's Sweep","Daybreak","Canopy Volley","Fault Line","Undertow","Shadow Pass",
                                   "Sun Mirror","Vanishing Act","Forge Splitter","Fairy Flare","Hero's Sweep"};
 constexpr const char* affinities[] = {"Physical","Fire","Ice","Water","Light","Shadow","Magic","Slow","Poison"};
-constexpr u8 requiredLevels[] = {1,1,10,25,40,55,70,1,85,100};
+constexpr u8 PersonalTrialLevel = 50;
+constexpr u8 MasteryTrialLevel = 85;
+constexpr u8 requiredLevels[] = {1,1,10,25,40,55,70,PersonalTrialLevel,MasteryTrialLevel,100};
 struct Drill {
     u8 count;
     u8 events[3];
@@ -352,19 +355,37 @@ void TickTrial(PlayState* play) {
     if (trial.complete) {
         auto& fighter = gSaveContext.ship.tesseract.fighters[trial.fighter];
         const bool mastery = trial.mastery;
-        const bool earned = mastery ? fighter.level >= 85 && (!trial.fighter || fighter.upgrade) : true;
-        if (earned) {
-            if (mastery) fighter.mastery = true;
-            else fighter.trialCleared = true;
-            Tesseract_CheckTrialThreshold();
+        if (mastery ? fighter.mastery : fighter.upgrade) {
+            Tesseract_CancelTrial();
+            return;
         }
-        const bool pending = !mastery && !fighter.upgrade;
+        if (mastery) {
+            if (fighter.level < MasteryTrialLevel || (trial.fighter && !fighter.upgrade)) {
+                Tesseract_CancelTrial();
+                Notification::Emit({ .message = "Mastery requires this fighter at Lv 85 and any required personal upgrade." });
+                return;
+            }
+            fighter.mastery = true;
+        } else {
+            std::string blockers;
+            const u16 lineup = ActiveMask();
+            for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+                const u8 level = gSaveContext.ship.tesseract.fighters[id].level;
+                if (!(lineup & (1u << id)) || level >= PersonalTrialLevel) continue;
+                blockers += '\n';
+                blockers += TesseractGear::FighterName(id);
+                blockers += " Lv " + std::to_string(level);
+            }
+            if (!blockers.empty()) {
+                Tesseract_CancelTrial();
+                Notification::Emit({ .message = "All active fighters need Lv 50." + blockers });
+                return;
+            }
+            fighter.trialCleared = fighter.upgrade = true;
+        }
         Tesseract_CancelTrial();
-        if (earned) {
-            Notification::Emit({ .message = mastery ? "Mastery learned." : pending ?
-                                    "Trial cleared. Upgrade awaits an active average of 50." : "Personal upgrade learned." });
-            Play_PerformSave(play);
-        }
+        Notification::Emit({ .message = mastery ? "Mastery learned." : "Personal upgrade learned." });
+        Play_PerformSave(play);
         return;
     }
     if (!Tesseract_FieldActive(play)) return;
@@ -476,7 +497,6 @@ void Award(u16 participants, u32 amount) {
         }
         f.xp = f.level == 100 ? 0 : static_cast<u32>(remaining);
     }
-    Tesseract_CheckTrialThreshold();
 }
 void BossDefeat(void* ptr) {
     if (!gSaveContext.ship.tesseractEnabled || !ptr) return;
@@ -570,13 +590,6 @@ f32 Tesseract_ActiveAverage(void) {
         ++count;
     }
     return count ? static_cast<f32>(total) / count : 0.0f;
-}
-void Tesseract_CheckTrialThreshold(void) {
-    if (Tesseract_ActiveAverage() < 50) return;
-    for (u8 i = 1; i < TESS_RECRUIT_COUNT; ++i) {
-        auto& f = gSaveContext.ship.tesseract.fighters[i];
-        if (Active(i) && f.trialCleared) f.upgrade = true;
-    }
 }
 bool Tesseract_GetFighterSheet(u8 id, TesseractFighterSheet* sheet) {
     if (!sheet || !Owned(id)) return false;
@@ -717,9 +730,15 @@ const char* Tesseract_StartTrial(u8 id, bool mastery) {
     if (trial.active) return "Finish or cancel the current trial.";
     if (!Active(id)) return "Assign this fighter to the active party.";
     const auto& f = gSaveContext.ship.tesseract.fighters[id];
-    if ((!mastery && f.trialCleared) || (mastery && f.mastery)) return "Trial already cleared.";
-    if (mastery && (f.level < 85 || (id && !f.upgrade))) return "Mastery requires Lv 85 and any personal upgrade.";
-    if (!mastery && !id) return "Choose the lead's mastery trial.";
+    if (mastery) {
+        if (f.mastery) return "Mastery already learned.";
+        if (f.level < MasteryTrialLevel) return "This fighter needs Lv 85 for mastery.";
+        if (id && !f.upgrade) return "Earn this fighter's personal upgrade first.";
+    } else {
+        if (!id) return "Choose the lead's mastery trial.";
+        if (f.upgrade) return "Personal upgrade already learned.";
+        if (f.level < PersonalTrialLevel) return "This fighter needs Lv 50 to start.";
+    }
     if (!InPracticeRoom(gPlayState)) return "Start practice in the Temple of Time nave.";
     Player* player = GET_PLAYER(gPlayState);
     if (!Tesseract_SafePartyAnchor(gPlayState, *player) || FightNearby(gPlayState) ||

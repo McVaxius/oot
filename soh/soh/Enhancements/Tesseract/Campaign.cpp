@@ -151,7 +151,6 @@ bool Tesseract_SetPartySlot(u8 slot, u8 recruit) {
         party[1 - slot] = party[slot];
     }
     party[slot] = recruit;
-    Tesseract_CheckTrialThreshold();
     return true;
 }
 

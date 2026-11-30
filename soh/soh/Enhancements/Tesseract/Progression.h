@@ -40,7 +40,6 @@ f32 Tesseract_ActiveAverage(void);
 void Tesseract_AwardQuestXP(void);
 void Tesseract_AwardEncounterXP(u32 xp);
 void Tesseract_BeginEncounter(u16 participants);
-void Tesseract_CheckTrialThreshold(void);
 bool Tesseract_Rebirth(u8 fighter, u8 stat);
 bool Tesseract_CanUseTechnique(u8 fighter, u8 action);
 const char* Tesseract_TechniqueName(u8 fighter, u8 action);

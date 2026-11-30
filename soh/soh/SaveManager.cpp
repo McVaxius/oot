@@ -296,7 +296,8 @@ static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& camp
         f.manaSpent = CampaignNumber(CampaignField(saved, "manaSpent"), 0, UINT16_MAX);
         f.hpSpent = CampaignNumber(CampaignField(saved, "hpSpent"), 0, UINT16_MAX);
         f.upgrade = id && CampaignNumber(CampaignField(saved, "upgrade"), 0, 1);
-        f.trialCleared = f.upgrade || CampaignNumber(CampaignField(saved, "trialCleared"), 0, 1);
+        // Older saves could record a drill on its own before the upgrade was earned.
+        f.trialCleared = f.upgrade;
         f.mastery = (!id || f.upgrade) && CampaignNumber(CampaignField(saved, "mastery"), 0, 1);
         ReadCampaignArray(saved, "permanent", f.permanent, 1000000);
     }

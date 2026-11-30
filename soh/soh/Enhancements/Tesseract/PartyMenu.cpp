@@ -508,14 +508,9 @@ void DrawTechniques(GfxPrint& p, u8 id) {
         bool available = Tesseract_CanUseTechnique(id, i);
         int y = 72 + (i - first) * 17;
         Row(p, y, Tesseract_TechniqueName(id, i), menu.cursor == i);
-        std::string state;
-        if (i == TESS_ACTION_PERSONAL || i == TESS_ACTION_MASTERY) {
-            const bool awaiting = i == TESS_ACTION_PERSONAL && gSaveContext.ship.tesseract.fighters[id].trialCleared;
-            state = available ? "Permanent" : awaiting ? "Cleared" : "Trial";
-        } else {
-            state = available ? "Ready" : "Lv " + std::to_string(Tesseract_TechniqueLevel(i));
-        }
-        Text(p, 228, y, state, Ink::Sage);
+        const bool permanent = i == TESS_ACTION_PERSONAL || i == TESS_ACTION_MASTERY;
+        Text(p, 228, y, available ? (permanent ? "Permanent" : "Ready") :
+                                    "Lv " + std::to_string(Tesseract_TechniqueLevel(i)), Ink::Sage);
     }
     const char* objective = Tesseract_TrialObjective();
     if (menu.result) {
@@ -524,10 +519,10 @@ void DrawTechniques(GfxPrint& p, u8 id) {
         Lines(p, 156, objective);
     } else if (menu.cursor == TESS_ACTION_PERSONAL || menu.cursor == TESS_ACTION_MASTERY) {
         if (menu.cursor == TESS_ACTION_PERSONAL) {
-            Lines(p, 156, "Practice in the Temple of Time nave. Upgrade at active party average 50.");
+            Lines(p, 156, "Start in the Temple of Time nave. Each active fighter needs Lv 50 to clear.");
         } else {
-            Lines(p, 156, id ? "Mastery practice: level 85 and personal upgrade."
-                             : "Mastery practice: level 85.");
+            Lines(p, 156, id ? "Mastery in the Temple nave. Needs Lv 85 and this fighter's personal upgrade."
+                             : "Lead mastery in the Temple nave. Needs Lv 85.");
         }
     } else {
         Text(p, 20, 161, std::string("Burst: ") + Tesseract_BurstName(id), Ink::Sage);
