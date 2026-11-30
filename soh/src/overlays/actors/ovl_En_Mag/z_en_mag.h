@@ -41,4 +41,6 @@ typedef enum {
     /* 0x04 */ MAG_STATE_POST_DISPLAY
 } EnMagGlobalState;
 
+void EnMag_DrawBackdrop(PlayState* play, Gfx** gfxP);
+
 #endif

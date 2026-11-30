@@ -5,6 +5,7 @@
 
 #include "soh/Enhancements/gameconsole.h"
 #include "soh/frame_interpolation.h"
+#include <overlays/actors/ovl_En_Mag/z_en_mag.h>
 #include <overlays/actors/ovl_En_Niw/z_en_niw.h>
 #include <overlays/misc/ovl_kaleido_scope/z_kaleido_scope.h>
 #include "soh/Enhancements/enhancementTypes.h"
@@ -1458,6 +1459,10 @@ void Play_Draw(PlayState* play) {
                     Environment_UpdateSkybox(play, play->skyboxId, &play->envCtx, &play->skyboxCtx);
                     SkyboxDraw_Draw(&play->skyboxCtx, gfxCtx, play->skyboxId, play->envCtx.skyboxBlend,
                                     play->view.eye.x, play->view.eye.y, play->view.eye.z);
+                    if (gSaveContext.gameMode == GAMEMODE_TITLE_SCREEN ||
+                        gSaveContext.gameMode == GAMEMODE_FILE_SELECT) {
+                        EnMag_DrawBackdrop(play, &POLY_OPA_DISP);
+                    }
                 } else if (play->skyboxCtx.unk_140 == 0) {
                     SkyboxDraw_Draw(&play->skyboxCtx, gfxCtx, play->skyboxId, 0, play->view.eye.x, play->view.eye.y,
                                     play->view.eye.z);
