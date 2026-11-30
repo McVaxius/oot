@@ -17,29 +17,37 @@
 extern "C" {
 #include "global.h"
 #include "overlays/actors/ovl_En_Firefly/z_en_firefly.h"
+#include "overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "overlays/actors/ovl_En_Wf/z_en_wf.h"
 extern PlayState* gPlayState;
 }
 
 namespace {
+constexpr u8 NativePackSize = 2;
+
 struct PackRoom {
     s16 scene;
     s8 room;
     s16 species;
     s16 params;
-    s8 originals[2]; // Source room actor-list indices, in lead order.
-    Vec3f additions[4];
-    u8 added;
+    s8 originals[NativePackSize]; // Source room actor-list indices, in lead order.
+    Vec3f additions[2 * NativePackSize]; // The first pair is used before recruitment.
     u8 region;
     const char* name;
+    s8 adultOriginals[NativePackSize] = { -1, -1 };
 };
 
 const PackRoom Rooms[] = {
     { SCENE_FOREST_TEMPLE, 0, ACTOR_EN_WF, static_cast<s16>(0xFF00), { 0, 1 },
-      { { -23, 309, 361 }, { 249, 309, 331 } }, 2, TESS_GEAR_FOREST, "Bramble" },
+      { { -23, 309, 361 }, { 249, 309, 407 }, { -35, 309, 510 }, { 267, 309, 496 } }, TESS_GEAR_FOREST,
+      "Bramble" },
     { SCENE_FIRE_TEMPLE, 0, ACTOR_EN_FIREFLY, 0, { 0, 4 },
       { { -105, 360, 12 }, { 105, 373, 12 }, { -78, 344, -84 }, { 78, 354, -84 } },
-      4, TESS_GEAR_FIRE, "Cinderwing" }
+      TESS_GEAR_FIRE, "Cinderwing" },
+    // Lower Trail bend and slope. Leave the other red Tektites in their authored positions.
+    { SCENE_DEATH_MOUNTAIN_TRAIL, 0, ACTOR_EN_TITE, TEKTITE_RED, { 9, 11 },
+      { { -2050, 264, 1840 }, { -2040, 322, 1370 }, { -1930, 262, 2000 }, { -1890, 332, 1290 } },
+      TESS_GEAR_REGION_COUNT, nullptr, { 7, 6 } },
 };
 
 enum Affix { Ordinary, SuperSpeed, ExtraLarge };
@@ -50,7 +58,7 @@ struct Member {
 };
 struct Encounter {
     const PackRoom* room = nullptr;
-    Member members[6]{};
+    Member members[3 * NativePackSize]{};
     u8 count = 0;
     u8 remaining = 0;
     u8 slot = 0;
@@ -134,6 +142,13 @@ bool InRoom(PlayState* play, const PackRoom& room) {
            !IS_CUTSCENE_LAYER && !ResourceMgr_IsSceneMasterQuest(play->sceneNum);
 }
 
+bool HasCombatRecruit() {
+    for (u8 id = TESS_RECRUIT_RAURU; id < TESS_RECRUIT_COUNT; ++id) {
+        if (Tesseract_HasRecruit(id)) return true;
+    }
+    return false;
+}
+
 void SpawnPack() {
     PlayState* play = gPlayState;
     if (!play || !gSaveContext.ship.tesseractEnabled) return;
@@ -145,27 +160,35 @@ void SpawnPack() {
     for (u8 slot = 0; slot < ARRAY_COUNT(Rooms); ++slot) {
         const auto& room = Rooms[slot];
         if (!InRoom(play, room) || Flags_GetClear(play, room.room)) continue;
-        Actor* originals[2]{};
+        const s8* nativeIndices = gSaveContext.sceneLayer >= SCENE_LAYER_ADULT_DAY && room.adultOriginals[0] >= 0
+                                      ? room.adultOriginals
+                                      : room.originals;
+        Actor* originals[NativePackSize]{};
         for (Actor* a = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; a; a = a->next) {
             if (a->room != room.room || a->id != room.species || !a->update) continue;
+            if (room.species == ACTOR_EN_TITE && a->params != room.params) continue;
             const s16 index = GetActorListIndex(a);
-            for (unsigned i = 0; i < 2; ++i) {
-                if (index == room.originals[i]) originals[i] = a;
+            for (unsigned i = 0; i < NativePackSize; ++i) {
+                if (index == nativeIndices[i]) originals[i] = a;
             }
         }
         // A modified layout or absent native cohort keeps its own authored behavior.
         if (!originals[0] || !originals[1]) continue;
-        current.room = &room;
-        current.slot = slot;
-        current.members[0].actor = originals[0];
-        current.members[1].actor = originals[1];
-        current.count = 2;
-        for (unsigned i = 0; i < room.added; ++i) {
+        const unsigned added = NativePackSize * (HasCombatRecruit() ? 2 : 1);
+        // The open Trail uses normal field combat and XP as the player moves between enemies.
+        const bool tracked = room.name != nullptr;
+        if (tracked) {
+            current.room = &room;
+            current.slot = slot;
+            for (Actor* original : originals) current.members[current.count++].actor = original;
+        }
+        for (unsigned i = 0; i < added; ++i) {
             const Vec3f p = room.additions[i];
             Actor* extra = Actor_Spawn(&play->actorCtx, play, room.species, p.x, p.y, p.z, 0, 0, 0, room.params);
-            if (extra && extra->update) current.members[current.count++].actor = extra;
+            if (tracked && extra && extra->update) current.members[current.count++].actor = extra;
         }
-        current.completePack = current.count == room.added + 2;
+        if (!tracked) break;
+        current.completePack = current.count == NativePackSize + added;
         current.remaining = current.count;
         Snapshot(slot);
         auto& save = gSaveContext.ship.tesseract;
