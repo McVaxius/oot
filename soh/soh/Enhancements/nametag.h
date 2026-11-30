@@ -9,6 +9,7 @@ typedef struct {
     int16_t yOffset;       // Additional Y offset to apply for the name tag
     Color_RGBA8 textColor; // Text color override. Global color is used if alpha is 0
     bool noZBuffer;        // Allow rendering over geometry
+    bool fitViewport;      // Limit projected size and keep the label inside the gameplay view
 } NameTagOptions;
 
 // Register required hooks for nametags on startup

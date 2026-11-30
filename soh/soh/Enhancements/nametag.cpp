@@ -15,6 +15,7 @@ extern "C" {
 #include "functions.h"
 #include "textures/message_static/message_static.h"
 extern PlayState* gPlayState;
+float OTRGetAspectRatio(void);
 }
 
 typedef struct {
@@ -27,6 +28,7 @@ typedef struct {
     int16_t width;             // Textbox width
     int16_t yOffset;           // Addition Y offset
     bool noZBuffer;            // Allow rendering over geometry
+    bool fitViewport;
     Mtx* mtx;                  // Allocated Mtx for rendering
     Vtx* vtx;                  // Allocated Vtx for rendering
 } NameTag;
@@ -83,21 +85,57 @@ void DrawNameTag(PlayState* play, const NameTag* nameTag) {
         textColor = CVarGetColor(CVAR_COSMETIC("HUD.NameTagActorText.Value"), textColor);
     }
 
-    FrameInterpolation_RecordOpenChild(nameTag->actor, 0);
+    Vec3f anchor = nameTag->actor->world.pos;
+    if (nameTag->fitViewport || (nameTag->actor->flags & ACTOR_FLAG_ATTENTION_ENABLED)) {
+        anchor.y = std::max(anchor.y, nameTag->actor->focus.pos.y);
+    }
+    anchor.y += nameTag->yOffset + 16;
 
-    // Prefer the highest between world position and focus position if targetable
-    float posY = nameTag->actor->world.pos.y;
-    if (nameTag->actor->flags & ACTOR_FLAG_ATTENTION_ENABLED) {
-        posY = std::max(posY, nameTag->actor->focus.pos.y);
+    float offsetX = 0.0f;
+    float offsetY = 0.0f;
+    float textboxPadding = 0.0f;
+    if (nameTag->fitViewport) {
+        Vec3f projected;
+        float depth;
+        SkinMatrix_Vec3fMtxFMultXYZW(&play->viewProjectionMtxF, &anchor, &projected, &depth);
+        if (depth <= 1.0f || projected.z < -depth) return;
+
+        const auto& viewport = play->view.viewport;
+        const float halfWidth = (viewport.rightX - viewport.leftX) * 0.5f;
+        const float halfHeight = (viewport.bottomY - viewport.topY) * 0.5f;
+        const float visibleHalfWidth = halfWidth * (OTRGetAspectRatio() / (4.0f / 3.0f));
+        const float screenX = projected.x * halfWidth / depth;
+        const float screenY = viewport.topY + halfHeight - projected.y * halfHeight / depth;
+        if (visibleHalfWidth <= 8.0f || fabsf(screenX) > visibleHalfWidth + 8.0f) return;
+
+        // Measure projected screen units along the same camera axes as the billboard.
+        const MtxF& projection = play->viewProjectionMtxF;
+        const MtxF& billboard = play->billboardMtxF;
+        const float unitsX = (projection.xx * billboard.xx + projection.xy * billboard.yx +
+                              projection.xz * billboard.zx) * halfWidth / depth;
+        const float unitsY = (projection.yx * billboard.xy + projection.yy * billboard.yy +
+                              projection.yz * billboard.zy) * halfHeight / depth;
+        if (unitsX <= 0.0f || unitsY <= 0.0f) return;
+
+        const float insetX = visibleHalfWidth - 8.0f;
+        scale = std::min({ scale, 0.62f / unitsY, 2.0f * insetX / (nameTag->width * unitsX) });
+        const float halfTagWidth = std::min(insetX, nameTag->width * scale * unitsX * 0.5f);
+        const float tagHeight = nameTag->height * scale * unitsY;
+        // The stock HUD occupies the top of the view and the map fills the lower corner.
+        const float insetTop = viewport.topY + 64.0f + tagHeight;
+        const float insetBottom = std::max(insetTop, viewport.bottomY - 102.0f);
+        offsetX = (std::clamp(screenX, -insetX + halfTagWidth, insetX - halfTagWidth) - screenX) / unitsX;
+        offsetY = (screenY - std::clamp(screenY, insetTop, insetBottom)) / unitsY;
+        textboxPadding = 4.0f;
     }
 
-    posY += nameTag->yOffset + 16;
-
     // Set position, billboard effect, scale (with mirror mode), then center nametag
-    Matrix_Translate(nameTag->actor->world.pos.x, posY, nameTag->actor->world.pos.z, MTXMODE_NEW);
+    FrameInterpolation_RecordOpenChild(nameTag->actor, 0);
+    Matrix_Translate(anchor.x, anchor.y, anchor.z, MTXMODE_NEW);
     Matrix_ReplaceRotation(&play->billboardMtxF);
+    if (nameTag->fitViewport) Matrix_Translate(offsetX, offsetY, 0.0f, MTXMODE_APPLY);
     Matrix_Scale(scale * (sMirrorWorldActive ? -1.0f : 1.0f), -scale, 1.0f, MTXMODE_APPLY);
-    Matrix_Translate(static_cast<f32>(-nameTag->width / 2.0f), static_cast<f32>(-nameTag->height), 0.0f, MTXMODE_APPLY);
+    Matrix_Translate(-nameTag->width / 2.0f + textboxPadding, -nameTag->height + textboxPadding, 0.0f, MTXMODE_APPLY);
     Matrix_ToMtx(nameTag->mtx, (char*)__FILE__, __LINE__);
 
     nameTagDl.push_back(gsSPMatrix(nameTag->mtx, G_MTX_PUSH | G_MTX_LOAD | G_MTX_MODELVIEW));
@@ -266,6 +304,7 @@ extern "C" void NameTag_RegisterForActorWithOptions(Actor* actor, const char* te
     nameTag.width = width;
     nameTag.yOffset = options.yOffset;
     nameTag.noZBuffer = options.noZBuffer;
+    nameTag.fitViewport = options.fitViewport;
     nameTag.mtx = new Mtx();
     nameTag.vtx = vertices;
 
