@@ -8,9 +8,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include <ship/utils/binarytools/BitConverter.h>
+#include "Extract.h"
 #include "TorchExtract.h"
 
 namespace fs = std::filesystem;
@@ -97,8 +101,24 @@ int main(int argc, char** argv) {
     }
 
     for (const auto& rom : roms) {
+        std::ifstream input(rom, std::ios::binary | std::ios::ate);
+        if (!input) {
+            fprintf(stderr, "cannot open %s\n", rom.c_str());
+            return 1;
+        }
+        const std::streamoff size = input.tellg();
+        if (size != MB32 && size != MB54 && size != MB64) {
+            fprintf(stderr, "unsupported ROM size in %s\n", rom.c_str());
+            return 1;
+        }
+        std::vector<uint8_t> bytes(static_cast<size_t>(size));
+        if (!input.seekg(0).read(reinterpret_cast<char*>(bytes.data()), size)) {
+            fprintf(stderr, "failed to read %s\n", rom.c_str());
+            return 1;
+        }
+        BitConverter::RomToBigEndian(bytes.data(), bytes.size());
         // A fresh extraction per ROM; torch names the archive from config.yml.
-        const std::string archive = SohTorch::Extract(rom, src, dest, version, nullptr);
+        const std::string archive = SohTorch::Extract(std::move(bytes), src, dest, version, nullptr);
         if (archive.empty()) {
             fprintf(stderr, "failed to extract %s\n", rom.c_str());
             return 1;

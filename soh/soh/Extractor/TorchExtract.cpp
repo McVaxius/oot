@@ -5,6 +5,9 @@
 #include <memory>
 #include <utility>
 
+#include <ship/utils/binarytools/BitConverter.h>
+#include "../GameVersions.h"
+#include "Extract.h"
 #include "spdlog/spdlog.h"
 
 #include "Companion.h"
@@ -37,6 +40,11 @@ std::string Extract(std::vector<uint8_t> rom, const std::string& srcDir, const s
     std::string archiveName;
 
     try {
+        // The supported MQ debug image has 54 MiB of data and a PAL region byte.
+        if (rom.size() == MB64 && BitConverter::ToUInt32BE(rom, 0x10) == OOT_PAL_GC_MQ_DBG) {
+            rom.resize(MB54);
+            rom[0x3E] = 'P';
+        }
         // Companion::Instance is a raw global with no getter; factories dereference it.
         auto companion = std::make_unique<Companion>(std::move(rom), ArchiveType::O2R, false, srcDir, destDir);
         Companion::Instance = companion.get();

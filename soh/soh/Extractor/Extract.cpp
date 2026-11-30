@@ -666,13 +666,6 @@ bool Extractor::CallTorch(std::string installPath, std::string exportdir, std::a
     *totalExtract = SohTorch::CountAssetFiles(srcDir + "/" + GetTorchVersionDir());
     *extractCount = 0;
 
-    // MQ debug dumps only hold 54MB of data, the rest is dump-specific padding, and some have
-    // the region byte changed. Trim and restore it so every dump matches the one config.yml hash.
-    if (GetRomVerCrc() == OOT_PAL_GC_MQ_DBG && mRomData.size() == MB64) {
-        mRomData.resize(MB54);
-        mRomData[0x3E] = 'P';
-    }
-
     // config.yml decides whether this is oot.o2r or oot-mq.o2r.
     std::string archiveName = SohTorch::Extract(std::move(mRomData), srcDir, tempdir, portVersion, extractCount);
     bool success = !archiveName.empty();
