@@ -1,0 +1,23 @@
+<DisplayList Version="0">
+  <PipeSync />
+  <SetGeometryMode G_LIGHTING="1" G_SHADE="1" G_ZBUFFER="1" />
+  <ClearGeometryMode G_TEXTURE_GEN="1" G_TEXTURE_GEN_LINEAR="1" />
+  <SetCombineLERP A0="G_CCMUX_PRIMITIVE" B0="G_CCMUX_0" C0="G_CCMUX_SHADE" D0="G_CCMUX_0" Aa0="G_ACMUX_0" Ab0="G_ACMUX_0" Ac0="G_ACMUX_0" Ad0="G_ACMUX_PRIMITIVE" A1="G_CCMUX_PRIMITIVE" B1="G_CCMUX_0" C1="G_CCMUX_SHADE" D1="G_CCMUX_0" Aa1="G_ACMUX_0" Ab1="G_ACMUX_0" Ac1="G_ACMUX_0" Ad1="G_ACMUX_PRIMITIVE" />
+  <PipeSync />
+  <SetPrimColor R="113" G="62" B="56" A="255" />
+  <LoadVertices Path="objects/tesseract/lead/Child/Vertices.xml" Count="18" VertexBufferIndex="0" VertexOffset="1031" />
+  <Triangle1 V00="0" V01="1" V02="2" />
+  <Triangle1 V00="3" V01="4" V02="5" />
+  <Triangle1 V00="6" V01="7" V02="8" />
+  <Triangle1 V00="9" V01="10" V02="11" />
+  <Triangle1 V00="12" V01="13" V02="14" />
+  <Triangle1 V00="15" V01="16" V02="17" />
+  <PipeSync />
+  <SetPrimColor R="249" G="226" B="194" A="255" />
+  <LoadVertices Path="objects/tesseract/lead/Child/Vertices.xml" Count="12" VertexBufferIndex="0" VertexOffset="1049" />
+  <Triangle1 V00="0" V01="1" V02="2" />
+  <Triangle1 V00="3" V01="4" V02="5" />
+  <Triangle1 V00="6" V01="7" V02="8" />
+  <Triangle1 V00="9" V01="10" V02="11" />
+  <EndDisplayList />
+</DisplayList>

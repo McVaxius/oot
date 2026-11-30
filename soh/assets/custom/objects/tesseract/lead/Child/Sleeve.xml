@@ -1,0 +1,117 @@
+<DisplayList Version="0">
+  <PipeSync />
+  <SetGeometryMode G_LIGHTING="1" G_SHADE="1" G_ZBUFFER="1" />
+  <ClearGeometryMode G_TEXTURE_GEN="1" G_TEXTURE_GEN_LINEAR="1" />
+  <SetCombineLERP A0="G_CCMUX_PRIMITIVE" B0="G_CCMUX_0" C0="G_CCMUX_SHADE" D0="G_CCMUX_0" Aa0="G_ACMUX_0" Ab0="G_ACMUX_0" Ac0="G_ACMUX_0" Ad0="G_ACMUX_PRIMITIVE" A1="G_CCMUX_PRIMITIVE" B1="G_CCMUX_0" C1="G_CCMUX_SHADE" D1="G_CCMUX_0" Aa1="G_ACMUX_0" Ab1="G_ACMUX_0" Ac1="G_ACMUX_0" Ad1="G_ACMUX_PRIMITIVE" />
+  <PipeSync />
+  <SetPrimColor R="241" G="182" B="130" A="255" />
+  <LoadVertices Path="objects/tesseract/lead/Child/Vertices.xml" Count="32" VertexBufferIndex="0" VertexOffset="10590" />
+  <Triangle1 V00="0" V01="1" V02="2" />
+  <Triangle1 V00="3" V01="0" V02="2" />
+  <Triangle1 V00="4" V01="3" V02="2" />
+  <Triangle1 V00="5" V01="4" V02="2" />
+  <Triangle1 V00="6" V01="5" V02="2" />
+  <Triangle1 V00="7" V01="6" V02="2" />
+  <Triangle1 V00="8" V01="9" V02="10" />
+  <Triangle1 V00="11" V01="12" V02="13" />
+  <Triangle1 V00="14" V01="15" V02="16" />
+  <Triangle1 V00="17" V01="18" V02="19" />
+  <Triangle1 V00="20" V01="21" V02="22" />
+  <Triangle1 V00="23" V01="24" V02="25" />
+  <Triangle1 V00="26" V01="27" V02="28" />
+  <Triangle1 V00="29" V01="30" V02="31" />
+  <LoadVertices Path="objects/tesseract/lead/Child/Vertices.xml" Count="24" VertexBufferIndex="0" VertexOffset="10622" />
+  <Triangle1 V00="0" V01="1" V02="2" />
+  <Triangle1 V00="3" V01="4" V02="5" />
+  <Triangle1 V00="6" V01="7" V02="8" />
+  <Triangle1 V00="9" V01="10" V02="11" />
+  <Triangle1 V00="12" V01="13" V02="14" />
+  <Triangle1 V00="15" V01="16" V02="17" />
+  <Triangle1 V00="18" V01="19" V02="20" />
+  <Triangle1 V00="21" V01="22" V02="23" />
+  <PipeSync />
+  <SetPrimColor R="181" G="155" B="105" A="255" />
+  <LoadVertices Path="objects/tesseract/lead/Child/Vertices.xml" Count="32" VertexBufferIndex="0" VertexOffset="10646" />
+  <Triangle1 V00="0" V01="1" V02="2" />
+  <Triangle1 V00="0" V01="2" V02="3" />
+  <Triangle1 V00="0" V01="3" V02="4" />
+  <Triangle1 V00="0" V01="4" V02="5" />
+  <Triangle1 V00="0" V01="5" V02="6" />
+  <Triangle1 V00="0" V01="6" V02="7" />
+  <Triangle1 V00="8" V01="9" V02="10" />
+  <Triangle1 V00="11" V01="12" V02="13" />
+  <Triangle1 V00="14" V01="15" V02="16" />
+  <Triangle1 V00="17" V01="18" V02="19" />
+  <Triangle1 V00="20" V01="21" V02="22" />
+  <Triangle1 V00="23" V01="24" V02="25" />
+  <Triangle1 V00="26" V01="27" V02="28" />
+  <Triangle1 V00="29" V01="30" V02="31" />
+  <LoadVertices Path="objects/tesseract/lead/Child/Vertices.xml" Count="30" VertexBufferIndex="0" VertexOffset="10678" />
+  <Triangle1 V00="0" V01="1" V02="2" />
+  <Triangle1 V00="3" V01="4" V02="5" />
+  <Triangle1 V00="6" V01="7" V02="8" />
+  <Triangle1 V00="9" V01="10" V02="11" />
+  <Triangle1 V00="12" V01="13" V02="14" />
+  <Triangle1 V00="15" V01="16" V02="17" />
+  <Triangle1 V00="18" V01="19" V02="20" />
+  <Triangle1 V00="21" V01="22" V02="23" />
+  <Triangle1 V00="24" V01="25" V02="26" />
+  <Triangle1 V00="27" V01="28" V02="29" />
+  <LoadVertices Path="objects/tesseract/lead/Child/Vertices.xml" Count="30" VertexBufferIndex="0" VertexOffset="10708" />
+  <Triangle1 V00="0" V01="1" V02="2" />
+  <Triangle1 V00="3" V01="4" V02="5" />
+  <Triangle1 V00="6" V01="7" V02="8" />
+  <Triangle1 V00="9" V01="10" V02="11" />
+  <Triangle1 V00="12" V01="13" V02="14" />
+  <Triangle1 V00="15" V01="16" V02="17" />
+  <Triangle1 V00="18" V01="19" V02="20" />
+  <Triangle1 V00="21" V01="22" V02="23" />
+  <Triangle1 V00="24" V01="25" V02="26" />
+  <Triangle1 V00="27" V01="28" V02="29" />
+  <LoadVertices Path="objects/tesseract/lead/Child/Vertices.xml" Count="12" VertexBufferIndex="0" VertexOffset="10738" />
+  <Triangle1 V00="0" V01="1" V02="2" />
+  <Triangle1 V00="3" V01="4" V02="5" />
+  <Triangle1 V00="6" V01="7" V02="8" />
+  <Triangle1 V00="9" V01="10" V02="11" />
+  <PipeSync />
+  <SetPrimColor R="197" G="130" B="90" A="255" />
+  <LoadVertices Path="objects/tesseract/lead/Child/Vertices.xml" Count="30" VertexBufferIndex="0" VertexOffset="10750" />
+  <Triangle1 V00="0" V01="1" V02="2" />
+  <Triangle1 V00="3" V01="4" V02="5" />
+  <Triangle1 V00="6" V01="7" V02="8" />
+  <Triangle1 V00="9" V01="10" V02="11" />
+  <Triangle1 V00="12" V01="13" V02="14" />
+  <Triangle1 V00="15" V01="16" V02="17" />
+  <Triangle1 V00="18" V01="19" V02="20" />
+  <Triangle1 V00="21" V01="22" V02="23" />
+  <Triangle1 V00="24" V01="25" V02="26" />
+  <Triangle1 V00="27" V01="28" V02="29" />
+  <LoadVertices Path="objects/tesseract/lead/Child/Vertices.xml" Count="18" VertexBufferIndex="0" VertexOffset="10780" />
+  <Triangle1 V00="0" V01="1" V02="2" />
+  <Triangle1 V00="3" V01="4" V02="5" />
+  <Triangle1 V00="6" V01="7" V02="8" />
+  <Triangle1 V00="9" V01="10" V02="11" />
+  <Triangle1 V00="12" V01="13" V02="14" />
+  <Triangle1 V00="15" V01="16" V02="17" />
+  <PipeSync />
+  <SetPrimColor R="107" G="66" B="40" A="255" />
+  <LoadVertices Path="objects/tesseract/lead/Child/Vertices.xml" Count="30" VertexBufferIndex="0" VertexOffset="10798" />
+  <Triangle1 V00="0" V01="1" V02="2" />
+  <Triangle1 V00="3" V01="4" V02="5" />
+  <Triangle1 V00="6" V01="7" V02="8" />
+  <Triangle1 V00="9" V01="10" V02="11" />
+  <Triangle1 V00="12" V01="13" V02="14" />
+  <Triangle1 V00="15" V01="16" V02="17" />
+  <Triangle1 V00="18" V01="19" V02="20" />
+  <Triangle1 V00="21" V01="22" V02="23" />
+  <Triangle1 V00="24" V01="25" V02="26" />
+  <Triangle1 V00="27" V01="28" V02="29" />
+  <LoadVertices Path="objects/tesseract/lead/Child/Vertices.xml" Count="18" VertexBufferIndex="0" VertexOffset="10828" />
+  <Triangle1 V00="0" V01="1" V02="2" />
+  <Triangle1 V00="3" V01="4" V02="5" />
+  <Triangle1 V00="6" V01="7" V02="8" />
+  <Triangle1 V00="9" V01="10" V02="11" />
+  <Triangle1 V00="12" V01="13" V02="14" />
+  <Triangle1 V00="15" V01="16" V02="17" />
+  <EndDisplayList />
+</DisplayList>

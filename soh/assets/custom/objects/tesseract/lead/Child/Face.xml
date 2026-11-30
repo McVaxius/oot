@@ -1,0 +1,6 @@
+<DisplayList Version="0">
+  <CallDisplayList Path="objects/tesseract/lead/Child/HeadBase.xml" />
+  <CallDisplayList Path="objects/tesseract/lead/Child/EyesOpen.xml" />
+  <CallDisplayList Path="objects/tesseract/lead/Child/MouthRest.xml" />
+  <EndDisplayList />
+</DisplayList>
