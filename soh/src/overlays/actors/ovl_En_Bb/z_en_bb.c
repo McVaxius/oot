@@ -1071,6 +1071,15 @@ void EnBb_Green(EnBb* this, PlayState* play) {
     }
 }
 
+bool EnBb_TryBreakGreenGuard(EnBb* this) {
+    if (this->action != BB_GREEN || this->actionState != BBGREEN_FLAME_ON || this->flameScaleX < 20.0f) {
+        return false;
+    }
+
+    this->vFlameTimer = 1;
+    return true;
+}
+
 void EnBb_SetupStunned(EnBb* this) {
     this->action = BB_STUNNED;
     if (this->actor.params != ENBB_WHITE) {

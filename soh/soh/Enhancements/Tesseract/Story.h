@@ -1,0 +1,28 @@
+#pragma once
+
+#include "z64.h"
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+size_t Tesseract_GetRumorCount(void);
+const char* Tesseract_GetRumor(size_t index);
+unsigned Tesseract_NaviHeardCount(void);
+unsigned Tesseract_NaviKnownCount(void);
+const char* Tesseract_NaviMemoryName(unsigned index);
+bool Tesseract_ReplayNavi(unsigned index);
+void Tesseract_CompleteStoryText(PlayState* play, u16 textId, bool skipped);
+void Tesseract_ForgeTektite(PlayState* play, const ColliderInfo* hit);
+void Tesseract_FairyBlessing(void);
+void Tesseract_DrawOppositeHero(PlayState* play, Vec3s* joints);
+void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 recruit);
+void Tesseract_CompanionSawGuardBreak(PlayState* play, Actor* target);
+bool Tesseract_NaviWarn(PlayState* play, Actor* threat, const char* line);
+void Tesseract_StoryNamedPack(PlayState* play, Actor* lead, bool swift);
+void Tesseract_StoryDungeonEvent(PlayState* play, Actor* subject, u8 cue);
+
+#ifdef __cplusplus
+}
+#endif

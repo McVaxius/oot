@@ -22,6 +22,7 @@
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/SaveManager.h"
 #include "soh/Enhancements/kaleido.h"
+#include "soh/Enhancements/Tesseract/PartyMenu.h"
 #include <soh_assets.h>
 #include <libultraship/bridge/consolevariablebridge.h>
 
@@ -3502,6 +3503,10 @@ void KaleidoScope_Draw(PlayState* play) {
     PauseContext* pauseCtx = &play->pauseCtx;
     InterfaceContext* interfaceCtx = &play->interfaceCtx;
 
+    if (Tesseract_DrawPartyMenu(play)) {
+        return;
+    }
+
     OPEN_DISPS(play->state.gfxCtx);
 
     pauseCtx->stickRelX = input->rel.stick_x;
@@ -3544,6 +3549,7 @@ void KaleidoScope_Draw(PlayState* play) {
     func_800AAA50(&play->view, 15);
 
     CLOSE_DISPS(play->state.gfxCtx);
+    Tesseract_DrawPartyMenuHint(play);
 }
 
 uint32_t _bswap32(uint32_t a) {
@@ -3849,6 +3855,10 @@ void KaleidoScope_Update(PlayState* play) {
     s16 stepB;
     s16 stepA;
     s32 pad;
+
+    if (Tesseract_UpdatePartyMenu(play)) {
+        return;
+    }
 
     if ((R_PAUSE_MENU_MODE >= 3) && (((pauseCtx->state >= 4) && (pauseCtx->state <= 7)) ||
                                      ((pauseCtx->state >= 0xA) && (pauseCtx->state <= 0x12)))) {

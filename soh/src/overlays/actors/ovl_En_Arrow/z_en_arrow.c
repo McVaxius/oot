@@ -5,6 +5,7 @@
  */
 
 #include "z_en_arrow.h"
+#include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "objects/gameplay_keep/gameplay_keep.h"
 #include "objects/object_gi_nuts/object_gi_nuts.h"
 
@@ -242,6 +243,9 @@ void EnArrow_Shoot(EnArrow* this, PlayState* play) {
         }
 
         EnArrow_SetupAction(this, EnArrow_Fly);
+        if (gSaveContext.ship.tesseractEnabled && !this->isSariaArrow) {
+            Tesseract_HeroAimArrow(play, &this->actor);
+        }
         Math_Vec3f_Copy(&this->unk_210, &this->actor.world.pos);
 
         if (this->actor.params >= ARROW_SEED) {

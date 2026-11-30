@@ -1,4 +1,6 @@
 #include "z_boss_ganon2.h"
+#include "soh/Enhancements/Tesseract/NewGamePlus.h"
+#include "soh/Enhancements/Tesseract/Appearance.h"
 #include "overlays/actors/ovl_Demo_Gj/z_demo_gj.h"
 #include "overlays/actors/ovl_En_Zl3/z_en_zl3.h"
 #include "objects/object_ganon/object_ganon.h"
@@ -1731,7 +1733,8 @@ void func_8090120C(BossGanon2* this, PlayState* play) {
             player->actor.shape.rot.y = -0x4000;
             player->actor.world.pos.z = 30.0f;
             if ((this->csTimer == 20) || (this->csTimer == 30) || (this->csTimer == 65) || (this->csTimer == 40)) {
-                Sfx_PlaySfxCentered(NA_SE_VO_LI_SWORD_N);
+                Audio_PlaySfxGeneral(NA_SE_VO_LI_SWORD_N, &gSfxDefaultPos, 4, Tesseract_DefaultHeroVoicePitch(),
+                                     &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
                 Sfx_PlaySfxCentered(NA_SE_IT_SWORD_SWING_HARD);
             }
             if ((this->csTimer == 22) || (this->csTimer == 35) || (this->csTimer == 72) || (this->csTimer == 45)) {
@@ -1878,6 +1881,7 @@ void func_8090120C(BossGanon2* this, PlayState* play) {
                 break;
             }
         case 20:
+            Tesseract_MarkFinale(play);
             play->nextEntranceIndex = ENTR_CHAMBER_OF_THE_SAGES_0;
             gSaveContext.nextCutsceneIndex = 0xFFF2;
             play->transitionTrigger = TRANS_TRIGGER_START;

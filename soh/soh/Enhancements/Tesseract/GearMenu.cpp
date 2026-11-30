@@ -1,0 +1,561 @@
+#include "GearMenu.h"
+#include "Gear.hpp"
+#include "Wallet.h"
+#include <algorithm>
+#include <cctype>
+#include <string>
+#include <string_view>
+#include <vector>
+
+extern "C" {
+#include "global.h"
+#include "src/overlays/actors/ovl_En_Ossan/z_en_ossan.h"
+}
+
+namespace {
+using namespace TesseractGear;
+enum class Page { Home, Groups, Copies, Details, Wearers, Filters, Search, Loadout, Pending, Offers, Compare, Sale, Confirm };
+enum class Action { Equip, Unequip, Lock, Buy, Sell, Keep, Discard };
+struct Filters {
+    u8 slot = 0, fighter = 0, effect = 0, tier = 0, protection = 0, sort = 0;
+    std::string search;
+};
+struct Screen {
+    bool open = false, selling = false;
+    int merchant = -1;
+    Page page = Page::Home, detailOrigin = Page::Copies, compareOrigin = Page::Details, afterConfirm = Page::Details;
+    int cursor = 0, base = 0, fighter = 0, slot = 0, letter = 0;
+    int pending = -1, offer = -1;
+    u32 selected = 0, replacement = 0;
+    Action action = Action::Equip;
+    Filters filters;
+    std::string status;
+};
+Screen ui;
+PlayState* vendorPlay;
+u32 vendorFrame;
+int vendor = -1;
+const char* const Merchants[] = { "Forest outfitter", "Goron smith", "Zora scholar" };
+const struct BuyerPreference {
+    const char* family;
+    Effect affix;
+} Preferences[] = { { "Bows", Interrupt }, { "Hammers", Stagger }, { "Foci", SpellWard } };
+const char* const Orders[] = { "Base name", "Newest first", "Highest tier" };
+const char* const Protection[] = { "All", "Locked", "Equipped", "Available" };
+struct Row { std::string text; int id; bool enabled = true; };
+using Rows = std::vector<Row>;
+const auto& Data() { return gSaveContext.ship.tesseract.gear; }
+const char* SaleBlockReason(const TesseractGearCopy& copy, int owned, u32 payment) {
+    if (owned <= Data().questBase[copy.base]) return "Quest minimum protects this copy";
+    if (copy.locked) return "This copy is locked";
+    if (copy.wearer) return "This copy is equipped";
+    if (!payment) return "Buyer made no offer";
+    if (payment > TESSERACT_RUPEE_CAP - Tesseract_GetRupees()) return "Purse cannot hold payment";
+    return nullptr;
+}
+void Go(Page p) { ui.page=p; ui.cursor=0; ui.status.clear(); }
+int Wrap(int x,int n) { return n ? (x+n)%n : 0; }
+bool IsAccessory(int slot) { return slot==TESS_ACCESSORY_ONE || slot==TESS_ACCESSORY_TWO; }
+int EquipSlot(u8 base) {
+    return IsAccessory(Catalog[base].slot) && ui.slot==TESS_ACCESSORY_TWO ? TESS_ACCESSORY_TWO : Catalog[base].slot;
+}
+std::string Fold(std::string text) {
+    std::transform(text.begin(),text.end(),text.begin(),[](unsigned char c){return char(std::tolower(c));}); return text;
+}
+std::string Who(const TesseractGearCopy& c) {
+    if (!c.wearer || !Recruited(c.wearer-1)) return c.wearer ? "Equipped" : "In bag";
+    return FighterName(c.wearer-1);
+}
+const TesseractGearCopy* Incoming() {
+    if (ui.offer>=0 && ui.offer<TESS_GEAR_OFFERS) return &Data().offers[ui.offer].copy;
+    if (ui.pending>=0 && ui.pending<TESS_GEAR_CLAIMS*2) return &Data().pending[ui.pending/2][ui.pending%2];
+    return Find(ui.selected);
+}
+bool Match(const TesseractGearCopy& c) {
+    auto& f=ui.filters;
+    if (!c.id || (f.slot && Catalog[c.base].slot!=f.slot-1 && !(IsAccessory(Catalog[c.base].slot)&&IsAccessory(f.slot-1)))) return false;
+    if (f.fighter && !Eligible(f.fighter-1,c.base)) return false;
+    if (f.tier && std::none_of(std::begin(c.affix),std::end(c.affix),[](s8 a){return a!=0;})) return false;
+    if (f.tier || f.effect) {
+        bool found=false;
+        for (int i=0;i<3 && c.affix[i];++i)
+            if ((!f.tier || f.tier-1==c.tier[i]) && (!f.effect || std::abs(c.affix[i])==f.effect)) found=true;
+        if (!found) return false;
+    }
+    if ((f.protection==1&&!c.locked)||(f.protection==2&&!c.wearer)||(f.protection==3&&(c.locked||c.wearer))) return false;
+    return f.search.empty() || Fold(Catalog[c.base].name).find(f.search)!=std::string::npos;
+}
+std::string CopyLabel(const TesseractGearCopy& c) {
+    std::string s="#"+std::to_string(c.id)+" "+Tiers[Tier(c)];
+    if (c.locked) s+=" [L]";
+    if (c.wearer) s+=" "+Who(c);
+    return s;
+}
+Rows Choices() {
+    Rows rows;
+    auto add=[&](std::string s,int id,bool enabled=true){rows.push_back({s,id,enabled});};
+    switch (ui.page) {
+        case Page::Home:
+            if (ui.merchant>=0) { add("Buy rolled gear",3); add("Sell gear",4); }
+            add("Shared inventory",0);add("Fighter loadouts",1);add("Pending rewards",2);
+            break;
+        case Page::Groups: {
+            struct Group { int base,count,tier;u32 newest; };
+            std::vector<Group> groups;
+            for (int b=1;b<TESS_GEAR_BASE_COUNT;++b) {
+                Group g{b,0,-1,0};
+                for (auto& c:Data().owned[b]) if (Match(c)) {++g.count;g.tier=std::max(g.tier,Tier(c));g.newest=std::max(g.newest,c.id);}
+                if (g.count) groups.push_back(g);
+            }
+            std::sort(groups.begin(),groups.end(),[](const auto& a,const auto& b) {
+                if (ui.filters.sort==1 && a.newest!=b.newest) return a.newest>b.newest;
+                if (ui.filters.sort==2 && a.tier!=b.tier) return a.tier>b.tier;
+                return std::string_view(Catalog[a.base].name)<Catalog[b.base].name;
+            });
+            for (auto& g:groups) add(std::string(Catalog[g.base].name)+"  "+std::to_string(Count(g.base))+"/10",g.base);
+            break;
+        }
+        case Page::Copies:
+            for (const auto& c:Data().owned[ui.base]) if (Match(c)) add(CopyLabel(c),int(c.id));
+            if (ui.filters.sort) std::sort(rows.begin(),rows.end(),[](auto& a,auto& b){
+                if (ui.filters.sort==2 && Tier(*Find(a.id))!=Tier(*Find(b.id))) return Tier(*Find(a.id))>Tier(*Find(b.id));
+                return u32(a.id)>u32(b.id);
+            });
+            break;
+        case Page::Details: {
+            auto* c=Find(ui.selected);if (!c) break;
+            if (ui.selling) add("Review sale quote",4);
+            else { add("Compare and equip",0);add("Unequip",1,c->wearer); }
+            add(c->locked ? "Unlock this copy" : "Lock this copy",2);add("Eligible wearers",3);
+            break;
+        }
+        case Page::Wearers: {
+            auto* c=Incoming();if (!c || !c->id) break;
+            for (int f=0;f<TESS_RECRUIT_COUNT;++f) if (Recruited(f)) add(std::string(FighterName(f))+
+                (Eligible(f,c->base)?"":" - incompatible"),f,Eligible(f,c->base));
+            break;
+        }
+        case Page::Filters: {
+            const auto& f=ui.filters;
+            add("Name: "+(f.search.empty()?std::string("Any"):f.search),0);
+            add("Slot: "+std::string(f.slot ? Slots[f.slot-1] : "Any"),1);
+            add("Fighter: "+std::string(f.fighter ? FighterName(f.fighter-1):"Any"),2);
+            add("Affix: "+std::string(f.effect ? Effects[f.effect] : "Any"),3);
+            add("Tier: "+std::string(f.tier ? Tiers[f.tier-1] : "Any"),4);
+            add("Status: "+std::string(Protection[f.protection]),5);add("Sort: "+std::string(Orders[f.sort]),6);
+            add("Clear filters",7);break;
+        }
+        case Page::Loadout:
+            for (int s=0;s<TESS_GEAR_SLOT_COUNT;++s) {
+                const auto* c=Worn(ui.fighter,s);
+                add(std::string(Slots[s])+"  "+(c ? Catalog[c->base].name : s==TESS_MAIN_HAND ? "Joining weapon":"Empty"),s);
+            }
+            break;
+        case Page::Pending:
+            for (int j=0;j<TESS_GEAR_CLAIMS*2;++j) {
+                auto& c=Data().pending[j/2][j%2];if (c.id) add(std::string(Catalog[c.base].name)+" "+Tiers[Tier(c)],j);
+            }
+            break;
+        case Page::Offers:
+            for (int j=2*ui.merchant;j<2*ui.merchant+2;++j) {
+                auto& o=Data().offers[j]; if (o.copy.id) add(std::string(Catalog[o.copy.base].name)+"  "+(o.sold?"Sold":Value(o.price)),j,!o.sold);
+            }
+            break;
+        case Page::Compare: {
+            auto* c=Incoming();if (!c || !c->id) break;
+            if (ui.pending<0 && ui.offer<0) {
+                add("Equip to "+std::string(FighterName(ui.fighter)),0,Eligible(ui.fighter,c->base));
+                break;
+            }
+            if (Count(c->base)<TESS_GEAR_CAP) add("Keep incoming copy",0);
+            else for (const auto& mine:Data().owned[c->base]) if (mine.id)
+                add("Replace "+CopyLabel(mine),int(mine.id),!mine.locked&&!mine.wearer);
+            if (ui.pending>=0) add("Discard incoming reward",-1);
+            break;
+        }
+        case Page::Sale: add("Review and confirm",0);break;
+        case Page::Confirm: add("Confirm",0);add("Cancel",1);break;
+        default:break;
+    }
+    return rows;
+}
+
+int NextFighter(int f,int direction) {
+    do {f=Wrap(f+direction,TESS_RECRUIT_COUNT);} while (!Recruited(f));return f;
+}
+void Confirm(Action action,Page after) {
+    ui.action=action;ui.afterConfirm=after;Go(Page::Confirm);
+}
+void Back() {
+    switch (ui.page) {
+        case Page::Home:ui.open=false;break;
+        case Page::Groups:case Page::Pending:case Page::Offers:case Page::Loadout:
+            ui.pending=ui.offer=-1;ui.selling=false;Go(Page::Home);break;
+        case Page::Copies:Go(Page::Groups);break;
+        case Page::Filters:Go(Page::Groups);break;
+        case Page::Search:Go(Page::Filters);break;
+        case Page::Details:Go(ui.detailOrigin);break;
+        case Page::Wearers:Go((ui.pending>=0||ui.offer>=0) ? Page::Compare : Page::Details);break;
+        case Page::Compare:Go(ui.compareOrigin);break;
+        case Page::Sale:Go(Page::Details);break;
+        case Page::Confirm:Go(ui.afterConfirm);break;
+    }
+}
+void AdjustFilter(int row,int dir) {
+    auto& f=ui.filters;
+    switch (row) {
+        case 1:f.slot=Wrap(f.slot+dir,TESS_GEAR_SLOT_COUNT+1);break;
+        case 2:do { f.fighter=Wrap(f.fighter+dir,TESS_RECRUIT_COUNT+1); } while(f.fighter && !Recruited(f.fighter-1));break;
+        case 3:f.effect=Wrap(f.effect+dir,EffectCount);break;
+        case 4:f.tier=Wrap(f.tier+dir,8);break;
+        case 5:f.protection=Wrap(f.protection+dir,4);break;
+        case 6:f.sort=Wrap(f.sort+dir,3);break;
+    }
+}
+void Commit(PlayState* play) {
+    const auto* c=Incoming();
+    bool ok=false;
+    switch (ui.action) {
+        case Action::Equip:ok=c && Equip(ui.selected,ui.fighter,EquipSlot(c->base));break;
+        case Action::Unequip:ok=Unequip(ui.selected);break;
+        case Action::Lock:ok=Lock(ui.selected);break;
+        case Action::Sell:ok=Sell(ui.selected,ui.merchant);break;
+        case Action::Buy:ok=Buy(ui.offer,ui.replacement);break;
+        case Action::Keep:case Action::Discard:
+            ok=ResolvePending(ui.pending/2,ui.pending%2,ui.replacement,ui.action==Action::Keep);break;
+    }
+    if (!ok) {Go(ui.afterConfirm);ui.status="Transaction unavailable";return;}
+    Play_PerformSave(play);
+    if (ui.action==Action::Sell) Go(Count(ui.base)?Page::Copies:Page::Groups);
+    else if (ui.action==Action::Buy) {ui.offer=-1;Go(Page::Offers);}
+    else if (ui.action==Action::Keep || ui.action==Action::Discard) {ui.pending=-1;Go(Page::Pending);}
+    else Go(Page::Details);
+    ui.status="Saved";
+}
+void Select(PlayState* play,const Row& row) {
+    if (!row.enabled) {ui.status="Protected or incompatible";return;}
+    int id=row.id;
+    switch (ui.page) {
+        case Page::Home:
+            ui.pending=ui.offer=-1;ui.selling=id==4;
+            Go(id==1 ? Page::Loadout : id==2 ? Page::Pending : id==3 ? Page::Offers : Page::Groups);
+            break;
+        case Page::Groups:ui.base=id;Go(Page::Copies);break;
+        case Page::Copies:ui.selected=u32(id);ui.detailOrigin=Page::Copies;Go(Page::Details);break;
+        case Page::Loadout: {
+            ui.slot=id;
+            if (auto* c=Worn(ui.fighter,id)) {ui.selected=c->id;ui.detailOrigin=Page::Loadout;Go(Page::Details);}
+            else {ui.filters={};ui.filters.slot=id+1;ui.filters.fighter=ui.fighter+1;Go(Page::Groups);}
+            break;
+        }
+        case Page::Pending:ui.pending=id;ui.offer=-1;ui.compareOrigin=Page::Pending;Go(Page::Compare);break;
+        case Page::Offers:ui.offer=id;ui.pending=-1;ui.compareOrigin=Page::Offers;Go(Page::Compare);break;
+        case Page::Details:
+            if (id==0) {ui.compareOrigin=Page::Details;Go(Page::Compare);}
+            else if (id==1) Confirm(Action::Unequip,Page::Details);
+            else if (id==2) Confirm(Action::Lock,Page::Details);
+            else if (id==3) Go(Page::Wearers);
+            else Go(Page::Sale);
+            break;
+        case Page::Wearers:ui.fighter=id;ui.compareOrigin=ui.pending>=0?Page::Pending:ui.offer>=0?Page::Offers:Page::Details;Go(Page::Compare);break;
+        case Page::Filters:
+            if (!id) {ui.letter=0;Go(Page::Search);}
+            else if (id==7) {ui.filters={};Go(Page::Groups);}
+            else AdjustFilter(id,1);
+            break;
+        case Page::Compare:
+            if (ui.pending<0 && ui.offer<0) Confirm(Action::Equip,Page::Compare);
+            else {
+                ui.replacement=id>0 ? u32(id) : 0;
+                if (ui.offer>=0 && Tesseract_GetRupees()<Data().offers[ui.offer].price) {ui.status="Insufficient rupees";return;}
+                Confirm(ui.offer>=0 ? Action::Buy : id<0 ? Action::Discard : Action::Keep,Page::Compare);
+            }
+            break;
+        case Page::Sale: {
+            auto* c=Find(ui.selected);
+            if (!c) return;
+            if (const char* reason = SaleBlockReason(*c, Count(c->base), SaleQuote(*c, ui.merchant).Total())) {
+                ui.status = reason;
+                return;
+            }
+            Confirm(Action::Sell,Page::Sale);break;
+        }
+        case Page::Confirm:if (id) Back();else Commit(play);break;
+        default:break;
+    }
+}
+void Handle(PlayState* play) {
+    auto& in=play->state.input[0];
+    u16 p=in.press.button;
+    int vertical=(p&BTN_DDOWN || (in.cur.stick_y < -28 && in.prev.stick_y >= -28)) ? 1 :
+                 (p&BTN_DUP || (in.cur.stick_y > 28 && in.prev.stick_y <= 28)) ? -1 : 0;
+    int horiz=(p&BTN_DRIGHT || (in.cur.stick_x > 28 && in.prev.stick_x <= 28)) ? 1 :
+              (p&BTN_DLEFT || (in.cur.stick_x < -28 && in.prev.stick_x >= -28)) ? -1 : 0;
+    if (p&BTN_B) {Back();return;}
+    if (ui.page==Page::Search) {
+        if (horiz||vertical) ui.letter=Wrap(ui.letter+horiz+vertical,27);
+        else if (p&BTN_A && ui.filters.search.size()<20) ui.filters.search+=ui.letter==26?' ':char('a'+ui.letter);
+        else if (p&BTN_CLEFT && !ui.filters.search.empty()) ui.filters.search.pop_back();
+        else if (p&BTN_R) Go(Page::Groups);
+        return;
+    }
+    auto rows=Choices();
+    ui.cursor=std::clamp(ui.cursor,0,std::max(0,int(rows.size())-1));
+    if (vertical && !rows.empty()) {ui.cursor=Wrap(ui.cursor+vertical,int(rows.size()));ui.status.clear();}
+    else if (ui.page==Page::Groups && (p&BTN_CUP)) Go(Page::Filters);
+    else if (ui.page==Page::Filters && horiz && !rows.empty()) AdjustFilter(rows[ui.cursor].id,horiz);
+    else if (ui.page==Page::Loadout && horiz) ui.fighter=NextFighter(ui.fighter,horiz);
+    else if (ui.page==Page::Compare && (p&BTN_CUP)) Go(Page::Wearers);
+    else if (ui.page==Page::Compare && (p&BTN_CDOWN)) ui.slot=ui.slot==TESS_ACCESSORY_TWO?TESS_ACCESSORY_ONE:TESS_ACCESSORY_TWO;
+    else if (ui.page==Page::Compare && horiz && ui.pending<0 && ui.offer<0) ui.fighter=NextFighter(ui.fighter,horiz);
+    else if ((p&BTN_A) && !rows.empty()) Select(play,rows[ui.cursor]);
+}
+
+enum class Ink { Paper, Gold, Green, Muted };
+void Text(GfxPrint& pr,int x,int y,std::string_view text,Ink ink=Ink::Paper) {
+    switch(ink) {
+        case Ink::Gold:GfxPrint_SetColor(&pr,255,218,132,255);break;
+        case Ink::Green:GfxPrint_SetColor(&pr,159,215,192,255);break;
+        case Ink::Muted:GfxPrint_SetColor(&pr,161,157,148,255);break;
+        default:GfxPrint_SetColor(&pr,243,239,224,255);break;
+    }
+    GfxPrint_SetPosPx(&pr,x,y);GfxPrint_Printf(&pr,"%.*s",int(text.size()),text.data());
+}
+void Lines(GfxPrint& pr,int x,int& y,const std::string& s,int cols=36,Ink ink=Ink::Paper) {
+    for (size_t at=0;at<s.size();) {
+        size_t len=std::min<size_t>(cols,s.size()-at);
+        if (at+len<s.size()) {auto cut=s.rfind(' ',at+len);if(cut!=std::string::npos && cut>at) len=cut-at;}
+        Text(pr,x,y,std::string_view(s).substr(at,len),ink);y+=10;at+=len;
+        while (at<s.size() && s[at]==' ') ++at;
+    }
+}
+void Panel(Gfx*& g,int x1,int y1,int x2,int y2,u16 color) {
+    gDPPipeSync(g++);gDPSetCycleType(g++,G_CYC_FILL);gDPSetFillColor(g++,(u32(color)<<16)|color);gDPFillRectangle(g++,x1,y1,x2,y2);
+}
+void CopyColumn(GfxPrint& pr,int x,const TesseractGearCopy* c) {
+    if (!c || !c->id) {Text(pr,x,63,"Empty",Ink::Muted);return;}
+    Text(pr,x,63,std::string_view(Catalog[c->base].name).substr(0,18),Ink::Gold);
+    Text(pr,x,73,"#"+std::to_string(c->id),Ink::Green);
+    Text(pr,x,83,Tiers[Tier(*c)],Ink::Green);
+    for (int i=0;i<3 && c->affix[i];++i) {
+        TesseractGearCopy line{};line.affix[0]=c->affix[i];line.tier[0]=c->tier[i];
+        Text(pr,x,93+10*i,Detail(line));
+    }
+    Text(pr,x,123,std::string(c->locked?"Locked ":"")+Who(*c),Ink::Green);
+}
+std::string PrintableWearers(u8 base) {
+    std::string names;
+    for (int f=0;f<TESS_RECRUIT_COUNT;++f) if (Recruited(f) && Eligible(f,base)) {
+        if (!names.empty()) names+=", ";names+=FighterName(f);
+    }
+    return names.empty()?"None recruited":names;
+}
+const char* Title() {
+    switch(ui.page) {
+        case Page::Home:return ui.merchant>=0?Merchants[ui.merchant]:"Combat gear";
+        case Page::Groups:return ui.selling?"Sell gear":"Shared inventory";
+        case Page::Copies:return Catalog[ui.base].name;
+        case Page::Details:return "Gear details";
+        case Page::Wearers:return "Recruited wearers";
+        case Page::Filters:return "Inventory filters";
+        case Page::Search:return "Find base by name";
+        case Page::Loadout:return "Fighter loadout";
+        case Page::Pending:return "Pending rewards";
+        case Page::Offers:return "Featured stock";
+        case Page::Compare:return "Compare gear";
+        case Page::Sale:return "Buyer quote";
+        case Page::Confirm:return "Confirm transaction";
+    }
+    return "";
+}
+
+void DrawContent(GfxPrint& pr) {
+    constexpr int VisibleRows = 8;
+    const auto rows = Choices();
+    const auto* copy = Incoming();
+    const bool comparison = ui.page == Page::Compare || ui.page == Page::Confirm;
+    const bool offer = ui.offer >= 0 && ui.offer < TESS_GEAR_OFFERS;
+    const bool quote = ui.page == Page::Sale || (ui.page == Page::Confirm && ui.action == Action::Sell);
+    int rowY = 58;
+    std::string_view status = ui.status;
+
+    Text(pr, 19, 21, Title(), Ink::Gold);
+    const std::string balance = "Rupees " + Value(Tesseract_GetRupees());
+    Text(pr, 301 - 8 * static_cast<int>(balance.size()), 34, balance, Ink::Green);
+    if (ui.page == Page::Home && ui.merchant >= 0) {
+        const auto& preference = Preferences[ui.merchant];
+        Text(pr, 20, 43, std::string(preference.family) + " / " + Effects[preference.affix], Ink::Green);
+    } else if (ui.page == Page::Search) {
+        Text(pr, 20, 61, ui.filters.search + "_", Ink::Gold);
+        const char letter = ui.letter == 26 ? ' ' : static_cast<char>('a' + ui.letter);
+        Text(pr, 20, 87, ui.letter == 26 ? "[Space]" : std::string("[") + letter + "]");
+        Text(pr, 20, 160, "Directions choose a letter", Ink::Green);
+        Text(pr, 20, 175, "A Add   C-Left Delete   R Search", Ink::Green);
+    } else if (quote && copy && ui.merchant >= 0) {
+        const Quote price = SaleQuote(*copy, ui.merchant);
+        const int owned = Count(copy->base);
+        const int minimum = Data().questBase[copy->base];
+        const char* blocked = SaleBlockReason(*copy, owned, price.Total());
+        const int remaining = blocked ? owned : owned - 1;
+        if (blocked) status = blocked;
+
+        const auto& preference = Preferences[ui.merchant];
+        std::string baseLabel = "Base premium";
+        std::string affixLabel = "Affix premium";
+        if (price.basePremium) baseLabel += std::string(" (") + preference.family + ")";
+        if (price.affixPremium) affixLabel += std::string(" (") + Effects[preference.affix] + ")";
+
+        Text(pr, 20, 52, std::string(Catalog[copy->base].name) + " #" + std::to_string(copy->id), Ink::Gold);
+        Text(pr, 20, 67, "Owned " + std::to_string(owned) + "  Minimum " + std::to_string(minimum) +
+                             "  Remaining " + std::to_string(remaining));
+        Text(pr, 20, 82, "Sale value  " + Value(price.base));
+        Text(pr, 20, 94, baseLabel + "  " + Value(price.basePremium));
+        Text(pr, 20, 106, affixLabel + "  " + Value(price.affixPremium));
+        Text(pr, 20, 118, "Payment  " + Value(price.Total()), Ink::Green);
+        rowY = 139;
+    } else if (comparison && copy && copy->id) {
+        const TesseractGearCopy* other = nullptr;
+        if (offer || ui.pending >= 0) {
+            u32 replacement = ui.replacement;
+            if (ui.page == Page::Compare && ui.cursor < static_cast<int>(rows.size())) {
+                replacement = rows[ui.cursor].id > 0 ? static_cast<u32>(rows[ui.cursor].id) : 0;
+            }
+            if (replacement) other = Find(replacement);
+        } else if (Eligible(ui.fighter, copy->base)) {
+            other = Worn(ui.fighter, EquipSlot(copy->base));
+        }
+        Text(pr, 20, 51, offer || ui.pending >= 0 ? "Incoming" : "Selected", Ink::Gold);
+        Text(pr, 164, 51, offer || ui.pending >= 0 ? "Replacement" : "Current loadout", Ink::Gold);
+        CopyColumn(pr, 20, copy);
+        CopyColumn(pr, 164, other);
+        if (offer) {
+            const u32 base = BuyBase(copy->base);
+            const u32 price = Data().offers[ui.offer].price;
+            const u32 premium = price > base ? price - base : 0;
+            Text(pr, 20, 133, "Base price " + Value(base));
+            Text(pr, 164, 133, "Total " + Value(price), Ink::Green);
+            Text(pr, 20, 144, "Affix premium " + Value(premium));
+        }
+        rowY = offer ? 156 : 149;
+    } else if (ui.page == Page::Details && copy) {
+        Text(pr, 20, 48, Catalog[copy->base].name, Ink::Gold);
+        Text(pr, 20, 62, CopyLabel(*copy), Ink::Green);
+        int detailY = 76;
+        Lines(pr, 20, detailY, Detail(*copy), 34);
+        Lines(pr, 20, detailY, "Wearers " + PrintableWearers(copy->base), 34, Ink::Green);
+        if (Data().questBase[copy->base]) Text(pr, 20, detailY, "Quest sale minimum 1", Ink::Muted);
+        rowY = std::max(121, detailY + 12);
+    } else if (ui.page == Page::Loadout) {
+        Text(pr, 20, 43, FighterName(ui.fighter), Ink::Green);
+    }
+
+    const int capacity = std::min(VisibleRows, (193 - rowY) / 11);
+    const int count = static_cast<int>(rows.size());
+    const int start = std::clamp(ui.cursor - capacity + 1, 0, std::max(0, count - capacity));
+    for (int i = start; i < std::min(count, start + capacity); ++i) {
+        const Row& row = rows[i];
+        const Ink ink = !row.enabled ? Ink::Muted : i == ui.cursor ? Ink::Gold : Ink::Paper;
+        Text(pr, 17, rowY, i == ui.cursor ? ">" : " ", ink);
+        Text(pr, 29, rowY, std::string_view(row.text).substr(0, 34), ink);
+        rowY += 11;
+    }
+    if (rows.empty() && ui.page != Page::Search) Text(pr, 20, rowY, "No matches", Ink::Muted);
+    if (capacity < count) Text(pr, 256, 187, std::to_string(ui.cursor + 1) + "/" + std::to_string(count), Ink::Muted);
+    if (!status.empty()) Text(pr, 20, 197, status, Ink::Gold);
+    if (ui.page == Page::Groups) {
+        Text(pr, 20, 210, "A Open    C-Up Filters    B Back", Ink::Green);
+    } else if (ui.page == Page::Compare) {
+        Text(pr, 20, 210, offer || ui.pending >= 0 ? "A Choose    C-Up Wearers    B Back" :
+                                                     "A Equip  Left/Right Wearer  B Back", Ink::Green);
+    } else {
+        Text(pr, 20, 210, "A Select    B Back", Ink::Green);
+    }
+}
+
+void Draw(PlayState* play) {
+    GraphicsContext* ctx = play->state.gfxCtx;
+    Gfx* start = ctx->polyOpa.p;
+    Gfx* gfx = Graph_GfxPlusOne(start);
+    gSPDisplayList(ctx->overlay.p++, gfx);
+    Panel(gfx, 9, 13, 309, 226, GPACK_RGBA5551(14, 20, 29, 1));
+    gDPPipeSync(gfx++);
+    gDPSetCycleType(gfx++, G_CYC_1CYCLE);
+    GfxPrint printer{};
+    GfxPrint_Init(&printer);
+    GfxPrint_Open(&printer, gfx);
+    DrawContent(printer);
+    gfx = GfxPrint_Close(&printer);
+    GfxPrint_Destroy(&printer);
+    gSPEndDisplayList(gfx++);
+    Graph_BranchDlist(start, gfx);
+    ctx->polyOpa.p = gfx;
+}
+
+int Merchant(s16 shopkeeperType) {
+    switch (shopkeeperType) {
+        case OSSAN_TYPE_KOKIRI: return 0;
+        case OSSAN_TYPE_GORON: return 1;
+        case OSSAN_TYPE_ZORA: return 2;
+        default: return -1;
+    }
+}
+}
+
+extern "C" void Tesseract_OpenGearMenu(void) {
+    if (!gSaveContext.ship.tesseractEnabled) return;
+    ui = {};
+    ui.open = true;
+}
+
+extern "C" bool Tesseract_UpdateGearMenu(PlayState* play) {
+    if (!gSaveContext.ship.tesseractEnabled || !ui.open || ui.merchant >= 0) return false;
+    if (play->state.input[0].press.button & BTN_START) {
+        ui.open = false;
+        return false;
+    }
+    Handle(play);
+    return true;
+}
+
+extern "C" bool Tesseract_DrawGearMenu(PlayState* play) {
+    if (!gSaveContext.ship.tesseractEnabled || !ui.open || ui.merchant >= 0) return false;
+    Draw(play);
+    return true;
+}
+
+extern "C" s32 Tesseract_UpdateGearShop(PlayState* play, s16 shopkeeperType) {
+    const int merchant = Merchant(shopkeeperType);
+    if (!gSaveContext.ship.tesseractEnabled || merchant < 0) return 0;
+    const bool continuing = vendorPlay == play && vendor == merchant && play->gameplayFrames - vendorFrame <= 1;
+    vendorPlay = play;
+    vendorFrame = play->gameplayFrames;
+    vendor = merchant;
+    auto& input = play->state.input[0];
+    if (!continuing && ui.merchant >= 0) ui = {};
+    if (!ui.open || ui.merchant != merchant) {
+        if (!(input.press.button & BTN_CUP) || Message_GetState(&play->msgCtx) != TEXT_STATE_CHOICE) return 0;
+        ui = {};
+        ui.open = true;
+        ui.merchant = merchant;
+        PrepareOffers(play, merchant);
+    } else {
+        Handle(play);
+    }
+    input.press.button &= ~(BTN_A | BTN_B | BTN_START | BTN_CUP | BTN_CDOWN | BTN_CLEFT | BTN_CRIGHT |
+                            BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT | BTN_R);
+    return ui.open ? 1 : -1;
+}
+
+extern "C" void Tesseract_DrawGearShop(PlayState* play) {
+    if (!gSaveContext.ship.tesseractEnabled || vendorPlay != play || play->gameplayFrames - vendorFrame > 1) return;
+    if (ui.open && ui.merchant == vendor) {
+        Draw(play);
+    } else if (Message_GetState(&play->msgCtx) == TEXT_STATE_CHOICE) {
+        GfxPrint printer{};
+        GfxPrint_Init(&printer);
+        GfxPrint_Open(&printer, play->state.gfxCtx->overlay.p);
+        Text(printer, 20, 15, "C-Up  Combat gear", Ink::Gold);
+        play->state.gfxCtx->overlay.p = GfxPrint_Close(&printer);
+        GfxPrint_Destroy(&printer);
+    }
+}

@@ -7,6 +7,7 @@
 #include "soh/Enhancements/enhancementTypes.h"
 #include "soh/Enhancements/randomizer/randomizer_check_objects.h"
 #include "soh/Enhancements/randomizer/randomizer.h"
+#include "soh/Enhancements/Tesseract/NewGamePlus.h"
 #include "soh/Enhancements/randomizer/settings.h"
 #include "soh/ShipUtils.h"
 #include "soh/SohGui/SohGui.hpp"
@@ -31,6 +32,9 @@ static bool locationsDirty = true;
 static bool tricksDirty = true;
 static int32_t prevMQDungeonSetting;
 static char seedString[MAX_SEED_STRING_SIZE];
+extern "C" const char* Tesseract_InputSeed() {
+    return CVarGetInteger(CVAR_RANDOMIZER_SETTING("ManualSeedEntry"), 0) ? seedString : "";
+}
 static std::set<RandomizerCheck> excludedLocations;
 static std::set<RandomizerTrick> enabledTricks;
 static std::set<RandomizerTrick> enabledGlitches;
@@ -709,7 +713,8 @@ void SohMenu::AddMenuRandomizer() {
             GenerateRandomizer(CVarGetInteger(CVAR_RANDOMIZER_SETTING("ManualSeedEntry"), 0) ? seedString : "");
         })
         .PreFunc([](WidgetInfo& info) {
-            info.options->disabled = (gSaveContext.gameMode != GAMEMODE_FILE_SELECT) || GameInteractor::IsSaveLoaded();
+            info.options->disabled = (gSaveContext.gameMode != GAMEMODE_FILE_SELECT) || GameInteractor::IsSaveLoaded() ||
+                                     Tesseract_InSeedSetup();
         })
         .Options(ButtonOptions()
                      .Size(ImVec2(250.f, 0.f))

@@ -3,6 +3,7 @@
 
 #include <libultraship/libultra.h>
 #include "z64math.h"
+#include "tesseract_gear.h"
 #include "z64audio.h"
 #include "soh/Enhancements/randomizer/randomizerEnums.h"
 #include "soh/Enhancements/gameplaystats.h"
@@ -266,6 +267,96 @@ typedef struct ShipQuestSaveContextData {
     ShipQuestSpecificSaveContextData data;
 } ShipQuestSaveContextData;
 
+typedef enum { TESS_LEAD_LINK, TESS_LEAD_LINKLE, TESS_LEAD_COUNT } TesseractLead;
+typedef enum { TESS_OUTFIT_FOREST, TESS_OUTFIT_TRAIL, TESS_OUTFIT_WAYFARER, TESS_OUTFIT_COUNT } TesseractOutfit;
+typedef enum {
+    TESS_RECRUIT_NONE,
+    TESS_RECRUIT_RAURU,
+    TESS_RECRUIT_SARIA,
+    TESS_RECRUIT_DARUNIA,
+    TESS_RECRUIT_RUTO,
+    TESS_RECRUIT_IMPA,
+    TESS_RECRUIT_NABOORU,
+    TESS_RECRUIT_SHEIK,
+    TESS_RECRUIT_BIGGORON,
+    TESS_RECRUIT_NAVI,
+    TESS_RECRUIT_COUNTERPART,
+    TESS_RECRUIT_COUNT
+} TesseractRecruit;
+typedef enum {
+    TESS_TACTIC_OFF,
+    TESS_TACTIC_INTERRUPT,
+    TESS_TACTIC_FOCUS,
+    TESS_TACTIC_ATTACK,
+    TESS_TACTIC_CASTING,
+    TESS_TACTIC_GROUP,
+    TESS_TACTIC_WOUNDED,
+    TESS_TACTIC_GUARD_UP,
+    TESS_TACTIC_ELEMENTAL_WEAKNESS,
+    TESS_TACTIC_COUNT
+} TesseractTactic;
+typedef enum { TESS_TARGET_NEAREST, TESS_TARGET_LINK, TESS_TARGET_WOUNDED, TESS_TARGET_COUNT } TesseractTarget;
+typedef enum {
+    TESS_ACTION_BASIC, TESS_ACTION_SIGNATURE, TESS_ACTION_L10, TESS_ACTION_L25, TESS_ACTION_L40,
+    TESS_ACTION_L55, TESS_ACTION_L70, TESS_ACTION_PERSONAL, TESS_ACTION_MASTERY, TESS_ACTION_L100, TESS_ACTION_COUNT,
+    TESS_ACTION_RED_POTION = TESS_ACTION_COUNT, TESS_ORDER_ACTION_COUNT
+} TesseractAction;
+typedef enum {
+    TESS_STAT_STRENGTH, TESS_STAT_DEXTERITY, TESS_STAT_INTELLIGENCE, TESS_STAT_WISDOM, TESS_STAT_STAMINA, TESS_STAT_COUNT
+} TesseractStat;
+typedef struct {
+    u32 xp;
+    u32 permanent[TESS_STAT_COUNT];
+    u16 manaSpent;
+    u16 hpSpent;
+    u8 level;
+    u8 power;
+    u8 trialCleared;
+    u8 upgrade;
+    u8 mastery;
+} TesseractFighter;
+enum { TESS_TACTIC_ROWS = 3, TESS_ORDER_ENEMY_CASTING = 1, TESS_ORDER_ENEMY_GROUPED = 2 };
+
+typedef struct {
+    u8 lead;
+    u8 outfit;
+    u8 ownedOutfits;
+    u16 recruits; // Bit (1 << recruit ID). NONE has no bit.
+    u8 activeParty[2];
+    u8 learnedOrders;
+    u8 tactics[TESS_RECRUIT_COUNT][TESS_TACTIC_ROWS];
+    u8 tacticTargets[TESS_RECRUIT_COUNT][TESS_TACTIC_ROWS];
+    u8 tacticActions[TESS_RECRUIT_COUNT][TESS_TACTIC_ROWS];
+    u8 redPotionAssigned;
+    u8 naviKnown;
+    u8 naviHeard;
+    u8 sheikStep;
+    u8 forgeStep;
+    u8 witnessedMeetings;
+    u8 naviLook;
+    u8 completed;
+    u16 rulesVersion;
+    u32 cycle;
+    u32 seed;
+    u32 rupees;
+    TesseractFighter fighters[TESS_RECRUIT_COUNT];
+    u32 chestClaims[124];
+    u16 bossClaims;
+    u16 encounterKey;
+    u16 encounterParticipants;
+    u16 encounterLevels;
+    u8 encounterFighters;
+    u8 encounterMilestones;
+    u32 namedClaims;
+    u8 dungeonEventState[3];
+    u32 goblinStolen;
+    u16 eventClock[3];
+    u8 eventHealth[3];
+    u8 eventDefeats[3];
+    u8 eventParticipation;
+    TesseractGearState gear;
+} TesseractCampaign;
+
 typedef struct ShipSaveContextData {
     u16 pendingSale;
     u16 pendingSaleMod;
@@ -279,6 +370,7 @@ typedef struct ShipSaveContextData {
     u16 randomizerInf[(RAND_INF_MAX + 15) / 16];
     u8 resetToSpawn;
     bool tesseractEnabled;
+    TesseractCampaign tesseract;
 } ShipSaveContextData;
 
 #pragma endregion

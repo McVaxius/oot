@@ -8,6 +8,8 @@
 #include "soh/Enhancements/randomizer/savefile.h"
 #include "soh/OTRGlobals.h"
 #include "soh/SaveManager.h"
+#include "soh/Enhancements/Tesseract/Campaign.h"
+#include "soh/Enhancements/Tesseract/NewGamePlus.h"
 #include "soh/Enhancements/speedrun/Speedrun.h"
 #include "soh/ResourceManagerHelpers.h"
 #include <libultraship/bridge/consolevariablebridge.h>
@@ -224,14 +226,15 @@ void Sram_OpenSave() {
     gSaveContext.magicLevel = 0;
 }
 
-void Sram_InitSave(FileChooseContext* fileChooseCtx) {
+bool Sram_InitSave(FileChooseContext* fileChooseCtx) {
     u16 offset;
     u16 j;
     u16* ptr;
     u16 checksum;
 
     u8 currentQuest = fileChooseCtx->questType[fileChooseCtx->buttonIndex];
-    bool isDebug = fileChooseCtx->buttonIndex == 0 && Ship_QuestDebugEnabled(currentQuest);
+    bool nextCycle = currentQuest == QUEST_TESSERACT && fileChooseCtx->tesseractSourceSlot >= 0;
+    bool isDebug = !nextCycle && fileChooseCtx->buttonIndex == 0 && Ship_QuestDebugEnabled(currentQuest);
     Save_InitNewFile(isDebug);
 
     gSaveContext.entranceIndex = ENTR_LINKS_HOUSE_CHILD_SPAWN;
@@ -255,8 +258,13 @@ void Sram_InitSave(FileChooseContext* fileChooseCtx) {
 
     gSaveContext.n64ddFlag = fileChooseCtx->n64ddFlag;
 
-    if (currentQuest == QUEST_TESSERACT) {
-        gSaveContext.ship.tesseractEnabled = true;
+    if (nextCycle) {
+        if (!Tesseract_PrepareNewCycle(fileChooseCtx->tesseractSourceSlot, fileChooseCtx->buttonIndex,
+                                      fileChooseCtx->tesseractLead, fileChooseCtx->tesseractOutfit)) {
+            return false;
+        }
+    } else if (currentQuest == QUEST_TESSERACT) {
+        Tesseract_InitCampaign(fileChooseCtx->tesseractLead, fileChooseCtx->tesseractOutfit);
         gSaveContext.ship.quest.id = QUEST_NORMAL;
     } else if (currentQuest == QUEST_RANDOMIZER && (Randomizer_IsSeedGenerated() || Randomizer_IsSpoilerLoaded())) {
         gSaveContext.ship.quest.id = QUEST_RANDOMIZER;
@@ -272,6 +280,7 @@ void Sram_InitSave(FileChooseContext* fileChooseCtx) {
 
     Save_SaveFile();
     SaveManager_ThreadPoolWait();
+    return !nextCycle || Tesseract_NewCycleSaved(fileChooseCtx->buttonIndex);
 }
 
 void Sram_InitSram(GameState* gameState) {

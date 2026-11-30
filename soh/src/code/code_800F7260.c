@@ -3,6 +3,9 @@
 #include "vt.h"
 
 #include "soh/Enhancements/audio/AudioEditor.h"
+#include "soh/Enhancements/Tesseract/Appearance.h"
+
+extern PlayState* gPlayState;
 
 typedef struct {
     /* 0x00 */ u16 sfxId;
@@ -128,6 +131,13 @@ void Audio_PlaySfxGeneral(u16 sfxId, Vec3f* pos, u8 token, f32* freqScale, f32* 
     size_t i;
     SoundRequest* req;
 
+    // Drinking, scripted reactions and sustained flagged sounds also use the player's projected position.
+    u16 voiceId = sfxId | SFX_FLAG;
+    if (gSaveContext.ship.tesseractEnabled && freqScale == &gSfxDefaultFreqAndVolScale &&
+        voiceId >= NA_SE_VO_LI_SWORD_N && voiceId <= NA_SE_VO_LI_ELECTRIC_SHOCK_LV_KID &&
+        gPlayState != NULL && GET_PLAYER(gPlayState) != NULL && pos == &GET_PLAYER(gPlayState)->actor.projectedPos) {
+        freqScale = Tesseract_DefaultHeroVoicePitch();
+    }
     if (!gSoundBankMuted[SFX_BANK_SHIFT(sfxId)]) {
         req = &sSoundRequests[sSoundRequestWriteIndex];
         if (!gAudioSfxSwapOff) {

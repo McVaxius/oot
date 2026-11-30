@@ -5,6 +5,7 @@
  */
 
 #include "z_en_wf.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "vt.h"
 #include "overlays/actors/ovl_En_Encount1/z_en_encount1.h"
 #include "objects/object_wf/object_wf.h"
@@ -1310,7 +1311,12 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     EnWf_UpdateDamage(this, play);
 
     if (this->actor.colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC) {
+        f32 speed = this->actor.speedXZ;
+        if (this->action == WOLFOS_ACTION_RUN_AT_PLAYER || this->action == WOLFOS_ACTION_RUN_AROUND_PLAYER) {
+            this->actor.speedXZ = Tesseract_EncounterTravelSpeed(&this->actor);
+        }
         Actor_MoveXZGravity(&this->actor);
+        this->actor.speedXZ = speed;
         Actor_UpdateBgCheckInfo(play, &this->actor, 32.0f, 30.0f, 60.0f, 0x1D);
         this->actionFunc(this, play);
         func_80B36F40(this, play);

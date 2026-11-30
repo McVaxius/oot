@@ -3,16 +3,28 @@
 #include "z64.h"
 
 #ifdef __cplusplus
-bool Tesseract_InPilotRoom(PlayState* play);
 bool Tesseract_PilotStep(PlayState* play, Actor& actor, Vec3f point);
+bool Tesseract_SafePartyAnchor(PlayState* play, const Player& player);
+Actor* Tesseract_SelectPartyTarget(PlayState* play, Actor& actor, u8 fighter, u8& action, bool signatureReady);
 bool Tesseract_DaruniaOpenedGuard(Actor* target);
-void Tesseract_DaruniaSetRegroup(bool regroup);
+bool Tesseract_StartDaruniaBurst(PlayState* play, Actor* target);
+f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const Collider* receiver, f32 damage);
+void Tesseract_DaruniaSetOrder(bool focus, bool regroup);
 const char* Tesseract_DaruniaFeedback();
+Actor* Tesseract_DaruniaActor();
+struct TesseractPartyBody {
+    ColliderCylinder collider;
+    s16 recovery;
+    s16 down;
+};
+void Tesseract_InitPartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, s16 radius, s16 height);
+bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, u8 fighter, bool brace);
 
 extern "C" {
 #endif
 
 bool Tesseract_DaruniaAllowsHit(PlayState* play, const Collider* attacker, const Collider* receiver);
+void Tesseract_DaruniaShieldContact(const Collider* attacker, const Collider* receiver);
 
 #ifdef __cplusplus
 }

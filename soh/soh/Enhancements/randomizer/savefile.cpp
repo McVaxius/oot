@@ -1,3 +1,4 @@
+#include "soh/Enhancements/Tesseract/Wallet.h"
 #include <spdlog/spdlog.h>
 
 #include "savefile.h"
@@ -21,6 +22,10 @@ GetItemEntry Randomizer_GetItemFromKnownCheck(RandomizerCheck randomizerCheck, G
 // Item_Give in z_parameter, we'll need to update Item_Give to ensure
 // nothing breaks when calling it without a valid play first.
 void GiveLinkRupees(int numOfRupees) {
+    if (gSaveContext.ship.tesseractEnabled) {
+        Tesseract_ChangeRupees(numOfRupees);
+        return;
+    }
     int maxRupeeCount = 0;
     if (CUR_UPG_VALUE(UPG_WALLET) == 0) {
         maxRupeeCount = 99;

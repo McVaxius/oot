@@ -2,6 +2,7 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 
 #include "playthrough.hpp"
+#include "soh/Enhancements/Tesseract/NewGamePlus.h"
 #include "fill.hpp"
 #include "../location_access.h"
 #include "../rng.h"
@@ -57,7 +58,7 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
         }
     }
 
-    if (CVarGetInteger(CVAR_RANDOMIZER_SETTING("DontGenerateSpoiler"), 0)) {
+    if (!Tesseract_GeneratingPreset() && CVarGetInteger(CVAR_RANDOMIZER_SETTING("DontGenerateSpoiler"), 0)) {
         settingsStr += (char*)gBuildVersion;
     }
 

@@ -30,6 +30,8 @@
 #include "soh/Enhancements/randomizer/randomizer_entrance.h"
 #include "soh/Enhancements/randomizer/randomizer_grotto.h"
 #include "soh/Enhancements/Tesseract/Saria.h"
+#include "soh/Enhancements/Tesseract/PartyMenu.h"
+#include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "soh/frame_interpolation.h"
 #include "soh/OTRGlobals.h"
 #include "soh/Enhancements/savestate_serialize.h"
@@ -2688,6 +2690,9 @@ s32 func_8083442C(Player* this, PlayState* play) {
                     this->heldActor = Actor_SpawnAsChild(
                         &play->actorCtx, &this->actor, play, ACTOR_EN_ARROW, this->actor.world.pos.x,
                         this->actor.world.pos.y, this->actor.world.pos.z, 0, this->actor.shape.rot.y, 0, arrowType);
+                    if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+                        Tesseract_HeroNockArrow(this->heldActor);
+                    }
                 }
             }
         }
@@ -4035,6 +4040,9 @@ s32 Player_GetMovementSpeedAndYaw(Player* this, f32* outSpeedTarget, s16* outYaw
         return false;
     } else {
         *outYawTarget += Camera_GetInputDirYaw(GET_ACTIVE_CAM(play));
+        if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+            *outSpeedTarget *= Tesseract_HeroCombatSpeed(this);
+        }
         return true;
     }
 }
@@ -4411,6 +4419,9 @@ void func_80837948(PlayState* play, Player* this, s32 arg2) {
     u32 dmgFlags;
     s32 temp;
 
+    if (gSaveContext.ship.tesseractEnabled) {
+        Tesseract_HeroBeginSwing(play, this);
+    }
     Player_SetupAction(play, this, Player_Action_808502D0, 0);
     this->unk_844 = 8;
     if (!((arg2 >= PLAYER_MWA_FLIPSLASH_FINISH) && (arg2 <= PLAYER_MWA_JUMPSLASH_FINISH))) {
@@ -4837,6 +4848,11 @@ s32 func_808382DC(Player* this, PlayState* play) {
                     func_8083819C(this, play);
                 }
 
+                if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && sp64 &&
+                    Tesseract_HeroGuarded(play, this)) {
+                    this->linearVelocity *= 0.5f;
+                    this->upperSkelAnime.playSpeed *= 1.3f;
+                }
                 return 0;
             }
 
@@ -9770,6 +9786,9 @@ void Player_Action_Roll(Player* this, PlayState* play) {
     this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET;
 
     ocCollidedActor = NULL;
+    if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+        Tesseract_HeroEvaded(play, this);
+    }
     animDone = LinkAnimation_Update(play, &this->skelAnime);
 
     if (LinkAnimation_OnFrame(&this->skelAnime, 8.0f)) {
@@ -11814,6 +11833,8 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
     Player_UpdateInterface(play, this);
     Player_UpdateZTargeting(this, play);
     if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+        Tesseract_HeroStartGuard(play, input);
+        Tesseract_BurstInput(play, this, input);
         Tesseract_SariaProcessInput(play, this, input);
     }
 
@@ -14834,7 +14855,8 @@ void Player_Action_8084FB10(Player* this, PlayState* play) {
             this->av1.actionVar1++;
         }
 
-        if (func_80832594(this, 1, 100)) {
+        if (func_80832594(this, 1, (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) ?
+                                    Tesseract_HeroIceThreshold() : 100)) {
             this->av1.actionVar1 = -1;
             EffectSsIcePiece_SpawnBurst(play, &this->actor.world.pos, this->actor.scale.x);
             Player_PlaySfx(this, NA_SE_PL_ICE_BROKEN);
@@ -15016,6 +15038,16 @@ void Player_UpdateBunnyEars(Player* this) {
 }
 
 s32 Player_ActionHandler_7(Player* this, PlayState* play) {
+    // Action handler 7 runs at the native sword-attack opportunity. Other actions can still preempt the sweep.
+    if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) &&
+        !(this->stateFlags1 & PLAYER_STATE1_SHIELDING) &&
+        this->heldItemAction >= PLAYER_IA_SWORD_MASTER && this->heldItemAction <= PLAYER_IA_SWORD_BIGGORON &&
+        !Player_HoldsBrokenKnife(this) && Tesseract_CommitHeroSweep(play, this)) {
+        this->unk_845 = 0;
+        func_80837948(play, this, D_80854380[Player_HoldsTwoHandedWeapon(this)]);
+        this->stateFlags2 |= PLAYER_STATE2_SPIN_ATTACKING;
+        return 1;
+    }
     if (func_8083C6B8(play, this) == 0) {
         if (func_8083BB20(this) != 0) {
             s32 sp24 = func_80837818(this);

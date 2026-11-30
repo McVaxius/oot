@@ -36,6 +36,7 @@ typedef struct {
     bool hasFishingRod;
     bool fishingPoleShuffled;
     bool tesseractEnabled;
+    u8 tesseractLead;
 } SaveFileMetaInfo;
 
 typedef enum {
@@ -91,6 +92,8 @@ class SaveManager {
     void SaveGlobal();
     void LoadFile(int fileNum);
     bool SaveFile_Exist(int fileNum);
+    bool ReadClearedCampaign(int slot, TesseractCampaign& campaign);
+    bool CanCreateCampaign(int slot);
     void ThreadPoolWait();
 
     // Adds a function that is called when we are intializing a save, including when we are loading a save.
@@ -165,7 +168,7 @@ class SaveManager {
 
     void SaveFileThreaded(int fileNum, const SaveContext& saveContext, int sectionID);
 
-    void InitMeta(int slotNum, bool tesseractEnabled);
+    void InitMeta(int slotNum, const ShipSaveContextData& ship);
     void StartupCheckAndInitMeta(int slotNum);
     static void InitFileImpl(bool isDebug);
     static void InitFileNormal();
@@ -174,6 +177,10 @@ class SaveManager {
 
     static void LoadRandomizer();
     static void SaveRandomizer(const SaveContext& saveContext, int sectionID, bool fullSave);
+
+    static void LoadCampaign();
+    static bool DecodeCampaign(const nlohmann::json& section, TesseractCampaign& out);
+    static void SaveCampaign(const SaveContext& saveContext, int sectionID, bool fullSave);
 
     static void LoadBaseVersion1();
     static void LoadBaseVersion2();

@@ -1,4 +1,5 @@
-﻿#include "soh/OTRGlobals.h"
+﻿#include "soh/Enhancements/Tesseract/Wallet.h"
+#include "soh/OTRGlobals.h"
 
 #include <ship/window/Window.h>
 
@@ -2639,7 +2640,14 @@ void RandomizerOnGameFrameUpdateHandler() {
     }
 
     if (Flags_GetRandomizerInf(RAND_INF_HAS_INFINITE_MONEY)) {
-        gSaveContext.rupees = static_cast<s16>(CUR_CAPACITY(UPG_WALLET));
+        if (gSaveContext.ship.tesseractEnabled) {
+            u32 capacity = CUR_CAPACITY(UPG_WALLET);
+            if (Tesseract_GetRupees() < capacity) {
+                Tesseract_ChangeRupees(capacity - Tesseract_GetRupees());
+            }
+        } else {
+            gSaveContext.rupees = static_cast<s16>(CUR_CAPACITY(UPG_WALLET));
+        }
     }
 
     if (!Flags_GetRandomizerInf(RAND_INF_HAS_WALLET)) {

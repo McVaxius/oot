@@ -5,6 +5,7 @@
  */
 
 #include "z_en_tite.h"
+#include "soh/Enhancements/Tesseract/Story.h"
 #include "overlays/actors/ovl_En_Encount1/z_en_encount1.h"
 #include "overlays/effects/ovl_Effect_Ss_Dead_Sound/z_eff_ss_dead_sound.h"
 #include "vt.h"
@@ -865,6 +866,9 @@ void EnTite_CheckDamage(Actor* thisx, PlayState* play) {
                     Actor_ApplyDamage(thisx);
                 }
                 if (thisx->colChkInfo.health == 0) {
+                    if (gSaveContext.ship.tesseractEnabled) {
+                        Tesseract_ForgeTektite(play, &this->collider.elements[0].info);
+                    }
                     EnTite_SetupDeathCry(this);
                 } else {
                     // Flip tektite back up if it's on its back

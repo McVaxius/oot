@@ -1612,6 +1612,13 @@ typedef struct FileChooseContext {
     uint8_t speedrunOffset;
     int16_t speedrunUIAlpha;
     uint16_t speedrunArrowOffset;
+    u8 tesseractLead;
+    u8 tesseractOutfit;
+    bool tesseractChoosingOutfit;
+    bool tesseractPreviewChild;
+    s8 tesseractSourceSlot;
+    bool tesseractChoosingSource;
+    bool tesseractWaitingForSeed;
 } FileChooseContext; // size = 0x1CAE0
 
 // Macros for `EntranceInfo.field`

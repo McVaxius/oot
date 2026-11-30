@@ -5,6 +5,7 @@
  */
 
 #include "z_en_firefly.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "objects/object_firefly/object_firefly.h"
 #include "overlays/actors/ovl_Obj_Syokudai/z_obj_syokudai.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
@@ -696,7 +697,12 @@ void EnFirefly_Update(Actor* thisx, PlayState* play2) {
             if (this->actionFunc != EnFirefly_Rebound) {
                 this->actor.world.rot.x = 0x1554 - this->actor.shape.rot.x;
             }
+            f32 speed = this->actor.speedXZ;
+            if (this->actionFunc == EnFirefly_FlyIdle) {
+                this->actor.speedXZ = Tesseract_EncounterTravelSpeed(&this->actor);
+            }
             Actor_MoveXYZ(&this->actor);
+            this->actor.speedXZ = speed;
         }
     }
 

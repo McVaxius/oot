@@ -1,0 +1,257 @@
+#include "HeroCombat.h"
+#include <algorithm>
+#include <cmath>
+#include <unordered_map>
+#include "Darunia.h"
+#include "Progression.h"
+#include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/ShipInit.hpp"
+
+extern "C" {
+#include "global.h"
+#include "src/overlays/actors/ovl_En_Test/z_en_test.h"
+void EnTest_SetupStunned(EnTest* stalfos);
+extern PlayState* gPlayState;
+}
+
+namespace {
+struct Contact {
+    Actor* source;
+    u32 frame;
+    bool counter;
+    bool stagger;
+};
+
+std::unordered_map<Actor*, Contact> contacts;
+std::unordered_map<Actor*, bool> projectiles;
+bool swingCredited = false;
+bool guardArmed = false;
+u32 guardFrame;
+Actor* guarded;
+Actor* evaded;
+Actor* comboTarget;
+u32 counterFrame;
+u32 evadeFrame;
+u32 comboFrame;
+int comboHits = 0;
+
+bool Hostile(const Actor* actor) {
+    return actor && actor->update && actor->colChkInfo.health && (actor->flags & ACTOR_FLAG_HOSTILE) &&
+           (actor->category == ACTORCAT_ENEMY || actor->category == ACTORCAT_BOSS);
+}
+
+void Forget(void* ptr) {
+    Actor* actor = static_cast<Actor*>(ptr);
+    contacts.erase(actor);
+    projectiles.erase(actor);
+    for (auto it = contacts.begin(); it != contacts.end();) {
+        if (it->second.source == actor) {
+            it = contacts.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    if (guarded == actor)
+        guarded = nullptr;
+    if (evaded == actor)
+        evaded = nullptr;
+    if (comboTarget == actor)
+        comboTarget = nullptr;
+}
+
+void Reset() {
+    contacts.clear();
+    projectiles.clear();
+    guarded = evaded = comboTarget = nullptr;
+    swingCredited = guardArmed = false;
+    comboHits = 0;
+}
+
+void RegisterHero() {
+    auto* hooks = GameInteractor::Instance;
+    hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>(Reset);
+    hooks->RegisterGameHook<GameInteractor::OnSceneInit>([](s16) { Reset(); });
+    hooks->RegisterGameHook<GameInteractor::OnActorDestroy>(Forget);
+}
+static RegisterShipInitFunc registerHero(RegisterHero);
+} // namespace
+
+extern "C" void Tesseract_HeroBeginSwing(PlayState* play, Player* player) {
+    if (player == GET_PLAYER(play)) {
+        swingCredited = false;
+    }
+}
+
+extern "C" void Tesseract_HeroNockArrow(Actor* arrow) {
+    if (arrow && arrow->id == ACTOR_EN_ARROW) {
+        projectiles[arrow] = false;
+    }
+}
+
+extern "C" void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow) {
+    Player* player = GET_PLAYER(play);
+    Actor* lock = player->focusActor;
+    if (!projectiles.count(arrow) || !Hostile(lock) || (lock->room >= 0 && lock->room != play->roomCtx.curRoom.num) ||
+        !Player_CheckHostileLockOn(player)) {
+        return;
+    }
+    TesseractFighterSheet sheet{};
+    if (!Tesseract_GetFighterSheet(0, &sheet))
+        return;
+    s16 correction = std::min(720, 12 + sheet.total[TESS_STAT_DEXTERITY] * 2);
+    if (Tesseract_CanUseTechnique(0, TESS_ACTION_L70))
+        correction += 140;
+    Math_ScaledStepToS(&arrow->world.rot.y, Math_Vec3f_Yaw(&arrow->world.pos, &lock->focus.pos), correction);
+    Math_ScaledStepToS(&arrow->world.rot.x, Math_Vec3f_Pitch(&arrow->world.pos, &lock->focus.pos), correction);
+}
+
+extern "C" f32 Tesseract_HeroCombatSpeed(Player* player) {
+    if (!Hostile(player->focusActor) || !(player->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ||
+        player->stateFlags1 & (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_ON_HORSE)) {
+        return 1.0f;
+    }
+    TesseractFighterSheet sheet{};
+    return Tesseract_GetFighterSheet(0, &sheet) ? 1.0f + std::min(0.035f, sheet.total[TESS_STAT_DEXTERITY] * 0.00035f)
+                                                : 1.0f;
+}
+
+extern "C" s32 Tesseract_HeroIceThreshold() {
+    TesseractFighterSheet sheet{};
+    return Tesseract_GetFighterSheet(0, &sheet) ? 100 - std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], 0, 65)
+                                                : 100;
+}
+
+extern "C" void Tesseract_HeroStartGuard(PlayState* play, Input* input) {
+    if (input->press.button & BTN_R) {
+        guardFrame = play->gameplayFrames;
+        guardArmed = true;
+    }
+    if (!(input->cur.button & BTN_R))
+        guardArmed = false;
+}
+
+extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player) {
+    if (!guardArmed || play->gameplayFrames - guardFrame > 8 || !player->shieldQuad.base.ac ||
+        !player->shieldQuad.info.acHit || !(player->shieldQuad.info.acHit->atFlags & AT_TYPE_ENEMY))
+        return false;
+    guardArmed = false;
+    guarded = player->shieldQuad.base.ac;
+    counterFrame = play->gameplayFrames;
+    Tesseract_RecordContribution(0, TESS_OUTCOME_GUARD);
+    Tesseract_TrialEvent(0, TESS_TRIAL_BLOCK, guarded);
+    return Tesseract_CanUseTechnique(0, TESS_ACTION_MASTERY);
+}
+
+extern "C" void Tesseract_HeroEvaded(PlayState* play, Player* player) {
+    if (player->invincibilityTimer < 0 && player->cylinder.base.acFlags & AC_HIT && Hostile(player->cylinder.base.ac)) {
+        evaded = player->cylinder.base.ac;
+        evadeFrame = play->gameplayFrames;
+    }
+}
+
+extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver, ColliderInfo* info, f32 damage) {
+    Actor* source = info->acHit ? info->acHit->actor : nullptr;
+    if (!source || !info->acHitInfo || damage <= 0.0f)
+        return damage;
+    Player* player = GET_PLAYER(play);
+    Actor* target = receiver->actor;
+    auto& touch = info->acHitInfo->toucher;
+    TesseractFighterSheet sheet{};
+    if (target == &player->actor && (info->acHit->atFlags & AT_TYPE_ENEMY)) {
+        if (!Tesseract_GetFighterSheet(0, &sheet))
+            return damage;
+        u8 type = TESS_AFFINITY_PHYSICAL;
+        if (touch.effect == HIT_SPECIAL_EFFECT_FIRE)
+            type = TESS_AFFINITY_FIRE;
+        else if (touch.effect == HIT_SPECIAL_EFFECT_ICE)
+            type = TESS_AFFINITY_ICE;
+        else if (touch.effect == HIT_SPECIAL_EFFECT_ELECTRIC)
+            type = TESS_AFFINITY_MAGIC;
+        else if (source->id == ACTOR_EN_ST || source->id == ACTOR_EN_SW)
+            type = TESS_AFFINITY_POISON;
+        int resistance = sheet.effective[type];
+        if (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE)
+            resistance += sheet.effective[TESS_AFFINITY_MAGIC];
+        if (type == TESS_AFFINITY_PHYSICAL)
+            resistance += sheet.armor;
+        return std::max(1.0f, std::round(damage * (100 - std::clamp(resistance, -50, 75)) / 100.0f));
+    }
+    if (!Hostile(target) || !(info->acHit->atFlags & AT_TYPE_PLAYER))
+        return damage;
+    bool sword = source == &player->actor && (touch.dmgFlags & DMG_SWORD);
+    bool arrow = projectiles.count(source) != 0;
+    bool magic = source->id == ACTOR_MAGIC_FIRE;
+    if ((!sword && !arrow && !magic) || !Tesseract_GetFighterSheet(0, &sheet))
+        return damage;
+    bool spell = magic || (touch.dmgFlags & (DMG_ARROW_FIRE | DMG_ARROW_ICE | DMG_ARROW_LIGHT));
+    f32 result = damage + std::clamp((spell ? sheet.spell : sheet.melee) - 2, 0, 45) / 4;
+    bool timing = false;
+    if (sword) {
+        const u32 frame = play->gameplayFrames;
+        timing = (target == guarded && frame - counterFrame <= 30 && Tesseract_CanUseTechnique(0, TESS_ACTION_L10)) ||
+                 (target == evaded && frame - evadeFrame <= 30 && Tesseract_CanUseTechnique(0, TESS_ACTION_L40));
+        bool opening = Tesseract_DaruniaOpenedGuard(target);
+        if (timing)
+            result += 1.0f;
+        if (opening && Tesseract_CanUseTechnique(0, TESS_ACTION_L25))
+            result += 1.0f;
+        if (opening && Tesseract_CanUseTechnique(0, TESS_ACTION_L55))
+            result += 1.0f;
+    }
+    bool full = sword && Tesseract_FullPower(0) && (touch.dmgFlags & DMG_SLASH);
+    if (full)
+        result += 1.0f;
+    // A spell actor can damage several enemies or tick repeatedly. Treat its whole lifetime as one contribution.
+    if (magic)
+        projectiles.try_emplace(source, false);
+    contacts[target] = { source, play->gameplayFrames, timing, full };
+    return std::clamp(std::round(result), 1.0f, 250.0f);
+}
+
+extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
+    auto hit = contacts.find(target);
+    if (!gPlayState || hit == contacts.end())
+        return;
+    Contact impact = hit->second;
+    contacts.erase(hit);
+    if (gPlayState->gameplayFrames - impact.frame > 2)
+        return;
+    bool sword = impact.source == &GET_PLAYER(gPlayState)->actor;
+    auto arrow = projectiles.find(impact.source);
+    if ((!sword && arrow == projectiles.end()) || (sword ? swingCredited : arrow->second))
+        return;
+    if (sword)
+        swingCredited = true;
+    else
+        arrow->second = true;
+    Tesseract_RecordContribution(0, TESS_OUTCOME_HIT);
+    if (impact.counter) {
+        Tesseract_TrialEvent(0, TESS_TRIAL_COUNTER, target);
+        guarded = evaded = nullptr;
+    }
+    if (impact.stagger && target->category == ACTORCAT_ENEMY && target->colChkInfo.health > 0) {
+        target->freezeTimer = std::max<u16>(target->freezeTimer, 2);
+    }
+}
+
+extern "C" void Tesseract_HeroShieldHit(PlayState* play, Collider* attacker, Collider* shield) {
+    Player* player = GET_PLAYER(play);
+    if (attacker->actor != &player->actor || !shield->actor || shield->actor->id != ACTOR_EN_TEST ||
+        shield != &reinterpret_cast<EnTest*>(shield->actor)->shieldCollider.base || swingCredited ||
+        !Tesseract_CanUseTechnique(0, TESS_ACTION_L100))
+        return;
+    swingCredited = true;
+    const u32 frame = play->gameplayFrames;
+    if (comboTarget != shield->actor || frame - comboFrame > 45)
+        comboHits = 0;
+    comboTarget = shield->actor;
+    comboFrame = frame;
+    if (++comboHits >= 2) {
+        comboHits = 0;
+        auto* stalfos = reinterpret_cast<EnTest*>(comboTarget);
+        stalfos->lastDamageEffect = 1; // STALFOS_DMGEFF_STUN
+        EnTest_SetupStunned(stalfos);
+        stalfos->actor.colorFilterTimer = 15;
+        Tesseract_RecordContribution(0, TESS_OUTCOME_INTERRUPT);
+    }
+}

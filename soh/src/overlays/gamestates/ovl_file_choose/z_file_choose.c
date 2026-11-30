@@ -14,7 +14,11 @@
 #include <soh/GameVersions.h>
 #include "objects/object_mag/object_mag.h"
 #include "objects/gameplay_keep/gameplay_keep.h"
+#include "objects/object_link_boy/object_link_boy.h"
+#include "objects/object_link_child/object_link_child.h"
 #include "soh_assets.h"
+#include "soh/Enhancements/Tesseract/Appearance.h"
+#include "soh/Enhancements/Tesseract/NewGamePlus.h"
 #include "soh/Enhancements/boss-rush/BossRush.h"
 #include "soh/Enhancements/speedrun/Speedrun.h"
 #include "soh/Enhancements/FileSelectEnhancements.h"
@@ -434,6 +438,8 @@ void FileChoose_UpdateRandomizer() {
 }
 
 static s16 sLastFileChooseButtonIndex;
+// Remember which campaign the current appearance choices belong to while the source cursor moves.
+static s8 sTesseractAppearanceSource = -1;
 
 /**
  * Update the cursor and wait for the player to select a button to change menus accordingly.
@@ -444,6 +450,7 @@ static s16 sLastFileChooseButtonIndex;
  * Update function for `CM_MAIN_MENU`
  */
 void FileChoose_UpdateMainMenu(GameState* thisx) {
+    Tesseract_LeaveSeedSetup();
     static u8 emptyName[] = { 0x3E, 0x3E, 0x3E, 0x3E, 0x3E, 0x3E, 0x3E, 0x3E };
     static u8 emptyNameNES[] = { 0xDF, 0xDF, 0xDF, 0xDF, 0xDF, 0xDF, 0xDF, 0xDF };
     static u8 linkName[] = { 0x15, 0x2C, 0x31, 0x2E, 0x3E, 0x3E, 0x3E, 0x3E };
@@ -469,6 +476,14 @@ void FileChoose_UpdateMainMenu(GameState* thisx) {
                 this->prevConfigMode = this->configMode;
                 this->configMode = CM_ROTATE_TO_QUEST_MENU;
                 this->logoAlpha = 0;
+                this->tesseractLead = TESS_LEAD_LINK;
+                this->tesseractOutfit = TESS_OUTFIT_FOREST;
+                this->tesseractChoosingOutfit = false;
+                this->tesseractPreviewChild = true;
+                this->tesseractSourceSlot = -1;
+                sTesseractAppearanceSource = -1;
+                this->tesseractChoosingSource = false;
+                this->tesseractWaitingForSeed = false;
                 this->kbdButton = FS_KBD_BTN_NONE;
                 this->charPage = FS_CHAR_PAGE_ENG;
                 this->kbdX = 0;
@@ -760,9 +775,78 @@ void FileChoose_StartBossRushMenu(GameState* thisx) {
     FileChoose_StartListMenu(this, &this->bossRushUIAlpha, &this->bossRushArrowOffset, CM_BOSS_RUSH_MENU);
 }
 
+typedef struct {
+    char* characterTitle;
+    char* outfitTitle;
+    char* outfits[TESS_OUTFIT_COUNT];
+    char* age[2];
+    char* selectBack;
+    char* previewAge;
+} AppearanceLabels;
+
+static const AppearanceLabels* FileChoose_GetAppearanceLabels(void) {
+    static const AppearanceLabels english = {
+        "Choose your character", "Choose an outfit", { "Forest starter", "Trail mantle", "Wayfarer tunic" },
+        { "Adult", "Child" }, "A Select     B Back", "R Preview age"
+    };
+    static const AppearanceLabels french = {
+        "Choisir un personnage", "Choisir une tenue", { "Tenue sylvestre", "Cape des sentiers", "Tunique de voyage" },
+        { "Adulte", "Enfant" }, "A Choisir     B Retour", "R Changer d'âge"
+    };
+    static const AppearanceLabels german = {
+        "Figur auswählen", "Kleidung auswählen", { "Waldkleidung", "Wandermantel", "Reisetunika" },
+        { "Erwachsen", "Kind" }, "A Wählen     B Zurück", "R Alter wechseln"
+    };
+    switch (gSaveContext.language) {
+        case LANGUAGE_FRA: return &french;
+        case LANGUAGE_GER: return &german;
+        default: return &english;
+    }
+}
+
+static char* FileChoose_HeroName(u8 lead) {
+    return lead == TESS_LEAD_LINKLE ? "Linkle" : "Link";
+}
+
+static bool FileChoose_HasClearSource(void) {
+    return Tesseract_IsClearSource(0) || Tesseract_IsClearSource(1) || Tesseract_IsClearSource(2);
+}
+
+static void FileChoose_DescribeCycle(FileChooseContext* this, char* out, size_t length) {
+    int source = this->tesseractSourceSlot;
+    if (source < 0) {
+        snprintf(out, length, "First campaign");
+    } else {
+        snprintf(out, length, "File %d   Cycle %u   %u rupees", source + 1, Tesseract_ClearCycle(source) + 1,
+                 Tesseract_ClearPurse(source));
+    }
+}
+
+static void FileChoose_AnnounceAppearance(FileChooseContext* this) {
+    const AppearanceLabels* labels = FileChoose_GetAppearanceLabels();
+    char message[192];
+    if (this->tesseractChoosingOutfit) {
+        snprintf(message, sizeof(message), "%s. %s. %s. %s. %s. %s", labels->outfitTitle,
+                 FileChoose_HeroName(this->tesseractLead), labels->outfits[this->tesseractOutfit],
+                 labels->age[this->tesseractPreviewChild], labels->previewAge, labels->selectBack);
+    } else {
+        snprintf(message, sizeof(message), "%s. %s. %s", labels->characterTitle,
+                 FileChoose_HeroName(this->tesseractLead), labels->selectBack);
+    }
+    SohFileSelect_SpeakAppearance(message);
+}
+
 void FileChoose_StartSettings(GameState* thisx) {
     FileChooseContext* this = (FileChooseContext*)thisx;
-    if (!IS_SPEEDRUN) {
+    if (this->questType[this->buttonIndex] == QUEST_TESSERACT) {
+        this->logoAlpha = 0;
+        this->configMode = CM_SETTINGS_MENU;
+        if (this->tesseractChoosingSource) {
+            SohFileSelect_SpeakAppearance("Choose a campaign. Left or right selects a completed file for New Game Plus.");
+        } else {
+            FileChoose_AnnounceAppearance(this);
+        }
+    } else if (!IS_SPEEDRUN) {
         FileChoose_StartListMenu(this, &this->randomizerUIAlpha, &this->randomizerArrowOffset, CM_SETTINGS_MENU);
     } else if (FileChoose_StartListMenu(this, &this->speedrunUIAlpha, &this->speedrunArrowOffset, CM_SETTINGS_MENU)) {
         Speedrun_LoadPresetChoices(this);
@@ -781,6 +865,7 @@ void FileChoose_StartNameEntryFromMenu(FileChooseContext* this) {
 }
 
 void FileChoose_UpdateQuestMenu(GameState* thisx) {
+    Tesseract_LeaveSeedSetup();
     FileChoose_UpdateStickDirectionPromptAnim(thisx);
     FileChooseContext* this = (FileChooseContext*)thisx;
     Input* input = &this->state.input[0];
@@ -818,6 +903,16 @@ void FileChoose_UpdateQuestMenu(GameState* thisx) {
 
     if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
         s8 quest = this->questType[this->buttonIndex];
+        if (quest == QUEST_TESSERACT) {
+            Tesseract_RefreshClearFiles(this->buttonIndex);
+            this->tesseractSourceSlot = -1;
+            this->tesseractChoosingSource = FileChoose_HasClearSource();
+            this->tesseractWaitingForSeed = false;
+            if (!this->tesseractChoosingSource && sTesseractAppearanceSource >= 0) {
+                Tesseract_ClearAppearance(-1, &this->tesseractLead, &this->tesseractOutfit);
+                sTesseractAppearanceSource = -1;
+            }
+        }
         gSaveContext.ship.quest.id = (quest == QUEST_TESSERACT) ? QUEST_NORMAL : quest;
 
         if (this->questType[this->buttonIndex] == QUEST_BOSSRUSH) {
@@ -826,7 +921,7 @@ void FileChoose_UpdateQuestMenu(GameState* thisx) {
             this->prevConfigMode = this->configMode;
             this->configMode = CM_ROTATE_TO_BOSS_RUSH_MENU;
             return;
-        } else if (IS_RANDO || IS_SPEEDRUN) {
+        } else if (quest == QUEST_TESSERACT || IS_RANDO || IS_SPEEDRUN) {
             Audio_PlaySfxGeneral(NA_SE_SY_FSEL_DECIDE_L, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
                                  &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
             this->prevConfigMode = this->configMode;
@@ -893,8 +988,113 @@ void FileChoose_UpdateRandomizerMenu(GameState* thisx) {
     }
 }
 
+static void FileChoose_UpdateAppearance(FileChooseContext* this) {
+    Input* input = &this->state.input[0];
+    if (this->tesseractWaitingForSeed) {
+        if (Randomizer_IsGenerating()) return;
+        this->tesseractWaitingForSeed = false;
+        if (Tesseract_SeedReady()) {
+            if (this->tesseractSourceSlot != sTesseractAppearanceSource) {
+                Tesseract_ClearAppearance(this->tesseractSourceSlot, &this->tesseractLead, &this->tesseractOutfit);
+                sTesseractAppearanceSource = this->tesseractSourceSlot;
+            }
+            this->tesseractChoosingSource = false;
+            FileChoose_AnnounceAppearance(this);
+        } else {
+            Sfx_PlaySfxCentered(NA_SE_SY_FSEL_ERROR);
+            SohFileSelect_SpeakAppearance("Seed generation failed. Select another seed and try again.");
+        }
+        return;
+    }
+    if (this->tesseractChoosingSource) {
+        const bool dpad = CVarGetInteger(CVAR_SETTING("DpadInText"), 0);
+        if (CHECK_BTN_ALL(input->press.button, BTN_B)) {
+            this->configMode = CM_SETTINGS_MENU_TO_QUEST;
+        } else if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
+            if (this->tesseractSourceSlot < 0) {
+                if (sTesseractAppearanceSource >= 0) {
+                    Tesseract_ClearAppearance(-1, &this->tesseractLead, &this->tesseractOutfit);
+                    sTesseractAppearanceSource = -1;
+                }
+                this->tesseractChoosingSource = false;
+                FileChoose_AnnounceAppearance(this);
+            } else if (Tesseract_IsClearSource(this->tesseractSourceSlot) && Tesseract_StartSeedGeneration()) {
+                this->tesseractWaitingForSeed = true;
+                SohFileSelect_SpeakAppearance("Generating New Game Plus seed.");
+            } else {
+                Sfx_PlaySfxCentered(NA_SE_SY_FSEL_ERROR);
+            }
+        } else if (this->tesseractSourceSlot >= 0 && CHECK_BTN_ALL(input->press.button, BTN_R)) {
+            Randomizer_ShowRandomizerMenu();
+        } else if (ABS(this->stickRelX) > 30 || (dpad && CHECK_BTN_ANY(input->press.button, BTN_DLEFT | BTN_DRIGHT))) {
+            int direction = (this->stickRelX > 30 || (dpad && CHECK_BTN_ANY(input->press.button, BTN_DRIGHT))) ? 1 : -1;
+            int next = this->tesseractSourceSlot + 1;
+            do {
+                next = (next + direction + 4) % 4;
+            } while (next > 0 && !Tesseract_IsClearSource(next - 1));
+            this->tesseractSourceSlot = next - 1;
+            char line[80];
+            FileChoose_DescribeCycle(this, line, sizeof(line));
+            SohFileSelect_SpeakAppearance(line);
+            Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CURSOR);
+        }
+        return;
+    }
+    if (CHECK_BTN_ALL(input->press.button, BTN_B)) {
+        if (!this->tesseractChoosingOutfit) {
+            if (FileChoose_HasClearSource()) {
+                this->tesseractChoosingSource = true;
+            } else {
+                this->configMode = CM_SETTINGS_MENU_TO_QUEST;
+            }
+            return;
+        }
+        this->tesseractChoosingOutfit = false;
+        Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CLOSE);
+    } else if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
+        Sfx_PlaySfxCentered(NA_SE_SY_FSEL_DECIDE_L);
+        if (this->tesseractChoosingOutfit) {
+            // Extend the prefilled Link name before the keyboard first opens.
+            if (this->nameEntryBoxAlpha == 0 && this->tesseractLead == TESS_LEAD_LINKLE &&
+                CVarGetInteger(CVAR_ENHANCEMENT("LinkDefaultName"), 0)) {
+                u8* name = Save_GetSaveMetaInfo(this->buttonIndex)->playerName;
+                if (gSaveContext.language == LANGUAGE_JPN && this->newFileNameCharCount == 3) {
+                    name[3] = 0x82; // ル
+                    this->newFileNameCharCount = 4;
+                } else if (gSaveContext.language != LANGUAGE_JPN && this->newFileNameCharCount == 4) {
+                    bool pal = ResourceMgr_GetGameRegion(0) == GAME_REGION_PAL;
+                    name[4] = pal ? 0x2F : 0xD0; // l
+                    name[5] = pal ? 0x28 : 0xC9; // e
+                    this->newFileNameCharCount = 6;
+                }
+            }
+            FileChoose_StartNameEntryFromMenu(this);
+            return;
+        }
+        this->tesseractChoosingOutfit = true;
+    } else if (this->tesseractChoosingOutfit) {
+        if (CHECK_BTN_ALL(input->press.button, BTN_R)) {
+            this->tesseractPreviewChild = !this->tesseractPreviewChild;
+            Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CURSOR);
+        } else if (!FileChoose_MoveListCursor(this, &this->tesseractOutfit, NULL, TESS_OUTFIT_COUNT, 0)) {
+            return;
+        }
+    } else {
+        bool dpad = CVarGetInteger(CVAR_SETTING("DpadInText"), 0);
+        if (ABS(this->stickRelX) <= 30 && !(dpad && CHECK_BTN_ANY(input->press.button, BTN_DLEFT | BTN_DRIGHT))) {
+            return;
+        }
+        this->tesseractLead = this->tesseractLead == TESS_LEAD_LINK ? TESS_LEAD_LINKLE : TESS_LEAD_LINK;
+        Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CURSOR);
+    }
+    FileChoose_AnnounceAppearance(this);
+}
+
 void FileChoose_UpdateSettings(GameState* thisx) {
-    if (IS_SPEEDRUN) {
+    FileChooseContext* this = (FileChooseContext*)thisx;
+    if (this->questType[this->buttonIndex] == QUEST_TESSERACT) {
+        FileChoose_UpdateAppearance(this);
+    } else if (IS_SPEEDRUN) {
         FileChoose_UpdateSpeedrunMenu(thisx);
     } else {
         FileChoose_UpdateRandomizerMenu(thisx);
@@ -1855,6 +2055,127 @@ static void FileChoose_DrawQuestLabelText(FileChooseContext* this, Vtx* labelVtx
 }
 // #endregion
 
+static const ALIGN_ASSET(2) char sLinkPortrait[] = "__OTR__textures/tesseract/LinkPortrait";
+static const ALIGN_ASSET(2) char sLinklePortrait[] = "__OTR__textures/tesseract/LinklePortrait";
+
+static void FileChoose_AppearancePanel(GraphicsContext* gfx, s16 x, s16 y, s16 right, s16 bottom,
+                                       u8 red, u8 green, u8 blue) {
+    OPEN_DISPS(gfx);
+    gSPDisplayList(POLY_OPA_DISP++, sScreenFillSetupDL);
+    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, red, green, blue, 255);
+    gDPFillRectangle(POLY_OPA_DISP++, x, y, right, bottom);
+    CLOSE_DISPS(gfx);
+}
+
+static void FileChoose_AppearanceTextSetup(GraphicsContext* gfx) {
+    OPEN_DISPS(gfx);
+    Gfx_SetupDL_39Opa(gfx);
+    gDPSetCombineMode(POLY_OPA_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
+    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
+    CLOSE_DISPS(gfx);
+}
+
+static void FileChoose_DrawHeroCard(FileChooseContext* this, u8 lead, s16 center) {
+    GraphicsContext* gfx = this->state.gfxCtx;
+    bool selected = this->tesseractLead == lead;
+    FileChoose_AppearancePanel(gfx, center - 58, 43, center + 58, 192,
+                              selected ? 247 : 77, selected ? 198 : 99, selected ? 103 : 98);
+    FileChoose_AppearancePanel(gfx, center - 56, 45, center + 56, 190, 30, 48, 50);
+    FileChoose_AppearanceTextSetup(gfx);
+    FileChoose_DrawImageRGBA32(gfx, center, 112, lead == TESS_LEAD_LINK ? sLinkPortrait : sLinklePortrait, 96, 124);
+    Interface_DrawTextLine(gfx, FileChoose_HeroName(lead), center - (lead == TESS_LEAD_LINK ? 12 : 17), 174,
+                           250, selected ? 202 : 236, selected ? 111 : 214, 255, 1.0f, false);
+}
+
+static void FileChoose_DrawOutfitPreview(FileChooseContext* this) {
+    static Lights1 lights = gdSPDefLights1(108, 108, 108, 225, 222, 208, -40, 75, 70);
+    GraphicsContext* gfx = this->state.gfxCtx;
+    bool child = this->tesseractPreviewChild;
+    bool linkle = this->tesseractLead == TESS_LEAD_LINKLE;
+    Gfx* torso = !linkle && this->tesseractOutfit == TESS_OUTFIT_FOREST
+                     ? ResourceMgr_LoadGfxByName(child ? gLinkChildTorsoNearDL : gLinkAdultTorsoNearDL)
+                     : Tesseract_GetOutfitPreviewTorso(child, linkle, this->tesseractOutfit);
+    f32 scale = child ? 0.079f : 0.064f;
+    if (torso == NULL) {
+        return;
+    }
+
+    Mtx* projection = Graph_Alloc(gfx, sizeof(Mtx));
+    OPEN_DISPS(gfx);
+    Gfx_SetupDL_25Opa(gfx);
+    guOrtho(projection, -160.0f, 160.0f, -120.0f, 120.0f, 1.0f, 1500.0f, 1.0f);
+    gSPMatrix(POLY_OPA_DISP++, projection, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_PROJECTION);
+    gSPPerspNormalize(POLY_OPA_DISP++, 0xFFFF);
+    gSPSetLights1(POLY_OPA_DISP++, lights);
+    gSPSegment(POLY_OPA_DISP++, 0x0C, gCullBackDList);
+    gDPSetEnvColor(POLY_OPA_DISP++, 32, 102, 48, 255);
+    Matrix_Push();
+    Matrix_Translate(65.0f, -28.0f, -500.0f, MTXMODE_NEW);
+    Matrix_RotateY(1.30f, MTXMODE_APPLY);
+    Matrix_RotateZ(M_PI / 2, MTXMODE_APPLY);
+    Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
+    gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gSPDisplayList(POLY_OPA_DISP++, torso);
+    Matrix_Pop();
+    CLOSE_DISPS(gfx);
+}
+
+static void FileChoose_DrawAppearance(FileChooseContext* this) {
+    GraphicsContext* gfx = this->state.gfxCtx;
+    const AppearanceLabels* labels = FileChoose_GetAppearanceLabels();
+    FileChoose_AppearancePanel(gfx, 8, 7, 312, 232, 15, 31, 34);
+    FileChoose_AppearancePanel(gfx, 24, 36, 296, 37, 55, 77, 77);
+    FileChoose_AppearanceTextSetup(gfx);
+    if (this->tesseractChoosingSource) {
+        char line[80];
+        FileChoose_DescribeCycle(this, line, sizeof(line));
+        Interface_DrawTextLine(gfx, "Choose a campaign", 27, 16, 245, 231, 202, 255, 1.1f, false);
+        Interface_DrawTextLine(gfx, this->tesseractSourceSlot >= 0 ? "New Game+" : "Start a new file",
+                               36, 61, 250, 207, 104, 255, 1.15f, false);
+        Interface_DrawTextLine(gfx, line, 36, 87, 236, 230, 208, 255, 0.9f, false);
+        if (this->tesseractSourceSlot >= 0) {
+            const char* seed = Tesseract_InputSeed();
+            snprintf(line, sizeof(line), "Seed: %.28s", *seed ? seed : "Random");
+            Interface_DrawTextLine(gfx, line, 36, 120, 206, 224, 216, 255, 0.9f, false);
+            Interface_DrawTextLine(gfx, "R: Edit seed in Randomizer settings", 36, 144, 206, 224, 216, 255, 0.8f, false);
+        }
+        Interface_DrawTextLine(gfx, this->tesseractWaitingForSeed ? "Generating the seeded route..." :
+                               "Left/Right: Source     A: Select     B: Back",
+                               25, 201, 242, 225, 184, 255, 0.8f, false);
+        return;
+    }
+    if (this->tesseractChoosingOutfit) {
+        Interface_DrawTextLine(gfx, labels->outfitTitle, 25, 15, 245, 231, 202, 255, 1.15f, false);
+        Interface_DrawTextLine(gfx, FileChoose_HeroName(this->tesseractLead), 36, 52, 222, 233, 227, 255, 1.0f, false);
+        for (u8 i = 0; i < TESS_OUTFIT_COUNT; ++i) {
+            s16 y = 79 + 27 * i;
+            bool selected = i == this->tesseractOutfit;
+            if (selected) {
+                FileChoose_AppearancePanel(gfx, 29, y - 3, 147, y + 16, 46, 64, 62);
+                FileChoose_AppearancePanel(gfx, 29, y - 3, 31, y + 16, 247, 198, 103);
+                FileChoose_AppearanceTextSetup(gfx);
+            }
+            Interface_DrawTextLine(gfx, labels->outfits[i], 36, y, 245, selected ? 202 : 234,
+                                   selected ? 110 : 222, 255, 0.92f, false);
+        }
+        FileChoose_AppearancePanel(gfx, 156, 43, 294, 193, 34, 51, 52);
+        FileChoose_DrawOutfitPreview(this);
+        FileChoose_AppearanceTextSetup(gfx);
+        Interface_DrawTextLine(gfx, labels->age[this->tesseractPreviewChild], 194, 174, 238, 230, 207, 255, 1.0f, false);
+        Interface_DrawTextLine(gfx, labels->previewAge, 175, 207, 239, 225, 196, 255, 0.90f, false);
+    } else {
+        Interface_DrawTextLine(gfx, labels->characterTitle, 25, 15, 245, 231, 202, 255, 1.15f, false);
+        FileChoose_DrawHeroCard(this, TESS_LEAD_LINK, 92);
+        FileChoose_DrawHeroCard(this, TESS_LEAD_LINKLE, 228);
+    }
+    if (this->tesseractSourceSlot >= 0 && Tesseract_SeedReady()) {
+        char seed[64];
+        snprintf(seed, sizeof(seed), "NG+ seed: %.24s", Tesseract_GeneratedSeed());
+        Interface_DrawTextLine(gfx, seed, 31, 194, 225, 213, 163, 255, 0.7f, false);
+    }
+    Interface_DrawTextLine(gfx, labels->selectBack, 33, 207, 239, 225, 196, 255, 0.90f, false);
+}
+
 /**
  * Draw most window contents including buttons, labels, and icons.
  * Does not include anything from the keyboard and settings windows.
@@ -1868,6 +2189,11 @@ void FileChoose_DrawWindowContents(GameState* thisx) {
     s16 isActive;
     s16 pad;
     char* tex;
+
+    if (this->configMode == CM_SETTINGS_MENU && this->questType[this->buttonIndex] == QUEST_TESSERACT) {
+        FileChoose_DrawAppearance(this);
+        return;
+    }
 
     switch (this->configMode) {
         case CM_QUEST_MENU:
@@ -2855,6 +3181,14 @@ void FileChoose_SelectModeDraw(GameState* thisx) {
     gSPDisplayList(POLY_OPA_DISP++, gFileSelWindow3DL);
 
     FileChoose_DrawWindowContents(&this->state);
+    if (this->selectMode == SM_CONFIRM_FILE) {
+        const SaveFileMetaInfo* meta = Save_GetSaveMetaInfo(this->selectedFileIndex);
+        if (meta->tesseractEnabled) {
+            FileChoose_AppearanceTextSetup(this->state.gfxCtx);
+            Interface_DrawTextLine(this->state.gfxCtx, FileChoose_HeroName(meta->tesseractLead), 143, 31,
+                                   247, 205, 127, 255, 1.0f, true);
+        }
+    }
     gDPPipeSync(POLY_OPA_DISP++);
     FileChoose_SetView(this, 0.0f, 0.0f, 64.0f);
 
@@ -3096,7 +3430,8 @@ void FileChoose_Main(GameState* thisx) {
     FrameInterpolation_StopRecord();
 
     // do not draw controls text in the options menu
-    if ((this->configMode <= CM_NAME_ENTRY_TO_MAIN) || (this->configMode >= CM_UNUSED_DELAY)) {
+    if (((this->configMode <= CM_NAME_ENTRY_TO_MAIN) || (this->configMode >= CM_UNUSED_DELAY)) &&
+        !(this->configMode == CM_SETTINGS_MENU && this->questType[this->buttonIndex] == QUEST_TESSERACT)) {
         Gfx_SetupDL_39Opa(this->state.gfxCtx);
 
         gDPSetCombineLERP(POLY_OPA_DISP++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0,

@@ -1,5 +1,6 @@
 #include "global.h"
 #include "message_data_static.h"
+#include "soh/Enhancements/Tesseract/Story.h"
 #include "vt.h"
 
 #include <string.h>
@@ -4613,6 +4614,10 @@ void Message_Update(PlayState* play) {
                             Message_ContinueTextbox(play, sNextTextId);
                         }
                     } else {
+                        if (gSaveContext.ship.tesseractEnabled) {
+                            Tesseract_CompleteStoryText(play, msgCtx->textId,
+                                                       sTextboxSkipped || !(input->press.button & (BTN_A | BTN_CUP)));
+                        }
                         Audio_PlaySfxGeneral(NA_SE_SY_DECIDE, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
                                              &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
                         Message_CloseTextbox(play);

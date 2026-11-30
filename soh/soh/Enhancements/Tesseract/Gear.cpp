@@ -1,0 +1,360 @@
+#include "Gear.hpp"
+#include "Campaign.h"
+#include "Progression.h"
+#include "Wallet.h"
+#include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/ShipInit.hpp"
+#include <algorithm>
+#include <array>
+#include <random>
+#include <vector>
+
+extern "C" {
+#include "global.h"
+extern PlayState* gPlayState;
+}
+
+namespace TesseractGear {
+enum WearerMask {
+    Hero = 1u << 0,
+    Rauru = 1u << TESS_RECRUIT_RAURU,
+    Saria = 1u << TESS_RECRUIT_SARIA,
+    Darunia = 1u << TESS_RECRUIT_DARUNIA,
+    Ruto = 1u << TESS_RECRUIT_RUTO,
+    Impa = 1u << TESS_RECRUIT_IMPA,
+    Nabooru = 1u << TESS_RECRUIT_NABOORU,
+    Navi = 1u << TESS_RECRUIT_NAVI,
+    Sheik = 1u << TESS_RECRUIT_SHEIK,
+    Biggoron = 1u << TESS_RECRUIT_BIGGORON,
+    All = (1u << TESS_RECRUIT_COUNTERPART) - 1
+};
+
+const Item Catalog[TESS_GEAR_BASE_COUNT] = {
+    { "None", TESS_MAIN_HAND, 0, None, false },
+    { "Field Sword", TESS_MAIN_HAND, Hero | Impa | Nabooru, Strength, false },
+    { "Scout Blade", TESS_MAIN_HAND, Hero | Saria | Impa | Sheik, Dexterity, false },
+    { "Scout Bow", TESS_MAIN_HAND, Hero | Saria, Interrupt, true },
+    { "Guard Hammer", TESS_MAIN_HAND, Hero | Darunia | Biggoron, Stagger, false },
+    { "Scout Spear", TESS_MAIN_HAND, Hero | Ruto, Dexterity, false },
+    { "Channeling Rod", TESS_MAIN_HAND, Rauru, Intelligence, false },
+    { "Fairy Bow", TESS_MAIN_HAND, Saria, Interrupt, true },
+    { "Forge Hammer", TESS_MAIN_HAND, Darunia, Stagger, true },
+    { "Water Tether", TESS_MAIN_HAND, Ruto, Wisdom, false },
+    { "Dune Scimitar", TESS_MAIN_HAND, Nabooru, Strength, false },
+    { "Fairy Focus", TESS_MAIN_HAND, Navi, Intelligence, false },
+    { "Needle Set", TESS_MAIN_HAND, Sheik, Interrupt, false },
+    { "Forge Greatblade", TESS_MAIN_HAND, Biggoron, Strength, true },
+    { "Trailkeeper Shield", TESS_OFF_HAND, Hero | Impa | Nabooru, Armor, false },
+    { "Kite Shield", TESS_OFF_HAND, Hero | Darunia | Nabooru | Biggoron, Armor, false },
+    { "Reed Buckler", TESS_OFF_HAND, Hero | Ruto, Dexterity, false },
+    { "Parry Knife", TESS_OFF_HAND, Hero | Saria | Impa | Sheik, Interrupt, false },
+    { "Prism Focus", TESS_OFF_HAND, Hero | Rauru | Ruto, Intelligence, false },
+    { "Star Lens", TESS_OFF_HAND, Rauru | Navi, Wisdom, false },
+    { "Spirit Mirror", TESS_OFF_HAND, Nabooru, SpellWard, false },
+    { "Smoke Kit", TESS_OFF_HAND, Sheik, Dexterity, false },
+    { "Traveler Hood", TESS_HEAD, Hero | Saria | Impa | Sheik, Dexterity, false },
+    { "Forge Helm", TESS_HEAD, Hero | Darunia | Nabooru | Biggoron, Armor, false },
+    { "Spirit Circlet", TESS_HEAD, Hero | Rauru | Ruto | Navi, Wisdom, false },
+    { "Field Coat", TESS_BODY, Hero | Saria | Impa | Sheik, Stamina, false },
+    { "Forge Plate", TESS_BODY, Hero | Darunia | Nabooru | Biggoron, Armor, false },
+    { "Ward Mantle", TESS_BODY, Hero | Rauru | Ruto | Impa | Navi, SpellWard, false },
+    { "Leather Wraps", TESS_HANDS, Hero | Saria | Impa | Sheik | Biggoron, Strength, false },
+    { "Focus Bands", TESS_HANDS, Hero | Rauru | Saria | Ruto | Navi, Intelligence, false },
+    { "Forge Gauntlets", TESS_HANDS, Hero | Darunia | Nabooru | Biggoron, Stagger, false },
+    { "Trail Boots", TESS_FEET, Hero | Saria | Impa | Sheik, Dexterity, false },
+    { "Surestep Greaves", TESS_FEET, Hero | Darunia | Nabooru | Biggoron, Armor, false },
+    { "Reed Sandals", TESS_FEET, Hero | Rauru | Ruto, Wisdom, false },
+    { "Shadow Treads", TESS_FEET, Impa, Dexterity, false },
+    { "Fairy Anklets", TESS_FEET, Navi, SpellWard, false },
+    { "Thorn Guard", TESS_ACCESSORY_ONE, Hero | Darunia | Nabooru | Biggoron, Stagger, false },
+    { "Quicksilver Wrap", TESS_ACCESSORY_ONE, Hero | Saria | Ruto | Impa | Sheik, Interrupt, false },
+    { "Stillwater Band", TESS_ACCESSORY_ONE, Hero | Rauru | Saria | Ruto | Navi, Wisdom, false },
+    { "Echo Pendant", TESS_ACCESSORY_ONE, Hero | Rauru | Saria | Impa | Nabooru | Navi, SpellWard, false },
+    { "Ranch Bell", TESS_ACCESSORY_ONE, Hero | Saria | Impa, Stamina, false },
+    { "Iron Knot", TESS_ACCESSORY_ONE, Hero | Darunia | Impa | Sheik, Strength, false },
+    { "Field Bead", TESS_ACCESSORY_ONE, All, Stamina, false },
+};
+const char* const Tiers[] = { "Basic", "Common", "Uncommon", "Magic", "Rare", "Legendary", "Artifact" };
+const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wisdom", "Stamina", "Armor",
+                                "Guard break", "Fire resist", "Spell resist", "Interrupt" };
+const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
+
+static TesseractGearState& State() { return gSaveContext.ship.tesseract.gear; }
+static std::string lastReward;
+const char* LastReward() { return lastReward.c_str(); }
+
+bool Eligible(u8 fighter, u8 base) {
+    if (fighter >= TESS_RECRUIT_COUNT || base == 0 || base >= TESS_GEAR_BASE_COUNT) return false;
+    return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
+}
+bool Recruited(u8 fighter) { return fighter == 0 || Tesseract_HasRecruit(fighter); }
+const char* FighterName(u8 fighter) {
+    static const char* const names[] = { "", "Rauru", "Saria", "Darunia", "Ruto", "Impa", "Nabooru", "Sheik",
+                                         "Biggoron", "Navi" };
+    if (!fighter || fighter == TESS_RECRUIT_COUNTERPART) {
+        return ((gSaveContext.ship.tesseract.lead == TESS_LEAD_LINKLE) != (fighter == TESS_RECRUIT_COUNTERPART)) ? "Linkle" : "Link";
+    }
+    return fighter < ARRAY_COUNT(names) ? names[fighter] : "";
+}
+int Count(u8 base) {
+    if (base >= TESS_GEAR_BASE_COUNT) return 0;
+    const auto& copies = State().owned[base];
+    return static_cast<int>(std::count_if(std::begin(copies), std::end(copies), [](const auto& c) { return c.id != 0; }));
+}
+TesseractGearCopy* Find(u32 id) {
+    if (id) for (auto& group : State().owned) for (auto& c : group) if (c.id == id) return &c;
+    return nullptr;
+}
+TesseractGearCopy* Worn(u8 fighter, u8 slot) {
+    for (auto& group : State().owned) for (auto& c : group) {
+        if (c.id && c.wearer == fighter + 1 &&
+            (c.slot == slot || (slot == TESS_OFF_HAND && Catalog[c.base].twoHanded))) return &c;
+    }
+    return nullptr;
+}
+bool Equip(u32 id, u8 fighter, u8 slot) {
+    auto* c = Find(id);
+    if (!c || !Recruited(fighter) || !Eligible(fighter, c->base) || slot >= TESS_GEAR_SLOT_COUNT) return false;
+    auto& base = Catalog[c->base];
+    if (base.slot != slot && !(base.slot == TESS_ACCESSORY_ONE && slot == TESS_ACCESSORY_TWO)) return false;
+    if (auto* prior = Worn(fighter, slot)) prior->wearer = 0;
+    if (base.twoHanded) if (auto* off = Worn(fighter, TESS_OFF_HAND)) off->wearer = 0;
+    c->wearer = fighter + 1;
+    c->slot = slot;
+    return true;
+}
+bool Unequip(u32 id) {
+    auto* c = Find(id);
+    if (!c || !c->wearer) return false;
+    c->wearer = 0;
+    return true;
+}
+bool Lock(u32 id) {
+    auto* c = Find(id);
+    if (!c) return false;
+    c->locked = !c->locked;
+    return true;
+}
+
+static int Magnitude(u8 tier) { static const int points[] = { 1, 2, 3, 5, 7, 9, 12 }; return points[std::min<int>(tier,6)]; }
+static int Modifier(const TesseractGearCopy& c, int effect) {
+    int sum = Catalog[c.base].effect == effect ? 2 : 0;
+    for (int i = 0; i < 3 && c.affix[i]; ++i) {
+        if (std::abs(c.affix[i]) == effect) sum += (c.affix[i] > 0 ? 1 : -1) * Magnitude(c.tier[i]);
+    }
+    return sum;
+}
+static int TotalModifier(u8 fighter, int effect) {
+    int sum = 0;
+    if (gSaveContext.ship.tesseractEnabled && fighter < TESS_RECRUIT_COUNT)
+        for (const auto& group : State().owned) for (const auto& c : group)
+            if (c.id && c.wearer == fighter + 1) sum += Modifier(c,effect);
+    return sum;
+}
+int Tier(const TesseractGearCopy& c) { return std::max({c.tier[0],c.tier[1],c.tier[2]}); }
+std::string Detail(const TesseractGearCopy& c) {
+    std::string out;
+    for (int i = 0; i < 3 && c.affix[i]; ++i) {
+        if (i) out += ", ";
+        out += Effects[std::abs(c.affix[i])];
+        out += (c.affix[i] > 0 ? " +" : " -") + std::to_string(Magnitude(c.tier[i]));
+    }
+    return out.empty() ? "Unrolled" : out;
+}
+std::string Value(u32 value) {
+    std::string s = std::to_string(value);
+    for (int i = int(s.size()) - 3; i > 0; i -= 3) s.insert(i, ",");
+    return s;
+}
+
+static bool ArtifactBase(u8 base) {
+    return base == TESS_FAIRY_BOW || base == TESS_FORGE_HAMMER || base == TESS_SPIRIT_MIRROR ||
+           base == TESS_FORGE_GREATBLADE || base == TESS_ECHO_PENDANT;
+}
+static std::mt19937 Dice(u32 source, u32 identity) {
+    const auto& campaign = gSaveContext.ship.tesseract;
+    std::seed_seq seed{u32(1), campaign.seed, campaign.cycle, source, identity};
+    return std::mt19937(seed);
+}
+static TesseractGearCopy Roll(u8 base, std::mt19937& rng) {
+    TesseractGearCopy copy{};
+    copy.id = ++State().lastId;
+    copy.base = base;
+    int die = rng() % 1000;
+    int tier = die < 365 ? 0 : die < 658 ? 1 : die < 833 ? 2 : die < 929 ? 3 : die < 979 ? 4 : die < 997 ? 5 : 6;
+    int ceiling = ArtifactBase(base) ? 6 : 5;
+    tier = std::min(tier, ceiling);
+    // A drawback always costs either the base's core combat benefit or Stamina. Final compensation
+    // is a distinct positive effect so a higher listed tier cannot simply cancel the previous roll.
+    int bad = Catalog[base].effect;
+    for (int i = 0; i < 3; ++i) {
+        copy.tier[i] = tier;
+        if (i < 2 && tier < ceiling && rng() % (i ? 4 : 5) == 0) {
+            copy.affix[i] = -bad;
+            bad = bad == Stamina ? Armor : Stamina;
+            ++tier;
+            continue;
+        }
+        std::array<int,5> pool = { Catalog[base].effect, Stamina, Armor, FireWard, SpellWard };
+        int pos = rng() % pool.size();
+        while (std::any_of(copy.affix, copy.affix+i, [&](s8 a){ return a == -pool[pos]; }))
+            pos = (pos + 1) % pool.size();
+        copy.affix[i] = pool[pos];
+        break;
+    }
+    return copy;
+}
+static TesseractGearCopy* AcquisitionCell(u8 base, u32 discard) {
+    if (!base || base >= TESS_GEAR_BASE_COUNT) return nullptr;
+    for (auto& c : State().owned[base]) if (!c.id) return discard ? nullptr : &c;
+    for (auto& c : State().owned[base]) if (c.id == discard && !c.locked && !c.wearer) return &c;
+    return nullptr;
+}
+static void Grant(int claim, int index, u8 base, std::mt19937& rng) {
+    auto copy = Roll(base, rng);
+    auto* free = AcquisitionCell(base, 0);
+    if (free) *free = copy;
+    else State().pending[claim][index] = copy;
+    if (index) lastReward += " / ";
+    lastReward += std::string(Tiers[Tier(copy)]) + " " + Catalog[base].name + (free ? "" : " (compare)");
+}
+bool ResolvePending(int claim, int roll, u32 discard, bool keep) {
+    if (claim < 0 || claim >= TESS_GEAR_CLAIMS || roll < 0 || roll >= 2) return false;
+    auto& pending = State().pending[claim][roll];
+    if (!pending.id) return false;
+    if (keep) {
+        auto* cell = AcquisitionCell(pending.base, discard);
+        if (!cell) return false;
+        *cell = pending;
+    }
+    pending = {};
+    return true;
+}
+
+static const std::vector<u8> Regions[TESS_GEAR_REGION_COUNT] = {
+    { TESS_SCOUT_BOW,TESS_SCOUT_BLADE,TESS_QUICKSILVER_WRAP,TESS_FAIRY_BOW,TESS_TRAVELER_HOOD,TESS_FIELD_COAT,
+      TESS_TRAIL_BOOTS,TESS_LEATHER_WRAPS,TESS_RANCH_BELL,TESS_FIELD_BEAD },
+    { TESS_GUARD_HAMMER,TESS_THORN_GUARD,TESS_FORGE_HAMMER,TESS_FORGE_PLATE,TESS_FORGE_HELM,TESS_FORGE_GAUNTLETS,
+      TESS_SURESTEP_GREAVES,TESS_IRON_KNOT,TESS_KITE_SHIELD,TESS_FORGE_GREATBLADE },
+    { TESS_SCOUT_SPEAR,TESS_WATER_TETHER,TESS_REED_BUCKLER,TESS_REED_SANDALS,TESS_STILLWATER_BAND,TESS_PRISM_FOCUS,
+      TESS_FIELD_BEAD,TESS_FOCUS_BANDS },
+    { TESS_DUNE_SCIMITAR,TESS_SPIRIT_MIRROR,TESS_SPIRIT_CIRCLET,TESS_FORGE_PLATE,TESS_TRAILKEEPER_SHIELD,
+      TESS_FORGE_GREATBLADE,TESS_ECHO_PENDANT },
+    { TESS_FIELD_SWORD,TESS_NEEDLE_SET,TESS_SMOKE_KIT,TESS_PARRY_KNIFE,TESS_SHADOW_TREADS,TESS_WARD_MANTLE,
+      TESS_ECHO_PENDANT,TESS_IRON_KNOT },
+    { TESS_FAIRY_FOCUS,TESS_CHANNELING_ROD,TESS_STAR_LENS,TESS_FAIRY_ANKLETS,TESS_WARD_MANTLE,TESS_STILLWATER_BAND,
+      TESS_ECHO_PENDANT,TESS_TRAILKEEPER_SHIELD },
+};
+
+static void QuestGear(GetItemEntry item) {
+    if (!gPlayState || !gSaveContext.ship.tesseractEnabled || item.modIndex != MOD_NONE) return;
+    struct QuestBase { u16 item; u8 base; };
+    static const QuestBase rewards[] = { { ITEM_BOW, TESS_SCOUT_BOW }, { ITEM_HAMMER, TESS_FORGE_HAMMER },
+        { ITEM_SHIELD_MIRROR, TESS_SPIRIT_MIRROR }, { ITEM_SWORD_BGS, TESS_FORGE_GREATBLADE },
+        { ITEM_SWORD_KOKIRI, TESS_FIELD_SWORD }, { ITEM_HOOKSHOT, TESS_WATER_TETHER },
+        { ITEM_TUNIC_GORON, TESS_FORGE_PLATE }, { ITEM_TUNIC_ZORA,TESS_WARD_MANTLE } };
+    for (int i = 0; i < ARRAY_COUNT(rewards); ++i) {
+        int claim = 112+i;
+        if (item.itemId != rewards[i].item || State().claims[claim]) continue;
+        auto rng = Dice(2,claim);
+        lastReward.clear();
+        Grant(claim,0,rewards[i].base,rng);
+        State().questBase[rewards[i].base] = 1;
+        State().claims[claim] = 1;
+        Play_PerformSave(gPlayState);
+        return;
+    }
+}
+static void RegisterGear() {
+    GameInteractor::Instance->RegisterGameHook<GameInteractor::OnItemReceive>(QuestGear);
+    GameInteractor::Instance->RegisterGameHook<GameInteractor::OnPlayDestroy>([]{ lastReward.clear(); });
+}
+static RegisterShipInitFunc registerGear(RegisterGear);
+
+static const u8 Listings[TESS_GEAR_OFFERS] = { TESS_SCOUT_BOW,TESS_QUICKSILVER_WRAP, TESS_GUARD_HAMMER,TESS_FORGE_PLATE,
+                                                TESS_PRISM_FOCUS,TESS_ECHO_PENDANT };
+u32 BuyBase(u8 base) {
+    if (base == TESS_FORGE_PLATE || base == TESS_ECHO_PENDANT) return 48000;
+    return Catalog[base].slot <= TESS_OFF_HAND ? 2200 : 960;
+}
+static u32 Premium(const TesseractGearCopy& c) {
+    s32 points = 0;
+    for (int i = 0; i < 3 && c.affix[i]; ++i)
+        points += (c.affix[i] > 0 ? 12 : -8) * Magnitude(c.tier[i]);
+    return BuyBase(c.base) * std::max(0,points) / 100;
+}
+void PrepareOffers(PlayState* play, int merchant) {
+    if (merchant < 0 || merchant >= TESS_GEAR_OFFERS/2) return;
+    bool changed = false;
+    for (int i = merchant*2; i < merchant*2+2; ++i) {
+        auto& offer = State().offers[i];
+        if (offer.copy.id) continue;
+        auto rng = Dice(3,i);
+        offer.copy = Roll(Listings[i],rng);
+        offer.price = BuyBase(offer.copy.base) + Premium(offer.copy);
+        changed = true;
+    }
+    if (changed) Play_PerformSave(play);
+}
+bool Buy(int listing, u32 discard) {
+    if (listing < 0 || listing >= TESS_GEAR_OFFERS) return false;
+    auto& offer = State().offers[listing];
+    if (!offer.copy.id || offer.sold || !offer.price || offer.price > Tesseract_GetRupees()) return false;
+    auto* cell = AcquisitionCell(offer.copy.base,discard);
+    if (!cell || Tesseract_ChangeRupees(-s64(offer.price)) != -s32(offer.price)) return false;
+    *cell = offer.copy;
+    offer.sold = 1;
+    return true;
+}
+Quote SaleQuote(const TesseractGearCopy& c, int merchant) {
+    Quote q{};
+    if (!c.id || merchant < 0 || merchant >= TESS_GEAR_OFFERS/2) return q;
+    q.base = (BuyBase(c.base)+Premium(c))/4;
+    bool preferred = merchant == 0 ? (c.base == TESS_SCOUT_BOW || c.base == TESS_FAIRY_BOW) :
+                     merchant == 1 ? (c.base == TESS_GUARD_HAMMER || c.base == TESS_FORGE_HAMMER) :
+                                     (c.base == TESS_PRISM_FOCUS || c.base == TESS_STAR_LENS || c.base == TESS_FAIRY_FOCUS);
+    if (preferred) q.basePremium = q.base/3;
+    int effect = merchant == 0 ? Interrupt : merchant == 1 ? Stagger : SpellWard;
+    if (std::find(std::begin(c.affix),std::end(c.affix),effect) != std::end(c.affix)) q.affixPremium = q.base/4;
+    return q;
+}
+bool Sell(u32 id, int merchant) {
+    auto* c = Find(id);
+    if (!c || c->wearer || c->locked || Count(c->base) <= State().questBase[c->base]) return false;
+    u32 total = SaleQuote(*c,merchant).Total();
+    if (!total || total > TESSERACT_RUPEE_CAP - Tesseract_GetRupees()) return false;
+    Tesseract_ChangeRupees(total);
+    *c = {};
+    return true;
+}
+} // namespace TesseractGear
+
+extern "C" bool Tesseract_AwardGear(PlayState* play, u16 rewardId, u8 region, bool named) {
+    using namespace TesseractGear;
+    if (!play || !gSaveContext.ship.tesseractEnabled || rewardId >= 112 || region >= TESS_GEAR_REGION_COUNT ||
+        State().claims[rewardId]) return false;
+    auto& pool = Regions[region];
+    lastReward.clear();
+    for (int roll = 0; roll < (named ? 2 : 1); ++roll) {
+        auto rng = Dice(1, rewardId*2 + roll);
+        auto base = pool[rng() % pool.size()];
+        Grant(rewardId,roll,base,rng);
+    }
+    State().claims[rewardId] = 1;
+    Play_PerformSave(play);
+    return true;
+}
+extern "C" s32 Tesseract_GearBonus(u8 fighter, u8 stat) {
+    return stat < TESS_STAT_COUNT ? TesseractGear::TotalModifier(fighter, TesseractGear::Strength + stat) : 0;
+}
+extern "C" s32 Tesseract_GearResistance(u8 fighter, u8 affinity) {
+    using namespace TesseractGear;
+    if (affinity == TESS_AFFINITY_FIRE) return TotalModifier(fighter,FireWard)+TotalModifier(fighter,SpellWard);
+    if (affinity >= TESS_AFFINITY_ICE && affinity <= TESS_AFFINITY_MAGIC) return TotalModifier(fighter,SpellWard);
+    return 0;
+}
+extern "C" s32 Tesseract_GearArmor(u8 fighter) { return TesseractGear::TotalModifier(fighter,TesseractGear::Armor); }
+extern "C" s32 Tesseract_GearStagger(u8 fighter) {
+    using namespace TesseractGear;
+    return TotalModifier(fighter,Stagger)+TotalModifier(fighter,Interrupt);
+}

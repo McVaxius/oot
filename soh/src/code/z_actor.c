@@ -14,6 +14,8 @@
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/nametag.h"
+#include "soh/Enhancements/Tesseract/Appearance.h"
+#include "soh/Enhancements/Tesseract/HeroCombat.h"
 
 #include "soh/ActorDB.h"
 #include "soh/OTRGlobals.h"
@@ -2246,13 +2248,19 @@ void Actor_SetPlayerKnockbackSmallNoDamage(PlayState* play, Actor* actor, f32 ar
 
 void Player_PlaySfx(Actor* actor, u16 sfxId) {
     if (actor->id != ACTOR_PLAYER || sfxId < NA_SE_VO_LI_SWORD_N || sfxId > NA_SE_VO_LI_ELECTRIC_SHOCK_LV_KID) {
-        Audio_PlaySfxGeneral(sfxId, &actor->projectedPos, 4, &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale,
-                             &gSfxDefaultReverb);
+        // Wallmasters play the captured hero's cries from their own position.
+        bool captiveVoice = actor->id == ACTOR_EN_WALLMAS &&
+                            (sfxId == NA_SE_VO_LI_DAMAGE_S || sfxId == NA_SE_VO_LI_DAMAGE_S_KID ||
+                             sfxId == NA_SE_VO_LI_TAKEN_AWAY || sfxId == NA_SE_VO_LI_TAKEN_AWAY_KID);
+        Audio_PlaySfxGeneral(sfxId, &actor->projectedPos, 4,
+                             captiveVoice ? Tesseract_DefaultHeroVoicePitch() : &gSfxDefaultFreqAndVolScale,
+                             &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
     } else {
         freqMultiplier = CVarGetFloat(CVAR_AUDIO("LinkVoiceFreqMultiplier"), 1.0);
         if (freqMultiplier <= 0) {
             freqMultiplier = 1;
         }
+        freqMultiplier *= Tesseract_HeroVoiceRatio();
         // Authentic behavior uses D_801333E0 for both freqScale and a4
         // Audio_PlaySfxGeneral(sfxId, &actor->projectedPos, 4, &D_801333E0 , &D_801333E0, &D_801333E8);
         Audio_PlaySfxGeneral(sfxId, &actor->projectedPos, 4, &freqMultiplier, &gSfxDefaultFreqAndVolScale,
@@ -4774,6 +4782,9 @@ u8 func_800355E4(PlayState* play, Collider* collider) {
 }
 
 u8 Actor_ApplyDamage(Actor* actor) {
+    if (gSaveContext.ship.tesseractEnabled && actor->colChkInfo.damage && actor->colChkInfo.health) {
+        Tesseract_HeroDamageLanded(actor);
+    }
     if (actor->colChkInfo.damage >= actor->colChkInfo.health) {
         actor->colChkInfo.health = 0;
     } else {

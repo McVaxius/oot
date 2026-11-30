@@ -1,5 +1,11 @@
 #include "Darunia.h"
 #include "Saria.h"
+#include "Campaign.h"
+#include "Companions.h"
+#include "Progression.h"
+#include "Story.h"
+#include <algorithm>
+#include <cmath>
 
 #include "soh/ActorDB.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -38,11 +44,26 @@ struct Darunia {
     bool walking;
     bool swinging;
     bool pendingHit;
-    bool regroup;
+    u8 action;
+    s16 signatureCooldown;
+    TesseractPartyBody body;
+    Actor* brokenGuard;
+    s16 brace;
+    bool burst;
+    bool credited;
+    bool wave;
+    u8 waveStep;
+    Vec3f waveOrigin;
+    s16 waveYaw;
+    Actor* struck[12];
+    u8 struckCount;
+    Actor* shieldContacts[COLLISION_CHECK_AC_MAX];
+    u8 shieldContactCount;
 };
 
 Darunia* companion = nullptr;
 s16 actorId = -1;
+bool regrouping;
 ColliderCylinderInit hammerInit = {
     { COLTYPE_NONE, AT_ON | AT_TYPE_PLAYER, AC_NONE, OC1_NONE, OC2_NONE, COLSHAPE_CYLINDER },
     { ELEMTYPE_UNK0, { DMG_HAMMER_SWING, 0, 0 }, { 0, 0, 0 }, TOUCH_ON | TOUCH_SFX_NORMAL, BUMP_NONE, OCELEM_NONE },
@@ -55,6 +76,7 @@ void StopSwing(Darunia& darunia) {
         darunia.swinging = false;
     }
     darunia.pendingHit = false;
+    darunia.shieldContactCount = 0;
 }
 
 void Suspend(Darunia& darunia) {
@@ -64,6 +86,8 @@ void Suspend(Darunia& darunia) {
     darunia.feedbackTicks = 0;
     darunia.walking = false;
     darunia.label = nullptr;
+    darunia.burst = darunia.wave = false;
+    darunia.brokenGuard = nullptr;
 }
 
 bool ClearSwing(PlayState* play, Darunia& darunia, Actor* enemy) {
@@ -77,27 +101,6 @@ bool ClearSwing(PlayState* play, Darunia& darunia, Actor* enemy) {
     s32 bgId;
     return !BgCheck_ProjectileLineTest(&play->colCtx, &start, &enemy->focus.pos, &hit, &poly, true, true, true, true,
                                        &bgId);
-}
-
-Actor* ChooseTarget(PlayState* play, Darunia& darunia) {
-    Actor* best = nullptr;
-    int bestRank = 4;
-    float bestDistance = 0.0f;
-    for (Actor* enemy = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; enemy; enemy = enemy->next) {
-        if (!Tesseract_SariaCanTarget(play, enemy) || enemy->xzDistToPlayer > 350.0f) {
-            continue;
-        }
-        // unk_7DE drives shield registration in EnTest_Update.
-        bool guarding = reinterpret_cast<EnTest*>(enemy)->unk_7DE != 0;
-        int rank = guarding ? 0 : enemy == GET_PLAYER(play)->focusActor ? 1 : enemy == darunia.target ? 2 : 3;
-        float distance = Actor_WorldDistXZToActor(&darunia.actor, enemy);
-        if (rank < bestRank || (rank == bestRank && distance < bestDistance)) {
-            best = enemy;
-            bestRank = rank;
-            bestDistance = distance;
-        }
-    }
-    return best;
 }
 
 bool WalkToward(PlayState* play, Darunia& darunia, Vec3f point, float stopDistance) {
@@ -118,53 +121,125 @@ bool WalkToward(PlayState* play, Darunia& darunia, Vec3f point, float stopDistan
 }
 
 void ResolveHit(PlayState* play, Darunia& darunia) {
-    if (!darunia.pendingHit) {
-        return;
-    }
+    if (!darunia.pendingHit) return;
     darunia.pendingHit = false;
-    Collider& hammer = darunia.hammer.base;
-    if (!(hammer.atFlags & AT_HIT) || hammer.at != darunia.target || !Tesseract_SariaCanTarget(play, darunia.target)) {
-        return;
-    }
-    if (hammer.atFlags & AT_BOUNCED) {
-        auto* stalfos = reinterpret_cast<EnTest*>(darunia.target);
-        // The native stun lowers the shield and keeps the body's AC collider hittable by Link and Saria.
+    bool shield = false;
+    for (u8 i = 0; i < darunia.shieldContactCount; ++i) {
+        Actor* foe = darunia.shieldContacts[i];
+        if (!Tesseract_FieldCanTarget(play, foe)) continue;
+        if (Tesseract_IsTrialTarget(foe)) {
+            if (darunia.action == TESS_ACTION_SIGNATURE) {
+                Tesseract_TrialEvent(TESS_RECRUIT_DARUNIA, TESS_TRIAL_GUARD_BREAK, foe);
+                shield = true;
+            }
+            if (darunia.struckCount < 12) darunia.struck[darunia.struckCount++] = foe;
+            continue;
+        }
+        auto* stalfos = reinterpret_cast<EnTest*>(foe);
         stalfos->lastDamageEffect = 1; // STALFOS_DMGEFF_STUN
         EnTest_SetupStunned(stalfos);
-        stalfos->actor.colorFilterTimer = GuardBreakTicks;
-        darunia.opening = darunia.target;
-        darunia.hitLabel = "Darunia: Guard broken!";
-    } else {
-        darunia.hitLabel = "Darunia: Hammer hit";
+        stalfos->actor.colorFilterTimer = GuardBreakTicks + (darunia.burst || Tesseract_FullPower(TESS_RECRUIT_DARUNIA) ? 12 : 0);
+        darunia.brokenGuard = darunia.opening = foe;
+        if (darunia.struckCount < 12) darunia.struck[darunia.struckCount++] = foe;
+        Tesseract_CompanionSawGuardBreak(play, foe);
+        if (!darunia.credited && !darunia.burst) {
+            Tesseract_RecordContribution(TESS_RECRUIT_DARUNIA, TESS_OUTCOME_INTERRUPT);
+            darunia.credited = true;
+        }
+        shield = true;
     }
+    darunia.shieldContactCount = 0;
+    if (!shield && !(darunia.hammer.base.atFlags & AT_HIT)) return;
+    darunia.hitLabel = shield ? "Darunia: Guard broken!" : "Darunia: Hammer hit";
     darunia.feedbackTicks = 19;
     Audio_PlayActorSound2(&darunia.actor, NA_SE_IT_HAMMER_HIT);
 }
 
+void StepWave(PlayState* play, Darunia& d) {
+    if (d.waveStep >= (d.burst || d.action == TESS_ACTION_L100 ? 6 : 2)) { d.wave = false; return; }
+    Vec3f next = d.waveOrigin;
+    next.x += Math_SinS(d.waveYaw) * 28.0f;
+    next.z += Math_CosS(d.waveYaw) * 28.0f;
+    CollisionPoly* poly;
+    s32 bg;
+    Vec3f from = d.waveOrigin, hit;
+    from.y += 18;
+    next.y += 18;
+    if (BgCheck_ProjectileLineTest(&play->colCtx, &from, &next, &hit, &poly, true, true, true, true, &bg)) {
+        d.wave = false;
+        return;
+    }
+    next.y = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bg, &next);
+    if (!poly || std::fabs(next.y - d.waveOrigin.y) > 18) { d.wave = false; return; }
+    d.waveOrigin = next;
+    ++d.waveStep;
+    d.hammer.dim.pos = { static_cast<s16>(next.x), static_cast<s16>(next.y), static_cast<s16>(next.z) };
+    d.hammer.dim.radius = 28;
+    d.pendingHit = CollisionCheck_SetAT(play, &play->colChkCtx, &d.hammer.base) >= 0;
+    Actor_SpawnFloorDustRing(play, &d.actor, &next, 20, 5, 2.0f, 180, 18, false);
+}
+
+void StartSwing(PlayState* play, Darunia& d, bool burst) {
+    d.actor.shape.rot.y = Actor_WorldYawTowardPoint(&d.actor, &d.target->world.pos);
+    d.waveYaw = d.actor.shape.rot.y;
+    d.burst = burst;
+    d.wave = d.credited = false;
+    d.struckCount = 0;
+    if (d.action == TESS_ACTION_L40 || d.action == TESS_ACTION_MASTERY) d.brace = 28;
+    Animation_Change(&d.skeleton, (AnimationHeader*)gDaruniaHitLinkAnim, 1.5f, 17.0f, 38.0f, ANIMMODE_ONCE, -2.0f);
+    d.swinging = true;
+    d.walking = false;
+    Audio_PlayActorSound2(&d.actor, NA_SE_IT_HAMMER_SWING);
+}
+
 void Swing(PlayState* play, Darunia& darunia) {
-    if (Animation_OnFrame(&darunia.skeleton, ImpactFrame) && ClearSwing(play, darunia, darunia.target)) {
+    if (Animation_OnFrame(&darunia.skeleton, ImpactFrame) &&
+        (darunia.burst || darunia.action == TESS_ACTION_L100 || darunia.action == TESS_ACTION_PERSONAL ||
+         darunia.action == TESS_ACTION_L10 || darunia.action == TESS_ACTION_SIGNATURE)) {
+        darunia.wave = true;
+        darunia.waveStep = 0;
+        darunia.waveOrigin = darunia.actor.world.pos;
+    } else if (Animation_OnFrame(&darunia.skeleton, ImpactFrame) && ClearSwing(play, darunia, darunia.target)) {
         s16 yaw = Actor_WorldYawTowardPoint(&darunia.actor, &darunia.target->world.pos);
         Collider_UpdateCylinder(&darunia.actor, &darunia.hammer);
+        darunia.hammer.dim.radius = 25;
         darunia.hammer.dim.pos.x += static_cast<s16>(Math_SinS(yaw) * 35.0f);
         darunia.hammer.dim.pos.z += static_cast<s16>(Math_CosS(yaw) * 35.0f);
         darunia.pendingHit = CollisionCheck_SetAT(play, &play->colChkCtx, &darunia.hammer.base) >= 0;
     }
-    if (darunia.skeleton.curFrame == darunia.skeleton.endFrame) {
+    if (darunia.wave) StepWave(play, darunia);
+    if (darunia.skeleton.curFrame == darunia.skeleton.endFrame && !darunia.wave && !darunia.pendingHit) {
         darunia.cooldown = 37;
+        if (darunia.action != TESS_ACTION_BASIC) darunia.signatureCooldown = 59;
+        darunia.burst = false;
         StopSwing(darunia);
     }
 }
 
+void Draw(Actor* actor, PlayState* play);
+
 void Update(Actor* actor, PlayState* play) {
     auto& darunia = *reinterpret_cast<Darunia*>(actor);
-    if (!Tesseract_InPilotRoom(play)) {
+    if (!Tesseract_IsInParty(TESS_RECRUIT_DARUNIA) || actor->room != play->roomCtx.curRoom.num) {
         Actor_Kill(actor);
         return;
     }
-    if (!Tesseract_SariaCombatActive(play)) {
+    if (!darunia.body.down) Tesseract_UpdateCompanionTalk(play, actor, TESS_RECRUIT_DARUNIA);
+    if (!Tesseract_FieldActive(play)) {
         Suspend(darunia);
         return;
     }
+    if (!Tesseract_UpdatePartyBody(play, *actor, darunia.body, TESS_RECRUIT_DARUNIA, darunia.brace > 0)) {
+        Suspend(darunia);
+        darunia.brace = 0;
+        darunia.label = "Darunia: Recovering";
+        actor->draw = nullptr;
+        actor->isDrawn = false;
+        return;
+    }
+    actor->draw = Draw;
+    if (darunia.brace) --darunia.brace;
+    if (darunia.signatureCooldown) --darunia.signatureCooldown;
     ResolveHit(play, darunia);
     if (darunia.opening && !Tesseract_DaruniaOpenedGuard(darunia.opening)) {
         darunia.opening = nullptr;
@@ -174,31 +249,28 @@ void Update(Actor* actor, PlayState* play) {
     if (darunia.cooldown > 0) {
         --darunia.cooldown;
     }
-    if (darunia.swinging && !Tesseract_SariaCanTarget(play, darunia.target)) {
+    if (darunia.swinging && !darunia.wave && !darunia.burst && !Tesseract_FieldCanTarget(play, darunia.target)) {
         StopSwing(darunia);
     }
     if (darunia.swinging) {
         Swing(play, darunia);
-    } else {
-        darunia.target = darunia.regroup ? nullptr : ChooseTarget(play, darunia);
+    } else if (!Tesseract_TrialNeeds(TESS_RECRUIT_DARUNIA, TESS_TRIAL_RECOVERY)) {
+        darunia.target = regrouping && !Tesseract_TrialRunning() ? nullptr : Tesseract_SelectPartyTarget(play, *actor, TESS_RECRUIT_DARUNIA,
+                                                                            darunia.action, !darunia.signatureCooldown);
         if (darunia.target) {
             darunia.walking = WalkToward(play, darunia, darunia.target->world.pos, 45.0f);
             if (darunia.cooldown == 0 && ClearSwing(play, darunia, darunia.target)) {
-                actor->shape.rot.y = Actor_WorldYawTowardPoint(actor, &darunia.target->world.pos);
-                Animation_Change(&darunia.skeleton, (AnimationHeader*)gDaruniaHitLinkAnim, 1.5f, 17.0f, 38.0f,
-                                 ANIMMODE_ONCE, -2.0f);
-                darunia.swinging = true;
-                darunia.walking = false;
-                Audio_PlayActorSound2(actor, NA_SE_IT_HAMMER_SWING);
+                StartSwing(play, darunia, false);
             }
         } else {
             Player* player = GET_PLAYER(play);
             Vec3f anchor = player->actor.world.pos;
-            s16 yaw = player->actor.shape.rot.y + 0x5000;
+            bool right = gSaveContext.ship.tesseract.activeParty[0] != TESS_RECRUIT_DARUNIA;
+            s16 yaw = player->actor.shape.rot.y + (right ? 0x5000 : -0x5000);
             anchor.x += Math_SinS(yaw) * 48.0f;
             anchor.z += Math_CosS(yaw) * 48.0f;
             darunia.walking = WalkToward(play, darunia, anchor, 8.0f);
-            if (!darunia.walking && actor->xzDistToPlayer > 180.0f && (player->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
+            if ((actor->xzDistToPlayer > 250.0f || std::fabs(actor->yDistToPlayer) > 75) && Tesseract_SafePartyAnchor(play, *player)) {
                 actor->world.pos = player->actor.world.pos;
             }
         }
@@ -206,7 +278,9 @@ void Update(Actor* actor, PlayState* play) {
     if (darunia.feedbackTicks > 0) {
         --darunia.feedbackTicks;
         darunia.label = darunia.hitLabel;
-    } else if (darunia.regroup) {
+    } else if (darunia.burst) {
+        darunia.label = "Darunia: Fault Line";
+    } else if (regrouping) {
         darunia.label = "Darunia: Regroup";
     } else if (darunia.swinging) {
         darunia.label = "Darunia: Hammer strike";
@@ -224,12 +298,19 @@ void Init(Actor* actor, PlayState* play) {
                        darunia.joints, darunia.morph, 18);
     Collider_InitCylinder(play, &darunia.hammer);
     Collider_SetCylinder(play, &darunia.hammer, actor, &hammerInit);
+    Tesseract_InitPartyBody(play, *actor, darunia.body, 20, 58);
+    darunia.body.down = Tesseract_InitPartyHealth(*actor, TESS_RECRUIT_DARUNIA);
+    if (darunia.body.down) {
+        darunia.label = "Darunia: Recovering";
+        actor->draw = nullptr;
+    }
     companion = &darunia;
 }
 
 void Destroy(Actor* actor, PlayState* play) {
     auto& darunia = *reinterpret_cast<Darunia*>(actor);
     Collider_DestroyCylinder(play, &darunia.hammer);
+    Collider_DestroyCylinder(play, &darunia.body.collider);
     ResourceMgr_UnregisterSkeleton(&darunia.skeleton);
     if (companion == &darunia) {
         companion = nullptr;
@@ -257,7 +338,7 @@ void DrawHammer(PlayState* play, s32 limb, Gfx**, Vec3s*, void*, Gfx** gfx) {
 }
 
 void Draw(Actor* actor, PlayState* play) {
-    if (Tesseract_SariaCombatActive(play)) {
+    if (Tesseract_FieldActive(play) && Tesseract_IsInParty(TESS_RECRUIT_DARUNIA)) {
         auto& darunia = *reinterpret_cast<Darunia*>(actor);
         Gfx*& opa = play->state.gfxCtx->polyOpa.p;
         gSPSegment(opa++, 0x08, (uintptr_t)gDaruniaEyeOpenTex);
@@ -269,7 +350,8 @@ void Draw(Actor* actor, PlayState* play) {
 
 void EnsureDarunia() {
     PlayState* play = gPlayState;
-    if (companion || !Tesseract_SariaCombatActive(play)) {
+    if (companion || !Tesseract_FieldActive(play) || !Tesseract_IsInParty(TESS_RECRUIT_DARUNIA) ||
+        !Tesseract_SafePartyAnchor(play, *GET_PLAYER(play))) {
         return;
     }
     if (actorId < 0) {
@@ -290,9 +372,16 @@ void ForgetActor(void* ref) {
     if (companion->opening == ref) {
         companion->opening = nullptr;
     }
+    if (companion->brokenGuard == ref) companion->brokenGuard = nullptr;
+    for (u8 i = 0; i < companion->shieldContactCount; ++i) {
+        if (companion->shieldContacts[i] == ref) companion->shieldContacts[i] = nullptr;
+    }
+    for (u8 i = 0; i < companion->struckCount; ++i) {
+        if (companion->struck[i] == ref) companion->struck[i] = nullptr;
+    }
     if (companion->target == ref) {
         companion->target = nullptr;
-        StopSwing(*companion);
+        if (!companion->burst && !companion->wave) StopSwing(*companion);
     }
     if (&companion->actor == ref) {
         companion = nullptr;
@@ -304,9 +393,9 @@ void RegisterDarunia() {
     hooks->RegisterGameHook<GameInteractor::OnPlayerUpdate>(EnsureDarunia);
     hooks->RegisterGameHook<GameInteractor::OnActorKill>(ForgetActor);
     hooks->RegisterGameHook<GameInteractor::OnActorDestroy>(ForgetActor);
-    hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>([] { companion = nullptr; });
+    hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>([] { companion = nullptr; regrouping = false; });
     hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
-        if (companion && !Tesseract_SariaCombatActive(gPlayState)) {
+        if (companion && !Tesseract_FieldActive(gPlayState)) {
             Suspend(*companion);
         }
     });
@@ -319,14 +408,50 @@ const char* Tesseract_DaruniaFeedback() {
     return companion ? companion->label : nullptr;
 }
 
+Actor* Tesseract_DaruniaActor() {
+    return companion && !companion->body.down ? &companion->actor : nullptr;
+}
+
+bool Tesseract_StartDaruniaBurst(PlayState* play, Actor* target) {
+    if (!companion || companion->body.down || companion->swinging || companion->actor.room != play->roomCtx.curRoom.num ||
+        !Tesseract_FieldCanTarget(play, target) || Actor_WorldDistXZToActor(&companion->actor, target) > 170.0f ||
+        std::fabs(target->world.pos.y - companion->actor.world.pos.y) > 30.0f) return false;
+    Vec3f from = companion->actor.world.pos, hit;
+    from.y += 28;
+    CollisionPoly* poly;
+    s32 bg;
+    if (BgCheck_ProjectileLineTest(&play->colCtx, &from, &target->focus.pos, &hit, &poly, true, true, true, true, &bg) ||
+        !Tesseract_TrySpendPower(TESS_RECRUIT_DARUNIA)) return false;
+    companion->target = target;
+    companion->action = TESS_ACTION_SIGNATURE;
+    StartSwing(play, *companion, true);
+    return true;
+}
+
+f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const Collider* receiver, f32 damage) {
+    if (!companion || attacker != &companion->hammer.base || !Tesseract_FieldCanTarget(play, receiver->actor)) return damage;
+    auto& d = *companion;
+    Actor* foe = receiver->actor;
+    auto* shieldEnd = d.shieldContacts + d.shieldContactCount;
+    if (std::find(d.shieldContacts, shieldEnd, foe) != shieldEnd) return damage;
+    if (d.struckCount < 12) d.struck[d.struckCount++] = foe;
+    if (!d.credited && !d.burst) {
+        Tesseract_RecordContribution(TESS_RECRUIT_DARUNIA, TESS_OUTCOME_HIT);
+        d.credited = true;
+    }
+    TesseractFighterSheet sheet{};
+    Tesseract_GetFighterSheet(TESS_RECRUIT_DARUNIA, &sheet);
+    return damage + std::min(8, sheet.melee / 15) + (d.burst || d.action == TESS_ACTION_L100 ? 2 : 0);
+}
+
 bool Tesseract_DaruniaOpenedGuard(Actor* target) {
     return target && companion && companion->opening == target &&
            reinterpret_cast<EnTest*>(target)->actionFunc == EnTest_Stunned;
 }
 
-void Tesseract_DaruniaSetRegroup(bool regroup) {
-    if (companion && companion->regroup != regroup) {
-        companion->regroup = regroup;
+void Tesseract_DaruniaSetOrder(bool, bool regroup) {
+    regrouping = regroup;
+    if (companion && !companion->burst) {
         companion->target = nullptr;
         companion->feedbackTicks = 0;
         StopSwing(*companion);
@@ -337,7 +462,25 @@ extern "C" bool Tesseract_DaruniaAllowsHit(PlayState* play, const Collider* atta
     if (!attacker->actor || attacker->actor->id != actorId) {
         return true;
     }
-    return companion && attacker == &companion->hammer.base && companion->pendingHit &&
-           receiver->actor == companion->target && Tesseract_SariaCombatActive(play) &&
-           Tesseract_SariaCanTarget(play, receiver->actor);
+    if (!companion || attacker != &companion->hammer.base || !companion->pendingHit ||
+        !Tesseract_IsInParty(TESS_RECRUIT_DARUNIA) || !Tesseract_FieldActive(play) ||
+        !Tesseract_FieldCanTarget(play, receiver->actor)) return false;
+    const auto& d = *companion;
+    if (std::find(d.struck, d.struck + d.struckCount, receiver->actor) != d.struck + d.struckCount) return false;
+    return d.wave || receiver->actor == d.target;
+}
+
+extern "C" void Tesseract_DaruniaShieldContact(const Collider* attacker, const Collider* receiver) {
+    if (!companion || attacker != &companion->hammer.base || !companion->pendingHit || !receiver->actor) return;
+    auto& d = *companion;
+    if (!Tesseract_IsTrialTarget(receiver->actor)) {
+        if (receiver->actor->id != ACTOR_EN_TEST) return;
+        auto* stalfos = reinterpret_cast<EnTest*>(receiver->actor);
+        if (receiver != &stalfos->shieldCollider.base) return;
+    }
+    // The receiver's collision fields can be overwritten by other attacks before Darunia updates.
+    auto* end = d.shieldContacts + d.shieldContactCount;
+    if (std::find(d.shieldContacts, end, receiver->actor) == end && d.shieldContactCount < COLLISION_CHECK_AC_MAX) {
+        d.shieldContacts[d.shieldContactCount++] = receiver->actor;
+    }
 }

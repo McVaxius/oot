@@ -14,6 +14,10 @@
 #include "SaveManager.h"
 #include "OTRGlobals.h"
 #include "Enhancements/game-interactor/GameInteractor.h"
+#include "Enhancements/Tesseract/Campaign.h"
+#include "Enhancements/Tesseract/Progression.h"
+#include "Enhancements/Tesseract/GearSave.h"
+#include "Enhancements/Tesseract/Wallet.h"
 #include "Enhancements/randomizer/SeedContext.h"
 #include "Enhancements/randomizer/entrance.h"
 #include "Enhancements/randomizer/dungeon.h"
@@ -174,16 +178,217 @@ std::vector<RandomizerHint> Rando::StaticData::oldVerHintOrder{
 uint16_t Rando::StaticData::oldVerGossipStoneStart = 706;
 
 static constexpr char TesseractSection[] = "tesseract";
-static constexpr int TesseractSectionVersion = 1;
+static constexpr int TesseractSectionVersion = 3;
 
-static bool IsTesseractSave(const nlohmann::json& sections) {
-    auto section = sections.find(TesseractSection);
-    if (section == sections.end() || !section->contains("version") ||
-        (*section)["version"] != TesseractSectionVersion) {
+static bool SupportedCampaign(const nlohmann::json& section) {
+    if (!section.contains("version") || !section["version"].is_number_integer() ||
+        section["version"] < 1 || section["version"] > TesseractSectionVersion) {
         return false;
     }
-    auto data = section->find("data");
-    return data != section->end() && data->contains("enabled") && (*data)["enabled"] == true;
+    const auto data = section.find("data");
+    return data != section.end() && data->contains("enabled") && (*data)["enabled"] == true;
+}
+
+static bool IsTesseractSave(const nlohmann::json& sections) {
+    const auto section = sections.find(TesseractSection);
+    return section != sections.end() && SupportedCampaign(*section);
+}
+
+static u32 CampaignNumber(const nlohmann::json& value, u32 fallback, u32 max) {
+    if (!value.is_number_integer()) {
+        return fallback;
+    }
+    const auto number = value.get<uint64_t>();
+    return number <= max ? static_cast<u32>(number) : fallback;
+}
+
+static const nlohmann::json& CampaignField(const nlohmann::json& data, const char* key) {
+    static const nlohmann::json absent;
+    const auto it = data.find(key);
+    return it == data.end() ? absent : *it;
+}
+
+static u8 CampaignLead(const nlohmann::json& data) {
+    return CampaignNumber(CampaignField(data, "lead"), TESS_LEAD_LINK, TESS_LEAD_COUNT - 1);
+}
+
+template <typename T, size_t N>
+static void ReadCampaignArray(const nlohmann::json& data, const char* key, T (&out)[N], u32 max) {
+    const auto& values = CampaignField(data, key);
+    if (!values.is_array()) return;
+    for (size_t i = 0; i < N && i < values.size(); ++i) {
+        out[i] = static_cast<T>(CampaignNumber(values[i], out[i], max));
+    }
+}
+
+static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& campaign) {
+    const auto number = [&](const char* key, u32 fallback, u32 max) {
+        return CampaignNumber(CampaignField(data, key), fallback, max);
+    };
+    Tesseract_DefaultCampaign(&campaign, CampaignLead(data), number("outfit", TESS_OUTFIT_FOREST, TESS_OUTFIT_COUNT - 1));
+    campaign.ownedOutfits |= CampaignNumber(CampaignField(data, "ownedOutfits"), 0, (1 << TESS_OUTFIT_COUNT) - 1);
+    constexpr u16 eligible = (1u << TESS_RECRUIT_COUNTERPART) - 2;
+    campaign.recruits = number("recruits", 0, UINT16_MAX) & ((1u << TESS_RECRUIT_COUNT) - 2);
+    if ((campaign.recruits & eligible) != eligible) {
+        campaign.recruits &= ~(1u << TESS_RECRUIT_COUNTERPART);
+    }
+    campaign.learnedOrders = number("learnedOrders", 0, TESS_ORDER_ENEMY_CASTING | TESS_ORDER_ENEMY_GROUPED);
+    if (campaign.recruits & (1u << TESS_RECRUIT_SHEIK)) campaign.learnedOrders |= TESS_ORDER_ENEMY_CASTING;
+    if (campaign.recruits & (1u << TESS_RECRUIT_BIGGORON)) campaign.learnedOrders |= TESS_ORDER_ENEMY_GROUPED;
+    const auto& party = CampaignField(data, "activeParty");
+    if (party.is_array()) {
+        for (size_t i = 0; i < ARRAY_COUNT(campaign.activeParty) && i < party.size(); ++i) {
+            const u8 recruit = CampaignNumber(party[i], TESS_RECRUIT_NONE, TESS_RECRUIT_COUNT - 1);
+            if (recruit != TESS_RECRUIT_NAVI && (campaign.recruits & (1u << recruit)) &&
+                (i == 0 || recruit != campaign.activeParty[0])) {
+                campaign.activeParty[i] = recruit;
+            }
+        }
+    }
+    const auto& tactics = CampaignField(data, "tactics");
+    for (u8 id = TESS_RECRUIT_RAURU; tactics.is_array() && id < tactics.size() && id < TESS_RECRUIT_COUNT; ++id) {
+        const auto& rules = tactics[id];
+        for (u8 i = 0; rules.is_array() && i < rules.size() && i < TESS_TACTIC_ROWS; ++i) {
+            const auto& rule = rules[i];
+            if (rule.is_object()) {
+                campaign.tactics[id][i] =
+                    CampaignNumber(CampaignField(rule, "condition"), campaign.tactics[id][i], TESS_TACTIC_COUNT - 1);
+                campaign.tacticTargets[id][i] =
+                    CampaignNumber(CampaignField(rule, "target"), campaign.tacticTargets[id][i], TESS_TARGET_COUNT - 1);
+                campaign.tacticActions[id][i] =
+                    CampaignNumber(CampaignField(rule, "action"), campaign.tacticActions[id][i], TESS_ORDER_ACTION_COUNT - 1);
+                auto& condition = campaign.tactics[id][i];
+                auto& target = campaign.tacticTargets[id][i];
+                auto& action = campaign.tacticActions[id][i];
+                if ((condition == TESS_TACTIC_WOUNDED || target == TESS_TARGET_WOUNDED ||
+                     action == TESS_ACTION_RED_POTION) && !Tesseract_IsRedPotionOrder(id, condition, target, action)) {
+                    condition = TESS_TACTIC_OFF;
+                    target = TESS_TARGET_NEAREST;
+                    action = TESS_ACTION_BASIC;
+                }
+            }
+        }
+    }
+    campaign.redPotionAssigned = number("redPotionAssigned", 0, 1);
+    campaign.naviHeard = CampaignNumber(CampaignField(data, "naviHeard"), 0, 0xF);
+    campaign.naviKnown = campaign.naviHeard | CampaignNumber(CampaignField(data, "naviKnown"), 0, 0xF);
+    campaign.sheikStep = CampaignNumber(CampaignField(data, "sheikStep"), 0, 3);
+    campaign.forgeStep = CampaignNumber(CampaignField(data, "forgeStep"), 0, 3);
+    campaign.witnessedMeetings = CampaignNumber(CampaignField(data, "witnessedMeetings"), 0, 1);
+    campaign.completed = number("completed", 0, 1);
+    campaign.rulesVersion = number("rulesVersion", 1, UINT16_MAX);
+    campaign.cycle = number("cycle", 0, UINT32_MAX);
+    campaign.seed = number("seed", 0, UINT32_MAX);
+    const auto& money = CampaignField(data, "rupees");
+    if (money.is_number_integer() && money >= 0) {
+        campaign.rupees = static_cast<u32>(std::min<uint64_t>(999999999, money.get<uint64_t>()));
+    }
+    const auto& fighters = CampaignField(data, "fighters");
+    for (u8 id = 0; fighters.is_array() && id < TESS_RECRUIT_COUNT && id < fighters.size(); ++id) {
+        if (id && !(campaign.recruits & (1u << id))) continue;
+        auto& f = campaign.fighters[id];
+        const auto& saved = fighters[id];
+        f.level = std::max<u32>(1, CampaignNumber(CampaignField(saved, "level"), 1, 100));
+        const u32 next = Tesseract_XpToNextLevel(f.level);
+        f.xp = CampaignNumber(CampaignField(saved, "xp"), 0, next ? next - 1 : 0);
+        f.power = CampaignNumber(CampaignField(saved, "power"), 0, 100);
+        f.manaSpent = CampaignNumber(CampaignField(saved, "manaSpent"), 0, UINT16_MAX);
+        f.hpSpent = CampaignNumber(CampaignField(saved, "hpSpent"), 0, UINT16_MAX);
+        f.upgrade = id && CampaignNumber(CampaignField(saved, "upgrade"), 0, 1);
+        f.trialCleared = f.upgrade || CampaignNumber(CampaignField(saved, "trialCleared"), 0, 1);
+        f.mastery = (!id || f.upgrade) && CampaignNumber(CampaignField(saved, "mastery"), 0, 1);
+        ReadCampaignArray(saved, "permanent", f.permanent, 1000000);
+    }
+    campaign.naviLook = campaign.fighters[TESS_RECRUIT_NAVI].upgrade ? number("naviLook", 0, 1) : 0;
+    ReadCampaignArray(data, "chestClaims", campaign.chestClaims, UINT32_MAX);
+    campaign.bossClaims = number("bossClaims", 0, 0x3FF);
+    campaign.encounterKey = number("encounterKey", 0, UINT16_MAX);
+    campaign.encounterParticipants = number("encounterParticipants", 0, (1 << TESS_RECRUIT_COUNT) - 1);
+    campaign.encounterLevels = number("encounterLevels", 0, 400);
+    campaign.encounterFighters = number("encounterFighters", 0, 4);
+    campaign.encounterMilestones = number("encounterMilestones", 0, UINT8_MAX);
+    campaign.namedClaims = number("namedClaims", 0, UINT32_MAX);
+    ReadCampaignArray(data, "dungeonEventState", campaign.dungeonEventState, 3);
+    campaign.goblinStolen = number("goblinStolen", 0, 999999999);
+    ReadCampaignArray(data, "eventClock", campaign.eventClock, UINT16_MAX);
+    ReadCampaignArray(data, "eventHealth", campaign.eventHealth, UINT8_MAX);
+    ReadCampaignArray(data, "eventDefeats", campaign.eventDefeats, UINT8_MAX);
+    campaign.eventParticipation = number("eventParticipation", 0, 7);
+    Tesseract_LoadGear(CampaignField(data, "gear"), campaign.gear);
+}
+
+bool SaveManager::DecodeCampaign(const nlohmann::json& section, TesseractCampaign& out) {
+    if (!SupportedCampaign(section)) return false;
+    if (section["version"] == 1) {
+        Tesseract_DefaultCampaign(&out, TESS_LEAD_LINK, TESS_OUTFIT_FOREST);
+    } else {
+        ReadCampaignData(section["data"], out);
+    }
+    return true;
+}
+
+void SaveManager::LoadCampaign() {
+    const auto& data = *Instance->currentJsonContext;
+    gSaveContext.ship.tesseractEnabled = true;
+    ReadCampaignData(data, gSaveContext.ship.tesseract);
+    if (!data.contains("rupees")) gSaveContext.ship.tesseract.rupees = std::max<s16>(0, gSaveContext.rupees);
+    Tesseract_SyncWallet();
+}
+
+void SaveManager::SaveCampaign(const SaveContext& saveContext, int, bool) {
+    auto& data = *Instance->currentJsonContext;
+    const auto& campaign = saveContext.ship.tesseract;
+    data["enabled"] = true;
+    data["lead"] = campaign.lead;
+    data["outfit"] = campaign.outfit;
+    data["ownedOutfits"] = campaign.ownedOutfits;
+    data["recruits"] = campaign.recruits;
+    data["activeParty"] = { campaign.activeParty[0], campaign.activeParty[1] };
+    data["learnedOrders"] = campaign.learnedOrders;
+    auto rules = nlohmann::json::array();
+    rules.push_back(nlohmann::json::array()); // Recruit zero is the empty party slot.
+    for (u8 id = TESS_RECRUIT_RAURU; id < TESS_RECRUIT_COUNT; ++id) {
+        auto fighter = nlohmann::json::array();
+        for (u8 i = 0; i < TESS_TACTIC_ROWS; ++i) {
+            fighter.push_back({ { "condition", campaign.tactics[id][i] }, { "target", campaign.tacticTargets[id][i] },
+                                { "action", campaign.tacticActions[id][i] } });
+        }
+        rules.push_back(std::move(fighter));
+    }
+    data["tactics"] = std::move(rules);
+    data["redPotionAssigned"] = campaign.redPotionAssigned;
+    data["naviKnown"] = campaign.naviKnown;
+    data["naviHeard"] = campaign.naviHeard;
+    data["sheikStep"] = campaign.sheikStep;
+    data["forgeStep"] = campaign.forgeStep;
+    data["witnessedMeetings"] = campaign.witnessedMeetings;
+    data["completed"] = campaign.completed;
+    data["cycle"] = campaign.cycle;
+    data["seed"] = campaign.seed;
+    data["rulesVersion"] = campaign.rulesVersion;
+    data["rupees"] = campaign.rupees;
+    data["naviLook"] = campaign.naviLook;
+    auto& fighters = data["fighters"] = nlohmann::json::array();
+    for (const auto& f : campaign.fighters) {
+        fighters.push_back({ {"level",f.level}, {"xp",f.xp}, {"power",f.power}, {"permanent",f.permanent},
+            {"manaSpent",f.manaSpent}, {"hpSpent",f.hpSpent}, {"trialCleared",f.trialCleared},
+            {"upgrade",f.upgrade}, {"mastery",f.mastery} });
+    }
+    data["chestClaims"] = campaign.chestClaims;
+    data["bossClaims"] = campaign.bossClaims;
+    data["encounterKey"] = campaign.encounterKey;
+    data["encounterParticipants"] = campaign.encounterParticipants;
+    data["encounterLevels"] = campaign.encounterLevels;
+    data["encounterFighters"] = campaign.encounterFighters;
+    data["encounterMilestones"] = campaign.encounterMilestones;
+    data["namedClaims"] = campaign.namedClaims;
+    data["dungeonEventState"] = campaign.dungeonEventState;
+    data["goblinStolen"] = campaign.goblinStolen;
+    data["eventClock"] = campaign.eventClock;
+    data["eventHealth"] = campaign.eventHealth;
+    data["eventDefeats"] = campaign.eventDefeats;
+    data["eventParticipation"] = campaign.eventParticipation;
+    Tesseract_SaveGear(data["gear"], campaign.gear);
 }
 
 SaveManager::SaveManager() {
@@ -202,12 +407,14 @@ SaveManager::SaveManager() {
     AddLoadFunction("randomizer", 1, LoadRandomizer);
     AddSaveFunction("randomizer", 1, SaveRandomizer, true, SECTION_PARENT_NONE);
 
-    AddLoadFunction(TesseractSection, TesseractSectionVersion, []() { gSaveContext.ship.tesseractEnabled = true; });
-    AddSaveFunction(TesseractSection, TesseractSectionVersion,
-                    [](const SaveContext& saveContext, int, bool) {
-                        SaveManager::Instance->SaveData("enabled", saveContext.ship.tesseractEnabled);
-                    },
-                    true, SECTION_PARENT_NONE);
+    AddLoadFunction(TesseractSection, 1, []() {
+        Tesseract_InitCampaign(TESS_LEAD_LINK, TESS_OUTFIT_FOREST);
+        gSaveContext.ship.tesseract.rupees = std::max<s16>(0, gSaveContext.rupees);
+        Tesseract_SyncWallet();
+    });
+    AddLoadFunction(TesseractSection, 2, LoadCampaign);
+    AddLoadFunction(TesseractSection, TesseractSectionVersion, LoadCampaign);
+    AddSaveFunction(TesseractSection, TesseractSectionVersion, SaveCampaign, true, SECTION_PARENT_NONE);
 
     AddInitFunction(InitFileImpl);
 
@@ -233,6 +440,7 @@ SaveManager::SaveManager() {
 
         info.quest = QUEST_NORMAL;
         info.tesseractEnabled = false;
+        info.tesseractLead = TESS_LEAD_LINK;
         info.requiresMasterQuest = 0;
         info.requiresOriginal = 0;
 
@@ -715,6 +923,10 @@ void SaveManager::StartupCheckAndInitMeta(int fileNum) {
     try {
         fileMetaInfo[fileNum].valid = true;
         fileMetaInfo[fileNum].tesseractEnabled = IsTesseractSave(sections);
+        fileMetaInfo[fileNum].tesseractLead = TESS_LEAD_LINK;
+        if (fileMetaInfo[fileNum].tesseractEnabled && sections[TesseractSection]["version"] >= 2) {
+            fileMetaInfo[fileNum].tesseractLead = CampaignLead(sections[TesseractSection]["data"]);
+        }
         nlohmann::json& baseBlock = sections["base"]["data"];
         fileMetaInfo[fileNum].deaths = baseBlock["deaths"];
         for (int i = 0; i < ARRAY_COUNT(fileMetaInfo[fileNum].playerName); i++) {
@@ -796,7 +1008,7 @@ void SaveManager::StartupCheckAndInitMeta(int fileNum) {
     }
 }
 
-void SaveManager::InitMeta(int fileNum, bool tesseractEnabled) {
+void SaveManager::InitMeta(int fileNum, const ShipSaveContextData& ship) {
     fileMetaInfo[fileNum].valid = true;
     fileMetaInfo[fileNum].deaths = gSaveContext.deaths;
     for (int i = 0; i < ARRAY_COUNT(fileMetaInfo[fileNum].playerName); i++) {
@@ -834,7 +1046,8 @@ void SaveManager::InitMeta(int fileNum, bool tesseractEnabled) {
     }
 
     fileMetaInfo[fileNum].quest = gSaveContext.ship.quest.id;
-    fileMetaInfo[fileNum].tesseractEnabled = tesseractEnabled;
+    fileMetaInfo[fileNum].tesseractEnabled = ship.tesseractEnabled;
+    fileMetaInfo[fileNum].tesseractLead = ship.tesseractEnabled ? ship.tesseract.lead : TESS_LEAD_LINK;
     // If the file is marked as a Master Quest file or if we're randomized and have at least one master quest dungeon,
     // we need the mq otr.
     fileMetaInfo[fileNum].requiresMasterQuest =
@@ -874,6 +1087,7 @@ void SaveManager::InitFileImpl(bool isDebug) {
 
 void SaveManager::InitFileNormal() {
     gSaveContext.ship.tesseractEnabled = false;
+    gSaveContext.ship.tesseract = {};
     gSaveContext.totalDays = 0;
     gSaveContext.bgsDayCount = 0;
 
@@ -1338,7 +1552,7 @@ void SaveManager::SaveFileThreaded(int fileNum, const SaveContext& saveContext, 
         return;
     }
 
-    InitMeta(fileNum, saveContext.ship.tesseractEnabled);
+    InitMeta(fileNum, saveContext.ship);
     GameInteractor::Instance->ExecuteHooks<GameInteractor::OnSaveFile>(fileNum, sectionID);
     SPDLOG_INFO("Save File Finish - fileNum: {}", fileNum);
 }
@@ -1449,7 +1663,10 @@ void SaveManager::LoadFile(int fileNum) {
                 assert(false);
                 break;
         }
-        InitMeta(fileNum, gSaveContext.ship.tesseractEnabled);
+        if (gSaveContext.ship.tesseractEnabled && saveBlock["sections"][TesseractSection]["version"] == 1) {
+            Tesseract_RestoreLegacySages();
+        }
+        InitMeta(fileNum, gSaveContext.ship);
         GameInteractor::Instance->ExecuteHooks<GameInteractor::OnLoadFile>(fileNum);
     } catch ([[maybe_unused]] const std::exception& e) {
         input.close();
@@ -2548,6 +2765,7 @@ void SaveManager::DeleteZeldaFile(int fileNum) {
     fileMetaInfo[fileNum].valid = false;
     fileMetaInfo[fileNum].quest = QUEST_NORMAL;
     fileMetaInfo[fileNum].tesseractEnabled = false;
+    fileMetaInfo[fileNum].tesseractLead = TESS_LEAD_LINK;
     fileMetaInfo[fileNum].requiresMasterQuest = false;
     fileMetaInfo[fileNum].requiresOriginal = false;
     GameInteractor::Instance->ExecuteHooks<GameInteractor::OnDeleteFile>(fileNum);

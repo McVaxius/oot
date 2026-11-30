@@ -547,11 +547,17 @@ void RegisterOnKaleidoscopeUpdateHook() {
     });
 }
 
+extern "C" void SohFileSelect_SpeakAppearance(const char* text) {
+    if (CVarGetInteger(CVAR_SETTING("A11yTTS"), 0)) {
+        SpeechSynthesizer::Instance->Speak(text, GetLanguageCode());
+    }
+}
+
 static void SpeakFileSlot(uint16_t slot) {
     auto label = GetParameritizedText("file" + std::to_string(slot + 1), TEXT_BANK_FILECHOOSE, nullptr);
     const auto& meta = SaveManager::Instance->fileMetaInfo[slot];
     if (meta.valid && meta.tesseractEnabled) {
-        label += " - Tesseract";
+        label += meta.tesseractLead == TESS_LEAD_LINKLE ? " - Tesseract - Linkle" : " - Tesseract - Link";
     }
     SpeechSynthesizer::Instance->Speak(label.c_str(), GetLanguageCode());
 }

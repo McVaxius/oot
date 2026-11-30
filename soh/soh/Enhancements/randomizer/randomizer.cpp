@@ -9,6 +9,7 @@
 #include <ship/Context.h>
 
 #include "randomizer.h"
+#include "soh/Enhancements/Tesseract/NewGamePlus.h"
 #include "3drando/menu.hpp"
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/SohGui/SohGui.hpp"
@@ -932,6 +933,33 @@ RandomizerCheck Randomizer::GetCheckFromRandomizerInf(RandomizerInf randomizerIn
 
 std::thread randoThread;
 
+extern "C" bool Tesseract_StartSeedGeneration() {
+    if (randoGenerating) return false;
+    WaitForRandoGeneration();
+    const std::string seed = Tesseract_InputSeed();
+    randoGenerating = true;
+    Tesseract_PresetGenerationStarted();
+    randoThread = std::thread([seed] {
+        auto ctx = Rando::Context::GetInstance();
+        const auto& options = Rando::Settings::GetInstance()->GetAllOptions();
+        for (int i = 0; i < RSK_MAX; ++i) {
+            ctx->GetOption(static_cast<RandomizerSettingKey>(i)).Set(options[i].GetMenuOptionDefault());
+        }
+        ctx->GetOption(RSK_NO_LOGIC).Set(RO_GENERIC_OFF);
+        ctx->GetOption(RSK_ALL_CHECKS_REACHABLE).Set(RO_GENERIC_ON);
+        ctx->GetOption(RSK_WINCON).Set(RO_WINCON_DEFEAT_GANON);
+        ctx->GetOption(RSK_STARTING_AGE).Set(RO_AGE_CHILD);
+        ctx->GetOption(RSK_MQ_DUNGEON_RANDOM).Set(RO_MQ_DUNGEONS_NONE);
+        // The solver gets no party capabilities, excluded checks or player-enabled logic tricks.
+        const bool success = GenerateRandomizer({}, {}, seed);
+        ctx->SetSeedGenerated(success);
+        Tesseract_PresetGenerationFinished(success);
+        GameInteractor::Instance->ExecuteHooks<GameInteractor::OnGenerationCompletion>();
+        randoGenerating = false;
+    });
+    return true;
+}
+
 void GenerateRandomizerImgui(std::string seed = "") {
     auto ctx = Rando::Context::GetInstance();
     // RANDOTODO proper UI for selecting if a spoiler loaded should be used for settings
@@ -979,6 +1007,7 @@ bool GenerateRandomizer(std::string seed /*= ""*/) {
         return false;
     }
     WaitForRandoGeneration();
+    Tesseract_PresetGenerationFinished(false);
     randoGenerating = true;
     randoThread = std::thread(&GenerateRandomizerImgui, seed);
     return true;

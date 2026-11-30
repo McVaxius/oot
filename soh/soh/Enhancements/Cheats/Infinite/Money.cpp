@@ -1,3 +1,4 @@
+#include "soh/Enhancements/Tesseract/Wallet.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -20,7 +21,14 @@ void OnGameFrameUpdateInfiniteMoney() {
         return;
     }
 
-    gSaveContext.rupees = CUR_CAPACITY(UPG_WALLET);
+    if (gSaveContext.ship.tesseractEnabled) {
+        u32 capacity = CUR_CAPACITY(UPG_WALLET);
+        if (Tesseract_GetRupees() < capacity) {
+            Tesseract_ChangeRupees(capacity - Tesseract_GetRupees());
+        }
+    } else {
+        gSaveContext.rupees = CUR_CAPACITY(UPG_WALLET);
+    }
 }
 
 void RegisterInfiniteMoney() {

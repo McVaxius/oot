@@ -1,4 +1,5 @@
 #include "z_en_ossan.h"
+#include "soh/Enhancements/Tesseract/GearMenu.h"
 #include "vt.h"
 #include "objects/gameplay_keep/gameplay_keep.h"
 #include "objects/object_ossan/object_ossan.h"
@@ -981,6 +982,14 @@ void EnOssan_State_FacingShopkeeper(EnOssan* this, PlayState* play, Player* play
     Input* input = &play->state.input[0];
     u8 nextIndex;
     bool dpad = CVarGetInteger(CVAR_SETTING("DpadInText"), 0);
+
+    s32 exchange = Tesseract_UpdateGearShop(play, this->actor.params);
+    if (exchange != 0) {
+        if (exchange < 0) {
+            EnOssan_StartShopping(play, this);
+        }
+        return;
+    }
 
     if ((Message_GetState(&play->msgCtx) == TEXT_STATE_CHOICE) &&
         !EnOssan_TestEndInteraction(this, play, &play->state.input[0])) {

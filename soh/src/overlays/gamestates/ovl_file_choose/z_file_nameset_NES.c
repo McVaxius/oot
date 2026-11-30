@@ -707,7 +707,15 @@ void FileChoose_DrawNameEntryNES(GameState* thisx) {
                                                      &gSfxDefaultReverb);
                                 gSaveContext.fileNum = this->buttonIndex;
                                 dayTime = ((void)0, gSaveContext.dayTime);
-                                Sram_InitSave(this);
+                                if (!Sram_InitSave(this)) {
+                                    gSaveContext.dayTime = dayTime;
+                                    Sfx_PlaySfxCentered(NA_SE_SY_FSEL_ERROR);
+                                    this->configMode = CM_NAME_ENTRY_TO_SETTINGS_MENU;
+                                    this->tesseractChoosingSource = true;
+                                    this->tesseractChoosingOutfit = false;
+                                    CVarSetInteger(CVAR_GENERAL("OnFileSelectNameEntry"), 0);
+                                    goto finishNameFrame;
+                                }
                                 gSaveContext.dayTime = dayTime;
                                 this->prevConfigMode = CM_MAIN_MENU;
                                 this->configMode = CM_NAME_ENTRY_TO_MAIN;
@@ -747,6 +755,7 @@ void FileChoose_DrawNameEntryNES(GameState* thisx) {
         }
     }
 
+finishNameFrame:
     gDPPipeSync(POLY_OPA_DISP++);
     gDPSetCombineMode(POLY_OPA_DISP++, G_CC_MODULATEIDECALA, G_CC_MODULATEIDECALA);
 

@@ -3,7 +3,9 @@
 #include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "overlays/effects/ovl_Effect_Ss_HitMark/z_eff_ss_hitmark.h"
 #include "soh/Enhancements/Tesseract/Darunia.h"
+#include "soh/Enhancements/Tesseract/Companions.h"
 #include "soh/Enhancements/Tesseract/Saria.h"
+#include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include <assert.h>
 #include <libultraship/bridge/consolevariablebridge.h>
@@ -1727,8 +1729,18 @@ void CollisionCheck_SetBounce(Collider* at, Collider* ac) {
  */
 s32 CollisionCheck_SetATvsAC(PlayState* play, Collider* at, ColliderInfo* atInfo, Vec3f* atPos, Collider* ac,
                              ColliderInfo* acInfo, Vec3f* acPos, Vec3f* hitPos) {
+    if (gSaveContext.ship.tesseractEnabled && (at->atFlags & AT_TYPE_ENEMY) &&
+        Tesseract_FieldDefends(play, at, atInfo, ac, acInfo, hitPos)) {
+        return 0;
+    }
     if (ac->acFlags & AC_HARD && at->actor != NULL && ac->actor != NULL) {
         CollisionCheck_SetBounce(at, ac);
+        if (at->actor->category == ACTORCAT_NPC) {
+            Tesseract_DaruniaShieldContact(at, ac);
+        }
+        if (gSaveContext.ship.tesseractEnabled && (atInfo->toucher.dmgFlags & DMG_SWORD)) {
+            Tesseract_HeroShieldHit(play, at, ac);
+        }
     }
     if (!(acInfo->bumperFlags & BUMP_NO_AT_INFO)) {
         at->atFlags |= AT_HIT;
@@ -1739,6 +1751,12 @@ s32 CollisionCheck_SetATvsAC(PlayState* play, Collider* at, ColliderInfo* atInfo
         if (at->actor != NULL) {
             at->actor->colChkInfo.atHitEffect = acInfo->bumper.effect;
         }
+    }
+    if (gSaveContext.ship.tesseractEnabled && at->actor != NULL && at->actor->category == ACTORCAT_NPC &&
+        !(ac->acFlags & (AC_HARD | AC_NO_DAMAGE)) && !(acInfo->bumperFlags & BUMP_NO_DAMAGE) &&
+        Tesseract_FieldBreaksGuard(play, at, ac->actor)) {
+        // The guard takes the hit. Keep the attacker's contact without applying the receiver's damage or effect.
+        return 1;
     }
     ac->acFlags |= AC_HIT;
     ac->ac = at->actor;
@@ -2639,6 +2657,10 @@ void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collid
             if (sariaShot && !Tesseract_SariaCanTarget(play, colAC->actor)) {
                 continue;
             }
+            if (colAT->actor != NULL && colAT->actor->category == ACTORCAT_NPC &&
+                !Tesseract_FieldAllowsHit(play, colAT, colAC)) {
+                continue;
+            }
             if ((colAC->acFlags & colAT->atFlags & AC_TYPE_ALL) && (colAT != colAC)) {
                 if (!(colAT->atFlags & AT_SELF) && colAT->actor != NULL && colAC->actor == colAT->actor) {
                     continue;
@@ -3041,7 +3063,25 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
         collider->actor->colChkInfo.damageEffect = tbl->table[i] >> 4 & 0xF;
     }
     if (!(collider->acFlags & AC_HARD)) {
-        collider->actor->colChkInfo.damage += damage;
+        if (gSaveContext.ship.tesseractEnabled && damage > 0 && info->acHit != NULL) {
+            damage = Tesseract_HeroCollisionDamage(play, collider, info, damage);
+            if (info->acHit->actor != NULL && (info->acHit->atFlags & AT_TYPE_PLAYER)) {
+                damage = Tesseract_PilotHitDamage(play, info->acHit, collider, damage);
+            }
+        }
+        if (gSaveContext.ship.tesseractEnabled && damage > 0 && info->acHit != NULL &&
+            info->acHit->actor != NULL && info->acHit->actor->category == ACTORCAT_NPC) {
+            damage = Tesseract_FieldHitDamage(play, info->acHit, collider->actor, damage);
+        }
+        if (damage > 0 && info->acHit != NULL && (info->acHit->atFlags & AT_TYPE_PLAYER) &&
+            Tesseract_NaviMarked(collider->actor)) {
+            damage += 1;
+        }
+        if (gSaveContext.ship.tesseractEnabled) {
+            collider->actor->colChkInfo.damage = CLAMP_MAX(collider->actor->colChkInfo.damage + damage, 255);
+        } else {
+            collider->actor->colChkInfo.damage += damage;
+        }
     }
 
     if (CVarGetInteger(CVAR_ENHANCEMENT("IvanCoopModeEnabled"), 0)) {

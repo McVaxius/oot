@@ -1,4 +1,5 @@
 #include "global.h"
+#include "soh/Enhancements/Tesseract/GearMenu.h"
 #include "vt.h"
 
 #include <string.h>
@@ -1295,6 +1296,7 @@ void Play_DrawOverlayElements(PlayState* play) {
     }
 
     Message_Draw(play);
+    Tesseract_DrawGearShop(play);
 
     if (play->gameOverCtx.state != GAMEOVER_INACTIVE) {
         GameOver_FadeInLights(play);

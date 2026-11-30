@@ -10,6 +10,8 @@
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/randomizer/draw.h"
 #include "soh/ResourceManagerHelpers.h"
+#include "soh/Enhancements/Tesseract/Appearance.h"
+#include "soh/Enhancements/Tesseract/PartyMenu.h"
 
 #include <stdlib.h>
 #include <libultraship/bridge/consolevariablebridge.h>
@@ -1036,6 +1038,19 @@ Gfx* sBootDListGroups[][2] = {
     { gLinkAdultLeftHoverBootDL, gLinkAdultRightHoverBootDL }, // PLAYER_BOOTS_HOVER
 };
 
+// These indices belong to the current synchronous skeleton draw, just like sDListsLodOffset.
+static u8 sDrawEye;
+static u8 sDrawMouth;
+
+static bool Player_ApplyCampaignLimb(PlayState* play, s32 limb, Gfx** list, u8 outfit) {
+    bool linkle = gSaveContext.ship.tesseract.lead == TESS_LEAD_LINKLE;
+    if (linkle && limb == PLAYER_LIMB_HEAD && *list && (sDrawEye || sDrawMouth)) {
+        *list = Tesseract_AnimatedHead(play, outfit, sDrawEye, sDrawMouth);
+        return true;
+    }
+    return Tesseract_OverrideAppearanceLimb(limb, list, linkle, outfit);
+}
+
 void Player_DrawImpl(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dListCount, s32 lod, s32 tunic, s32 boots,
                      s32 face, OverrideLimbDrawOpa overrideLimbDraw, PostLimbDrawOpa postLimbDraw, void* data) {
     Color_RGB8* color;
@@ -1091,6 +1106,8 @@ void Player_DrawImpl(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dL
         lod = 0;
     }
 
+    sDrawEye = eyeIndex;
+    sDrawMouth = mouthIndex;
     sDListsLodOffset = lod * 2;
 
     SkelAnime_DrawFlexLod(play, skeleton, jointTable, dListCount, overrideLimbDraw, postLimbDraw, data, lod);
@@ -1444,6 +1461,9 @@ s32 Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx**
         }
     }
 
+    if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+        Player_ApplyCampaignLimb(play, limbIndex, dList, gSaveContext.ship.tesseract.outfit);
+    }
     GameInteractor_Should(VB_PLAYER_OVERRIDE_LIMB_DRAW, true, limbIndex, dList, thisx, play);
 
     if (GameInteractor_InvisibleLinkActive()) {
@@ -2034,6 +2054,11 @@ s32 Player_OverrideLimbDrawPause(PlayState* play, s32 limbIndex, Gfx** dList, Ve
     s32 dListOffset = 0;
     Gfx** dLists;
     size_t ptrSize = sizeof(uint32_t);
+
+    if (gSaveContext.ship.tesseractEnabled && Player_ApplyCampaignLimb(play, limbIndex, dList, Tesseract_PreviewOutfit())) {
+        GameInteractor_Should(VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE, true, limbIndex, dList, GET_PLAYER(play), play);
+        return 0;
+    }
 
     if ((modelGroup == PLAYER_MODELGROUP_SWORD_AND_SHIELD) && !LINK_IS_ADULT &&
         (playerSwordAndShield[1] == PLAYER_SHIELD_HYLIAN)) {

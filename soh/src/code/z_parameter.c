@@ -9,6 +9,9 @@
 #include "soh/Enhancements/custom-message/CustomMessageInterfaceAddon.h"
 #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
 #include "soh/ShipUtils.h"
+#include "soh/Enhancements/Tesseract/Wallet.h"
+#include "soh/Enhancements/Tesseract/Progression.h"
+#include "soh/Enhancements/Tesseract/PartyMenu.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -2921,7 +2924,7 @@ s32 Health_ChangeBy(PlayState* play, s16 healthChange) {
         }
     }
 
-    gSaveContext.health += healthChange;
+    gSaveContext.health += Tesseract_LeadHealthChange(healthChange);
 
     if (gSaveContext.health > gSaveContext.healthCapacity) {
         gSaveContext.health = gSaveContext.healthCapacity;
@@ -2954,7 +2957,15 @@ s32 Health_ChangeBy(PlayState* play, s16 healthChange) {
 }
 
 void Rupees_ChangeBy(s16 rupeeChange) {
-    if (gPlayState == NULL) {
+    if (gSaveContext.ship.tesseractEnabled) {
+        // Native losses stop at an empty wallet.
+        s32 change = MAX((s32)rupeeChange, -(s32)Tesseract_GetRupees());
+        rupeeChange = (s16)Tesseract_ChangeRupees(change);
+        if (gPlayState != NULL && rupeeChange != 0) {
+            Audio_PlaySfxGeneral(NA_SE_SY_RUPY_COUNT, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                 &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+        }
+    } else if (gPlayState == NULL) {
         gSaveContext.rupees += rupeeChange;
     } else {
         gSaveContext.rupeeAccumulator += rupeeChange;
@@ -3065,6 +3076,7 @@ void Inventory_ChangeAmmo(s16 item, s16 ammoChange) {
 
 void Magic_Fill(PlayState* play) {
     if (gSaveContext.isMagicAcquired) {
+        Tesseract_FillLeadMagic();
         gSaveContext.prevMagicState = gSaveContext.magicState;
         gSaveContext.magicFillTarget = (gSaveContext.isDoubleMagicAcquired + 1) * MAGIC_NORMAL_METER;
         gSaveContext.magicState = MAGIC_STATE_FILL;
@@ -3155,6 +3167,7 @@ s32 Magic_RequestChange(PlayState* play, s16 amount, s16 type) {
             }
         case MAGIC_ADD:
             if (gSaveContext.magicCapacity >= gSaveContext.magic) {
+                Tesseract_RestoreLeadMagicOverflow(amount);
                 gSaveContext.magicTarget = gSaveContext.magic + amount;
 
                 if (gSaveContext.magicTarget >= gSaveContext.magicCapacity) {
@@ -5160,7 +5173,7 @@ void Interface_Draw(PlayState* play) {
     gSPSegment(OVERLAY_DISP++, 0x08, interfaceCtx->iconItemSegment);
     gSPSegment(OVERLAY_DISP++, 0x0B, interfaceCtx->mapSegment);
 
-    if (pauseCtx->debugState == 0) {
+    if (pauseCtx->debugState == 0 && !Tesseract_ShouldDrawPartyMenu(play)) {
         Interface_InitVertices(play);
         func_8008A994(interfaceCtx);
         if (fullUi || gSaveContext.health != gSaveContext.healthCapacity) {
@@ -5360,9 +5373,12 @@ void Interface_Draw(PlayState* play) {
                 // Rupee Counter
                 gDPPipeSync(OVERLAY_DISP++);
 
-                if (gSaveContext.rupees == CUR_CAPACITY(UPG_WALLET)) {
+                bool campaignWallet = gSaveContext.ship.tesseractEnabled;
+                u32 balance = campaignWallet ? Tesseract_GetRupees() : (u32)gSaveContext.rupees;
+                u32 limit = campaignWallet ? TESSERACT_RUPEE_CAP : (u32)CUR_CAPACITY(UPG_WALLET);
+                if (balance == limit) {
                     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 120, 255, 0, interfaceCtx->magicAlpha);
-                } else if (gSaveContext.rupees != 0) {
+                } else if (balance != 0) {
                     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, interfaceCtx->magicAlpha);
                 } else {
                     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 100, 100, 100, interfaceCtx->magicAlpha);
@@ -5371,29 +5387,43 @@ void Interface_Draw(PlayState* play) {
                 gDPSetCombineLERP(OVERLAY_DISP++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE,
                                   TEXEL0, 0, PRIMITIVE, 0);
 
-                interfaceCtx->counterDigits[0] = interfaceCtx->counterDigits[1] = 0;
-                interfaceCtx->counterDigits[2] = gSaveContext.rupees;
+                if (campaignWallet) {
+                    s16 digits[9];
+                    int first = 9;
+                    do {
+                        digits[--first] = balance % 10;
+                        balance /= 10;
+                    } while (balance > 0);
+                    for (int i = first; i < 9; ++i) {
+                        s16 x = PosX_RC + 16 + (i - first) * 8;
+                        OVERLAY_DISP = Gfx_TextureI8(OVERLAY_DISP, (u8*)digitTextures[digits[i]], 8, 16,
+                                                     x, PosY_RC, 8, 16, 1 << 10, 1 << 10);
+                    }
+                } else {
+                    interfaceCtx->counterDigits[0] = interfaceCtx->counterDigits[1] = 0;
+                    interfaceCtx->counterDigits[2] = gSaveContext.rupees;
 
-                if ((interfaceCtx->counterDigits[2] > 9999) || (interfaceCtx->counterDigits[2] < 0)) {
-                    interfaceCtx->counterDigits[2] &= 0xDDD;
-                }
+                    if ((interfaceCtx->counterDigits[2] > 9999) || (interfaceCtx->counterDigits[2] < 0)) {
+                        interfaceCtx->counterDigits[2] &= 0xDDD;
+                    }
 
-                while (interfaceCtx->counterDigits[2] >= 100) {
-                    interfaceCtx->counterDigits[0]++;
-                    interfaceCtx->counterDigits[2] -= 100;
-                }
+                    while (interfaceCtx->counterDigits[2] >= 100) {
+                        interfaceCtx->counterDigits[0]++;
+                        interfaceCtx->counterDigits[2] -= 100;
+                    }
 
-                while (interfaceCtx->counterDigits[2] >= 10) {
-                    interfaceCtx->counterDigits[1]++;
-                    interfaceCtx->counterDigits[2] -= 10;
-                }
+                    while (interfaceCtx->counterDigits[2] >= 10) {
+                        interfaceCtx->counterDigits[1]++;
+                        interfaceCtx->counterDigits[2] -= 10;
+                    }
 
-                svar2 = rupeeDigitsFirst[CUR_UPG_VALUE(UPG_WALLET)];
-                svar5 = rupeeDigitsCount[CUR_UPG_VALUE(UPG_WALLET)];
+                    svar2 = rupeeDigitsFirst[CUR_UPG_VALUE(UPG_WALLET)];
+                    svar5 = rupeeDigitsCount[CUR_UPG_VALUE(UPG_WALLET)];
 
-                for (svar1 = 0, svar3 = 16; svar1 < svar5; svar1++, svar2++, svar3 += 8) {
-                    OVERLAY_DISP = Gfx_TextureI8(OVERLAY_DISP, ((u8*)digitTextures[interfaceCtx->counterDigits[svar2]]),
-                                                 8, 16, PosX_RC + svar3, PosY_RC, 8, 16, 1 << 10, 1 << 10);
+                    for (svar1 = 0, svar3 = 16; svar1 < svar5; svar1++, svar2++, svar3 += 8) {
+                        OVERLAY_DISP = Gfx_TextureI8(OVERLAY_DISP, ((u8*)digitTextures[interfaceCtx->counterDigits[svar2]]),
+                                                     8, 16, PosX_RC + svar3, PosY_RC, 8, 16, 1 << 10, 1 << 10);
+                    }
                 }
             }
         } else {
@@ -6653,6 +6683,9 @@ void Interface_Update(PlayState* play) {
         osSyncPrintf("now_life=%d  max_life=%d\n", gSaveContext.health, gSaveContext.healthCapacity);
 
         if (gSaveContext.health >= gSaveContext.healthCapacity) {
+            if (gSaveContext.ship.tesseractEnabled) {
+                Tesseract_LeadHealthChange(gSaveContext.healthAccumulator);
+            }
             gSaveContext.health = gSaveContext.healthCapacity;
             osSyncPrintf("S_Private.now_life=%d  S_Private.max_life=%d\n", gSaveContext.health,
                          gSaveContext.healthCapacity);
@@ -6683,7 +6716,11 @@ void Interface_Update(PlayState* play) {
         (play->transitionTrigger == TRANS_TRIGGER_OFF) && (play->transitionMode == TRANS_MODE_OFF) &&
         !Play_InCsMode(play)) {}
 
-    if (gSaveContext.rupeeAccumulator != 0) {
+    if (gSaveContext.ship.tesseractEnabled) {
+        Tesseract_SyncWallet();
+    }
+    if (gSaveContext.rupeeAccumulator != 0 ||
+        (gSaveContext.ship.tesseractEnabled && gSaveContext.ship.pendingSale != ITEM_NONE)) {
         if (gSaveContext.rupeeAccumulator > 0) {
             if (gSaveContext.rupees < CUR_CAPACITY(UPG_WALLET)) {
                 gSaveContext.rupeeAccumulator--;
@@ -6696,7 +6733,7 @@ void Interface_Update(PlayState* play) {
                 gSaveContext.rupees = CUR_CAPACITY(UPG_WALLET);
                 gSaveContext.rupeeAccumulator = 0;
             }
-        } else if (gSaveContext.rupees != 0) {
+        } else if (gSaveContext.rupeeAccumulator < 0 && gSaveContext.rupees != 0) {
             if (gSaveContext.rupeeAccumulator <= -50) {
                 gSaveContext.rupeeAccumulator += 10;
                 gSaveContext.rupees -= 10;

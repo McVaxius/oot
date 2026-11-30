@@ -9,6 +9,7 @@ const char* SohFileSelect_GetSettingText(u8 optionIndex, u8 language);
 void SohFileSelect_ShowPresetModal();
 bool SohFileSelect_IsQuestHidden(u8 quest);
 u8 SohFileSelect_CountVisibleQuests();
+void SohFileSelect_SpeakAppearance(const char* text);
 #ifdef __cplusplus
 };
 #endif

@@ -56,4 +56,6 @@ typedef enum {
     ENBB_KILL_TRAIL = 11
 } EnBbType;
 
+bool EnBb_TryBreakGreenGuard(EnBb* bubble);
+
 #endif

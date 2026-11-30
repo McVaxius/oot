@@ -1,0 +1,22 @@
+#pragma once
+#include "z64.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+void Tesseract_HeroBeginSwing(PlayState* play, Player* player);
+void Tesseract_HeroNockArrow(Actor* arrow);
+void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow);
+f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver, ColliderInfo* info, f32 damage);
+void Tesseract_HeroDamageLanded(Actor* target);
+void Tesseract_HeroStartGuard(PlayState* play, Input* input);
+bool Tesseract_HeroGuarded(PlayState* play, Player* player);
+void Tesseract_HeroEvaded(PlayState* play, Player* player);
+f32 Tesseract_HeroCombatSpeed(Player* player);
+s32 Tesseract_HeroIceThreshold(void);
+void Tesseract_HeroShieldHit(PlayState* play, Collider* attacker, Collider* shield);
+
+#ifdef __cplusplus
+}
+#endif
