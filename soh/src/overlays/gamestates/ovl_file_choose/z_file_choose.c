@@ -2161,27 +2161,24 @@ void FileChoose_DrawWindowContents(GameState* thisx) {
             }
 
             // Draw the save's mode in the label beside the file name.
+            const SaveFileMetaInfo* meta = Save_GetSaveMetaInfo(i);
             const char* questLabelText = NULL;
             u8 questLabelAlpha = 0;
-            switch (Save_GetSaveMetaInfo(i)->quest) {
-                case QUEST_NORMAL:
-                    if (Save_GetSaveMetaInfo(i)->tesseractEnabled) {
-                        questLabelText = "TESS";
-                    }
-                    break;
-                case QUEST_RANDOMIZER:
-                    questLabelText = "RAND";
-                    break;
-                case QUEST_SPEEDRUN:
-                case QUEST_SPEEDRUN_MASTER:
-                    questLabelText = "RUN";
-                    break;
-                case QUEST_MASTER:
-                    questLabelText = "MQ";
-                    break;
-            }
-            if (!Save_GetSaveMetaInfo(i)->valid) {
-                questLabelText = NULL;
+            if (meta->valid && meta->tesseractEnabled) {
+                questLabelText = "TESS";
+            } else if (meta->valid) {
+                switch (meta->quest) {
+                    case QUEST_RANDOMIZER:
+                        questLabelText = "RAND";
+                        break;
+                    case QUEST_SPEEDRUN:
+                    case QUEST_SPEEDRUN_MASTER:
+                        questLabelText = "RUN";
+                        break;
+                    case QUEST_MASTER:
+                        questLabelText = "MQ";
+                        break;
+                }
             }
             if (questLabelText != NULL) {
                 if (!FileChoose_IsSaveCompatible(Save_GetSaveMetaInfo(i))) {
