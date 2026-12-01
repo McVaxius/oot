@@ -390,7 +390,8 @@ bool Spawn(PlayState* play, Role role, Vec3f pos) {
 
 bool Roll(Slot slot) {
     const auto& save = gSaveContext.ship.tesseract;
-    std::minstd_rand rng(save.seed + 4099u * save.cycle + 131u * save.rulesVersion +
+    const u16 campaignRules = std::min<u16>(save.rulesVersion, 2);
+    std::minstd_rand rng(save.seed + 4099u * save.cycle + 131u * campaignRules +
                          65537u * (slot + 1u) + 65521u * Rooms[slot].scene + 31337u * 3u);
     rng.discard(1);
     return rng() % 100 < 30;
