@@ -68,7 +68,7 @@ std::string Who(const TesseractGearCopy& c) {
 }
 const TesseractGearCopy* Incoming() {
     if (ui.offer>=0 && ui.offer<TESS_GEAR_OFFERS) return &Data().offers[ui.offer].copy;
-    if (ui.pending>=0 && ui.pending<TESS_GEAR_CLAIMS*2) return &Data().pending[ui.pending/2][ui.pending%2];
+    if (ui.pending >= 0) return PendingCopy(ui.pending);
     return Find(ui.selected);
 }
 bool Match(const TesseractGearCopy& c) {
@@ -152,8 +152,10 @@ Rows Choices() {
             }
             break;
         case Page::Pending:
-            for (int j=0;j<TESS_GEAR_CLAIMS*2;++j) {
-                auto& c=Data().pending[j/2][j%2];if (c.id) add(std::string(Catalog[c.base].name)+" "+Tiers[Tier(c)],j);
+            for (int j = 0; j < PendingSlots(); ++j) {
+                const auto* c = PendingCopy(j);
+                if (c && c->id) add((j / 2 == TESS_GEAR_FINALE_CLAIM ? "Ganon: " : "") + std::string(Tiers[Tier(*c)]) +
+                                        " " + Catalog[c->base].name, j);
             }
             break;
         case Page::Offers:
@@ -222,7 +224,7 @@ void Commit(PlayState* play) {
         case Action::Sell:ok=Sell(ui.selected,ui.merchant);break;
         case Action::Buy:ok=Buy(ui.offer,ui.replacement);break;
         case Action::Keep:case Action::Discard:
-            ok=ResolvePending(ui.pending/2,ui.pending%2,ui.replacement,ui.action==Action::Keep);break;
+            ok=ResolvePending(ui.pending,ui.replacement,ui.action==Action::Keep);break;
     }
     if (!ok) {Go(ui.afterConfirm);ui.status="Transaction unavailable";return;}
     Play_PerformSave(play);
@@ -321,27 +323,59 @@ void Text(GfxPrint& pr,int x,int y,std::string_view text,Ink ink=Ink::Paper) {
     }
     GfxPrint_SetPosPx(&pr,x,y);GfxPrint_Printf(&pr,"%.*s",int(text.size()),text.data());
 }
-void Lines(GfxPrint& pr,int x,int& y,const std::string& s,int cols=36,Ink ink=Ink::Paper) {
+void Lines(GfxPrint& pr, int x, int& y, const std::string& s, int cols = 36, Ink ink = Ink::Paper,
+           int lineHeight = 10) {
     for (size_t at=0;at<s.size();) {
         size_t len=std::min<size_t>(cols,s.size()-at);
         if (at+len<s.size()) {auto cut=s.rfind(' ',at+len);if(cut!=std::string::npos && cut>at) len=cut-at;}
-        Text(pr,x,y,std::string_view(s).substr(at,len),ink);y+=10;at+=len;
+        Text(pr,x,y,std::string_view(s).substr(at,len),ink);y+=lineHeight;at+=len;
         while (at<s.size() && s[at]==' ') ++at;
     }
 }
 void Panel(Gfx*& g,int x1,int y1,int x2,int y2,u16 color) {
     gDPPipeSync(g++);gDPSetCycleType(g++,G_CYC_FILL);gDPSetFillColor(g++,(u32(color)<<16)|color);gDPFillRectangle(g++,x1,y1,x2,y2);
 }
-void CopyColumn(GfxPrint& pr,int x,const TesseractGearCopy* c) {
-    if (!c || !c->id) {Text(pr,x,63,"Empty",Ink::Muted);return;}
-    Text(pr,x,63,std::string_view(Catalog[c->base].name).substr(0,18),Ink::Gold);
-    Text(pr,x,73,"#"+std::to_string(c->id),Ink::Green);
-    Text(pr,x,83,Tiers[Tier(*c)],Ink::Green);
-    for (int i=0;i<3 && c->affix[i];++i) {
-        TesseractGearCopy line{};line.affix[0]=c->affix[i];line.tier[0]=c->tier[i];
-        Text(pr,x,93+10*i,Detail(line));
+constexpr int CompareGlyphWidth = 8;
+constexpr int CompareColumnChars = 18;
+constexpr int CompareLineHeight = 9;
+constexpr int CompareLeftX = 16;
+constexpr int CompareRightX = 164;
+constexpr int CompareHeadingY = 34;
+constexpr int CompareItemY = 44;
+
+void CompareAffix(GfxPrint& pr, int x, int& y, int tier, std::string_view value, const char* name = nullptr) {
+    const std::string_view tierName = Tiers[tier];
+    if (!name && tierName.size() + 1 + value.size() <= CompareColumnChars) {
+        Text(pr, x, y, tierName, Ink::Gold);
+        Text(pr, x + CompareGlyphWidth * static_cast<int>(tierName.size() + 1), y, value);
+    } else {
+        std::string heading(tierName);
+        if (name) {
+            heading += ' ';
+            heading += name;
+        }
+        Lines(pr, x, y, heading, CompareColumnChars, Ink::Gold, CompareLineHeight);
+        Text(pr, x + CompareGlyphWidth, y, value);
     }
-    Text(pr,x,123,std::string(c->locked?"Locked ":"")+Who(*c),Ink::Green);
+    y += CompareLineHeight;
+}
+
+int CopyColumn(GfxPrint& pr, int x, const TesseractGearCopy* c) {
+    if (!c || !c->id) {
+        Text(pr, x, CompareItemY, "Empty", Ink::Muted);
+        return CompareItemY + CompareLineHeight;
+    }
+    Text(pr, x, CompareItemY, std::string_view(Catalog[c->base].name).substr(0, CompareColumnChars), Ink::Gold);
+    Text(pr, x, CompareItemY + CompareLineHeight, "#" + std::to_string(c->id), Ink::Green);
+    Text(pr, x, CompareItemY + 2 * CompareLineHeight, Tiers[Tier(*c)], Ink::Green);
+    int y = CompareItemY + 3 * CompareLineHeight;
+    for (int i = 0; i < 3 && c->affix[i]; ++i) {
+        const bool last = i == 2 || !c->affix[i + 1];
+        const char* name = last && c->tier[i] == 6 ? ArtifactName(*c) : nullptr;
+        CompareAffix(pr, x, y, c->tier[i], AffixValue(*c, i), name);
+    }
+    Text(pr, x, y, std::string(c->locked ? "Locked " : "") + Who(*c), Ink::Green);
+    return y + CompareLineHeight;
 }
 std::string PrintableWearers(u8 base) {
     std::string names;
@@ -364,7 +398,7 @@ const char* Title() {
         case Page::Offers:return "Featured stock";
         case Page::Compare:return "Compare gear";
         case Page::Sale:return "Buyer quote";
-        case Page::Confirm:return "Confirm transaction";
+        case Page::Confirm:return ui.action == Action::Sell ? "Confirm transaction" : "Confirm gear";
     }
     return "";
 }
@@ -373,15 +407,15 @@ void DrawContent(GfxPrint& pr) {
     constexpr int VisibleRows = 8;
     const auto rows = Choices();
     const auto* copy = Incoming();
-    const bool comparison = ui.page == Page::Compare || ui.page == Page::Confirm;
     const bool offer = ui.offer >= 0 && ui.offer < TESS_GEAR_OFFERS;
     const bool quote = ui.page == Page::Sale || (ui.page == Page::Confirm && ui.action == Action::Sell);
+    const bool comparison = !quote && copy && copy->id && (ui.page == Page::Compare || ui.page == Page::Confirm);
     int rowY = 58;
     std::string_view status = ui.status;
 
     Text(pr, 19, 21, Title(), Ink::Gold);
     const std::string balance = "Rupees " + Value(Tesseract_GetRupees());
-    Text(pr, 301 - 8 * static_cast<int>(balance.size()), 34, balance, Ink::Green);
+    Text(pr, 301 - 8 * static_cast<int>(balance.size()), comparison ? 21 : 34, balance, Ink::Green);
     if (ui.page == Page::Home && ui.merchant >= 0) {
         const auto& preference = Preferences[ui.merchant];
         Text(pr, 20, 43, std::string(preference.family) + " / " + Effects[preference.affix], Ink::Green);
@@ -413,7 +447,7 @@ void DrawContent(GfxPrint& pr) {
         Text(pr, 20, 106, affixLabel + "  " + Value(price.affixPremium));
         Text(pr, 20, 118, "Payment  " + Value(price.Total()), Ink::Green);
         rowY = 139;
-    } else if (comparison && copy && copy->id) {
+    } else if (comparison) {
         const TesseractGearCopy* other = nullptr;
         if (offer || ui.pending >= 0) {
             u32 replacement = ui.replacement;
@@ -424,19 +458,24 @@ void DrawContent(GfxPrint& pr) {
         } else if (Eligible(ui.fighter, copy->base)) {
             other = Worn(ui.fighter, EquipSlot(copy->base));
         }
-        Text(pr, 20, 51, offer || ui.pending >= 0 ? "Incoming" : "Selected", Ink::Gold);
-        Text(pr, 164, 51, offer || ui.pending >= 0 ? "Replacement" : "Current loadout", Ink::Gold);
-        CopyColumn(pr, 20, copy);
-        CopyColumn(pr, 164, other);
+        Text(pr, CompareLeftX, CompareHeadingY, offer || ui.pending >= 0 ? "Incoming" : "Selected", Ink::Gold);
+        Text(pr, CompareRightX, CompareHeadingY, offer || ui.pending >= 0 ? "Replacement" : "Current loadout",
+             Ink::Gold);
+        const int incomingEnd = CopyColumn(pr, CompareLeftX, copy);
+        const int replacementEnd = CopyColumn(pr, CompareRightX, other);
+        const int columnsEnd = std::max(incomingEnd, replacementEnd);
         if (offer) {
             const u32 base = BuyBase(copy->base);
             const u32 price = Data().offers[ui.offer].price;
             const u32 premium = price > base ? price - base : 0;
-            Text(pr, 20, 133, "Base price " + Value(base));
-            Text(pr, 164, 133, "Total " + Value(price), Ink::Green);
-            Text(pr, 20, 144, "Affix premium " + Value(premium));
+            const int priceY = std::max(133, columnsEnd);
+            Text(pr, 20, priceY, "Base price " + Value(base));
+            Text(pr, 164, priceY, "Total " + Value(price), Ink::Green);
+            Text(pr, 20, priceY + 11, "Affix premium " + Value(premium));
+            rowY = priceY + 23;
+        } else {
+            rowY = std::max(149, columnsEnd + 6);
         }
-        rowY = offer ? 156 : 149;
     } else if (ui.page == Page::Details && copy) {
         Text(pr, 20, 48, Catalog[copy->base].name, Ink::Gold);
         Text(pr, 20, 62, CopyLabel(*copy), Ink::Green);
@@ -449,7 +488,8 @@ void DrawContent(GfxPrint& pr) {
         Text(pr, 20, 43, FighterName(ui.fighter), Ink::Green);
     }
 
-    const int capacity = std::min(VisibleRows, (193 - rowY) / 11);
+    const int choiceLimit = comparison ? 207 : 193;
+    const int capacity = std::min(VisibleRows, (choiceLimit - rowY) / 11);
     const int count = static_cast<int>(rows.size());
     const int start = std::clamp(ui.cursor - capacity + 1, 0, std::max(0, count - capacity));
     for (int i = start; i < std::min(count, start + capacity); ++i) {
@@ -460,15 +500,19 @@ void DrawContent(GfxPrint& pr) {
         rowY += 11;
     }
     if (rows.empty() && ui.page != Page::Search) Text(pr, 20, rowY, "No matches", Ink::Muted);
-    if (capacity < count) Text(pr, 256, 187, std::to_string(ui.cursor + 1) + "/" + std::to_string(count), Ink::Muted);
-    if (!status.empty()) Text(pr, 20, 197, status, Ink::Gold);
+    const int controlsY = comparison ? 216 : 210;
+    if (capacity < count) {
+        Text(pr, comparison ? 268 : 256, comparison ? controlsY : 187,
+             std::to_string(ui.cursor + 1) + "/" + std::to_string(count), Ink::Muted);
+    }
+    if (!status.empty()) Text(pr, 20, comparison ? 205 : 197, status, Ink::Gold);
     if (ui.page == Page::Groups) {
         Text(pr, 20, 210, "A Open    C-Up Filters    B Back", Ink::Green);
     } else if (ui.page == Page::Compare) {
-        Text(pr, 20, 210, offer || ui.pending >= 0 ? "A Choose    C-Up Wearers    B Back" :
+        Text(pr, 20, controlsY, offer || ui.pending >= 0 ? "A Choose  C-Up Wearers  B Back" :
                                                      "A Equip  Left/Right Wearer  B Back", Ink::Green);
     } else {
-        Text(pr, 20, 210, "A Select    B Back", Ink::Green);
+        Text(pr, 20, controlsY, "A Select    B Back", Ink::Green);
     }
 }
 

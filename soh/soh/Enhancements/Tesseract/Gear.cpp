@@ -1,8 +1,10 @@
 #include "Gear.hpp"
 #include "Campaign.h"
+#include "GearSave.h"
 #include "Progression.h"
 #include "Wallet.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Notification/Notification.h"
 #include "soh/ShipInit.hpp"
 #include <algorithm>
 #include <array>
@@ -79,6 +81,46 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                 "Guard break", "Fire resist", "Spell resist", "Interrupt" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
+enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
+enum class Stream : u32 { Quest = 2, Vendor, OrdinaryChance, OrdinaryItem, NamedChance, NamedItem, Miniboss, Boss, Finale };
+constexpr u32 GearRules = 2;
+constexpr int FirstNamedClaim = 64;
+constexpr int FirstQuestClaim = 112;
+constexpr int FixedPendingSlots = TESS_GEAR_CLAIMS * 2;
+
+struct ArtifactPair {
+    u8 base;
+    u8 prefixId;
+    const char* prefix;
+    const char* suffix;
+};
+// EP096-EP100 and ES096-ES100. Suffix IDs are stored with an offset of 100.
+constexpr ArtifactPair Artifacts[] = {
+    { TESS_FAIRY_BOW, 96, "Canopy Pin", "of the Canopy Path" },
+    { TESS_FORGE_HAMMER, 97, "Mountain Fault", "of the Molten Step" },
+    { TESS_SPIRIT_MIRROR, 98, "Solar Aegis", "of the Twin Reflection" },
+    { TESS_FORGE_GREATBLADE, 99, "Forged Horizon", "of the Forge Door" },
+    { TESS_ECHO_PENDANT, 100, "Echo of the Fifth Note", "of the Returning Chime" },
+};
+
+static const ArtifactPair* ArtifactsFor(u8 base) {
+    const auto* result = std::find_if(std::begin(Artifacts), std::end(Artifacts),
+                                      [base](const auto& pair) { return pair.base == base; });
+    return result != std::end(Artifacts) ? result : nullptr;
+}
+
+bool ValidArtifact(u8 base, u8 artifact) {
+    const auto* pair = ArtifactsFor(base);
+    return pair && (artifact == pair->prefixId || artifact == pair->prefixId + 100);
+}
+
+const char* ArtifactName(const TesseractGearCopy& copy) {
+    const auto* pair = ArtifactsFor(copy.base);
+    if (pair && copy.artifact == pair->prefixId) return pair->prefix;
+    if (pair && copy.artifact == pair->prefixId + 100) return pair->suffix;
+    return nullptr;
+}
+
 static TesseractGearState& State() { return gSaveContext.ship.tesseract.gear; }
 static std::string lastReward;
 const char* LastReward() { return lastReward.c_str(); }
@@ -152,12 +194,21 @@ static int TotalModifier(u8 fighter, int effect) {
     return sum;
 }
 int Tier(const TesseractGearCopy& c) { return std::max({c.tier[0],c.tier[1],c.tier[2]}); }
+std::string AffixValue(const TesseractGearCopy& c, int index) {
+    return std::string(Effects[std::abs(c.affix[index])]) + (c.affix[index] > 0 ? " +" : " -") +
+           std::to_string(Magnitude(c.tier[index]));
+}
 std::string Detail(const TesseractGearCopy& c) {
     std::string out;
     for (int i = 0; i < 3 && c.affix[i]; ++i) {
         if (i) out += ", ";
-        out += Effects[std::abs(c.affix[i])];
-        out += (c.affix[i] > 0 ? " +" : " -") + std::to_string(Magnitude(c.tier[i]));
+        out += Tiers[c.tier[i]];
+        out += ' ';
+        if (const char* artifact = c.tier[i] == Artifact ? ArtifactName(c) : nullptr) {
+            out += artifact;
+            out += " - ";
+        }
+        out += AffixValue(c, i);
     }
     return out.empty() ? "Unrolled" : out;
 }
@@ -167,23 +218,30 @@ std::string Value(u32 value) {
     return s;
 }
 
-static bool ArtifactBase(u8 base) {
-    return base == TESS_FAIRY_BOW || base == TESS_FORGE_HAMMER || base == TESS_SPIRIT_MIRROR ||
-           base == TESS_FORGE_GREATBLADE || base == TESS_ECHO_PENDANT;
-}
-static std::mt19937 Dice(u32 source, u32 identity) {
+static std::mt19937 Dice(Stream source, u32 identity, u32 sequence = 0) {
     const auto& campaign = gSaveContext.ship.tesseract;
-    std::seed_seq seed{u32(1), campaign.seed, campaign.cycle, source, identity};
+    // Creature pool revisions leave equipment generation on the established campaign stream.
+    const u32 campaignRules = std::min<u32>(campaign.rulesVersion, 2);
+    std::seed_seq seed{GearRules, campaignRules, campaign.seed, campaign.cycle, u32(source), identity, sequence};
     return std::mt19937(seed);
 }
-static TesseractGearCopy Roll(u8 base, std::mt19937& rng) {
+
+static bool Drops(Stream source, u32 identity, u32 odds, u32 sequence = 0) {
+    auto rng = Dice(source, identity, sequence);
+    constexpr u64 range = u64(std::mt19937::max()) + 1;
+    const u64 limit = range - range % odds;
+    auto value = rng();
+    while (value >= limit) value = rng();
+    return value % odds == 0;
+}
+
+static TesseractGearCopy Roll(u8 base, std::mt19937& rng, AffixTier startingTier) {
     TesseractGearCopy copy{};
     copy.id = ++State().lastId;
     copy.base = base;
-    int die = rng() % 1000;
-    int tier = die < 365 ? 0 : die < 658 ? 1 : die < 833 ? 2 : die < 929 ? 3 : die < 979 ? 4 : die < 997 ? 5 : 6;
-    int ceiling = ArtifactBase(base) ? 6 : 5;
-    tier = std::min(tier, ceiling);
+    const auto* artifacts = ArtifactsFor(base);
+    const int ceiling = artifacts ? Artifact : Legendary;
+    int tier = startingTier;
     // A drawback always costs either the base's core combat benefit or Stamina. Final compensation
     // is a distinct positive effect so a higher listed tier cannot simply cancel the previous roll.
     int bad = Catalog[base].effect;
@@ -200,6 +258,7 @@ static TesseractGearCopy Roll(u8 base, std::mt19937& rng) {
         while (std::any_of(copy.affix, copy.affix+i, [&](s8 a){ return a == -pool[pos]; }))
             pos = (pos + 1) % pool.size();
         copy.affix[i] = pool[pos];
+        if (tier == Artifact) copy.artifact = artifacts->prefixId + (rng() % 2 ? 100 : 0);
         break;
     }
     return copy;
@@ -210,24 +269,42 @@ static TesseractGearCopy* AcquisitionCell(u8 base, u32 discard) {
     for (auto& c : State().owned[base]) if (c.id == discard && !c.locked && !c.wearer) return &c;
     return nullptr;
 }
-static void Grant(int claim, int index, u8 base, std::mt19937& rng) {
-    auto copy = Roll(base, rng);
-    auto* free = AcquisitionCell(base, 0);
-    if (free) *free = copy;
-    else State().pending[claim][index] = copy;
-    if (index) lastReward += " / ";
-    lastReward += std::string(Tiers[Tier(copy)]) + " " + Catalog[base].name + (free ? "" : " (compare)");
+static void RevealReward(const TesseractGearCopy& copy, bool pending) {
+    lastReward = std::string(Tiers[Tier(copy)]) + " " + Catalog[copy.base].name + (pending ? " (compare)" : "");
+    Notification::Emit({ .message = lastReward });
 }
-bool ResolvePending(int claim, int roll, u32 discard, bool keep) {
-    if (claim < 0 || claim >= TESS_GEAR_CLAIMS || roll < 0 || roll >= 2) return false;
-    auto& pending = State().pending[claim][roll];
-    if (!pending.id) return false;
+
+static void Grant(const TesseractGearCopy& copy, int claim) {
+    auto* free = AcquisitionCell(copy.base, 0);
+    if (free) *free = copy;
+    else State().pending[claim][0] = copy;
+    RevealReward(copy, !free);
+}
+
+int PendingSlots() {
+    return FixedPendingSlots + (State().repeatable ? static_cast<int>(State().repeatable->copies.size()) : 0);
+}
+
+const TesseractGearCopy* PendingCopy(int index) {
+    if (index < 0 || index >= PendingSlots()) return nullptr;
+    if (index < FixedPendingSlots) return &State().pending[index / 2][index % 2];
+    return &State().repeatable->copies[index - FixedPendingSlots];
+}
+
+bool ResolvePending(int index, u32 discard, bool keep) {
+    const auto* pending = PendingCopy(index);
+    if (!pending || !pending->id) return false;
     if (keep) {
-        auto* cell = AcquisitionCell(pending.base, discard);
+        auto* cell = AcquisitionCell(pending->base, discard);
         if (!cell) return false;
-        *cell = pending;
+        *cell = *pending;
     }
-    pending = {};
+    if (index < FixedPendingSlots) {
+        State().pending[index / 2][index % 2] = {};
+    } else {
+        auto& copies = State().repeatable->copies;
+        copies.erase(copies.begin() + (index - FixedPendingSlots));
+    }
     return true;
 }
 
@@ -248,18 +325,23 @@ static const std::vector<u8> Regions[TESS_GEAR_REGION_COUNT] = {
 
 static void QuestGear(GetItemEntry item) {
     if (!gPlayState || !gSaveContext.ship.tesseractEnabled || item.modIndex != MOD_NONE) return;
-    struct QuestBase { u16 item; u8 base; };
-    static const QuestBase rewards[] = { { ITEM_BOW, TESS_SCOUT_BOW }, { ITEM_HAMMER, TESS_FORGE_HAMMER },
-        { ITEM_SHIELD_MIRROR, TESS_SPIRIT_MIRROR }, { ITEM_SWORD_BGS, TESS_FORGE_GREATBLADE },
-        { ITEM_SWORD_KOKIRI, TESS_FIELD_SWORD }, { ITEM_HOOKSHOT, TESS_WATER_TETHER },
-        { ITEM_TUNIC_GORON, TESS_FORGE_PLATE }, { ITEM_TUNIC_ZORA,TESS_WARD_MANTLE } };
+    struct QuestBase { u16 item; u8 base; s16 challengeScene = -1; };
+    static const QuestBase rewards[] = {
+        { ITEM_BOW, TESS_SCOUT_BOW, SCENE_FOREST_TEMPLE },
+        { ITEM_HAMMER, TESS_FORGE_HAMMER, SCENE_FIRE_TEMPLE },
+        { ITEM_SHIELD_MIRROR, TESS_SPIRIT_MIRROR, SCENE_DESERT_COLOSSUS },
+        { ITEM_SWORD_BGS, TESS_FORGE_GREATBLADE }, { ITEM_SWORD_KOKIRI, TESS_FIELD_SWORD },
+        { ITEM_HOOKSHOT, TESS_WATER_TETHER, SCENE_WINDMILL_AND_DAMPES_GRAVE },
+        { ITEM_TUNIC_GORON, TESS_FORGE_PLATE }, { ITEM_TUNIC_ZORA,TESS_WARD_MANTLE },
+    };
     for (int i = 0; i < ARRAY_COUNT(rewards); ++i) {
-        int claim = 112+i;
-        if (item.itemId != rewards[i].item || State().claims[claim]) continue;
-        auto rng = Dice(2,claim);
-        lastReward.clear();
-        Grant(claim,0,rewards[i].base,rng);
-        State().questBase[rewards[i].base] = 1;
+        const auto& reward = rewards[i];
+        const int claim = FirstQuestClaim + i;
+        if (item.itemId != reward.item || State().claims[claim]) continue;
+        auto rng = Dice(Stream::Quest, claim);
+        const auto tier = gPlayState->sceneNum == reward.challengeScene ? Uncommon : Basic;
+        Grant(Roll(reward.base, rng, tier), claim);
+        State().questBase[reward.base] = 1;
         State().claims[claim] = 1;
         Play_PerformSave(gPlayState);
         return;
@@ -289,8 +371,8 @@ void PrepareOffers(PlayState* play, int merchant) {
     for (int i = merchant*2; i < merchant*2+2; ++i) {
         auto& offer = State().offers[i];
         if (offer.copy.id) continue;
-        auto rng = Dice(3,i);
-        offer.copy = Roll(Listings[i],rng);
+        auto rng = Dice(Stream::Vendor, i);
+        offer.copy = Roll(Listings[i], rng, Basic);
         offer.price = BuyBase(offer.copy.base) + Premium(offer.copy);
         changed = true;
     }
@@ -327,23 +409,70 @@ bool Sell(u32 id, int merchant) {
     *c = {};
     return true;
 }
-} // namespace TesseractGear
 
-extern "C" bool Tesseract_AwardGear(PlayState* play, u16 rewardId, u8 region, bool named) {
-    using namespace TesseractGear;
-    if (!play || !gSaveContext.ship.tesseractEnabled || rewardId >= 112 || region >= TESS_GEAR_REGION_COUNT ||
-        State().claims[rewardId]) return false;
-    auto& pool = Regions[region];
-    lastReward.clear();
-    for (int roll = 0; roll < (named ? 2 : 1); ++roll) {
-        auto rng = Dice(1, rewardId*2 + roll);
-        auto base = pool[rng() % pool.size()];
-        Grant(rewardId,roll,base,rng);
+static void GrantRepeatable(u8 base, std::mt19937& rng, AffixTier tier) {
+    const auto copy = Roll(base, rng, tier);
+    auto* free = AcquisitionCell(base, 0);
+    if (free) *free = copy;
+    else State().repeatable->copies.push_back(copy);
+    RevealReward(copy, !free);
+}
+
+void OrdinaryDefeat(PlayState* play, u32 identity, u8 region) {
+    if (region >= TESS_GEAR_REGION_COUNT) return;
+    const u32 sequence = State().ordinaryDefeats++;
+    if (!Drops(Stream::OrdinaryChance, identity, 1000, sequence)) return;
+    auto rng = Dice(Stream::OrdinaryItem, identity, sequence);
+    const auto& pool = Regions[region];
+    GrantRepeatable(pool[rng() % pool.size()], rng, Basic);
+    Play_PerformSave(play);
+}
+
+void NamedDefeat(PlayState* play, u8 encounter, u8 region) {
+    if (encounter >= TESS_GEAR_NAMED_ROOMS || region >= TESS_GEAR_REGION_COUNT) return;
+    auto& campaign = gSaveContext.ship.tesseract;
+    auto& sequence = State().namedDefeats[encounter];
+    if (!sequence && (campaign.namedClaims & (1u << encounter))) sequence = 1;
+    const u32 defeat = sequence++;
+    const int identity = FirstNamedClaim + encounter;
+    if (Drops(Stream::NamedChance, identity, 100, defeat)) {
+        auto rng = Dice(Stream::NamedItem, identity, defeat);
+        const auto& pool = Regions[region];
+        GrantRepeatable(pool[rng() % pool.size()], rng, Common);
     }
-    State().claims[rewardId] = 1;
+    campaign.namedClaims |= 1u << encounter;
+    Play_PerformSave(play);
+}
+
+bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
+    if (claim < FirstNamedClaim || claim >= FirstQuestClaim || region >= TESS_GEAR_REGION_COUNT ||
+        State().claims[claim]) return false;
+    const auto stream = source == FightReward::Miniboss ? Stream::Miniboss : Stream::Boss;
+    auto rng = Dice(stream, claim);
+    const auto& pool = Regions[region];
+    const u8 base = pool[rng() % pool.size()];
+    auto tier = Uncommon;
+    if (source == FightReward::Boss) {
+        const auto die = rng() % 100;
+        tier = die < 75 ? Magic : die < 97 ? Rare : Legendary;
+    }
+    State().claims[claim] = 1;
+    Grant(Roll(base, rng, tier), claim);
     Play_PerformSave(play);
     return true;
 }
+
+bool AwardFinale() {
+    constexpr int claim = TESS_GEAR_FINALE_CLAIM;
+    if (State().claims[claim]) return false;
+    auto rng = Dice(Stream::Finale, claim);
+    const auto& pair = Artifacts[rng() % ARRAY_COUNT(Artifacts)];
+    State().claims[claim] = 1;
+    Grant(Roll(pair.base, rng, Artifact), claim);
+    return true;
+}
+} // namespace TesseractGear
+
 extern "C" s32 Tesseract_GearBonus(u8 fighter, u8 stat) {
     return stat < TESS_STAT_COUNT ? TesseractGear::TotalModifier(fighter, TesseractGear::Strength + stat) : 0;
 }

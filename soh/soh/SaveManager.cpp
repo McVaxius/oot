@@ -235,7 +235,8 @@ static void ReadCampaignArray(const nlohmann::json& data, const char* key, T (&o
     }
 }
 
-static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& campaign) {
+static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& campaign,
+                             TesseractRepeatablePending* repeatable = nullptr) {
     const auto number = [&](const char* key, u32 fallback, u32 max) {
         return CampaignNumber(CampaignField(data, key), fallback, max);
     };
@@ -343,7 +344,7 @@ static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& camp
     ReadCampaignArray(data, "eventHealth", campaign.eventHealth, UINT8_MAX);
     ReadCampaignArray(data, "eventDefeats", campaign.eventDefeats, UINT8_MAX);
     campaign.eventParticipation = number("eventParticipation", 0, 7);
-    Tesseract_LoadGear(CampaignField(data, "gear"), campaign.gear);
+    Tesseract_LoadGear(CampaignField(data, "gear"), campaign.gear, repeatable);
 }
 
 bool SaveManager::DecodeCampaign(const nlohmann::json& section, TesseractCampaign& out) {
@@ -359,7 +360,7 @@ bool SaveManager::DecodeCampaign(const nlohmann::json& section, TesseractCampaig
 void SaveManager::LoadCampaign() {
     const auto& data = *Instance->currentJsonContext;
     gSaveContext.ship.tesseractEnabled = true;
-    ReadCampaignData(data, gSaveContext.ship.tesseract);
+    ReadCampaignData(data, gSaveContext.ship.tesseract, &Tesseract_ActivePending());
     if (!data.contains("rupees")) gSaveContext.ship.tesseract.rupees = std::max<s16>(0, gSaveContext.rupees);
     Tesseract_SyncWallet();
 }
@@ -1142,6 +1143,7 @@ void SaveManager::InitFileImpl(bool isDebug) {
 void SaveManager::InitFileNormal() {
     gSaveContext.ship.tesseractEnabled = false;
     gSaveContext.ship.tesseract = {};
+    Tesseract_ActivePending().copies.clear();
     gSaveContext.totalDays = 0;
     gSaveContext.bgsDayCount = 0;
 
@@ -1624,12 +1626,22 @@ void SaveManager::SaveSection(int fileNum, int sectionID, bool threaded) {
         return;
     }
 
-    auto saveContext = std::make_shared<SaveContext>(gSaveContext);
+    struct Snapshot {
+        SaveContext context;
+        TesseractRepeatablePending repeatable;
+    };
+    auto snapshot = std::make_shared<Snapshot>();
+    snapshot->context = gSaveContext;
+    auto*& repeatable = snapshot->context.ship.tesseract.gear.repeatable;
+    if (repeatable) {
+        snapshot->repeatable = *repeatable;
+        repeatable = &snapshot->repeatable;
+    }
     if (threaded) {
         smThreadPool->detach_task(
-            [this, fileNum, saveContext, sectionID] { SaveFileThreaded(fileNum, *saveContext, sectionID); });
+            [this, fileNum, snapshot, sectionID] { SaveFileThreaded(fileNum, snapshot->context, sectionID); });
     } else {
-        SaveFileThreaded(fileNum, *saveContext, sectionID);
+        SaveFileThreaded(fileNum, snapshot->context, sectionID);
     }
 }
 

@@ -20,6 +20,7 @@ typedef enum {
 } TesseractGearSlot;
 
 enum { TESS_GEAR_CAP = 10, TESS_GEAR_CLAIMS = 128, TESS_GEAR_OFFERS = 6 };
+enum { TESS_GEAR_NAMED_ROOMS = 2, TESS_GEAR_FINALE_CLAIM = 127 };
 typedef struct {
     u32 id; // Zero denotes an empty inventory cell. IDs remain stable when the item changes hands.
     u8 base;
@@ -28,17 +29,23 @@ typedef struct {
     u8 wearer; // Fighter ID plus one; zero means unequipped.
     u8 slot;
     u8 locked;
+    u8 artifact;
 } TesseractGearCopy;
 typedef struct {
     TesseractGearCopy copy;
     u32 price;
     u8 sold;
 } TesseractGearOffer;
+struct TesseractRepeatablePending;
 typedef struct {
     TesseractGearCopy owned[TESS_GEAR_BASE_COUNT][TESS_GEAR_CAP];
     TesseractGearCopy pending[TESS_GEAR_CLAIMS][2];
+    struct TesseractRepeatablePending* repeatable;
     TesseractGearOffer offers[TESS_GEAR_OFFERS];
     u8 claims[TESS_GEAR_CLAIMS];
     u8 questBase[TESS_GEAR_BASE_COUNT];
     u32 lastId;
+    u32 ordinaryDefeats;
+    u32 namedDefeats[TESS_GEAR_NAMED_ROOMS];
+    u8 namedLeadDefeated;
 } TesseractGearState;

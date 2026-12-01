@@ -6,6 +6,7 @@
 namespace TesseractGear {
 enum Effect { None, Strength, Dexterity, Intelligence, Wisdom, Stamina, Armor, Stagger, FireWard, SpellWard, Interrupt,
               EffectCount };
+enum class FightReward { Miniboss, Boss };
 struct Item {
     const char* name;
     u8 slot;
@@ -26,6 +27,9 @@ bool Recruited(u8 fighter);
 const char* FighterName(u8 fighter);
 int Count(u8 base);
 int Tier(const TesseractGearCopy& copy);
+const char* ArtifactName(const TesseractGearCopy& copy);
+bool ValidArtifact(u8 base, u8 artifact);
+std::string AffixValue(const TesseractGearCopy& copy, int index);
 std::string Detail(const TesseractGearCopy& copy);
 std::string Value(u32 value);
 Quote SaleQuote(const TesseractGearCopy& copy, int merchant);
@@ -35,7 +39,13 @@ bool Unequip(u32 id);
 bool Lock(u32 id);
 bool Sell(u32 id, int merchant);
 bool Buy(int listing, u32 discard);
-bool ResolvePending(int claim, int roll, u32 discard, bool keep);
+int PendingSlots();
+const TesseractGearCopy* PendingCopy(int index);
+bool ResolvePending(int index, u32 discard, bool keep);
+void OrdinaryDefeat(PlayState* play, u32 identity, u8 region);
+void NamedDefeat(PlayState* play, u8 encounter, u8 region);
+bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region);
+bool AwardFinale();
 void PrepareOffers(PlayState* play, int merchant);
 TesseractGearCopy* Find(u32 id);
 TesseractGearCopy* Worn(u8 fighter, u8 slot);

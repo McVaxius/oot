@@ -1,5 +1,6 @@
 #include "NewGamePlus.h"
 #include "Campaign.h"
+#include "Gear.hpp"
 #include "Wallet.h"
 #include "soh/SaveManager.h"
 #include "soh/ShipUtils.h"
@@ -176,11 +177,14 @@ extern "C" bool Tesseract_CampaignSaved(int slot) {
 }
 
 extern "C" void Tesseract_MarkFinale(PlayState* play) {
-    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.completed ||
+    if (!gSaveContext.ship.tesseractEnabled || !play ||
         gSaveContext.gameMode != GAMEMODE_NORMAL || play->sceneNum != SCENE_GANON_BOSS ||
         gSaveContext.fileNum >= SaveManager::MaxFiles) return;
-    gSaveContext.ship.tesseract.completed = true;
-    // Ganon's ending transitions to the Chamber of Sages after the final blow and sealing sequence.
+    auto& campaign = gSaveContext.ship.tesseract;
+    const bool awarded = TesseractGear::AwardFinale();
+    if (campaign.completed && !awarded) return;
+    campaign.completed = true;
+    // Record the clear and its reward together before the Chamber of Sages transition.
     auto* saves = SaveManager::Instance;
     saves->ThreadPoolWait();
     saves->SaveFile(gSaveContext.fileNum);

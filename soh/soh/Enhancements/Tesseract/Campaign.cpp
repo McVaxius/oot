@@ -1,4 +1,5 @@
 #include "Campaign.h"
+#include "GearSave.h"
 #include "soh/util.h"
 #include "Progression.h"
 
@@ -86,6 +87,9 @@ void Tesseract_DefaultCampaign(TesseractCampaign* out, u8 lead, u8 outfit) {
 void Tesseract_InitCampaign(u8 lead, u8 outfit) {
     gSaveContext.ship.tesseractEnabled = true;
     Tesseract_DefaultCampaign(&gSaveContext.ship.tesseract, lead, outfit);
+    auto& pending = Tesseract_ActivePending();
+    pending.copies.clear();
+    gSaveContext.ship.tesseract.gear.repeatable = &pending;
     Tesseract_CancelTrial();
 }
 

@@ -6,6 +6,7 @@
 
 #include "z_en_blkobj.h"
 #include "objects/object_blkobj/object_blkobj.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 
@@ -92,8 +93,10 @@ void EnBlkobj_Wait(EnBlkobj* this, PlayState* play) {
 void EnBlkobj_SpawnDarkLink(EnBlkobj* this, PlayState* play) {
     if (GameInteractor_Should(VB_BLKOBJ_SPAWN_DARK_LINK, !(this->dyna.actor.flags & ACTOR_FLAG_INSIDE_CULLING_VOLUME),
                               this, play)) {
-        Actor_Spawn(&play->actorCtx, play, ACTOR_EN_TORCH2, this->dyna.actor.world.pos.x, this->dyna.actor.world.pos.y,
-                    this->dyna.actor.world.pos.z, 0, this->dyna.actor.yawTowardsPlayer, 0, 0);
+        Actor* darkLink = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_TORCH2, this->dyna.actor.world.pos.x,
+                                      this->dyna.actor.world.pos.y, this->dyna.actor.world.pos.z, 0,
+                                      this->dyna.actor.yawTowardsPlayer, 0, 0);
+        Tesseract_MarkNativeDarkLink(play, &this->dyna.actor, darkLink);
         EnBlkobj_SetupAction(this, EnBlkobj_DarkLinkFight);
     }
 }
