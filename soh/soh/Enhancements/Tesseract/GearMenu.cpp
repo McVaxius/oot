@@ -42,6 +42,7 @@ const struct BuyerPreference {
 } Preferences[] = { { "Bows", Interrupt }, { "Hammers", Stagger }, { "Foci", SpellWard } };
 const char* const Orders[] = { "Base name", "Newest first", "Highest tier" };
 const char* const Protection[] = { "All", "Locked", "Equipped", "Available" };
+constexpr size_t SearchLength = 26;
 struct Row { std::string text; int id; bool enabled = true; };
 using Rows = std::vector<Row>;
 const auto& Data() { return gSaveContext.ship.tesseract.gear; }
@@ -83,7 +84,8 @@ bool Match(const TesseractGearCopy& c) {
         if (!found) return false;
     }
     if ((f.protection==1&&!c.locked)||(f.protection==2&&!c.wearer)||(f.protection==3&&(c.locked||c.wearer))) return false;
-    return f.search.empty() || Fold(Catalog[c.base].name).find(f.search)!=std::string::npos;
+    return f.search.empty() || Fold(Catalog[c.base].name).find(f.search) != std::string::npos ||
+           Fold(Detail(c)).find(f.search) != std::string::npos;
 }
 std::string CopyLabel(const TesseractGearCopy& c) {
     std::string s="#"+std::to_string(c.id)+" "+Tiers[Tier(c)];
@@ -137,7 +139,7 @@ Rows Choices() {
         }
         case Page::Filters: {
             const auto& f=ui.filters;
-            add("Name: "+(f.search.empty()?std::string("Any"):f.search),0);
+            add("Search: "+(f.search.empty()?std::string("Any"):f.search),0);
             add("Slot: "+std::string(f.slot ? Slots[f.slot-1] : "Any"),1);
             add("Fighter: "+std::string(f.fighter ? FighterName(f.fighter-1):"Any"),2);
             add("Affix: "+std::string(f.effect ? Effects[f.effect] : "Any"),3);
@@ -296,7 +298,7 @@ void Handle(PlayState* play) {
     if (p&BTN_B) {Back();return;}
     if (ui.page==Page::Search) {
         if (horiz||vertical) ui.letter=Wrap(ui.letter+horiz+vertical,27);
-        else if (p&BTN_A && ui.filters.search.size()<20) ui.filters.search+=ui.letter==26?' ':char('a'+ui.letter);
+        else if (p&BTN_A && ui.filters.search.size()<SearchLength) ui.filters.search+=ui.letter==26?' ':char('a'+ui.letter);
         else if (p&BTN_CLEFT && !ui.filters.search.empty()) ui.filters.search.pop_back();
         else if (p&BTN_R) Go(Page::Groups);
         return;
@@ -392,7 +394,7 @@ const char* Title() {
         case Page::Details:return "Gear details";
         case Page::Wearers:return "Recruited wearers";
         case Page::Filters:return "Inventory filters";
-        case Page::Search:return "Find base by name";
+        case Page::Search:return "Find gear by name or affix";
         case Page::Loadout:return "Fighter loadout";
         case Page::Pending:return "Pending rewards";
         case Page::Offers:return "Featured stock";
