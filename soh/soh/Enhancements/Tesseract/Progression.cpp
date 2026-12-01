@@ -59,20 +59,34 @@ constexpr u8 MasteryTrialLevel = 85;
 constexpr u8 requiredLevels[] = {1,1,10,25,40,55,70,PersonalTrialLevel,MasteryTrialLevel,100};
 struct Drill {
     u8 count;
-    u8 events[3];
+    u8 events[4];
+    u8 secondOpponentAt = 0;
 };
-constexpr Drill drills[] = {
-    {2,{TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER}},
+constexpr Drill personalDrills[TESS_RECRUIT_COUNT] = {
+    {},
     {1,{TESS_TRIAL_LIGHT_OPENING}},
     {2,{TESS_TRIAL_INTERRUPT,TESS_TRIAL_MOVING_SHOT}},
     {2,{TESS_TRIAL_GUARD_BREAK,TESS_TRIAL_RECOVERY}},
     {2,{TESS_TRIAL_TETHER,TESS_TRIAL_RESCUE}},
     {3,{TESS_TRIAL_HOVER,TESS_TRIAL_EVADE,TESS_TRIAL_FLANK}},
     {3,{TESS_TRIAL_PROJECTILE_GUARD,TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER}},
-    {2,{TESS_TRIAL_FEINT,TESS_TRIAL_CASTER_INTERRUPT}},
+    {2,{TESS_TRIAL_FEINT,TESS_TRIAL_CASTER_INTERRUPT},1},
     {2,{TESS_TRIAL_GUARD_BREAK,TESS_TRIAL_RECOVERY}},
     {2,{TESS_TRIAL_MARK,TESS_TRIAL_WARD}},
     {2,{TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER}},
+};
+constexpr Drill masteryDrills[TESS_RECRUIT_COUNT] = {
+    {4,{TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER,TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER},2},
+    {2,{TESS_TRIAL_LIGHT_OPENING,TESS_TRIAL_LIGHT_OPENING},1},
+    {2,{TESS_TRIAL_RESCUE_SHOT,TESS_TRIAL_RESCUE_SHOT},1},
+    {3,{TESS_TRIAL_GUARD_BREAK,TESS_TRIAL_RECOVERY,TESS_TRIAL_GUARD_BREAK},2},
+    {2,{TESS_TRIAL_TETHER,TESS_TRIAL_FOLLOW_UP}},
+    {2,{TESS_TRIAL_EVADE,TESS_TRIAL_HOVER}},
+    {4,{TESS_TRIAL_PROJECTILE_GUARD,TESS_TRIAL_PROJECTILE_GUARD,TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER},1},
+    {2,{TESS_TRIAL_FEINT,TESS_TRIAL_FOLLOW_UP}},
+    {4,{TESS_TRIAL_GUARD_BREAK,TESS_TRIAL_RECOVERY,TESS_TRIAL_GUARD_BREAK,TESS_TRIAL_RECOVERY},2},
+    {3,{TESS_TRIAL_WARD,TESS_TRIAL_WARD,TESS_TRIAL_MARK},1},
+    {4,{TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER,TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER},2},
 };
 constexpr const char* objectives[] = {
     "Light Shot through the open spell ward", "Interrupt the windup with an arrow", "Swing as Saria's arrow lands",
@@ -80,7 +94,7 @@ constexpr const char* objectives[] = {
     "Hover Step across the marked strip", "Hover Step through the incoming strike", "Strike the exposed flank",
     "Mirror Guard a shot aimed at you", "Block the telegraphed blow", "Counter through the opening",
     "Use Smoke Feint to draw the strike", "Lock the other foe and interrupt its cast", "Mark the opponent",
-    "Have Navi ward the incoming spell",
+    "Have Navi ward the incoming spell", "Interrupt the strike aimed at the lead", "Strike while the opening lasts",
 };
 constexpr s16 bossIds[] = { ACTOR_BOSS_GOMA, ACTOR_BOSS_DODONGO, ACTOR_BOSS_VA, ACTOR_BOSS_GANONDROF, ACTOR_BOSS_FD2,
                             ACTOR_BOSS_MO, ACTOR_BOSS_SST, ACTOR_BOSS_TW, ACTOR_BOSS_GANON, ACTOR_BOSS_GANON2 };
@@ -102,6 +116,7 @@ constexpr s16 WindupStart = 32;
 constexpr s16 StrikeFrame = 68;
 constexpr s16 CycleEnd = 112;
 constexpr f32 PracticeRadius = 235.0f;
+constexpr f32 PracticeMeleeReach = 92.0f;
 
 struct PracticeOpponent {
     Actor actor;
@@ -150,7 +165,12 @@ bool FightNearby(PlayState* play) {
     return false;
 }
 
-u8 TrialPhase() { return drills[trial.fighter].events[trial.step]; }
+const Drill& CurrentDrill() { return (trial.mastery ? masteryDrills : personalDrills)[trial.fighter]; }
+u8 TrialPhase() { return CurrentDrill().events[trial.step]; }
+bool UseSecondOpponent() {
+    const u8 secondOpponentAt = CurrentDrill().secondOpponentAt;
+    return secondOpponentAt && trial.step >= secondOpponentAt;
+}
 
 bool InPracticeRoom(PlayState* play) {
     return play && play->sceneNum == SCENE_TEMPLE_OF_TIME && play->roomCtx.curRoom.num == 1 &&
@@ -158,7 +178,7 @@ bool InPracticeRoom(PlayState* play) {
 }
 
 Actor* CurrentOpponent() {
-    return trial.opponents[TrialPhase() == TESS_TRIAL_CASTER_INTERRUPT ? 1 : 0];
+    return trial.opponents[UseSecondOpponent()];
 }
 
 bool IsProjectilePhase(u8 phase) {
@@ -168,7 +188,7 @@ bool IsProjectilePhase(u8 phase) {
 bool IsAttackPhase(u8 phase) {
     return phase == TESS_TRIAL_BLOCK || phase == TESS_TRIAL_EVADE || phase == TESS_TRIAL_FEINT ||
            phase == TESS_TRIAL_RECOVERY || phase == TESS_TRIAL_INTERRUPT ||
-           phase == TESS_TRIAL_CASTER_INTERRUPT || IsProjectilePhase(phase);
+           phase == TESS_TRIAL_RESCUE_SHOT || IsProjectilePhase(phase);
 }
 
 void PracticeSpark(PlayState* play, Vec3f pos, Color_RGBA8 color) {
@@ -244,7 +264,7 @@ void PracticeUpdate(Actor* actor, PlayState* play) {
         actor->speedXZ = Math_Vec3f_DistXZ(&prior, &actor->world.pos);
     }
     Actor* fighter = Tesseract_ActiveCompanion(trial.fighter);
-    const bool atLead = !trial.fighter || IsProjectilePhase(phase);
+    const bool atLead = !trial.fighter || IsProjectilePhase(phase) || phase == TESS_TRIAL_RESCUE_SHOT;
     Actor* target = atLead ? &player->actor : fighter;
     if (phase == TESS_TRIAL_FEINT && !trial.bait) target = &player->actor;
     if (phase == TESS_TRIAL_FLANK) target = &player->actor;
@@ -284,7 +304,7 @@ void PracticeUpdate(Actor* actor, PlayState* play) {
             const float ratio = 11.0f / distance;
             foe.shotVelocity = { (aim.x - foe.shot.x) * ratio, 0, (aim.z - foe.shot.z) * ratio };
             foe.shotTicks = 24;
-        } else if (!foe.projectile && (distance <= 92.0f || phase == TESS_TRIAL_RECOVERY) &&
+        } else if (!foe.projectile && (distance <= PracticeMeleeReach || phase == TESS_TRIAL_RECOVERY) &&
                    (phase != TESS_TRIAL_FEINT || trial.bait)) {
             PracticeStrike(play, foe, Offset(actor->world.pos, actor->shape.rot.y, 38));
         }
@@ -322,19 +342,25 @@ bool SpawnPractice(PlayState* play) {
         trialActorId = ActorDB::Instance->AddEntry(entry).entry.id;
     }
     const auto& link = GET_PLAYER(play)->actor;
+    const bool twoOpponents = CurrentDrill().secondOpponentAt != 0;
     const s16 offsets[] = { 0, 0x4000, -0x4000, static_cast<s16>(0x8000) };
     for (s16 offset : offsets) {
         const s16 yaw = link.shape.rot.y + offset;
         Vec3f front = Offset(link.world.pos, yaw, 83);
         Vec3f side = Offset(front, yaw + 0x4000, 61);
-        if (!PracticeFloor(play, front) || (trial.fighter == TESS_RECRUIT_SHEIK && !PracticeFloor(play, side))) continue;
+        if (!PracticeFloor(play, front) || (twoOpponents && !PracticeFloor(play, side))) continue;
         Vec3f from = link.focus.pos, to{front.x, front.y + 30, front.z}, hit;
         CollisionPoly* poly;
         s32 bg;
         if (BgCheck_ProjectileLineTest(&play->colCtx, &from, &to, &hit, &poly, true, true, true, true, &bg)) continue;
+        if (twoOpponents) {
+            to = {side.x, side.y + 30, side.z};
+            if (BgCheck_ProjectileLineTest(&play->colCtx, &from, &to, &hit, &poly, true, true, true, true, &bg))
+                continue;
+        }
         trial.opponents[0] = Actor_Spawn(&play->actorCtx, play, trialActorId, front.x, front.y, front.z,
                                          0, yaw + 0x8000, 0, 0);
-        if (trial.fighter == TESS_RECRUIT_SHEIK) {
+        if (twoOpponents && trial.opponents[0]) {
             trial.opponents[1] = Actor_Spawn(&play->actorCtx, play, trialActorId, side.x, side.y, side.z,
                                              0, yaw + 0x8000, 0, 1);
             if (!trial.opponents[1]) return false;
@@ -408,10 +434,12 @@ void TickTrial(PlayState* play) {
     }
     const u8 phase = TrialPhase();
     Actor* foe = CurrentOpponent();
-    if (phase == TESS_TRIAL_COUNTER && trial.clock >= 35) {
+    if ((phase == TESS_TRIAL_COUNTER || phase == TESS_TRIAL_FOLLOW_UP) &&
+        trial.clock >= (trial.mastery ? 27 : 35)) {
         --trial.step;
         trial.clock = 0;
         trial.ordered = false;
+        trial.bait = nullptr;
         return;
     }
     if (phase == TESS_TRIAL_RESCUE) {
@@ -743,7 +771,9 @@ const char* Tesseract_StartTrial(u8 id, bool mastery) {
     Player* player = GET_PLAYER(gPlayState);
     if (!Tesseract_SafePartyAnchor(gPlayState, *player) || FightNearby(gPlayState) ||
         gPlayState->csCtx.state != CS_STATE_IDLE) return "Stand on clear ground in the nave.";
-    if ((!id || id == TESS_RECRUIT_SARIA) && !CUR_EQUIP_VALUE(EQUIP_TYPE_SWORD)) return "Equip the lead's sword.";
+    const bool leadStrike = mastery && (id == TESS_RECRUIT_RUTO || id == TESS_RECRUIT_SHEIK);
+    if ((!id || (id == TESS_RECRUIT_SARIA && !mastery) || leadStrike) && !CUR_EQUIP_VALUE(EQUIP_TYPE_SWORD))
+        return "Equip the lead's sword.";
     if (!id && !CUR_EQUIP_VALUE(EQUIP_TYPE_SHIELD)) return "Equip the lead's shield.";
     TesseractFighterSheet sheet{};
     if (!Tesseract_GetFighterSheet(id, &sheet) || sheet.currentHp == 0) return "Wait for the fighter to recover.";
@@ -766,15 +796,22 @@ bool Tesseract_IsTrialTarget(const Actor* actor) {
     return actor && (actor == trial.opponents[0] || actor == trial.opponents[1]);
 }
 const char* Tesseract_TrialObjective(void) {
-    return trial.active ? objectives[TrialPhase()] : "";
+    if (!trial.active) return "";
+    if (trial.mastery && trial.fighter == TESS_RECRUIT_DARUNIA && TrialPhase() == TESS_TRIAL_GUARD_BREAK)
+        return "Stay beside Darunia as he breaks the guard";
+    return objectives[TrialPhase()];
 }
 bool Tesseract_TrialNeeds(u8 id, u8 event) {
     return Tesseract_TrialRunning() && trial.fighter == id && Active(id) && TrialPhase() == event;
 }
 void Tesseract_TrialEvent(u8 id, u8 event, const Actor* opponent) {
     if (!Tesseract_TrialNeeds(id, event) || !opponent || opponent != CurrentOpponent()) return;
+    if (trial.mastery && id == TESS_RECRUIT_DARUNIA && event == TESS_TRIAL_GUARD_BREAK) {
+        Actor* darunia = Tesseract_ActiveCompanion(id);
+        if (!darunia || Actor_WorldDistXZToActor(darunia, &GET_PLAYER(gPlayState)->actor) > 65.0f) return;
+    }
     if (event == TESS_TRIAL_TETHER) trial.rescueFrom = GET_PLAYER(gPlayState)->actor.world.pos;
-    if (trial.step + 1 == drills[id].count) {
+    if (trial.step + 1 == CurrentDrill().count) {
         trial.complete = true;
         return;
     }
@@ -785,14 +822,21 @@ void Tesseract_TrialEvent(u8 id, u8 event, const Actor* opponent) {
     trial.strikeTarget = nullptr;
 }
 
+void Tesseract_TrialLeadStrike(const Actor* opponent) {
+    Tesseract_TrialEvent(trial.fighter, TESS_TRIAL_FOLLOW_UP, opponent);
+}
+
 Actor* Tesseract_TrialTarget(PlayState* play, u8 id, u8& action) {
     if (!Tesseract_TrialRunning() || id != trial.fighter || !trial.ordered) return nullptr;
     const u8 phase = TrialPhase();
-    if (phase == TESS_TRIAL_RESCUE || phase == TESS_TRIAL_RECOVERY) return nullptr;
+    if (phase == TESS_TRIAL_RESCUE || phase == TESS_TRIAL_RECOVERY || phase == TESS_TRIAL_FOLLOW_UP)
+        return nullptr;
     Actor* foe = CurrentOpponent();
     if (foe != GET_PLAYER(play)->focusActor && phase != TESS_TRIAL_COUNTER) return nullptr;
-    action = (id == TESS_RECRUIT_SARIA || phase == TESS_TRIAL_COUNTER || phase == TESS_TRIAL_CASTER_INTERRUPT) ?
-                 TESS_ACTION_BASIC : TESS_ACTION_SIGNATURE;
+    if (phase == TESS_TRIAL_RESCUE_SHOT) action = TESS_ACTION_MASTERY;
+    else if (id == TESS_RECRUIT_SARIA || phase == TESS_TRIAL_COUNTER || phase == TESS_TRIAL_CASTER_INTERRUPT)
+        action = TESS_ACTION_BASIC;
+    else action = TESS_ACTION_SIGNATURE;
     return foe;
 }
 
@@ -803,6 +847,7 @@ bool Tesseract_TrialReady(u8 id, const Actor* target, int windup) {
         case TESS_TRIAL_LIGHT_OPENING:
             return trial.clock >= WindupStart && trial.clock + windup < CycleEnd - 12;
         case TESS_TRIAL_INTERRUPT:
+        case TESS_TRIAL_RESCUE_SHOT:
         case TESS_TRIAL_CASTER_INTERRUPT:
             return trial.clock >= WindupStart && trial.clock + windup < StrikeFrame - 6;
         case TESS_TRIAL_FEINT:
@@ -821,8 +866,12 @@ bool Tesseract_TrialReady(u8 id, const Actor* target, int windup) {
 }
 
 bool Tesseract_TrialWindingUp(const Actor* target) {
-    return Tesseract_TrialRunning() && target == CurrentOpponent() &&
-           IsAttackPhase(TrialPhase()) && trial.clock >= WindupStart && trial.clock < StrikeFrame;
+    if (!Tesseract_TrialRunning() || target != CurrentOpponent() || trial.clock < WindupStart || trial.clock >= StrikeFrame)
+        return false;
+    const u8 phase = TrialPhase();
+    if (phase != TESS_TRIAL_RESCUE_SHOT) return IsAttackPhase(phase);
+    const auto& lead = GET_PLAYER(gPlayState)->actor.world.pos;
+    return std::hypot(target->world.pos.x - lead.x, target->world.pos.z - lead.z) <= PracticeMeleeReach;
 }
 
 void Tesseract_TrialFeint(Actor* foe, Actor* fighter) {
@@ -905,6 +954,8 @@ u8 Tesseract_TrialMisses() { return trial.misses; }
 
 const char* Tesseract_TrialPrompt() {
     if (!Tesseract_TrialRunning()) return "";
+    if (UseSecondOpponent() && GET_PLAYER(gPlayState)->focusActor != CurrentOpponent())
+        return "Z-target the second opponent";
     switch (TrialPhase()) {
         case TESS_TRIAL_LIGHT_OPENING:
             if (trial.ordered) return "Light Shot ordered";
@@ -916,6 +967,9 @@ const char* Tesseract_TrialPrompt() {
             break;
         case TESS_TRIAL_COUNTER:
             return !trial.fighter ? "Release R and strike with B" : "Keep the target in reach";
+        case TESS_TRIAL_FOLLOW_UP: return "Strike with B before the opening closes";
+        case TESS_TRIAL_RESCUE_SHOT:
+            return trial.ordered ? "Stay within reach of the opponent" : "Z + D-Up to call Rescue Shot";
         case TESS_TRIAL_RESCUE: return "Run toward the blue marker";
         case TESS_TRIAL_RECOVERY: return "Watch for the return strike";
         case TESS_TRIAL_MOVING_SHOT:

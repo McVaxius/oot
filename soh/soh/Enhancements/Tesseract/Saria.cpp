@@ -646,8 +646,10 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
     if (shot == shots.end()) return damage;
     Actor* target = receiver->actor;
     const bool rescue = shot->action == TESS_ACTION_MASTERY;
-    const bool interrupt = rescue ? shot->rescueTarget == target && ThreatensWoundedAlly(play, target)
-                                  : Tesseract_FieldWindingUp(target);
+    const bool practiceRescue = rescue && Tesseract_TrialNeeds(TESS_RECRUIT_SARIA, TESS_TRIAL_RESCUE_SHOT);
+    const bool interrupt = rescue
+        ? shot->rescueTarget == target && (practiceRescue ? Tesseract_TrialWindingUp(target) : ThreatensWoundedAlly(play, target))
+        : Tesseract_FieldWindingUp(target);
     if (!shot->credited && !shot->burst) {
         Tesseract_RecordContribution(TESS_RECRUIT_SARIA, interrupt ? TESS_OUTCOME_INTERRUPT : TESS_OUTCOME_HIT);
         for (Shot& other : shots) if (other.volley == shot->volley) other.credited = true;
@@ -656,7 +658,9 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
             companion->commandTicks = 20;
         }
     }
-    if (interrupt) Tesseract_TrialEvent(TESS_RECRUIT_SARIA, TESS_TRIAL_INTERRUPT, target);
+    if (interrupt) {
+        Tesseract_TrialEvent(TESS_RECRUIT_SARIA, practiceRescue ? TESS_TRIAL_RESCUE_SHOT : TESS_TRIAL_INTERRUPT, target);
+    }
     if (shot->action == TESS_ACTION_BASIC && GET_PLAYER(play)->meleeWeaponState &&
         Math_Vec3f_DistXZ(&target->world.pos, &target->prevPos) > 0.5f) {
         Tesseract_TrialEvent(TESS_RECRUIT_SARIA, TESS_TRIAL_MOVING_SHOT, target);

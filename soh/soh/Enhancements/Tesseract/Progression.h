@@ -17,7 +17,7 @@ typedef enum {
     TESS_TRIAL_LIGHT_OPENING, TESS_TRIAL_INTERRUPT, TESS_TRIAL_MOVING_SHOT, TESS_TRIAL_GUARD_BREAK, TESS_TRIAL_RECOVERY,
     TESS_TRIAL_TETHER, TESS_TRIAL_RESCUE, TESS_TRIAL_HOVER, TESS_TRIAL_EVADE, TESS_TRIAL_FLANK,
     TESS_TRIAL_PROJECTILE_GUARD, TESS_TRIAL_BLOCK, TESS_TRIAL_COUNTER, TESS_TRIAL_FEINT, TESS_TRIAL_CASTER_INTERRUPT,
-    TESS_TRIAL_MARK, TESS_TRIAL_WARD
+    TESS_TRIAL_MARK, TESS_TRIAL_WARD, TESS_TRIAL_RESCUE_SHOT, TESS_TRIAL_FOLLOW_UP
 } TesseractTrialEvent;
 typedef struct {
     u8 level, power;
@@ -70,6 +70,7 @@ bool Tesseract_SetNaviLook(u8 look);
 }
 
 Actor* Tesseract_TrialTarget(PlayState* play, u8 fighter, u8& action);
+void Tesseract_TrialLeadStrike(const Actor* opponent);
 Actor* Tesseract_ActiveCompanion(u8 fighter);
 void Tesseract_EndTrialTechniques(u8 fighter);
 bool Tesseract_TrialReady(u8 fighter, const Actor* target, int windup);

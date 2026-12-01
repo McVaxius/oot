@@ -225,6 +225,7 @@ extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
     else
         arrow->second = true;
     Tesseract_RecordContribution(0, TESS_OUTCOME_HIT);
+    if (sword) Tesseract_TrialLeadStrike(target);
     if (impact.counter) {
         Tesseract_TrialEvent(0, TESS_TRIAL_COUNTER, target);
         guarded = evaded = nullptr;
