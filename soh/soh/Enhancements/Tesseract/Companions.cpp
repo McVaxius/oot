@@ -39,6 +39,12 @@ extern PlayState* gPlayState;
 
 namespace {
 
+constexpr s16 GreenFlameOn = 0; // BBGREEN_FLAME_ON in EnBb
+constexpr s16 GreenFlameOff = 1;
+constexpr int RauruReactionWindup = 3;
+constexpr u32 DispelFollowupTicks = 72;
+constexpr int SuppressMagicTicks = 24;
+
 struct Kit {
     u8 id;
     const char *skeleton, *idle, *walk, *strike, *eye, *face;
@@ -97,14 +103,19 @@ struct Fighter {
     Actor* lastTarget;
     Actor* blockedThreat;
     Actor* baited;
+    Actor* dispelled;
+    Actor* suppressedGuard;
     u32 blockFrame;
+    u32 dispelFrame;
+    u32 suppressionFrame;
+    int suppressedFlameTicks;
     const char* pose;
     Vec3f shot, velocity;
     int windup, cooldown, flight, recovery, guarding, signatureCooldown, heroFrame;
     int ward, recentBlock, recentFeint, evade, follow, recoverGuard;
     bool down;
     u8 action, remedyRecipient;
-    bool signature, moving, burst, credited;
+    bool signature, moving, burst, credited, shortenedSuppression;
     NaviWard naviWard;
 };
 
@@ -190,12 +201,69 @@ bool GuardUp(const Actor* target) {
             return reinterpret_cast<const EnWf*>(target)->action == WOLFOS_ACTION_BLOCKING;
         case ACTOR_EN_BB: {
             const auto* bubble = reinterpret_cast<const EnBb*>(target);
-            constexpr s16 GreenFlameOn = 0; // BBGREEN_FLAME_ON in EnBb
             return bubble->actionFunc == EnBb_Green && bubble->actionState == GreenFlameOn &&
                    bubble->flameScaleX >= 20.0f;
         }
         default:
             return false;
+    }
+}
+
+bool FreshMagicGuard(const Actor* target) {
+    return target && target->id == ACTOR_EN_BB && GuardUp(target) &&
+           reinterpret_cast<const EnBb*>(target)->actionVar2 > 1;
+}
+
+bool MagicGuardDown(const Actor* target) {
+    if (!target || target->id != ACTOR_EN_BB) return false;
+    const auto& bubble = *reinterpret_cast<const EnBb*>(target);
+    return bubble.actionFunc == EnBb_Green && bubble.actionState == GreenFlameOff && bubble.timer > 0;
+}
+
+bool IsDispelShot(u8 action) {
+    return action == TESS_ACTION_L25 || action == TESS_ACTION_L70;
+}
+
+bool IsRauruFieldDispel(const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_RAURU && !f.burst && !Tesseract_TrialRunning() &&
+           (IsDispelShot(f.action) || f.action == TESS_ACTION_L55);
+}
+
+bool CanFollowDispel(PlayState* play, const Fighter& f, const Actor* target) {
+    return f.dispelled == target && play->gameplayFrames - f.dispelFrame <= DispelFollowupTicks &&
+           MagicGuardDown(target);
+}
+
+void UpdateSuppression(PlayState* play, Fighter& f) {
+    Actor* guard = f.suppressedGuard;
+    const u32 age = play->gameplayFrames - f.suppressionFrame;
+    if (!guard || age == 0) return;
+    if (!Tesseract_FieldCanTarget(play, guard) || (!f.shortenedSuppression && age > 2)) {
+        f.suppressedGuard = nullptr;
+        return;
+    }
+    auto& bubble = *reinterpret_cast<EnBb*>(guard);
+    if (bubble.actionFunc != EnBb_Green) {
+        f.suppressedGuard = nullptr;
+        return;
+    }
+    if (f.shortenedSuppression) {
+        if (bubble.actionState == GreenFlameOn) {
+            // Resume the time left on the original buff when the native flame relights.
+            bubble.actionVar2 = f.suppressedFlameTicks - SuppressMagicTicks - 1;
+            f.suppressedGuard = nullptr;
+        } else if (bubble.actionState != GreenFlameOff) {
+            f.suppressedGuard = nullptr;
+        }
+    } else if (MagicGuardDown(guard)) {
+        if (f.suppressedFlameTicks <= SuppressMagicTicks + 1) {
+            // Its natural expiry falls inside the suppression, so keep its normal downtime at that point.
+            bubble.timer += f.suppressedFlameTicks - 1;
+            f.suppressedGuard = nullptr;
+        } else {
+            bubble.timer = SuppressMagicTicks;
+            f.shortenedSuppression = true;
+        }
     }
 }
 
@@ -468,6 +536,10 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             if (!reachable || !Tesseract_FieldTacticMatches(play, foe, tactic, f.kit->damage)) {
                 return;
             }
+            if (id == TESS_RECRUIT_RAURU) {
+                if (IsDispelShot(action) && !FreshMagicGuard(foe)) return;
+                if (action == TESS_ACTION_L55 && !CanFollowDispel(play, f, foe)) return;
+            }
             const char* line = nullptr;
             if (warning) {
                 if (foe->freezeTimer || !(foe->flags & ACTOR_FLAG_HOSTILE) || foe->xzDistToPlayer > f.kit->range ||
@@ -622,6 +694,11 @@ void Fire(PlayState* play, Fighter& f) {
         ward = SelectNaviWard(play, f, f.action);
         if (!ward.ticks) return;
     }
+    const bool dispel = IsRauruFieldDispel(f);
+    if (dispel) {
+        if (!Tesseract_CanUseTechnique(id, f.action)) return;
+        if (IsDispelShot(f.action) ? !FreshMagicGuard(f.target) : !CanFollowDispel(play, f, f.target)) return;
+    }
     if (!f.burst && ManaCost(id, f.action) && !Tesseract_TrySpendMana(id, ManaCost(id, f.action))) {
         return;
     }
@@ -696,6 +773,7 @@ void Fire(PlayState* play, Fighter& f) {
         Spark(play, from, f.kit->color);
         return;
     }
+    if (dispel && f.action == TESS_ACTION_L55) f.dispelled = nullptr;
     LaunchShot(f, from, aim, id == TESS_RECRUIT_SHEIK ? 28.0f : 20.0f);
 }
 
@@ -822,13 +900,16 @@ void Animate(Fighter& f, PlayState* play) {
     f.pose = pose;
 }
 
-void Cancel(Fighter& f, bool keepNaviWard = false) {
+void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.target = nullptr;
     f.lastTarget = nullptr;
     f.windup = f.flight = f.guarding = 0;
     f.burst = false;
     f.follow = f.evade = f.ward = 0;
-    if (!keepNaviWard) f.naviWard = {};
+    if (!keepFieldEffects) {
+        f.naviWard = {};
+        f.dispelled = nullptr;
+    }
     f.blockedThreat = nullptr;
     f.attack.base.atFlags &= ~(AT_HIT | AT_BOUNCED);
     f.attack.base.at = nullptr;
@@ -976,7 +1057,7 @@ void Fight(PlayState* play, Fighter& f) {
                 if (crossedStrip) Tesseract_TrialEvent(f.kit->id, TESS_TRIAL_HOVER, f.target);
             }
         }
-        f.windup = f.kit->windup;
+        f.windup = IsRauruFieldDispel(f) && action == TESS_ACTION_L55 ? RauruReactionWindup : f.kit->windup;
     }
 }
 
@@ -993,6 +1074,8 @@ void Update(Actor* actor, PlayState* play) {
         Cancel(f);
         return;
     }
+    UpdateSuppression(play, f);
+    if (f.dispelled && play->gameplayFrames - f.dispelFrame > DispelFollowupTicks) f.dispelled = nullptr;
     f.moving = false;
     const bool wasDown = f.down != 0;
     TesseractFighterSheet sheet{};
@@ -1206,6 +1289,8 @@ void Forget(void* ref) {
         }
         if (f->blockedThreat == ref) f->blockedThreat = nullptr;
         if (f->baited == ref) f->baited = nullptr;
+        if (f->dispelled == ref) f->dispelled = nullptr;
+        if (f->suppressedGuard == ref) f->suppressedGuard = nullptr;
         if (f->attack.base.at == ref) {
             f->attack.base.at = nullptr;
         }
@@ -1308,6 +1393,13 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
         return attacker == &f.attack.base && receiver->actor == f.target &&
                Tesseract_CanUseTechnique(f.kit->id, f.action) && SheikCasterNeedleTarget(play, f, f.target);
     }
+    if (IsRauruFieldDispel(f)) {
+        const Actor* target = receiver->actor;
+        if (attacker != &f.attack.base || target != f.target || target->id != ACTOR_EN_BB ||
+            receiver != &reinterpret_cast<const EnBb*>(target)->collider.base ||
+            !Tesseract_CanUseTechnique(f.kit->id, f.action)) return false;
+        return IsDispelShot(f.action) ? FreshMagicGuard(target) : MagicGuardDown(target);
+    }
     if (f.kit->id == TESS_RECRUIT_BIGGORON) {
         s16 angle = Actor_WorldYawTowardPoint(source, &receiver->actor->world.pos) - source->shape.rot.y;
         return std::abs(static_cast<int>(angle)) < 0x4000 && Clear(play, Origin(f), receiver->actor->focus.pos);
@@ -1358,9 +1450,27 @@ extern "C" bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* atta
         return false;
     }
     auto& f = *reinterpret_cast<Fighter*>(attack->actor);
-    if (f.kit->id != TESS_RECRUIT_RAURU || !IsRadiantShot(f) ||
-        !EnBb_TryBreakGreenGuard(reinterpret_cast<EnBb*>(receiver))) {
-        return false;
+    if (f.kit->id != TESS_RECRUIT_RAURU) return false;
+    auto* bubble = reinterpret_cast<EnBb*>(receiver);
+    if (IsRadiantShot(f)) {
+        if (!EnBb_TryBreakGreenGuard(bubble)) return false;
+    } else {
+        if (!IsRauruFieldDispel(f) || !IsDispelShot(f.action) || attack != &f.attack.base ||
+            !(attack->atFlags & AT_HIT) || (attack->atFlags & AT_BOUNCED) || attack->at != receiver ||
+            f.target != receiver || f.attack.info.atHit != &bubble->collider.base || !FreshMagicGuard(receiver)) {
+            return false;
+        }
+        const int flameTicks = bubble->actionVar2;
+        if (!EnBb_TryBreakGreenGuard(bubble)) return false;
+        if (f.action == TESS_ACTION_L70) {
+            f.suppressedGuard = receiver;
+            f.suppressionFrame = play->gameplayFrames;
+            f.suppressedFlameTicks = flameTicks;
+            f.shortenedSuppression = false;
+        } else {
+            f.dispelled = receiver;
+            f.dispelFrame = play->gameplayFrames;
+        }
     }
     Spark(play, receiver->focus.pos, f.kit->color);
     CreditHit(f);
@@ -1381,8 +1491,8 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
         auto* bubble = reinterpret_cast<EnBb*>(const_cast<Actor*>(receiver));
         if (bubble->flameScaleY < 15.0f) {
             if (f.action == TESS_ACTION_L55) damage += 1;
-        } else if (f.burst || f.action == TESS_ACTION_L25 || f.action == TESS_ACTION_L70 ||
-                   f.action == TESS_ACTION_L100 ||
+        } else if (f.burst || f.action == TESS_ACTION_L100 ||
+                   (Tesseract_TrialRunning() && IsDispelShot(f.action)) ||
                    (f.signature && !IsRadiantShot(f) && Tesseract_CanUseTechnique(id, TESS_ACTION_PERSONAL))) {
             // A green Bubble's own flame timer changes its defense and renders the extinguished aura.
             bubble->actionVar2 = 1;
