@@ -297,6 +297,23 @@ bool VisibleInRoom(PlayState* play, const Actor* actor) {
            (actor->room < 0 || actor->room == play->roomCtx.curRoom.num);
 }
 
+bool IsSheikCasterNeedle(u8 action) {
+    return action == TESS_ACTION_L25 || action == TESS_ACTION_L55;
+}
+
+bool IsSheikFieldCasterNeedle(const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_SHEIK && !f.burst && !Tesseract_TrialRunning() && IsSheikCasterNeedle(f.action);
+}
+
+bool ExposedCaster(Actor* foe) {
+    return foe->id == ACTOR_EN_ANUBICE && !foe->freezeTimer && Casting(foe) &&
+           foe->shape.yOffset == 0.0f && !reinterpret_cast<const EnAnubice*>(foe)->isKnockedback;
+}
+
+bool SheikCasterNeedleTarget(PlayState* play, Fighter& sheik, Actor* foe) {
+    return VisibleInRoom(play, foe) && CanReach(play, sheik, foe, sheik.kit->range) && ExposedCaster(foe);
+}
+
 Actor* NaviWardAlly(PlayState* play, Fighter& navi, u8 id, TesseractFighterSheet& sheet) {
     Actor* ally = id == TESS_RECRUIT_NONE ? &GET_PLAYER(play)->actor :
                   Tesseract_IsInParty(id) ? Tesseract_ActiveCompanion(id) : nullptr;
@@ -419,10 +436,11 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         const bool warning = id == TESS_RECRUIT_NAVI &&
                              (action == TESS_ACTION_L10 || action == TESS_ACTION_L55 || action == TESS_ACTION_MASTERY);
         const bool allyWard = IsNaviAllyWard(id, action);
+        const bool casterNeedle = id == TESS_RECRUIT_SHEIK && IsSheikCasterNeedle(action);
         if (tactic == TESS_TACTIC_OFF || !Tesseract_CanUseTactic(id, tactic) ||
             selector >= TESS_TARGET_WOUNDED || !Tesseract_CanUseTechnique(id, action) ||
             (action != TESS_ACTION_BASIC && f.signatureCooldown) ||
-            ((warning || allyWard) && f.cooldown) ||
+            ((warning || allyWard || casterNeedle) && f.cooldown) ||
             (tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS && (warning || allyWard || IsWardTechnique(id, action, false)))) {
             continue;
         }
@@ -445,8 +463,9 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
                 return;
             }
             if (allyWard && !VisibleInRoom(play, foe)) return;
-            if (!CanReach(play, f, foe, warning || allyWard ? f.kit->range : 450) ||
-                !Tesseract_FieldTacticMatches(play, foe, tactic, f.kit->damage)) {
+            const bool reachable = casterNeedle ? SheikCasterNeedleTarget(play, f, foe) :
+                                   CanReach(play, f, foe, warning || allyWard ? f.kit->range : 450);
+            if (!reachable || !Tesseract_FieldTacticMatches(play, foe, tactic, f.kit->damage)) {
                 return;
             }
             const char* line = nullptr;
@@ -550,6 +569,13 @@ void SubmitHit(PlayState* play, Fighter& f, Vec3f pos, int radius) {
     CollisionCheck_SetAT(play, &play->colChkCtx, &f.attack.base);
 }
 
+void LaunchShot(Fighter& f, Vec3f from, Vec3f aim, float speed) {
+    f.shot = from;
+    const float ratio = speed / std::max(1.0f, Math_Vec3f_DistXYZ(&from, &aim));
+    f.velocity = { (aim.x-from.x)*ratio, (aim.y-from.y)*ratio, (aim.z-from.z)*ratio };
+    f.flight = static_cast<int>(std::ceil(f.kit->range / speed));
+}
+
 void MarkTarget(Actor* enemy, int ticks) {
     for (auto& mark : marks) {
         if (mark.enemy == enemy) {
@@ -586,6 +612,10 @@ void Smoke(PlayState* play, Fighter& f) {
 
 void Fire(PlayState* play, Fighter& f) {
     const int id = f.kit->id;
+    const bool casterNeedle = IsSheikFieldCasterNeedle(f);
+    if (casterNeedle && (!Tesseract_CanUseTechnique(id, f.action) || !SheikCasterNeedleTarget(play, f, f.target))) {
+        return;
+    }
     NaviWard ward{};
     if (!f.burst && !Tesseract_TrialRunning() && IsNaviAllyWard(id, f.action)) {
         if (!VisibleInRoom(play, f.target)) return;
@@ -611,6 +641,10 @@ void Fire(PlayState* play, Fighter& f) {
         return;
     }
     f.attack.info.toucher.dmgFlags = f.kit->damage;
+    if (casterNeedle) {
+        LaunchShot(f, from, aim, f.action == TESS_ACTION_L55 ? 56.0f : 42.0f);
+        return;
+    }
     // Let enemies interpret their native elemental, grapple and weapon damage types.
     if (id == TESS_RECRUIT_COUNTERPART && LINK_IS_CHILD) {
         f.attack.info.toucher.dmgFlags = DMG_SLASH_KOKIRI;
@@ -662,11 +696,7 @@ void Fire(PlayState* play, Fighter& f) {
         Spark(play, from, f.kit->color);
         return;
     }
-    f.shot = from;
-    float speed = id == TESS_RECRUIT_SHEIK ? 28.0f : 20.0f;
-    float ratio = speed / std::max(1.0f, Math_Vec3f_DistXYZ(&from, &aim));
-    f.velocity = { (aim.x-from.x)*ratio, (aim.y-from.y)*ratio, (aim.z-from.z)*ratio };
-    f.flight = static_cast<int>(std::ceil(f.kit->range / speed));
+    LaunchShot(f, from, aim, id == TESS_RECRUIT_SHEIK ? 28.0f : 20.0f);
 }
 
 void TickShot(PlayState* play, Fighter& f) {
@@ -709,6 +739,19 @@ void ResolveHit(PlayState* play, Fighter& f) {
         return;
     }
     const int id = f.kit->id;
+    if (IsSheikFieldCasterNeedle(f)) {
+        if (!bounced && hit == f.target && ExposedCaster(hit)) {
+            auto& caster = *reinterpret_cast<EnAnubice*>(hit);
+            // Anubis is immune to needle damage, but its native cylinder still registers the contact.
+            if (f.attack.info.atHit == &caster.collider.base && caster.collider.info.acHit == &f.attack.base) {
+                if (f.action == TESS_ACTION_L55) EnAnubice_SetupIdle(&caster, play);
+                hit->freezeTimer = f.action == TESS_ACTION_L25 ? 10 : 7;
+                Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
+                Spark(play, hit->focus.pos, f.kit->color);
+            }
+        }
+        return;
+    }
     if (bounced) {
         if (id == TESS_RECRUIT_BIGGORON && f.signature && Tesseract_IsTrialTarget(hit)) {
             Tesseract_TrialEvent(id, TESS_TRIAL_GUARD_BREAK, hit);
@@ -922,6 +965,10 @@ void Fight(PlayState* play, Fighter& f) {
         f.signature = action != TESS_ACTION_BASIC;
         f.burst = false;
         f.actor.shape.rot.y = Actor_WorldYawTowardPoint(&f.actor, &f.target->world.pos);
+        if (IsSheikFieldCasterNeedle(f) && action == TESS_ACTION_L55) {
+            f.windup = 1;
+            return;
+        }
         if (f.signature && f.kit->id == TESS_RECRUIT_IMPA) {
             bool crossedStrip = false;
             if (Step(play, f.actor, flank, 36.0f, true, &crossedStrip)) {
@@ -1256,6 +1303,10 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
     auto& f = *reinterpret_cast<Fighter*>(source);
     if (!FieldActive(play) || f.down || !Tesseract_FieldCanTarget(play, receiver->actor)) {
         return false;
+    }
+    if (IsSheikFieldCasterNeedle(f)) {
+        return attacker == &f.attack.base && receiver->actor == f.target &&
+               Tesseract_CanUseTechnique(f.kit->id, f.action) && SheikCasterNeedleTarget(play, f, f.target);
     }
     if (f.kit->id == TESS_RECRUIT_BIGGORON) {
         s16 angle = Actor_WorldYawTowardPoint(source, &receiver->actor->world.pos) - source->shape.rot.y;
