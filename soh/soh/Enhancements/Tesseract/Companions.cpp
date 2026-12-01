@@ -44,6 +44,7 @@ constexpr s16 GreenFlameOff = 1;
 constexpr int RauruReactionWindup = 3;
 constexpr u32 DispelFollowupTicks = 72;
 constexpr int SuppressMagicTicks = 24;
+constexpr float DispellingCircleRadius = 84.0f;
 
 struct Kit {
     u8 id;
@@ -625,7 +626,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             }
             if (id == TESS_RECRUIT_RAURU) {
                 if (spellWard && !RauruWardThreat(play, foe, action)) return;
-                if (IsDispelShot(action) && !FreshMagicGuard(foe)) return;
+                if ((IsDispelShot(action) || action == TESS_ACTION_L100) && !FreshMagicGuard(foe)) return;
                 if (action == TESS_ACTION_L55 && !CanFollowDispel(play, f, foe)) return;
             }
             const char* line = nullptr;
@@ -770,6 +771,12 @@ void Smoke(PlayState* play, Fighter& f) {
     }
 }
 
+bool BreakMagicGuard(Actor* target) {
+    return FreshMagicGuard(target) && EnBb_TryBreakGreenGuard(reinterpret_cast<EnBb*>(target));
+}
+
+void CreditHit(Fighter& f);
+
 void Fire(PlayState* play, Fighter& f) {
     const int id = f.kit->id;
     const bool casterNeedle = IsSheikFieldCasterNeedle(f);
@@ -793,6 +800,9 @@ void Fire(PlayState* play, Fighter& f) {
         if (!Tesseract_CanUseTechnique(id, f.action)) return;
         if (IsDispelShot(f.action) ? !FreshMagicGuard(f.target) : !CanFollowDispel(play, f, f.target)) return;
     }
+    const bool circle = id == TESS_RECRUIT_RAURU && !f.burst && !Tesseract_TrialRunning() &&
+                        f.action == TESS_ACTION_L100;
+    if (circle && (!Tesseract_CanUseTechnique(id, f.action) || !FreshMagicGuard(f.target))) return;
     if (!f.burst && ManaCost(id, f.action) && !Tesseract_TrySpendMana(id, ManaCost(id, f.action))) {
         return;
     }
@@ -844,6 +854,27 @@ void Fire(PlayState* play, Fighter& f) {
                 Step(play, *ally, goal, 50)) {
                 Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
                 break;
+            }
+        }
+        return;
+    }
+    if (circle) {
+        if (!BreakMagicGuard(f.target)) return;
+        Spark(play, aim, f.kit->color);
+        f.dispelled = f.target;
+        f.dispelFrame = play->gameplayFrames;
+        CreditHit(f);
+        for (int angle = 0; angle < 0x10000; angle += 0x2000) {
+            const s16 direction = static_cast<s16>(angle);
+            const Vec3f edge{ aim.x + Math_SinS(direction) * DispellingCircleRadius, aim.y,
+                              aim.z + Math_CosS(direction) * DispellingCircleRadius };
+            if (Clear(play, aim, edge)) Spark(play, edge, f.kit->color);
+        }
+        for (Actor* foe = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; foe; foe = foe->next) {
+            if (foe != f.target && Tesseract_FieldCanTarget(play, foe) &&
+                Math_Vec3f_DistXYZ(&aim, &foe->focus.pos) <= DispellingCircleRadius &&
+                Clear(play, aim, foe->focus.pos) && BreakMagicGuard(foe)) {
+                Spark(play, foe->focus.pos, f.kit->color);
             }
         }
         return;
