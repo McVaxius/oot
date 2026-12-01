@@ -10,6 +10,7 @@
 #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
 #include "soh/ShipUtils.h"
 #include "soh/Enhancements/Tesseract/Wallet.h"
+#include "soh/Enhancements/Tesseract/Campaign.h"
 #include "soh/Enhancements/Tesseract/Progression.h"
 #include "soh/Enhancements/Tesseract/PartyMenu.h"
 
@@ -2704,7 +2705,12 @@ void Inventory_UpdateBottleItem(PlayState* play, u8 item, u8 button) {
     }
 
     if (GameInteractor_Should(VB_UPDATE_BOTTLE_ITEM, true, button, item)) {
-        gSaveContext.inventory.items[gSaveContext.equips.cButtonSlots[button - 1]] = item;
+        u8 slot = gSaveContext.equips.cButtonSlots[button - 1];
+        if (gSaveContext.ship.tesseractEnabled && slot >= SLOT_BOTTLE_1 && slot <= SLOT_BOTTLE_4 &&
+            (item != ITEM_FAIRY || gSaveContext.inventory.items[slot] != ITEM_FAIRY)) {
+            gSaveContext.ship.tesseract.fairyOwner[slot - SLOT_BOTTLE_1] = 0;
+        }
+        gSaveContext.inventory.items[slot] = item;
     }
 
     gSaveContext.equips.buttonItems[button] = item;
@@ -2719,6 +2725,10 @@ s32 Inventory_ConsumeFairy(PlayState* play) {
     s32 bottleSlot = SLOT(ITEM_FAIRY);
     s16 i;
     s16 j;
+
+    if (gSaveContext.ship.tesseractEnabled) {
+        return Tesseract_ConsumeFighterFairy(play, 0);
+    }
 
     for (i = 0; i < 4; i++) {
         if (gSaveContext.inventory.items[bottleSlot + i] == ITEM_FAIRY) {

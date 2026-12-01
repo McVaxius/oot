@@ -2,6 +2,7 @@
 #include "Campaign.h"
 #include "Companions.h"
 #include "Darunia.h"
+#include "DungeonEvents.h"
 #include "Gear.hpp"
 #include "HeroCombat.h"
 #include "soh/ActorDB.h"
@@ -138,6 +139,7 @@ ColliderCylinderInit practiceAttack = {
     { 23, 35, 0, { 0, 0, 0 } },
 };
 u16 ordinaryParticipants;
+u16 trackedEncounter;
 s16 combatScene = -1, combatRoom = -1;
 u8 quietFrames;
 u32 contributionFrame[TESS_RECRUIT_COUNT];
@@ -155,14 +157,26 @@ u16 ActiveMask() {
     }
     return mask;
 }
-bool FightNearby(PlayState* play) {
+bool FightNearby(PlayState* play, float range = 380.0f) {
     for (auto category : { ACTORCAT_ENEMY, ACTORCAT_BOSS }) {
         for (Actor* a = play->actorCtx.actorLists[category].head; a; a = a->next) {
-            if (a->update && !Tesseract_IsTrialTarget(a) && (a->flags & ACTOR_FLAG_HOSTILE) && a->xzDistToPlayer < 380 &&
+            if (a->update && !Tesseract_IsTrialTarget(a) && (a->flags & ACTOR_FLAG_HOSTILE) &&
+                (category == ACTORCAT_BOSS || a->xzDistToPlayer < range) &&
                 (a->room < 0 || a->room == play->roomCtx.curRoom.num)) return true;
         }
     }
     return false;
+}
+
+void RecoverDowned() {
+    for (u8 id = TESS_RECRUIT_RAURU; id < TESS_RECRUIT_COUNT; ++id) {
+        auto& fighter = gSaveContext.ship.tesseract.fighters[id];
+        if (!fighter.downed) continue;
+        TesseractFighterSheet sheet{};
+        if (!Tesseract_GetFighterSheet(id, &sheet)) continue;
+        fighter.hpSpent = sheet.hp - 1;
+        fighter.downed = false;
+    }
 }
 
 const Drill& CurrentDrill() { return (trial.mastery ? masteryDrills : personalDrills)[trial.fighter]; }
@@ -492,7 +506,8 @@ void Tick() {
     if (gSaveContext.isMagicAcquired && gSaveContext.magicCapacity > gSaveContext.magic &&
         (gSaveContext.magicState == MAGIC_STATE_IDLE || gSaveContext.magicState == MAGIC_STATE_CONSUME_LENS)) {
         auto& spent = gSaveContext.ship.tesseract.fighters[0].manaSpent;
-        const int available = std::max(0, LeadBonus(TESS_STAT_WISDOM) - spent);
+        const int bonus = LeadBonus(TESS_STAT_WISDOM);
+        const int available = bonus - std::min<u32>(spent, bonus);
         const int restore = std::min<int>(gSaveContext.magicCapacity - gSaveContext.magic, available);
         gSaveContext.magic += restore;
         spent += restore;
@@ -502,13 +517,21 @@ void Tick() {
         combatScene = play->sceneNum;
         combatRoom = room;
         ordinaryParticipants = 0;
+        trackedEncounter = 0;
         quietFrames = 0;
     }
-    if (!play->pauseCtx.state && !play->transitionTrigger && !gSaveContext.ship.tesseract.encounterKey) {
-        if (FightNearby(play)) {
+    const u16 encounterKey = gSaveContext.ship.tesseract.encounterKey;
+    // Leaving the room clears tracking above. A tracked pack that ends in place has resolved.
+    if (trackedEncounter && !encounterKey) RecoverDowned();
+    trackedEncounter = encounterKey;
+    if (!trial.active && !play->pauseCtx.state && !play->transitionTrigger && !play->transitionMode &&
+        !play->roomCtx.status) {
+        if (FightNearby(play, ordinaryParticipants ? 450.0f : 380.0f) ||
+            Tesseract_FindEventTarget(play, &GET_PLAYER(play)->actor)) {
             if (!ordinaryParticipants) ordinaryParticipants = ActiveMask();
             quietFrames = 0;
-        } else if (ordinaryParticipants && ++quietFrames >= 30) {
+        } else if (ordinaryParticipants && !encounterKey && Tesseract_FieldActive(play) && ++quietFrames >= 30) {
+            RecoverDowned();
             ordinaryParticipants = 0;
             quietFrames = 0;
         }
@@ -530,9 +553,12 @@ void BossDefeat(void* ptr) {
     if (!gSaveContext.ship.tesseractEnabled || !ptr) return;
     auto& claims = gSaveContext.ship.tesseract.bossClaims;
     for (size_t i = 0; i < ARRAY_COUNT(bossIds); ++i) {
-        if (static_cast<Actor*>(ptr)->id == bossIds[i] && !(claims & (1u << i))) {
-            claims |= 1u << i;
-            Tesseract_AwardEncounterXP(220);
+        if (static_cast<Actor*>(ptr)->id == bossIds[i]) {
+            if (!(claims & (1u << i))) {
+                claims |= 1u << i;
+                Tesseract_AwardEncounterXP(220);
+            }
+            RecoverDowned();
             return;
         }
     }
@@ -560,7 +586,7 @@ bool QuestFlag(s16 flag) {
     }
 }
 void ResetRuntime() {
-    ordinaryParticipants = quietFrames = 0;
+    ordinaryParticipants = trackedEncounter = quietFrames = 0;
     combatScene = combatRoom = -1;
     trial = {};
     std::fill_n(contributionFrame, TESS_RECRUIT_COUNT, UINT32_MAX);
@@ -572,6 +598,11 @@ void RegisterProgression() {
     gi->RegisterGameHook<GameInteractor::OnLoadFile>([](int32_t) { ResetRuntime(); });
     gi->RegisterGameHook<GameInteractor::OnBossDefeat>(BossDefeat);
     gi->RegisterGameHook<GameInteractor::OnSceneFlagSet>([](s16 scene, s16 type, s16 flag) {
+        if (type == FLAG_SCENE_CLEAR && gPlayState && gSaveContext.ship.tesseractEnabled &&
+            scene == gPlayState->sceneNum && flag == gPlayState->roomCtx.curRoom.num &&
+            ordinaryParticipants && !gSaveContext.ship.tesseract.encounterKey && !trial.active) {
+            RecoverDowned();
+        }
         auto& claims = gSaveContext.ship.tesseract.chestClaims;
         if (gSaveContext.ship.tesseractEnabled && type == FLAG_SCENE_TREASURE && scene >= 0 &&
             static_cast<size_t>(scene) < ARRAY_COUNT(claims) && flag >= 0 && flag < 32 &&
@@ -648,12 +679,14 @@ bool Tesseract_GetFighterSheet(u8 id, TesseractFighterSheet* sheet) {
     s.effective[TESS_AFFINITY_SLOW] += std::min(60, strength / 3);
     s.effective[TESS_AFFINITY_POISON] += std::min(60, stamina / 3);
     s.hp = id == 0 ? gSaveContext.healthCapacity + 2 * std::max(0, stamina - profile.base[TESS_STAT_STAMINA]) : 24 + 2 * stamina;
-    s.currentHp = id == 0 ? gSaveContext.health + std::max(0, s.hp - gSaveContext.healthCapacity - f.hpSpent)
-                          : std::max(0, s.hp - f.hpSpent);
+    const s32 hpSpent = std::min<u32>(f.hpSpent, s.hp);
+    s.currentHp = id == 0 ? gSaveContext.health + std::max(0, s.hp - gSaveContext.healthCapacity - hpSpent)
+                          : f.downed ? 0 : std::max(1, s.hp - hpSpent);
     s.mana = id == 0 ? (gSaveContext.isMagicAcquired ? StoryMagicCapacity() +
         std::max(0, wisdom - profile.base[TESS_STAT_WISDOM]) : 0) : 8 + wisdom * 2;
-    s.currentMana = id == 0 ? gSaveContext.magic + std::max(0, s.mana - StoryMagicCapacity() - f.manaSpent)
-                            : std::max(0, s.mana - f.manaSpent);
+    const s32 manaSpent = std::min<u32>(f.manaSpent, s.mana);
+    s.currentMana = id == 0 ? gSaveContext.magic + std::max(0, s.mana - StoryMagicCapacity() - manaSpent)
+                            : s.mana - manaSpent;
     s.melee = 1 + strength / 5;
     s.spell = 1 + intelligence / 5;
     s.armor = Tesseract_GearArmor(id);
@@ -670,8 +703,13 @@ bool Tesseract_Rebirth(u8 id, u8 stat) {
     return true;
 }
 bool Tesseract_CanUseTechnique(u8 id, u8 action) {
-    if (!Owned(id) || action >= TESS_ACTION_COUNT) return false;
+    if (!Owned(id)) return false;
     const auto& f = gSaveContext.ship.tesseract.fighters[id];
+    if (action == TESS_ACTION_REVIVE) {
+        return (id == TESS_RECRUIT_RAURU && f.level >= requiredLevels[TESS_ACTION_L10]) ||
+               (id == TESS_RECRUIT_NAVI && f.upgrade);
+    }
+    if (action >= TESS_ACTION_COUNT) return false;
     if (action == TESS_ACTION_PERSONAL) return id && f.upgrade;
     if (action == TESS_ACTION_MASTERY) return f.mastery;
     return f.level >= requiredLevels[action];
@@ -712,32 +750,63 @@ bool Tesseract_TrySpendMana(u8 id, u16 amount) {
 void Tesseract_RestoreMana(u8 id, u16 amount) {
     if (!Owned(id)) return;
     if (id == 0 && gSaveContext.isMagicAcquired) {
-        const int fill = std::min<int>(amount, StoryMagicCapacity() - gSaveContext.magic);
+        const int fill = std::min<int>(amount, std::max(0, StoryMagicCapacity() - gSaveContext.magic));
         gSaveContext.magic += fill;
         amount -= fill;
     }
     auto& spent = gSaveContext.ship.tesseract.fighters[id].manaSpent;
-    spent -= std::min(spent, amount);
+    spent -= std::min<u32>(spent, amount);
 }
-bool Tesseract_ChangeFighterHealth(u8 id, s16 amount) {
+s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 id, s32 amount) {
     TesseractFighterSheet sheet;
-    if (!id || !Tesseract_GetFighterSheet(id, &sheet) || !amount) return false;
-    auto& spent = gSaveContext.ship.tesseract.fighters[id].hpSpent;
-    const int next = std::clamp(sheet.currentHp + amount, 0, sheet.hp);
-    spent = static_cast<u16>(sheet.hp - next);
-    return next != sheet.currentHp;
+    if (!id || !Tesseract_GetFighterSheet(id, &sheet) || !sheet.currentHp) return -1;
+    auto& fighter = gSaveContext.ship.tesseract.fighters[id];
+    int next = std::clamp(sheet.currentHp + amount, 0, sheet.hp);
+    if (!next && Tesseract_ConsumeFighterFairy(play, id)) {
+        next = std::max(1, sheet.hp / 2);
+        Sfx_PlaySfxCentered(NA_SE_EV_FIATY_HEAL);
+    }
+    fighter.hpSpent = sheet.hp - next;
+    fighter.downed = next == 0;
+    return next;
 }
+
+bool Tesseract_ReviveAlly(u8 caster, u8 recipient) {
+    if (!recipient || caster == recipient || !Active(caster) || !Active(recipient) || trial.active ||
+        !Tesseract_CanUseTechnique(caster, TESS_ACTION_REVIVE)) return false;
+    auto& fighters = gSaveContext.ship.tesseract.fighters;
+    if (fighters[caster].downed || !fighters[recipient].downed) return false;
+    TesseractFighterSheet sheet{};
+    if (!Tesseract_GetFighterSheet(recipient, &sheet) || !Tesseract_TrySpendMana(caster, TesseractReviveManaCost)) {
+        return false;
+    }
+    fighters[recipient].hpSpent = sheet.hp - std::max(1, sheet.hp / 4);
+    fighters[recipient].downed = false;
+    return true;
+}
+
+void Tesseract_RestParty(PlayState* play) {
+    if (!gSaveContext.ship.tesseractEnabled) return;
+    for (auto& fighter : gSaveContext.ship.tesseract.fighters) {
+        fighter.hpSpent = fighter.manaSpent = 0;
+        fighter.downed = false;
+    }
+    if (gSaveContext.health < gSaveContext.healthCapacity) Health_ChangeBy(play, gSaveContext.healthCapacity);
+    if (gSaveContext.isMagicAcquired && gSaveContext.magic < StoryMagicCapacity()) Magic_Fill(play);
+}
+
 s16 Tesseract_LeadHealthChange(s16 amount) {
     if (!gSaveContext.ship.tesseractEnabled || !amount) return amount;
     auto& spent = gSaveContext.ship.tesseract.fighters[0].hpSpent;
     if (amount < 0) {
-        const int available = std::max(0, 2 * LeadBonus(TESS_STAT_STAMINA) - spent);
+        const int bonus = 2 * LeadBonus(TESS_STAT_STAMINA);
+        const int available = bonus - std::min<u32>(spent, bonus);
         const int absorb = std::min<int>(-amount, available);
         spent += absorb;
         return static_cast<s16>(amount + absorb);
     }
     const int overflow = std::max(0, gSaveContext.health + amount - gSaveContext.healthCapacity);
-    spent -= std::min<int>(spent, overflow);
+    spent -= std::min<u32>(spent, overflow);
     return amount;
 }
 void Tesseract_FillLeadMagic(void) {
@@ -747,7 +816,7 @@ void Tesseract_RestoreLeadMagicOverflow(s16 amount) {
     if (!gSaveContext.ship.tesseractEnabled) return;
     auto& spent = gSaveContext.ship.tesseract.fighters[0].manaSpent;
     const int overflow = std::max(0, gSaveContext.magic + amount - gSaveContext.magicCapacity);
-    spent -= std::min<int>(spent, overflow);
+    spent -= std::min<u32>(spent, overflow);
 }
 bool Tesseract_SetNaviLook(u8 look) {
     if (look > 1 || !Tesseract_CanUseTechnique(TESS_RECRUIT_NAVI, TESS_ACTION_PERSONAL)) return false;

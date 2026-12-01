@@ -232,7 +232,7 @@ void Update(Actor* actor, PlayState* play) {
     if (!Tesseract_UpdatePartyBody(play, *actor, darunia.body, TESS_RECRUIT_DARUNIA, darunia.brace > 0)) {
         Suspend(darunia);
         darunia.brace = 0;
-        darunia.label = "Darunia: Recovering";
+        darunia.label = "Darunia: Downed";
         actor->draw = nullptr;
         actor->isDrawn = false;
         return;
@@ -301,7 +301,7 @@ void Init(Actor* actor, PlayState* play) {
     Tesseract_InitPartyBody(play, *actor, darunia.body, 20, 58);
     darunia.body.down = Tesseract_InitPartyHealth(*actor, TESS_RECRUIT_DARUNIA);
     if (darunia.body.down) {
-        darunia.label = "Darunia: Recovering";
+        darunia.label = "Darunia: Downed";
         actor->draw = nullptr;
     }
     companion = &darunia;
@@ -408,8 +408,8 @@ const char* Tesseract_DaruniaFeedback() {
     return companion ? companion->label : nullptr;
 }
 
-Actor* Tesseract_DaruniaActor() {
-    return companion && !companion->body.down ? &companion->actor : nullptr;
+Actor* Tesseract_DaruniaActor(bool includeDowned) {
+    return companion && (includeDowned || !companion->body.down) ? &companion->actor : nullptr;
 }
 
 bool Tesseract_StartDaruniaBurst(PlayState* play, Actor* target) {

@@ -11,11 +11,11 @@ bool Tesseract_StartDaruniaBurst(PlayState* play, Actor* target);
 f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const Collider* receiver, f32 damage);
 void Tesseract_DaruniaSetOrder(bool focus, bool regroup);
 const char* Tesseract_DaruniaFeedback();
-Actor* Tesseract_DaruniaActor();
+Actor* Tesseract_DaruniaActor(bool includeDowned = false);
 struct TesseractPartyBody {
     ColliderCylinder collider;
     s16 recovery;
-    s16 down;
+    bool down;
 };
 void Tesseract_InitPartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, s16 radius, s16 height);
 bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, u8 fighter, bool brace);

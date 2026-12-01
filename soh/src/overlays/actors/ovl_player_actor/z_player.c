@@ -30,6 +30,7 @@
 #include "soh/Enhancements/randomizer/randomizer_entrance.h"
 #include "soh/Enhancements/randomizer/randomizer_grotto.h"
 #include "soh/Enhancements/Tesseract/Saria.h"
+#include "soh/Enhancements/Tesseract/Campaign.h"
 #include "soh/Enhancements/Tesseract/PartyMenu.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "soh/frame_interpolation.h"
@@ -3420,6 +3421,17 @@ void Player_UseItem(PlayState* play, Player* this, s32 item) {
     s8 itemAction;
     s32 temp;
     s32 nextAnimType;
+
+    if (gSaveContext.ship.tesseractEnabled && item == ITEM_FAIRY && this->actor.category == ACTORCAT_PLAYER) {
+        u8 slot = this->heldItemButton > 0 && this->heldItemButton < ARRAY_COUNT(gSaveContext.equips.buttonItems)
+                      ? gSaveContext.equips.cButtonSlots[this->heldItemButton - 1]
+                      : SLOT_NONE;
+        if (slot < SLOT_BOTTLE_1 || slot > SLOT_BOTTLE_4 || gSaveContext.inventory.items[slot] != ITEM_FAIRY ||
+            Tesseract_BottleFairyOwner(slot) > 1) {
+            Sfx_PlaySfxCentered(NA_SE_SY_ERROR);
+            return;
+        }
+    }
 
     itemAction = Player_ItemToItemAction(item);
 

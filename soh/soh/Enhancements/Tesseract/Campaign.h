@@ -21,9 +21,16 @@ bool Tesseract_SetOutfit(u8 outfit);
 bool Tesseract_CanUseTactic(u8 recruit, u8 tactic);
 bool Tesseract_SetTacticRule(u8 recruit, u8 row, u8 tactic, u8 target, u8 action);
 bool Tesseract_IsRedPotionOrder(u8 recruit, u8 tactic, u8 target, u8 action);
+bool Tesseract_IsReviveOrder(u8 recruit, u8 tactic, u8 target, u8 action);
+bool Tesseract_ValidTacticRule(u8 recruit, u8 tactic, u8 target, u8 action);
 u8 Tesseract_RedPotionStock(void);
 bool Tesseract_AssignRedPotion(bool assigned);
 bool Tesseract_UseRedPotion(struct PlayState* play, u8 recipient);
+u8 Tesseract_BottleFairyOwner(u8 slot);
+bool Tesseract_HasAssignedFairy(u8 fighter);
+u8 Tesseract_UnassignedFairyStock(void);
+bool Tesseract_AssignFairy(u8 fighter, bool assigned);
+bool Tesseract_ConsumeFighterFairy(struct PlayState* play, u8 fighter);
 
 #ifdef __cplusplus
 }

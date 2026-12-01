@@ -178,7 +178,7 @@ std::vector<RandomizerHint> Rando::StaticData::oldVerHintOrder{
 uint16_t Rando::StaticData::oldVerGossipStoneStart = 706;
 
 static constexpr char TesseractSection[] = "tesseract";
-static constexpr int TesseractSectionVersion = 3;
+static constexpr int TesseractSectionVersion = 4;
 
 static bool SupportedCampaign(const nlohmann::json& section) {
     if (!section.contains("version") || !section["version"].is_number_integer() ||
@@ -260,8 +260,7 @@ static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& camp
                 auto& condition = campaign.tactics[id][i];
                 auto& target = campaign.tacticTargets[id][i];
                 auto& action = campaign.tacticActions[id][i];
-                if ((condition == TESS_TACTIC_WOUNDED || target == TESS_TARGET_WOUNDED ||
-                     action == TESS_ACTION_RED_POTION) && !Tesseract_IsRedPotionOrder(id, condition, target, action)) {
+                if (!Tesseract_ValidTacticRule(id, condition, target, action)) {
                     condition = TESS_TACTIC_OFF;
                     target = TESS_TARGET_NEAREST;
                     action = TESS_ACTION_BASIC;
@@ -270,6 +269,14 @@ static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& camp
         }
     }
     campaign.redPotionAssigned = number("redPotionAssigned", 0, 1);
+    ReadCampaignArray(data, "fairyOwner", campaign.fairyOwner, TESS_RECRUIT_COUNT);
+    u16 reserved = 0;
+    for (u8& owner : campaign.fairyOwner) {
+        if (!owner) continue;
+        const u16 bit = 1u << (owner - 1);
+        if ((reserved & bit) || !(bit & (campaign.recruits | 1u))) owner = 0;
+        else reserved |= bit;
+    }
     // The low four bits keep their original meanings in earlier files.
     campaign.naviHeard = number("naviHeard", 0, TESS_NAVI_HINT_MASK);
     campaign.naviKnown = campaign.naviHeard | number("naviKnown", 0, TESS_NAVI_HINT_MASK);
@@ -293,8 +300,9 @@ static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& camp
         const u32 next = Tesseract_XpToNextLevel(f.level);
         f.xp = CampaignNumber(CampaignField(saved, "xp"), 0, next ? next - 1 : 0);
         f.power = CampaignNumber(CampaignField(saved, "power"), 0, 100);
-        f.manaSpent = CampaignNumber(CampaignField(saved, "manaSpent"), 0, UINT16_MAX);
-        f.hpSpent = CampaignNumber(CampaignField(saved, "hpSpent"), 0, UINT16_MAX);
+        f.manaSpent = CampaignNumber(CampaignField(saved, "manaSpent"), 0, UINT32_MAX);
+        f.hpSpent = CampaignNumber(CampaignField(saved, "hpSpent"), 0, UINT32_MAX);
+        f.downed = id && CampaignNumber(CampaignField(saved, "downed"), 0, 1);
         f.upgrade = id && CampaignNumber(CampaignField(saved, "upgrade"), 0, 1);
         // Older saves could record a drill on its own before the upgrade was earned.
         f.trialCleared = f.upgrade;
@@ -359,6 +367,11 @@ void SaveManager::SaveCampaign(const SaveContext& saveContext, int, bool) {
     }
     data["tactics"] = std::move(rules);
     data["redPotionAssigned"] = campaign.redPotionAssigned;
+    auto& fairyOwner = data["fairyOwner"] = nlohmann::json::array();
+    for (u8 slot = SLOT_BOTTLE_1; slot <= SLOT_BOTTLE_4; ++slot) {
+        fairyOwner.push_back(saveContext.inventory.items[slot] == ITEM_FAIRY ?
+                             campaign.fairyOwner[slot - SLOT_BOTTLE_1] : 0);
+    }
     data["naviKnown"] = campaign.naviKnown;
     data["naviHeard"] = campaign.naviHeard;
     data["sheikStep"] = campaign.sheikStep;
@@ -373,7 +386,7 @@ void SaveManager::SaveCampaign(const SaveContext& saveContext, int, bool) {
     auto& fighters = data["fighters"] = nlohmann::json::array();
     for (const auto& f : campaign.fighters) {
         fighters.push_back({ {"level",f.level}, {"xp",f.xp}, {"power",f.power}, {"permanent",f.permanent},
-            {"manaSpent",f.manaSpent}, {"hpSpent",f.hpSpent}, {"trialCleared",f.trialCleared},
+            {"manaSpent",f.manaSpent}, {"hpSpent",f.hpSpent}, {"downed",f.downed}, {"trialCleared",f.trialCleared},
             {"upgrade",f.upgrade}, {"mastery",f.mastery} });
     }
     data["chestClaims"] = campaign.chestClaims;
@@ -415,6 +428,7 @@ SaveManager::SaveManager() {
         Tesseract_SyncWallet();
     });
     AddLoadFunction(TesseractSection, 2, LoadCampaign);
+    AddLoadFunction(TesseractSection, 3, LoadCampaign);
     AddLoadFunction(TesseractSection, TesseractSectionVersion, LoadCampaign);
     AddSaveFunction(TesseractSection, TesseractSectionVersion, SaveCampaign, true, SECTION_PARENT_NONE);
 
@@ -1667,6 +1681,13 @@ void SaveManager::LoadFile(int fileNum) {
         }
         if (gSaveContext.ship.tesseractEnabled && saveBlock["sections"][TesseractSection]["version"] == 1) {
             Tesseract_RestoreLegacySages();
+        }
+        if (gSaveContext.ship.tesseractEnabled) {
+            for (u8 slot = SLOT_BOTTLE_1; slot <= SLOT_BOTTLE_4; ++slot) {
+                if (gSaveContext.inventory.items[slot] != ITEM_FAIRY) {
+                    gSaveContext.ship.tesseract.fairyOwner[slot - SLOT_BOTTLE_1] = 0;
+                }
+            }
         }
         InitMeta(fileNum, gSaveContext.ship);
         GameInteractor::Instance->ExecuteHooks<GameInteractor::OnLoadFile>(fileNum);

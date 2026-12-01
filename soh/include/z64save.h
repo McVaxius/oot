@@ -293,13 +293,14 @@ typedef enum {
     TESS_TACTIC_WOUNDED,
     TESS_TACTIC_GUARD_UP,
     TESS_TACTIC_ELEMENTAL_WEAKNESS,
+    TESS_TACTIC_DOWNED,
     TESS_TACTIC_COUNT
 } TesseractTactic;
-typedef enum { TESS_TARGET_NEAREST, TESS_TARGET_LINK, TESS_TARGET_WOUNDED, TESS_TARGET_COUNT } TesseractTarget;
+typedef enum { TESS_TARGET_NEAREST, TESS_TARGET_LINK, TESS_TARGET_WOUNDED, TESS_TARGET_DOWNED, TESS_TARGET_COUNT } TesseractTarget;
 typedef enum {
     TESS_ACTION_BASIC, TESS_ACTION_SIGNATURE, TESS_ACTION_L10, TESS_ACTION_L25, TESS_ACTION_L40,
     TESS_ACTION_L55, TESS_ACTION_L70, TESS_ACTION_PERSONAL, TESS_ACTION_MASTERY, TESS_ACTION_L100, TESS_ACTION_COUNT,
-    TESS_ACTION_RED_POTION = TESS_ACTION_COUNT, TESS_ORDER_ACTION_COUNT
+    TESS_ACTION_RED_POTION = TESS_ACTION_COUNT, TESS_ACTION_REVIVE, TESS_ORDER_ACTION_COUNT
 } TesseractAction;
 typedef enum {
     TESS_STAT_STRENGTH, TESS_STAT_DEXTERITY, TESS_STAT_INTELLIGENCE, TESS_STAT_WISDOM, TESS_STAT_STAMINA, TESS_STAT_COUNT
@@ -307,13 +308,14 @@ typedef enum {
 typedef struct {
     u32 xp;
     u32 permanent[TESS_STAT_COUNT];
-    u16 manaSpent;
-    u16 hpSpent;
+    u32 manaSpent;
+    u32 hpSpent;
     u8 level;
     u8 power;
     u8 trialCleared;
     u8 upgrade;
     u8 mastery;
+    u8 downed;
 } TesseractFighter;
 enum { TESS_TACTIC_ROWS = 3, TESS_ORDER_ENEMY_CASTING = 1, TESS_ORDER_ENEMY_GROUPED = 2 };
 enum { TESS_NAVI_HINT_COUNT = 27, TESS_NAVI_HINT_MASK = (1u << TESS_NAVI_HINT_COUNT) - 1 };
@@ -357,6 +359,7 @@ typedef struct {
     TesseractGearState gear;
     u32 naviKnown;
     u32 naviHeard;
+    u8 fairyOwner[4]; // By bottle slot. Zero leaves native protection available; otherwise fighter ID plus one.
 } TesseractCampaign;
 
 typedef struct ShipSaveContextData {

@@ -221,41 +221,18 @@ bool Tesseract_SafePartyAnchor(PlayState* play, const Player& player) {
            SafeFloor(play, player.actor.floorPoly, player.actor.floorBgId);
 }
 
-s16 Tesseract_InitPartyHealth(Actor& actor, u8 fighter) {
+bool Tesseract_InitPartyHealth(Actor& actor, u8 fighter) {
     TesseractFighterSheet sheet{};
-    Tesseract_GetFighterSheet(fighter, &sheet);
-    actor.colChkInfo.health = std::clamp(sheet.currentHp, 0, 255);
-    return sheet.currentHp > 0 ? 0 : TesseractPartyDownTicks;
+    bool down = false;
+    Tesseract_UpdatePartyHealth(actor, fighter, down, sheet);
+    return down;
 }
 
-bool Tesseract_UpdatePartyHealth(PlayState* play, Actor& actor, u8 fighter, s16& down, TesseractFighterSheet& sheet) {
+bool Tesseract_UpdatePartyHealth(Actor& actor, u8 fighter, bool& down, TesseractFighterSheet& sheet) {
     if (!Tesseract_GetFighterSheet(fighter, &sheet)) return false;
     actor.colChkInfo.health = std::clamp(sheet.currentHp, 0, 255);
-    if (!down) {
-        if (sheet.currentHp > 0) return true;
-        down = TesseractPartyDownTicks;
-        return false;
-    }
-
-    // Keep the final tick pending until Link reaches a safe anchor.
-    if (down > 1) {
-        --down;
-        if (sheet.currentHp == 0) return false;
-    }
-    const Player& player = *GET_PLAYER(play);
-    if (!Tesseract_SafePartyAnchor(play, player)) return false;
-    const auto floorType = SurfaceType_GetFloorType(&play->colCtx, player.actor.floorPoly, player.actor.floorBgId);
-    if (floorType == FLOOR_TYPE_2 || floorType == FLOOR_TYPE_3) return false;
-
-    if (sheet.currentHp == 0) {
-        const int restored = std::max(1, sheet.hp / 2);
-        if (!Tesseract_ChangeFighterHealth(fighter, restored)) return false;
-        sheet.currentHp = restored;
-        actor.colChkInfo.health = std::min(restored, 255);
-    }
-    down = 0;
-    actor.world.pos = player.actor.world.pos;
-    return true;
+    down = sheet.currentHp == 0;
+    return !down;
 }
 
 void Tesseract_InitPartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, s16 radius, s16 height) {
@@ -268,7 +245,7 @@ void Tesseract_InitPartyBody(PlayState* play, Actor& actor, TesseractPartyBody& 
 bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, u8 fighter, bool brace) {
     const bool wasDown = body.down != 0;
     TesseractFighterSheet sheet{};
-    if (!Tesseract_UpdatePartyHealth(play, actor, fighter, body.down, sheet)) {
+    if (!Tesseract_UpdatePartyHealth(actor, fighter, body.down, sheet)) {
         body.collider.base.acFlags &= ~AC_HIT;
         return false;
     }
@@ -284,11 +261,11 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
                 damage = std::max(1, damage / 3);
                 Tesseract_RecordContribution(fighter, TESS_OUTCOME_GUARD);
             }
-            Tesseract_ChangeFighterHealth(fighter, -damage);
-            actor.colChkInfo.health = std::clamp(sheet.currentHp - damage, 0, 255);
+            const int hp = Tesseract_ChangeFighterHealth(play, fighter, -damage);
+            actor.colChkInfo.health = std::clamp(hp, 0, 255);
             body.recovery = 16;
-            if (damage >= sheet.currentHp) {
-                body.down = TesseractPartyDownTicks;
+            if (!hp) {
+                body.down = true;
                 return false;
             }
         }
@@ -393,7 +370,7 @@ void Update(Actor* actor, PlayState* play) {
     if (!Tesseract_UpdatePartyBody(play, *actor, saria.body, TESS_RECRUIT_SARIA, false)) {
         CancelShot(saria);
         saria.commandTicks = 0;
-        saria.label = "Saria: Recovering";
+        saria.label = "Saria: Downed";
         actor->draw = nullptr;
         actor->isDrawn = false;
         return;
@@ -469,7 +446,7 @@ void Init(Actor* actor, PlayState* play) {
     Tesseract_InitPartyBody(play, *actor, saria.body, 13, 39);
     saria.body.down = Tesseract_InitPartyHealth(*actor, TESS_RECRUIT_SARIA);
     if (saria.body.down) {
-        saria.label = "Saria: Recovering";
+        saria.label = "Saria: Downed";
         actor->draw = nullptr;
     }
 }
@@ -627,9 +604,10 @@ extern "C" bool Tesseract_StartPilotBurst(PlayState* play, u8 fighter) {
     return true;
 }
 
-extern "C" Actor* Tesseract_PilotAlly(u8 fighter) {
-    if (fighter == TESS_RECRUIT_DARUNIA) return Tesseract_DaruniaActor();
-    return fighter == TESS_RECRUIT_SARIA && companion && !companion->body.down ? &companion->actor : nullptr;
+Actor* Tesseract_PilotAlly(u8 fighter, bool includeDowned) {
+    if (fighter == TESS_RECRUIT_DARUNIA) return Tesseract_DaruniaActor(includeDowned);
+    return fighter == TESS_RECRUIT_SARIA && companion && (includeDowned || !companion->body.down) ?
+           &companion->actor : nullptr;
 }
 
 extern "C" bool Tesseract_IsPilotAlly(const Actor* actor) {

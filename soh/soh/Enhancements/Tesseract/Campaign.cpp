@@ -30,6 +30,23 @@ bool IsRecruit(u8 recruit) {
     return recruit > TESS_RECRUIT_NONE && recruit < TESS_RECRUIT_COUNT;
 }
 
+bool CanLearnRevive(u8 recruit) {
+    return recruit == TESS_RECRUIT_RAURU || recruit == TESS_RECRUIT_NAVI;
+}
+
+void EmptyBottle(PlayState* play, u8 slot) {
+    gSaveContext.inventory.items[slot] = ITEM_BOTTLE;
+    gSaveContext.ship.tesseract.fairyOwner[slot - SLOT_BOTTLE_1] = 0;
+    for (auto* equips : { &gSaveContext.equips, &gSaveContext.childEquips, &gSaveContext.adultEquips }) {
+        for (u8 button = 1; button < ARRAY_COUNT(equips->buttonItems); ++button) {
+            if (equips->cButtonSlots[button - 1] == slot) {
+                equips->buttonItems[button] = ITEM_BOTTLE;
+                if (equips == &gSaveContext.equips) Interface_LoadItemIcon1(play, button);
+            }
+        }
+    }
+}
+
 void RegisterRecruitment() {
     REGISTER_VB_SHOULD(VB_GIVE_ITEM_LIGHT_MEDALLION, { Tesseract_UnlockRecruit(TESS_RECRUIT_RAURU); });
     GameInteractor::Instance->RegisterGameHook<GameInteractor::OnFlagSet>([](s16 type, s16 flag) {
@@ -170,7 +187,8 @@ bool Tesseract_CanUseTactic(u8 recruit, u8 tactic) {
     const u8 learned = gSaveContext.ship.tesseract.learnedOrders;
     return (tactic != TESS_TACTIC_CASTING || (learned & TESS_ORDER_ENEMY_CASTING)) &&
            (tactic != TESS_TACTIC_GROUP || (learned & TESS_ORDER_ENEMY_GROUPED)) &&
-           (tactic != TESS_TACTIC_WOUNDED || recruit == TESS_RECRUIT_RAURU);
+           (tactic != TESS_TACTIC_WOUNDED || recruit == TESS_RECRUIT_RAURU) &&
+           (tactic != TESS_TACTIC_DOWNED || CanLearnRevive(recruit));
 }
 
 bool Tesseract_IsRedPotionOrder(u8 recruit, u8 tactic, u8 target, u8 action) {
@@ -178,10 +196,21 @@ bool Tesseract_IsRedPotionOrder(u8 recruit, u8 tactic, u8 target, u8 action) {
            action == TESS_ACTION_RED_POTION;
 }
 
+bool Tesseract_IsReviveOrder(u8 recruit, u8 tactic, u8 target, u8 action) {
+    return CanLearnRevive(recruit) && tactic == TESS_TACTIC_DOWNED && target == TESS_TARGET_DOWNED &&
+           action == TESS_ACTION_REVIVE;
+}
+
+bool Tesseract_ValidTacticRule(u8 recruit, u8 tactic, u8 target, u8 action) {
+    return (tactic < TESS_TACTIC_COUNT && tactic != TESS_TACTIC_WOUNDED && tactic != TESS_TACTIC_DOWNED &&
+            target < TESS_TARGET_WOUNDED && action < TESS_ACTION_COUNT) ||
+           Tesseract_IsRedPotionOrder(recruit, tactic, target, action) ||
+           Tesseract_IsReviveOrder(recruit, tactic, target, action);
+}
+
 bool Tesseract_SetTacticRule(u8 recruit, u8 row, u8 tactic, u8 target, u8 action) {
     if (row >= TESS_TACTIC_ROWS || !Tesseract_CanUseTactic(recruit, tactic) ||
-        ((target >= TESS_TARGET_WOUNDED || action >= TESS_ACTION_COUNT || tactic == TESS_TACTIC_WOUNDED) &&
-         !Tesseract_IsRedPotionOrder(recruit, tactic, target, action))) {
+        !Tesseract_ValidTacticRule(recruit, tactic, target, action)) {
         return false;
     }
     auto& campaign = gSaveContext.ship.tesseract;
@@ -220,18 +249,70 @@ bool Tesseract_UseRedPotion(PlayState* play, u8 recipient) {
         Health_ChangeBy(play, static_cast<s16>(std::min<int>(MAX_HEALTH, sheet.hp - sheet.currentHp)));
         Tesseract_GetFighterSheet(recipient, &sheet);
         if (sheet.currentHp <= hpBefore) return false;
-    } else if (!Tesseract_ChangeFighterHealth(recipient, MAX_HEALTH)) {
+    } else if (Tesseract_ChangeFighterHealth(play, recipient, sheet.hp - sheet.currentHp) <= sheet.currentHp) {
         return false;
     }
 
-    // Inventory owns the stock. Only buttons mapped to the consumed bottle change.
-    *potion = ITEM_BOTTLE;
-    auto& equips = gSaveContext.equips;
-    for (u16 button = 1; button < ARRAY_COUNT(equips.buttonItems); ++button) {
-        if (equips.cButtonSlots[button - 1] == potion - items) {
-            equips.buttonItems[button] = ITEM_BOTTLE;
-            Interface_LoadItemIcon1(play, button);
+    EmptyBottle(play, static_cast<u8>(potion - items));
+    return true;
+}
+
+u8 Tesseract_BottleFairyOwner(u8 slot) {
+    if (!gSaveContext.ship.tesseractEnabled || slot < SLOT_BOTTLE_1 || slot > SLOT_BOTTLE_4 ||
+        gSaveContext.inventory.items[slot] != ITEM_FAIRY) return 0;
+    return gSaveContext.ship.tesseract.fairyOwner[slot - SLOT_BOTTLE_1];
+}
+
+bool Tesseract_HasAssignedFairy(u8 fighter) {
+    for (u8 slot = SLOT_BOTTLE_1; slot <= SLOT_BOTTLE_4; ++slot) {
+        if (Tesseract_BottleFairyOwner(slot) == fighter + 1) return true;
+    }
+    return false;
+}
+
+u8 Tesseract_UnassignedFairyStock(void) {
+    u8 stock = 0;
+    for (u8 slot = SLOT_BOTTLE_1; slot <= SLOT_BOTTLE_4; ++slot) {
+        if (gSaveContext.inventory.items[slot] == ITEM_FAIRY && !Tesseract_BottleFairyOwner(slot)) ++stock;
+    }
+    return stock;
+}
+
+bool Tesseract_AssignFairy(u8 fighter, bool assigned) {
+    if (!gSaveContext.ship.tesseractEnabled || (fighter && !Tesseract_HasRecruit(fighter)) ||
+        assigned == Tesseract_HasAssignedFairy(fighter)) return false;
+    for (u8 slot = SLOT_BOTTLE_1; slot <= SLOT_BOTTLE_4; ++slot) {
+        if (gSaveContext.inventory.items[slot] == ITEM_FAIRY &&
+            Tesseract_BottleFairyOwner(slot) == (assigned ? 0 : fighter + 1)) {
+            gSaveContext.ship.tesseract.fairyOwner[slot - SLOT_BOTTLE_1] = assigned ? fighter + 1 : 0;
+            return true;
         }
     }
+    return false;
+}
+
+bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
+    if (!play || !gSaveContext.ship.tesseractEnabled || (fighter && !Tesseract_IsInParty(fighter))) return false;
+    u8 available = SLOT_NONE;
+    for (u8 slot = SLOT_BOTTLE_1; slot <= SLOT_BOTTLE_4; ++slot) {
+        if (gSaveContext.inventory.items[slot] != ITEM_FAIRY) continue;
+        const u8 owner = Tesseract_BottleFairyOwner(slot);
+        if (owner == fighter + 1) {
+            EmptyBottle(play, slot);
+            return true;
+        }
+        if (!fighter && !owner && available == SLOT_NONE) available = slot;
+    }
+    if (available == SLOT_NONE) return false;
+    const auto& equips = gSaveContext.equips;
+    for (u8 button = 1; button < ARRAY_COUNT(equips.buttonItems); ++button) {
+        const u8 slot = equips.cButtonSlots[button - 1];
+        if (equips.buttonItems[button] == ITEM_FAIRY && slot >= SLOT_BOTTLE_1 && slot <= SLOT_BOTTLE_4 &&
+            gSaveContext.inventory.items[slot] == ITEM_FAIRY && !Tesseract_BottleFairyOwner(slot)) {
+            available = slot;
+            break;
+        }
+    }
+    EmptyBottle(play, available);
     return true;
 }

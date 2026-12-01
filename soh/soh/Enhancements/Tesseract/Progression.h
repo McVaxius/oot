@@ -7,6 +7,7 @@
 #endif
 
 struct Actor;
+struct PlayState;
 
 typedef enum {
     TESS_AFFINITY_PHYSICAL, TESS_AFFINITY_FIRE, TESS_AFFINITY_ICE, TESS_AFFINITY_WATER, TESS_AFFINITY_LIGHT,
@@ -51,7 +52,9 @@ bool Tesseract_FullPower(u8 fighter);
 bool Tesseract_TrySpendPower(u8 fighter);
 bool Tesseract_TrySpendMana(u8 fighter, u16 amount);
 void Tesseract_RestoreMana(u8 fighter, u16 amount);
-bool Tesseract_ChangeFighterHealth(u8 fighter, s16 amount);
+s32 Tesseract_ChangeFighterHealth(struct PlayState* play, u8 fighter, s32 amount);
+bool Tesseract_ReviveAlly(u8 caster, u8 recipient);
+void Tesseract_RestParty(struct PlayState* play);
 s16 Tesseract_LeadHealthChange(s16 amount);
 void Tesseract_FillLeadMagic(void);
 void Tesseract_RestoreLeadMagicOverflow(s16 amount);
@@ -71,7 +74,8 @@ bool Tesseract_SetNaviLook(u8 look);
 
 Actor* Tesseract_TrialTarget(PlayState* play, u8 fighter, u8& action);
 void Tesseract_TrialLeadStrike(const Actor* opponent);
-Actor* Tesseract_ActiveCompanion(u8 fighter);
+constexpr u16 TesseractReviveManaCost = 3;
+Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned = false);
 void Tesseract_EndTrialTechniques(u8 fighter);
 bool Tesseract_TrialReady(u8 fighter, const Actor* target, int windup);
 bool Tesseract_TrialWindingUp(const Actor* target);

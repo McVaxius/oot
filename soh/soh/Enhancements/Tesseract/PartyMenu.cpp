@@ -31,8 +31,10 @@ static_assert(ARRAY_COUNT(Attributes) == TESS_STAT_COUNT);
 constexpr const char* Outfits[] = { "Forest starter", "Trail mantle", "Wayfarer tunic" };
 constexpr const char* Conditions[] = { "Disabled",       "Enemy is winding up", "Leader has a target",
                                        "Enemy in reach", "Enemy is casting",    "Two or more enemies close together",
-                                       "Ally is wounded", "Enemy's guard is up", "Enemy has an elemental weakness" };
-constexpr const char* Targets[] = { "Nearest eligible enemy", "Leader's target", "Most wounded nearby ally" };
+                                       "Ally is wounded", "Enemy's guard is up", "Enemy has an elemental weakness",
+                                       "Downed ally" };
+constexpr const char* Targets[] = { "Nearest eligible enemy", "Leader's target", "Most wounded nearby ally",
+                                    "Nearby downed ally" };
 static_assert(ARRAY_COUNT(Conditions) == TESS_TACTIC_COUNT && ARRAY_COUNT(Outfits) == TESS_OUTFIT_COUNT);
 static_assert(ARRAY_COUNT(Targets) == TESS_TARGET_COUNT);
 
@@ -47,6 +49,7 @@ struct Menu {
     Page page;
     int cursor;
     int fighter;
+    int fairyFighter;
     int editRow; // -1 outside the rule editor
     int field;
     Rule draft;
@@ -72,6 +75,10 @@ const char* Name(u8 recruit) {
         return gSaveContext.ship.tesseract.lead == TESS_LEAD_LINKLE ? "Link" : "Linkle";
     }
     return recruit < ARRAY_COUNT(names) ? names[recruit] : "Empty";
+}
+
+const char* FighterName(u8 id) {
+    return id == 0 ? LeadName() : Name(id);
 }
 
 struct Choices {
@@ -164,6 +171,7 @@ void EnterPage(Page page) {
     menu.cursor = 0;
     menu.editRow = -1;
     menu.fighter = 0;
+    menu.fairyFighter = 0;
     menu.confirming = false;
     menu.result = nullptr;
     if (page == Page::Gear) {
@@ -186,7 +194,8 @@ int Direction(u16 pressed, u16 neg, u16 pos, int axis, int previous) {
 }
 
 void EditRule(u8 recruit, u16 pressed, int vertical, int horizontal) {
-    menu.field = menu.draft.condition == TESS_TACTIC_WOUNDED ? 0 : Wrap(menu.field + vertical, 3);
+    const bool recovery = menu.draft.condition == TESS_TACTIC_WOUNDED || menu.draft.condition == TESS_TACTIC_DOWNED;
+    menu.field = recovery ? 0 : Wrap(menu.field + vertical, 3);
     if (horizontal != 0) {
         if (menu.field == 0) {
             // OFF is always available. Never expose an undiscovered condition by stepping through its label.
@@ -197,7 +206,10 @@ void EditRule(u8 recruit, u16 pressed, int vertical, int horizontal) {
             if (next == TESS_TACTIC_WOUNDED) {
                 menu.draft.target = TESS_TARGET_WOUNDED;
                 menu.draft.action = TESS_ACTION_RED_POTION;
-            } else if (menu.draft.condition == TESS_TACTIC_WOUNDED) {
+            } else if (next == TESS_TACTIC_DOWNED) {
+                menu.draft.target = TESS_TARGET_DOWNED;
+                menu.draft.action = TESS_ACTION_REVIVE;
+            } else if (recovery) {
                 menu.draft.target = TESS_TARGET_NEAREST;
                 menu.draft.action = TESS_ACTION_BASIC;
             }
@@ -217,9 +229,18 @@ void EditRule(u8 recruit, u16 pressed, int vertical, int horizontal) {
 }
 
 void UpdateOrders(const Choices& choices, u16 pressed, int vertical, int horizontal) {
-    constexpr int pouchRow = 1 + TESS_TACTIC_ROWS;
-    menu.cursor = Wrap(menu.cursor + vertical, choices.count ? pouchRow + 1 : 1);
-    if (!choices.count || menu.cursor == pouchRow) {
+    const int pouchRow = choices.count ? 1 + TESS_TACTIC_ROWS : 0;
+    menu.cursor = Wrap(menu.cursor + vertical, pouchRow + 2);
+    if (menu.cursor == pouchRow + 1) {
+        const auto fighters = Available(Page::Stats);
+        menu.fairyFighter = Wrap(menu.fairyFighter + horizontal, fighters.count);
+        if (pressed & BTN_A) {
+            const u8 fighter = fighters.At(menu.fairyFighter);
+            Tesseract_AssignFairy(fighter, !Tesseract_HasAssignedFairy(fighter));
+        }
+        return;
+    }
+    if (menu.cursor == pouchRow) {
         if (pressed & BTN_A) {
             Tesseract_AssignRedPotion(!gSaveContext.ship.tesseract.redPotionAssigned);
         }
@@ -379,6 +400,7 @@ void DrawParty(GfxPrint& printer, const Choices& choices) {
                                                        : "Reserve";
         Row(printer, y, Name(id), i == menu.cursor);
         Text(printer, 168, y, role, Ink::Sage);
+        if (data.fighters[id].downed) Text(printer, 104, y, "Downed", Ink::Gold);
     }
     u8 selected = choices.At(menu.cursor);
     if (selected == TESS_RECRUIT_NAVI) {
@@ -392,21 +414,33 @@ void DrawParty(GfxPrint& printer, const Choices& choices) {
 }
 
 const char* ActionName(u8 recruit, u8 action) {
-    return action == TESS_ACTION_RED_POTION ? "Use Red Potion" : Tesseract_TechniqueName(recruit, action);
+    if (action == TESS_ACTION_RED_POTION) return "Use Red Potion";
+    if (action == TESS_ACTION_REVIVE) return "Revive (3 mana)";
+    return Tesseract_TechniqueName(recruit, action);
 }
 
 void DrawOrders(GfxPrint& printer, const Choices& choices) {
-    const bool pouchSelected = !choices.count || menu.cursor == 1 + TESS_TACTIC_ROWS;
+    const int pouchRow = choices.count ? 1 + TESS_TACTIC_ROWS : 0;
+    const bool pouchSelected = menu.cursor == pouchRow;
+    const bool fairySelected = menu.cursor == pouchRow + 1;
     const bool assigned = gSaveContext.ship.tesseract.redPotionAssigned;
     const u8 stock = Tesseract_RedPotionStock();
     const char* pouchHint = assigned ? "A Unassign Red Potion"
                                     : stock ? "A Assign Red Potion" : "Fill a bottle with Red Potion";
     const std::string pouch = assigned ? "Pouch   Red Potion x" + std::to_string(stock)
                                        : "Pouch   Unassigned (Red Potion x" + std::to_string(stock) + ")";
+    const u8 fairyFighter = Available(Page::Stats).At(menu.fairyFighter);
+    const bool fairyAssigned = Tesseract_HasAssignedFairy(fairyFighter);
+    const u8 fairyStock = Tesseract_UnassignedFairyStock();
+    const std::string fairy = std::string("Fairy   ") + FighterName(fairyFighter) +
+                              (fairyAssigned ? " protected" : " (" + std::to_string(fairyStock) + " free)");
+    const char* fairyHint = fairyAssigned ? "Left/Right Fighter   A Unassign"
+                            : fairyStock ? "Left/Right Fighter   A Assign" : "Left/Right Fighter   No free fairy";
     if (!choices.count) {
         Lines(printer, 72, "Recruit an ally to set their tactics.");
-        Row(printer, 182, pouch, pouchSelected);
-        Footer(printer, pouchHint);
+        Row(printer, 171, pouch, pouchSelected);
+        Row(printer, 183, fairy, fairySelected);
+        Footer(printer, fairySelected ? fairyHint : pouchHint);
         return;
     }
     u8 id = choices.At(menu.fighter);
@@ -421,35 +455,33 @@ void DrawOrders(GfxPrint& printer, const Choices& choices) {
             Text(printer, 26, y + 13, values[i], Ink::Sage);
         }
         Footer(printer,
-               menu.draft.condition == TESS_TACTIC_WOUNDED ? "Left/Right Change condition"
-                                                         : "Up/Down Field    Left/Right Change",
+               menu.draft.condition == TESS_TACTIC_WOUNDED || menu.draft.condition == TESS_TACTIC_DOWNED ?
+                   "Left/Right Change condition" : "Up/Down Field    Left/Right Change",
                "A Save rule      B Cancel");
         return;
     }
     Row(printer, 47, std::string("< ") + Name(id) + " >", menu.cursor == 0);
     for (int i = 0; i < TESS_TACTIC_ROWS; ++i) {
         Rule rule = ReadRule(id, i);
-        int y = 69 + 39 * i;
+        int y = 65 + 34 * i;
         const char* condition = rule.condition == TESS_TACTIC_GROUP ? "Grouped enemies" : Conditions[rule.condition];
         Row(printer, y, std::to_string(i + 1) + "  " + condition, menu.cursor == i + 1);
         if (rule.condition != TESS_TACTIC_OFF) {
             Text(printer, 49, y + 11, Targets[rule.target], Ink::Sage);
             std::string action = ActionName(id, rule.action);
             if (rule.action != TESS_ACTION_RED_POTION && !Tesseract_CanUseTechnique(id, rule.action)) {
-                auto level = Tesseract_TechniqueLevel(rule.action);
+                const auto level = rule.action == TESS_ACTION_REVIVE && id == TESS_RECRUIT_RAURU ?
+                                   Tesseract_TechniqueLevel(TESS_ACTION_L10) : Tesseract_TechniqueLevel(rule.action);
                 action += level ? " (Lv " + std::to_string(level) + ")" : " (Trial)";
             }
             Text(printer, 33, y + 22, action);
         }
     }
-    Row(printer, 182, pouch, pouchSelected);
+    Row(printer, 171, pouch, pouchSelected);
+    Row(printer, 183, fairy, fairySelected);
     Footer(printer,
-           pouchSelected ? pouchHint
-                         : menu.cursor == 0 ? "Left/Right Fighter   Down Rules" : "A Edit    C-Up/C-Down Reorder");
-}
-
-const char* FighterName(u8 id) {
-    return id == 0 ? LeadName() : Name(id);
+           fairySelected ? fairyHint : pouchSelected ? pouchHint :
+           menu.cursor == 0 ? "Left/Right Fighter   Down Rules" : "A Edit    C-Up/C-Down Reorder");
 }
 
 void DrawStats(GfxPrint& p, const TesseractFighterSheet& s) {
@@ -884,6 +916,7 @@ extern "C" u8 Tesseract_PreviewOutfit() {
 
 extern "C" void Tesseract_OfferRebirth() {
     fountainVisit = gSaveContext.ship.tesseractEnabled;
+    if (fountainVisit && gPlayState) Tesseract_RestParty(gPlayState);
 }
 
 extern "C" bool Tesseract_UpdatePartyMenu(PlayState* play) {

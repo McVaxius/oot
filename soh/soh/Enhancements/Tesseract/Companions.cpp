@@ -102,8 +102,8 @@ struct Fighter {
     Vec3f shot, velocity;
     int windup, cooldown, flight, recovery, guarding, signatureCooldown, heroFrame;
     int ward, recentBlock, recentFeint, evade, follow, recoverGuard;
-    s16 down;
-    u8 action, potionRecipient;
+    bool down;
+    u8 action, remedyRecipient;
     bool signature, moving, burst, credited;
     NaviWard naviWard;
 };
@@ -258,25 +258,37 @@ bool PouchReady(PlayState* play) {
            Player_ActionToBottle(player, player->itemAction) < 0 && Player_GetBottleHeld(player) < 0;
 }
 
-bool CombatNearby(PlayState* play, Fighter& f) {
+bool CombatNearby(PlayState* play, Fighter& f, bool includeBosses = false) {
     for (Actor* foe = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; foe; foe = foe->next) {
         if (CanReach(play, f, foe, 450)) return true;
+    }
+    if (includeBosses) {
+        Vec3f origin = Origin(f);
+        for (Actor* boss = play->actorCtx.actorLists[ACTORCAT_BOSS].head; boss; boss = boss->next) {
+            if (!boss->init && boss->update && (boss->flags & ACTOR_FLAG_HOSTILE) &&
+                (boss->room < 0 || boss->room == play->roomCtx.curRoom.num) &&
+                Math_Vec3f_DistXYZ(&origin, &boss->focus.pos) <= 450.0f && Clear(play, origin, boss->focus.pos)) {
+                return true;
+            }
+        }
     }
     return CanReach(play, f, Tesseract_FindEventTarget(play, &f.actor), 450);
 }
 
-Actor* WoundedAlly(PlayState* play, Fighter& f, u8 id, TesseractFighterSheet& sheet) {
-    if (id == f.kit->id || (id && !Tesseract_IsInParty(id)) || (!id && gSaveContext.healthAccumulator)) {
+Actor* RecoveryAlly(PlayState* play, Fighter& f, u8 id, bool revive, TesseractFighterSheet& sheet) {
+    if (id == f.kit->id || (id && !Tesseract_IsInParty(id)) ||
+        (!id && (revive || gSaveContext.healthAccumulator))) {
         return nullptr;
     }
-    Actor* ally = id ? Tesseract_ActiveCompanion(id) : &GET_PLAYER(play)->actor;
-    if (!ally || !ally->update || (ally->room >= 0 && ally->room != play->roomCtx.curRoom.num) ||
-        !Tesseract_GetFighterSheet(id, &sheet) || sheet.currentHp <= 0 || sheet.currentHp >= sheet.hp) {
+    Actor* ally = id ? Tesseract_ActiveCompanion(id, revive) : &GET_PLAYER(play)->actor;
+    if (!ally || ally->init || !ally->update || (ally->room >= 0 && ally->room != play->roomCtx.curRoom.num) ||
+        !Tesseract_GetFighterSheet(id, &sheet) || (revive ? sheet.currentHp != 0 :
+                                                sheet.currentHp <= 0 || sheet.currentHp >= sheet.hp)) {
         return nullptr;
     }
     Vec3f from = Origin(f);
     Vec3f to = ally->world.pos;
-    to.y += 28.0f;
+    if (id != TESS_RECRUIT_NAVI) to.y += 28.0f;
     return Math_Vec3f_DistXYZ(&from, &to) <= 145.0f && Clear(play, from, to) ? ally : nullptr;
 }
 
@@ -362,7 +374,7 @@ bool AbsorbNaviWard(PlayState* play, Fighter& navi, const Collider* attack, cons
     return true;
 }
 
-Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& potionRecipient, const char*& warningText) {
+Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, const char*& warningText) {
     auto& campaign = gSaveContext.ship.tesseract;
     const int id = f.kit->id;
     if (Tesseract_TrialRunning()) {
@@ -378,22 +390,30 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& potionRecipient, cons
         const u8 tactic = campaign.tactics[id][row];
         const u8 selector = campaign.tacticTargets[id][row];
         action = campaign.tacticActions[id][row];
-        if (Tesseract_IsRedPotionOrder(id, tactic, selector, action)) {
-            if (f.signatureCooldown || !PouchReady(play) || !CombatNearby(play, f)) continue;
-            Actor* mostWounded = nullptr;
+        const bool revive = Tesseract_IsReviveOrder(id, tactic, selector, action);
+        if (revive || Tesseract_IsRedPotionOrder(id, tactic, selector, action)) {
+            if (f.cooldown || f.signatureCooldown || !CombatNearby(play, f, revive)) continue;
+            if (revive) {
+                TesseractFighterSheet caster{};
+                if (!Tesseract_CanUseTechnique(id, action) || !Tesseract_GetFighterSheet(id, &caster) ||
+                    caster.currentMana < TesseractReviveManaCost) continue;
+            } else if (!PouchReady(play)) {
+                continue;
+            }
+            Actor* selected = nullptr;
             float lowestRatio = 1.0f;
             for (u8 recipient = 0; recipient < TESS_RECRUIT_COUNT; ++recipient) {
                 TesseractFighterSheet sheet{};
-                if (Actor* ally = WoundedAlly(play, f, recipient, sheet)) {
+                if (Actor* ally = RecoveryAlly(play, f, recipient, revive, sheet)) {
                     const float ratio = static_cast<float>(sheet.currentHp) / sheet.hp;
                     if (ratio < lowestRatio) {
-                        mostWounded = ally;
+                        selected = ally;
                         lowestRatio = ratio;
-                        potionRecipient = recipient;
+                        remedyRecipient = recipient;
                     }
                 }
             }
-            if (mostWounded) return mostWounded;
+            if (selected) return selected;
             continue;
         }
         const bool warning = id == TESS_RECRUIT_NAVI &&
@@ -796,18 +816,20 @@ void Fight(PlayState* play, Fighter& f) {
         TickShot(play, f);
     }
     if (f.windup) {
-        if (f.action == TESS_ACTION_RED_POTION) {
+        if (f.action == TESS_ACTION_RED_POTION || f.action == TESS_ACTION_REVIVE) {
+            const bool revive = f.action == TESS_ACTION_REVIVE;
             TesseractFighterSheet sheet{};
-            if (focusing || Tesseract_TrialRunning() || !PouchReady(play) || !f.target ||
-                WoundedAlly(play, f, f.potionRecipient, sheet) != f.target) {
+            if (focusing || Tesseract_TrialRunning() || (!revive && !PouchReady(play)) || !f.target ||
+                RecoveryAlly(play, f, f.remedyRecipient, revive, sheet) != f.target) {
                 f.windup = 0;
                 f.target = nullptr;
                 return;
             }
             if (--f.windup == 0) {
-                if (CombatNearby(play, f) && Tesseract_UseRedPotion(play, f.potionRecipient)) {
-                    Spark(play, f.target->focus.pos, { 255, 100, 130, 255 });
-                    if (f.potionRecipient) Sfx_PlaySfxCentered(NA_SE_SY_HP_RECOVER);
+                if (CombatNearby(play, f, revive) && (revive ? Tesseract_ReviveAlly(f.kit->id, f.remedyRecipient) :
+                                                              Tesseract_UseRedPotion(play, f.remedyRecipient))) {
+                    Spark(play, f.target->focus.pos, revive ? f.kit->color : Color_RGBA8{ 255, 100, 130, 255 });
+                    if (f.remedyRecipient) Sfx_PlaySfxCentered(NA_SE_SY_HP_RECOVER);
                     Tesseract_RecordContribution(f.kit->id, TESS_OUTCOME_SUPPORT);
                     f.cooldown = f.kit->cooldown;
                     f.signatureCooldown = 46;
@@ -837,9 +859,9 @@ void Fight(PlayState* play, Fighter& f) {
         return;
     }
     u8 action = TESS_ACTION_BASIC;
-    u8 potionRecipient = 0;
+    u8 remedyRecipient = 0;
     const char* warningText = nullptr;
-    Actor* chosen = Choose(play, f, action, potionRecipient, warningText);
+    Actor* chosen = Choose(play, f, action, remedyRecipient, warningText);
     // A launched attack retains its target and action through collision resolution.
     if (f.flight || (f.attack.base.atFlags & AT_HIT)) {
         return;
@@ -851,10 +873,10 @@ void Fight(PlayState* play, Fighter& f) {
         }
         return;
     }
-    if (action == TESS_ACTION_RED_POTION) {
+    if (action == TESS_ACTION_RED_POTION || action == TESS_ACTION_REVIVE) {
         if (!f.cooldown) {
             f.action = action;
-            f.potionRecipient = potionRecipient;
+            f.remedyRecipient = remedyRecipient;
             f.burst = f.signature = false;
             f.actor.shape.rot.y = Actor_WorldYawTowardPoint(&f.actor, &f.target->world.pos);
             f.windup = f.kit->windup;
@@ -927,11 +949,15 @@ void Update(Actor* actor, PlayState* play) {
     f.moving = false;
     const bool wasDown = f.down != 0;
     TesseractFighterSheet sheet{};
-    if (!Tesseract_UpdatePartyHealth(play, *actor, id, f.down, sheet)) {
+    if (!Tesseract_UpdatePartyHealth(*actor, id, f.down, sheet)) {
         Incapacitate(f);
         return;
     }
     actor->draw = Draw;
+    if (wasDown) {
+        f.body.base.acFlags &= ~AC_HIT;
+        f.recovery = 30;
+    }
     if (id == TESS_RECRUIT_NAVI) {
         Actor* fairy = GET_PLAYER(play)->naviActor;
         if (!fairy || !fairy->update) {
@@ -961,32 +987,28 @@ void Update(Actor* actor, PlayState* play) {
             return false;
         }), marks.end());
     } else {
-        if (wasDown) {
-            f.body.base.acFlags &= ~AC_HIT;
-            f.recovery = 30;
-        }
         Tesseract_UpdateCompanionTalk(play, actor, id);
-        if (f.body.base.acFlags & AC_HIT) {
-            f.body.base.acFlags &= ~AC_HIT;
-            if (actor->colChkInfo.damage) {
-                int loss = std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12);
-                Tesseract_ChangeFighterHealth(id, -loss);
-                actor->colChkInfo.health = static_cast<u8>(std::clamp(sheet.currentHp-loss, 0, 255));
-            }
-            if (!actor->colChkInfo.health) {
-                f.down = TesseractPartyDownTicks;
-                Incapacitate(f);
-                return;
-            }
-            f.recoverGuard = 0;
-            f.recovery = 16;
+    }
+    if (f.body.base.acFlags & AC_HIT) {
+        f.body.base.acFlags &= ~AC_HIT;
+        if (actor->colChkInfo.damage) {
+            const int loss = std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12);
+            const int hp = Tesseract_ChangeFighterHealth(play, id, -loss);
+            actor->colChkInfo.health = std::clamp(hp, 0, 255);
         }
-        if (f.recovery) {
-            --f.recovery;
-        } else {
-            Collider_UpdateCylinder(actor, &f.body);
-            CollisionCheck_SetAC(play, &play->colChkCtx, &f.body.base);
+        if (!actor->colChkInfo.health) {
+            f.down = true;
+            Incapacitate(f);
+            return;
         }
+        f.recoverGuard = 0;
+        f.recovery = 16;
+    }
+    if (f.recovery) {
+        --f.recovery;
+    } else {
+        Collider_UpdateCylinder(actor, &f.body);
+        CollisionCheck_SetAC(play, &play->colChkCtx, &f.body.base);
     }
     if (f.guarding) {
         --f.guarding;
@@ -1034,6 +1056,11 @@ void Init(Actor* actor, PlayState* play) {
     Collider_SetCylinder(play, &f.attack, actor, &attackInit);
     Collider_InitCylinder(play, &f.body);
     Collider_SetCylinder(play, &f.body, actor, &bodyInit);
+    if (f.kit->id == TESS_RECRUIT_NAVI) {
+        f.body.dim.radius = 8;
+        f.body.dim.height = 16;
+        f.body.dim.yShift = -8;
+    }
     Animate(f, play);
 }
 
@@ -1168,10 +1195,10 @@ void Register() {
 static RegisterShipInitFunc registerFieldCompanions(Register);
 } // namespace
 
-Actor* Tesseract_ActiveCompanion(u8 fighter) {
+Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {
     if (fighter >= ARRAY_COUNT(active)) return nullptr;
-    if (active[fighter] && !active[fighter]->down) return &active[fighter]->actor;
-    return Tesseract_PilotAlly(fighter);
+    if (active[fighter] && (includeDowned || !active[fighter]->down)) return &active[fighter]->actor;
+    return Tesseract_PilotAlly(fighter, includeDowned);
 }
 
 void Tesseract_EndTrialTechniques(u8 fighter) {
@@ -1442,7 +1469,8 @@ static void FairyPiece(PlayState* play, Gfx*& gfx, Vec3f pos, Vec3f scale, float
 }
 
 extern "C" bool Tesseract_DrawNaviForm(PlayState* play, Actor* fairy) {
-    if (!active[TESS_RECRUIT_NAVI] || GET_PLAYER(play)->naviActor != fairy || !FieldActive(play) ||
+    if (!active[TESS_RECRUIT_NAVI] || active[TESS_RECRUIT_NAVI]->down || GET_PLAYER(play)->naviActor != fairy ||
+        !FieldActive(play) ||
         !Tesseract_CanUseTechnique(TESS_RECRUIT_NAVI, TESS_ACTION_PERSONAL)) return false;
     const bool tall = gSaveContext.ship.tesseract.naviLook != 0;
     Color_RGBA8 skin{208,233,252,255}, hair{211,226,255,255}, ink{22,57,94,255};
