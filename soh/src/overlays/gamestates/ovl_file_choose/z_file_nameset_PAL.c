@@ -463,8 +463,7 @@ void FileChoose_DrawNameEntry(GameState* thisx) {
                                 gSaveContext.dayTime = dayTime;
                                 Sfx_PlaySfxCentered(NA_SE_SY_FSEL_ERROR);
                                 this->configMode = CM_NAME_ENTRY_TO_SETTINGS_MENU;
-                                this->tesseractChoosingSource = true;
-                                this->tesseractChoosingOutfit = false;
+                                FileChoose_TesseractSaveFailed(this);
                                 CVarSetInteger(CVAR_GENERAL("OnFileSelectNameEntry"), 0);
                                 goto finishNameFrame;
                             }

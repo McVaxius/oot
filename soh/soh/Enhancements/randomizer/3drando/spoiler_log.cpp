@@ -7,6 +7,7 @@
 #include "../trial.h"
 #include "pool_functions.hpp"
 #include "soh/Enhancements/randomizer/randomizer_entrance_tracker.h"
+#include "soh/Enhancements/Tesseract/NewGamePlus.h"
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -344,7 +345,9 @@ void SpoilerLog_Write() {
     jsonFile << std::setw(4) << jsonString << std::endl;
     jsonFile.close();
 
-    CVarSetString(CVAR_GENERAL("SpoilerLog"), (std::string("./Randomizer/") + fileName + std::string(".json")).c_str());
+    if (!Tesseract_GeneratingPreset()) {
+        CVarSetString(CVAR_GENERAL("SpoilerLog"), (std::string("./Randomizer/") + fileName + std::string(".json")).c_str());
+    }
 }
 
 void PlacementLog_Msg(std::string_view msg) {

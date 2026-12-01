@@ -1,4 +1,5 @@
 #include "Campaign.h"
+#include "soh/util.h"
 #include "Progression.h"
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -86,6 +87,14 @@ void Tesseract_InitCampaign(u8 lead, u8 outfit) {
     gSaveContext.ship.tesseractEnabled = true;
     Tesseract_DefaultCampaign(&gSaveContext.ship.tesseract, lead, outfit);
     Tesseract_CancelTrial();
+}
+
+void Tesseract_InitRun(u8 lead, u8 outfit, u8 mode, const char* seed) {
+    Tesseract_InitCampaign(lead, outfit);
+    auto& campaign = gSaveContext.ship.tesseract;
+    campaign.mode = mode;
+    campaign.seed = SohUtils::Hash(seed);
+    snprintf(campaign.seedText, sizeof(campaign.seedText), "%s", seed);
 }
 
 void Tesseract_InheritCampaign(const TesseractCampaign* source) {

@@ -233,7 +233,8 @@ bool Sram_InitSave(FileChooseContext* fileChooseCtx) {
     u16 checksum;
 
     u8 currentQuest = fileChooseCtx->questType[fileChooseCtx->buttonIndex];
-    bool nextCycle = currentQuest == QUEST_TESSERACT && fileChooseCtx->tesseractSourceSlot >= 0;
+    bool tesseract = currentQuest == QUEST_TESSERACT;
+    bool nextCycle = tesseract && fileChooseCtx->tesseractSourceSlot >= 0;
     bool isDebug = !nextCycle && fileChooseCtx->buttonIndex == 0 && Ship_QuestDebugEnabled(currentQuest);
     Save_InitNewFile(isDebug);
 
@@ -260,12 +261,16 @@ bool Sram_InitSave(FileChooseContext* fileChooseCtx) {
 
     if (nextCycle) {
         if (!Tesseract_PrepareNewCycle(fileChooseCtx->tesseractSourceSlot, fileChooseCtx->buttonIndex,
-                                      fileChooseCtx->tesseractLead, fileChooseCtx->tesseractOutfit)) {
+                                      fileChooseCtx->tesseractLead, fileChooseCtx->tesseractOutfit,
+                                      fileChooseCtx->tesseractSeed)) {
             return false;
         }
-    } else if (currentQuest == QUEST_TESSERACT) {
-        Tesseract_InitCampaign(fileChooseCtx->tesseractLead, fileChooseCtx->tesseractOutfit);
-        gSaveContext.ship.quest.id = QUEST_NORMAL;
+    } else if (tesseract) {
+        if (!Tesseract_PrepareFirstCampaign(fileChooseCtx->buttonIndex, fileChooseCtx->tesseractLead,
+                                           fileChooseCtx->tesseractOutfit, fileChooseCtx->tesseractMode,
+                                           fileChooseCtx->tesseractSeed)) {
+            return false;
+        }
     } else if (currentQuest == QUEST_RANDOMIZER && (Randomizer_IsSeedGenerated() || Randomizer_IsSpoilerLoaded())) {
         gSaveContext.ship.quest.id = QUEST_RANDOMIZER;
 
@@ -280,7 +285,7 @@ bool Sram_InitSave(FileChooseContext* fileChooseCtx) {
 
     Save_SaveFile();
     SaveManager_ThreadPoolWait();
-    return !nextCycle || Tesseract_NewCycleSaved(fileChooseCtx->buttonIndex);
+    return !tesseract || Tesseract_CampaignSaved(fileChooseCtx->buttonIndex);
 }
 
 void Sram_InitSram(GameState* gameState) {

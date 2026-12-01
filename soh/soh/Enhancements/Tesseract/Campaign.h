@@ -9,6 +9,7 @@ extern "C" {
 #endif
 
 void Tesseract_InitCampaign(u8 lead, u8 outfit);
+void Tesseract_InitRun(u8 lead, u8 outfit, u8 mode, const char* seed);
 void Tesseract_DefaultCampaign(TesseractCampaign* out, u8 lead, u8 outfit);
 void Tesseract_InheritCampaign(const TesseractCampaign* source);
 void Tesseract_RestoreLegacySages(void);

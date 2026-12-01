@@ -319,6 +319,8 @@ typedef struct {
 } TesseractFighter;
 enum { TESS_TACTIC_ROWS = 3, TESS_ORDER_ENEMY_CASTING = 1, TESS_ORDER_ENEMY_GROUPED = 2 };
 enum { TESS_NAVI_HINT_COUNT = 27, TESS_NAVI_HINT_MASK = (1u << TESS_NAVI_HINT_COUNT) - 1 };
+typedef enum { TESS_MODE_OBSERVED, TESS_MODE_UNOBSERVED, TESS_MODE_COUNT } TesseractMode;
+enum { TESS_SEED_TEXT_SIZE = 25 };
 
 typedef struct {
     u8 lead;
@@ -360,6 +362,8 @@ typedef struct {
     u32 naviKnown;
     u32 naviHeard;
     u8 fairyOwner[4]; // By bottle slot. Zero leaves native protection available; otherwise fighter ID plus one.
+    u8 mode;
+    char seedText[TESS_SEED_TEXT_SIZE];
 } TesseractCampaign;
 
 typedef struct ShipSaveContextData {

@@ -933,10 +933,10 @@ RandomizerCheck Randomizer::GetCheckFromRandomizerInf(RandomizerInf randomizerIn
 
 std::thread randoThread;
 
-extern "C" bool Tesseract_StartSeedGeneration() {
-    if (randoGenerating) return false;
+extern "C" bool Tesseract_StartSeedGeneration(const char* input) {
+    if (randoGenerating || !Tesseract_ValidSeed(input)) return false;
     WaitForRandoGeneration();
-    const std::string seed = Tesseract_InputSeed();
+    const std::string seed = input;
     randoGenerating = true;
     Tesseract_PresetGenerationStarted();
     randoThread = std::thread([seed] {

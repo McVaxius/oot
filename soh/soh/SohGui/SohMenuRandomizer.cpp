@@ -32,9 +32,6 @@ static bool locationsDirty = true;
 static bool tricksDirty = true;
 static int32_t prevMQDungeonSetting;
 static char seedString[MAX_SEED_STRING_SIZE];
-extern "C" const char* Tesseract_InputSeed() {
-    return CVarGetInteger(CVAR_RANDOMIZER_SETTING("ManualSeedEntry"), 0) ? seedString : "";
-}
 static std::set<RandomizerCheck> excludedLocations;
 static std::set<RandomizerTrick> enabledTricks;
 static std::set<RandomizerTrick> enabledGlitches;

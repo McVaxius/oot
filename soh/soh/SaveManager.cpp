@@ -212,6 +212,20 @@ static u8 CampaignLead(const nlohmann::json& data) {
     return CampaignNumber(CampaignField(data, "lead"), TESS_LEAD_LINK, TESS_LEAD_COUNT - 1);
 }
 
+static u8 CampaignMode(const nlohmann::json& data) {
+    return CampaignNumber(CampaignField(data, "mode"), TESS_MODE_OBSERVED, TESS_MODE_COUNT - 1);
+}
+
+static void CampaignSeedLabel(char (&out)[TESS_SEED_TEXT_SIZE], const std::string& text, u32 seed) {
+    if (text.empty()) {
+        snprintf(out, sizeof(out), "%u", seed);
+    } else if (text.size() >= sizeof(out)) {
+        snprintf(out, sizeof(out), "%.*s...", (int)sizeof(out) - 4, text.c_str());
+    } else {
+        snprintf(out, sizeof(out), "%s", text.c_str());
+    }
+}
+
 template <typename T, size_t N>
 static void ReadCampaignArray(const nlohmann::json& data, const char* key, T (&out)[N], u32 max) {
     const auto& values = CampaignField(data, key);
@@ -287,6 +301,11 @@ static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& camp
     campaign.rulesVersion = number("rulesVersion", 1, UINT16_MAX);
     campaign.cycle = number("cycle", 0, UINT32_MAX);
     campaign.seed = number("seed", 0, UINT32_MAX);
+    campaign.mode = CampaignMode(data);
+    const auto* seedText = CampaignField(data, "seedText").get_ptr<const std::string*>();
+    if (seedText && seedText->size() < sizeof(campaign.seedText)) {
+        snprintf(campaign.seedText, sizeof(campaign.seedText), "%s", seedText->c_str());
+    }
     const auto& money = CampaignField(data, "rupees");
     if (money.is_number_integer() && money >= 0) {
         campaign.rupees = static_cast<u32>(std::min<uint64_t>(999999999, money.get<uint64_t>()));
@@ -380,6 +399,8 @@ void SaveManager::SaveCampaign(const SaveContext& saveContext, int, bool) {
     data["completed"] = campaign.completed;
     data["cycle"] = campaign.cycle;
     data["seed"] = campaign.seed;
+    data["mode"] = campaign.mode;
+    data["seedText"] = campaign.seedText;
     data["rulesVersion"] = campaign.rulesVersion;
     data["rupees"] = campaign.rupees;
     data["naviLook"] = campaign.naviLook;
@@ -940,8 +961,17 @@ void SaveManager::StartupCheckAndInitMeta(int fileNum) {
         fileMetaInfo[fileNum].valid = true;
         fileMetaInfo[fileNum].tesseractEnabled = IsTesseractSave(sections);
         fileMetaInfo[fileNum].tesseractLead = TESS_LEAD_LINK;
-        if (fileMetaInfo[fileNum].tesseractEnabled && sections[TesseractSection]["version"] >= 2) {
-            fileMetaInfo[fileNum].tesseractLead = CampaignLead(sections[TesseractSection]["data"]);
+        if (fileMetaInfo[fileNum].tesseractEnabled) {
+            const auto& section = sections[TesseractSection];
+            const auto& campaign = CampaignField(section, "data");
+            fileMetaInfo[fileNum].tesseractLead = CampaignLead(campaign);
+            fileMetaInfo[fileNum].tesseractMode = CampaignMode(campaign);
+            const auto* seedText = CampaignField(campaign, "seedText").get_ptr<const std::string*>();
+            const auto* legacyInput = CampaignField(CampaignField(CampaignField(sections, "randomizer"), "data"),
+                                                    "inputSeed").get_ptr<const std::string*>();
+            CampaignSeedLabel(fileMetaInfo[fileNum].tesseractSeed, seedText && !seedText->empty() ? *seedText :
+                               isRando && legacyInput ? *legacyInput : std::string{},
+                               CampaignNumber(CampaignField(campaign, "seed"), 0, UINT32_MAX));
         }
         nlohmann::json& baseBlock = sections["base"]["data"];
         fileMetaInfo[fileNum].deaths = baseBlock["deaths"];
@@ -1064,6 +1094,14 @@ void SaveManager::InitMeta(int fileNum, const ShipSaveContextData& ship) {
     fileMetaInfo[fileNum].quest = gSaveContext.ship.quest.id;
     fileMetaInfo[fileNum].tesseractEnabled = ship.tesseractEnabled;
     fileMetaInfo[fileNum].tesseractLead = ship.tesseractEnabled ? ship.tesseract.lead : TESS_LEAD_LINK;
+    if (ship.tesseractEnabled) {
+        const auto& campaign = ship.tesseract;
+        fileMetaInfo[fileNum].tesseractMode = campaign.mode;
+        CampaignSeedLabel(fileMetaInfo[fileNum].tesseractSeed,
+                          *campaign.seedText ? campaign.seedText :
+                          ship.quest.id == QUEST_RANDOMIZER ? randoContext->GetSeedString() : std::string{},
+                          campaign.seed);
+    }
     // If the file is marked as a Master Quest file or if we're randomized and have at least one master quest dungeon,
     // we need the mq otr.
     fileMetaInfo[fileNum].requiresMasterQuest =

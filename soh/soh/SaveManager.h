@@ -37,6 +37,8 @@ typedef struct {
     bool fishingPoleShuffled;
     bool tesseractEnabled;
     u8 tesseractLead;
+    u8 tesseractMode;
+    char tesseractSeed[TESS_SEED_TEXT_SIZE];
 } SaveFileMetaInfo;
 
 typedef enum {

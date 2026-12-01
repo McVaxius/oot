@@ -345,6 +345,7 @@ void DrawSeedHashSprites(FileChooseContext* this) {
          Save_GetSaveMetaInfo(this->selectedFileIndex)->quest == QUEST_RANDOMIZER)) {
 
         if (this->fileInfoAlpha[this->selectedFileIndex] > 0 &&
+            !Save_GetSaveMetaInfo(this->selectedFileIndex)->tesseractEnabled &&
             Save_GetSaveMetaInfo(this->selectedFileIndex)->quest == QUEST_RANDOMIZER) {
             // Use file info alpha to match fading
             gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 0xFF, 0xFF, 0xFF, this->fileInfoAlpha[this->selectedFileIndex]);
@@ -362,12 +363,11 @@ void DrawSeedHashSprites(FileChooseContext* this) {
     // Draw Seed Icons for spoiler log:
     // 1. On Name Entry if a rando seed has been generated
     // 2. On Quest Menu if a spoiler has been dropped and the Randomizer quest option is currently hovered.
-    if ((Randomizer_IsSeedGenerated() || Randomizer_IsSpoilerLoaded()) &&
-        (((this->configMode == CM_NAME_ENTRY || this->configMode == CM_ROTATE_TO_NAME_ENTRY ||
-           this->configMode == CM_NAME_ENTRY_TO_SETTINGS_MENU || this->configMode == CM_START_NAME_ENTRY ||
-           this->configMode == CM_START_SETTINGS_MENU) ||
-          this->configMode == CM_SETTINGS_MENU) &&
-         gSaveContext.ship.quest.id == QUEST_RANDOMIZER)) {
+    if (gSaveContext.ship.quest.id == QUEST_RANDOMIZER &&
+        (this->configMode == CM_NAME_ENTRY || this->configMode == CM_ROTATE_TO_NAME_ENTRY ||
+         this->configMode == CM_NAME_ENTRY_TO_SETTINGS_MENU || this->configMode == CM_START_NAME_ENTRY ||
+         this->configMode == CM_START_SETTINGS_MENU || this->configMode == CM_SETTINGS_MENU) &&
+        !Randomizer_IsGenerating() && (Randomizer_IsSeedGenerated() || Randomizer_IsSpoilerLoaded())) {
 
         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF);
         u16 xStart = 64;
@@ -440,6 +440,9 @@ void FileChoose_UpdateRandomizer() {
 static s16 sLastFileChooseButtonIndex;
 // Remember which campaign the current appearance choices belong to while the source cursor moves.
 static s8 sTesseractAppearanceSource = -1;
+static const char sTesseractSeedKeys[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
+enum { TESS_SEED_KEY_COLS = 8, TESS_SEED_KEY_ROWS = 8 };
+enum { TESS_SEED_NO_ERROR, TESS_SEED_EMPTY, TESS_SEED_FAILED };
 
 /**
  * Update the cursor and wait for the player to select a button to change menus accordingly.
@@ -484,6 +487,8 @@ void FileChoose_UpdateMainMenu(GameState* thisx) {
                 sTesseractAppearanceSource = -1;
                 this->tesseractChoosingSource = false;
                 this->tesseractWaitingForSeed = false;
+                this->tesseractChoosingMode = false;
+                this->tesseractChoosingSeed = false;
                 this->kbdButton = FS_KBD_BTN_NONE;
                 this->charPage = FS_CHAR_PAGE_ENG;
                 this->kbdX = 0;
@@ -844,7 +849,7 @@ void FileChoose_StartSettings(GameState* thisx) {
         if (this->tesseractChoosingSource) {
             SohFileSelect_SpeakAppearance("Choose a campaign. Left or right selects a completed file for New Game Plus.");
         } else {
-            FileChoose_AnnounceAppearance(this);
+            SohFileSelect_SpeakAppearance("Choose a Tesseract mode. Observed uses a seed you enter. Unobserved generates one.");
         }
     } else if (!IS_SPEEDRUN) {
         FileChoose_StartListMenu(this, &this->randomizerUIAlpha, &this->randomizerArrowOffset, CM_SETTINGS_MENU);
@@ -908,6 +913,9 @@ void FileChoose_UpdateQuestMenu(GameState* thisx) {
             this->tesseractSourceSlot = -1;
             this->tesseractChoosingSource = FileChoose_HasClearSource();
             this->tesseractWaitingForSeed = false;
+            this->tesseractChoosingMode = !this->tesseractChoosingSource;
+            this->tesseractChoosingSeed = false;
+            this->tesseractMode = TESS_MODE_OBSERVED;
             if (!this->tesseractChoosingSource && sTesseractAppearanceSource >= 0) {
                 Tesseract_ClearAppearance(-1, &this->tesseractLead, &this->tesseractOutfit);
                 sTesseractAppearanceSource = -1;
@@ -988,46 +996,147 @@ void FileChoose_UpdateRandomizerMenu(GameState* thisx) {
     }
 }
 
-static void FileChoose_UpdateAppearance(FileChooseContext* this) {
-    Input* input = &this->state.input[0];
+static void FileChoose_EnterTesseractSeed(FileChooseContext* this) {
+    Tesseract_DiscardPreset();
+    this->tesseractChoosingSeed = true;
+    this->tesseractSeedCursor = 0;
+    this->tesseractSeedError = TESS_SEED_NO_ERROR;
+    this->tesseractSeed[0] = '\0';
+    if (this->tesseractMode == TESS_MODE_UNOBSERVED) {
+        Tesseract_GenerateSeedText(this->tesseractSeed);
+        char line[80];
+        snprintf(line, sizeof(line), "Unobserved Tesseract. Generated seed %s. Press A to continue.", this->tesseractSeed);
+        SohFileSelect_SpeakAppearance(line);
+    } else {
+        SohFileSelect_SpeakAppearance("Enter a seed. A adds a character. B deletes or goes back. Start accepts.");
+    }
+}
+
+void FileChoose_TesseractSaveFailed(FileChooseContext* this) {
+    Tesseract_DiscardPreset();
+    Tesseract_RefreshClearFiles(this->buttonIndex);
+    this->tesseractSourceSlot = -1;
+    this->tesseractChoosingSource = FileChoose_HasClearSource();
+    this->tesseractChoosingMode = !this->tesseractChoosingSource;
+    this->tesseractChoosingOutfit = false;
+    this->tesseractSeed[0] = '\0';
+    SohFileSelect_SpeakAppearance("Could not create the campaign file.");
+}
+
+static void FileChoose_ConfirmTesseractSeed(FileChooseContext* this) {
+    if (this->tesseractSourceSlot != sTesseractAppearanceSource) {
+        Tesseract_ClearAppearance(this->tesseractSourceSlot, &this->tesseractLead, &this->tesseractOutfit);
+        sTesseractAppearanceSource = this->tesseractSourceSlot;
+    }
+    this->tesseractChoosingSeed = false;
+    this->tesseractChoosingOutfit = false;
+    FileChoose_AnnounceAppearance(this);
+}
+
+static void FileChoose_UpdateTesseractSeed(FileChooseContext* this, u16 buttons, bool dpad) {
     if (this->tesseractWaitingForSeed) {
+        if (CHECK_BTN_ALL(buttons, BTN_B)) {
+            this->tesseractChoosingSeed = false;
+        }
         if (Randomizer_IsGenerating()) return;
         this->tesseractWaitingForSeed = false;
-        if (Tesseract_SeedReady()) {
-            if (this->tesseractSourceSlot != sTesseractAppearanceSource) {
-                Tesseract_ClearAppearance(this->tesseractSourceSlot, &this->tesseractLead, &this->tesseractOutfit);
-                sTesseractAppearanceSource = this->tesseractSourceSlot;
-            }
-            this->tesseractChoosingSource = false;
-            FileChoose_AnnounceAppearance(this);
+        if (!this->tesseractChoosingSeed) {
+            this->tesseractChoosingSource = true;
+            Tesseract_DiscardPreset();
+            this->tesseractSeed[0] = '\0';
+        } else if (Tesseract_SeedReady(this->tesseractSeed)) {
+            FileChoose_ConfirmTesseractSeed(this);
         } else {
+            FileChoose_EnterTesseractSeed(this);
+            this->tesseractSeedError = TESS_SEED_FAILED;
             Sfx_PlaySfxCentered(NA_SE_SY_FSEL_ERROR);
-            SohFileSelect_SpeakAppearance("Seed generation failed. Select another seed and try again.");
+            SohFileSelect_SpeakAppearance("Seed generation failed. Try a new seed.");
         }
         return;
     }
+
+    const bool automatic = this->tesseractMode == TESS_MODE_UNOBSERVED;
+    size_t length = strlen(this->tesseractSeed);
+    if (CHECK_BTN_ALL(buttons, BTN_B)) {
+        if (!automatic && length > 0) {
+            this->tesseractSeed[length - 1] = '\0';
+            this->tesseractSeedError = TESS_SEED_NO_ERROR;
+        } else {
+            this->tesseractChoosingSeed = false;
+            this->tesseractChoosingSource = this->tesseractSourceSlot >= 0;
+            this->tesseractChoosingMode = !this->tesseractChoosingSource;
+        }
+        return;
+    }
+    if (CHECK_BTN_ALL(buttons, BTN_START) || (automatic && CHECK_BTN_ALL(buttons, BTN_A))) {
+        if (!Tesseract_ValidSeed(this->tesseractSeed)) {
+            this->tesseractSeedError = TESS_SEED_EMPTY;
+            Sfx_PlaySfxCentered(NA_SE_SY_FSEL_ERROR);
+            SohFileSelect_SpeakAppearance("Enter a seed before continuing.");
+        } else if (this->tesseractSourceSlot < 0) {
+            FileChoose_ConfirmTesseractSeed(this);
+        } else if (Tesseract_StartSeedGeneration(this->tesseractSeed)) {
+            this->tesseractWaitingForSeed = true;
+            SohFileSelect_SpeakAppearance("Generating the New Game Plus route.");
+        } else {
+            Sfx_PlaySfxCentered(NA_SE_SY_FSEL_ERROR);
+        }
+        return;
+    }
+    if (automatic) return;
+
+    int col = this->tesseractSeedCursor % TESS_SEED_KEY_COLS;
+    int row = this->tesseractSeedCursor / TESS_SEED_KEY_COLS;
+    if (this->stickRelX > 30 || (dpad && CHECK_BTN_ALL(buttons, BTN_DRIGHT))) ++col;
+    if (this->stickRelX < -30 || (dpad && CHECK_BTN_ALL(buttons, BTN_DLEFT))) --col;
+    if (this->stickRelY > 30 || (dpad && CHECK_BTN_ALL(buttons, BTN_DUP))) --row;
+    if (this->stickRelY < -30 || (dpad && CHECK_BTN_ALL(buttons, BTN_DDOWN))) ++row;
+    col = (col + TESS_SEED_KEY_COLS) % TESS_SEED_KEY_COLS;
+    row = (row + TESS_SEED_KEY_ROWS) % TESS_SEED_KEY_ROWS;
+    const u8 cursor = row * TESS_SEED_KEY_COLS + col;
+    if (cursor != this->tesseractSeedCursor) {
+        this->tesseractSeedCursor = cursor;
+        Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CURSOR);
+    }
+    if (CHECK_BTN_ALL(buttons, BTN_Z)) {
+        this->tesseractSeed[0] = '\0';
+        this->tesseractSeedError = TESS_SEED_NO_ERROR;
+    } else if (CHECK_BTN_ALL(buttons, BTN_A)) {
+        if (length + 1 >= sizeof(this->tesseractSeed)) {
+            Sfx_PlaySfxCentered(NA_SE_SY_FSEL_ERROR);
+        } else {
+            this->tesseractSeed[length] = sTesseractSeedKeys[cursor];
+            this->tesseractSeed[length + 1] = '\0';
+            this->tesseractSeedError = TESS_SEED_NO_ERROR;
+            Sfx_PlaySfxCentered(NA_SE_SY_FSEL_DECIDE_S);
+        }
+    }
+}
+
+static void FileChoose_UpdateAppearance(FileChooseContext* this) {
+    Input* input = &this->state.input[0];
+    const u16 buttons = input->press.button;
+    const bool dpad = CVarGetInteger(CVAR_SETTING("DpadInText"), 0);
+    const bool right = this->stickRelX > 30 || (dpad && CHECK_BTN_ALL(buttons, BTN_DRIGHT));
+    const bool left = this->stickRelX < -30 || (dpad && CHECK_BTN_ALL(buttons, BTN_DLEFT));
+    if (this->tesseractChoosingSeed || this->tesseractWaitingForSeed) {
+        FileChoose_UpdateTesseractSeed(this, buttons, dpad);
+        return;
+    }
     if (this->tesseractChoosingSource) {
-        const bool dpad = CVarGetInteger(CVAR_SETTING("DpadInText"), 0);
-        if (CHECK_BTN_ALL(input->press.button, BTN_B)) {
+        if (CHECK_BTN_ALL(buttons, BTN_B)) {
             this->configMode = CM_SETTINGS_MENU_TO_QUEST;
-        } else if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
+        } else if (CHECK_BTN_ALL(buttons, BTN_A)) {
+            this->tesseractChoosingSource = false;
+            this->tesseractMode = Tesseract_ClearMode(this->tesseractSourceSlot);
             if (this->tesseractSourceSlot < 0) {
-                if (sTesseractAppearanceSource >= 0) {
-                    Tesseract_ClearAppearance(-1, &this->tesseractLead, &this->tesseractOutfit);
-                    sTesseractAppearanceSource = -1;
-                }
-                this->tesseractChoosingSource = false;
-                FileChoose_AnnounceAppearance(this);
-            } else if (Tesseract_IsClearSource(this->tesseractSourceSlot) && Tesseract_StartSeedGeneration()) {
-                this->tesseractWaitingForSeed = true;
-                SohFileSelect_SpeakAppearance("Generating New Game Plus seed.");
+                this->tesseractChoosingMode = true;
+                SohFileSelect_SpeakAppearance("Choose a Tesseract mode. Observed uses a seed you enter. Unobserved generates one.");
             } else {
-                Sfx_PlaySfxCentered(NA_SE_SY_FSEL_ERROR);
+                FileChoose_EnterTesseractSeed(this);
             }
-        } else if (this->tesseractSourceSlot >= 0 && CHECK_BTN_ALL(input->press.button, BTN_R)) {
-            Randomizer_ShowRandomizerMenu();
-        } else if (ABS(this->stickRelX) > 30 || (dpad && CHECK_BTN_ANY(input->press.button, BTN_DLEFT | BTN_DRIGHT))) {
-            int direction = (this->stickRelX > 30 || (dpad && CHECK_BTN_ANY(input->press.button, BTN_DRIGHT))) ? 1 : -1;
+        } else if (left || right) {
+            int direction = right ? 1 : -1;
             int next = this->tesseractSourceSlot + 1;
             do {
                 next = (next + direction + 4) % 4;
@@ -1040,13 +1149,24 @@ static void FileChoose_UpdateAppearance(FileChooseContext* this) {
         }
         return;
     }
+    if (this->tesseractChoosingMode) {
+        if (CHECK_BTN_ALL(buttons, BTN_B)) {
+            this->tesseractChoosingMode = false;
+            this->tesseractChoosingSource = FileChoose_HasClearSource();
+            if (!this->tesseractChoosingSource) this->configMode = CM_SETTINGS_MENU_TO_QUEST;
+        } else if (CHECK_BTN_ALL(buttons, BTN_A)) {
+            this->tesseractChoosingMode = false;
+            FileChoose_EnterTesseractSeed(this);
+        } else if (left || right) {
+            this->tesseractMode = right ? TESS_MODE_UNOBSERVED : TESS_MODE_OBSERVED;
+            SohFileSelect_SpeakAppearance(right ? "Unobserved Tesseract" : "Observed Tesseract");
+            Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CURSOR);
+        }
+        return;
+    }
     if (CHECK_BTN_ALL(input->press.button, BTN_B)) {
         if (!this->tesseractChoosingOutfit) {
-            if (FileChoose_HasClearSource()) {
-                this->tesseractChoosingSource = true;
-            } else {
-                this->configMode = CM_SETTINGS_MENU_TO_QUEST;
-            }
+            FileChoose_EnterTesseractSeed(this);
             return;
         }
         this->tesseractChoosingOutfit = false;
@@ -1080,8 +1200,7 @@ static void FileChoose_UpdateAppearance(FileChooseContext* this) {
             return;
         }
     } else {
-        bool dpad = CVarGetInteger(CVAR_SETTING("DpadInText"), 0);
-        if (ABS(this->stickRelX) <= 30 && !(dpad && CHECK_BTN_ANY(input->press.button, BTN_DLEFT | BTN_DRIGHT))) {
+        if (!left && !right) {
             return;
         }
         this->tesseractLead = this->tesseractLead == TESS_LEAD_LINK ? TESS_LEAD_LINKLE : TESS_LEAD_LINK;
@@ -2134,14 +2253,62 @@ static void FileChoose_DrawAppearance(FileChooseContext* this) {
                                36, 61, 250, 207, 104, 255, 1.15f, false);
         Interface_DrawTextLine(gfx, line, 36, 87, 236, 230, 208, 255, 0.9f, false);
         if (this->tesseractSourceSlot >= 0) {
-            const char* seed = Tesseract_InputSeed();
-            snprintf(line, sizeof(line), "Seed: %.28s", *seed ? seed : "Random");
+            u8 mode = Tesseract_ClearMode(this->tesseractSourceSlot);
+            snprintf(line, sizeof(line), "%s   %s seed for this cycle", Tesseract_ModeLabel(mode),
+                     mode == TESS_MODE_UNOBSERVED ? "Generate a new" : "Enter a new");
             Interface_DrawTextLine(gfx, line, 36, 120, 206, 224, 216, 255, 0.9f, false);
-            Interface_DrawTextLine(gfx, "R: Edit seed in Randomizer settings", 36, 144, 206, 224, 216, 255, 0.8f, false);
         }
-        Interface_DrawTextLine(gfx, this->tesseractWaitingForSeed ? "Generating the seeded route..." :
-                               "Left/Right: Source     A: Select     B: Back",
+        Interface_DrawTextLine(gfx, "Left/Right: Source     A: Select     B: Back",
                                25, 201, 242, 225, 184, 255, 0.8f, false);
+        return;
+    }
+    if (this->tesseractChoosingMode) {
+        bool observed = this->tesseractMode == TESS_MODE_OBSERVED;
+        Interface_DrawTextLine(gfx, "Choose a Tesseract mode", 27, 16, 245, 231, 202, 255, 1.1f, false);
+        Interface_DrawTextLine(gfx, "OTESS", 48, 66, 245, observed ? 202 : 231, observed ? 110 : 202, 255, 1.15f, false);
+        Interface_DrawTextLine(gfx, "UTESS", 191, 66, 245, observed ? 231 : 202, observed ? 202 : 110, 255, 1.15f, false);
+        Interface_DrawTextLine(gfx, "Observed Tesseract", 37, 94, 236, 230, 208, 255, 0.85f, false);
+        Interface_DrawTextLine(gfx, "Unobserved Tesseract", 176, 94, 236, 230, 208, 255, 0.85f, false);
+        Interface_DrawTextLine(gfx, "Enter a seed each run", 37, 119, 206, 224, 216, 255, 0.75f, false);
+        Interface_DrawTextLine(gfx, "Generate a seed each run", 176, 119, 206, 224, 216, 255, 0.75f, false);
+        Interface_DrawTextLine(gfx, "Left/Right: Mode     A: Select     B: Back", 25, 201, 242, 225, 184, 255, 0.8f, false);
+        return;
+    }
+    if (this->tesseractChoosingSeed || this->tesseractWaitingForSeed) {
+        char line[64];
+        bool automatic = this->tesseractMode == TESS_MODE_UNOBSERVED;
+        snprintf(line, sizeof(line), "%s   %s", Tesseract_ModeLabel(this->tesseractMode),
+                 this->tesseractSourceSlot >= 0 ? "New Game+" : "First campaign");
+        Interface_DrawTextLine(gfx, line, 27, 16, 245, 231, 202, 255, 1.1f, false);
+        snprintf(line, sizeof(line), "%s: %s", automatic ? "Generated seed" : "Seed", this->tesseractSeed);
+        Interface_DrawTextLine(gfx, line, 36, 55, 245, 231, 202, 255, 0.9f, false);
+        if (this->tesseractWaitingForSeed) {
+            Interface_DrawTextLine(gfx, this->tesseractChoosingSeed ? "Generating the seeded route..." :
+                                   "Returning to source selection...",
+                                   36, 91, 206, 224, 216, 255, 0.9f, false);
+            Interface_DrawTextLine(gfx, "B: Cancel", 36, 201, 242, 225, 184, 255, 0.8f, false);
+        } else {
+            if (!automatic) {
+                for (u8 i = 0; i < sizeof(sTesseractSeedKeys) - 1; ++i) {
+                    char key[] = { sTesseractSeedKeys[i], '\0' };
+                    const s16 x = 40 + 32 * (i % TESS_SEED_KEY_COLS);
+                    const s16 y = 94 + 13 * (i / TESS_SEED_KEY_COLS);
+                    bool selected = i == this->tesseractSeedCursor;
+                    if (selected) {
+                        FileChoose_AppearancePanel(gfx, x - 4, y - 2, x + 12, y + 11, 76, 79, 62);
+                        FileChoose_AppearanceTextSetup(gfx);
+                    }
+                    Interface_DrawTextLine(gfx, key, x, y, 245, selected ? 202 : 231, selected ? 110 : 202, 255, 0.9f, false);
+                }
+            }
+            if (this->tesseractSeedError != TESS_SEED_NO_ERROR) {
+                Interface_DrawTextLine(gfx, this->tesseractSeedError == TESS_SEED_FAILED ? "Route generation failed. Try again." :
+                                       "Enter a seed before continuing.", 36, 74, 250, 174, 129, 255, 0.8f, false);
+            }
+            Interface_DrawTextLine(gfx, automatic ? "A: Continue   B: Back" :
+                                   "A: Add   B: Delete/Back   Z: Clear   Start: Accept",
+                                   27, 205, 242, 225, 184, 255, 0.8f, false);
+        }
         return;
     }
     if (this->tesseractChoosingOutfit) {
@@ -2168,10 +2335,10 @@ static void FileChoose_DrawAppearance(FileChooseContext* this) {
         FileChoose_DrawHeroCard(this, TESS_LEAD_LINK, 92);
         FileChoose_DrawHeroCard(this, TESS_LEAD_LINKLE, 228);
     }
-    if (this->tesseractSourceSlot >= 0 && Tesseract_SeedReady()) {
+    if (*this->tesseractSeed) {
         char seed[64];
-        snprintf(seed, sizeof(seed), "NG+ seed: %.24s", Tesseract_GeneratedSeed());
-        Interface_DrawTextLine(gfx, seed, 31, 194, 225, 213, 163, 255, 0.7f, false);
+        snprintf(seed, sizeof(seed), "%s seed: %s", Tesseract_ModeLabel(this->tesseractMode), this->tesseractSeed);
+        Interface_DrawTextLine(gfx, seed, 31, 220, 225, 213, 163, 255, 0.7f, false);
     }
     Interface_DrawTextLine(gfx, labels->selectBack, 33, 207, 239, 225, 196, 255, 0.90f, false);
 }
@@ -3184,9 +3351,13 @@ void FileChoose_SelectModeDraw(GameState* thisx) {
     if (this->selectMode == SM_CONFIRM_FILE) {
         const SaveFileMetaInfo* meta = Save_GetSaveMetaInfo(this->selectedFileIndex);
         if (meta->tesseractEnabled) {
+            char label[64];
             FileChoose_AppearanceTextSetup(this->state.gfxCtx);
-            Interface_DrawTextLine(this->state.gfxCtx, FileChoose_HeroName(meta->tesseractLead), 143, 31,
-                                   247, 205, 127, 255, 1.0f, true);
+            snprintf(label, sizeof(label), "%s   %s", Tesseract_ModeLabel(meta->tesseractMode),
+                     FileChoose_HeroName(meta->tesseractLead));
+            Interface_DrawTextLine(this->state.gfxCtx, label, 126, 21, 247, 205, 127, 255, 0.9f, true);
+            snprintf(label, sizeof(label), "Seed: %s", meta->tesseractSeed);
+            Interface_DrawTextLine(this->state.gfxCtx, label, 95, 33, 225, 213, 163, 255, 0.8f, true);
         }
     }
     gDPPipeSync(POLY_OPA_DISP++);
@@ -3657,6 +3828,7 @@ void FileChoose_InitContext(GameState* thisx) {
 }
 
 void FileChoose_Destroy(GameState* thisx) {
+    Tesseract_LeaveSeedSetup();
 }
 
 void FileChoose_Init(GameState* thisx) {

@@ -1619,7 +1619,13 @@ typedef struct FileChooseContext {
     s8 tesseractSourceSlot;
     bool tesseractChoosingSource;
     bool tesseractWaitingForSeed;
-} FileChooseContext; // size = 0x1CAE0
+    bool tesseractChoosingMode;
+    bool tesseractChoosingSeed;
+    u8 tesseractSeedError;
+    u8 tesseractMode;
+    u8 tesseractSeedCursor;
+    char tesseractSeed[TESS_SEED_TEXT_SIZE];
+} FileChooseContext;
 
 // Macros for `EntranceInfo.field`
 #define ENTRANCE_INFO_CONTINUE_BGM_FLAG (1 << 15)
