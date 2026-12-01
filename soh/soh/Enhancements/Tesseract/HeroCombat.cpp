@@ -3,6 +3,7 @@
 #include <cmath>
 #include <unordered_map>
 #include "Darunia.h"
+#include "Gear.hpp"
 #include "Progression.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ShipInit.hpp"
@@ -149,6 +150,19 @@ extern "C" void Tesseract_HeroEvaded(PlayState* play, Player* player) {
     }
 }
 
+extern "C" f32 Tesseract_HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage) {
+    TesseractFighterSheet sheet{};
+    if (!Tesseract_GetFighterSheet(0, &sheet))
+        return damage;
+    const u8 type = TesseractGear::IncomingAffinity(*source, hitEffect);
+    int resistance = sheet.effective[type];
+    if (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE)
+        resistance += sheet.effective[TESS_AFFINITY_MAGIC];
+    if (type == TESS_AFFINITY_PHYSICAL)
+        resistance += sheet.armor;
+    return std::max(1.0f, std::round(damage * (100 - std::clamp(resistance, -50, 75)) / 100.0f));
+}
+
 extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver, ColliderInfo* info, f32 damage) {
     Actor* source = info->acHit ? info->acHit->actor : nullptr;
     if (!source || !info->acHitInfo || damage <= 0.0f)
@@ -158,23 +172,7 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
     auto& touch = info->acHitInfo->toucher;
     TesseractFighterSheet sheet{};
     if (target == &player->actor && (info->acHit->atFlags & AT_TYPE_ENEMY)) {
-        if (!Tesseract_GetFighterSheet(0, &sheet))
-            return damage;
-        u8 type = TESS_AFFINITY_PHYSICAL;
-        if (touch.effect == HIT_SPECIAL_EFFECT_FIRE)
-            type = TESS_AFFINITY_FIRE;
-        else if (touch.effect == HIT_SPECIAL_EFFECT_ICE)
-            type = TESS_AFFINITY_ICE;
-        else if (touch.effect == HIT_SPECIAL_EFFECT_ELECTRIC)
-            type = TESS_AFFINITY_MAGIC;
-        else if (source->id == ACTOR_EN_ST || source->id == ACTOR_EN_SW)
-            type = TESS_AFFINITY_POISON;
-        int resistance = sheet.effective[type];
-        if (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE)
-            resistance += sheet.effective[TESS_AFFINITY_MAGIC];
-        if (type == TESS_AFFINITY_PHYSICAL)
-            resistance += sheet.armor;
-        return std::max(1.0f, std::round(damage * (100 - std::clamp(resistance, -50, 75)) / 100.0f));
+        return Tesseract_HeroResistDamage(source, touch.effect, damage);
     }
     if (!Hostile(target) || !(info->acHit->atFlags & AT_TYPE_PLAYER))
         return damage;

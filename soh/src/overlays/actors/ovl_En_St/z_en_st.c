@@ -6,6 +6,7 @@
 
 #include "z_en_st.h"
 #include "objects/object_st/object_st.h"
+#include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 
 #define FLAGS                                                                                 \
@@ -400,7 +401,7 @@ s32 EnSt_CheckHitLink(EnSt* this, PlayState* play) {
     }
 
     this->gaveDamageSpinTimer = 30;
-    play->damagePlayer(play, -8);
+    play->damagePlayer(play, -(s32)Tesseract_HeroResistDamage(&this->actor, HIT_SPECIAL_EFFECT_NONE, 8.0f));
     Audio_PlayActorSound2(&player->actor, NA_SE_PL_BODY_HIT);
     Actor_SetPlayerKnockbackLargeNoDamage(play, &this->actor, 4.0f, this->actor.yawTowardsPlayer, 6.0f);
     return true;

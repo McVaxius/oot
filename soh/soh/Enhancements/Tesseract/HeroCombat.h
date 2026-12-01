@@ -8,6 +8,7 @@ extern "C" {
 void Tesseract_HeroBeginSwing(PlayState* play, Player* player);
 void Tesseract_HeroNockArrow(Actor* arrow);
 void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow);
+f32 Tesseract_HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage);
 f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver, ColliderInfo* info, f32 damage);
 void Tesseract_HeroDamageLanded(Actor* target);
 void Tesseract_HeroStartGuard(PlayState* play, Input* input);

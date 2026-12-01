@@ -193,6 +193,16 @@ static int TotalModifier(u8 fighter, int effect) {
             if (c.id && c.wearer == fighter + 1) sum += Modifier(c,effect);
     return sum;
 }
+u8 IncomingAffinity(const Actor& source, u8 hitEffect) {
+    switch (hitEffect) {
+        case HIT_SPECIAL_EFFECT_FIRE: return TESS_AFFINITY_FIRE;
+        case HIT_SPECIAL_EFFECT_ICE: return TESS_AFFINITY_ICE;
+        case HIT_SPECIAL_EFFECT_ELECTRIC: return TESS_AFFINITY_MAGIC;
+        default: return source.id == ACTOR_EN_ST || source.id == ACTOR_EN_SW ? TESS_AFFINITY_POISON
+                                                                          : TESS_AFFINITY_PHYSICAL;
+    }
+}
+
 int Tier(const TesseractGearCopy& c) { return std::max({c.tier[0],c.tier[1],c.tier[2]}); }
 std::string AffixValue(const TesseractGearCopy& c, int index) {
     return std::string(Effects[std::abs(c.affix[index])]) + (c.affix[index] > 0 ? " +" : " -") +

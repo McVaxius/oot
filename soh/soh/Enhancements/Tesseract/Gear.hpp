@@ -27,6 +27,7 @@ bool Recruited(u8 fighter);
 const char* FighterName(u8 fighter);
 int Count(u8 base);
 int Tier(const TesseractGearCopy& copy);
+u8 IncomingAffinity(const Actor& source, u8 hitEffect);
 const char* ArtifactName(const TesseractGearCopy& copy);
 bool ValidArtifact(u8 base, u8 artifact);
 std::string AffixValue(const TesseractGearCopy& copy, int index);
