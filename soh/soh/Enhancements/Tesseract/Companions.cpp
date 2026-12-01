@@ -75,7 +75,7 @@ const Kit kits[] = {
       gPlayerAnim_link_fighter_normal_kiru, nullptr, nullptr, 65, 6, 26, DMG_SLASH_MASTER, {120,220,120,255} },
 };
 
-struct NaviWard {
+struct AllyWard {
     struct Charge {
         Actor* ally;
         const Collider* contact;
@@ -116,7 +116,8 @@ struct Fighter {
     bool down;
     u8 action, remedyRecipient;
     bool signature, moving, burst, credited, shortenedSuppression;
-    NaviWard naviWard;
+    AllyWard naviWard;
+    AllyWard spellWard;
 };
 
 s16 actorId = -1;
@@ -298,9 +299,13 @@ bool IsNaviAllyWard(u8 id, u8 action) {
     return id == TESS_RECRUIT_NAVI && (action == TESS_ACTION_L70 || action == TESS_ACTION_L100);
 }
 
+bool IsRauruWard(u8 id, u8 action) {
+    return id == TESS_RECRUIT_RAURU && (action == TESS_ACTION_L10 || action == TESS_ACTION_L40);
+}
+
 bool IsWardTechnique(u8 id, u8 action, bool burst) {
     switch (id) {
-        case TESS_RECRUIT_RAURU: return action == TESS_ACTION_L10 || action == TESS_ACTION_L40;
+        case TESS_RECRUIT_RAURU: return Tesseract_TrialRunning() && IsRauruWard(id, action);
         case TESS_RECRUIT_RUTO: return action == TESS_ACTION_L55;
         case TESS_RECRUIT_NAVI:
             return !burst && (Tesseract_TrialNeeds(id, TESS_TRIAL_WARD) || action == TESS_ACTION_PERSONAL);
@@ -382,20 +387,55 @@ bool SheikCasterNeedleTarget(PlayState* play, Fighter& sheik, Actor* foe) {
     return VisibleInRoom(play, foe) && CanReach(play, sheik, foe, sheik.kit->range) && ExposedCaster(foe);
 }
 
-Actor* NaviWardAlly(PlayState* play, Fighter& navi, u8 id, TesseractFighterSheet& sheet) {
+Actor* NearbyWardAlly(PlayState* play, Fighter& f, u8 id, TesseractFighterSheet& sheet) {
     Actor* ally = id == TESS_RECRUIT_NONE ? &GET_PLAYER(play)->actor :
                   Tesseract_IsInParty(id) ? Tesseract_ActiveCompanion(id) : nullptr;
     if (!VisibleInRoom(play, ally) || !Tesseract_GetFighterSheet(id, &sheet) || sheet.currentHp <= 0 ||
-        Actor_WorldDistXZToActor(&navi.actor, ally) > 83 || std::fabs(navi.actor.world.pos.y - ally->world.pos.y) > 60) {
+        Actor_WorldDistXZToActor(&f.actor, ally) > 83 || std::fabs(f.actor.world.pos.y - ally->world.pos.y) > 60) {
         return nullptr;
     }
     Vec3f body = ally->world.pos;
     body.y += 28.0f;
-    return Clear(play, Origin(navi), body) ? ally : nullptr;
+    return Clear(play, Origin(f), body) ? ally : nullptr;
 }
 
-NaviWard SelectNaviWard(PlayState* play, Fighter& navi, u8 action) {
-    NaviWard ward{};
+Actor* LivingWardAlly(PlayState* play, u8 id) {
+    Actor* ally = id == TESS_RECRUIT_NONE ? &GET_PLAYER(play)->actor :
+                  Tesseract_IsInParty(id) ? Tesseract_ActiveCompanion(id) : nullptr;
+    return ally && !ally->init && ally->update && (ally->room < 0 || ally->room == play->roomCtx.curRoom.num) &&
+                   (id == TESS_RECRUIT_NONE ? gSaveContext.health > 0 : ally->colChkInfo.health > 0) ? ally : nullptr;
+}
+
+AllyWard SelectRauruWard(PlayState* play, Fighter& rauru, u8 action) {
+    AllyWard ward{};
+    const auto& party = gSaveContext.ship.tesseract.activeParty;
+    const u8 allies[] = { TESS_RECRUIT_NONE, party[0], party[1] };
+    const bool telegraphed = action == TESS_ACTION_L40;
+    float lowestRatio = 0.5f;
+    auto& charge = ward.charges[0];
+    for (u8 id : allies) {
+        // Anubis telegraphs a fireball aimed at the lead.
+        if (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_NAVI || (telegraphed && id != TESS_RECRUIT_NONE)) continue;
+        TesseractFighterSheet sheet{};
+        Actor* ally = NearbyWardAlly(play, rauru, id, sheet);
+        if (!ally) continue;
+        const float ratio = static_cast<float>(sheet.currentHp) / sheet.hp;
+        if (!telegraphed && (ratio > lowestRatio || (ratio == lowestRatio && charge.ally))) continue;
+        lowestRatio = ratio;
+        charge.ally = ally;
+        charge.id = id;
+        ward.ticks = 65;
+    }
+    return ward;
+}
+
+bool RauruWardThreat(PlayState* play, Actor* foe, u8 action) {
+    return VisibleInRoom(play, foe) && foe->id == ACTOR_EN_ANUBICE &&
+           (action == TESS_ACTION_L10 || Casting(foe));
+}
+
+AllyWard SelectNaviWard(PlayState* play, Fighter& navi, u8 action) {
+    AllyWard ward{};
     if (!VisibleInRoom(play, GET_PLAYER(play)->naviActor)) return ward;
     ward.aegis = action == TESS_ACTION_L100;
     const auto& party = gSaveContext.ship.tesseract.activeParty;
@@ -405,7 +445,7 @@ NaviWard SelectNaviWard(PlayState* play, Fighter& navi, u8 action) {
         const u8 id = allies[i];
         if (i != 0 && (id == TESS_RECRUIT_NONE || id == TESS_RECRUIT_NAVI || (i == 2 && id == allies[1]))) continue;
         TesseractFighterSheet sheet{};
-        Actor* ally = NaviWardAlly(play, navi, id, sheet);
+        Actor* ally = NearbyWardAlly(play, navi, id, sheet);
         if (!ally) continue;
         if (!ward.aegis) {
             const float ratio = static_cast<float>(sheet.currentHp) / sheet.hp;
@@ -435,11 +475,11 @@ bool AbsorbNaviWard(PlayState* play, Fighter& navi, const Collider* attack, cons
         (ward.shieldContact == attack && ward.shieldFrame == frame))) {
         return false;
     }
-    auto charge = std::find_if(ward.charges.begin(), ward.charges.end(), [&](const NaviWard::Charge& candidate) {
+    auto charge = std::find_if(ward.charges.begin(), ward.charges.end(), [&](const AllyWard::Charge& candidate) {
         return candidate.ally == receiver->actor;
     });
     TesseractFighterSheet sheet{};
-    if (charge == ward.charges.end() || NaviWardAlly(play, navi, charge->id, sheet) != charge->ally) return false;
+    if (charge == ward.charges.end() || NearbyWardAlly(play, navi, charge->id, sheet) != charge->ally) return false;
     // An active slash or projectile can overlap the same body for several collision passes.
     if (charge->contact) {
         if (charge->contact != attack || charge->threat != attack->actor || frame - charge->contactFrame > 1) return false;
@@ -457,6 +497,50 @@ bool AbsorbNaviWard(PlayState* play, Fighter& navi, const Collider* attack, cons
     charge->hit = hit;
     charge->pending = true;
     return true;
+}
+
+bool AbsorbRauruWard(PlayState* play, Fighter& rauru, const Collider* attack, const ColliderInfo* attackInfo,
+                     const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit) {
+    auto& ward = rauru.spellWard;
+    auto& charge = ward.charges[0];
+    Actor* ball = attack->actor;
+    if (!ward.ticks || charge.ally != receiver->actor || rauru.down ||
+        rauru.actor.room != play->roomCtx.curRoom.num || !Tesseract_IsInParty(TESS_RECRUIT_RAURU) ||
+        Tesseract_TrialRunning() || ball->id != ACTOR_EN_ANUBICE_FIRE || ball->params != 0 ||
+        !VisibleInRoom(play, ball) || (receiver->acFlags & AC_NO_DAMAGE) ||
+        (receiverInfo->bumperFlags & BUMP_NO_DAMAGE) || attackInfo->toucher.damage <= receiverInfo->bumper.defense) {
+        return false;
+    }
+    const auto& fire = *reinterpret_cast<const EnAnubiceFire*>(ball);
+    if (attack != &fire.cylinder.base || !fire.unk_15A) return false;
+    const u32 frame = play->gameplayFrames;
+    if (charge.id == TESS_RECRUIT_NONE && (GET_PLAYER(play)->invincibilityTimer ||
+        (ward.shieldContact == attack && ward.shieldFrame == frame))) {
+        return false;
+    }
+    TesseractFighterSheet sheet{};
+    if (NearbyWardAlly(play, rauru, charge.id, sheet) != charge.ally) return false;
+    if (charge.pending) return charge.contact == attack && charge.contactFrame == frame;
+    charge.contact = attack;
+    charge.threat = ball;
+    charge.contactFrame = frame;
+    charge.hit = hit;
+    charge.pending = true;
+    return true;
+}
+
+void NoteWardShieldContact(PlayState* play, AllyWard& ward, const Collider* attack) {
+    if (!ward.ticks) return;
+    ward.shieldContact = attack;
+    ward.shieldFrame = play->gameplayFrames;
+    // The native body cylinder can be tested before the shield quad. Give priority to the real shield hit.
+    auto& lead = ward.charges[0];
+    if (lead.id == TESS_RECRUIT_NONE && lead.pending && lead.contact == attack &&
+        lead.contactFrame == ward.shieldFrame) {
+        lead.contact = nullptr;
+        lead.threat = nullptr;
+        lead.pending = false;
+    }
 }
 
 Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, const char*& warningText) {
@@ -504,12 +588,14 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         const bool warning = id == TESS_RECRUIT_NAVI &&
                              (action == TESS_ACTION_L10 || action == TESS_ACTION_L55 || action == TESS_ACTION_MASTERY);
         const bool allyWard = IsNaviAllyWard(id, action);
+        const bool spellWard = IsRauruWard(id, action);
         const bool casterNeedle = id == TESS_RECRUIT_SHEIK && IsSheikCasterNeedle(action);
         if (tactic == TESS_TACTIC_OFF || !Tesseract_CanUseTactic(id, tactic) ||
             selector >= TESS_TARGET_WOUNDED || !Tesseract_CanUseTechnique(id, action) ||
             (action != TESS_ACTION_BASIC && f.signatureCooldown) ||
-            ((warning || allyWard || casterNeedle) && f.cooldown) ||
-            (tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS && (warning || allyWard || IsWardTechnique(id, action, false)))) {
+            ((warning || allyWard || spellWard || casterNeedle) && f.cooldown) ||
+            (tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS &&
+             (warning || allyWard || spellWard || IsWardTechnique(id, action, false)))) {
             continue;
         }
         if (ManaCost(id, action)) {
@@ -519,6 +605,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             }
         }
         if (allyWard && (f.naviWard.ticks || !SelectNaviWard(play, f, action).ticks)) continue;
+        if (spellWard && (f.spellWard.ticks || !SelectRauruWard(play, f, action).ticks)) continue;
         Actor* best = nullptr;
         float bestDist = 451;
         const float advance = warning && Tesseract_CanUseTechnique(id, TESS_ACTION_MASTERY) ? 3.0f : 0.0f;
@@ -532,11 +619,12 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             }
             if (allyWard && !VisibleInRoom(play, foe)) return;
             const bool reachable = casterNeedle ? SheikCasterNeedleTarget(play, f, foe) :
-                                   CanReach(play, f, foe, warning || allyWard ? f.kit->range : 450);
+                                   CanReach(play, f, foe, warning || allyWard || spellWard ? f.kit->range : 450);
             if (!reachable || !Tesseract_FieldTacticMatches(play, foe, tactic, f.kit->damage)) {
                 return;
             }
             if (id == TESS_RECRUIT_RAURU) {
+                if (spellWard && !RauruWardThreat(play, foe, action)) return;
                 if (IsDispelShot(action) && !FreshMagicGuard(foe)) return;
                 if (action == TESS_ACTION_L55 && !CanFollowDispel(play, f, foe)) return;
             }
@@ -688,11 +776,17 @@ void Fire(PlayState* play, Fighter& f) {
     if (casterNeedle && (!Tesseract_CanUseTechnique(id, f.action) || !SheikCasterNeedleTarget(play, f, f.target))) {
         return;
     }
-    NaviWard ward{};
-    if (!f.burst && !Tesseract_TrialRunning() && IsNaviAllyWard(id, f.action)) {
-        if (!VisibleInRoom(play, f.target)) return;
-        ward = SelectNaviWard(play, f, f.action);
-        if (!ward.ticks) return;
+    AllyWard ward{};
+    if (!f.burst && !Tesseract_TrialRunning()) {
+        if (IsNaviAllyWard(id, f.action)) {
+            if (!VisibleInRoom(play, f.target)) return;
+            ward = SelectNaviWard(play, f, f.action);
+            if (!ward.ticks) return;
+        } else if (IsRauruWard(id, f.action)) {
+            if (!Tesseract_CanUseTechnique(id, f.action) || !RauruWardThreat(play, f.target, f.action)) return;
+            ward = SelectRauruWard(play, f, f.action);
+            if (!ward.ticks) return;
+        }
     }
     const bool dispel = IsRauruFieldDispel(f);
     if (dispel) {
@@ -711,7 +805,8 @@ void Fire(PlayState* play, Fighter& f) {
         f.signatureCooldown = f.cooldown + 20;
     }
     if (ward.ticks) {
-        f.naviWard = ward;
+        if (id == TESS_RECRUIT_RAURU) f.spellWard = ward;
+        else f.naviWard = ward;
         for (const auto& charge : ward.charges) {
             if (charge.ally) Spark(play, charge.ally->focus.pos, f.kit->color);
         }
@@ -908,6 +1003,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.follow = f.evade = f.ward = 0;
     if (!keepFieldEffects) {
         f.naviWard = {};
+        f.spellWard = {};
         f.dispelled = nullptr;
     }
     f.blockedThreat = nullptr;
@@ -1057,7 +1153,9 @@ void Fight(PlayState* play, Fighter& f) {
                 if (crossedStrip) Tesseract_TrialEvent(f.kit->id, TESS_TRIAL_HOVER, f.target);
             }
         }
-        f.windup = IsRauruFieldDispel(f) && action == TESS_ACTION_L55 ? RauruReactionWindup : f.kit->windup;
+        const bool rauruReaction = f.kit->id == TESS_RECRUIT_RAURU && !Tesseract_TrialRunning() &&
+                                   (action == TESS_ACTION_L40 || action == TESS_ACTION_L55);
+        f.windup = rauruReaction ? RauruReactionWindup : f.kit->windup;
     }
 }
 
@@ -1106,7 +1204,7 @@ void Update(Actor* actor, PlayState* play) {
             }
             if (--f.naviWard.ticks == 0 || !CombatNearby(play, f) ||
                 std::none_of(f.naviWard.charges.begin(), f.naviWard.charges.end(),
-                    [](const NaviWard::Charge& charge) { return charge.ally != nullptr; })) {
+                    [](const AllyWard::Charge& charge) { return charge.ally != nullptr; })) {
                 f.naviWard = {};
             }
         }
@@ -1153,6 +1251,22 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (f.signatureCooldown) {
         --f.signatureCooldown;
+    }
+    if (f.spellWard.ticks) {
+        const auto& charge = f.spellWard.charges[0];
+        if (charge.pending) {
+            // Let the native shield resolve first, then extinguish the absorbed fireball.
+            if (charge.threat && charge.threat->update && charge.threat->params == 0) {
+                auto& fire = *reinterpret_cast<EnAnubiceFire*>(const_cast<Actor*>(charge.threat));
+                fire.unk_15A = 0;
+                fire.actor.velocity = {};
+            }
+            Spark(play, charge.hit, f.kit->color);
+            Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+            f.spellWard = {};
+        } else if (--f.spellWard.ticks == 0 || LivingWardAlly(play, charge.id) != charge.ally) {
+            f.spellWard = {};
+        }
     }
     ResolveHit(play, f);
     if (regrouping && !f.burst && !Tesseract_TrialRunning()) {
@@ -1298,6 +1412,9 @@ void Forget(void* ref) {
             if (charge.ally == ref) charge = {};
             if (charge.threat == ref) charge.threat = nullptr;
         }
+        auto& spellCharge = f->spellWard.charges[0];
+        if (spellCharge.ally == ref) f->spellWard = {};
+        else if (spellCharge.threat == ref) spellCharge.threat = nullptr;
     }
     marks.erase(std::remove_if(marks.begin(), marks.end(), [ref](const Mark& m) { return m.enemy == ref; }), marks.end());
     std::erase(warnedWindups, static_cast<Actor*>(ref));
@@ -1522,19 +1639,11 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         return false;
     }
     Fighter* navi = active[TESS_RECRUIT_NAVI];
+    Fighter* rauru = active[TESS_RECRUIT_RAURU];
     if (receiver->acFlags & AC_HARD) {
-        if (navi && navi->naviWard.ticks && receiver == &GET_PLAYER(play)->shieldQuad.base) {
-            auto& ward = navi->naviWard;
-            ward.shieldContact = attack;
-            ward.shieldFrame = play->gameplayFrames;
-            // The native body cylinder can be tested before the shield quad. Give priority to the real shield hit.
-            auto& lead = ward.charges[0];
-            if (lead.id == TESS_RECRUIT_NONE && lead.pending && lead.contact == attack &&
-                lead.contactFrame == ward.shieldFrame) {
-                lead.contact = nullptr;
-                lead.threat = nullptr;
-                lead.pending = false;
-            }
+        if (receiver == &GET_PLAYER(play)->shieldQuad.base) {
+            if (navi) NoteWardShieldContact(play, navi->naviWard, attack);
+            if (rauru) NoteWardShieldContact(play, rauru->spellWard, attack);
         }
         return false;
     }
@@ -1602,7 +1711,8 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         f.blockFrame = play->gameplayFrames;
         return true;
     }
-    return (navi && AbsorbNaviWard(play, *navi, attack, attackInfo, receiver, receiverInfo, *hit)) ||
+    return (rauru && AbsorbRauruWard(play, *rauru, attack, attackInfo, receiver, receiverInfo, *hit)) ||
+           (navi && AbsorbNaviWard(play, *navi, attack, attackInfo, receiver, receiverInfo, *hit)) ||
            Tesseract_TrialAttackMissed(attack, receiver);
 }
 
