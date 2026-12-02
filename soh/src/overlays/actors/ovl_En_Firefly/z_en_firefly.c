@@ -710,6 +710,7 @@ void EnFirefly_Update(Actor* thisx, PlayState* play2) {
     PlayState* play = play2;
     f32 size = Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_DIMINUTIVE ? TESS_CREATURE_DIMINUTIVE_SCALE : 1.0f;
     f32 focusHeight = 10.0f * size;
+    Tesseract_CreatureWardUpdate(play, &this->actor);
 
     if (this->collider.base.atFlags & AT_HIT) {
         this->collider.base.atFlags &= ~AT_HIT;

@@ -28,6 +28,16 @@ typedef enum {
     TESS_CREATURE_HIGHGUARD = 18,
     TESS_CREATURE_BROADSIDE = 19,
     TESS_CREATURE_NEEDLEPOINT = 20,
+    TESS_CREATURE_IRONHIDE = 21,
+    TESS_CREATURE_GLASSBACK = 22,
+    TESS_CREATURE_PLATED = 23,
+    TESS_CREATURE_HIDEBOUND = 24,
+    TESS_CREATURE_BRISTLING = 25,
+    TESS_CREATURE_PRISMATIC = 26,
+    TESS_CREATURE_GROUNDED = 27,
+    TESS_CREATURE_WARDED = 28,
+    TESS_CREATURE_STEADFAST = 29,
+    TESS_CREATURE_EXPOSED = 30,
     TESS_CREATURE_SECOND_BELL = 101,
     TESS_CREATURE_BROKEN_TEETH = 102,
     TESS_CREATURE_FALLING_LEAF = 103,
@@ -41,6 +51,7 @@ typedef enum {
 } TesseractCreatureAffix;
 
 #define TESS_CREATURE_DIMINUTIVE_SCALE 0.80f
+#define TESS_CREATURE_LIGHT_PROJECTILE (DMG_ARROW_NORMAL | DMG_SLINGSHOT | DMG_BOOMERANG)
 
 void Tesseract_MarkNativeDarkLink(const PlayState* play, const Actor* illusionRoom, const Actor* darkLink);
 f32 Tesseract_ScaleEncounterDamage(const Actor* attacker, const Actor* defender, f32 damage);
@@ -48,6 +59,12 @@ f32 Tesseract_EncounterTravelSpeed(const Actor* actor);
 TesseractCreatureAffix Tesseract_CreatureAffix(const Actor* actor);
 bool Tesseract_CreatureLegacy(const Actor* actor);
 void Tesseract_CreatureTell(PlayState* play, Actor* actor);
+void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, const ColliderInfo* hit, bool tailOnly);
+bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* attack, ColliderInfo* attackInfo,
+                                     Collider* receiver, ColliderInfo* receiverInfo);
+void Tesseract_CreatureWardUpdate(PlayState* play, Actor* actor);
+void Tesseract_CreatureArmorOnContact(PlayState* play, Actor* actor, const Collider* attack);
+bool Tesseract_CreaturePackNearby(PlayState* play, Actor* actor);
 bool Tesseract_CreatureLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance);
 bool Tesseract_CreatureFlightLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance);
 bool Tesseract_CreatureSwingClear(PlayState* play, const Actor* actor, const Sphere16* sphere);

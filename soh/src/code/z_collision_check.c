@@ -4,6 +4,7 @@
 #include "overlays/effects/ovl_Effect_Ss_HitMark/z_eff_ss_hitmark.h"
 #include "soh/Enhancements/Tesseract/Darunia.h"
 #include "soh/Enhancements/Tesseract/Companions.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/Enhancements/Tesseract/Saria.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -1733,6 +1734,10 @@ s32 CollisionCheck_SetATvsAC(PlayState* play, Collider* at, ColliderInfo* atInfo
         Tesseract_FieldDefends(play, at, atInfo, ac, acInfo, hitPos)) {
         return 0;
     }
+    if (gSaveContext.ship.tesseractEnabled && (at->atFlags & AT_TYPE_PLAYER) &&
+        Tesseract_CreatureDefenseContact(play, at, atInfo, ac, acInfo)) {
+        return 1;
+    }
     if (ac->acFlags & AC_HARD && at->actor != NULL && ac->actor != NULL) {
         CollisionCheck_SetBounce(at, ac);
         if (at->actor->category == ACTORCAT_NPC) {
@@ -2664,6 +2669,13 @@ void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collid
             if ((colAC->acFlags & colAT->atFlags & AC_TYPE_ALL) && (colAT != colAC)) {
                 if (!(colAT->atFlags & AT_SELF) && colAT->actor != NULL && colAC->actor == colAT->actor) {
                     continue;
+                }
+                if (gSaveContext.ship.tesseractEnabled && (colAT->atFlags & AT_BOUNCED) && colAT->at == colAC->actor) {
+                    TesseractCreatureAffix affix = Tesseract_CreatureAffix(colAC->actor);
+                    if (affix == TESS_CREATURE_PLATED || affix == TESS_CREATURE_WARDED) {
+                        // Do not let the quad's nearest-hit check clear this deflection against another hurtbox.
+                        continue;
+                    }
                 }
                 sACVsFuncs[colAT->shape][colAC->shape](play, colChkCtx, colAT, colAC);
             }

@@ -25,6 +25,7 @@ extern PlayState* gPlayState;
 
 namespace {
 constexpr u8 NativePackSize = 2;
+constexpr u16 CreatureDefenseRules = 4;
 enum CreatureRoom : u8 { Forest = 1, Fire = 2 };
 
 struct PackRoom {
@@ -92,6 +93,16 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_STONE_RAIN, Forest, "of Stone Rain", "A stagger marks falling stones", "Look out for those marked spots!" },
     { TESS_CREATURE_RETURNING_SPARKS, Forest, "of Returning Sparks", "A missed spark returns once", "The spark can come back!" },
     { TESS_CREATURE_CRACKED_FLOOR, Forest, "of the Cracked Floor", "A missed heavy slash causes a tremor", "Move clear of the missed swing!" },
+    { TESS_CREATURE_IRONHIDE, Forest, "Ironhide", "Resists basic hits until an impact breaks its guard", "A hammer or blast can break its armor!" },
+    { TESS_CREATURE_GLASSBACK, Forest, "Glassback", "Resists front hits and takes extra damage from behind", "Try striking from behind!" },
+    { TESS_CREATURE_PLATED, Forest, "Plated", "Deflects one light shot each time it raises its guard", "The raised plates turn aside the first light shot!" },
+    { TESS_CREATURE_HIDEBOUND, Forest, "Hidebound", "Resists slashes and takes normal impact damage", "Try a blunt weapon instead!" },
+    { TESS_CREATURE_BRISTLING, Forest, "Bristling", "Counters nearby contact after bracing", "Step back when it braces!" },
+    { TESS_CREATURE_PRISMATIC, Forest, "Prismatic", "Resists the last element until staggered", "Change elements or stagger it!" },
+    { TESS_CREATURE_GROUNDED, Forest, "Grounded", "Cuts off airborne knock-up and staggers longer", "A stun holds it for longer!" },
+    { TESS_CREATURE_WARDED, Forest | Fire, "Warded", "A renewing ward absorbs one spell or elemental arrow", "Watch for its ward to fade!" },
+    { TESS_CREATURE_STEADFAST, Forest, "Steadfast", "Recovers from stagger faster near its pack", "Split it from the pack first!" },
+    { TESS_CREATURE_EXPOSED, Forest, "Exposed", "Starts vulnerable and gains armor when its first attack lands", "Strike early and block its claws!" },
 };
 
 struct Member {
@@ -125,6 +136,14 @@ struct Encounter {
     bool projectilePending = false;
     bool affixSeen = false;
     bool legacy = false;
+    bool ironhideBroken = false;
+    bool exposedArmored = false;
+    bool wardReady = false;
+    s16 wardCooldown = 0;
+    u32 prismaticElement = 0;
+    const Actor* absorbedFire = nullptr;
+    const Collider* blockedAttack = nullptr;
+    u32 blockedFrame = 0;
 } current;
 
 // A distinct RNG stream from item placement and equipment rolls. Room keys stay fixed across visits.
@@ -149,6 +168,10 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
     for (const auto& affix : Affixes) {
         // The eligible list is part of a seed's encounter rules.
         if (save.rulesVersion < 3 && affix.id >= TESS_CREATURE_DIMINUTIVE && affix.id <= TESS_CREATURE_NEEDLEPOINT) {
+            continue;
+        }
+        if (save.rulesVersion < CreatureDefenseRules && affix.id >= TESS_CREATURE_IRONHIDE &&
+            affix.id <= TESS_CREATURE_EXPOSED) {
             continue;
         }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -503,6 +526,7 @@ void Register() {
     gi->RegisterGameHookForFilter<GameInteractor::OnBossDefeat>([](void*) { return CanAwardGear(gPlayState); },
                                                                AwardBossGear);
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>([](void* ptr) {
+        if (current.absorbedFire == ptr) current.absorbedFire = nullptr;
         if (auto* m = Find(static_cast<Actor*>(ptr))) {
             m->actor = nullptr;
         }
@@ -598,6 +622,21 @@ void Mark(PlayState* play, Vec3f point, Color_RGBA8 color) {
     EffectSsKiraKira_SpawnSmall(play, &point, &still, &still, &color, &edge);
 }
 
+constexpr u32 ArmorBreakImpact = DMG_EXPLOSIVE | DMG_HAMMER;
+constexpr u32 FireDamage = DMG_ARROW_FIRE | DMG_MAGIC_FIRE;
+constexpr u32 IceDamage = DMG_ARROW_ICE | DMG_MAGIC_ICE;
+constexpr u32 LightDamage = DMG_ARROW_LIGHT | DMG_MAGIC_LIGHT;
+
+void DefenseSparks(PlayState* play, Actor* actor, Color_RGBA8 color) {
+    auto center = actor->focus.pos;
+    center.y += 6.0f;
+    const s16 rotation = static_cast<s16>(play->gameplayFrames * 0x1200u);
+    for (int i = 0; i < 3; ++i) {
+        const s16 angle = static_cast<s16>(rotation + i * 0x5555);
+        Mark(play, Along(center, angle, 20.0f), color);
+    }
+}
+
 void Fragment(PlayState* play, Vec3f point, Vec3f velocity, s16 scale) {
     Vec3f still{};
     EffectSsHahen_Spawn(play, &point, &velocity, &still, 0, scale, -1, 10, nullptr);
@@ -657,6 +696,168 @@ void FloorTell(PlayState* play, Actor* actor, Vec3f point, float radius) {
 
 extern "C" bool Tesseract_CreatureFlightLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance) {
     return current.room && InRoom(play, *current.room) && ClearLine(play, *origin, Along(*origin, yaw, distance));
+}
+
+extern "C" void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, const ColliderInfo* hit, bool tailOnly) {
+    const auto affix = Tesseract_CreatureAffix(actor);
+    if (affix < TESS_CREATURE_IRONHIDE || affix > TESS_CREATURE_EXPOSED || !InRoom(play, *current.room) ||
+        !hit->acHitInfo) {
+        return;
+    }
+    const u32 flags = hit->acHitInfo->toucher.dmgFlags;
+    auto* attack = hit->acHit;
+    auto* source = attack ? attack->actor : nullptr;
+    const u32 element = flags & (FireDamage | IceDamage | LightDamage);
+    int damage = actor->colChkInfo.damage;
+    switch (affix) {
+        case TESS_CREATURE_IRONHIDE:
+            if (!current.ironhideBroken && (flags & ArmorBreakImpact)) {
+                current.ironhideBroken = true;
+                DefenseSparks(play, actor, { 255, 191, 110, 255 });
+                Audio_PlayActorSound2(actor, NA_SE_IT_SHIELD_BOUND);
+            }
+            if (!current.ironhideBroken && damage > 0 &&
+                (flags & (DMG_DEKU_STICK | DMG_SLASH | DMG_ARROW_NORMAL | DMG_SLINGSHOT))) {
+                damage = std::max(1, damage / 2);
+            }
+            break;
+        case TESS_CREATURE_GLASSBACK: {
+            s16 incomingYaw = source ? Actor_WorldYawTowardActor(actor, source) : actor->yawTowardsPlayer;
+            if (source && source->id == ACTOR_EN_ARROW) {
+                incomingYaw = static_cast<s16>(source->world.rot.y + 0x8000);
+            }
+            const int angle = std::abs(static_cast<int>(static_cast<s16>(incomingYaw - actor->shape.rot.y)));
+            if (tailOnly || angle > 19000) damage *= 5;
+            else if (damage > 0 && angle <= 0x3000) damage = std::max(1, damage / 2);
+            break;
+        }
+        case TESS_CREATURE_HIDEBOUND: {
+            const auto* player = GET_PLAYER(play);
+            const bool thrust = source == &player->actor && player->meleeWeaponAnimation >= PLAYER_MWA_STAB_1H &&
+                                player->meleeWeaponAnimation <= PLAYER_MWA_STAB_COMBO_2H;
+            if (damage > 0 && (flags & DMG_SWORD) && !thrust) damage = std::max(1, damage / 2);
+            break;
+        }
+        case TESS_CREATURE_PRISMATIC:
+            if (flags & (ArmorBreakImpact | DMG_DEKU_NUT | DMG_BOOMERANG | DMG_HOOKSHOT)) {
+                current.prismaticElement = 0;
+            } else if (damage > 0 && element) {
+                const u32 family = (element & FireDamage) ? FireDamage : (element & IceDamage) ? IceDamage : LightDamage;
+                if (current.prismaticElement == family) {
+                    damage = std::max(1, damage / 2);
+                } else {
+                    current.prismaticElement = family;
+                    const Color_RGBA8 color = family == FireDamage ? Color_RGBA8{ 255, 133, 88, 255 }
+                                             : family == IceDamage ? Color_RGBA8{ 119, 209, 255, 255 }
+                                                                   : Color_RGBA8{ 255, 239, 153, 255 };
+                    DefenseSparks(play, actor, color);
+                }
+            }
+            break;
+        case TESS_CREATURE_EXPOSED:
+            if (damage > 0) {
+                if (!current.exposedArmored) damage += std::max(1, damage / 2);
+                else if (flags & (DMG_SWORD | DMG_DEKU_STICK | DMG_SLINGSHOT | DMG_ARROW_NORMAL | DMG_HAMMER |
+                                  DMG_EXPLOSIVE | DMG_HOOKSHOT | DMG_BOOMERANG)) {
+                    damage = std::max(1, damage / 2);
+                }
+            }
+            break;
+        default:
+            break;
+    }
+    actor->colChkInfo.damage = static_cast<u8>(std::clamp(damage, 0, 255));
+}
+
+extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* attack, ColliderInfo* attackInfo,
+                                                Collider* receiver, ColliderInfo* receiverInfo) {
+    auto* actor = receiver->actor;
+    const auto affix = Tesseract_CreatureAffix(actor);
+    if ((affix != TESS_CREATURE_PLATED && affix != TESS_CREATURE_WARDED) || !InRoom(play, *current.room)) {
+        return false;
+    }
+    const u32 flags = attackInfo->toucher.dmgFlags;
+    const bool damaging = !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) &&
+                          !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE);
+    const bool sameContact = current.blockedAttack == attack && current.blockedFrame == play->gameplayFrames;
+    if (affix == TESS_CREATURE_PLATED) {
+        auto* wolf = reinterpret_cast<EnWf*>(actor);
+        if (receiver != &wolf->colliderSpheres.base) {
+            // The registered guard precedes its body. Keep the same deflected hit out of both hurtboxes.
+            return sameContact;
+        }
+        current.blockedAttack = attack;
+        current.blockedFrame = play->gameplayFrames;
+        if (flags & TESS_CREATURE_LIGHT_PROJECTILE) {
+            // Consume the plate in collision order so a second projectile in this tick can reach the body.
+            for (auto& part : wolf->colliderSpheresElements) part.info.bumper.dmgFlags &= ~TESS_CREATURE_LIGHT_PROJECTILE;
+        }
+        return false;
+    }
+
+    if (!(flags & (FireDamage | IceDamage | LightDamage)) || !damaging) {
+        return false;
+    }
+    const auto* source = attack->actor;
+    // A second hurtbox can report the same hit. Din's Fire can also overlap the ward over many ticks.
+    if (sameContact || (source && source == current.absorbedFire)) {
+        return true;
+    }
+    if (!current.wardReady) return false;
+    current.wardReady = false;
+    current.wardCooldown = 110;
+    current.blockedAttack = attack;
+    current.blockedFrame = play->gameplayFrames;
+    if (source && source->id == ACTOR_MAGIC_FIRE) current.absorbedFire = source;
+    if (source && source->id == ACTOR_EN_ARROW) {
+        // Let the native arrow rebound without attaching the warded actor or crediting a landed attack.
+        attack->atFlags |= AT_HIT | AT_BOUNCED;
+        attack->at = actor;
+        attackInfo->atHit = receiver;
+        attackInfo->atHitInfo = receiverInfo;
+        attackInfo->toucherFlags |= TOUCH_HIT;
+    }
+    DefenseSparks(play, actor, { 205, 242, 255, 255 });
+    Audio_PlayActorSound2(actor, NA_SE_IT_SHIELD_BOUND);
+    return true;
+}
+
+extern "C" void Tesseract_CreatureWardUpdate(PlayState* play, Actor* actor) {
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_WARDED || !InRoom(play, *current.room)) return;
+    if (current.wardCooldown > 0 && --current.wardCooldown > 0) return;
+    const Color_RGBA8 blue{ 117, 206, 255, 255 };
+    if (!current.wardReady) {
+        current.wardReady = true;
+        DefenseSparks(play, actor, blue);
+        Audio_PlayActorSound2(actor, NA_SE_EN_LIGHT_ARROW_HIT);
+    } else if (play->gameplayFrames % 12 == 0) {
+        DefenseSparks(play, actor, blue);
+    }
+}
+
+extern "C" void Tesseract_CreatureArmorOnContact(PlayState* play, Actor* actor, const Collider* attack) {
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_EXPOSED || !InRoom(play, *current.room) ||
+        current.exposedArmored || (attack->atFlags & (AT_HIT | AT_BOUNCED)) != AT_HIT || !attack->at) {
+        return;
+    }
+    current.exposedArmored = true;
+    DefenseSparks(play, actor, { 255, 205, 105, 255 });
+    Audio_PlayActorSound2(actor, NA_SE_IT_SHIELD_BOUND);
+}
+
+extern "C" bool Tesseract_CreaturePackNearby(PlayState* play, Actor* actor) {
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_STEADFAST || !InRoom(play, *current.room)) return false;
+    for (u8 i = 1; i < current.count; ++i) {
+        const auto& member = current.members[i];
+        auto* ally = member.actor;
+        if (ally && member.prepared && !member.defeated && ally->update && ally->colChkInfo.health &&
+            (ally->flags & ACTOR_FLAG_ATTENTION_ENABLED) && ally->room == actor->room &&
+            std::fabs(ally->world.pos.y - actor->world.pos.y) < 40.0f &&
+            Actor_WorldDistXZToActor(actor, ally) < 110.0f && ClearLine(play, actor->focus.pos, ally->focus.pos)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 extern "C" bool Tesseract_CreatureLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance) {
@@ -724,11 +925,16 @@ extern "C" bool Tesseract_CreatureSkitter(PlayState* play, const Actor* actor, s
 
 extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
-    if (id < TESS_CREATURE_SECOND_BELL || !InRoom(play, *current.room)) return;
+    if ((id < TESS_CREATURE_SECOND_BELL && id != TESS_CREATURE_BRISTLING) || !InRoom(play, *current.room)) return;
     auto point = actor->world.pos;
     if (!SafeFloor(play, point)) return;
     auto& hazards = current.hazards;
     switch (id) {
+        case TESS_CREATURE_BRISTLING: {
+            const s16 radius = OpenRadius(play, point, 29);
+            if (radius >= 21 && StartHazard(play, actor, hazards[0], point, yaw, 7)) hazards[0].radiusLimit = radius;
+            break;
+        }
         case TESS_CREATURE_SECOND_BELL:
             if (!hazards[0].ticks && !hazards[0].registered) {
                 const s16 radius = OpenRadius(play, point, 72);
@@ -807,7 +1013,11 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
 
 extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
     const auto id = Tesseract_CreatureAffix(actor);
-    if (id < TESS_CREATURE_SECOND_BELL || !InRoom(play, *current.room)) return;
+    if ((id < TESS_CREATURE_SECOND_BELL && id != TESS_CREATURE_BRISTLING) || !InRoom(play, *current.room)) return;
+    if (id == TESS_CREATURE_BRISTLING && reinterpret_cast<EnWf*>(actor)->action != WOLFOS_ACTION_AFFIX) {
+        current.hazards[0] = {};
+        return;
+    }
     for (auto& hazard : current.hazards) {
         if (!hazard.ticks && !hazard.registered) continue;
         const auto flags = hazard.registered ? hazard.collider.base.atFlags : 0;
@@ -829,6 +1039,10 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         --hazard.ticks;
         auto point = hazard.point;
         switch (id) {
+            case TESS_CREATURE_BRISTLING:
+                if (elapsed == 0) DefenseSparks(play, actor, { 250, 190, 93, 255 });
+                Strike(play, hazard, hazard.radiusLimit, 31, 2);
+                break;
             case TESS_CREATURE_SECOND_BELL: {
                 if (elapsed < 0) {
                     if (elapsed % 5 == 0) Mark(play, Along(point, elapsed * 0x1000, 24), { 255, 205, 100, 255 });

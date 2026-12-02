@@ -1078,14 +1078,22 @@ void EnWf_SomersaultAndAttack(EnWf* this, PlayState* play) {
 
 void EnWf_SetupBlocking(EnWf* this) {
     f32 lastFrame = Animation_GetLastFrame(&gWolfosBlockingAnim);
+    bool plated = Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_PLATED;
 
     if (this->slashStatus != 0) {
         this->slashStatus = -1;
     }
 
+    if (plated && this->action != WOLFOS_ACTION_BLOCKING) {
+        for (s32 i = 2; i < ARRAY_COUNT(this->colliderSpheresElements); ++i) {
+            u32 flags = sJntSphItemsInit[i].info.bumper.dmgFlags;
+            flags &= ~(DMG_ARROW | DMG_SLINGSHOT | DMG_BOOMERANG | DMG_HOOKSHOT);
+            this->colliderSpheresElements[i].info.bumper.dmgFlags = flags | TESS_CREATURE_LIGHT_PROJECTILE;
+        }
+    }
     this->actor.speedXZ = 0.0f;
     this->action = WOLFOS_ACTION_BLOCKING;
-    this->actionTimer = 10;
+    this->actionTimer = plated ? 32 : 10;
 
     Animation_Change(&this->skelAnime, &gWolfosBlockingAnim, 0.0f, 0.0f, lastFrame, ANIMMODE_ONCE_INTERP, -4.0f);
     EnWf_SetupAction(this, EnWf_Blocking);
@@ -1331,34 +1339,56 @@ void func_80B36F40(EnWf* this, PlayState* play) {
     }
 }
 
-void EnWf_UpdateDamage(EnWf* this, PlayState* play) {
+static bool EnWf_CanTakeHit(EnWf* this, TesseractCreatureAffix affix) {
+    return this->action >= WOLFOS_ACTION_WAIT ||
+           (affix == TESS_CREATURE_GROUNDED &&
+            (this->action == WOLFOS_ACTION_BACKFLIP_AWAY || this->action == WOLFOS_ACTION_TURN_TOWARDS_PLAYER));
+}
+
+void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix) {
     if (this->colliderSpheres.base.acFlags & AC_BOUNCED) {
         this->colliderSpheres.base.acFlags &= ~(AC_HIT | AC_BOUNCED);
-        this->colliderCylinderBody.base.acFlags &= ~AC_HIT;
-        this->colliderCylinderTail.base.acFlags &= ~AC_HIT;
-    } else if ((this->colliderCylinderBody.base.acFlags & AC_HIT) ||
-               (this->colliderCylinderTail.base.acFlags & AC_HIT)) {
-        if (this->action >= WOLFOS_ACTION_WAIT) {
+        if (affix != TESS_CREATURE_PLATED) {
+            this->colliderCylinderBody.base.acFlags &= ~AC_HIT;
+            this->colliderCylinderTail.base.acFlags &= ~AC_HIT;
+            return;
+        }
+    }
+    if ((this->colliderCylinderBody.base.acFlags & AC_HIT) ||
+        (this->colliderCylinderTail.base.acFlags & AC_HIT)) {
+        if (EnWf_CanTakeHit(this, affix)) {
             s16 yawDiff = this->actor.yawTowardsPlayer - this->actor.shape.rot.y;
+            bool tailOnly = !(this->colliderCylinderBody.base.acFlags & AC_HIT);
+            const ColliderInfo* incoming = tailOnly ? &this->colliderCylinderTail.info : &this->colliderCylinderBody.info;
 
-            if ((!(this->colliderCylinderBody.base.acFlags & AC_HIT) &&
-                 (this->colliderCylinderTail.base.acFlags & AC_HIT)) ||
-                (ABS(yawDiff) > 19000)) {
+            if (affix != TESS_CREATURE_GLASSBACK && (tailOnly || ABS(yawDiff) > 19000)) {
                 this->actor.colChkInfo.damage *= 4;
             }
 
             this->colliderCylinderBody.base.acFlags &= ~AC_HIT;
             this->colliderCylinderTail.base.acFlags &= ~AC_HIT;
+            if (affix >= TESS_CREATURE_IRONHIDE && affix <= TESS_CREATURE_EXPOSED) {
+                Tesseract_ModifyCreatureDamage(play, &this->actor, incoming, tailOnly);
+            }
 
             if (this->actor.colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC) {
                 this->damageEffect = this->actor.colChkInfo.damageEffect;
                 Actor_SetDropFlag(&this->actor, &this->colliderCylinderBody.info, 1);
                 this->slashStatus = 0;
+                if (affix == TESS_CREATURE_GROUNDED && !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
+                    this->actor.velocity.y = CLAMP_MAX(this->actor.velocity.y, 0.0f);
+                    this->actor.colChkInfo.displacement.y = CLAMP_MAX(this->actor.colChkInfo.displacement.y, 0.0f);
+                    this->actor.speedXZ *= 0.35f;
+                }
+                bool steadfast = affix == TESS_CREATURE_STEADFAST && Tesseract_CreaturePackNearby(play, &this->actor);
 
                 if ((this->actor.colChkInfo.damageEffect == ENWF_DMGEFF_STUN) ||
                     (this->actor.colChkInfo.damageEffect == ENWF_DMGEFF_UNDEF)) {
                     if (this->action != WOLFOS_ACTION_STUNNED) {
-                        Actor_SetColorFilter(&this->actor, 0, 120, 0, 80);
+                        s16 stun = 80;
+                        if (steadfast) stun = 40;
+                        else if (affix == TESS_CREATURE_GROUNDED) stun = 105;
+                        Actor_SetColorFilter(&this->actor, 0, 120, 0, stun);
                         Actor_ApplyDamage(&this->actor);
                         EnWf_SetupStunned(this);
                     }
@@ -1374,6 +1404,8 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play) {
                         Enemy_StartFinishingBlow(play, &this->actor);
                     } else {
                         EnWf_SetupDamaged(this);
+                        if (steadfast) this->skelAnime.playSpeed *= 1.65f;
+                        else if (affix == TESS_CREATURE_GROUNDED) this->skelAnime.playSpeed *= 0.75f;
                     }
                 }
             }
@@ -1391,6 +1423,7 @@ typedef enum {
     WOLFOS_AFFIX_WEAVE,
     WOLFOS_AFFIX_CAST,
     WOLFOS_AFFIX_LIGHTFOOT,
+    WOLFOS_AFFIX_BRACE,
 } EnWfAffixMotion;
 
 static void EnWf_AffixAction(EnWf* this, PlayState* play) {
@@ -1417,7 +1450,7 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
             Animation_Change(&this->skelAnime, &gWolfosBackflippingAnim, -1.0f, end, 0.0f, ANIMMODE_ONCE, -3.0f);
             actor->velocity.y = 10.0f;
             Audio_PlayActorSound2(actor, NA_SE_EN_STAL_JUMP);
-        } else if (motion == WOLFOS_AFFIX_CAST) {
+        } else if (motion == WOLFOS_AFFIX_CAST || motion == WOLFOS_AFFIX_BRACE) {
             Tesseract_CreatureHazard(play, actor, this->affixYaw);
             Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_ATTACK);
         } else {
@@ -1425,7 +1458,7 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
         }
     }
 
-    if (motion == WOLFOS_AFFIX_CAST) {
+    if (motion == WOLFOS_AFFIX_CAST || motion == WOLFOS_AFFIX_BRACE) {
         if (left == 0) EnWf_SetupWait(this);
         return;
     }
@@ -1483,7 +1516,12 @@ static void EnWf_StartAffix(EnWf* this, PlayState* play, EnWfAffixMotion motion,
     this->slashStatus = 0;
     this->actor.speedXZ = 0.0f;
     this->actor.shape.rot.y = this->actor.yawTowardsPlayer;
-    Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -3.0f);
+    if (motion == WOLFOS_AFFIX_BRACE) {
+        Animation_Change(&this->skelAnime, &gWolfosBlockingAnim, 0.0f, 0.0f,
+                         Animation_GetLastFrame(&gWolfosBlockingAnim), ANIMMODE_ONCE_INTERP, -3.0f);
+    } else {
+        Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -3.0f);
+    }
     if (tell > 1) {
         Audio_PlayActorSound2(&this->actor, NA_SE_EN_WOLFOS_CRY);
         Actor_SpawnFloorDustRing(play, &this->actor, &this->actor.world.pos, 24, 4, 2.4f, 150, 15, false);
@@ -1627,6 +1665,21 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
          this->action != WOLFOS_ACTION_RUN_AROUND_PLAYER && this->action != WOLFOS_ACTION_SEARCH_FOR_PLAYER)) return;
 
     switch (affix) {
+        case TESS_CREATURE_PLATED:
+            if (distance > 64 && distance < 175 && player->heldActor && player->heldActor->id == ACTOR_EN_ARROW &&
+                player->heldActor->parent == &player->actor && (player->stateFlags1 & PLAYER_STATE1_READY_TO_FIRE) &&
+                Player_IsFacingActor(actor, 0x2800, play)) {
+                actor->shape.rot.y = toward;
+                this->affixCooldown = 85;
+                Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_CRY);
+                EnWf_SetupBlocking(this);
+            }
+            break;
+        case TESS_CREATURE_BRISTLING:
+            if (distance < 82 && Tesseract_CreatureLane(play, &actor->world.pos, toward, 30)) {
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, 14, 8);
+            }
+            break;
         case TESS_CREATURE_LOWGUARD:
             if (EnWf_HighProjectile(this, play)) EnWf_StartShapeGuard(this, play, true);
             break;
@@ -1722,7 +1775,12 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     if (affix == TESS_CREATURE_CRACKED_FLOOR && before == WOLFOS_ACTION_SLASH &&
         this->colliderSpheres.base.atFlags & (AT_HIT | AT_BOUNCED)) this->affixSlashContact = true;
 
-    EnWf_UpdateDamage(this, play);
+    if (affix == TESS_CREATURE_EXPOSED && before == WOLFOS_ACTION_SLASH) {
+        Tesseract_CreatureArmorOnContact(play, &this->actor, &this->colliderSpheres.base);
+    } else if (affix == TESS_CREATURE_WARDED && before != WOLFOS_ACTION_WAIT_TO_APPEAR) {
+        Tesseract_CreatureWardUpdate(play, &this->actor);
+    }
+    EnWf_UpdateDamage(this, play, affix);
 
     if (affix != TESS_CREATURE_ORDINARY && this->actor.colChkInfo.health) {
         bool stagger = (this->action == WOLFOS_ACTION_DAMAGED || this->action == WOLFOS_ACTION_STUNNED) &&
@@ -1796,7 +1854,10 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
 
     CollisionCheck_SetOC(play, &play->colChkCtx, &this->colliderSpheres.base);
 
-    if (this->action >= WOLFOS_ACTION_WAIT) {
+    if (affix == TESS_CREATURE_PLATED && this->action == WOLFOS_ACTION_BLOCKING) {
+        CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderSpheres.base);
+    }
+    if (EnWf_CanTakeHit(this, affix)) {
         if ((this->actor.colorFilterTimer == 0) || !(this->actor.colorFilterParams & 0x4000)) {
             Collider_UpdateCylinder(&this->actor, &this->colliderCylinderBody);
             CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderCylinderTail.base);
@@ -1816,7 +1877,12 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         }
         if (guard) CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderSpheres.base);
     }
-    if (this->action == WOLFOS_ACTION_BLOCKING) {
+    if (this->action == WOLFOS_ACTION_BLOCKING && affix != TESS_CREATURE_PLATED) {
+        if (affix == TESS_CREATURE_IRONHIDE) {
+            for (s32 i = 2; i < ARRAY_COUNT(this->colliderSpheresElements); ++i) {
+                this->colliderSpheresElements[i].info.bumper.dmgFlags &= ~(DMG_HAMMER | DMG_EXPLOSIVE);
+            }
+        }
         CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderSpheres.base);
     }
 
