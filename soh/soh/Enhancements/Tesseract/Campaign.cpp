@@ -96,6 +96,7 @@ void Tesseract_InitCampaign(u8 lead, u8 outfit) {
 void Tesseract_InitRun(u8 lead, u8 outfit, u8 mode, const char* seed) {
     Tesseract_InitCampaign(lead, outfit);
     auto& campaign = gSaveContext.ship.tesseract;
+    campaign.rulesVersion = 3;
     campaign.mode = mode;
     campaign.seed = SohUtils::Hash(seed);
     snprintf(campaign.seedText, sizeof(campaign.seedText), "%s", seed);

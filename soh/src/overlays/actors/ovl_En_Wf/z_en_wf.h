@@ -49,7 +49,8 @@ typedef enum {
     /* 12 */ WOLFOS_ACTION_RECOIL_FROM_BLOCKED_SLASH,
     /* 14 */ WOLFOS_ACTION_SIDESTEP = 14,
     /* 15 */ WOLFOS_ACTION_STUNNED,
-    /* 16 */ WOLFOS_ACTION_AFFIX
+    /* 16 */ WOLFOS_ACTION_AFFIX,
+    /* 17 */ WOLFOS_ACTION_SHAPE_GUARD,
 } EnWfAction;
 
 typedef struct EnWf {
@@ -83,6 +84,7 @@ typedef struct EnWf {
     /* 0x04C8 */ Vec3f unk_4C8;
     /* 0x04D4 */ Vec3s unk_4D4;
     Vec3f affixMeleePoint;
+    u32 affixClawFrame;
     s16 affixYaw;
     s16 affixTicks;
     s16 affixActiveTicks;

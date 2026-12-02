@@ -73,6 +73,15 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_CREEPING, Forest, "Creeping", "Creeps forward in a long feint", "Wait for the real swing!" },
     { TESS_CREATURE_WAYWARD, Forest, "Wayward", "Changes lanes before swinging", "Watch the change of direction!" },
     { TESS_CREATURE_TOWERING, Forest | Fire, "Towering", "Extra Large with longer reach", "Watch its reach!" },
+    { TESS_CREATURE_DIMINUTIVE, Forest | Fire, "Diminutive", "Smaller body and hitboxes", "Aim at its smaller body!" },
+    { TESS_CREATURE_HULKING, Forest, "Hulking", "Slow windup with a staggering blow", "Get clear before the heavy slash!" },
+    { TESS_CREATURE_ANCHORFOOT, Forest, "Anchorfoot", "Resists being pushed while grounded", "It braces on the ground!" },
+    { TESS_CREATURE_LIGHTFOOT, Forest, "Lightfoot", "Recovers quickly after a leap", "Be ready as it lands!" },
+    { TESS_CREATURE_LONGARMED, Forest, "Longarmed", "Reaches farther during its swing", "Give its claws more room!" },
+    { TESS_CREATURE_LOWGUARD, Forest, "Lowguard", "Ducks high projectiles", "Aim low when it crouches!" },
+    { TESS_CREATURE_HIGHGUARD, Forest, "Highguard", "Raises a guard against overhead swings", "Strike around its raised guard!" },
+    { TESS_CREATURE_BROADSIDE, Forest, "Broadside", "Sweeps a wider arc more slowly", "Back away from the wide sweep!" },
+    { TESS_CREATURE_NEEDLEPOINT, Forest, "Needlepoint", "Thrusts farther in a narrow lane", "Step to the side of its thrust!" },
     { TESS_CREATURE_SECOND_BELL, Forest, "of the Second Bell", "A blocked pulse rings again", "A block can trigger another pulse!" },
     { TESS_CREATURE_BROKEN_TEETH, Forest, "of Broken Teeth", "Spits fragments at low health", "Watch for the scatter!" },
     { TESS_CREATURE_FALLING_LEAF, Fire, "of the Falling Leaf", "Drifts sideways late in its dive", "The dive is veering sideways!" },
@@ -138,6 +147,10 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
     const CreatureAffix* eligible[ARRAY_COUNT(Affixes)];
     unsigned count = 0;
     for (const auto& affix : Affixes) {
+        // The eligible list is part of a seed's encounter rules.
+        if (save.rulesVersion < 3 && affix.id >= TESS_CREATURE_DIMINUTIVE && affix.id <= TESS_CREATURE_NEEDLEPOINT) {
+            continue;
+        }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -195,8 +208,9 @@ void Prepare(Member& member, bool lead) {
     if (current.affix->id == TESS_CREATURE_BROKEN_TEETH) {
         reinterpret_cast<EnWf*>(actor)->affixMaxHealth = actor->colChkInfo.health;
     }
-    if (current.affix->id != TESS_CREATURE_TOWERING) return;
-    constexpr float size = 1.25f;
+    const bool small = current.affix->id == TESS_CREATURE_DIMINUTIVE;
+    if (!small && current.affix->id != TESS_CREATURE_TOWERING) return;
+    const float size = small ? TESS_CREATURE_DIMINUTIVE_SCALE : 1.25f;
     actor->scale.x *= size;
     actor->scale.y *= size;
     actor->scale.z *= size;
@@ -205,8 +219,17 @@ void Prepare(Member& member, bool lead) {
         for (auto* collider : { &wolf->colliderCylinderBody, &wolf->colliderCylinderTail }) {
             collider->dim.radius = static_cast<s16>(collider->dim.radius * size);
             collider->dim.height = static_cast<s16>(collider->dim.height * size);
+            if (small) collider->dim.yShift = static_cast<s16>(collider->dim.yShift * size);
         }
-        for (auto& limb : wolf->colliderSpheresElements) limb.dim.scale *= size;
+        for (auto& limb : wolf->colliderSpheresElements) {
+            limb.dim.scale *= size;
+            if (small) limb.dim.worldSphere.radius = static_cast<s16>(limb.dim.modelSphere.radius * limb.dim.scale);
+        }
+        if (small) {
+            actor->colChkInfo.cylRadius = static_cast<s16>(actor->colChkInfo.cylRadius * size);
+            actor->colChkInfo.cylHeight = static_cast<s16>(actor->colChkInfo.cylHeight * size);
+            actor->shape.shadowScale *= size;
+        }
     } else {
         auto* bat = reinterpret_cast<EnFirefly*>(actor);
         auto& sphere = bat->collider.elements[0].dim.worldSphere;
@@ -648,6 +671,27 @@ extern "C" bool Tesseract_CreatureLane(PlayState* play, const Vec3f* origin, s16
     }
     end.y -= 20;
     return SafeFloor(play, end);
+}
+
+extern "C" bool Tesseract_CreatureSwingClear(PlayState* play, const Actor* actor, const Sphere16* sphere) {
+    if (!current.room || actor->room != current.room->room || !InRoom(play, *current.room) ||
+        !(actor->bgCheckFlags & BGCHECKFLAG_GROUND)) return false;
+    Vec3f center{ static_cast<float>(sphere->center.x), static_cast<float>(sphere->center.y),
+                        static_cast<float>(sphere->center.z) };
+    Vec3f origin = actor->world.pos;
+    if (!SafeFloor(play, origin)) return false;
+    origin.y += 22.0f;
+    const s16 yaw = Math_Vec3f_Yaw(&origin, &center);
+    for (const Vec3f edge : { Along(center, yaw, sphere->radius), Along(center, yaw - 0x4000, sphere->radius),
+                            Along(center, yaw + 0x4000, sphere->radius) }) {
+        if (!ClearLine(play, origin, edge)) return false;
+        for (float fraction = 0.25f; fraction <= 1.0f; fraction += 0.25f) {
+            Vec3f floor{ origin.x + (edge.x - origin.x) * fraction, actor->world.pos.y,
+                         origin.z + (edge.z - origin.z) * fraction };
+            if (!SafeFloor(play, floor)) return false;
+        }
+    }
+    return true;
 }
 
 extern "C" void Tesseract_CreatureProjectileImpact(PlayState* play, const Vec3f* impact, const Actor* target) {
