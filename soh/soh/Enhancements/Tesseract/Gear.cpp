@@ -82,11 +82,77 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
-enum class Stream : u32 { Quest = 2, Vendor, OrdinaryChance, OrdinaryItem, NamedChance, NamedItem, Miniboss, Boss, Finale };
+enum class Stream : u32 {
+    Quest = 2, Vendor, OrdinaryChance, OrdinaryItem, NamedChance, NamedItem, Miniboss, Boss, Finale,
+    QuestBasicPrefix, VendorBasicPrefix, OrdinaryBasicPrefix
+};
 constexpr u32 GearRules = 2;
 constexpr int FirstNamedClaim = 64;
 constexpr int FirstQuestClaim = 112;
 constexpr int FixedPendingSlots = TESS_GEAR_CLAIMS * 2;
+
+struct PrefixEntry {
+    const char* name;
+    const char* value;
+    Effect stat;
+    u64 bases;
+};
+
+static_assert(TESS_GEAR_BASE_COUNT <= 64);
+constexpr u64 BaseBit(u8 base) { return u64{1} << base; }
+
+// The table index plus one is the saved EP001 through EP010 identity.
+constexpr PrefixEntry BasicPrefixes[] = {
+    { "Keen", "+1 slice damage", None,
+      BaseBit(TESS_FIELD_SWORD) | BaseBit(TESS_SCOUT_BLADE) | BaseBit(TESS_DUNE_SCIMITAR) |
+          BaseBit(TESS_FORGE_GREATBLADE) },
+    { "Heavy", "+1 impact damage", None, BaseBit(TESS_GUARD_HAMMER) | BaseBit(TESS_FORGE_HAMMER) },
+    { "Truepoint", "+1 thrust damage", None, BaseBit(TESS_SCOUT_SPEAR) },
+    { "Stalwart", "Firmer phys guard", None,
+      BaseBit(TESS_TRAILKEEPER_SHIELD) | BaseBit(TESS_KITE_SHIELD) | BaseBit(TESS_REED_BUCKLER) |
+          BaseBit(TESS_SPIRIT_MIRROR) },
+    { "Steadyhand", "Tighter Z bow aim", None, BaseBit(TESS_SCOUT_BOW) },
+    { "Quickdraw", "Needle ready -1", None, BaseBit(TESS_NEEDLE_SET) },
+    { "Clearcast", "Intelligence +1", Intelligence,
+      BaseBit(TESS_CHANNELING_ROD) | BaseBit(TESS_FAIRY_FOCUS) | BaseBit(TESS_PRISM_FOCUS) | BaseBit(TESS_STAR_LENS) },
+    { "Broadgrip", "Stamina +1", Stamina,
+      BaseBit(TESS_SCOUT_BOW) | BaseBit(TESS_FAIRY_BOW) | BaseBit(TESS_FORGE_HAMMER) | BaseBit(TESS_FORGE_GREATBLADE) },
+    { "Taut", "Dexterity +1", Dexterity, BaseBit(TESS_SCOUT_BOW) | BaseBit(TESS_FAIRY_BOW) | BaseBit(TESS_WATER_TETHER) },
+    { "Balanced", "Strength +1", Strength,
+      BaseBit(TESS_FIELD_SWORD) | BaseBit(TESS_SCOUT_BLADE) | BaseBit(TESS_GUARD_HAMMER) |
+          BaseBit(TESS_SCOUT_SPEAR) | BaseBit(TESS_DUNE_SCIMITAR) },
+};
+static_assert(ARRAY_COUNT(BasicPrefixes) == static_cast<u8>(BasicPrefix::Balanced));
+
+static const PrefixEntry* PrefixFor(u8 prefix) {
+    return prefix && prefix <= ARRAY_COUNT(BasicPrefixes) ? &BasicPrefixes[prefix - 1] : nullptr;
+}
+
+const char* PrefixName(const TesseractGearCopy& copy) {
+    const auto* prefix = PrefixFor(copy.prefix);
+    return prefix ? prefix->name : nullptr;
+}
+
+const char* PrefixValue(const TesseractGearCopy& copy) {
+    const auto* prefix = PrefixFor(copy.prefix);
+    return prefix ? prefix->value : nullptr;
+}
+
+Effect PrefixStat(const TesseractGearCopy& copy) {
+    const auto* prefix = PrefixFor(copy.prefix);
+    return prefix ? prefix->stat : None;
+}
+
+bool ValidBasicPrefix(const TesseractGearCopy& copy, u8 prefix) {
+    const auto* entry = PrefixFor(prefix);
+    // The first legacy roll retains the source tier, even after compensation raises the headline.
+    if (!entry || !copy.id || !copy.affix[0] || copy.tier[0] != Basic || copy.artifact ||
+        copy.base >= TESS_GEAR_BASE_COUNT || !(entry->bases & BaseBit(copy.base))) {
+        return false;
+    }
+    return entry->stat == None ||
+           std::find(std::begin(copy.affix), std::end(copy.affix), -entry->stat) == std::end(copy.affix);
+}
 
 struct ArtifactPair {
     u8 base;
@@ -154,6 +220,19 @@ TesseractGearCopy* Worn(u8 fighter, u8 slot) {
     }
     return nullptr;
 }
+bool EquippedBasicPrefix(u8 fighter, BasicPrefix prefix) {
+    if (!gSaveContext.ship.tesseractEnabled) return false;
+    const auto* entry = PrefixFor(static_cast<u8>(prefix));
+    if (!entry) return false;
+    for (u8 base = 1; base < TESS_GEAR_BASE_COUNT; ++base) {
+        if (!(entry->bases & BaseBit(base)) || !Eligible(fighter, base)) continue;
+        for (const auto& copy : State().owned[base]) {
+            if (copy.id && copy.wearer == fighter + 1 && copy.slot == Catalog[base].slot &&
+                copy.prefix == static_cast<u8>(prefix)) return true;
+        }
+    }
+    return false;
+}
 bool Equip(u32 id, u8 fighter, u8 slot) {
     auto* c = Find(id);
     if (!c || !Recruited(fighter) || !Eligible(fighter, c->base) || slot >= TESS_GEAR_SLOT_COUNT) return false;
@@ -181,6 +260,7 @@ bool Lock(u32 id) {
 static int Magnitude(u8 tier) { static const int points[] = { 1, 2, 3, 5, 7, 9, 12 }; return points[std::min<int>(tier,6)]; }
 static int Modifier(const TesseractGearCopy& c, int effect) {
     int sum = Catalog[c.base].effect == effect ? 2 : 0;
+    if (c.prefix && PrefixStat(c) == effect) ++sum;
     for (int i = 0; i < 3 && c.affix[i]; ++i) {
         if (std::abs(c.affix[i]) == effect) sum += (c.affix[i] > 0 ? 1 : -1) * Magnitude(c.tier[i]);
     }
@@ -210,8 +290,11 @@ std::string AffixValue(const TesseractGearCopy& c, int index) {
 }
 std::string Detail(const TesseractGearCopy& c) {
     std::string out;
+    if (const char* prefix = PrefixName(c)) {
+        out = std::string(Tiers[Basic]) + " " + prefix + " - " + PrefixValue(c);
+    }
     for (int i = 0; i < 3 && c.affix[i]; ++i) {
-        if (i) out += ", ";
+        if (!out.empty()) out += ", ";
         out += Tiers[c.tier[i]];
         out += ' ';
         if (const char* artifact = c.tier[i] == Artifact ? ArtifactName(c) : nullptr) {
@@ -234,6 +317,16 @@ static std::mt19937 Dice(Stream source, u32 identity, u32 sequence = 0) {
     const u32 campaignRules = std::min<u32>(campaign.rulesVersion, 2);
     std::seed_seq seed{GearRules, campaignRules, campaign.seed, campaign.cycle, u32(source), identity, sequence};
     return std::mt19937(seed);
+}
+
+static void RollBasicPrefix(TesseractGearCopy& copy, Stream source, u32 identity, u32 sequence = 0) {
+    if (gSaveContext.ship.tesseract.rulesVersion < BasicPrefixRules || copy.tier[0] != Basic) return;
+    std::array<u8, ARRAY_COUNT(BasicPrefixes)> pool{};
+    size_t count = 0;
+    for (u8 prefix = 1; prefix <= pool.size(); ++prefix) {
+        if (ValidBasicPrefix(copy, prefix)) pool[count++] = prefix;
+    }
+    if (count) copy.prefix = pool[Dice(source, identity, sequence)() % count];
 }
 
 static bool Drops(Stream source, u32 identity, u32 odds, u32 sequence = 0) {
@@ -280,7 +373,9 @@ static TesseractGearCopy* AcquisitionCell(u8 base, u32 discard) {
     return nullptr;
 }
 static void RevealReward(const TesseractGearCopy& copy, bool pending) {
-    lastReward = std::string(Tiers[Tier(copy)]) + " " + Catalog[copy.base].name + (pending ? " (compare)" : "");
+    lastReward = std::string(Tiers[Tier(copy)]) + " ";
+    if (const char* prefix = PrefixName(copy)) lastReward += std::string(prefix) + " ";
+    lastReward += std::string(Catalog[copy.base].name) + (pending ? " (compare)" : "");
     Notification::Emit({ .message = lastReward });
 }
 
@@ -350,7 +445,9 @@ static void QuestGear(GetItemEntry item) {
         if (item.itemId != reward.item || State().claims[claim]) continue;
         auto rng = Dice(Stream::Quest, claim);
         const auto tier = gPlayState->sceneNum == reward.challengeScene ? Uncommon : Basic;
-        Grant(Roll(reward.base, rng, tier), claim);
+        auto copy = Roll(reward.base, rng, tier);
+        RollBasicPrefix(copy, Stream::QuestBasicPrefix, claim);
+        Grant(copy, claim);
         State().questBase[reward.base] = 1;
         State().claims[claim] = 1;
         Play_PerformSave(gPlayState);
@@ -370,7 +467,7 @@ u32 BuyBase(u8 base) {
     return Catalog[base].slot <= TESS_OFF_HAND ? 2200 : 960;
 }
 static u32 Premium(const TesseractGearCopy& c) {
-    s32 points = 0;
+    s32 points = c.prefix ? 12 : 0;
     for (int i = 0; i < 3 && c.affix[i]; ++i)
         points += (c.affix[i] > 0 ? 12 : -8) * Magnitude(c.tier[i]);
     return BuyBase(c.base) * std::max(0,points) / 100;
@@ -383,6 +480,7 @@ void PrepareOffers(PlayState* play, int merchant) {
         if (offer.copy.id) continue;
         auto rng = Dice(Stream::Vendor, i);
         offer.copy = Roll(Listings[i], rng, Basic);
+        RollBasicPrefix(offer.copy, Stream::VendorBasicPrefix, i);
         offer.price = BuyBase(offer.copy.base) + Premium(offer.copy);
         changed = true;
     }
@@ -420,9 +518,8 @@ bool Sell(u32 id, int merchant) {
     return true;
 }
 
-static void GrantRepeatable(u8 base, std::mt19937& rng, AffixTier tier) {
-    const auto copy = Roll(base, rng, tier);
-    auto* free = AcquisitionCell(base, 0);
+static void GrantRepeatable(const TesseractGearCopy& copy) {
+    auto* free = AcquisitionCell(copy.base, 0);
     if (free) *free = copy;
     else State().repeatable->copies.push_back(copy);
     RevealReward(copy, !free);
@@ -434,7 +531,9 @@ void OrdinaryDefeat(PlayState* play, u32 identity, u8 region) {
     if (!Drops(Stream::OrdinaryChance, identity, 1000, sequence)) return;
     auto rng = Dice(Stream::OrdinaryItem, identity, sequence);
     const auto& pool = Regions[region];
-    GrantRepeatable(pool[rng() % pool.size()], rng, Basic);
+    auto copy = Roll(pool[rng() % pool.size()], rng, Basic);
+    RollBasicPrefix(copy, Stream::OrdinaryBasicPrefix, identity, sequence);
+    GrantRepeatable(copy);
     Play_PerformSave(play);
 }
 
@@ -448,7 +547,7 @@ void NamedDefeat(PlayState* play, u8 encounter, u8 region) {
     if (Drops(Stream::NamedChance, identity, 100, defeat)) {
         auto rng = Dice(Stream::NamedItem, identity, defeat);
         const auto& pool = Regions[region];
-        GrantRepeatable(pool[rng() % pool.size()], rng, Common);
+        GrantRepeatable(Roll(pool[rng() % pool.size()], rng, Common));
     }
     campaign.namedClaims |= 1u << encounter;
     Play_PerformSave(play);

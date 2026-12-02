@@ -1,6 +1,7 @@
 #include "Companions.h"
 #include "Campaign.h"
 #include "DungeonEvents.h"
+#include "Gear.hpp"
 #include "Progression.h"
 #include "Saria.h"
 #include "Story.h"
@@ -39,9 +40,13 @@ extern PlayState* gPlayState;
 
 namespace {
 
+using TesseractGear::BasicPrefix;
+using TesseractGear::EquippedBasicPrefix;
+
 constexpr s16 GreenFlameOn = 0; // BBGREEN_FLAME_ON in EnBb
 constexpr s16 GreenFlameOff = 1;
 constexpr int RauruReactionWindup = 3;
+constexpr float ScoutSpearRange = 86.0f;
 constexpr u32 DispelFollowupTicks = 72;
 constexpr int SuppressMagicTicks = 24;
 constexpr float DispellingCircleRadius = 84.0f;
@@ -757,6 +762,15 @@ bool IsGuardTechnique(const Fighter& f) {
     }
 }
 
+bool BasicScoutSpear(u8 fighter, u8 action) {
+    if (action != TESS_ACTION_BASIC || (fighter != TESS_RECRUIT_RUTO && fighter != TESS_RECRUIT_COUNTERPART) ||
+        gSaveContext.ship.tesseract.rulesVersion < TesseractGear::BasicPrefixRules || Tesseract_TrialRunning()) {
+        return false;
+    }
+    const auto* main = TesseractGear::Worn(fighter, TESS_MAIN_HAND);
+    return main && main->base == TESS_SCOUT_SPEAR;
+}
+
 void Smoke(PlayState* play, Fighter& f) {
     Actor_SpawnFloorDustRing(play, &f.actor, &f.actor.world.pos, 18, 6, 3.0f, 300, 30, false);
     if (Tesseract_IsTrialTarget(f.target)) {
@@ -883,6 +897,16 @@ void Fire(PlayState* play, Fighter& f) {
                                                        id == TESS_RECRUIT_RUTO)) {
         SubmitHit(play, f, aim, 84);
         Spark(play, aim, f.kit->color);
+        return;
+    }
+    if (!f.burst && BasicScoutSpear(id, f.action)) {
+        // Use the native physical damage response. The narrow forward contact is the spear thrust.
+        f.attack.info.toucher.dmgFlags = id == TESS_RECRUIT_COUNTERPART && LINK_IS_CHILD ? DMG_SLASH_KOKIRI : DMG_SLASH_MASTER;
+        const float reach = std::min(ScoutSpearRange - 16.0f, Actor_WorldDistXZToActor(&f.actor, f.target));
+        from.x += Math_SinS(f.actor.shape.rot.y) * reach;
+        from.z += Math_CosS(f.actor.shape.rot.y) * reach;
+        SubmitHit(play, f, from, 18);
+        Spark(play, from, f.kit->color);
         return;
     }
     if (f.kit->range < 100) {
@@ -1015,6 +1039,9 @@ void Animate(Fighter& f, PlayState* play) {
         return;
     }
     if (f.kit->id == TESS_RECRUIT_COUNTERPART) {
+        if (f.windup && !f.burst && BasicScoutSpear(f.kit->id, f.action)) {
+            pose = gPlayerAnim_link_fighter_pierce_kiru;
+        }
         f.heroFrame = pose != f.pose ? 0 : (f.heroFrame + 1) % (Animation_GetLastFrame((void*)pose) + 1);
         AnimationContext_SetLoadFrame(play, (LinkAnimationHeader*)pose, f.heroFrame, PLAYER_LIMB_MAX, f.heroJoints);
     } else {
@@ -1089,7 +1116,8 @@ void Fight(PlayState* play, Fighter& f) {
             }
             return;
         }
-        if (!CanReach(play, f, f.target, f.kit->range) || (focusing && f.target != GET_PLAYER(play)->focusActor)) {
+        const float range = !f.burst && BasicScoutSpear(f.kit->id, f.action) ? ScoutSpearRange : f.kit->range;
+        if (!CanReach(play, f, f.target, range) || (focusing && f.target != GET_PLAYER(play)->focusActor)) {
             f.windup = 0;
             return;
         }
@@ -1149,11 +1177,12 @@ void Fight(PlayState* play, Fighter& f) {
         f.moving = Step(play, f.actor, f.target->world.pos, 5);
         return;
     }
-    if (f.kit->id != TESS_RECRUIT_NAVI && !CanReach(play, f, f.target, f.kit->range)) {
-            f.moving = Step(play, f.actor, f.target->world.pos, 5);
+    const float range = BasicScoutSpear(f.kit->id, action) ? ScoutSpearRange : f.kit->range;
+    if (f.kit->id != TESS_RECRUIT_NAVI && !CanReach(play, f, f.target, range)) {
+        f.moving = Step(play, f.actor, f.target->world.pos, 5);
         return;
     }
-    if (!f.cooldown && !f.flight && CanReach(play, f, f.target, f.kit->range)) {
+    if (!f.cooldown && !f.flight && CanReach(play, f, f.target, range)) {
         Vec3f flank{};
         if (f.kit->id == TESS_RECRUIT_IMPA && action != TESS_ACTION_BASIC) {
             flank = f.target->world.pos;
@@ -1187,6 +1216,11 @@ void Fight(PlayState* play, Fighter& f) {
         const bool rauruReaction = f.kit->id == TESS_RECRUIT_RAURU && !Tesseract_TrialRunning() &&
                                    (action == TESS_ACTION_L40 || action == TESS_ACTION_L55);
         f.windup = rauruReaction ? RauruReactionWindup : f.kit->windup;
+        if (f.windup > 1 && f.kit->id == TESS_RECRUIT_SHEIK && !Tesseract_TrialRunning() &&
+            (action == TESS_ACTION_BASIC || IsSheikCasterNeedle(action) || action == TESS_ACTION_L100) &&
+            EquippedBasicPrefix(f.kit->id, BasicPrefix::Quickdraw)) {
+            --f.windup;
+        }
     }
 }
 
@@ -1537,6 +1571,9 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
     if (!FieldActive(play) || f.down || !Tesseract_FieldCanTarget(play, receiver->actor)) {
         return false;
     }
+    if (!f.burst && BasicScoutSpear(f.kit->id, f.action)) {
+        return attacker == &f.attack.base && receiver->actor == f.target;
+    }
     if (IsSheikFieldCasterNeedle(f)) {
         return attacker == &f.attack.base && receiver->actor == f.target &&
                Tesseract_CanUseTechnique(f.kit->id, f.action) && SheikCasterNeedleTarget(play, f, f.target);
@@ -1647,9 +1684,18 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
             Spark(play, bubble->actor.focus.pos, f.kit->color);
         }
     }
+    const bool spearThrust = !f.burst && BasicScoutSpear(id, f.action);
+    const Collider* hurtbox = f.attack.info.atHit;
+    const bool cleanHit = !(attack->atFlags & AT_BOUNCED) && hurtbox && hurtbox->actor == receiver &&
+        !(hurtbox->acFlags & (AC_HARD | AC_NO_DAMAGE)) && f.attack.info.atHitInfo &&
+        !(f.attack.info.atHitInfo->bumperFlags & BUMP_NO_DAMAGE);
+    if (cleanHit && !f.burst && (f.attack.info.toucher.dmgFlags & DMG_SLASH)) {
+        const auto prefix = spearThrust ? BasicPrefix::Truepoint : BasicPrefix::Keen;
+        if (EquippedBasicPrefix(id, prefix)) damage += 1.0f;
+    }
     TesseractFighterSheet sheet{};
     if (Tesseract_GetFighterSheet(id, &sheet)) {
-        damage += std::min(8, (IsCaster(id) ? sheet.spell : sheet.melee) / 15);
+        damage += std::min(8, (IsCaster(id) && !spearThrust ? sheet.spell : sheet.melee) / 15);
     }
     if (f.burst || f.action == TESS_ACTION_L100) {
         damage += 2;
@@ -1731,8 +1777,16 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             f.guarding = 0;
             f.recentBlock = 18;
             if (Tesseract_FieldCanTarget(play, threat)) {
+                const bool realContact = !(receiver->acFlags & AC_NO_DAMAGE) &&
+                    !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE) &&
+                    attackInfo->toucher.damage > receiverInfo->bumper.defense;
+                const bool stalwart = (id == TESS_RECRUIT_NABOORU || id == TESS_RECRUIT_COUNTERPART) &&
+                    realContact && !magic && !(attack->atFlags & AT_BOUNCED) &&
+                    (attackInfo->toucher.effect == HIT_SPECIAL_EFFECT_NONE ||
+                     attackInfo->toucher.effect == HIT_SPECIAL_EFFECT_KNOCKBACK) &&
+                    EquippedBasicPrefix(id, BasicPrefix::Stalwart);
                 f.target = threat;
-                f.follow = 2;
+                f.follow = stalwart ? 1 : 2;
             }
             Tesseract_TrialEvent(id, projectile ? TESS_TRIAL_PROJECTILE_GUARD : TESS_TRIAL_BLOCK, threat);
             Tesseract_RecordContribution(id, TESS_OUTCOME_GUARD);

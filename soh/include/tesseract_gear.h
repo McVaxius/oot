@@ -30,6 +30,7 @@ typedef struct {
     u8 slot;
     u8 locked;
     u8 artifact;
+    u8 prefix; // Named Basic prefix; zero for legacy copies and other tiers.
 } TesseractGearCopy;
 typedef struct {
     TesseractGearCopy copy;

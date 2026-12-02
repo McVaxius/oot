@@ -7,6 +7,10 @@ namespace TesseractGear {
 enum Effect { None, Strength, Dexterity, Intelligence, Wisdom, Stamina, Armor, Stagger, FireWard, SpellWard, Interrupt,
               EffectCount };
 enum class FightReward { Miniboss, Boss };
+constexpr u16 BasicPrefixRules = 3;
+enum class BasicPrefix : u8 {
+    Keen = 1, Heavy, Truepoint, Stalwart, Steadyhand, Quickdraw, Clearcast, Broadgrip, Taut, Balanced
+};
 struct Item {
     const char* name;
     u8 slot;
@@ -27,6 +31,11 @@ bool Recruited(u8 fighter);
 const char* FighterName(u8 fighter);
 int Count(u8 base);
 int Tier(const TesseractGearCopy& copy);
+const char* PrefixName(const TesseractGearCopy& copy);
+const char* PrefixValue(const TesseractGearCopy& copy);
+Effect PrefixStat(const TesseractGearCopy& copy);
+bool ValidBasicPrefix(const TesseractGearCopy& copy, u8 prefix);
+bool EquippedBasicPrefix(u8 fighter, BasicPrefix prefix);
 u8 IncomingAffinity(const Actor& source, u8 hitEffect);
 const char* ArtifactName(const TesseractGearCopy& copy);
 bool ValidArtifact(u8 base, u8 artifact);

@@ -10,12 +10,16 @@
 
 extern "C" {
 #include "global.h"
+#include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 void EnTest_SetupStunned(EnTest* stalfos);
 extern PlayState* gPlayState;
 }
 
 namespace {
+using TesseractGear::BasicPrefix;
+using TesseractGear::EquippedBasicPrefix;
+
 struct Contact {
     Actor* source;
     u32 frame;
@@ -102,6 +106,7 @@ extern "C" void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow) {
     s16 correction = std::min(720, 12 + sheet.total[TESS_STAT_DEXTERITY] * 2);
     if (Tesseract_CanUseTechnique(0, TESS_ACTION_L70))
         correction += 140;
+    if (arrow->params == ARROW_NORMAL && EquippedBasicPrefix(0, BasicPrefix::Steadyhand)) correction += 128;
     Math_ScaledStepToS(&arrow->world.rot.y, Math_Vec3f_Yaw(&arrow->world.pos, &lock->focus.pos), correction);
     Math_ScaledStepToS(&arrow->world.rot.x, Math_Vec3f_Pitch(&arrow->world.pos, &lock->focus.pos), correction);
 }
@@ -132,6 +137,13 @@ extern "C" void Tesseract_HeroStartGuard(PlayState* play, Input* input) {
 }
 
 extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player) {
+    const auto& shield = player->shieldQuad.info;
+    if (shield.acHit && (shield.acHit->atFlags & AT_TYPE_ENEMY) && shield.acHitInfo &&
+        (shield.acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_NONE ||
+         shield.acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_KNOCKBACK) &&
+        EquippedBasicPrefix(0, BasicPrefix::Stalwart)) {
+        player->linearVelocity *= 0.75f;
+    }
     if (!guardArmed || play->gameplayFrames - guardFrame > 8 || !player->shieldQuad.base.ac ||
         !player->shieldQuad.info.acHit || !(player->shieldQuad.info.acHit->atFlags & AT_TYPE_ENEMY))
         return false;
@@ -176,6 +188,12 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
     }
     if (!Hostile(target) || !(info->acHit->atFlags & AT_TYPE_PLAYER))
         return damage;
+    const bool clean = !(info->acHit->atFlags & AT_BOUNCED) && !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) &&
+                       !(info->bumperFlags & BUMP_NO_DAMAGE);
+    if (clean && source == &player->actor && (touch.dmgFlags & DMG_HAMMER_SWING) &&
+        EquippedBasicPrefix(0, BasicPrefix::Heavy)) {
+        return std::min(250.0f, damage + 1.0f);
+    }
     bool sword = source == &player->actor && (touch.dmgFlags & DMG_SWORD);
     bool arrow = projectiles.count(source) != 0;
     bool magic = source->id == ACTOR_MAGIC_FIRE;
@@ -185,6 +203,16 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
     f32 result = damage + std::clamp((spell ? sheet.spell : sheet.melee) - 2, 0, 45) / 4;
     bool timing = false;
     if (sword) {
+        if (clean && (touch.dmgFlags & DMG_SLASH)) {
+            const s32 motion = player->meleeWeaponAnimation;
+            const bool thrust = motion >= PLAYER_MWA_STAB_1H && motion <= PLAYER_MWA_STAB_COMBO_2H;
+            const bool slice = motion <= PLAYER_MWA_LEFT_COMBO_2H ||
+                               motion == PLAYER_MWA_BACKSLASH_RIGHT || motion == PLAYER_MWA_BACKSLASH_LEFT;
+            if ((thrust && EquippedBasicPrefix(0, BasicPrefix::Truepoint)) ||
+                (slice && EquippedBasicPrefix(0, BasicPrefix::Keen))) {
+                result += 1.0f;
+            }
+        }
         const u32 frame = play->gameplayFrames;
         timing = (target == guarded && frame - counterFrame <= 30 && Tesseract_CanUseTechnique(0, TESS_ACTION_L10)) ||
                  (target == evaded && frame - evadeFrame <= 30 && Tesseract_CanUseTechnique(0, TESS_ACTION_L40));

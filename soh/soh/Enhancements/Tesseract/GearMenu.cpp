@@ -78,7 +78,7 @@ bool Match(const TesseractGearCopy& c) {
     if (f.fighter && !Eligible(f.fighter-1,c.base)) return false;
     if (f.tier && std::none_of(std::begin(c.affix),std::end(c.affix),[](s8 a){return a!=0;})) return false;
     if (f.tier || f.effect) {
-        bool found=false;
+        bool found = c.prefix && (!f.tier || f.tier == 1) && (!f.effect || PrefixStat(c) == f.effect);
         for (int i=0;i<3 && c.affix[i];++i)
             if ((!f.tier || f.tier-1==c.tier[i]) && (!f.effect || std::abs(c.affix[i])==f.effect)) found=true;
         if (!found) return false;
@@ -89,6 +89,7 @@ bool Match(const TesseractGearCopy& c) {
 }
 std::string CopyLabel(const TesseractGearCopy& c) {
     std::string s="#"+std::to_string(c.id)+" "+Tiers[Tier(c)];
+    if (const char* prefix = PrefixName(c)) s += std::string(" ") + prefix;
     if (c.locked) s+=" [L]";
     if (c.wearer) s+=" "+Who(c);
     return s;
@@ -371,6 +372,9 @@ int CopyColumn(GfxPrint& pr, int x, const TesseractGearCopy* c) {
     Text(pr, x, CompareItemY + CompareLineHeight, "#" + std::to_string(c->id), Ink::Green);
     Text(pr, x, CompareItemY + 2 * CompareLineHeight, Tiers[Tier(*c)], Ink::Green);
     int y = CompareItemY + 3 * CompareLineHeight;
+    if (const char* name = PrefixName(*c)) {
+        CompareAffix(pr, x, y, 0, PrefixValue(*c), name);
+    }
     for (int i = 0; i < 3 && c->affix[i]; ++i) {
         const bool last = i == 2 || !c->affix[i + 1];
         const char* name = last && c->tier[i] == 6 ? ArtifactName(*c) : nullptr;

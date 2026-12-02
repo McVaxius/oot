@@ -1,4 +1,5 @@
 #include "Darunia.h"
+#include "Gear.hpp"
 #include "Saria.h"
 #include "Campaign.h"
 #include "Companions.h"
@@ -441,7 +442,11 @@ f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const 
     }
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(TESS_RECRUIT_DARUNIA, &sheet);
-    return damage + std::min(8, sheet.melee / 15) + (d.burst || d.action == TESS_ACTION_L100 ? 2 : 0);
+    const int bonus = d.burst || d.action == TESS_ACTION_L100 ? 2 : 0;
+    const bool heavy = !d.burst && d.action == TESS_ACTION_BASIC && !d.wave &&
+                       !(attacker->atFlags & AT_BOUNCED) && !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) &&
+                       TesseractGear::EquippedBasicPrefix(TESS_RECRUIT_DARUNIA, TesseractGear::BasicPrefix::Heavy);
+    return damage + static_cast<f32>(std::min(8, sheet.melee / 15) + bonus + heavy);
 }
 
 bool Tesseract_DaruniaOpenedGuard(Actor* target) {
