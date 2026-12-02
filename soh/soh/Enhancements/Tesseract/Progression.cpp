@@ -501,12 +501,12 @@ void Tick() {
     if (!gSaveContext.ship.tesseractEnabled || !gPlayState || !GET_PLAYER(gPlayState)) return;
     auto* play = gPlayState;
     TickTrial(play);
-    // Refill the native meter from its Wisdom reserve between actions. Native aiming, cancellation,
+    // Refill the native meter from its reserve between actions. Native aiming, cancellation,
     // meter animation and Lens tick costs continue to operate on the original meter.
     if (gSaveContext.isMagicAcquired && gSaveContext.magicCapacity > gSaveContext.magic &&
         (gSaveContext.magicState == MAGIC_STATE_IDLE || gSaveContext.magicState == MAGIC_STATE_CONSUME_LENS)) {
         auto& spent = gSaveContext.ship.tesseract.fighters[0].manaSpent;
-        const int bonus = LeadBonus(TESS_STAT_WISDOM);
+        const int bonus = LeadBonus(TESS_STAT_WISDOM) + TesseractGear::BonusMana(0);
         const int available = bonus - std::min<u32>(spent, bonus);
         const int restore = std::min<int>(gSaveContext.magicCapacity - gSaveContext.magic, available);
         gSaveContext.magic += restore;
@@ -679,11 +679,13 @@ bool Tesseract_GetFighterSheet(u8 id, TesseractFighterSheet* sheet) {
     s.effective[TESS_AFFINITY_SLOW] += std::min(60, strength / 3);
     s.effective[TESS_AFFINITY_POISON] += std::min(60, stamina / 3);
     s.hp = id == 0 ? gSaveContext.healthCapacity + 2 * std::max(0, stamina - profile.base[TESS_STAT_STAMINA]) : 24 + 2 * stamina;
+    s.hp += TesseractGear::BonusHealth(id);
     const s32 hpSpent = std::min<u32>(f.hpSpent, s.hp);
     s.currentHp = id == 0 ? gSaveContext.health + std::max(0, s.hp - gSaveContext.healthCapacity - hpSpent)
                           : f.downed ? 0 : std::max(1, s.hp - hpSpent);
+    const s32 bonusMana = TesseractGear::BonusMana(id);
     s.mana = id == 0 ? (gSaveContext.isMagicAcquired ? StoryMagicCapacity() +
-        std::max(0, wisdom - profile.base[TESS_STAT_WISDOM]) : 0) : 8 + wisdom * 2;
+        std::max(0, wisdom - profile.base[TESS_STAT_WISDOM]) + bonusMana : 0) : 8 + wisdom * 2 + bonusMana;
     const s32 manaSpent = std::min<u32>(f.manaSpent, s.mana);
     s.currentMana = id == 0 ? gSaveContext.magic + std::max(0, s.mana - StoryMagicCapacity() - manaSpent)
                             : s.mana - manaSpent;
@@ -799,7 +801,7 @@ s16 Tesseract_LeadHealthChange(s16 amount) {
     if (!gSaveContext.ship.tesseractEnabled || !amount) return amount;
     auto& spent = gSaveContext.ship.tesseract.fighters[0].hpSpent;
     if (amount < 0) {
-        const int bonus = 2 * LeadBonus(TESS_STAT_STAMINA);
+        const int bonus = 2 * LeadBonus(TESS_STAT_STAMINA) + TesseractGear::BonusHealth(0);
         const int available = bonus - std::min<u32>(spent, bonus);
         const int absorb = std::min<int>(-amount, available);
         spent += absorb;

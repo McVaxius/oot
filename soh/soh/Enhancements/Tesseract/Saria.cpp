@@ -3,6 +3,7 @@
 #include "DungeonEvents.h"
 #include "Campaign.h"
 #include "Companions.h"
+#include "Gear.hpp"
 #include "Progression.h"
 #include "Story.h"
 
@@ -261,6 +262,7 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
                 damage = std::max(1, damage / 3);
                 Tesseract_RecordContribution(fighter, TESS_OUTCOME_GUARD);
             }
+            damage = TesseractGear::ResistGearDamage(fighter, body.collider.info, damage);
             const int hp = Tesseract_ChangeFighterHealth(play, fighter, -damage);
             actor.colChkInfo.health = std::clamp(hp, 0, 255);
             body.recovery = 16;

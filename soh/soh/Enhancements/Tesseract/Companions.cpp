@@ -1286,7 +1286,8 @@ void Update(Actor* actor, PlayState* play) {
     if (f.body.base.acFlags & AC_HIT) {
         f.body.base.acFlags &= ~AC_HIT;
         if (actor->colChkInfo.damage) {
-            const int loss = std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12);
+            const int loss = TesseractGear::ResistGearDamage(
+                id, f.body.info, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12));
             const int hp = Tesseract_ChangeFighterHealth(play, id, -loss);
             actor->colChkInfo.health = std::clamp(hp, 0, 255);
         }

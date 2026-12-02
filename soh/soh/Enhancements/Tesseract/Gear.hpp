@@ -4,8 +4,11 @@
 #include <string>
 
 namespace TesseractGear {
-enum Effect { None, Strength, Dexterity, Intelligence, Wisdom, Stamina, Armor, Stagger, FireWard, SpellWard, Interrupt,
-              EffectCount };
+enum Effect {
+    None, Strength, Dexterity, Intelligence, Wisdom, Stamina, Armor, Stagger, FireWard, SpellWard, Interrupt,
+    EffectCount, // Limit for the legacy signed rolls.
+    MaxHealth = EffectCount, MaxMana, FireResistance, IceResistance, PoisonResistance, AllEffectCount
+};
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
 enum class BasicPrefix : u8 {
@@ -24,7 +27,7 @@ struct Quote {
 };
 extern const Item Catalog[TESS_GEAR_BASE_COUNT];
 extern const char* const Tiers[7];
-extern const char* const Effects[EffectCount];
+extern const char* const Effects[AllEffectCount];
 extern const char* const Slots[TESS_GEAR_SLOT_COUNT];
 bool Eligible(u8 fighter, u8 base);
 bool Recruited(u8 fighter);
@@ -36,7 +39,14 @@ const char* PrefixValue(const TesseractGearCopy& copy);
 Effect PrefixStat(const TesseractGearCopy& copy);
 bool ValidBasicPrefix(const TesseractGearCopy& copy, u8 prefix);
 bool EquippedBasicPrefix(u8 fighter, BasicPrefix prefix);
+const char* SuffixName(const TesseractGearCopy& copy);
+std::string SuffixValue(const TesseractGearCopy& copy);
+Effect SuffixStat(const TesseractGearCopy& copy);
+bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix);
+s32 BonusHealth(u8 fighter);
+s32 BonusMana(u8 fighter);
 u8 IncomingAffinity(const Actor& source, u8 hitEffect);
+s32 ResistGearDamage(u8 fighter, const ColliderInfo& hit, s32 damage);
 const char* ArtifactName(const TesseractGearCopy& copy);
 bool ValidArtifact(u8 base, u8 artifact);
 std::string AffixValue(const TesseractGearCopy& copy, int index);

@@ -78,15 +78,18 @@ const Item Catalog[TESS_GEAR_BASE_COUNT] = {
 };
 const char* const Tiers[] = { "Basic", "Common", "Uncommon", "Magic", "Rare", "Legendary", "Artifact" };
 const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wisdom", "Stamina", "Armor",
-                                "Guard break", "Fire resist", "Spell resist", "Interrupt" };
+                                "Guard break", "Fire resist", "Spell resist", "Interrupt", "Max HP", "Max mana",
+                                "Fire resist", "Ice resist", "Poison resist" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
 enum class Stream : u32 {
     Quest = 2, Vendor, OrdinaryChance, OrdinaryItem, NamedChance, NamedItem, Miniboss, Boss, Finale,
-    QuestBasicPrefix, VendorBasicPrefix, OrdinaryBasicPrefix
+    QuestBasicPrefix, VendorBasicPrefix, OrdinaryBasicPrefix,
+    QuestBasicSuffix, VendorBasicSuffix, OrdinaryBasicSuffix
 };
 constexpr u32 GearRules = 2;
+constexpr u16 BasicSuffixRules = 4;
 constexpr int FirstNamedClaim = 64;
 constexpr int FirstQuestClaim = 112;
 constexpr int FixedPendingSlots = TESS_GEAR_CLAIMS * 2;
@@ -152,6 +155,77 @@ bool ValidBasicPrefix(const TesseractGearCopy& copy, u8 prefix) {
     }
     return entry->stat == None ||
            std::find(std::begin(copy.affix), std::end(copy.affix), -entry->stat) == std::end(copy.affix);
+}
+
+struct SuffixEntry {
+    const char* name;
+    Effect effect;
+    u8 points;
+    u16 drawbacks;
+    u64 bases;
+};
+
+constexpr u64 BodyGear = BaseBit(TESS_FIELD_COAT) | BaseBit(TESS_FORGE_PLATE) | BaseBit(TESS_WARD_MANTLE);
+constexpr u64 Accessories =
+    BaseBit(TESS_THORN_GUARD) | BaseBit(TESS_QUICKSILVER_WRAP) | BaseBit(TESS_STILLWATER_BAND) |
+    BaseBit(TESS_ECHO_PENDANT) | BaseBit(TESS_RANCH_BELL) | BaseBit(TESS_IRON_KNOT) | BaseBit(TESS_FIELD_BEAD);
+constexpr u64 ResistanceBases = BodyGear | Accessories | BaseBit(TESS_TRAILKEEPER_SHIELD) |
+                                BaseBit(TESS_KITE_SHIELD) | BaseBit(TESS_REED_BUCKLER);
+
+// The table index plus one is the saved suffix identity.
+constexpr SuffixEntry Suffixes[] = {
+    { "of the Long Road", MaxHealth, 4, 1u << Stamina, BodyGear | Accessories },
+    { "of the Deep Cup", MaxMana, 4, 1u << Wisdom,
+      BaseBit(TESS_PRISM_FOCUS) | BaseBit(TESS_STAR_LENS) | BaseBit(TESS_SPIRIT_CIRCLET) | BaseBit(TESS_WARD_MANTLE) |
+          BaseBit(TESS_STILLWATER_BAND) | BaseBit(TESS_ECHO_PENDANT) | BaseBit(TESS_FIELD_BEAD) },
+    { "of Strong Hands", Strength, 1, 1u << Strength,
+      BaseBit(TESS_LEATHER_WRAPS) | BaseBit(TESS_FORGE_GAUNTLETS) },
+    { "of Sure Feet", Dexterity, 1, 1u << Dexterity,
+      BaseBit(TESS_TRAIL_BOOTS) | BaseBit(TESS_SURESTEP_GREAVES) | BaseBit(TESS_REED_SANDALS) |
+          BaseBit(TESS_SHADOW_TREADS) | BaseBit(TESS_FAIRY_ANKLETS) },
+    { "of Clear Thought", Intelligence, 1, (1u << Intelligence) | (1u << SpellWard),
+      BaseBit(TESS_TRAVELER_HOOD) | BaseBit(TESS_FORGE_HELM) | BaseBit(TESS_SPIRIT_CIRCLET) | Accessories },
+    { "of Quiet Study", Wisdom, 1, 1u << Wisdom, BaseBit(TESS_WARD_MANTLE) | Accessories },
+    { "of Easy Breathing", Stamina, 1, 1u << Stamina,
+      BaseBit(TESS_TRAVELER_HOOD) | BaseBit(TESS_SPIRIT_CIRCLET) | BaseBit(TESS_FIELD_COAT) |
+          BaseBit(TESS_WARD_MANTLE) | BaseBit(TESS_LEATHER_WRAPS) | BaseBit(TESS_FOCUS_BANDS) |
+          BaseBit(TESS_TRAIL_BOOTS) | BaseBit(TESS_REED_SANDALS) | BaseBit(TESS_SHADOW_TREADS) |
+          BaseBit(TESS_FAIRY_ANKLETS) | BaseBit(TESS_QUICKSILVER_WRAP) | BaseBit(TESS_RANCH_BELL) |
+          BaseBit(TESS_FIELD_BEAD) },
+    { "of the Peat Fire", FireResistance, 15, (1u << FireWard) | (1u << SpellWard), ResistanceBases },
+    { "of the Warm Hearth", IceResistance, 15, 1u << SpellWard, ResistanceBases },
+    { "of Fresh Water", PoisonResistance, 15, 1u << Stamina, ResistanceBases },
+};
+
+static const SuffixEntry* SuffixFor(u8 suffix) {
+    return suffix && suffix <= ARRAY_COUNT(Suffixes) ? &Suffixes[suffix - 1] : nullptr;
+}
+
+const char* SuffixName(const TesseractGearCopy& copy) {
+    const auto* suffix = SuffixFor(copy.suffix);
+    return suffix ? suffix->name : nullptr;
+}
+
+std::string SuffixValue(const TesseractGearCopy& copy) {
+    const auto* suffix = SuffixFor(copy.suffix);
+    return suffix ? std::string(Effects[suffix->effect]) + " +" + std::to_string(suffix->points) : std::string{};
+}
+
+Effect SuffixStat(const TesseractGearCopy& copy) {
+    const auto* suffix = SuffixFor(copy.suffix);
+    return suffix ? suffix->effect : None;
+}
+
+bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
+    const auto* entry = SuffixFor(suffix);
+    if (!entry || !copy.id || !copy.affix[0] || copy.tier[0] != Basic || copy.artifact ||
+        copy.base >= TESS_GEAR_BASE_COUNT || !(entry->bases & BaseBit(copy.base)) ||
+        (copy.prefix && copy.affix[2])) {
+        return false;
+    }
+    return std::none_of(std::begin(copy.affix), std::end(copy.affix), [&](s8 effect) {
+        return effect < 0 && (entry->drawbacks & (1u << -effect));
+    });
 }
 
 struct ArtifactPair {
@@ -261,6 +335,7 @@ static int Magnitude(u8 tier) { static const int points[] = { 1, 2, 3, 5, 7, 9, 
 static int Modifier(const TesseractGearCopy& c, int effect) {
     int sum = Catalog[c.base].effect == effect ? 2 : 0;
     if (c.prefix && PrefixStat(c) == effect) ++sum;
+    if (const auto* suffix = SuffixFor(c.suffix); suffix && suffix->effect == effect) sum += suffix->points;
     for (int i = 0; i < 3 && c.affix[i]; ++i) {
         if (std::abs(c.affix[i]) == effect) sum += (c.affix[i] > 0 ? 1 : -1) * Magnitude(c.tier[i]);
     }
@@ -273,6 +348,18 @@ static int TotalModifier(u8 fighter, int effect) {
             if (c.id && c.wearer == fighter + 1) sum += Modifier(c,effect);
     return sum;
 }
+s32 BonusHealth(u8 fighter) { return TotalModifier(fighter, MaxHealth); }
+s32 BonusMana(u8 fighter) { return TotalModifier(fighter, MaxMana); }
+
+static int SuffixResistance(u8 fighter, u8 affinity) {
+    switch (affinity) {
+        case TESS_AFFINITY_FIRE: return TotalModifier(fighter, FireResistance);
+        case TESS_AFFINITY_ICE: return TotalModifier(fighter, IceResistance);
+        case TESS_AFFINITY_POISON: return TotalModifier(fighter, PoisonResistance);
+        default: return 0;
+    }
+}
+
 u8 IncomingAffinity(const Actor& source, u8 hitEffect) {
     switch (hitEffect) {
         case HIT_SPECIAL_EFFECT_FIRE: return TESS_AFFINITY_FIRE;
@@ -281,6 +368,13 @@ u8 IncomingAffinity(const Actor& source, u8 hitEffect) {
         default: return source.id == ACTOR_EN_ST || source.id == ACTOR_EN_SW ? TESS_AFFINITY_POISON
                                                                           : TESS_AFFINITY_PHYSICAL;
     }
+}
+
+s32 ResistGearDamage(u8 fighter, const ColliderInfo& hit, s32 damage) {
+    if (!hit.acHit || !(hit.acHit->atFlags & AT_TYPE_ENEMY) || !hit.acHit->actor || !hit.acHitInfo) return damage;
+    const u8 affinity = IncomingAffinity(*hit.acHit->actor, hit.acHitInfo->toucher.effect);
+    const int resistance = SuffixResistance(fighter, affinity);
+    return std::max<s32>(1, (damage * (100 - std::min(75, resistance)) + 50) / 100);
 }
 
 int Tier(const TesseractGearCopy& c) { return std::max({c.tier[0],c.tier[1],c.tier[2]}); }
@@ -292,6 +386,10 @@ std::string Detail(const TesseractGearCopy& c) {
     std::string out;
     if (const char* prefix = PrefixName(c)) {
         out = std::string(Tiers[Basic]) + " " + prefix + " - " + PrefixValue(c);
+    }
+    if (const char* suffix = SuffixName(c)) {
+        if (!out.empty()) out += ", ";
+        out += std::string(Tiers[Basic]) + " " + suffix + " - " + SuffixValue(c);
     }
     for (int i = 0; i < 3 && c.affix[i]; ++i) {
         if (!out.empty()) out += ", ";
@@ -327,6 +425,18 @@ static void RollBasicPrefix(TesseractGearCopy& copy, Stream source, u32 identity
         if (ValidBasicPrefix(copy, prefix)) pool[count++] = prefix;
     }
     if (count) copy.prefix = pool[Dice(source, identity, sequence)() % count];
+}
+
+static void RollBasicSuffix(TesseractGearCopy& copy, Stream source, u32 identity, u32 sequence = 0) {
+    if (gSaveContext.ship.tesseract.rulesVersion < BasicSuffixRules || copy.tier[0] != Basic) return;
+    auto rng = Dice(source, identity, sequence);
+    if (rng() % 3 != 0) return;
+    std::array<u8, ARRAY_COUNT(Suffixes)> pool{};
+    size_t count = 0;
+    for (u8 suffix = 1; suffix <= pool.size(); ++suffix) {
+        if (ValidSuffix(copy, suffix)) pool[count++] = suffix;
+    }
+    if (count) copy.suffix = pool[rng() % count];
 }
 
 static bool Drops(Stream source, u32 identity, u32 odds, u32 sequence = 0) {
@@ -375,7 +485,9 @@ static TesseractGearCopy* AcquisitionCell(u8 base, u32 discard) {
 static void RevealReward(const TesseractGearCopy& copy, bool pending) {
     lastReward = std::string(Tiers[Tier(copy)]) + " ";
     if (const char* prefix = PrefixName(copy)) lastReward += std::string(prefix) + " ";
-    lastReward += std::string(Catalog[copy.base].name) + (pending ? " (compare)" : "");
+    lastReward += Catalog[copy.base].name;
+    if (const char* suffix = SuffixName(copy)) lastReward += std::string(" ") + suffix;
+    if (pending) lastReward += " (compare)";
     Notification::Emit({ .message = lastReward });
 }
 
@@ -447,6 +559,7 @@ static void QuestGear(GetItemEntry item) {
         const auto tier = gPlayState->sceneNum == reward.challengeScene ? Uncommon : Basic;
         auto copy = Roll(reward.base, rng, tier);
         RollBasicPrefix(copy, Stream::QuestBasicPrefix, claim);
+        RollBasicSuffix(copy, Stream::QuestBasicSuffix, claim);
         Grant(copy, claim);
         State().questBase[reward.base] = 1;
         State().claims[claim] = 1;
@@ -467,7 +580,7 @@ u32 BuyBase(u8 base) {
     return Catalog[base].slot <= TESS_OFF_HAND ? 2200 : 960;
 }
 static u32 Premium(const TesseractGearCopy& c) {
-    s32 points = c.prefix ? 12 : 0;
+    s32 points = (c.prefix ? 12 : 0) + (c.suffix ? 12 : 0);
     for (int i = 0; i < 3 && c.affix[i]; ++i)
         points += (c.affix[i] > 0 ? 12 : -8) * Magnitude(c.tier[i]);
     return BuyBase(c.base) * std::max(0,points) / 100;
@@ -481,6 +594,7 @@ void PrepareOffers(PlayState* play, int merchant) {
         auto rng = Dice(Stream::Vendor, i);
         offer.copy = Roll(Listings[i], rng, Basic);
         RollBasicPrefix(offer.copy, Stream::VendorBasicPrefix, i);
+        RollBasicSuffix(offer.copy, Stream::VendorBasicSuffix, i);
         offer.price = BuyBase(offer.copy.base) + Premium(offer.copy);
         changed = true;
     }
@@ -533,6 +647,7 @@ void OrdinaryDefeat(PlayState* play, u32 identity, u8 region) {
     const auto& pool = Regions[region];
     auto copy = Roll(pool[rng() % pool.size()], rng, Basic);
     RollBasicPrefix(copy, Stream::OrdinaryBasicPrefix, identity, sequence);
+    RollBasicSuffix(copy, Stream::OrdinaryBasicSuffix, identity, sequence);
     GrantRepeatable(copy);
     Play_PerformSave(play);
 }
@@ -587,9 +702,12 @@ extern "C" s32 Tesseract_GearBonus(u8 fighter, u8 stat) {
 }
 extern "C" s32 Tesseract_GearResistance(u8 fighter, u8 affinity) {
     using namespace TesseractGear;
-    if (affinity == TESS_AFFINITY_FIRE) return TotalModifier(fighter,FireWard)+TotalModifier(fighter,SpellWard);
-    if (affinity >= TESS_AFFINITY_ICE && affinity <= TESS_AFFINITY_MAGIC) return TotalModifier(fighter,SpellWard);
-    return 0;
+    int resistance = SuffixResistance(fighter, affinity);
+    if (affinity == TESS_AFFINITY_FIRE) resistance += TotalModifier(fighter, FireWard);
+    if (affinity >= TESS_AFFINITY_FIRE && affinity <= TESS_AFFINITY_MAGIC) {
+        resistance += TotalModifier(fighter, SpellWard);
+    }
+    return resistance;
 }
 extern "C" s32 Tesseract_GearArmor(u8 fighter) { return TesseractGear::TotalModifier(fighter,TesseractGear::Armor); }
 extern "C" s32 Tesseract_GearStagger(u8 fighter) {

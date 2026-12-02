@@ -12,6 +12,7 @@ static Json Encode(const TesseractGearCopy& c) {
     Json data = {{"id",c.id},{"base",c.base},{"affixes",roll},{"wearer",c.wearer},{"slot",c.slot},{"locked",bool(c.locked)}};
     if (c.artifact) data["artifact"] = c.artifact;
     if (c.prefix) data["prefix"] = c.prefix;
+    if (c.suffix) data["suffix"] = c.suffix;
     return data;
 }
 
@@ -56,6 +57,8 @@ static TesseractGearCopy Decode(const Json& obj) {
     }
     const u8 prefix = Number(obj, "prefix", UINT8_MAX);
     if (TesseractGear::ValidBasicPrefix(c, prefix)) c.prefix = prefix;
+    const u8 suffix = Number(obj, "suffix", UINT8_MAX);
+    if (TesseractGear::ValidSuffix(c, suffix)) c.suffix = suffix;
     return c;
 }
 } // namespace
