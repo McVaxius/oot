@@ -37,8 +37,11 @@ struct EventRoom {
 constexpr EventRoom Rooms[] = {
     { SCENE_FOREST_TEMPLE, 0, { 100, 309, 350 }, "A loot goblin is eyeing your purse." },
     { SCENE_FIRE_TEMPLE, 0, { -100, 200, 12 }, "A traveler is cornered. Drive off the monsters." },
-    { SCENE_FOREST_TEMPLE, 6, { 155, 467, -3222 }, "A guard is fighting off monsters. You can join in." },
+    { SCENE_JABU_JABU, 9, { 1680, -340, -4797 }, "A guard is fighting off monsters. You can join in." },
 };
+constexpr EventRoom LegacyUnderwayRoom = { SCENE_FOREST_TEMPLE, 6, { 155, 467, -3222 },
+                                           Rooms[Underway].description };
+constexpr u16 JabuUnderwayRules = 15;
 constexpr u8 GuardHealth = 12;
 constexpr u16 SmokeTicks = 50;
 constexpr u8 EnemyCount = 2;
@@ -52,6 +55,7 @@ struct EventActor {
     ColliderCylinder body;
     ColliderCylinder attack;
     const char* animation;
+    u32 bodyRegistrationFrame;
     s16 cooldown;
     s16 windup;
     s16 flinch;
@@ -61,6 +65,11 @@ struct EventActor {
 Slot current = NoEvent;
 s16 actorId = -1;
 Actor* actors[3]{};
+struct ShieldDraw {
+    u32 frame;
+    s32 acCountBeforeDraw;
+    s8 equippedShield;
+} shieldDraw{};
 
 ColliderCylinderInit hurtbox = {
     { COLTYPE_HIT6, AT_NONE, AC_ON | AC_TYPE_PLAYER, OC1_NONE, OC2_NONE, COLSHAPE_CYLINDER },
@@ -77,8 +86,14 @@ DamageTable damageTable = { {
     2, 4, 3, 3, 0, 0, 1, 4, 2, 2, 8, 4, 1, 2, 5, 1,
 } };
 
+const EventRoom& RoomFor(Slot slot) {
+    if (slot == Underway && gSaveContext.ship.tesseract.rulesVersion < JabuUnderwayRules) return LegacyUnderwayRoom;
+    return Rooms[slot];
+}
+
 bool InRoom(const PlayState* play, Slot slot) {
-    return play && play->sceneNum == Rooms[slot].scene && play->roomCtx.curRoom.num == Rooms[slot].room;
+    const auto& room = RoomFor(slot);
+    return play && play->sceneNum == room.scene && play->roomCtx.curRoom.num == room.room;
 }
 
 bool Close(const Vec3f& a, const Vec3f& b, f32 distance) {
@@ -112,7 +127,7 @@ bool Step(PlayState* play, Actor& actor, Vec3f goal, f32 speed) {
 }
 
 bool MovedAway(Actor& actor) {
-    return !Close(actor.world.pos, Rooms[current].center, current == Goblin ? 145.0f : 125.0f);
+    return !Close(actor.world.pos, RoomFor(current).center, current == Goblin ? 145.0f : 125.0f);
 }
 
 void SetTag(Actor* actor, const char* label, u8 y) {
@@ -135,6 +150,7 @@ void RefreshTags() {
 
 void RemoveActors() {
     current = NoEvent;
+    shieldDraw = {};
     NameTag_RemoveAllByTag(EventTag);
     for (Actor*& actor : actors) {
         Actor* member = actor;
@@ -211,11 +227,59 @@ void UpdateGoblin(PlayState* play, EventActor& member, Actor& link) {
     --clock;
 }
 
-void HitLink(PlayState* play, EventActor& member) {
+void PositionStrike(EventActor& member) {
     Collider_UpdateCylinder(&member.actor, &member.attack);
     member.attack.dim.pos.x += static_cast<s16>(25 * Math_SinS(member.actor.shape.rot.y));
     member.attack.dim.pos.z += static_cast<s16>(25 * Math_CosS(member.actor.shape.rot.y));
-    CollisionCheck_SetAT(play, &play->colChkCtx, &member.attack.base);
+}
+
+bool ShieldBlocksGuardStrike(PlayState* play, EventActor& member) {
+    Player* player = GET_PLAYER(play);
+    if (play->gameplayFrames - shieldDraw.frame != 1u || player->currentShield == PLAYER_SHIELD_NONE ||
+        player->currentShield != shieldDraw.equippedShield || !(player->stateFlags1 & PLAYER_STATE1_SHIELDING)) {
+        return false;
+    }
+    auto& shield = player->shieldQuad;
+    auto& quad = shield.dim.quad;
+    PositionStrike(member);
+    // Use the native shield quad's two triangles without hitting Link's body with a guard-bound blow.
+    TriNorm first, second;
+    Vec3f hit;
+    Math3D_TriNorm(&first, &quad[2], &quad[3], &quad[1]);
+    Math3D_TriNorm(&second, &quad[1], &quad[0], &quad[2]);
+    if (!Math3D_CylTriVsIntersect(&member.attack.dim, &first, &hit) &&
+        !Math3D_CylTriVsIntersect(&member.attack.dim, &second, &hit)) return false;
+    if (shield.base.colType == COLTYPE_WOOD) {
+        CollisionCheck_SpawnShieldParticlesWood(play, &hit, &member.actor.projectedPos);
+    } else {
+        CollisionCheck_SpawnShieldParticlesMetalSound(play, &hit, &member.actor.projectedPos);
+    }
+    return true;
+}
+
+void RecordDrawnShield() {
+    PlayState* play = gPlayState;
+    if (current != Underway || !Tesseract_FieldActive(play) || !InRoom(play, Underway)) return;
+    const auto& collision = play->colChkCtx;
+    if (shieldDraw.acCountBeforeDraw >= collision.colACCount) return;
+    // Follow the shield's actual AC registration. A skipped actor update can leave old entries in the list.
+    const auto* end = collision.colAC + collision.colACCount;
+    const Player* player = GET_PLAYER(play);
+    if (std::find(collision.colAC + shieldDraw.acCountBeforeDraw, end, &player->shieldQuad.base) != end) {
+        shieldDraw.frame = play->gameplayFrames;
+        shieldDraw.equippedShield = player->currentShield;
+    }
+}
+
+void HurtFriend(PlayState* play, Actor& ally) {
+    auto& health = gSaveContext.ship.tesseract.eventHealth[current];
+    if (health > 0) --health;
+    if (!health) {
+        Resolve(play, false);
+        return;
+    }
+    Actor_SetColorFilter(&ally, 0x4000, 255, 0, 8);
+    RefreshTags();
 }
 
 void UpdateAttacker(PlayState* play, EventActor& member, Actor& link) {
@@ -229,16 +293,12 @@ void UpdateAttacker(PlayState* play, EventActor& member, Actor& link) {
     if (member.windup > 0) {
         if (--member.windup == 0 && Close(actor.world.pos, target.world.pos, 48.0f) && Visible(play, actor, target)) {
             if (&target == &link) {
-                HitLink(play, member);
+                PositionStrike(member);
+                CollisionCheck_SetAT(play, &play->colChkCtx, &member.attack.base);
+            } else if (current == Underway && ShieldBlocksGuardStrike(play, member)) {
+                gSaveContext.ship.tesseract.eventParticipation |= 1u << Underway;
             } else {
-                auto& health = gSaveContext.ship.tesseract.eventHealth[current];
-                if (health > 0) --health;
-                if (!health) {
-                    Resolve(play, false);
-                    return;
-                }
-                Actor_SetColorFilter(ally, 0x4000, 255, 0, 8);
-                RefreshTags();
+                HurtFriend(play, *ally);
             }
         }
         return;
@@ -329,8 +389,13 @@ void Update(Actor* actor, PlayState* play) {
         Actor_SetFocus(actor, 55.0f);
         return;
     }
-    if ((member.body.base.acFlags & AC_HIT) && actor->colChkInfo.damage > 0) {
-        Actor_ApplyDamage(actor);
+    const bool hit = (member.body.base.acFlags & AC_HIT) != 0;
+    const bool damaged = actor->colChkInfo.damage > 0;
+    const bool interrupted = hit && current == Underway && member.windup > 0 &&
+                             play->gameplayFrames - member.bodyRegistrationFrame == 1u && member.body.info.acHitInfo &&
+                             member.body.info.acHitInfo->toucher.dmgFlags == DMG_DEKU_NUT;
+    if (hit && (damaged || interrupted)) {
+        if (damaged) Actor_ApplyDamage(actor);
         member.flinch = 8;
         member.aggro = 75;
         member.windup = 0;
@@ -356,7 +421,9 @@ void Update(Actor* actor, PlayState* play) {
         return;
     }
     Collider_UpdateCylinder(actor, &member.body);
-    CollisionCheck_SetAC(play, &play->colChkCtx, &member.body.base);
+    if (CollisionCheck_SetAC(play, &play->colChkCtx, &member.body.base) >= 0) {
+        member.bodyRegistrationFrame = play->gameplayFrames;
+    }
     if (member.flinch > 0) {
         --member.flinch;
         Animate(member, current == Goblin ? gDekuNutsDamageAnim : gStalchildDamagedAnim, false);
@@ -391,8 +458,10 @@ bool Spawn(PlayState* play, Role role, Vec3f pos) {
 bool Roll(Slot slot) {
     const auto& save = gSaveContext.ship.tesseract;
     const u16 campaignRules = std::min<u16>(save.rulesVersion, 2);
+    // The Underway offer keeps its original seed salt when its placement changes.
+    const s16 scene = slot == Underway ? LegacyUnderwayRoom.scene : Rooms[slot].scene;
     std::minstd_rand rng(save.seed + 4099u * save.cycle + 131u * campaignRules +
-                         65537u * (slot + 1u) + 65521u * Rooms[slot].scene + 31337u * 3u);
+                         65537u * (slot + 1u) + 65521u * scene + 31337u * 3u);
     rng.discard(1);
     return rng() % 100 < 30;
 }
@@ -408,7 +477,8 @@ void Start(PlayState* play, Slot slot) {
     const bool fresh = save.dungeonEventState[slot] == Available;
     if (fresh) save.eventHealth[slot] = slot == Goblin ? 6 : GuardHealth;
     current = slot;
-    const Vec3f c = Rooms[slot].center;
+    const auto& room = RoomFor(slot);
+    const Vec3f c = room.center;
     bool spawned = Spawn(play, First, { c.x - 38, c.y, c.z + 30 });
     if (slot != Goblin) {
         if (!save.eventDefeats[slot]) spawned = spawned && Spawn(play, Second, { c.x + 34, c.y, c.z + 32 });
@@ -420,7 +490,7 @@ void Start(PlayState* play, Slot slot) {
     }
     save.dungeonEventState[slot] = Active;
     RefreshTags();
-    Notification::Emit({ .message = Rooms[slot].description });
+    Notification::Emit({ .message = room.description });
 }
 
 void Tick() {
@@ -444,11 +514,14 @@ void Tick() {
             if (state == Active) state = slot == Goblin && !(save.eventParticipation & 1u) ? Available : Lost;
             continue;
         }
+        const auto& room = RoomFor(slot);
         if (state >= Won || (state == Available && !Roll(slot)) ||
-            !Close(GET_PLAYER(play)->actor.world.pos, Rooms[slot].center, 165.0f)) continue;
+            !Close(GET_PLAYER(play)->actor.world.pos, room.center, 165.0f)) continue;
+        // Jabu's native Boomerang chest records permanent clear after the Stingers die.
+        if (room.scene == SCENE_JABU_JABU && !Flags_GetClear(play, room.room)) return;
         // Start after the native room fight so the event cannot delay an ordinary room-clear check.
         for (Actor* actor = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; actor; actor = actor->next) {
-            if (actor->room == Rooms[slot].room && actor->update && (actor->init || actor->colChkInfo.health)) return;
+            if (actor->room == room.room && actor->update && (actor->init || actor->colChkInfo.health)) return;
         }
         Start(play, slot);
         return;
@@ -458,8 +531,15 @@ void Tick() {
 void Register() {
     auto* gi = GameInteractor::Instance;
     gi->RegisterGameHook<GameInteractor::OnPlayerUpdate>(Tick);
+    gi->RegisterGameHook<GameInteractor::OnPlayDrawBegin>([] {
+        if (current != Underway || !gPlayState) return;
+        shieldDraw = {};
+        shieldDraw.acCountBeforeDraw = gPlayState->colChkCtx.colACCount;
+    });
+    gi->RegisterGameHook<GameInteractor::OnPlayDrawEnd>(RecordDrawnShield);
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
         current = NoEvent;
+        shieldDraw = {};
         for (Actor*& actor : actors) actor = nullptr;
         NameTag_RemoveAllByTag(EventTag);
     });
