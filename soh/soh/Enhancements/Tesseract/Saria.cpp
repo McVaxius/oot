@@ -3,6 +3,7 @@
 #include "DungeonEvents.h"
 #include "Campaign.h"
 #include "Companions.h"
+#include "Encounters.h"
 #include "Gear.hpp"
 #include "Progression.h"
 #include "Story.h"
@@ -317,7 +318,7 @@ bool Follow(PlayState* play, Saria& saria, Player* player) {
     if (separation < 9.0f) {
         return false;
     }
-    float step = separation > 90.0f ? 6.0f : 3.5f;
+    float step = (separation > 90.0f ? 6.0f : 3.5f) * Tesseract_CreatureElementSpeed(play, &saria.actor);
     Vec3f next = { pos.x + (anchor.x - pos.x) * step / separation, pos.y,
                    pos.z + (anchor.z - pos.z) * step / separation };
     s16 yaw = Math_Vec3f_Yaw(&saria.actor.world.pos, &anchor);

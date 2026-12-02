@@ -1730,6 +1730,9 @@ void CollisionCheck_SetBounce(Collider* at, Collider* ac) {
  */
 s32 CollisionCheck_SetATvsAC(PlayState* play, Collider* at, ColliderInfo* atInfo, Vec3f* atPos, Collider* ac,
                              ColliderInfo* acInfo, Vec3f* acPos, Vec3f* hitPos) {
+    if (!Tesseract_CreatureHazardReaches(at, ac->actor)) {
+        return 0;
+    }
     if (gSaveContext.ship.tesseractEnabled && (at->atFlags & AT_TYPE_ENEMY) &&
         Tesseract_FieldDefends(play, at, atInfo, ac, acInfo, hitPos)) {
         return 0;
@@ -3076,7 +3079,16 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
     }
     if (!(collider->acFlags & AC_HARD)) {
         if (gSaveContext.ship.tesseractEnabled && damage > 0 && info->acHit != NULL) {
-            damage = Tesseract_HeroCollisionDamage(play, collider, info, damage);
+            const Collider* attack = info->acHit;
+            if (!Tesseract_CreatureLightRing(attack)) {
+                damage = Tesseract_HeroCollisionDamage(play, collider, info, damage);
+            }
+            if (!(collider->acFlags & AC_NO_DAMAGE)) {
+                damage = Tesseract_CreatureAttackDamage(play, attack, collider->actor, damage);
+                if (collider->actor != &GET_PLAYER(play)->actor && damage > 0.0f) {
+                    Tesseract_CreatureReceiveHit(play, attack, collider->actor);
+                }
+            }
             if (info->acHit->actor != NULL && (info->acHit->atFlags & AT_TYPE_PLAYER)) {
                 damage = Tesseract_PilotHitDamage(play, info->acHit, collider, damage);
             }

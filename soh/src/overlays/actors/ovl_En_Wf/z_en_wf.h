@@ -95,6 +95,7 @@ typedef struct EnWf {
     bool affixLowHealth;
     bool affixMeleeRange;
     bool affixSlashContact;
+    bool affixFlankSlash;
     bool affixTremor;
     bool affixRetryDash;
     bool affixRetreat;

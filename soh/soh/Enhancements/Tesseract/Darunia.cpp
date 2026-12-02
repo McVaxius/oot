@@ -3,6 +3,7 @@
 #include "Saria.h"
 #include "Campaign.h"
 #include "Companions.h"
+#include "Encounters.h"
 #include "Progression.h"
 #include "Story.h"
 #include <algorithm>
@@ -111,7 +112,7 @@ bool WalkToward(PlayState* play, Darunia& darunia, Vec3f point, float stopDistan
         return false;
     }
     s16 yaw = Math_Vec3f_Yaw(&pos, &point);
-    float speed = distance > 100.0f ? 6.0f : 3.5f;
+    float speed = (distance > 100.0f ? 6.0f : 3.5f) * Tesseract_CreatureElementSpeed(play, &darunia.actor);
     Vec3f next = { pos.x + Math_SinS(yaw) * speed, pos.y, pos.z + Math_CosS(yaw) * speed };
     if (!Tesseract_PilotStep(play, darunia.actor, next)) {
         return false;

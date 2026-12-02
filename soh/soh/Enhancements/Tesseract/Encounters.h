@@ -38,6 +38,16 @@ typedef enum {
     TESS_CREATURE_WARDED = 28,
     TESS_CREATURE_STEADFAST = 29,
     TESS_CREATURE_EXPOSED = 30,
+    TESS_CREATURE_CINDERING = 31,
+    TESS_CREATURE_FROSTBITTEN = 32,
+    TESS_CREATURE_DRENCHED = 33,
+    TESS_CREATURE_LUMINOUS = 34,
+    TESS_CREATURE_PENUMBRA = 35,
+    TESS_CREATURE_VENOMOUS = 36,
+    TESS_CREATURE_STEAMING = 37,
+    TESS_CREATURE_EMBERCLAD = 38,
+    TESS_CREATURE_RIMECLAD = 39,
+    TESS_CREATURE_SALTBOUND = 40,
     TESS_CREATURE_SECOND_BELL = 101,
     TESS_CREATURE_BROKEN_TEETH = 102,
     TESS_CREATURE_FALLING_LEAF = 103,
@@ -59,6 +69,13 @@ f32 Tesseract_EncounterTravelSpeed(const Actor* actor);
 TesseractCreatureAffix Tesseract_CreatureAffix(const Actor* actor);
 bool Tesseract_CreatureLegacy(const Actor* actor);
 void Tesseract_CreatureTell(PlayState* play, Actor* actor);
+void Tesseract_CreatureElementTell(PlayState* play, Actor* actor);
+bool Tesseract_CreatureFlank(const Actor* attacker, const Actor* target);
+void Tesseract_CreatureDashStarted(Actor* actor);
+bool Tesseract_CreatureHazardReaches(const Collider* attack, const Actor* target);
+bool Tesseract_CreatureLightRing(const Collider* attack);
+f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage);
+void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target);
 void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, const ColliderInfo* hit, bool tailOnly);
 bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* attack, ColliderInfo* attackInfo,
                                      Collider* receiver, ColliderInfo* receiverInfo);
@@ -73,6 +90,7 @@ bool Tesseract_CreatureSkitter(PlayState* play, const Actor* actor, s16* yaw);
 void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw);
 void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor);
 f32 Tesseract_CreatureTerrainSpeed(PlayState* play, const Actor* fighter);
+f32 Tesseract_CreatureElementSpeed(PlayState* play, const Actor* fighter);
 
 #ifdef __cplusplus
 }

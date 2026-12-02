@@ -4899,6 +4899,9 @@ s32 func_808382DC(Player* this, PlayState* play) {
                     sp4C = PLAYER_HIT_RESPONSE_NONE;
                 }
 
+                if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && this->actor.colChkInfo.damage) {
+                    Tesseract_CreatureReceiveHit(play, this->cylinder.info.acHit, &this->actor);
+                }
                 func_80837C0C(play, this, sp4C, 4.0f, 5.0f, Actor_WorldYawTowardActor(ac, &this->actor), 20);
             } else if (this->invincibilityTimer != 0) {
                 return 0;

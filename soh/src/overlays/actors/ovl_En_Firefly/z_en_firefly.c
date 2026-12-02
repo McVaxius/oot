@@ -239,14 +239,15 @@ void EnFirefly_SetupRebound(EnFirefly* this) {
 }
 
 void EnFirefly_SetupDiveAttack(EnFirefly* this) {
+    TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
     this->timer = Rand_S16Offset(70, 100);
     this->skelAnime.playSpeed = 1.0f;
     this->targetPitch = ((this->actor.yDistToPlayer > 0.0f) ? -0xC00 : 0xC00) + 0x1554;
     this->actionFunc = EnFirefly_DiveAttack;
     this->affixDriftSpent = false;
     this->affixDriftTicks = 0;
-    if (Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_FLEET && !Tesseract_CreatureLegacy(&this->actor)) {
-        this->affixDiveTell = 8;
+    if ((affix == TESS_CREATURE_FLEET && !Tesseract_CreatureLegacy(&this->actor)) || affix == TESS_CREATURE_FROSTBITTEN) {
+        this->affixDiveTell = affix == TESS_CREATURE_FROSTBITTEN ? 15 : 8;
         this->actor.speedXZ = 0.0f;
         Audio_PlayActorSound2(&this->actor, NA_SE_EN_FFLY_FLY);
     }
@@ -468,8 +469,11 @@ void EnFirefly_DiveAttack(EnFirefly* this, PlayState* play) {
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
 
     SkelAnime_Update(&this->skelAnime);
-    if (affix == TESS_CREATURE_FLEET && this->affixDiveTell > 0) {
+    if ((affix == TESS_CREATURE_FLEET || affix == TESS_CREATURE_FROSTBITTEN) && this->affixDiveTell > 0) {
         Math_ScaledStepToS(&this->actor.shape.rot.y, this->actor.yawTowardsPlayer, 0x500);
+        if (affix == TESS_CREATURE_FROSTBITTEN && this->affixDiveTell % 4 == 3) {
+            Tesseract_CreatureElementTell(play, &this->actor);
+        }
         if (--this->affixDiveTell == 0) Tesseract_CreatureTell(play, &this->actor);
         return;
     }
