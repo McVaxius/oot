@@ -243,6 +243,13 @@ void EnFirefly_SetupDiveAttack(EnFirefly* this) {
     this->skelAnime.playSpeed = 1.0f;
     this->targetPitch = ((this->actor.yDistToPlayer > 0.0f) ? -0xC00 : 0xC00) + 0x1554;
     this->actionFunc = EnFirefly_DiveAttack;
+    this->affixDriftSpent = false;
+    this->affixDriftTicks = 0;
+    if (Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_FLEET && !Tesseract_CreatureLegacy(&this->actor)) {
+        this->affixDiveTell = 8;
+        this->actor.speedXZ = 0.0f;
+        Audio_PlayActorSound2(&this->actor, NA_SE_EN_FFLY_FLY);
+    }
 }
 
 void EnFirefly_SetupFlyAway(EnFirefly* this) {
@@ -458,8 +465,14 @@ void EnFirefly_Die(EnFirefly* this, PlayState* play) {
 void EnFirefly_DiveAttack(EnFirefly* this, PlayState* play) {
     Player* player = GET_PLAYER(play);
     Vec3f preyPos;
+    TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
 
     SkelAnime_Update(&this->skelAnime);
+    if (affix == TESS_CREATURE_FLEET && this->affixDiveTell > 0) {
+        Math_ScaledStepToS(&this->actor.shape.rot.y, this->actor.yawTowardsPlayer, 0x500);
+        if (--this->affixDiveTell == 0) Tesseract_CreatureTell(play, &this->actor);
+        return;
+    }
     if (this->timer != 0) {
         this->timer--;
     }
@@ -492,6 +505,27 @@ void EnFirefly_DiveAttack(EnFirefly* this, PlayState* play) {
             this->targetPitch = 0x954;
         }
         Math_ScaledStepToS(&this->actor.shape.rot.x, this->targetPitch, 0x100);
+    }
+    if (affix == TESS_CREATURE_FALLING_LEAF) {
+        Actor* actor = &this->actor;
+        if (!this->affixDriftSpent && actor->xzDistToPlayer < 114 && actor->xzDistToPlayer > 44 &&
+            actor->world.pos.y > player->actor.world.pos.y + 17 &&
+            actor->world.pos.y < player->actor.world.pos.y + 92 && Actor_IsFacingPlayer(actor, 0x1700)) {
+            s16 angle = actor->yawTowardsPlayer + 0x2600;
+            if (!Tesseract_CreatureFlightLane(play, &actor->world.pos, angle, 32))
+                angle = actor->yawTowardsPlayer - 0x2600;
+            if (Tesseract_CreatureFlightLane(play, &actor->world.pos, angle, 32)) {
+                this->affixDriftSpent = true;
+                this->affixDriftTicks = 8;
+                this->affixDriftYaw = angle;
+                Audio_PlayActorSound2(actor, NA_SE_EN_FFLY_FLY);
+                Tesseract_CreatureTell(play, actor);
+            }
+        }
+        if (this->affixDriftTicks > 0) {
+            --this->affixDriftTicks;
+            Math_ScaledStepToS(&actor->shape.rot.y, this->affixDriftYaw, 0x1400);
+        }
     }
     if ((this->timer == 0) || (Player_GetMask(play) == PLAYER_MASK_SKULL) ||
         GameInteractor_Should(VB_KEESE_FORCE_FLY_AWAY, false, this)) {
@@ -698,7 +732,9 @@ void EnFirefly_Update(Actor* thisx, PlayState* play2) {
                 this->actor.world.rot.x = 0x1554 - this->actor.shape.rot.x;
             }
             f32 speed = this->actor.speedXZ;
-            if (this->actionFunc == EnFirefly_FlyIdle) {
+            if ((this->actionFunc == EnFirefly_FlyIdle && Tesseract_CreatureLegacy(&this->actor)) ||
+                (this->actionFunc == EnFirefly_DiveAttack && this->affixDiveTell == 0 &&
+                 !Tesseract_CreatureLegacy(&this->actor))) {
                 this->actor.speedXZ = Tesseract_EncounterTravelSpeed(&this->actor);
             }
             Actor_MoveXYZ(&this->actor);
@@ -711,7 +747,8 @@ void EnFirefly_Update(Actor* thisx, PlayState* play2) {
     this->collider.elements[0].dim.worldSphere.center.y = this->actor.world.pos.y + 10.0f;
     this->collider.elements[0].dim.worldSphere.center.z = this->actor.world.pos.z;
 
-    if ((this->actionFunc == EnFirefly_DiveAttack) || (this->actionFunc == EnFirefly_DisturbDiveAttack)) {
+    if ((this->actionFunc == EnFirefly_DiveAttack && this->affixDiveTell == 0) ||
+        (this->actionFunc == EnFirefly_DisturbDiveAttack)) {
         CollisionCheck_SetAT(play, &play->colChkCtx, &this->collider.base);
     }
 

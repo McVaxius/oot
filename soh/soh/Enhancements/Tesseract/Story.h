@@ -22,7 +22,7 @@ void Tesseract_DrawOppositeHero(PlayState* play, Vec3s* joints);
 void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 recruit);
 void Tesseract_CompanionSawGuardBreak(PlayState* play, Actor* target);
 bool Tesseract_NaviWarn(PlayState* play, Actor* threat, const char* line);
-void Tesseract_StoryNamedPack(PlayState* play, Actor* lead, bool swift);
+void Tesseract_StoryNamedPack(PlayState* play, Actor* lead, bool swift, const char* warning);
 void Tesseract_StoryDungeonEvent(PlayState* play, Actor* subject, u8 cue);
 
 #ifdef __cplusplus

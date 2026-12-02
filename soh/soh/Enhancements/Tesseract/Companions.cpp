@@ -1,6 +1,7 @@
 #include "Companions.h"
 #include "Campaign.h"
 #include "DungeonEvents.h"
+#include "Encounters.h"
 #include "Gear.hpp"
 #include "Progression.h"
 #include "Saria.h"
@@ -682,7 +683,7 @@ bool Step(PlayState* play, Actor& actor, Vec3f goal, float speed, bool hover = f
     if (distance < 5) {
         return false;
     }
-    const float ratio = std::min(1.0f, speed / distance);
+    const float ratio = std::min(1.0f, speed * Tesseract_CreatureTerrainSpeed(play, &actor) / distance);
     Vec3f next{ from.x + (goal.x-from.x)*ratio, from.y + 19, from.z + (goal.z-from.z)*ratio };
     from.y += 19;
     if (!Clear(play, from, next)) {

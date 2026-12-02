@@ -6,6 +6,7 @@
 
 #include "z_en_arrow.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "objects/gameplay_keep/gameplay_keep.h"
 #include "objects/object_gi_nuts/object_gi_nuts.h"
 
@@ -328,6 +329,10 @@ void EnArrow_Fly(EnArrow* this, PlayState* play) {
                 (this->collider.base.atFlags & AT_HIT);
 
     if (atTouched || this->touchedPoly) {
+        if ((this->collider.base.atFlags & AT_TYPE_PLAYER) && this->actor.params <= ARROW_SEED &&
+            !this->isSariaArrow) {
+            Tesseract_CreatureProjectileImpact(play, &this->actor.world.pos, atTouched ? this->collider.base.at : NULL);
+        }
         if (this->actor.params >= ARROW_SEED) {
             if (atTouched) {
                 this->actor.world.pos.x = (this->actor.world.pos.x + this->actor.prevPos.x) * 0.5f;

@@ -22,7 +22,11 @@ typedef struct EnFirefly {
     /* 0x0310 */ f32 maxAltitude;
     /* 0x0314 */ ColliderJntSph collider;
     /* 0x0344 */ ColliderJntSphElement colliderItems[1];
-} EnFirefly; // size = 0x0374
+    s16 affixDiveTell;
+    s16 affixDriftTicks;
+    s16 affixDriftYaw;
+    bool affixDriftSpent;
+} EnFirefly;
 
 typedef enum {
     /* 0 */ KEESE_FIRE_FLY,

@@ -48,7 +48,8 @@ typedef enum {
     /* 11 */ WOLFOS_ACTION_RUN_AROUND_PLAYER,
     /* 12 */ WOLFOS_ACTION_RECOIL_FROM_BLOCKED_SLASH,
     /* 14 */ WOLFOS_ACTION_SIDESTEP = 14,
-    /* 15 */ WOLFOS_ACTION_STUNNED
+    /* 15 */ WOLFOS_ACTION_STUNNED,
+    /* 16 */ WOLFOS_ACTION_AFFIX
 } EnWfAction;
 
 typedef struct EnWf {
@@ -81,7 +82,21 @@ typedef struct EnWf {
     /* 0x04BC */ Vec3f unk_4BC;
     /* 0x04C8 */ Vec3f unk_4C8;
     /* 0x04D4 */ Vec3s unk_4D4;
-} EnWf; // size = 0x04DC
+    Vec3f affixMeleePoint;
+    s16 affixYaw;
+    s16 affixTicks;
+    s16 affixActiveTicks;
+    s16 affixCooldown;
+    s16 affixSide;
+    u8 affixMode;
+    u8 affixMaxHealth;
+    bool affixLowHealth;
+    bool affixMeleeRange;
+    bool affixSlashContact;
+    bool affixTremor;
+    bool affixRetryDash;
+    bool affixRetreat;
+} EnWf;
 
 typedef enum {
     /* 0 */ WOLFOS_NORMAL,

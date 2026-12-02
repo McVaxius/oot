@@ -33,6 +33,7 @@
 #include "soh/Enhancements/Tesseract/Campaign.h"
 #include "soh/Enhancements/Tesseract/PartyMenu.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/frame_interpolation.h"
 #include "soh/OTRGlobals.h"
 #include "soh/Enhancements/savestate_serialize.h"
@@ -4054,6 +4055,9 @@ s32 Player_GetMovementSpeedAndYaw(Player* this, f32* outSpeedTarget, s16* outYaw
         *outYawTarget += Camera_GetInputDirYaw(GET_ACTIVE_CAM(play));
         if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
             *outSpeedTarget *= Tesseract_HeroCombatSpeed(this);
+            if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
+                *outSpeedTarget *= Tesseract_CreatureTerrainSpeed(play, &this->actor);
+            }
         }
         return true;
     }

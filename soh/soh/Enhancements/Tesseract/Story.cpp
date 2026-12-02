@@ -873,15 +873,19 @@ extern "C" bool Tesseract_NaviWarn(PlayState* play, Actor* threat, const char* l
     return true;
 }
 
-extern "C" void Tesseract_StoryNamedPack(PlayState* play, Actor* lead, bool swift) {
+extern "C" void Tesseract_StoryNamedPack(PlayState* play, Actor* lead, bool swift, const char* warning) {
     if (!Campaign() || !Free(play) || (roomEvents & 16)) return;
     for (u8 recruit : gSaveContext.ship.tesseract.activeParty) {
         Actor* actor = Speaker(recruit);
         if (actor && Visible(play, actor, lead)) {
             roomEvents |= 16;
-            Speak(actor, recruit, lead, swift ? "That one moves fast!" : "Watch its reach!",
-                  swift ? "We saw how quickly the leader could cross the gap. Keep space around you." :
-                          "That leader has a longer reach than the others. Step outside its swing.");
+            if (warning) {
+                Speak(actor, recruit, lead, warning, nullptr);
+            } else {
+                Speak(actor, recruit, lead, swift ? "That one moves fast!" : "Watch its reach!",
+                      swift ? "We saw how quickly the leader could cross the gap. Keep space around you." :
+                              "That leader has a longer reach than the others. Step outside its swing.");
+            }
             break;
         }
     }
