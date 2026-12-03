@@ -9,7 +9,8 @@ enum Effect {
     EffectCount, // Limit for the legacy signed rolls.
     MaxHealth = EffectCount, MaxMana, FireResistance, IceResistance, PoisonResistance,
     HammerStagger, ChargedDamage, ArrowRange, WaterDamage, FireDamage, IceDamage, LightDamage, ShadowDamage,
-    ImpactArmor, AllEffectCount
+    ImpactArmor, SpellMitigation, WaterResistance, LightResistance, ShadowResistance, PhysicalArmor,
+    SlowResistance, KnockbackResistance, LandingRecovery, BowRecovery, StillAim, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -18,6 +19,9 @@ enum class BasicPrefix : u8 {
 };
 enum class CommonPrefix : u8 {
     Tempered = 11, Whetstone, Farstrung, Flowing, Clearflame, Coldforged, Dawncut, Nightcut, Padded, Facetset
+};
+enum class CommonSuffix : u8 {
+    StillMind = 11, Floodgate, Daybreak, LongDusk, IronRib, LevelTrail, FirmGround, SoftLanding, TrimFlight, SlowStep
 };
 constexpr int CommonPrefixDamage = 2;
 constexpr u8 TemperedStagger = 6;
@@ -50,11 +54,14 @@ bool EquippedBasicPrefix(u8 fighter, BasicPrefix prefix);
 bool EquippedCommonPrefix(u8 fighter, CommonPrefix prefix);
 const char* SuffixName(const TesseractGearCopy& copy);
 std::string SuffixValue(const TesseractGearCopy& copy);
+int SuffixTier(const TesseractGearCopy& copy);
 Effect SuffixStat(const TesseractGearCopy& copy);
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix);
+s32 SuffixBonus(u8 fighter, CommonSuffix suffix);
 s32 BonusHealth(u8 fighter);
 s32 BonusMana(u8 fighter);
 u8 IncomingAffinity(const Actor& source, u8 hitEffect);
+s32 WaterContactResistance(u8 fighter, const Actor& source);
 s32 ImpactArmorBonus(u8 fighter, u8 hitEffect);
 s32 ResistGearDamage(u8 fighter, const ColliderInfo& hit, s32 damage);
 const char* ArtifactName(const TesseractGearCopy& copy);

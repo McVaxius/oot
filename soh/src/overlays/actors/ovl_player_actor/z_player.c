@@ -3064,6 +3064,10 @@ s32 func_808351D4(Player* this, PlayState* play) {
 
     func_80834EB8(this, play);
 
+    if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && this->unk_836 > 0) {
+        Tesseract_HeroTrackBowAim(play, this);
+    }
+
     if ((this->unk_836 > 0) && ((this->unk_860 < 0) || (!sHeldItemButtonIsHeldDown && !func_80834E7C(play)))) {
         Player_SetUpperActionFunc(this, func_808353D8);
         if (this->unk_860 >= 0) {
@@ -3099,7 +3103,14 @@ s32 func_808353D8(Player* this, PlayState* play) {
             if (Player_HoldsHookshot(this)) {
                 this->unk_836 = 1;
             } else {
-                LinkAnimation_PlayOnce(play, &this->upperSkelAnime, &gPlayerAnim_link_bow_bow_shoot_next);
+                f32 recoverySpeed = 1.0f;
+                if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) &&
+                    (Player_IsZTargeting(this) || this->unk_6AD != 0 ||
+                     (this->stateFlags1 & PLAYER_STATE1_FIRST_PERSON))) {
+                    recoverySpeed = Tesseract_HeroBowRecoverySpeed(play, this);
+                }
+                LinkAnimation_PlayOnceSetSpeed(play, &this->upperSkelAnime, &gPlayerAnim_link_bow_bow_shoot_next,
+                                               recoverySpeed);
             }
         }
     } else {
@@ -4909,8 +4920,17 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && this->actor.colChkInfo.damage) {
                     Tesseract_CreatureReceiveHit(play, this->cylinder.info.acHit, &this->actor);
                 }
+                const bool combatKnockup =
+                    gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) &&
+                    sp4C == PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE && !Player_InCsMode(play) &&
+                    this->cylinder.info.acHit != NULL && (this->cylinder.info.acHit->atFlags & AT_TYPE_ENEMY);
+                const f32 knockbackSpeed = combatKnockup ? 4.0f * Tesseract_HeroKnockbackScale() : 4.0f;
                 const bool canTakeHit = !this->invincibilityTimer && this->actor.colChkInfo.damage != 0;
-                func_80837C0C(play, this, sp4C, 4.0f, 5.0f, Actor_WorldYawTowardActor(ac, &this->actor), 20);
+                func_80837C0C(play, this, sp4C, knockbackSpeed, 5.0f, Actor_WorldYawTowardActor(ac, &this->actor), 20);
+                if (combatKnockup && this->actionFunc == Player_Action_8084377C &&
+                    (this->stateFlags1 & PLAYER_STATE1_DAMAGED)) {
+                    this->av1.actionVar1 = (s8)Tesseract_HeroLandingPace();
+                }
                 if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && canTakeHit &&
                     sp4C == PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE && (this->stateFlags1 & PLAYER_STATE1_DAMAGED)) {
                     Tesseract_CreatureKnockbackHit(play, this->cylinder.info.acHit, &this->actor);
@@ -9452,16 +9472,23 @@ void Player_Action_8084377C(Player* this, PlayState* play) {
             }
         } else if ((this->stateFlags1 & PLAYER_STATE1_IN_CUTSCENE) ||
                    (!(this->cylinder.base.acFlags & AC_HIT) && (this->knockbackType == 0))) {
+            f32 landingSpeed = 1.0f;
             if (this->stateFlags1 & PLAYER_STATE1_IN_CUTSCENE) {
                 this->av2.actionVar2++;
             } else {
+                if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+                    // Read the combat landing pace before the action transition clears it.
+                    landingSpeed += this->av1.actionVar1 * 0.01f;
+                }
                 Player_SetupAction(play, this, Player_Action_80843954, 0);
                 this->stateFlags1 |= PLAYER_STATE1_DAMAGED;
             }
 
-            Player_AnimPlayOnce(play, this,
-                                (this->yaw != this->actor.shape.rot.y) ? &gPlayerAnim_link_normal_front_downB
-                                                                       : &gPlayerAnim_link_normal_back_downB);
+            LinkAnimation_PlayOnceSetSpeed(
+                play, &this->skelAnime,
+                (this->yaw != this->actor.shape.rot.y) ? &gPlayerAnim_link_normal_front_downB
+                                                       : &gPlayerAnim_link_normal_back_downB,
+                landingSpeed);
             Player_PlayVoiceSfx(this, NA_SE_VO_LI_FREEZE);
         }
     }

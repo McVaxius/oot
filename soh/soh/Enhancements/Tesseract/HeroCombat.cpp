@@ -21,8 +21,10 @@ namespace {
 using TesseractGear::BasicPrefix;
 using TesseractGear::CommonPrefix;
 using TesseractGear::CommonPrefixDamage;
+using TesseractGear::CommonSuffix;
 using TesseractGear::EquippedBasicPrefix;
 using TesseractGear::EquippedCommonPrefix;
+using TesseractGear::SuffixBonus;
 
 struct Contact {
     Actor* source;
@@ -32,8 +34,16 @@ struct Contact {
     bool hammer;
 };
 
+struct Projectile {
+    bool credited = false;
+    u8 stillAimTicks = 0;
+};
+
+constexpr u8 StillAimReady = 8;
+constexpr u8 StillAimExpires = 28;
+
 std::unordered_map<Actor*, Contact> contacts;
-std::unordered_map<Actor*, bool> projectiles;
+std::unordered_map<Actor*, Projectile> projectiles;
 bool swingCredited = false;
 bool chargedSwing = false;
 bool guardArmed = false;
@@ -49,6 +59,20 @@ int comboHits = 0;
 bool Hostile(const Actor* actor) {
     return actor && actor->update && actor->colChkInfo.health && (actor->flags & ACTOR_FLAG_HOSTILE) &&
            (actor->category == ACTORCAT_ENEMY || actor->category == ACTORCAT_BOSS);
+}
+
+bool FieldBow(const PlayState* play, const Player* player, const Actor* arrow) {
+    return arrow && arrow->id == ACTOR_EN_ARROW && arrow->params >= ARROW_NORMAL && arrow->params <= ARROW_LIGHT &&
+           !(player->stateFlags1 & PLAYER_STATE1_ON_HORSE) && gSaveContext.minigameState == 0 &&
+           play->shootingGalleryStatus == 0;
+}
+
+bool BowStationary(const Player& player) {
+    const auto& actor = player.actor;
+    return (actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(player.stateFlags1 & PLAYER_STATE1_IN_WATER) &&
+           std::abs(player.linearVelocity) <= 0.1f && std::abs(player.pushedSpeed) <= 0.1f &&
+           std::abs(actor.world.pos.x - actor.prevPos.x) <= 0.1f &&
+           std::abs(actor.world.pos.z - actor.prevPos.z) <= 0.1f;
 }
 
 void Forget(void* ptr) {
@@ -99,8 +123,26 @@ extern "C" void Tesseract_HeroChargeReleased(PlayState* play, Player* player) {
 
 extern "C" void Tesseract_HeroNockArrow(Actor* arrow) {
     if (arrow && arrow->id == ACTOR_EN_ARROW) {
-        projectiles[arrow] = false;
+        projectiles[arrow] = {};
     }
+}
+
+extern "C" void Tesseract_HeroTrackBowAim(PlayState* play, Player* player) {
+    if (!FieldBow(play, player, player->heldActor)) return;
+    const auto shot = projectiles.find(player->heldActor);
+    if (shot == projectiles.end()) return;
+
+    auto& ticks = shot->second.stillAimTicks;
+    if (!BowStationary(*player)) {
+        ticks = 0;
+    } else if (ticks < StillAimExpires) {
+        ++ticks;
+    }
+}
+
+extern "C" f32 Tesseract_HeroBowRecoverySpeed(PlayState* play, Player* player) {
+    if (!FieldBow(play, player, player->heldActor)) return 1.0f;
+    return 1.0f + SuffixBonus(0, CommonSuffix::TrimFlight) * 0.01f;
 }
 
 extern "C" u8 Tesseract_HeroArrowExtraFlight(Actor* arrow) {
@@ -111,7 +153,8 @@ extern "C" u8 Tesseract_HeroArrowExtraFlight(Actor* arrow) {
 extern "C" void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow) {
     Player* player = GET_PLAYER(play);
     Actor* lock = player->focusActor;
-    if (!projectiles.count(arrow) || !Hostile(lock) || (lock->room >= 0 && lock->room != play->roomCtx.curRoom.num) ||
+    const auto shot = projectiles.find(arrow);
+    if (shot == projectiles.end() || !Hostile(lock) || (lock->room >= 0 && lock->room != play->roomCtx.curRoom.num) ||
         !Player_CheckHostileLockOn(player)) {
         return;
     }
@@ -122,6 +165,9 @@ extern "C" void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow) {
     if (Tesseract_CanUseTechnique(0, TESS_ACTION_L70))
         correction += 140;
     if (arrow->params == ARROW_NORMAL && EquippedBasicPrefix(0, BasicPrefix::Steadyhand)) correction += 128;
+    if (shot->second.stillAimTicks >= StillAimReady && shot->second.stillAimTicks < StillAimExpires) {
+        correction += static_cast<s16>(SuffixBonus(0, CommonSuffix::SlowStep));
+    }
     Math_ScaledStepToS(&arrow->world.rot.y, Math_Vec3f_Yaw(&arrow->world.pos, &lock->focus.pos), correction);
     Math_ScaledStepToS(&arrow->world.rot.x, Math_Vec3f_Pitch(&arrow->world.pos, &lock->focus.pos), correction);
 }
@@ -140,6 +186,14 @@ extern "C" s32 Tesseract_HeroIceThreshold() {
     TesseractFighterSheet sheet{};
     return Tesseract_GetFighterSheet(0, &sheet) ? 100 - std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], 0, 65)
                                                 : 100;
+}
+
+extern "C" f32 Tesseract_HeroKnockbackScale() {
+    return 1.0f - SuffixBonus(0, CommonSuffix::FirmGround) * 0.01f;
+}
+
+extern "C" s32 Tesseract_HeroLandingPace() {
+    return SuffixBonus(0, CommonSuffix::SoftLanding);
 }
 
 extern "C" void Tesseract_HeroStartGuard(PlayState* play, Input* input) {
@@ -182,7 +236,7 @@ extern "C" f32 Tesseract_HeroResistDamage(const Actor* source, u8 hitEffect, f32
     if (!Tesseract_GetFighterSheet(0, &sheet))
         return damage;
     const u8 type = TesseractGear::IncomingAffinity(*source, hitEffect);
-    int resistance = sheet.effective[type];
+    int resistance = sheet.effective[type] + TesseractGear::WaterContactResistance(0, *source);
     if (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE)
         resistance += sheet.effective[TESS_AFFINITY_MAGIC];
     if (type == TESS_AFFINITY_PHYSICAL)
@@ -264,7 +318,7 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
         result += 1.0f;
     // A spell actor can damage several enemies or tick repeatedly. Treat its whole lifetime as one contribution.
     if (magic)
-        projectiles.try_emplace(source, false);
+        projectiles.try_emplace(source);
     contacts[target] = { source, play->gameplayFrames, timing, static_cast<u8>(full ? 2 : 0), false };
     return std::clamp(std::round(result), 1.0f, 250.0f);
 }
@@ -285,12 +339,12 @@ extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
     }
     bool sword = impact.source == &GET_PLAYER(gPlayState)->actor;
     auto arrow = projectiles.find(impact.source);
-    if ((!sword && arrow == projectiles.end()) || (sword ? swingCredited : arrow->second))
+    if ((!sword && arrow == projectiles.end()) || (sword ? swingCredited : arrow->second.credited))
         return;
     if (sword)
         swingCredited = true;
     else
-        arrow->second = true;
+        arrow->second.credited = true;
     Tesseract_RecordContribution(0, TESS_OUTCOME_HIT);
     if (sword) Tesseract_TrialLeadStrike(target);
     if (impact.counter) {

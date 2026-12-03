@@ -72,19 +72,29 @@ const TesseractGearCopy* Incoming() {
     if (ui.pending >= 0) return PendingCopy(ui.pending);
     return Find(ui.selected);
 }
+int FilterEffect(int effect) {
+    switch (effect) {
+        case FireResistance: return FireWard;
+        case SpellMitigation: return SpellWard;
+        case PhysicalArmor: return Armor;
+        default: return effect;
+    }
+}
+
 bool Match(const TesseractGearCopy& c) {
     auto& f=ui.filters;
     if (!c.id || (f.slot && Catalog[c.base].slot!=f.slot-1 && !(IsAccessory(Catalog[c.base].slot)&&IsAccessory(f.slot-1)))) return false;
     if (f.fighter && !Eligible(f.fighter-1,c.base)) return false;
-    if (f.tier && std::none_of(std::begin(c.affix),std::end(c.affix),[](s8 a){return a!=0;})) return false;
     if (f.tier || f.effect) {
-        bool found = PrefixName(c) && (!f.tier || f.tier - 1 == PrefixTier(c)) &&
-                     (!f.effect || PrefixStat(c) == f.effect);
+        const auto matches = [&](int tier, int effect) {
+            return (!f.tier || f.tier - 1 == tier) && (!f.effect || f.effect == FilterEffect(effect));
+        };
         const Effect suffix = SuffixStat(c);
-        const Effect suffixFilter = suffix == FireResistance ? FireWard : suffix;
-        found |= suffix != None && (!f.tier || f.tier == 1) && (!f.effect || suffixFilter == f.effect);
-        for (int i=0;i<3 && c.affix[i];++i)
-            if ((!f.tier || f.tier-1==c.tier[i]) && (!f.effect || std::abs(c.affix[i])==f.effect)) found=true;
+        bool found = (PrefixName(c) && matches(PrefixTier(c), PrefixStat(c))) ||
+                     (suffix != None && matches(SuffixTier(c), suffix));
+        for (int i = 0; !found && i < 3 && c.affix[i]; ++i) {
+            found = matches(c.tier[i], std::abs(c.affix[i]));
+        }
         if (!found) return false;
     }
     if ((f.protection==1&&!c.locked)||(f.protection==2&&!c.wearer)||(f.protection==3&&(c.locked||c.wearer))) return false;
@@ -216,7 +226,8 @@ void AdjustFilter(int row,int dir) {
         case 1:f.slot=Wrap(f.slot+dir,TESS_GEAR_SLOT_COUNT+1);break;
         case 2:do { f.fighter=Wrap(f.fighter+dir,TESS_RECRUIT_COUNT+1); } while(f.fighter && !Recruited(f.fighter-1));break;
         case 3:
-            do { f.effect = Wrap(f.effect + dir, AllEffectCount); } while (f.effect == FireResistance);
+            // Effects with the same displayed name share one filter choice.
+            do { f.effect = Wrap(f.effect + dir, AllEffectCount); } while (FilterEffect(f.effect) != f.effect);
             break;
         case 4:f.tier=Wrap(f.tier+dir,8);break;
         case 5:f.protection=Wrap(f.protection+dir,4);break;
@@ -382,7 +393,7 @@ int CopyColumn(GfxPrint& pr, int x, const TesseractGearCopy* c) {
         CompareAffix(pr, x, y, PrefixTier(*c), PrefixValue(*c), name);
     }
     if (const char* name = SuffixName(*c)) {
-        CompareAffix(pr, x, y, 0, SuffixValue(*c), name);
+        CompareAffix(pr, x, y, SuffixTier(*c), SuffixValue(*c), name);
     }
     for (int i = 0; i < 3 && c->affix[i]; ++i) {
         const bool last = i == 2 || !c->affix[i + 1];
