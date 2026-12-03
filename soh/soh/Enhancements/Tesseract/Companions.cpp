@@ -1259,7 +1259,8 @@ void ResolveHit(PlayState* play, Fighter& f) {
     if (id == TESS_RECRUIT_NAVI) {
         MarkTarget(hit, Tesseract_CanUseTechnique(id, TESS_ACTION_PERSONAL) ? 85 : 44);
         Tesseract_TrialEvent(id, TESS_TRIAL_MARK, hit);
-    } else if (id == TESS_RECRUIT_RUTO && !hit->freezeTimer) {
+    } else if (id == TESS_RECRUIT_RUTO && !hit->freezeTimer &&
+               f.attack.info.toucher.dmgFlags == DMG_HOOKSHOT) {
         bool tetherLanded = false;
         if (std::fabs(hit->speedXZ) > 0.5f) {
             Tesseract_TrialEvent(id, TESS_TRIAL_TETHER, hit);
@@ -1270,7 +1271,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
             tetherLanded = !f.burst && !Tesseract_TrialRunning() &&
                            (f.action == TESS_ACTION_SIGNATURE || f.action == TESS_ACTION_L40 ||
                             f.action == TESS_ACTION_PERSONAL) &&
-                           f.attack.info.toucher.dmgFlags == DMG_HOOKSHOT && hurtbox && hurtbox->actor == hit &&
+                           hurtbox && hurtbox->actor == hit &&
                            !(hurtbox->acFlags & (AC_HARD | AC_NO_DAMAGE)) && f.attack.info.atHitInfo &&
                            !(f.attack.info.atHitInfo->bumperFlags & BUMP_NO_DAMAGE) && CanTakeRutoWater(play, hit);
             if (tetherLanded) {
