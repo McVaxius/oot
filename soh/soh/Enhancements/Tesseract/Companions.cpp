@@ -61,6 +61,7 @@ constexpr u32 DispelFollowupTicks = 72;
 constexpr int SuppressMagicTicks = 24;
 constexpr float DispellingCircleRadius = 84.0f;
 constexpr u32 RutoTetherWindow = 100;
+constexpr float MirrorReturnRange = 240.0f;
 constexpr int CurrentSweepRadius = 84;
 
 struct Kit {
@@ -148,6 +149,10 @@ struct Fighter {
     AllyWard naviWard;
     AllyWard spellWard;
     ShadowPassRoute shadowPass;
+    Actor* mirrorProjectile;
+    Vec3f mirrorHit;
+    u8 mirrorDamage;
+    bool mirrorPending;
 };
 
 s16 actorId = -1;
@@ -586,6 +591,114 @@ Actor* NearbyWardAlly(PlayState* play, Fighter& f, u8 id, TesseractFighterSheet&
     return Clear(play, Origin(f), body) ? ally : nullptr;
 }
 
+bool IsMirrorReturn(u8 action) {
+    return action == TESS_ACTION_L40 || action == TESS_ACTION_L100;
+}
+
+bool IsNabooruMirror(const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_NABOORU && !f.burst && !Tesseract_TrialRunning() && IsMirrorReturn(f.action);
+}
+
+Actor* IncomingMirrorFire(PlayState* play, Fighter& f, Actor* caster) {
+    if (!VisibleInRoom(play, caster) || caster->id != ACTOR_EN_ANUBICE ||
+        !CanReach(play, f, caster, MirrorReturnRange) ||
+        Actor_WorldDistXZToActor(&f.actor, caster) > MirrorReturnRange) return nullptr;
+
+    TesseractFighterSheet sheet{};
+    Actor* lead = NearbyWardAlly(play, f, TESS_RECRUIT_NONE, sheet);
+    Vec3f mouth = reinterpret_cast<EnAnubice*>(caster)->fireballPos;
+    for (Actor* ball = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; ball; ball = ball->next) {
+        if (ball->id != ACTOR_EN_ANUBICE_FIRE || ball->params != 0 || !VisibleInRoom(play, ball)) continue;
+        const auto& fire = *reinterpret_cast<const EnAnubiceFire*>(ball);
+        const auto& velocity = ball->velocity;
+        const float speedSquared = velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z;
+        if (!fire.unk_15A || speedSquared < 1.0f || !(fire.cylinder.base.atFlags & AT_TYPE_ENEMY) ||
+            (fire.cylinder.base.atFlags & (AT_HIT | AT_BOUNCED))) continue;
+
+        // The native Anubis spawns its fireball without a parent. Match the original spawn to the casting mouth.
+        Vec3f spawn = ball->home.pos;
+        spawn.y -= 15.0f;
+        const float distance = Math_Vec3f_DistXYZ(&spawn, &mouth);
+        if (distance > 48.0f || !Clear(play, ball->world.pos, caster->focus.pos)) continue;
+        bool belongsToCaster = true;
+        for (Actor* other = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; other; other = other->next) {
+            if (other == caster || other->id != ACTOR_EN_ANUBICE || !Tesseract_FieldCanTarget(play, other)) continue;
+            Vec3f otherMouth = reinterpret_cast<EnAnubice*>(other)->fireballPos;
+            if (Math_Vec3f_DistXYZ(&spawn, &otherMouth) <= distance + 8.0f) {
+                belongsToCaster = false;
+                break;
+            }
+        }
+        if (!belongsToCaster) continue;
+
+        for (Actor* ally : { &f.actor, lead }) {
+            if (!ally) continue;
+            Vec3f body = ally->world.pos;
+            body.y += 22.0f;
+            const Vec3f delta{ body.x - ball->world.pos.x, body.y - ball->world.pos.y, body.z - ball->world.pos.z };
+            const float ticks = (delta.x * velocity.x + delta.y * velocity.y + delta.z * velocity.z) / speedSquared;
+            if (ticks < -0.75f || ticks > std::min(9.0f, static_cast<float>(fire.unk_15A))) continue;
+            Vec3f nearest{ ball->world.pos.x + ticks * velocity.x, ball->world.pos.y + ticks * velocity.y,
+                           ball->world.pos.z + ticks * velocity.z };
+            if (Math_Vec3f_DistXYZ(&nearest, &body) < 32.0f && Clear(play, ball->world.pos, body)) return ball;
+        }
+    }
+    return nullptr;
+}
+
+float MirrorReturnDistance(PlayState* play, Fighter& f, Vec3f from) {
+    if (!VisibleInRoom(play, f.target) || !CanReach(play, f, f.target, MirrorReturnRange) ||
+        Actor_WorldDistXZToActor(&f.actor, f.target) > MirrorReturnRange) return 0.0f;
+
+    Vec3f aim = f.target->focus.pos;
+    return Clear(play, from, aim) ? Math_Vec3f_DistXYZ(&from, &aim) : 0.0f;
+}
+
+void Spark(PlayState* play, Vec3f point, Color_RGBA8 color);
+
+void ResolveMirrorReturn(PlayState* play, Fighter& f) {
+    if (!f.mirrorPending) return;
+    Actor* ball = f.mirrorProjectile;
+    f.mirrorPending = false;
+    f.mirrorProjectile = nullptr;
+    f.guarding = 0;
+    const u8 id = f.kit->id;
+    if (!IsNabooruMirror(f) || !FieldActive(play) || regrouping || !Tesseract_IsInParty(id) ||
+        !Tesseract_CanUseTechnique(id, f.action) || !VisibleInRoom(play, ball) ||
+        ball->id != ACTOR_EN_ANUBICE_FIRE || ball->params != 0) return;
+
+    auto& fire = *reinterpret_cast<EnAnubiceFire*>(ball);
+    const u8 flags = fire.cylinder.base.atFlags;
+    if (!fire.unk_15A || !(flags & AT_TYPE_ENEMY) || (flags & (AT_HIT | AT_BOUNCED))) return;
+    const Vec3f at = ball->world.pos;
+    const float distance = MirrorReturnDistance(play, f, at);
+    if (distance < 1.0f) return;
+    const Vec3f aim = f.target->focus.pos;
+    const Vec3f direction{ aim.x - at.x, aim.y - at.y, aim.z - at.z };
+
+    fire.cylinder.base.atFlags &= ~(AT_HIT | AT_BOUNCED | AT_TYPE_ENEMY);
+    if (f.action == TESS_ACTION_L40) {
+        // Return the original fireball using its native reflected state.
+        fire.actor.params = 1;
+        fire.cylinder.base.atFlags |= AT_TYPE_PLAYER;
+        fire.cylinder.info.toucher.dmgFlags = DMG_ARROW_FIRE;
+        fire.unk_15A = 30;
+        const float step = 15.0f / distance;
+        fire.actor.velocity = { direction.x * step, direction.y * step, direction.z * step };
+    } else {
+        // Spend the fireball at contact and send its power along the clear lane to its caster.
+        fire.unk_15A = 0;
+        fire.actor.velocity = {};
+        f.attack.info.toucher.dmgFlags = DMG_ARROW_FIRE;
+        f.shot = at;
+        f.flight = static_cast<int>(std::ceil(distance / 12.0f));
+        f.velocity = { direction.x / f.flight, direction.y / f.flight, direction.z / f.flight };
+    }
+    Audio_PlayActorSound2(ball, NA_SE_IT_SHIELD_REFLECT_SW);
+    Spark(play, f.mirrorHit, f.kit->color);
+    Tesseract_RecordContribution(id, TESS_OUTCOME_GUARD);
+}
+
 Actor* LivingWardAlly(PlayState* play, u8 id) {
     Actor* ally = id == TESS_RECRUIT_NONE ? &GET_PLAYER(play)->actor :
                   Tesseract_IsInParty(id) ? Tesseract_ActiveCompanion(id) : nullptr;
@@ -778,12 +891,14 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         const bool spellWard = IsRauruWard(id, action);
         const bool waterAttack = id == TESS_RECRUIT_RUTO && IsRutoWaterAttack(action);
         const bool casterNeedle = id == TESS_RECRUIT_SHEIK && IsSheikCasterNeedle(action);
+        const bool mirrorReturn = id == TESS_RECRUIT_NABOORU && IsMirrorReturn(action);
         if (tactic == TESS_TACTIC_OFF || !Tesseract_CanUseTactic(id, tactic) ||
             selector >= TESS_TARGET_WOUNDED || !Tesseract_CanUseTechnique(id, action) ||
             (action != TESS_ACTION_BASIC && f.signatureCooldown) ||
             ((warning || allyWard || spellWard || casterNeedle) && f.cooldown) ||
+            (mirrorReturn && (f.cooldown || f.recovery)) ||
             (tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS &&
-             (warning || allyWard || spellWard || IsWardTechnique(id, action, false)))) {
+             (warning || allyWard || spellWard || mirrorReturn || IsWardTechnique(id, action, false)))) {
             continue;
         }
         if (ManaCost(id, action)) {
@@ -806,7 +921,8 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
                 return;
             }
             if (allyWard && !VisibleInRoom(play, foe)) return;
-            const bool reachable = casterNeedle ? SheikCasterNeedleTarget(play, f, foe) :
+            const bool reachable = mirrorReturn ? IncomingMirrorFire(play, f, foe) != nullptr :
+                                   casterNeedle ? SheikCasterNeedleTarget(play, f, foe) :
                                    waterAttack ? RutoWaterTarget(play, f, foe) :
                                    CanReach(play, f, foe, warning || allyWard || spellWard ? f.kit->range : 450);
             if (!reachable || !Tesseract_FieldTacticMatches(play, foe, tactic, f.kit->damage)) {
@@ -1072,6 +1188,12 @@ void CreditHit(Fighter& f);
 
 void Fire(PlayState* play, Fighter& f) {
     const int id = f.kit->id;
+    const bool mirrorReturn = IsNabooruMirror(f);
+    if (mirrorReturn) {
+        if (!Tesseract_CanUseTechnique(id, f.action)) return;
+        f.mirrorProjectile = IncomingMirrorFire(play, f, f.target);
+        if (!f.mirrorProjectile) return;
+    }
     const bool casterNeedle = IsSheikFieldCasterNeedle(f);
     if (casterNeedle && (!Tesseract_CanUseTechnique(id, f.action) || !SheikCasterNeedleTarget(play, f, f.target))) {
         return;
@@ -1130,7 +1252,7 @@ void Fire(PlayState* play, Fighter& f) {
     if (id == TESS_RECRUIT_COUNTERPART && LINK_IS_CHILD) {
         f.attack.info.toucher.dmgFlags = DMG_SLASH_KOKIRI;
     }
-    if (IsGuardTechnique(f)) {
+    if (mirrorReturn || IsGuardTechnique(f)) {
         if (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_NAVI || id == TESS_RECRUIT_RUTO) {
             f.ward = f.action == TESS_ACTION_L100 ? 110 : 65;
         } else {
@@ -1232,7 +1354,7 @@ void TickShot(PlayState* play, Fighter& f) {
     --f.flight;
     f.shot = next;
     Spark(play, next, f.kit->color);
-    SubmitHit(play, f, next, 14);
+    SubmitHit(play, f, next, IsNabooruMirror(f) && f.action == TESS_ACTION_L100 ? 8 : 14);
 }
 
 void CreditHit(Fighter& f) {
@@ -1380,6 +1502,9 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.burst = false;
     f.protectRecovery = false;
     f.follow = f.evade = f.ward = 0;
+    f.mirrorProjectile = nullptr;
+    f.mirrorDamage = 0;
+    f.mirrorPending = false;
     if (!keepFieldEffects) {
         f.naviWard = {};
         f.spellWard = {};
@@ -1416,8 +1541,28 @@ void Fight(PlayState* play, Fighter& f) {
         }
         return;
     }
+    const bool mirrorReturn = IsNabooruMirror(f);
     if (f.flight) {
+        if (mirrorReturn && f.action == TESS_ACTION_L100) {
+            if (Tesseract_CanUseTechnique(f.kit->id, f.action) && VisibleInRoom(play, f.target) &&
+                Tesseract_FieldCanTarget(play, f.target)) {
+                TickShot(play, f);
+            } else {
+                f.flight = 0;
+            }
+            // Keep the final flight tick's target and action until its native collision resolves.
+            return;
+        }
         TickShot(play, f);
+    }
+    if (mirrorReturn && f.guarding) {
+        if (Tesseract_CanUseTechnique(f.kit->id, f.action) && VisibleInRoom(play, f.target) &&
+            CanReach(play, f, f.target, MirrorReturnRange) && VisibleInRoom(play, f.mirrorProjectile) &&
+            f.mirrorProjectile->params == 0 && reinterpret_cast<const EnAnubiceFire*>(f.mirrorProjectile)->unk_15A) {
+            return;
+        }
+        f.guarding = 0;
+        f.mirrorProjectile = nullptr;
     }
     if (f.windup) {
         if (f.action == TESS_ACTION_RED_POTION || f.action == TESS_ACTION_REVIVE) {
@@ -1502,6 +1647,13 @@ void Fight(PlayState* play, Fighter& f) {
         return;
     }
     f.lastTarget = f.target;
+    if (f.kit->id == TESS_RECRUIT_NABOORU && !Tesseract_TrialRunning() && IsMirrorReturn(action)) {
+        f.action = action;
+        f.signature = true;
+        f.burst = false;
+        Fire(play, f);
+        return;
+    }
     if (Tesseract_TrialNeeds(f.kit->id, TESS_TRIAL_FEINT) &&
         Actor_WorldDistXZToActor(&f.actor, f.target) > 50) {
         f.moving = Step(play, f.actor, f.target->world.pos, 5);
@@ -1630,6 +1782,7 @@ void Update(Actor* actor, PlayState* play) {
             return;
         }
         if (IsShadowPass(f)) EndShadowPass(f);
+        if (IsNabooruMirror(f) && (f.mirrorProjectile || f.flight)) Cancel(f, true);
         f.recoverGuard = 0;
         f.recovery = 16;
     }
@@ -1639,9 +1792,8 @@ void Update(Actor* actor, PlayState* play) {
         Collider_UpdateCylinder(actor, &f.body);
         CollisionCheck_SetAC(play, &play->colChkCtx, &f.body.base);
     }
-    if (f.guarding) {
-        --f.guarding;
-    }
+    ResolveMirrorReturn(play, f);
+    if (f.guarding && --f.guarding == 0) f.mirrorProjectile = nullptr;
     if (f.ward) --f.ward;
     if (f.recentBlock) --f.recentBlock;
     if (f.recentFeint) --f.recentFeint;
@@ -1818,6 +1970,11 @@ void Forget(void* ref) {
         if (f->attack.base.at == ref) {
             f->attack.base.at = nullptr;
         }
+        if (f->mirrorProjectile == ref) {
+            f->mirrorProjectile = nullptr;
+            f->mirrorPending = false;
+            f->guarding = 0;
+        }
         for (auto& charge : f->naviWard.charges) {
             if (charge.ally == ref) charge = {};
             if (charge.threat == ref) charge.threat = nullptr;
@@ -1943,6 +2100,10 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
         if (f.action == TESS_ACTION_L70) return target == f.target && RutoWaterTarget(play, f, target);
         return RutoSweepTarget(play, f, target);
     }
+    if (IsNabooruMirror(f) && f.action == TESS_ACTION_L100) {
+        return attacker == &f.attack.base && receiver->actor == f.target && VisibleInRoom(play, f.target) &&
+               Tesseract_CanUseTechnique(f.kit->id, f.action) && Clear(play, f.shot, f.target->focus.pos);
+    }
     if (f.kit->id == TESS_RECRUIT_BIGGORON) {
         s16 angle = Actor_WorldYawTowardPoint(source, &receiver->actor->world.pos) - source->shape.rot.y;
         return std::abs(static_cast<int>(angle)) < 0x4000 && Clear(play, Origin(f), receiver->actor->focus.pos);
@@ -1989,6 +2150,11 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         f.credited = false;
         f.attack.base.atFlags &= ~(AT_HIT | AT_BOUNCED);
         f.attack.base.at = nullptr;
+    }
+    if (f.mirrorProjectile) {
+        f.guarding = 0;
+        f.mirrorProjectile = nullptr;
+        f.mirrorPending = false;
     }
     f.target = f.lastTarget = foe;
     f.burst = f.signature = true;
@@ -2058,6 +2224,13 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     const bool shadowPass = IsShadowPass(f);
     // A cut admits just one actor, so a bounce here is from that actor's own guard.
     if (shadowPass && (f.credited || receiver != f.target || (attack->atFlags & AT_BOUNCED))) return 0.0f;
+    if (IsNabooruMirror(f) && f.action == TESS_ACTION_L100) {
+        if (attack != &f.attack.base || receiver != f.target || f.credited || (attack->atFlags & AT_BOUNCED)) {
+            return 0.0f;
+        }
+        CreditHit(f);
+        return std::max(damage, static_cast<f32>(f.mirrorDamage));
+    }
     const bool waterAttack = IsRutoFieldWater(f) && flags == DMG_ARROW_NORMAL;
     if (waterAttack) {
         // Native damage has reached this receiver's hurtbox. Spend its own tether once.
@@ -2132,6 +2305,14 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         if (receiver == &GET_PLAYER(play)->shieldQuad.base) {
             if (navi) NoteWardShieldContact(play, navi->naviWard, attack);
             if (rauru) NoteWardShieldContact(play, rauru->spellWard, attack);
+            Fighter* nabooru = active[TESS_RECRUIT_NABOORU];
+            if (nabooru && nabooru->mirrorProjectile == attack->actor &&
+                attack->actor->id == ACTOR_EN_ANUBICE_FIRE &&
+                attack == &reinterpret_cast<const EnAnubiceFire*>(attack->actor)->cylinder.base) {
+                nabooru->guarding = 0;
+                nabooru->mirrorProjectile = nullptr;
+                nabooru->mirrorPending = false;
+            }
         }
         return false;
     }
@@ -2150,6 +2331,30 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         if (Tesseract_IsTrialTarget(threat) && !Tesseract_TrialNeeds(id, TESS_TRIAL_WARD) &&
             !Tesseract_TrialNeeds(id, TESS_TRIAL_BLOCK) && !Tesseract_TrialNeeds(id, TESS_TRIAL_PROJECTILE_GUARD) &&
             !Tesseract_TrialNeeds(id, TESS_TRIAL_EVADE)) continue;
+        if (IsNabooruMirror(f) && f.guarding) {
+            const bool damaging = !(receiver->acFlags & AC_NO_DAMAGE) && !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE) &&
+                                  attackInfo->toucher.damage > receiverInfo->bumper.defense;
+            const s16 angle = Actor_WorldYawTowardPoint(&f.actor, &threat->world.pos) - f.actor.shape.rot.y;
+            if (!damaging || !magic || threat != f.mirrorProjectile || threat->params != 0 ||
+                (attack->atFlags & (AT_HIT | AT_BOUNCED)) || std::abs(static_cast<int>(angle)) > 0x4800 ||
+                !Tesseract_CanUseTechnique(id, f.action) || LivingWardAlly(play, id) != &f.actor ||
+                !VisibleInRoom(play, threat) || !Clear(play, Origin(f), *hit) ||
+                (target == &GET_PLAYER(play)->actor && GET_PLAYER(play)->invincibilityTimer)) continue;
+
+            TesseractFighterSheet sheet{};
+            if (target != &f.actor && NearbyWardAlly(play, f, TESS_RECRUIT_NONE, sheet) != target) continue;
+            const auto& fire = *reinterpret_cast<const EnAnubiceFire*>(threat);
+            if (attack != &fire.cylinder.base || !fire.unk_15A ||
+                MirrorReturnDistance(play, f, fire.actor.world.pos) < 1.0f) continue;
+
+            // Allow a later native shield-quad contact with this same fireball to take priority.
+            if (!f.mirrorPending) {
+                f.mirrorHit = *hit;
+                f.mirrorDamage = attackInfo->toucher.damage;
+                f.mirrorPending = true;
+            }
+            return true;
+        }
         if (f.blockedThreat == threat && f.blockFrame == play->gameplayFrames) return true;
         if (f.evade && target == &f.actor) {
             f.evade = 0;
