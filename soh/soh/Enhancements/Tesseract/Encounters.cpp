@@ -34,6 +34,8 @@ constexpr u16 CreatureElementRules = 5;
 constexpr u16 CreaturePackRules = 6;
 constexpr u16 VenomousRules = 8;
 constexpr u16 CreatureElementSuffixRules = 9;
+constexpr u16 CreatureSeedRules = 10;
+constexpr u16 CreatureFeigningRules = 14;
 constexpr u8 PoisonTickInterval = 20;
 constexpr u8 PoisonDuration = 3 * PoisonTickInterval;
 constexpr u8 MildPoisonTickInterval = 60;
@@ -154,6 +156,7 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_SOOT_RING, Forest, "of the Soot Ring", "Releases smoke when its first slash is interrupted", "Expect smoke when you stop its slash!" },
     { TESS_CREATURE_ICE_LENS, Forest, "of the Ice Lens", "Absorbs one Ice hit and sends an ice bolt back", "Move aside after its first Ice hit!" },
     { TESS_CREATURE_SECOND_VENOM, Jabu, "of the Second Venom", "A second sting while Poisoned inflicts stronger Poison", "Block its next dive while Poisoned!" },
+    { TESS_CREATURE_FEIGNING, Forest, "Feigning", "Fakes a windup, pauses, then winds up again to slash", "Watch for the second windup before it swings!" },
 };
 
 struct Member {
@@ -249,7 +252,9 @@ unsigned RoomRandom(u32 seed, u32 cycle, u16 version, unsigned slot, unsigned st
 }
 
 const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
-    const unsigned gate = RoomRandom(save.seed, save.cycle, save.rulesVersion, slot, 1) % 100;
+    // Keep the creature seed stream stable when a revision only changes certain pools.
+    const u16 seedRules = std::min(save.rulesVersion, CreatureSeedRules);
+    const unsigned gate = RoomRandom(save.seed, save.cycle, seedRules, slot, 1) % 100;
     if (gate >= 10) return nullptr;
     if (save.rulesVersion < 2) {
         const auto legacy = gate < 5 ? TESS_CREATURE_FLEET : TESS_CREATURE_TOWERING;
@@ -281,10 +286,13 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             affix.id <= TESS_CREATURE_SECOND_VENOM) {
             continue;
         }
+        if (save.rulesVersion < CreatureFeigningRules && affix.id == TESS_CREATURE_FEIGNING) {
+            continue;
+        }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
-    return count ? eligible[(RoomRandom(save.seed, save.cycle, save.rulesVersion, slot, 2) / 100) % count] : nullptr;
+    return count ? eligible[(RoomRandom(save.seed, save.cycle, seedRules, slot, 2) / 100) % count] : nullptr;
 }
 
 u8 StoryMilestones() {

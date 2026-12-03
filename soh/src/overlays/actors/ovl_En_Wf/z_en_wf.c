@@ -745,16 +745,49 @@ static bool EnWf_SlashActive(TesseractCreatureAffix affix, s32 frame) {
     return (frame >= 9 && frame <= 12) || (affix != TESS_CREATURE_NEEDLEPOINT && frame >= 17 && frame <= 19);
 }
 
+static void EnWf_FeigningTell(EnWf* this, PlayState* play) {
+    Audio_PlayActorSound2(&this->actor, NA_SE_EN_WOLFOS_CRY);
+    Actor_SpawnFloorDustRing(play, &this->actor, &this->actor.world.pos, 24, 4, 2.4f, 150, 15, false);
+    Tesseract_CreatureTell(play, &this->actor);
+}
+
+static void EnWf_FeignSlash(EnWf* this, PlayState* play) {
+    if (this->actionTimer > 0) {
+        if (--this->actionTimer == 0) {
+            EnWf_SetupSlash(this);
+            EnWf_FeigningTell(this, play);
+        } else {
+            SkelAnime_Update(&this->skelAnime);
+        }
+        return;
+    }
+
+    if (this->skelAnime.curFrame == 0.0f) EnWf_FeigningTell(this, play);
+    if (SkelAnime_Update(&this->skelAnime)) {
+        Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -2.0f);
+        this->actionTimer = 12;
+    }
+}
+
 void EnWf_SetupSlash(EnWf* this) {
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
     Animation_PlayOnce(&this->skelAnime, &gWolfosSlashingAnim);
     this->colliderSpheres.base.atFlags &= ~AT_BOUNCED;
     this->actor.shape.rot.y = this->actor.yawTowardsPlayer;
+    this->actor.speedXZ = 0.0f;
+    if (affix == TESS_CREATURE_FEIGNING && this->action != WOLFOS_ACTION_FEIGN_SLASH) {
+        this->action = WOLFOS_ACTION_FEIGN_SLASH;
+        this->actionTimer = 0;
+        this->slashStatus = 0;
+        this->colliderSpheres.base.atFlags &= ~AT_HIT;
+        this->skelAnime.endFrame = 6.0f;
+        EnWf_SetupAction(this, EnWf_FeignSlash);
+        return;
+    }
     this->action = WOLFOS_ACTION_SLASH;
     this->unk_2FA = 0; // Set and not used
     this->actionTimer = 7;
     this->skelAnime.endFrame = 20.0f;
-    this->actor.speedXZ = 0.0f;
 
     this->packQuickSlash = Tesseract_CreatureQuickSlash(&this->actor);
     if (this->packQuickSlash) {

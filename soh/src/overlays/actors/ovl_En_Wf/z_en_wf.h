@@ -52,6 +52,7 @@ typedef enum {
     /* 16 */ WOLFOS_ACTION_AFFIX,
     /* 17 */ WOLFOS_ACTION_SHAPE_GUARD,
     /* 18 */ WOLFOS_ACTION_PACK_MOVE,
+    /* 19 */ WOLFOS_ACTION_FEIGN_SLASH,
 } EnWfAction;
 
 typedef struct EnWf {
