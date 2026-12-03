@@ -68,6 +68,8 @@ constexpr u32 ArmorSeamWindow = 72;
 constexpr int ForgeFollowupWindup = 6;
 constexpr float QuarryOverheadHeight = 26.0f;
 constexpr int CurrentSweepRadius = 84;
+constexpr u32 SheikFeintWindow = 48;
+constexpr float FeintStrikeRange = 84.0f;
 
 struct Kit {
     u8 id;
@@ -143,6 +145,8 @@ struct Fighter {
     Actor* lastTarget;
     Actor* blockedThreat;
     Actor* baited;
+    Actor* feintTarget;
+    u32 feintFrame;
     Actor* dispelled;
     Actor* suppressedGuard;
     u32 blockFrame;
@@ -594,6 +598,25 @@ bool SheikCasterNeedleTarget(PlayState* play, Fighter& sheik, Actor* foe) {
     return VisibleInRoom(play, foe) && CanReach(play, sheik, foe, sheik.kit->range) && ExposedCaster(foe);
 }
 
+bool IsSheikFeintFollowup(u8 action) {
+    return action == TESS_ACTION_L10 || action == TESS_ACTION_L40;
+}
+
+bool IsSheikFieldFeintFollowup(const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_SHEIK && !f.burst && !Tesseract_TrialRunning() && IsSheikFeintFollowup(f.action);
+}
+
+bool SheikFeintFollowupTarget(PlayState* play, Fighter& sheik, Actor* foe, u8 action) {
+    return !sheik.baited && foe && foe == sheik.feintTarget && foe->id == ACTOR_EN_TEST &&
+           play->gameplayFrames - sheik.feintFrame <= SheikFeintWindow && VisibleInRoom(play, foe) &&
+           CanReach(play, sheik, foe, action == TESS_ACTION_L40 ? FeintStrikeRange : sheik.kit->range);
+}
+
+void ClearSheikFeint(Fighter& sheik) {
+    sheik.baited = sheik.feintTarget = nullptr;
+    sheik.recentFeint = 0;
+}
+
 bool BiggoronField(const Fighter& f) {
     return f.kit->id == TESS_RECRUIT_BIGGORON && !f.burst && !Tesseract_TrialRunning();
 }
@@ -961,12 +984,13 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         const bool spellWard = IsRauruWard(id, action);
         const bool waterAttack = id == TESS_RECRUIT_RUTO && IsRutoWaterAttack(action);
         const bool casterNeedle = id == TESS_RECRUIT_SHEIK && IsSheikCasterNeedle(action);
+        const bool feintFollowup = id == TESS_RECRUIT_SHEIK && IsSheikFeintFollowup(action);
         const bool mirrorReturn = id == TESS_RECRUIT_NABOORU && IsMirrorReturn(action);
         const bool biggoron = id == TESS_RECRUIT_BIGGORON;
         const bool biggoronReaction = biggoron && BiggoronReaction(action);
         if (tactic == TESS_TACTIC_OFF || !Tesseract_CanUseTactic(id, tactic) ||
             selector >= TESS_TARGET_WOUNDED || !Tesseract_CanUseTechnique(id, action) ||
-            (action != TESS_ACTION_BASIC && !biggoronReaction && f.signatureCooldown) ||
+            (action != TESS_ACTION_BASIC && !biggoronReaction && !feintFollowup && f.signatureCooldown) ||
             ((warning || allyWard || spellWard || casterNeedle) && f.cooldown) ||
             (mirrorReturn && (f.cooldown || f.recovery)) ||
             (tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS &&
@@ -995,6 +1019,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             if (allyWard && !VisibleInRoom(play, foe)) return;
             const bool reachable = mirrorReturn ? IncomingMirrorFire(play, f, foe) != nullptr :
                                    casterNeedle ? SheikCasterNeedleTarget(play, f, foe) :
+                                   feintFollowup ? SheikFeintFollowupTarget(play, f, foe, action) :
                                    waterAttack ? RutoWaterTarget(play, f, foe) :
                                    biggoron ? BiggoronOrderTarget(play, f, foe, action) :
                                    CanReach(play, f, foe, warning || allyWard || spellWard ? f.kit->range : 450);
@@ -1240,18 +1265,59 @@ bool BasicScoutSpear(u8 fighter, u8 action) {
     return main && main->base == TESS_SCOUT_SPEAR;
 }
 
-void Smoke(PlayState* play, Fighter& f) {
+bool Smoke(PlayState* play, Fighter& f) {
     Actor_SpawnFloorDustRing(play, &f.actor, &f.actor.world.pos, 18, 6, 3.0f, 300, 30, false);
     if (Tesseract_IsTrialTarget(f.target)) {
         Tesseract_TrialFeint(f.target, &f.actor);
-        return;
+        return false;
     }
-    if (WindingUp(f.target) && f.target->id == ACTOR_EN_TEST) {
-        f.target->shape.rot.y = Actor_WorldYawTowardPoint(f.target, &f.actor.world.pos);
-        f.target->world.rot.y = f.target->shape.rot.y;
+    if (!WindingUp(f.target) || f.target->id != ACTOR_EN_TEST) return false;
+
+    const bool sheik = f.kit->id == TESS_RECRUIT_SHEIK;
+    const bool bait = sheik && !f.burst && !Tesseract_TrialRunning() &&
+        (f.action == TESS_ACTION_SIGNATURE || f.action == TESS_ACTION_PERSONAL) &&
+        (Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_L10) ||
+         Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_PERSONAL)) &&
+        !f.target->freezeTimer && VisibleInRoom(play, f.target) &&
+        Actor_WorldDistXZToActor(&f.actor, f.target) <= 72.0f &&
+        std::fabs(f.target->world.pos.y - f.actor.world.pos.y) <= 38.0f;
+    f.target->shape.rot.y = Actor_WorldYawTowardPoint(f.target, &f.actor.world.pos);
+    f.target->world.rot.y = f.target->shape.rot.y;
+    if (bait || !sheik) {
         f.recentFeint = 20;
         f.baited = f.target;
     }
+    return bait;
+}
+
+void CheckSheikFeint(PlayState* play, Fighter& f) {
+    if (f.burst || Tesseract_TrialRunning()) {
+        ClearSheikFeint(f);
+        return;
+    }
+    if (f.feintTarget && play->gameplayFrames - f.feintFrame > SheikFeintWindow) f.feintTarget = nullptr;
+    if (!f.baited) return;
+    if (!f.recentFeint || !Tesseract_FieldCanTarget(play, f.baited) || f.baited->freezeTimer) {
+        f.baited = nullptr;
+        f.recentFeint = 0;
+        return;
+    }
+
+    auto& foe = *reinterpret_cast<EnTest*>(f.baited);
+    if (foe.actionFunc != EnTest_SlashDown) {
+        f.baited = nullptr;
+        f.recentFeint = 0;
+        return;
+    }
+    if (foe.meleeWeaponState <= 0 || !CanReach(play, f, &foe.actor, 88.0f)) return;
+    const s16 facing = Actor_WorldYawTowardPoint(&foe.actor, &f.actor.world.pos) - foe.actor.shape.rot.y;
+    if (std::abs(static_cast<int>(facing)) > 0x2200) return;
+
+    f.feintTarget = &foe.actor;
+    f.feintFrame = play->gameplayFrames;
+    f.baited = nullptr;
+    f.recentFeint = 0;
+    Spark(play, foe.actor.focus.pos, f.kit->color);
 }
 
 bool BreakMagicGuard(Actor* target) {
@@ -1282,6 +1348,9 @@ void Fire(PlayState* play, Fighter& f) {
     if (casterNeedle && (!Tesseract_CanUseTechnique(id, f.action) || !SheikCasterNeedleTarget(play, f, f.target))) {
         return;
     }
+    const bool feintFollowup = IsSheikFieldFeintFollowup(f);
+    if (feintFollowup &&
+        (!Tesseract_CanUseTechnique(id, f.action) || !SheikFeintFollowupTarget(play, f, f.target, f.action))) return;
     const bool waterAttack = IsRutoFieldWater(f);
     if (waterAttack && !RutoWaterTarget(play, f, f.target)) return;
     AllyWard ward{};
@@ -1348,6 +1417,18 @@ void Fire(PlayState* play, Fighter& f) {
         LaunchShot(f, from, aim, f.action == TESS_ACTION_L55 ? 56.0f : 42.0f);
         return;
     }
+    if (feintFollowup) {
+        if (f.action == TESS_ACTION_L40) {
+            f.attack.info.toucher.dmgFlags = DMG_SLASH_MASTER;
+            SubmitHit(play, f, aim, 16);
+            Spark(play, aim, f.kit->color);
+        } else {
+            // Stalfos use the native arrow damage entry for the needle follow-up.
+            f.attack.info.toucher.dmgFlags = DMG_ARROW_NORMAL;
+            LaunchShot(f, from, aim, 28.0f);
+        }
+        return;
+    }
     // Let enemies interpret their native elemental, grapple and weapon damage types.
     if (id == TESS_RECRUIT_COUNTERPART && LINK_IS_CHILD) {
         f.attack.info.toucher.dmgFlags = DMG_SLASH_KOKIRI;
@@ -1362,7 +1443,8 @@ void Fire(PlayState* play, Fighter& f) {
         return;
     }
     if ((id == TESS_RECRUIT_SHEIK && f.signature) || (id == TESS_RECRUIT_IMPA && f.action == TESS_ACTION_L25)) {
-        Smoke(play, f);
+        // Let a baited native swing commit before sending a follow-up.
+        if (Smoke(play, f)) return;
     }
     if (id == TESS_RECRUIT_RUTO && f.action == TESS_ACTION_L10) {
         for (u8 other : gSaveContext.ship.tesseract.activeParty) {
@@ -1493,7 +1575,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
         return;
     }
     const int id = f.kit->id;
-    if (IsRutoFieldWater(f)) return;
+    if (IsRutoFieldWater(f) || IsSheikFieldFeintFollowup(f)) return;
     const auto* casterBody = id == TESS_RECRUIT_SHEIK && hit->id == ACTOR_EN_ANUBICE ?
                              &reinterpret_cast<const EnAnubice*>(hit)->collider : nullptr;
     const bool needleContact = !bounced && casterBody && ExposedCaster(hit) &&
@@ -1608,6 +1690,7 @@ void Animate(Fighter& f, PlayState* play) {
 
 void Cancel(Fighter& f, bool keepFieldEffects = false) {
     if (IsShadowPass(f)) EndShadowPass(f);
+    if (f.kit->id == TESS_RECRUIT_SHEIK) ClearSheikFeint(f);
     f.target = nullptr;
     f.lastTarget = nullptr;
     f.windup = f.flight = f.guarding = 0;
@@ -1657,6 +1740,15 @@ void Fight(PlayState* play, Fighter& f) {
     }
     const bool mirrorReturn = IsNabooruMirror(f);
     if (f.flight) {
+        if (IsSheikFieldFeintFollowup(f)) {
+            if (Tesseract_CanUseTechnique(f.kit->id, f.action) &&
+                SheikFeintFollowupTarget(play, f, f.target, f.action)) {
+                TickShot(play, f);
+            } else {
+                f.flight = 0;
+            }
+            return;
+        }
         if (mirrorReturn && f.action == TESS_ACTION_L100) {
             if (Tesseract_CanUseTechnique(f.kit->id, f.action) && VisibleInRoom(play, f.target) &&
                 Tesseract_FieldCanTarget(play, f.target)) {
@@ -1792,6 +1884,13 @@ void Fight(PlayState* play, Fighter& f) {
         return;
     }
     if (f.kit->id == TESS_RECRUIT_NABOORU && !Tesseract_TrialRunning() && IsMirrorReturn(action)) {
+        f.action = action;
+        f.signature = true;
+        f.burst = false;
+        Fire(play, f);
+        return;
+    }
+    if (f.kit->id == TESS_RECRUIT_SHEIK && !Tesseract_TrialRunning() && IsSheikFeintFollowup(action)) {
         f.action = action;
         f.signature = true;
         f.burst = false;
@@ -1969,6 +2068,7 @@ void Update(Actor* actor, PlayState* play) {
         }
     }
     ResolveHit(play, f);
+    if (id == TESS_RECRUIT_SHEIK) CheckSheikFeint(play, f);
     if (BiggoronField(f)) {
         if (!f.recentBlock || (f.action == TESS_ACTION_L55 && !f.windup)) f.setFeetContact = false;
         if (f.forge.target) {
@@ -2132,6 +2232,7 @@ void Forget(void* ref) {
         }
         if (f->forge.target == ref) f->forge = {};
         if (f->baited == ref) f->baited = nullptr;
+        if (f->feintTarget == ref) f->feintTarget = nullptr;
         if (f->dispelled == ref) f->dispelled = nullptr;
         if (f->suppressedGuard == ref) f->suppressedGuard = nullptr;
         for (Actor*& enemy : f->tethered) {
@@ -2253,6 +2354,13 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
     if (!f.burst && BasicScoutSpear(f.kit->id, f.action)) {
         return attacker == &f.attack.base && receiver->actor == f.target;
     }
+    if (IsSheikFieldFeintFollowup(f)) {
+        if (attacker != &f.attack.base || receiver->actor != f.target ||
+            !Tesseract_CanUseTechnique(f.kit->id, f.action) ||
+            !SheikFeintFollowupTarget(play, f, f.target, f.action)) return false;
+        const auto& foe = *reinterpret_cast<const EnTest*>(f.target);
+        return receiver == &foe.bodyCollider.base || receiver == &foe.shieldCollider.base;
+    }
     if (IsSheikFieldCasterNeedle(f)) {
         return attacker == &f.attack.base && receiver->actor == f.target &&
                Tesseract_CanUseTechnique(f.kit->id, f.action) && SheikCasterNeedleTarget(play, f, f.target);
@@ -2329,6 +2437,7 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         return false;
     }
     if (!Tesseract_TrySpendPower(id)) return false;
+    if (id == TESS_RECRUIT_SHEIK) ClearSheikFeint(f);
     if (id == TESS_RECRUIT_IMPA) {
         f.shadowPass = route;
         f.follow = 0;
@@ -2478,6 +2587,16 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     const bool cleanHit = !(attack->atFlags & AT_BOUNCED) && hurtbox && hurtbox->actor == receiver &&
         !(hurtbox->acFlags & (AC_HARD | AC_NO_DAMAGE)) && f.attack.info.atHitInfo &&
         !(f.attack.info.atHitInfo->bumperFlags & BUMP_NO_DAMAGE);
+    if (IsSheikFieldFeintFollowup(f)) {
+        if (attack != &f.attack.base || !cleanHit || f.credited || f.target != receiver ||
+            f.feintTarget != receiver || receiver->id != ACTOR_EN_TEST) return 0.0f;
+        const auto& foe = *reinterpret_cast<const EnTest*>(receiver);
+        // Stalfos discard a body hit if their own shield bounced in the same native pass.
+        if (hurtbox != &foe.bodyCollider.base || foe.bodyCollider.info.acHit != attack ||
+            (foe.shieldCollider.base.acFlags & AC_BOUNCED)) return 0.0f;
+        f.feintTarget = nullptr;
+        if (f.action == TESS_ACTION_L40) damage += 2.0f;
+    }
     if (cleanHit && !f.burst && (f.attack.info.toucher.dmgFlags & DMG_SLASH)) {
         const auto prefix = spearThrust ? BasicPrefix::Truepoint : BasicPrefix::Keen;
         if (EquippedBasicPrefix(id, prefix)) damage += 1.0f;
