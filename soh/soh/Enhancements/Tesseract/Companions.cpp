@@ -99,6 +99,14 @@ struct AllyWard {
     bool aegis;
 };
 
+enum class ShadowPassPhase { Approach, FirstCut, Exit, SecondCut };
+
+struct ShadowPassRoute {
+    Vec3f flank, exit;
+    Actor* second;
+    ShadowPassPhase phase;
+};
+
 struct Fighter {
     Actor actor;
     SkelAnime skel;
@@ -125,6 +133,7 @@ struct Fighter {
     bool signature, moving, burst, credited, shortenedSuppression;
     AllyWard naviWard;
     AllyWard spellWard;
+    ShadowPassRoute shadowPass;
 };
 
 s16 actorId = -1;
@@ -375,6 +384,93 @@ Actor* RecoveryAlly(PlayState* play, Fighter& f, u8 id, bool revive, TesseractFi
 bool VisibleInRoom(PlayState* play, const Actor* actor) {
     return actor && !actor->init && actor->update && actor->draw && actor->isDrawn &&
            (actor->room < 0 || actor->room == play->roomCtx.curRoom.num);
+}
+
+bool IsShadowPass(const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_IMPA && f.burst && f.action == TESS_ACTION_SIGNATURE;
+}
+
+bool IsImpaFlank(Actor& target, Vec3f position) {
+    const s16 angle = Actor_WorldYawTowardPoint(&target, &position) - target.shape.rot.y;
+    return std::abs(static_cast<int>(angle)) > 0x3000;
+}
+
+bool HazardousFloor(PlayState* play, CollisionPoly* poly, s32 bg);
+
+bool ImpaGroundRoute(PlayState* play, Vec3f start, Vec3f& end) {
+    const float distance = Math_Vec3f_DistXZ(&start, &end);
+    if (distance < 5.0f || distance > 72.0f) return false;
+    const int steps = static_cast<int>(std::ceil(distance / 8.0f));
+    Vec3f prior = start;
+    for (int step = 0; step <= steps; ++step) {
+        const float fraction = static_cast<float>(step) / steps;
+        Vec3f point{ start.x + fraction * (end.x - start.x), prior.y + 19.0f,
+                     start.z + fraction * (end.z - start.z) };
+        CollisionPoly* poly;
+        s32 bg;
+        point.y = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bg, &point);
+        if (!poly || poly->normal.y < 0x4000 || std::fabs(point.y - start.y) > 16.0f ||
+            std::fabs(point.y - prior.y) > 8.0f || HazardousFloor(play, poly, bg)) return false;
+        const auto property = func_80041EA4(&play->colCtx, poly, bg);
+        if (property == FLOOR_PROPERTY_5 || property == FLOOR_PROPERTY_12) return false;
+        Vec3f from{ prior.x, prior.y + 19.0f, prior.z }, to{ point.x, point.y + 19.0f, point.z };
+        if (!step) {
+            if (std::fabs(point.y - start.y) > 2.0f) return false;
+        } else {
+            Vec3f hit;
+            if (BgCheck_EntityLineTest1(&play->colCtx, &from, &to, &hit, &poly, true, true, true, false, &bg) ||
+                BgCheck_EntitySphVsWall1(&play->colCtx, &hit, &point, &prior, 12.0f, &poly, 24.0f)) return false;
+        }
+        prior = point;
+    }
+    end = prior;
+    return true;
+}
+
+Vec3f ImpaPositionAround(const Actor& target, s16 angle, float radius) {
+    return { target.world.pos.x + Math_SinS(angle) * radius, target.world.pos.y,
+             target.world.pos.z + Math_CosS(angle) * radius };
+}
+
+bool ShadowPassTarget(PlayState* play, const Actor* foe) {
+    if (!VisibleInRoom(play, foe) || !Tesseract_FieldCanTarget(play, foe) || foe->category != ACTORCAT_ENEMY) return false;
+    const DamageTable* table = foe->colChkInfo.damageTable;
+    return !table || (table->table[std::countr_zero(static_cast<u32>(DMG_SLASH_MASTER))] & 0xF);
+}
+
+bool ShadowPassInReach(PlayState* play, Actor* foe, Vec3f at) {
+    const Vec3f body{ at.x, at.y + 31.0f, at.z };
+    return ShadowPassTarget(play, foe) && Math_Vec3f_DistXZ(&at, &foe->world.pos) <= 42.0f &&
+           std::fabs(at.y - foe->world.pos.y) <= 22.0f && Clear(play, body, foe->focus.pos);
+}
+
+bool FindShadowPass(PlayState* play, Fighter& impa, Actor* foe, ShadowPassRoute& route) {
+    if (!ShadowPassTarget(play, foe)) return false;
+    Vec3f start = impa.actor.world.pos;
+    const s16 bearing = Actor_WorldYawTowardPoint(foe, &start);
+    bool found = false;
+    for (const int direction : { 1, -1 }) {
+        ShadowPassRoute candidate{};
+        candidate.flank = ImpaPositionAround(*foe, bearing + direction * 0x3400, 36.0f);
+        candidate.exit = ImpaPositionAround(*foe, bearing + direction * 0x5C00, 36.0f);
+        if (!IsImpaFlank(*foe, candidate.flank) || !ImpaGroundRoute(play, start, candidate.flank) ||
+            !ShadowPassInReach(play, foe, candidate.flank) ||
+            !ImpaGroundRoute(play, candidate.flank, candidate.exit)) continue;
+        float nearest = 42.0f;
+        for (Actor* other = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; other; other = other->next) {
+            if (other == foe) continue;
+            const float distance = Math_Vec3f_DistXZ(&candidate.exit, &other->world.pos);
+            if (distance < nearest && distance < Math_Vec3f_DistXZ(&candidate.flank, &other->world.pos) &&
+                ShadowPassInReach(play, other, candidate.exit)) {
+                candidate.second = other;
+                nearest = distance;
+            }
+        }
+        if (!found || candidate.second) route = candidate;
+        if (candidate.second) return true;
+        found = true;
+    }
+    return found;
 }
 
 bool IsSheikCasterNeedle(u8 action) {
@@ -733,7 +829,88 @@ void SubmitHit(PlayState* play, Fighter& f, Vec3f pos, int radius) {
     dim.radius = radius;
     dim.height = radius * 2;
     dim.pos = { static_cast<s16>(pos.x), static_cast<s16>(pos.y - radius), static_cast<s16>(pos.z) };
+    f.attack.base.atFlags |= AT_ON;
     CollisionCheck_SetAT(play, &play->colChkCtx, &f.attack.base);
+}
+
+void MoveImpa(Fighter& impa, Vec3f at) {
+    impa.actor.world.pos = at;
+    impa.moving = true;
+    Collider_UpdateCylinder(&impa.actor, &impa.body);
+}
+
+void ImpaIntercept(PlayState* play, Fighter& impa, Vec3f at) {
+    MoveImpa(impa, at);
+    impa.actor.shape.rot.y = Actor_WorldYawTowardActor(&impa.actor, impa.target);
+    Vec3f strike = impa.target->world.pos;
+    strike.y = at.y + 28.0f;
+    SubmitHit(play, impa, strike, 19);
+    Spark(play, Origin(impa), impa.kit->color);
+    Spark(play, strike, impa.kit->color);
+}
+
+void EndShadowPass(Fighter& impa) {
+    impa.shadowPass = {};
+    impa.target = impa.lastTarget = nullptr;
+    impa.windup = 0;
+    impa.burst = impa.signature = false;
+    // The native AT pass can still hold this collider after a target is destroyed.
+    impa.attack.base.atFlags &= ~(AT_ON | AT_HIT | AT_BOUNCED);
+    impa.attack.base.at = nullptr;
+}
+
+void TickShadowPass(PlayState* play, Fighter& impa) {
+    auto& route = impa.shadowPass;
+    if (route.phase == ShadowPassPhase::SecondCut) {
+        EndShadowPass(impa);
+        return;
+    }
+    if (route.phase == ShadowPassPhase::FirstCut) {
+        if (!impa.credited && (!ShadowPassInReach(play, impa.target, impa.actor.world.pos) ||
+                              !IsImpaFlank(*impa.target, impa.actor.world.pos))) {
+            EndShadowPass(impa);
+            return;
+        }
+        impa.target = impa.lastTarget = route.second;
+        route.second = nullptr;
+        route.phase = ShadowPassPhase::Exit;
+    }
+    const bool approach = route.phase == ShadowPassPhase::Approach;
+    Vec3f destination = approach ? route.flank : route.exit;
+    if (((approach || impa.target) && !ShadowPassInReach(play, impa.target, destination)) ||
+        (approach && !IsImpaFlank(*impa.target, destination))) {
+        EndShadowPass(impa);
+        return;
+    }
+    Vec3f start = impa.actor.world.pos;
+    constexpr float stride = 16.0f;
+    const int steps = static_cast<int>(std::ceil(Math_Vec3f_DistXZ(&start, &destination) / stride));
+    // Recheck the whole remaining leg in case a moving platform or shutter changed the route.
+    if (!ImpaGroundRoute(play, start, destination)) {
+        EndShadowPass(impa);
+        return;
+    }
+    if (impa.windup && --impa.windup) return;
+    if (steps > 1) {
+        Vec3f next{ start.x + (destination.x - start.x) / steps, start.y,
+                    start.z + (destination.z - start.z) / steps };
+        if (!ImpaGroundRoute(play, start, next)) {
+            EndShadowPass(impa);
+            return;
+        }
+        impa.actor.shape.rot.y = Actor_WorldYawTowardPoint(&impa.actor, &next);
+        MoveImpa(impa, next);
+        return;
+    }
+    if (!impa.target) {
+        MoveImpa(impa, destination);
+        EndShadowPass(impa);
+        return;
+    }
+    route.phase = approach ? ShadowPassPhase::FirstCut : ShadowPassPhase::SecondCut;
+    impa.credited = false;
+    impa.attack.info.toucher.dmgFlags = DMG_SLASH_MASTER;
+    ImpaIntercept(play, impa, destination);
 }
 
 void LaunchShot(Fighter& f, Vec3f from, Vec3f aim, float speed) {
@@ -945,6 +1122,7 @@ void CreditHit(Fighter& f) {
         return;
     }
     f.credited = true;
+    if (IsShadowPass(f)) return;
     const int id = f.kit->id;
     if (!f.burst) {
         Tesseract_RecordContribution(id, TESS_OUTCOME_HIT);
@@ -1055,6 +1233,7 @@ void Animate(Fighter& f, PlayState* play) {
 }
 
 void Cancel(Fighter& f, bool keepFieldEffects = false) {
+    if (IsShadowPass(f)) EndShadowPass(f);
     f.target = nullptr;
     f.lastTarget = nullptr;
     f.windup = f.flight = f.guarding = 0;
@@ -1081,6 +1260,10 @@ void Incapacitate(Fighter& f) {
 }
 
 void Fight(PlayState* play, Fighter& f) {
+    if (IsShadowPass(f)) {
+        TickShadowPass(play, f);
+        return;
+    }
     if (Tesseract_TrialNeeds(f.kit->id, TESS_TRIAL_RECOVERY) && Tesseract_IsTrialTarget(f.lastTarget)) {
         if (!f.recoverGuard && Actor_WorldDistXZToActor(&f.actor, f.lastTarget) < 104) {
             Vec3f goal = f.actor.world.pos;
@@ -1296,6 +1479,7 @@ void Update(Actor* actor, PlayState* play) {
             Incapacitate(f);
             return;
         }
+        if (IsShadowPass(f)) EndShadowPass(f);
         f.recoverGuard = 0;
         f.recovery = 16;
     }
@@ -1462,8 +1646,13 @@ void Forget(void* ref) {
         if (!f) {
             continue;
         }
+        if (f->shadowPass.second == ref) f->shadowPass.second = nullptr;
         if (f->target == ref || f->lastTarget == ref) {
-            Cancel(*f, true);
+            if (IsShadowPass(*f) && f->shadowPass.phase == ShadowPassPhase::FirstCut && f->credited) {
+                f->target = f->lastTarget = nullptr;
+            } else {
+                Cancel(*f, true);
+            }
         }
         if (f->body.base.ac == ref) {
             f->body.base.ac = nullptr;
@@ -1573,6 +1762,13 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
     if (!FieldActive(play) || f.down || !Tesseract_FieldCanTarget(play, receiver->actor)) {
         return false;
     }
+    if (IsShadowPass(f)) {
+        const auto phase = f.shadowPass.phase;
+        return attacker == &f.attack.base && receiver->actor == f.target &&
+               (phase == ShadowPassPhase::FirstCut || phase == ShadowPassPhase::SecondCut) &&
+               ShadowPassInReach(play, f.target, f.actor.world.pos) &&
+               (phase != ShadowPassPhase::FirstCut || IsImpaFlank(*f.target, f.actor.world.pos));
+    }
     if (!f.burst && BasicScoutSpear(f.kit->id, f.action)) {
         return attacker == &f.attack.base && receiver->actor == f.target;
     }
@@ -1618,15 +1814,27 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
     Actor* foe = GET_PLAYER(play)->focusActor;
     TesseractFighterSheet sheet{};
     if (f.down || f.flight || f.actor.room != play->roomCtx.curRoom.num || !CanReach(play, f, foe, f.kit->range) ||
-        !Tesseract_GetFighterSheet(id, &sheet) || sheet.currentHp == 0 ||
-        !Tesseract_TrySpendPower(id)) {
+        !Tesseract_GetFighterSheet(id, &sheet) || sheet.currentHp == 0) {
         return false;
+    }
+    ShadowPassRoute route{};
+    if (id == TESS_RECRUIT_IMPA && (f.recovery || IsShadowPass(f) || !FindShadowPass(play, f, foe, route))) {
+        return false;
+    }
+    if (!Tesseract_TrySpendPower(id)) return false;
+    if (id == TESS_RECRUIT_IMPA) {
+        f.shadowPass = route;
+        f.follow = 0;
+        f.evade = 0;
+        f.credited = false;
+        f.attack.base.atFlags &= ~(AT_HIT | AT_BOUNCED);
+        f.attack.base.at = nullptr;
     }
     f.target = f.lastTarget = foe;
     f.burst = f.signature = true;
     f.action = TESS_ACTION_SIGNATURE;
     f.windup = f.kit->windup;
-    f.cooldown = 0;
+    f.cooldown = id == TESS_RECRUIT_IMPA ? f.kit->cooldown : 0;
     f.actor.shape.rot.y = Actor_WorldYawTowardPoint(&f.actor, &foe->world.pos);
     return true;
 }
@@ -1670,6 +1878,8 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     }
     auto& f = *reinterpret_cast<Fighter*>(attack->actor);
     const int id = f.kit->id;
+    // A cut admits just one actor, so a bounce here is from that actor's own guard.
+    if (IsShadowPass(f) && (f.credited || receiver != f.target || (attack->atFlags & AT_BOUNCED))) return 0.0f;
     if (id == TESS_RECRUIT_RAURU && f.signature && Tesseract_IsTrialTarget(receiver)) {
         Tesseract_TrialEvent(id, TESS_TRIAL_LIGHT_OPENING, receiver);
     }
