@@ -29,6 +29,7 @@ extern "C" {
 #include "src/overlays/actors/ovl_En_Anubice/z_en_anubice.h"
 #include "src/overlays/actors/ovl_En_Anubice_Fire/z_en_anubice_fire.h"
 #include "src/overlays/actors/ovl_En_Bb/z_en_bb.h"
+#include "src/overlays/actors/ovl_En_Ik/z_en_ik.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 #include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
 void EnAnubice_ShootFireball(EnAnubice*, PlayState*);
@@ -62,6 +63,10 @@ constexpr int SuppressMagicTicks = 24;
 constexpr float DispellingCircleRadius = 84.0f;
 constexpr u32 RutoTetherWindow = 100;
 constexpr float MirrorReturnRange = 240.0f;
+constexpr u32 ForgeFollowupWindow = 45;
+constexpr u32 ArmorSeamWindow = 72;
+constexpr int ForgeFollowupWindup = 6;
+constexpr float QuarryOverheadHeight = 26.0f;
 constexpr int CurrentSweepRadius = 84;
 
 struct Kit {
@@ -111,6 +116,14 @@ struct AllyWard {
     bool aegis;
 };
 
+enum class ForgePhase { None, Ready, Windup, Swing, Contact, Seam };
+
+struct ForgeFollowup {
+    Actor* target;
+    u32 frame;
+    ForgePhase phase;
+};
+
 enum class ShadowPassPhase { Approach, FirstCut, Exit, SecondCut };
 
 struct ShadowPassRoute {
@@ -153,6 +166,8 @@ struct Fighter {
     Vec3f mirrorHit;
     u8 mirrorDamage;
     bool mirrorPending;
+    ForgeFollowup forge;
+    bool setFeetContact;
 };
 
 s16 actorId = -1;
@@ -579,6 +594,61 @@ bool SheikCasterNeedleTarget(PlayState* play, Fighter& sheik, Actor* foe) {
     return VisibleInRoom(play, foe) && CanReach(play, sheik, foe, sheik.kit->range) && ExposedCaster(foe);
 }
 
+bool BiggoronField(const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_BIGGORON && !f.burst && !Tesseract_TrialRunning();
+}
+
+bool BiggoronReaction(u8 action) {
+    return action == TESS_ACTION_L55 || action == TESS_ACTION_L70;
+}
+
+bool ForgeCleave(u8 action) {
+    return action == TESS_ACTION_SIGNATURE || action == TESS_ACTION_PERSONAL || action == TESS_ACTION_L40;
+}
+
+bool BiggoronGuardUp(const Actor* foe) {
+    if (foe->id == ACTOR_EN_IK) {
+        // The native Iron Knuckle registers its hard shield in block state 9.
+        return reinterpret_cast<const EnIk*>(foe)->unk_2F8 == 9;
+    }
+    return (foe->id == ACTOR_EN_TEST || foe->id == ACTOR_EN_WF) && GuardUp(foe);
+}
+
+bool ExposedIronKnuckle(const Actor* foe) {
+    return foe->id == ACTOR_EN_IK && (foe->params & 0xFF) != 0 &&
+           (reinterpret_cast<const EnIk*>(foe)->armorStatusFlag & 1);
+}
+
+bool ForgeBodyAvailable(const Actor* foe) {
+    if (foe->id == ACTOR_EN_IK) {
+        // Wait for the armor-loss stagger to finish and for the native body hurtbox to return.
+        const auto& knuckle = *reinterpret_cast<const EnIk*>(foe);
+        return !foe->colorFilterTimer && knuckle.unk_2F8 > 3 && !BiggoronGuardUp(foe);
+    }
+    return !GuardUp(foe) && !(foe->colorFilterTimer && (foe->colorFilterParams & 0x4000));
+}
+
+bool ForgeFollowupTarget(PlayState* play, Fighter& f, Actor* foe) {
+    return foe && foe == f.forge.target && VisibleInRoom(play, foe) && CanReach(play, f, foe, f.kit->range) &&
+           ForgeBodyAvailable(foe);
+}
+
+bool BiggoronOrderTarget(PlayState* play, Fighter& f, Actor* foe, u8 action) {
+    if (action == TESS_ACTION_L40) {
+        return CanReach(play, f, foe, 450) && VisibleInRoom(play, foe) && BiggoronGuardUp(foe);
+    }
+    if (action != TESS_ACTION_L55 && action != TESS_ACTION_L70 && action != TESS_ACTION_L100) {
+        return CanReach(play, f, foe, 450);
+    }
+    if (f.recovery || !CanReach(play, f, foe, f.kit->range) || !VisibleInRoom(play, foe)) return false;
+    if (action == TESS_ACTION_L55) return f.setFeetContact && f.recentBlock && f.blockedThreat == foe;
+    if (!ExposedIronKnuckle(foe) || !ForgeBodyAvailable(foe)) return false;
+    if (action == TESS_ACTION_L70) return f.forge.phase == ForgePhase::Seam && f.forge.target == foe;
+    Vec3f above = foe->focus.pos;
+    above.y += QuarryOverheadHeight;
+    return Clear(play, Origin(f), above) && Clear(play, above, foe->focus.pos);
+}
+
 Actor* NearbyWardAlly(PlayState* play, Fighter& f, u8 id, TesseractFighterSheet& sheet) {
     Actor* ally = id == TESS_RECRUIT_NONE ? &GET_PLAYER(play)->actor :
                   Tesseract_IsInParty(id) ? Tesseract_ActiveCompanion(id) : nullptr;
@@ -892,9 +962,11 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         const bool waterAttack = id == TESS_RECRUIT_RUTO && IsRutoWaterAttack(action);
         const bool casterNeedle = id == TESS_RECRUIT_SHEIK && IsSheikCasterNeedle(action);
         const bool mirrorReturn = id == TESS_RECRUIT_NABOORU && IsMirrorReturn(action);
+        const bool biggoron = id == TESS_RECRUIT_BIGGORON;
+        const bool biggoronReaction = biggoron && BiggoronReaction(action);
         if (tactic == TESS_TACTIC_OFF || !Tesseract_CanUseTactic(id, tactic) ||
             selector >= TESS_TARGET_WOUNDED || !Tesseract_CanUseTechnique(id, action) ||
-            (action != TESS_ACTION_BASIC && f.signatureCooldown) ||
+            (action != TESS_ACTION_BASIC && !biggoronReaction && f.signatureCooldown) ||
             ((warning || allyWard || spellWard || casterNeedle) && f.cooldown) ||
             (mirrorReturn && (f.cooldown || f.recovery)) ||
             (tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS &&
@@ -924,8 +996,10 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             const bool reachable = mirrorReturn ? IncomingMirrorFire(play, f, foe) != nullptr :
                                    casterNeedle ? SheikCasterNeedleTarget(play, f, foe) :
                                    waterAttack ? RutoWaterTarget(play, f, foe) :
+                                   biggoron ? BiggoronOrderTarget(play, f, foe, action) :
                                    CanReach(play, f, foe, warning || allyWard || spellWard ? f.kit->range : 450);
-            if (!reachable || !Tesseract_FieldTacticMatches(play, foe, tactic, f.kit->damage)) {
+            const bool cleaveGuard = biggoron && action == TESS_ACTION_L40 && tactic == TESS_TACTIC_GUARD_UP;
+            if (!reachable || (!cleaveGuard && !Tesseract_FieldTacticMatches(play, foe, tactic, f.kit->damage))) {
                 return;
             }
             if (id == TESS_RECRUIT_RAURU) {
@@ -1188,6 +1262,16 @@ void CreditHit(Fighter& f);
 
 void Fire(PlayState* play, Fighter& f) {
     const int id = f.kit->id;
+    const bool forgeFollowup = BiggoronField(f) && f.forge.phase == ForgePhase::Windup;
+    const bool focusedCleave = BiggoronField(f) && (BiggoronReaction(f.action) || f.action == TESS_ACTION_L100);
+    if (forgeFollowup && (!Tesseract_CanUseTechnique(id, TESS_ACTION_PERSONAL) || !ForgeFollowupTarget(play, f, f.target))) {
+        f.forge = {};
+        return;
+    }
+    if (focusedCleave && (!Tesseract_CanUseTechnique(id, f.action) || !BiggoronOrderTarget(play, f, f.target, f.action))) {
+        return;
+    }
+    if (BiggoronField(f) && f.action == TESS_ACTION_L40 && !Tesseract_CanUseTechnique(id, f.action)) return;
     const bool mirrorReturn = IsNabooruMirror(f);
     if (mirrorReturn) {
         if (!Tesseract_CanUseTechnique(id, f.action)) return;
@@ -1244,6 +1328,22 @@ void Fire(PlayState* play, Fighter& f) {
     }
     // Hookshot establishes the tether. Water takes the native projectile damage response.
     f.attack.info.toucher.dmgFlags = waterAttack ? DMG_ARROW_NORMAL : f.kit->damage;
+    if (forgeFollowup || focusedCleave) {
+        if (forgeFollowup) {
+            f.forge.phase = ForgePhase::Swing;
+            f.forge.frame = play->gameplayFrames;
+        } else if (f.action == TESS_ACTION_L100) {
+            // The native giant-sword jump entry supplies the overhead damage response.
+            f.attack.info.toucher.dmgFlags = DMG_JUMP_GIANT;
+            Vec3f above = aim;
+            above.y += QuarryOverheadHeight;
+            Spark(play, above, f.kit->color);
+            aim.y += 8.0f;
+        }
+        SubmitHit(play, f, aim, 18);
+        Spark(play, aim, f.kit->color);
+        return;
+    }
     if (casterNeedle) {
         LaunchShot(f, from, aim, f.action == TESS_ACTION_L55 ? 56.0f : 42.0f);
         return;
@@ -1374,7 +1474,14 @@ void CreditHit(Fighter& f) {
 }
 
 void ResolveHit(PlayState* play, Fighter& f) {
+    // Iron Knuckle shields can bounce a hit without setting AT_HIT.
+    if (BiggoronField(f) && f.action == TESS_ACTION_L40 && (f.attack.base.atFlags & AT_BOUNCED) &&
+        Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_L40)) {
+        f.cooldown = std::min(f.cooldown, 24);
+        f.signatureCooldown = std::min(f.signatureCooldown, 38);
+    }
     if (!(f.attack.base.atFlags & AT_HIT)) {
+        if (BiggoronField(f) && f.action == TESS_ACTION_L40) f.attack.base.atFlags &= ~AT_BOUNCED;
         return;
     }
     Actor* hit = f.attack.base.at;
@@ -1410,8 +1517,13 @@ void ResolveHit(PlayState* play, Fighter& f) {
             f.recoverGuard = 15;
             return;
         }
-        if ((id == TESS_RECRUIT_BIGGORON || id == TESS_RECRUIT_COUNTERPART) && hit->id == ACTOR_EN_TEST &&
-            (f.signature || f.burst)) {
+        const bool fieldCleave = BiggoronField(f) && (ForgeCleave(f.action) || f.action == TESS_ACTION_L25);
+        const bool ordinaryBiggoron = id == TESS_RECRUIT_BIGGORON &&
+            (f.burst || Tesseract_TrialRunning() || f.action == TESS_ACTION_MASTERY ||
+             (fieldCleave && hit->id == ACTOR_EN_TEST &&
+              f.attack.info.atHit == &reinterpret_cast<EnTest*>(hit)->shieldCollider.base));
+        if (hit->id == ACTOR_EN_TEST && (f.signature || f.burst) &&
+            (id == TESS_RECRUIT_COUNTERPART || ordinaryBiggoron)) {
             EnTest_SetupRecoil(reinterpret_cast<EnTest*>(hit));
             Tesseract_CompanionSawGuardBreak(play, hit);
             Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
@@ -1505,6 +1617,8 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.mirrorProjectile = nullptr;
     f.mirrorDamage = 0;
     f.mirrorPending = false;
+    f.forge = {};
+    f.setFeetContact = false;
     if (!keepFieldEffects) {
         f.naviWard = {};
         f.spellWard = {};
@@ -1593,6 +1707,7 @@ void Fight(PlayState* play, Fighter& f) {
         const float range = !f.burst && BasicScoutSpear(f.kit->id, f.action) ? ScoutSpearRange : f.kit->range;
         if (!CanReach(play, f, f.target, range) || (focusing && f.target != GET_PLAYER(play)->focusActor)) {
             f.windup = 0;
+            if (f.forge.phase == ForgePhase::Windup) f.forge = {};
             return;
         }
         MoveDuringSupport(play, f);
@@ -1600,6 +1715,27 @@ void Fight(PlayState* play, Fighter& f) {
             Fire(play, f);
         }
         return;
+    }
+    if (BiggoronField(f)) {
+        if (f.action == TESS_ACTION_L10 && f.guarding) return;
+        if (f.forge.phase == ForgePhase::Ready) {
+            Actor* foe = f.forge.target;
+            if (f.recovery || (focusing && foe != GET_PLAYER(play)->focusActor) || !VisibleInRoom(play, foe) ||
+                !CanReach(play, f, foe, f.kit->range)) {
+                f.forge = {};
+            } else {
+                // The NPC updates before the enemy consumes the first collision and starts its flinch.
+                if (play->gameplayFrames - f.forge.frame >= 2 && ForgeBodyAvailable(foe)) {
+                    f.target = f.lastTarget = foe;
+                    f.action = TESS_ACTION_PERSONAL;
+                    f.signature = true;
+                    f.forge.phase = ForgePhase::Windup;
+                    f.actor.shape.rot.y = Actor_WorldYawTowardPoint(&f.actor, &foe->world.pos);
+                    f.windup = ForgeFollowupWindup;
+                }
+                return;
+            }
+        }
     }
     if (f.follow) {
         if (--f.follow == 0 && CanReach(play, f, f.target, f.kit->range)) {
@@ -1647,6 +1783,14 @@ void Fight(PlayState* play, Fighter& f) {
         return;
     }
     f.lastTarget = f.target;
+    if (f.kit->id == TESS_RECRUIT_BIGGORON && !Tesseract_TrialRunning() && BiggoronReaction(action)) {
+        f.action = action;
+        f.signature = true;
+        f.burst = false;
+        f.actor.shape.rot.y = Actor_WorldYawTowardPoint(&f.actor, &f.target->world.pos);
+        f.windup = ForgeFollowupWindup - 2;
+        return;
+    }
     if (f.kit->id == TESS_RECRUIT_NABOORU && !Tesseract_TrialRunning() && IsMirrorReturn(action)) {
         f.action = action;
         f.signature = true;
@@ -1783,6 +1927,8 @@ void Update(Actor* actor, PlayState* play) {
         }
         if (IsShadowPass(f)) EndShadowPass(f);
         if (IsNabooruMirror(f) && (f.mirrorProjectile || f.flight)) Cancel(f, true);
+        if (BiggoronField(f) && (f.forge.target || f.setFeetContact || BiggoronReaction(f.action) ||
+            f.action == TESS_ACTION_L100 || f.action == TESS_ACTION_L10)) Cancel(f, true);
         f.recoverGuard = 0;
         f.recovery = 16;
     }
@@ -1823,6 +1969,26 @@ void Update(Actor* actor, PlayState* play) {
         }
     }
     ResolveHit(play, f);
+    if (BiggoronField(f)) {
+        if (!f.recentBlock || (f.action == TESS_ACTION_L55 && !f.windup)) f.setFeetContact = false;
+        if (f.forge.target) {
+            const u32 age = play->gameplayFrames - f.forge.frame;
+            if (!Tesseract_FieldCanTarget(play, f.forge.target) ||
+                age > (f.forge.phase == ForgePhase::Seam ? ArmorSeamWindow : ForgeFollowupWindow) ||
+                f.forge.phase == ForgePhase::Swing ||
+                (f.forge.phase == ForgePhase::Seam && f.action == TESS_ACTION_L70 && !f.windup)) {
+                f.forge = {};
+            } else if (f.forge.phase == ForgePhase::Contact && age >= 2) {
+                // The enemy consumes the hit on its own update and exposes its own armor.
+                if (ExposedIronKnuckle(f.forge.target)) {
+                    f.forge.phase = ForgePhase::Seam;
+                    Spark(play, f.forge.target->focus.pos, f.kit->color);
+                } else {
+                    f.forge = {};
+                }
+            }
+        }
+    }
     if (regrouping && !f.burst && !Tesseract_TrialRunning()) {
         Cancel(f);
         if (id != TESS_RECRUIT_NAVI) {
@@ -1960,7 +2126,11 @@ void Forget(void* ref) {
         if (f->body.base.ac == ref) {
             f->body.base.ac = nullptr;
         }
-        if (f->blockedThreat == ref) f->blockedThreat = nullptr;
+        if (f->blockedThreat == ref) {
+            f->blockedThreat = nullptr;
+            f->setFeetContact = false;
+        }
+        if (f->forge.target == ref) f->forge = {};
         if (f->baited == ref) f->baited = nullptr;
         if (f->dispelled == ref) f->dispelled = nullptr;
         if (f->suppressedGuard == ref) f->suppressedGuard = nullptr;
@@ -2105,6 +2275,22 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
                Tesseract_CanUseTechnique(f.kit->id, f.action) && Clear(play, f.shot, f.target->focus.pos);
     }
     if (f.kit->id == TESS_RECRUIT_BIGGORON) {
+        if (BiggoronField(f)) {
+            Actor* foe = receiver->actor;
+            if (f.forge.phase == ForgePhase::Swing) {
+                return attacker == &f.attack.base && ForgeFollowupTarget(play, f, foe) &&
+                       Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_PERSONAL);
+            }
+            if (BiggoronReaction(f.action) || f.action == TESS_ACTION_L100) {
+                if (attacker != &f.attack.base || foe != f.target || !Tesseract_CanUseTechnique(f.kit->id, f.action) ||
+                    !BiggoronOrderTarget(play, f, foe, f.action)) return false;
+                return f.action == TESS_ACTION_L55 || receiver == &reinterpret_cast<const EnIk*>(foe)->bodyCollider.base;
+            }
+            // Only the selected foe can supply Cleave Recovery's native guard contact.
+            if (f.action == TESS_ACTION_L40 &&
+                (attacker != &f.attack.base || foe != f.target || !Tesseract_CanUseTechnique(f.kit->id, f.action) ||
+                 !CanReach(play, f, foe, f.kit->range))) return false;
+        }
         s16 angle = Actor_WorldYawTowardPoint(source, &receiver->actor->world.pos) - source->shape.rot.y;
         return std::abs(static_cast<int>(angle)) < 0x4000 && Clear(play, Origin(f), receiver->actor->focus.pos);
     }
@@ -2155,6 +2341,11 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         f.guarding = 0;
         f.mirrorProjectile = nullptr;
         f.mirrorPending = false;
+    }
+    if (id == TESS_RECRUIT_BIGGORON) {
+        f.guarding = 0;
+        f.setFeetContact = false;
+        if (f.forge.phase != ForgePhase::Seam) f.forge = {};
     }
     f.target = f.lastTarget = foe;
     f.burst = f.signature = true;
@@ -2230,6 +2421,25 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
         }
         CreditHit(f);
         return std::max(damage, static_cast<f32>(f.mirrorDamage));
+    }
+    if (BiggoronField(f)) {
+        const bool bounced = (attack->atFlags & AT_BOUNCED) != 0;
+        const bool forgeFollowup = f.forge.phase == ForgePhase::Swing;
+        if (f.forge.phase == ForgePhase::Contact && f.forge.frame == play->gameplayFrames) return 0.0f;
+        if (forgeFollowup || BiggoronReaction(f.action) || f.action == TESS_ACTION_L100) {
+            if (f.credited || bounced || receiver != f.target) return 0.0f;
+            if (forgeFollowup) {
+                f.forge.phase = ForgePhase::Contact;
+                f.forge.frame = play->gameplayFrames;
+            }
+            if (forgeFollowup || BiggoronReaction(f.action)) damage += 2.0f;
+        } else if (!bounced && receiver == f.target && ForgeCleave(f.action) &&
+                   receiver->category == ACTORCAT_ENEMY && !Tesseract_IsEventTarget(receiver) &&
+                   Tesseract_CanUseTechnique(id, TESS_ACTION_PERSONAL) &&
+                   VisibleInRoom(play, receiver) && CanReach(play, f, f.target, f.kit->range)) {
+            // A separate follow-through is earned only by a damaging cleave on the selected foe.
+            f.forge = { f.target, play->gameplayFrames, ForgePhase::Ready };
+        }
     }
     const bool waterAttack = IsRutoFieldWater(f) && flags == DMG_ARROW_NORMAL;
     if (waterAttack) {
@@ -2355,7 +2565,10 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             }
             return true;
         }
-        if (f.blockedThreat == threat && f.blockFrame == play->gameplayFrames) return true;
+        if (f.blockedThreat == threat && f.blockFrame == play->gameplayFrames) {
+            if (BiggoronField(f) && f.action == TESS_ACTION_L10 && target != &f.actor) continue;
+            return true;
+        }
         if (f.evade && target == &f.actor) {
             f.evade = 0;
             f.recovery = 7;
@@ -2378,6 +2591,16 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         } else {
             s16 angle = Actor_WorldYawTowardPoint(&f.actor, &threat->world.pos) - f.actor.shape.rot.y;
             if (std::abs(static_cast<int>(angle)) > 0x4800) continue;
+            const bool setFeet = BiggoronField(f) && f.action == TESS_ACTION_L10;
+            if (setFeet) {
+                const bool realContact = !(receiver->acFlags & AC_NO_DAMAGE) &&
+                    !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE) &&
+                    attackInfo->toucher.damage > receiverInfo->bumper.defense;
+                if (!realContact || !Tesseract_CanUseTechnique(id, TESS_ACTION_L10)) continue;
+                f.setFeetContact = !projectile && attackInfo->toucher.damage >= 0x10 &&
+                    !(attack->atFlags & AT_BOUNCED) && target == LivingWardAlly(play, id) &&
+                    VisibleInRoom(play, threat) && CanReach(play, f, threat, f.kit->range) && Clear(play, Origin(f), *hit);
+            }
             if (magic && id == TESS_RECRUIT_NABOORU && (f.burst || f.action == TESS_ACTION_L10 ||
                 f.action == TESS_ACTION_L40 || f.action == TESS_ACTION_L100 || Tesseract_CanUseTechnique(id,TESS_ACTION_PERSONAL))) {
                 auto& fire = *reinterpret_cast<EnAnubiceFire*>(threat);
@@ -2393,7 +2616,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             }
             f.guarding = 0;
             f.recentBlock = 18;
-            if (Tesseract_FieldCanTarget(play, threat)) {
+            if (!setFeet && Tesseract_FieldCanTarget(play, threat)) {
                 const bool realContact = !(receiver->acFlags & AC_NO_DAMAGE) &&
                     !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE) &&
                     attackInfo->toucher.damage > receiverInfo->bumper.defense;
