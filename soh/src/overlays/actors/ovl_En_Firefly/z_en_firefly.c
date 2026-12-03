@@ -587,6 +587,10 @@ void EnFirefly_Stunned(EnFirefly* this, PlayState* play) {
     if (this->timer != 0) {
         this->timer--;
     }
+    if (this->timer > 0 && Tesseract_CreatureDominant(play, &this->actor)) {
+        --this->timer;
+        if (this->actor.colorFilterTimer > 0) --this->actor.colorFilterTimer;
+    }
     if (this->timer == 0) {
         if (this->onFire) {
             this->auraType = KEESE_AURA_FIRE;

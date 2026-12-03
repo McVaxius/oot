@@ -48,6 +48,16 @@ typedef enum {
     TESS_CREATURE_EMBERCLAD = 38,
     TESS_CREATURE_RIMECLAD = 39,
     TESS_CREATURE_SALTBOUND = 40,
+    TESS_CREATURE_DOMINANT = 41,
+    TESS_CREATURE_MINDER = 42,
+    TESS_CREATURE_VANGUARD = 43,
+    TESS_CREATURE_SCAVENGING = 44,
+    TESS_CREATURE_WATCHFUL = 45,
+    TESS_CREATURE_FLOCKING = 46,
+    TESS_CREATURE_COMPETITIVE = 47,
+    TESS_CREATURE_SENTINEL = 48,
+    TESS_CREATURE_SIGNALBRIGHT = 49,
+    TESS_CREATURE_TRUCEBOUND = 50,
     TESS_CREATURE_SECOND_BELL = 101,
     TESS_CREATURE_BROKEN_TEETH = 102,
     TESS_CREATURE_FALLING_LEAF = 103,
@@ -59,6 +69,16 @@ typedef enum {
     TESS_CREATURE_RETURNING_SPARKS = 109,
     TESS_CREATURE_CRACKED_FLOOR = 110,
 } TesseractCreatureAffix;
+
+typedef enum {
+    TESS_PACK_NO_ORDER,
+    TESS_PACK_ADVANCE,
+    TESS_PACK_COVER,
+    TESS_PACK_RETREAT,
+    TESS_PACK_HOLD,
+    TESS_PACK_INTERCEPT,
+    TESS_PACK_BLOCK,
+} TesseractPackOrder;
 
 #define TESS_CREATURE_DIMINUTIVE_SCALE 0.80f
 #define TESS_CREATURE_LIGHT_PROJECTILE (DMG_ARROW_NORMAL | DMG_SLINGSHOT | DMG_BOOMERANG)
@@ -82,6 +102,12 @@ bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* attack, Collide
 void Tesseract_CreatureWardUpdate(PlayState* play, Actor* actor);
 void Tesseract_CreatureArmorOnContact(PlayState* play, Actor* actor, const Collider* attack);
 bool Tesseract_CreaturePackNearby(PlayState* play, Actor* actor);
+bool Tesseract_CreatureDominant(PlayState* play, Actor* actor);
+bool Tesseract_CreaturePackCharge(PlayState* play, Actor* actor, s16 yaw);
+bool Tesseract_CreaturePackChargeUsed(PlayState* play, Actor* actor);
+bool Tesseract_CreatureQuickSlash(Actor* actor);
+TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor* actor, bool ready, bool recovering,
+                                             Vec3f* destination);
 bool Tesseract_CreatureLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance);
 bool Tesseract_CreatureFlightLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance);
 bool Tesseract_CreatureSwingClear(PlayState* play, const Actor* actor, const Sphere16* sphere);

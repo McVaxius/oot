@@ -756,6 +756,11 @@ void EnWf_SetupSlash(EnWf* this) {
     this->skelAnime.endFrame = 20.0f;
     this->actor.speedXZ = 0.0f;
 
+    this->packQuickSlash = Tesseract_CreatureQuickSlash(&this->actor);
+    if (this->packQuickSlash) {
+        this->skelAnime.playSpeed = 1.5f;
+        Audio_PlayActorSound2(&this->actor, NA_SE_EN_WOLFOS_CRY);
+    }
     if (affix == TESS_CREATURE_CINDERING || affix == TESS_CREATURE_PENUMBRA) {
         this->skelAnime.playSpeed = 0.60f;
         this->affixFlankSlash = false;
@@ -798,6 +803,10 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
     yawAngleDiff = ABS(yawAngleDiff);
     this->actor.speedXZ = 0.0f;
 
+    if (this->packQuickSlash && curFrame >= 7) {
+        this->packQuickSlash = false;
+        this->skelAnime.playSpeed = 1.0f;
+    }
     if (affix == TESS_CREATURE_PENUMBRA && curFrame == 0) {
         this->affixFlankSlash = Tesseract_CreatureFlank(&this->actor, &player->actor);
     }
@@ -971,6 +980,9 @@ void EnWf_SetupStunned(EnWf* this) {
 }
 
 void EnWf_Stunned(EnWf* this, PlayState* play) {
+    if (this->actor.colorFilterTimer > 0 && Tesseract_CreatureDominant(play, &this->actor)) {
+        --this->actor.colorFilterTimer;
+    }
     if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND_TOUCH) {
         this->actor.speedXZ = 0.0f;
     }
@@ -1026,6 +1038,10 @@ void EnWf_Damaged(EnWf* this, PlayState* play) {
 
     Math_SmoothStepToS(&this->actor.shape.rot.y, this->actor.yawTowardsPlayer, 1, 4500, 0);
 
+    TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
+    if (affix == TESS_CREATURE_ORDINARY) {
+        this->skelAnime.playSpeed = Tesseract_CreatureDominant(play, &this->actor) ? 1.5f : 1.0f;
+    }
     if (!EnWf_ChangeAction(play, this, false) && SkelAnime_Update(&this->skelAnime)) {
         if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
             angleToWall = this->actor.wallYaw - this->actor.shape.rot.y;
@@ -1474,6 +1490,10 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
         return;
     }
     if (left == this->affixActiveTicks) {
+        if (affix == TESS_CREATURE_VANGUARD && !Tesseract_CreaturePackCharge(play, actor, this->affixYaw)) {
+            EnWf_SetupWait(this);
+            return;
+        }
         if (affix == TESS_CREATURE_STEAMING) Tesseract_CreatureDashStarted(actor);
         if (motion == WOLFOS_AFFIX_LIGHTFOOT) {
             if (!Tesseract_CreatureLane(play, &actor->world.pos, this->affixYaw, 65.0f)) {
@@ -1748,6 +1768,8 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
         case TESS_CREATURE_RELENTLESS:
         case TESS_CREATURE_OPEN_GRATE:
         case TESS_CREATURE_STEAMING:
+        case TESS_CREATURE_VANGUARD:
+            if (affix == TESS_CREATURE_VANGUARD && Tesseract_CreaturePackChargeUsed(play, actor)) break;
             if (distance > 100 && distance < 175 && Tesseract_CreatureLane(play, &actor->world.pos, toward, 87))
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_DASH, toward, 15, 13);
             break;
@@ -1820,6 +1842,76 @@ static bool EnWf_ReachContact(EnWf* this, PlayState* play, TesseractCreatureAffi
     return clear;
 }
 
+static void EnWf_PackMove(EnWf* this, PlayState* play) {
+    SkelAnime_Update(&this->skelAnime);
+    if (this->packOrder == TESS_PACK_COVER && this->packCoverTicks > 0) --this->packCoverTicks;
+}
+
+static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
+    Actor* actor = &this->actor;
+    bool grounded = (actor->bgCheckFlags & BGCHECKFLAG_GROUND) && !(actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW);
+    bool moving = this->action == WOLFOS_ACTION_PACK_MOVE;
+    bool ready = grounded && (moving || this->action == WOLFOS_ACTION_WAIT ||
+                              this->action == WOLFOS_ACTION_RUN_AT_PLAYER ||
+                              this->action == WOLFOS_ACTION_RUN_AROUND_PLAYER ||
+                              this->action == WOLFOS_ACTION_SEARCH_FOR_PLAYER || this->action == WOLFOS_ACTION_SIDESTEP);
+    bool recovering = grounded &&
+        ((this->action == WOLFOS_ACTION_DAMAGED && this->skelAnime.curFrame >= 7.0f) ||
+         (this->action == WOLFOS_ACTION_RECOIL_FROM_BLOCKED_SLASH &&
+          this->skelAnime.curFrame <= this->skelAnime.endFrame + 3.0f) ||
+         (moving && this->packOrder == TESS_PACK_COVER && this->packCoverTicks > 0));
+    Vec3f destination;
+    TesseractPackOrder order = Tesseract_CreaturePackOrder(play, actor, ready, recovering, &destination);
+
+    if (order == TESS_PACK_NO_ORDER) {
+        if (moving) EnWf_SetupWait(this);
+        return;
+    }
+    if (order == TESS_PACK_BLOCK) {
+        actor->shape.rot.y = actor->world.rot.y = actor->yawTowardsPlayer;
+        EnWf_SetupBlocking(this);
+        return;
+    }
+    if (order == TESS_PACK_INTERCEPT && actor->xzDistToPlayer < 76.0f &&
+        Tesseract_CreatureLane(play, &actor->world.pos, actor->yawTowardsPlayer, 32.0f)) {
+        EnWf_SetupSlash(this);
+        return;
+    }
+
+    f32 speed = 0.0f;
+    s16 yaw = actor->yawTowardsPlayer;
+    if (order != TESS_PACK_HOLD) {
+        const f32 distance = Math_Vec3f_DistXZ(&actor->world.pos, &destination);
+        if (distance > 13.0f) {
+            yaw = Actor_WorldYawTowardPoint(actor, &destination);
+            if (order == TESS_PACK_RETREAT && !Tesseract_CreatureLane(play, &actor->world.pos, yaw, 22.0f)) {
+                yaw += 0x2000;
+                if (!Tesseract_CreatureLane(play, &actor->world.pos, yaw, 22.0f)) yaw -= 0x4000;
+            }
+            if (Tesseract_CreatureLane(play, &actor->world.pos, yaw, 13.0f)) {
+                speed = order == TESS_PACK_INTERCEPT || order == TESS_PACK_RETREAT ? 6.0f : 5.0f;
+            }
+        }
+    }
+    if (!moving || (speed == 0.0f) != (actor->speedXZ == 0.0f)) {
+        Animation_MorphToLoop(&this->skelAnime, speed == 0.0f ? &gWolfosWaitingAnim : &gWolfosRunningAnim, -3.0f);
+    }
+    if (order == TESS_PACK_COVER && (!moving || this->packOrder != TESS_PACK_COVER)) this->packCoverTicks = 22;
+    if (order == TESS_PACK_RETREAT && (!moving || this->packOrder != TESS_PACK_RETREAT)) {
+        Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_CRY);
+    }
+
+    this->packOrder = order;
+    this->action = WOLFOS_ACTION_PACK_MOVE;
+    this->slashStatus = 0;
+    actor->speedXZ = speed;
+    actor->world.rot.y = yaw;
+    const s16 facing = speed == 0.0f || order == TESS_PACK_COVER || order == TESS_PACK_RETREAT
+                           ? actor->yawTowardsPlayer : yaw;
+    Math_ScaledStepToS(&actor->shape.rot.y, facing, 0x1800);
+    EnWf_SetupAction(this, EnWf_PackMove);
+}
+
 void EnWf_Update(Actor* thisx, PlayState* play) {
     s32 pad;
     EnWf* this = (EnWf*)thisx;
@@ -1870,6 +1962,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
 
     if (this->actor.colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC) {
+        EnWf_TryPackOrder(this, play);
         f32 speed = this->actor.speedXZ;
         if (this->action == WOLFOS_ACTION_RUN_AT_PLAYER ||
             (this->action == WOLFOS_ACTION_RUN_AROUND_PLAYER && Tesseract_CreatureLegacy(&this->actor))) {

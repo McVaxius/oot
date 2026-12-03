@@ -51,6 +51,7 @@ typedef enum {
     /* 15 */ WOLFOS_ACTION_STUNNED,
     /* 16 */ WOLFOS_ACTION_AFFIX,
     /* 17 */ WOLFOS_ACTION_SHAPE_GUARD,
+    /* 18 */ WOLFOS_ACTION_PACK_MOVE,
 } EnWfAction;
 
 typedef struct EnWf {
@@ -99,6 +100,9 @@ typedef struct EnWf {
     bool affixTremor;
     bool affixRetryDash;
     bool affixRetreat;
+    u8 packOrder;
+    u8 packCoverTicks;
+    bool packQuickSlash;
 } EnWf;
 
 typedef enum {

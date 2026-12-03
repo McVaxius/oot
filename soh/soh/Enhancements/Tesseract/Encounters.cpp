@@ -17,6 +17,7 @@
 
 extern "C" {
 #include "global.h"
+#include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "overlays/actors/ovl_En_Firefly/z_en_firefly.h"
 #include "overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "overlays/actors/ovl_En_Wf/z_en_wf.h"
@@ -27,6 +28,7 @@ namespace {
 constexpr u8 NativePackSize = 2;
 constexpr u16 CreatureDefenseRules = 4;
 constexpr u16 CreatureElementRules = 5;
+constexpr u16 CreaturePackRules = 6;
 enum CreatureRoom : u8 { Forest = 1, Fire = 2 };
 
 struct PackRoom {
@@ -114,10 +116,22 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_EMBERCLAD, Forest, "Emberclad", "Heavy impacts break its armor and leave fire", "Break its armor with impact and clear the flames!" },
     { TESS_CREATURE_RIMECLAD, Forest, "Rimeclad", "Leaves slowing frost where it lands", "Give its landing spot room!" },
     // Saltbound requires a party attack that inflicts Poison.
+    { TESS_CREATURE_DOMINANT, Forest | Fire, "Dominant", "Nearby packmates recover from stagger faster while it stands", "Separate it from the others before stunning them!" },
+    { TESS_CREATURE_MINDER, Forest, "Minder", "Moves to cover a wounded packmate during its own recovery", "It covers wounded packmates as it recovers!" },
+    { TESS_CREATURE_VANGUARD, Forest, "Vanguard", "Nearby packmates follow behind its first charge", "Clear the lane when the pack follows!" },
+    { TESS_CREATURE_SCAVENGING, Forest, "Scavenging", "Heals a little when a nearby packmate falls", "It recovers health when allies fall close by!" },
+    { TESS_CREATURE_WATCHFUL, Forest, "Watchful", "Warns packmates of an incoming arrow or seed", "Watch for the pack to guard when you fire!" },
+    { TESS_CREATURE_FLOCKING, Forest, "Flocking", "Moves back toward its pack when the player isolates it", "Keep it separated from its pack!" },
+    { TESS_CREATURE_COMPETITIVE, Forest, "Competitive", "Quickens its next attack if a packmate struck first", "The pack's first hit can quicken its next slash!" },
+    { TESS_CREATURE_SENTINEL, Forest, "Sentinel", "Holds position and intercepts approaches to the back line", "It guards the wolves behind it!" },
+    { TESS_CREATURE_SIGNALBRIGHT, Forest, "Signalbright", "Calls visibly, then marks its target for packmates", "Watch for the call and get away from the pack!" },
+    { TESS_CREATURE_TRUCEBOUND, Forest, "Trucebound", "Briefly backs out of range when its last packmate falls", "It gives ground when its last packmate falls!" },
 };
 
 struct Member {
     Actor* actor = nullptr;
+    u32 packOrderUntil = 0;
+    u8 maxHealth = 0;
     bool prepared = false;
     bool defeated = false;
 };
@@ -132,6 +146,8 @@ struct CreatureHazard {
     bool returning = false;
     bool registered = false;
 };
+
+enum class FirstPackStrike { Pending, Packmate, Resolved };
 
 struct Encounter {
     const PackRoom* room = nullptr;
@@ -159,6 +175,18 @@ struct Encounter {
     const Actor* absorbedFire = nullptr;
     const Collider* blockedAttack = nullptr;
     u32 blockedFrame = 0;
+    const Actor* watchedShot = nullptr;
+    u32 warningUntil = 0;
+    u32 retreatUntil = 0;
+    u32 callUntil = 0;
+    u32 signalUntil = 0;
+    u32 interceptUntil = 0;
+    u32 firstStrikeFrame = 0;
+    s16 chargeYaw = 0;
+    s16 sentinelFacing = 0;
+    bool chargeStarted = false;
+    bool sentinelGuarding = false;
+    FirstPackStrike firstStrike = FirstPackStrike::Pending;
 } current;
 
 // A distinct RNG stream from item placement and equipment rolls. Room keys stay fixed across visits.
@@ -191,6 +219,10 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         }
         if (save.rulesVersion < CreatureElementRules && affix.id >= TESS_CREATURE_CINDERING &&
             affix.id <= TESS_CREATURE_RIMECLAD) {
+            continue;
+        }
+        if (save.rulesVersion < CreaturePackRules && affix.id >= TESS_CREATURE_DOMINANT &&
+            affix.id <= TESS_CREATURE_TRUCEBOUND) {
             continue;
         }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -240,6 +272,7 @@ void Prepare(Member& member, bool lead) {
     member.prepared = true;
     actor->colChkInfo.health = static_cast<u8>(std::clamp(std::ceil(actor->colChkInfo.health * current.strength),
                                                           1.0f, 255.0f));
+    member.maxHealth = actor->colChkInfo.health;
     if (!lead || !current.affix) return;
     if (current.legacy) {
         NameTag_RegisterForActorWithOptions(actor, current.label.c_str(), { "TesseractPack", 58, { 255, 213, 115, 255 }, false });
@@ -372,6 +405,8 @@ Member* Find(const Actor* actor) {
     }
     return nullptr;
 }
+
+void PackmateFell(PlayState* play, Actor* actor);
 
 struct NativeGearFight {
     s16 scene;
@@ -519,7 +554,9 @@ void Defeat(void* ptr) {
     }
     if (member) {
         member->defeated = true;
-        if (--current.remaining == 0) ClearSnapshot();
+        --current.remaining;
+        if (!namedLead) PackmateFell(gPlayState, actor);
+        if (current.remaining == 0) ClearSnapshot();
     }
     if (awardNamed) TesseractGear::NamedDefeat(gPlayState, current.slot, current.room->region);
     if (!namedLead) AwardEnemyGear(actor, member);
@@ -546,6 +583,7 @@ void Register() {
                                                                AwardBossGear);
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>([](void* ptr) {
         if (current.absorbedFire == ptr) current.absorbedFire = nullptr;
+        if (current.watchedShot == ptr) current.watchedShot = nullptr;
         if (auto* m = Find(static_cast<Actor*>(ptr))) {
             m->actor = nullptr;
         }
@@ -670,6 +708,105 @@ void DefenseSparks(PlayState* play, Actor* actor, Color_RGBA8 color) {
     }
 }
 
+TesseractCreatureAffix PackAffix(PlayState* play) {
+    const auto affix = Tesseract_CreatureAffix(current.members[0].actor);
+    return affix >= TESS_CREATURE_DOMINANT && affix <= TESS_CREATURE_TRUCEBOUND && InRoom(play, *current.room)
+               ? affix : TESS_CREATURE_ORDINARY;
+}
+
+Actor* LivePackMember(const Member& member) {
+    auto* actor = member.actor;
+    if (!actor || !member.prepared || member.defeated || !actor->update || !actor->colChkInfo.health ||
+        !(actor->flags & ACTOR_FLAG_ATTENTION_ENABLED) || actor->room != current.room->room) return nullptr;
+    if (actor->id == ACTOR_EN_WF && reinterpret_cast<EnWf*>(actor)->action == WOLFOS_ACTION_WAIT_TO_APPEAR) {
+        return nullptr;
+    }
+    return actor;
+}
+
+bool PackmatesClose(PlayState* play, Actor* a, Actor* b, f32 range) {
+    return std::fabs(a->world.pos.y - b->world.pos.y) < 46.0f && Actor_WorldDistXZToActor(a, b) < range &&
+           ClearLine(play, a->focus.pos, b->focus.pos);
+}
+
+bool PackLeadStanding(const Actor* lead) {
+    if (lead->flags & ACTOR_FLAG_ATTACHED_TO_ARROW) return false;
+    if (lead->id == ACTOR_EN_FIREFLY) return lead->colorFilterTimer == 0;
+    const auto action = reinterpret_cast<const EnWf*>(lead)->action;
+    return (lead->bgCheckFlags & BGCHECKFLAG_GROUND) && action != WOLFOS_ACTION_STUNNED &&
+           action != WOLFOS_ACTION_DAMAGED && action != WOLFOS_ACTION_RECOIL_FROM_BLOCKED_SLASH;
+}
+
+void PackmateFell(PlayState* play, Actor* actor) {
+    const auto affix = PackAffix(play);
+    if (affix != TESS_CREATURE_SCAVENGING && affix != TESS_CREATURE_TRUCEBOUND) return;
+    auto& member = current.members[0];
+    auto* lead = LivePackMember(member);
+    if (!lead) return;
+    if (affix == TESS_CREATURE_SCAVENGING && PackmatesClose(play, lead, actor, 115.0f) &&
+        lead->colChkInfo.health < member.maxHealth) {
+        lead->colChkInfo.health = static_cast<u8>(std::min<int>(member.maxHealth, lead->colChkInfo.health + 2));
+        Mark(play, lead->focus.pos, { 128, 255, 111, 255 });
+    } else if (affix == TESS_CREATURE_TRUCEBOUND && current.remaining == 1) {
+        current.retreatUntil = play->gameplayFrames + 56;
+    }
+}
+
+bool GiveNearbyPackOrder(PlayState* play, Actor* lead, u32 ticks, Color_RGBA8 cue) {
+    bool heard = false;
+    for (u8 i = 1; i < current.count; ++i) {
+        auto& member = current.members[i];
+        auto* ally = LivePackMember(member);
+        if (ally && PackmatesClose(play, lead, ally, 150.0f)) {
+            member.packOrderUntil = play->gameplayFrames + ticks;
+            Mark(play, ally->focus.pos, cue);
+            heard = true;
+        }
+    }
+    return heard;
+}
+
+Actor* IncomingPackShot(PlayState* play, Actor* lead) {
+    const auto* wolf = reinterpret_cast<const EnWf*>(lead);
+    const auto& body = wolf->colliderCylinderBody.dim;
+    for (auto* shot = play->actorCtx.actorLists[ACTORCAT_ITEMACTION].head; shot; shot = shot->next) {
+        if (shot == current.watchedShot || shot->id != ACTOR_EN_ARROW || shot->init || !shot->update ||
+            shot->parent || shot->speedXZ <= 4.0f) continue;
+        const auto* arrow = reinterpret_cast<const EnArrow*>(shot);
+        if (arrow->touchedPoly || !arrow->timer || !(arrow->collider.base.atFlags & AT_TYPE_PLAYER) ||
+            (arrow->collider.base.atFlags & AT_HIT) ||
+            (!arrow->isSariaArrow && (shot->params < ARROW_NORMAL_HORSE || shot->params > ARROW_SEED))) continue;
+
+        const auto from = shot->world.pos;
+        const f32 x = lead->world.pos.x - from.x;
+        const f32 z = lead->world.pos.z - from.z;
+        const f32 sinYaw = Math_SinS(shot->world.rot.y);
+        const f32 cosYaw = Math_CosS(shot->world.rot.y);
+        const f32 forward = x * sinYaw + z * cosYaw;
+        if (forward <= body.radius || forward > 270.0f || forward > shot->speedXZ * 4.0f ||
+            std::fabs(x * cosYaw - z * sinYaw) > body.radius) continue;
+        const f32 duration = forward / shot->speedXZ;
+        auto point = Along(from, shot->world.rot.y, forward);
+        point.y += (shot->velocity.y + 0.5f * shot->gravity * duration) * duration;
+        const f32 bodyBottom = lead->world.pos.y + body.yShift;
+        if (point.y >= bodyBottom && point.y <= bodyBottom + body.height && ClearLine(play, from, point)) return shot;
+    }
+    return nullptr;
+}
+
+void WarnPack(PlayState* play, Actor* lead) {
+    if (!PackLeadStanding(lead) || play->gameplayFrames < current.warningUntil) return;
+    if (auto* shot = IncomingPackShot(play, lead)) {
+        current.watchedShot = shot;
+        constexpr Color_RGBA8 warning{ 255, 198, 97, 255 };
+        if (GiveNearbyPackOrder(play, lead, 9, warning)) {
+            current.warningUntil = play->gameplayFrames + 6;
+            Mark(play, lead->focus.pos, warning);
+            Audio_PlayActorSound2(lead, NA_SE_EN_WOLFOS_CRY);
+        }
+    }
+}
+
 void Fragment(PlayState* play, Vec3f point, Vec3f velocity, s16 scale) {
     Vec3f still{};
     EffectSsHahen_Spawn(play, &point, &velocity, &still, 0, scale, -1, 10, nullptr);
@@ -784,6 +921,21 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Ac
 
 extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage) {
     if (!(attack->atFlags & AT_TYPE_ENEMY) || (attack->atFlags & AT_BOUNCED)) return damage;
+    const bool firstStrike = current.firstStrike == FirstPackStrike::Pending ||
+        (current.firstStrike == FirstPackStrike::Packmate && current.firstStrikeFrame == play->gameplayFrames);
+    if (firstStrike && damage > 0.0f &&
+        PackAffix(play) == TESS_CREATURE_COMPETITIVE) {
+        auto* member = Find(attack->actor);
+        auto* player = GET_PLAYER(play);
+        if (member && LivePackMember(*member) && player &&
+            attack == &reinterpret_cast<const EnWf*>(attack->actor)->colliderSpheres.base &&
+            FighterId(play, target) < TESS_RECRUIT_COUNT &&
+            (target != &player->actor || (player->invincibilityTimer == 0 &&
+                                          !(player->stateFlags1 & PLAYER_STATE1_DAMAGED) && !Player_InCsMode(play)))) {
+            current.firstStrike = member == &current.members[0] ? FirstPackStrike::Resolved : FirstPackStrike::Packmate;
+            current.firstStrikeFrame = play->gameplayFrames;
+        }
+    }
     const auto id = Tesseract_CreatureAffix(attack->actor);
     const bool ring = Tesseract_CreatureLightRing(attack);
     if ((!ring && id != TESS_CREATURE_CINDERING && id != TESS_CREATURE_PENUMBRA) ||
@@ -999,6 +1151,170 @@ extern "C" bool Tesseract_CreaturePackNearby(PlayState* play, Actor* actor) {
         }
     }
     return false;
+}
+
+extern "C" bool Tesseract_CreatureDominant(PlayState* play, Actor* actor) {
+    if (PackAffix(play) != TESS_CREATURE_DOMINANT) return false;
+    auto* member = Find(actor);
+    auto* lead = LivePackMember(current.members[0]);
+    if (!lead || lead == actor || !member || !LivePackMember(*member) || !PackLeadStanding(lead) ||
+        !PackmatesClose(play, lead, actor, 115.0f)) return false;
+    if (play->gameplayFrames % 14 == 0) Mark(play, actor->focus.pos, { 255, 213, 115, 255 });
+    return true;
+}
+
+extern "C" bool Tesseract_CreaturePackCharge(PlayState* play, Actor* actor, s16 yaw) {
+    if (PackAffix(play) != TESS_CREATURE_VANGUARD || actor != current.members[0].actor ||
+        current.chargeStarted || !Tesseract_CreatureLane(play, &actor->world.pos, yaw, 18.0f)) return false;
+    current.chargeStarted = true;
+    current.chargeYaw = yaw;
+    GiveNearbyPackOrder(play, actor, 28, { 255, 213, 115, 255 });
+    return true;
+}
+
+extern "C" bool Tesseract_CreaturePackChargeUsed(PlayState* play, Actor* actor) {
+    return PackAffix(play) == TESS_CREATURE_VANGUARD && actor == current.members[0].actor && current.chargeStarted;
+}
+
+extern "C" bool Tesseract_CreatureQuickSlash(Actor* actor) {
+    if (current.firstStrike != FirstPackStrike::Packmate ||
+        PackAffix(gPlayState) != TESS_CREATURE_COMPETITIVE ||
+        Tesseract_CreatureAffix(actor) != TESS_CREATURE_COMPETITIVE) return false;
+    current.firstStrike = FirstPackStrike::Resolved;
+    return true;
+}
+
+extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor* actor, bool ready, bool recovering,
+                                                         Vec3f* destination) {
+    const auto affix = PackAffix(play);
+    if (affix == TESS_CREATURE_ORDINARY) return TESS_PACK_NO_ORDER;
+    auto* member = Find(actor);
+    auto* lead = LivePackMember(current.members[0]);
+    auto* player = GET_PLAYER(play);
+    if (!member || !LivePackMember(*member) || !lead || !player || Player_InCsMode(play)) {
+        if (member == &current.members[0] && affix == TESS_CREATURE_SIGNALBRIGHT) current.callUntil = 0;
+        return TESS_PACK_NO_ORDER;
+    }
+    const u32 frame = play->gameplayFrames;
+    // The native Wolfos defense and slash states both select the player.
+    auto& target = player->actor;
+    if (actor != lead) {
+        if (!ready || frame >= member->packOrderUntil) return TESS_PACK_NO_ORDER;
+        if (affix == TESS_CREATURE_WATCHFUL) return TESS_PACK_BLOCK;
+        if (affix == TESS_CREATURE_VANGUARD && PackLeadStanding(lead)) {
+            const auto index = member - current.members;
+            const f32 side = (index % 2 ? -1.0f : 1.0f) * (22.0f + 14.0f * ((index - 1) / 2));
+            *destination = Along(Along(lead->world.pos, current.chargeYaw, -38.0f),
+                                 current.chargeYaw + 0x4000, side);
+            return TESS_PACK_ADVANCE;
+        }
+        if (affix == TESS_CREATURE_SIGNALBRIGHT && PackmatesClose(play, actor, &target, 230.0f) &&
+            actor->xzDistToPlayer > 70.0f) {
+            *destination = Along(target.world.pos, Actor_WorldYawTowardActor(&target, actor), 62.0f);
+            return TESS_PACK_ADVANCE;
+        }
+        return TESS_PACK_NO_ORDER;
+    }
+
+    if (affix == TESS_CREATURE_WATCHFUL) WarnPack(play, lead);
+    if (affix == TESS_CREATURE_SIGNALBRIGHT && current.signalUntil && frame < current.signalUntil && frame % 6 == 0) {
+        auto mark = target.focus.pos;
+        mark.y += 12.0f;
+        Mark(play, mark, { 255, 110, 236, 255 });
+    }
+    if (!ready && !recovering) {
+        if (affix == TESS_CREATURE_SIGNALBRIGHT) current.callUntil = 0;
+        return TESS_PACK_NO_ORDER;
+    }
+    if (affix == TESS_CREATURE_TRUCEBOUND && current.retreatUntil && frame < current.retreatUntil) {
+        const s16 backward = actor->yawTowardsPlayer + 0x8000;
+        *destination = Along(actor->world.pos, backward, 32.0f);
+        return actor->xzDistToPlayer < 125.0f ? TESS_PACK_RETREAT : TESS_PACK_HOLD;
+    }
+    if (affix != TESS_CREATURE_MINDER && affix != TESS_CREATURE_FLOCKING && affix != TESS_CREATURE_SENTINEL &&
+        affix != TESS_CREATURE_SIGNALBRIGHT) return TESS_PACK_NO_ORDER;
+
+    Actor* nearest = nullptr;
+    Actor* backLine = nullptr;
+    f32 nearestDistance = affix == TESS_CREATURE_FLOCKING ? 230.0f : 145.0f;
+    f32 backLineDistance = 108.0f;
+    for (u8 i = 1; i < current.count; ++i) {
+        const auto& ally = current.members[i];
+        auto* other = LivePackMember(ally);
+        if (!other || !PackmatesClose(play, lead, other, nearestDistance)) continue;
+        if (affix != TESS_CREATURE_MINDER || 2 * other->colChkInfo.health <= ally.maxHealth) {
+            const f32 distance = Actor_WorldDistXZToActor(lead, other);
+            if (affix != TESS_CREATURE_SENTINEL) nearestDistance = distance;
+            nearest = other;
+        }
+        if (affix == TESS_CREATURE_SENTINEL && current.sentinelGuarding &&
+            Math_CosS(Actor_WorldYawTowardActor(lead, other) - current.sentinelFacing) < -0.25f &&
+            PackmatesClose(play, other, &target, backLineDistance)) {
+            const f32 distance = Actor_WorldDistXZToActor(other, &target);
+            if (distance + 0.25f < Math_Vec3f_DistXZ(&other->world.pos, &target.prevPos)) {
+                backLineDistance = distance;
+                backLine = other;
+            }
+        }
+    }
+    if (!nearest) {
+        if (affix == TESS_CREATURE_SENTINEL) {
+            current.sentinelGuarding = false;
+            current.interceptUntil = 0;
+        }
+        if (affix == TESS_CREATURE_SIGNALBRIGHT) current.callUntil = 0;
+        return TESS_PACK_NO_ORDER;
+    }
+
+    switch (affix) {
+        case TESS_CREATURE_MINDER:
+            if (!recovering || !PackmatesClose(play, nearest, &target, 195.0f)) break;
+            *destination = Along(nearest->world.pos, Actor_WorldYawTowardActor(nearest, &target), 37.0f);
+            return TESS_PACK_COVER;
+        case TESS_CREATURE_FLOCKING:
+            if (nearestDistance < 98.0f || actor->xzDistToPlayer > 105.0f ||
+                !PackmatesClose(play, lead, &target, 110.0f)) break;
+            *destination = nearest->world.pos;
+            return TESS_PACK_ADVANCE;
+        case TESS_CREATURE_SENTINEL:
+            if (actor->xzDistToPlayer > 220.0f) {
+                current.sentinelGuarding = false;
+                current.interceptUntil = 0;
+                break;
+            }
+            if (!current.sentinelGuarding) {
+                current.sentinelGuarding = true;
+                current.sentinelFacing = actor->yawTowardsPlayer;
+            }
+            if (backLine) current.interceptUntil = frame + 14;
+            if ((frame < current.interceptUntil || actor->xzDistToPlayer < 54.0f) &&
+                PackmatesClose(play, actor, &target, 160.0f)) {
+                *destination = target.world.pos;
+                return TESS_PACK_INTERCEPT;
+            }
+            return TESS_PACK_HOLD;
+        case TESS_CREATURE_SIGNALBRIGHT:
+            if (current.signalUntil) break;
+            if (!PackmatesClose(play, lead, &target, 200.0f)) {
+                current.callUntil = 0;
+                break;
+            }
+            if (!current.callUntil) {
+                current.callUntil = frame + 12;
+                Audio_PlayActorSound2(lead, NA_SE_EN_WOLFOS_CRY);
+            }
+            if (frame < current.callUntil) {
+                if ((current.callUntil - frame) % 4 == 0) Mark(play, lead->focus.pos, { 255, 110, 236, 255 });
+                return TESS_PACK_HOLD;
+            }
+            current.signalUntil = frame + 48;
+            GiveNearbyPackOrder(play, lead, 48, { 255, 110, 236, 255 });
+            Mark(play, target.focus.pos, { 255, 110, 236, 255 });
+            break;
+        default:
+            break;
+    }
+    return TESS_PACK_NO_ORDER;
 }
 
 extern "C" bool Tesseract_CreatureLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance) {
