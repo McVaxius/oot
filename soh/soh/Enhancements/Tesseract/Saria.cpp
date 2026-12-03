@@ -9,6 +9,7 @@
 #include "Story.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 #include "soh/ActorDB.h"
@@ -349,9 +350,35 @@ bool FireVolley(PlayState* play, Saria& saria, Actor* target, u8 action, bool bu
     int extra = burst || action == TESS_ACTION_L100 ? 2 :
                 action == TESS_ACTION_PERSONAL || (action == TESS_ACTION_BASIC &&
                      Tesseract_CanUseTechnique(TESS_RECRUIT_SARIA, TESS_ACTION_PERSONAL)) ? 1 : 0;
-    for (Actor* foe = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; foe && extra; foe = foe->next) {
-        if (foe != target && Actor_WorldDistXZToActor(target, foe) <= 170.0f &&
-            Shoot(play, saria, foe, action, burst, group)) --extra;
+    if (extra && !Tesseract_TrialRunning() && TesseractGear::EquippedUncommonPrefix(
+            TESS_RECRUIT_SARIA, TesseractGear::UncommonPrefix::Surechoke)) {
+        Vec3f muzzle = Muzzle(saria);
+        const s16 primaryYaw = Math_Vec3f_Yaw(&muzzle, &target->focus.pos);
+        std::array<Actor*, 2> closest{};
+        std::array<int, 2> separation{ 0x8001, 0x8001 };
+        for (Actor* foe = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; foe; foe = foe->next) {
+            if (foe == target || Actor_WorldDistXZToActor(target, foe) > 170.0f || !CanShoot(play, saria, foe))
+                continue;
+            const int angle = std::abs(static_cast<s16>(Math_Vec3f_Yaw(&muzzle, &foe->focus.pos) - primaryYaw));
+            if (angle < separation[0]) {
+                closest[1] = closest[0];
+                separation[1] = separation[0];
+                closest[0] = foe;
+                separation[0] = angle;
+            } else if (angle < separation[1]) {
+                closest[1] = foe;
+                separation[1] = angle;
+            }
+        }
+        for (Actor* foe : closest) {
+            if (!extra || !foe) break;
+            if (Shoot(play, saria, foe, action, burst, group)) --extra;
+        }
+    } else {
+        for (Actor* foe = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; foe && extra; foe = foe->next) {
+            if (foe != target && Actor_WorldDistXZToActor(target, foe) <= 170.0f &&
+                Shoot(play, saria, foe, action, burst, group)) --extra;
+        }
     }
     saria.cooldown = ArrowCooldown;
     if (action != TESS_ACTION_BASIC) saria.signatureCooldown = 46;

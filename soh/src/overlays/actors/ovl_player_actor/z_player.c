@@ -2693,7 +2693,7 @@ s32 func_8083442C(Player* this, PlayState* play) {
                         &play->actorCtx, &this->actor, play, ACTOR_EN_ARROW, this->actor.world.pos.x,
                         this->actor.world.pos.y, this->actor.world.pos.z, 0, this->actor.shape.rot.y, 0, arrowType);
                     if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
-                        Tesseract_HeroNockArrow(this->heldActor);
+                        Tesseract_HeroNockArrow(play, this);
                     }
                 }
             }
@@ -2898,16 +2898,20 @@ s32 func_80834D2C(Player* this, PlayState* play) {
     LinkAnimationHeader* anim;
 
     if (this->heldItemAction != PLAYER_IA_BOOMERANG) {
+        f32 drawSpeed = 1.0f;
         if (!func_8083442C(this, play)) {
             return 0;
         }
 
         if (!Player_HoldsHookshot(this)) {
             anim = &gPlayerAnim_link_bow_bow_ready;
+            if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+                drawSpeed = Tesseract_HeroBowReadySpeed(play, this);
+            }
         } else {
             anim = &gPlayerAnim_link_hook_shot_ready;
         }
-        LinkAnimation_PlayOnce(play, &this->upperSkelAnime, anim);
+        LinkAnimation_PlayOnceSetSpeed(play, &this->upperSkelAnime, anim, drawSpeed);
     } else {
         Player_SetUpperActionFunc(this, func_80835884);
         this->unk_834 = 10;
@@ -4924,7 +4928,15 @@ s32 func_808382DC(Player* this, PlayState* play) {
                     gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) &&
                     sp4C == PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE && !Player_InCsMode(play) &&
                     this->cylinder.info.acHit != NULL && (this->cylinder.info.acHit->atFlags & AT_TYPE_ENEMY);
-                const f32 knockbackSpeed = combatKnockup ? 4.0f * Tesseract_HeroKnockbackScale() : 4.0f;
+                f32 knockbackSpeed = 4.0f;
+                if (combatKnockup) {
+                    const s32 motion = this->meleeWeaponAnimation;
+                    const bool hammerWindup = this->heldItemAction == PLAYER_IA_HAMMER &&
+                        this->actionFunc == Player_Action_808502D0 &&
+                        (motion == PLAYER_MWA_HAMMER_FORWARD || motion == PLAYER_MWA_HAMMER_SIDE) &&
+                        this->skelAnime.curFrame < D_80854190[motion].unk_0C;
+                    knockbackSpeed *= Tesseract_HeroKnockbackScale(hammerWindup);
+                }
                 const bool canTakeHit = !this->invincibilityTimer && this->actor.colChkInfo.damage != 0;
                 func_80837C0C(play, this, sp4C, knockbackSpeed, 5.0f, Actor_WorldYawTowardActor(ac, &this->actor), 20);
                 if (combatKnockup && this->actionFunc == Player_Action_8084377C &&
@@ -11894,7 +11906,7 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
     Player_UpdateInterface(play, this);
     Player_UpdateZTargeting(this, play);
     if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
-        Tesseract_HeroStartGuard(play, input);
+        Tesseract_HeroUpdateHandling(play, this, input);
         Tesseract_BurstInput(play, this, input);
         Tesseract_SariaProcessInput(play, this, input);
     }

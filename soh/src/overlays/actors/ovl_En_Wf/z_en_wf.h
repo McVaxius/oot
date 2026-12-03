@@ -114,4 +114,14 @@ typedef enum {
     /* 1 */ WOLFOS_WHITE
 } EnWfType;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+bool EnWf_IsEscaping(const EnWf* wolfos);
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif

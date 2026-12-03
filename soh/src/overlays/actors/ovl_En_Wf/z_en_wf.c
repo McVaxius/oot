@@ -1530,6 +1530,11 @@ typedef enum {
     WOLFOS_AFFIX_BRACE,
 } EnWfAffixMotion;
 
+bool EnWf_IsEscaping(const EnWf* this) {
+    return Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_RETREATING && this->action == WOLFOS_ACTION_AFFIX &&
+           this->affixMode == WOLFOS_AFFIX_RETREAT && this->affixTicks > 0 && this->affixTicks <= this->affixActiveTicks;
+}
+
 static void EnWf_AffixAction(EnWf* this, PlayState* play) {
     Actor* actor = &this->actor;
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(actor);

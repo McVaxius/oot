@@ -92,7 +92,9 @@ enum class Stream : u32 {
     QuestBasicPrefix, VendorBasicPrefix, OrdinaryBasicPrefix,
     QuestBasicSuffix, VendorBasicSuffix, OrdinaryBasicSuffix,
     NamedCommonPrefix, QuestCommonPrefix, VendorCommonPrefix, OrdinaryCommonPrefix,
-    NamedCommonSuffix, QuestCommonSuffix, VendorCommonSuffix, OrdinaryCommonSuffix
+    NamedCommonSuffix, QuestCommonSuffix, VendorCommonSuffix, OrdinaryCommonSuffix,
+    QuestUncommonPrefix, VendorUncommonPrefix, OrdinaryUncommonPrefix, NamedUncommonPrefix,
+    MinibossUncommonPrefix, BossUncommonPrefix
 };
 constexpr u32 GearRules = 2;
 constexpr u16 BasicSuffixRules = 4;
@@ -116,7 +118,10 @@ static_assert(TESS_GEAR_BASE_COUNT <= 64);
 constexpr u64 BaseBit(u8 base) { return u64{1} << base; }
 
 constexpr u64 BodyGear = BaseBit(TESS_FIELD_COAT) | BaseBit(TESS_FORGE_PLATE) | BaseBit(TESS_WARD_MANTLE);
-// The table index plus one is the saved EP001 through EP020 identity.
+constexpr u64 FieldShields =
+    BaseBit(TESS_TRAILKEEPER_SHIELD) | BaseBit(TESS_KITE_SHIELD) | BaseBit(TESS_REED_BUCKLER);
+
+// The table index plus one is the saved EP001 through EP030 identity.
 constexpr PrefixEntry Prefixes[] = {
     { "Keen", "+1 slice damage", None,
       BaseBit(TESS_FIELD_SWORD) | BaseBit(TESS_SCOUT_BLADE) | BaseBit(TESS_DUNE_SCIMITAR) |
@@ -152,8 +157,20 @@ constexpr PrefixEntry Prefixes[] = {
     { "Facetset", "Spell resist +15", SpellWard,
       BaseBit(TESS_FAIRY_FOCUS) | BaseBit(TESS_PRISM_FOCUS) | BaseBit(TESS_STAR_LENS) | BaseBit(TESS_WARD_MANTLE),
       Common, (1u << SpellWard) | (1u << FireWard) },
+    { "Needlewound", "Cast stagger +6", None, BaseBit(TESS_NEEDLE_SET), Uncommon, (1u << Stagger) | (1u << Interrupt) },
+    { "Serrated", "Open guard dmg +2", None, BaseBit(TESS_FIELD_SWORD) | BaseBit(TESS_SCOUT_BLADE),
+      Uncommon, 1u << Strength },
+    { "Longbite", "Tip thrust dmg +2", None, BaseBit(TESS_SCOUT_SPEAR), Uncommon, 1u << Strength },
+    { "Goblinwise", "Retreat shot dmg +2", None, BaseBit(TESS_SCOUT_BOW), Uncommon },
+    { "Rookguard", "Front shot guard +", None, FieldShields, Uncommon },
+    { "Sparkguard", "First spell guard +", None, FieldShields, Uncommon },
+    { "Lowcenter", "Less windup push", None, BaseBit(TESS_GUARD_HAMMER), Uncommon },
+    { "Fletched", "Tighter settled aim", None, BaseBit(TESS_SCOUT_BOW), Uncommon, 1u << Dexterity },
+    { "Surechoke", "Tighter volley grouping", None, BaseBit(TESS_SCOUT_BOW) | BaseBit(TESS_FAIRY_BOW),
+      Uncommon, 1u << Dexterity },
+    { "Runner's", "Quicker draw after stop", None, BaseBit(TESS_SCOUT_BOW), Uncommon },
 };
-static_assert(ARRAY_COUNT(Prefixes) == static_cast<u8>(CommonPrefix::Facetset));
+static_assert(ARRAY_COUNT(Prefixes) == static_cast<u8>(UncommonPrefix::Runners));
 
 static const PrefixEntry* PrefixFor(u8 prefix) {
     return prefix && prefix <= ARRAY_COUNT(Prefixes) ? &Prefixes[prefix - 1] : nullptr;
@@ -184,6 +201,13 @@ static bool CommonBand(const TesseractGearCopy& copy) {
     return copy.tier[0] == Common || (copy.tier[0] == Basic && copy.tier[1] == Common && copy.affix[1] > 0);
 }
 
+static bool UncommonBand(const TesseractGearCopy& copy) {
+    if (std::find(std::begin(copy.tier), std::end(copy.tier), Artifact) != std::end(copy.tier)) return false;
+    // Lower sources need a positive compensation in band.
+    return copy.tier[0] >= Uncommon || (copy.affix[1] > 0 && copy.tier[1] >= Uncommon) ||
+           (copy.affix[2] > 0 && copy.tier[2] >= Uncommon);
+}
+
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
     const auto* entry = PrefixFor(prefix);
     if (!entry || !copy.id || !copy.affix[0] || copy.artifact ||
@@ -194,7 +218,7 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
         return copy.tier[0] == Basic && (entry->stat == None ||
             std::find(std::begin(copy.affix), std::end(copy.affix), -entry->stat) == std::end(copy.affix));
     }
-    if (!CommonBand(copy)) return false;
+    if (entry->tier == Uncommon ? !UncommonBand(copy) : !CommonBand(copy)) return false;
     return std::none_of(std::begin(copy.affix), std::end(copy.affix), [&](s8 effect) {
         return effect < 0 && (entry->drawbacks & (1u << -effect));
     });
@@ -384,6 +408,10 @@ bool EquippedCommonPrefix(u8 fighter, CommonPrefix prefix) {
     return EquippedPrefix(fighter, static_cast<u8>(prefix));
 }
 
+bool EquippedUncommonPrefix(u8 fighter, UncommonPrefix prefix) {
+    return gSaveContext.ship.tesseract.rulesVersion >= UncommonPrefixRules &&
+           EquippedPrefix(fighter, static_cast<u8>(prefix));
+}
 bool Equip(u32 id, u8 fighter, u8 slot) {
     auto* c = Find(id);
     if (!c || !Recruited(fighter) || !Eligible(fighter, c->base) || slot >= TESS_GEAR_SLOT_COUNT) return false;
@@ -542,6 +570,18 @@ static void RollCommonPrefix(TesseractGearCopy& copy, Stream source, u32 identit
     if (count) copy.prefix = pool[Dice(source, identity, sequence)() % count];
 }
 
+static void RollUncommonPrefix(TesseractGearCopy& copy, Stream source, u32 identity, u32 sequence = 0) {
+    if (gSaveContext.ship.tesseract.rulesVersion < UncommonPrefixRules || !UncommonBand(copy)) return;
+    constexpr u8 first = static_cast<u8>(UncommonPrefix::Needlewound);
+    constexpr u8 last = static_cast<u8>(UncommonPrefix::Runners);
+    std::array<u8, last - first + 1> pool{};
+    size_t count = 0;
+    for (u8 prefix = first; prefix <= last; ++prefix) {
+        if (ValidPrefix(copy, prefix)) pool[count++] = prefix;
+    }
+    if (count) copy.prefix = pool[Dice(source, identity, sequence)() % count];
+}
+
 static void RollBasicSuffix(TesseractGearCopy& copy, Stream source, u32 identity, u32 sequence = 0) {
     if (gSaveContext.ship.tesseract.rulesVersion < BasicSuffixRules || copy.tier[0] != Basic) return;
     auto rng = Dice(source, identity, sequence);
@@ -689,6 +729,7 @@ static void QuestGear(GetItemEntry item) {
         auto copy = Roll(reward.base, rng, tier);
         RollBasicPrefix(copy, Stream::QuestBasicPrefix, claim);
         RollCommonPrefix(copy, Stream::QuestCommonPrefix, claim);
+        RollUncommonPrefix(copy, Stream::QuestUncommonPrefix, claim);
         RollBasicSuffix(copy, Stream::QuestBasicSuffix, claim);
         RollCommonSuffix(copy, Stream::QuestCommonSuffix, claim);
         Grant(copy, claim);
@@ -726,6 +767,7 @@ void PrepareOffers(PlayState* play, int merchant) {
         offer.copy = Roll(Listings[i], rng, Basic);
         RollBasicPrefix(offer.copy, Stream::VendorBasicPrefix, i);
         RollCommonPrefix(offer.copy, Stream::VendorCommonPrefix, i);
+        RollUncommonPrefix(offer.copy, Stream::VendorUncommonPrefix, i);
         RollBasicSuffix(offer.copy, Stream::VendorBasicSuffix, i);
         RollCommonSuffix(offer.copy, Stream::VendorCommonSuffix, i);
         offer.price = BuyBase(offer.copy.base) + Premium(offer.copy);
@@ -781,6 +823,7 @@ void OrdinaryDefeat(PlayState* play, u32 identity, u8 region) {
     auto copy = Roll(pool[rng() % pool.size()], rng, Basic);
     RollBasicPrefix(copy, Stream::OrdinaryBasicPrefix, identity, sequence);
     RollCommonPrefix(copy, Stream::OrdinaryCommonPrefix, identity, sequence);
+    RollUncommonPrefix(copy, Stream::OrdinaryUncommonPrefix, identity, sequence);
     RollBasicSuffix(copy, Stream::OrdinaryBasicSuffix, identity, sequence);
     RollCommonSuffix(copy, Stream::OrdinaryCommonSuffix, identity, sequence);
     GrantRepeatable(copy);
@@ -799,6 +842,7 @@ void NamedDefeat(PlayState* play, u8 encounter, u8 region) {
         const auto& pool = Regions[region];
         auto copy = Roll(pool[rng() % pool.size()], rng, Common);
         RollCommonPrefix(copy, Stream::NamedCommonPrefix, identity, defeat);
+        RollUncommonPrefix(copy, Stream::NamedUncommonPrefix, identity, defeat);
         RollCommonSuffix(copy, Stream::NamedCommonSuffix, identity, defeat);
         GrantRepeatable(copy);
     }
@@ -819,7 +863,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         tier = die < 75 ? Magic : die < 97 ? Rare : Legendary;
     }
     State().claims[claim] = 1;
-    Grant(Roll(base, rng, tier), claim);
+    auto copy = Roll(base, rng, tier);
+    RollUncommonPrefix(copy, source == FightReward::Miniboss ? Stream::MinibossUncommonPrefix :
+                       Stream::BossUncommonPrefix, claim);
+    Grant(copy, claim);
     Play_PerformSave(play);
     return true;
 }

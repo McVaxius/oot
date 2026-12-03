@@ -7,20 +7,21 @@ extern "C" {
 
 void Tesseract_HeroBeginSwing(PlayState* play, Player* player);
 void Tesseract_HeroChargeReleased(PlayState* play, Player* player);
-void Tesseract_HeroNockArrow(Actor* arrow);
+void Tesseract_HeroNockArrow(PlayState* play, Player* player);
 void Tesseract_HeroTrackBowAim(PlayState* play, Player* player);
+f32 Tesseract_HeroBowReadySpeed(PlayState* play, Player* player);
 f32 Tesseract_HeroBowRecoverySpeed(PlayState* play, Player* player);
 u8 Tesseract_HeroArrowExtraFlight(Actor* arrow);
 void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow);
 f32 Tesseract_HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage);
 f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver, ColliderInfo* info, f32 damage);
 void Tesseract_HeroDamageLanded(Actor* target);
-void Tesseract_HeroStartGuard(PlayState* play, Input* input);
+void Tesseract_HeroUpdateHandling(PlayState* play, Player* player, Input* input);
 bool Tesseract_HeroGuarded(PlayState* play, Player* player);
 void Tesseract_HeroEvaded(PlayState* play, Player* player);
 f32 Tesseract_HeroCombatSpeed(Player* player);
 s32 Tesseract_HeroIceThreshold(void);
-f32 Tesseract_HeroKnockbackScale(void);
+f32 Tesseract_HeroKnockbackScale(bool hammerWindup);
 s32 Tesseract_HeroLandingPace(void);
 void Tesseract_HeroShieldHit(PlayState* play, Collider* attacker, Collider* shield);
 

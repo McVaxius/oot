@@ -46,11 +46,15 @@ using TesseractGear::CommonPrefix;
 using TesseractGear::CommonPrefixDamage;
 using TesseractGear::EquippedBasicPrefix;
 using TesseractGear::EquippedCommonPrefix;
+using TesseractGear::EquippedUncommonPrefix;
+using TesseractGear::UncommonPrefix;
 
 constexpr s16 GreenFlameOn = 0; // BBGREEN_FLAME_ON in EnBb
 constexpr s16 GreenFlameOff = 1;
 constexpr int RauruReactionWindup = 3;
 constexpr float ScoutSpearRange = 86.0f;
+constexpr float ScoutSpearTipRange = 60.0f;
+constexpr u16 NeedlewoundStagger = 6;
 constexpr u32 DispelFollowupTicks = 72;
 constexpr int SuppressMagicTicks = 24;
 constexpr float DispellingCircleRadius = 84.0f;
@@ -1228,16 +1232,20 @@ void ResolveHit(PlayState* play, Fighter& f) {
     }
     const int id = f.kit->id;
     if (IsRutoFieldWater(f)) return;
+    const auto* casterBody = id == TESS_RECRUIT_SHEIK && hit->id == ACTOR_EN_ANUBICE ?
+                             &reinterpret_cast<const EnAnubice*>(hit)->collider : nullptr;
+    const bool needleContact = !bounced && casterBody && ExposedCaster(hit) &&
+                               f.attack.info.atHit == &casterBody->base && casterBody->info.acHit == &f.attack.base;
+    const bool needleWound = needleContact && !f.burst && !Tesseract_TrialRunning() &&
+                             f.attack.info.toucher.dmgFlags == DMG_SLINGSHOT &&
+                             EquippedUncommonPrefix(id, UncommonPrefix::Needlewound);
     if (IsSheikFieldCasterNeedle(f)) {
-        if (!bounced && hit == f.target && ExposedCaster(hit)) {
-            auto& caster = *reinterpret_cast<EnAnubice*>(hit);
-            // Anubis is immune to needle damage, but its native cylinder still registers the contact.
-            if (f.attack.info.atHit == &caster.collider.base && caster.collider.info.acHit == &f.attack.base) {
-                if (f.action == TESS_ACTION_L55) EnAnubice_SetupIdle(&caster, play);
-                hit->freezeTimer = f.action == TESS_ACTION_L25 ? 10 : 7;
-                Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
-                Spark(play, hit->focus.pos, f.kit->color);
-            }
+        // Anubis is immune to needle damage. Its native body still registers the contact.
+        if (hit == f.target && needleContact) {
+            if (f.action == TESS_ACTION_L55) EnAnubice_SetupIdle(reinterpret_cast<EnAnubice*>(hit), play);
+            hit->freezeTimer = (f.action == TESS_ACTION_L25 ? 10 : 7) + (needleWound ? NeedlewoundStagger : 0);
+            Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
+            Spark(play, hit->focus.pos, f.kit->color);
         }
         return;
     }
@@ -1295,6 +1303,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
             Tesseract_TrialEvent(id, TESS_TRIAL_CASTER_INTERRUPT, hit);
         } else {
             EnAnubice_SetupIdle(reinterpret_cast<EnAnubice*>(hit), play);
+            if (needleWound) hit->freezeTimer = NeedlewoundStagger;
         }
         Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
     } else if (id == TESS_RECRUIT_IMPA) {
@@ -2031,6 +2040,11 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     if (cleanHit && !f.burst && (f.attack.info.toucher.dmgFlags & DMG_SLASH)) {
         const auto prefix = spearThrust ? BasicPrefix::Truepoint : BasicPrefix::Keen;
         if (EquippedBasicPrefix(id, prefix)) damage += 1.0f;
+        if (spearThrust && EquippedUncommonPrefix(id, UncommonPrefix::Longbite)) {
+            Vec3f receiverPosition = receiver->world.pos;
+            const f32 distance = Math_Vec3f_DistXZ(&f.actor.world.pos, &receiverPosition);
+            if (distance >= ScoutSpearTipRange && distance <= ScoutSpearRange) damage += 2.0f;
+        }
     }
     TesseractFighterSheet sheet{};
     if (Tesseract_GetFighterSheet(id, &sheet)) {
