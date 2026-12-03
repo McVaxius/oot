@@ -23,6 +23,10 @@ extern "C" {
 #include "objects/object_sa/object_sa.h"
 #include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
+#include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
+void EnTest_Recoil(EnTest* stalfos, PlayState* play);
+void EnTest_SlashDownEnd(EnTest* stalfos, PlayState* play);
+void EnTest_Stunned(EnTest* stalfos, PlayState* play);
 extern PlayState* gPlayState;
 }
 
@@ -30,6 +34,7 @@ namespace {
 
 constexpr float BowRange = 450.0f;
 constexpr int ArrowCooldown = 28;
+constexpr s16 LongPinTicks = 28;
 
 enum class Order { Auto, Focus, Regroup };
 enum class Pose { Wait, Run, Aim };
@@ -60,7 +65,7 @@ const char* partyFeedback;
 s16 feedbackTicks;
 struct Shot {
     Actor* arrow;
-    Actor* rescueTarget;
+    Actor* target;
     unsigned volley;
     u8 action;
     bool burst;
@@ -154,6 +159,29 @@ bool IsGuarded(Actor* foe) {
     return foe->id == ACTOR_EN_TEST && reinterpret_cast<EnTest*>(foe)->unk_7DE != 0;
 }
 
+bool Exposed(Actor* foe) {
+    if (foe->id == ACTOR_EN_TEST) {
+        const auto action = reinterpret_cast<EnTest*>(foe)->actionFunc;
+        return !IsGuarded(foe) &&
+               (action == EnTest_Stunned || action == EnTest_Recoil || action == EnTest_SlashDownEnd);
+    }
+    if (foe->id == ACTOR_EN_WF) {
+        const auto action = reinterpret_cast<EnWf*>(foe)->action;
+        return action == WOLFOS_ACTION_STUNNED || action == WOLFOS_ACTION_RECOIL_FROM_BLOCKED_SLASH;
+    }
+    return false;
+}
+
+bool SariaTechniqueMatches(PlayState* play, Actor* foe, u8 action) {
+    switch (action) {
+        case TESS_ACTION_L40: return !foe->freezeTimer && Exposed(foe);
+        // Body-arrow hits stop the Stalfos slash. Anubis casts are immune to normal arrow damage.
+        case TESS_ACTION_L70: return !foe->freezeTimer && foe->id == ACTOR_EN_TEST && Tesseract_FieldWindingUp(foe);
+        case TESS_ACTION_MASTERY: return ThreatensWoundedAlly(play, foe);
+        default: return true;
+    }
+}
+
 bool Reachable(PlayState* play, Actor& actor, u8 fighter, Actor* enemy) {
     if (fighter == TESS_RECRUIT_SARIA) {
         return companion && CanShoot(play, *companion, enemy);
@@ -186,11 +214,10 @@ Actor* Tesseract_SelectPartyTarget(PlayState* play, Actor& actor, u8 fighter, u8
         Actor* best = nullptr;
         float closest = 0.0f;
         bool bestOpening = false;
-        const bool rescue = fighter == TESS_RECRUIT_SARIA && move == TESS_ACTION_MASTERY;
         auto consider = [&](Actor* foe) {
             if ((campaign.tacticTargets[fighter][row] == TESS_TARGET_LINK && foe != lock) ||
                 !Reachable(play, actor, fighter, foe) || !Tesseract_FieldTacticMatches(play, foe, tactic, attackDamageFlags) ||
-                (rescue && !ThreatensWoundedAlly(play, foe))) {
+                (fighter == TESS_RECRUIT_SARIA && !SariaTechniqueMatches(play, foe, move))) {
                 return;
             }
             bool opening = fighter == TESS_RECRUIT_DARUNIA ? IsGuarded(foe) : Tesseract_DaruniaOpenedGuard(foe);
@@ -341,7 +368,7 @@ bool Shoot(PlayState* play, Saria& saria, Actor* foe, u8 action, bool burst, uns
                                Math_Vec3f_Pitch(&start, &foe->focus.pos), Math_Vec3f_Yaw(&start, &foe->focus.pos),
                                0, ARROW_SARIA);
     if (arrow) {
-        shots.push_back({ arrow, action == TESS_ACTION_MASTERY ? foe : nullptr, group, action, burst, false });
+        shots.push_back({ arrow, foe, group, action, burst, false });
     }
     return arrow != nullptr;
 }
@@ -436,8 +463,8 @@ void Update(Actor* actor, PlayState* play) {
         }
         if (saria.windup == 0 || (interrupt && !saria.interrupt)) {
             saria.interrupt = interrupt;
-            saria.windup = action == TESS_ACTION_MASTERY ? 2 :
-                          (interrupt || Tesseract_DaruniaOpenedGuard(chosen)) ? 3 : 9;
+            saria.windup = action == TESS_ACTION_MASTERY || action == TESS_ACTION_L70 ? 2 :
+                           (action == TESS_ACTION_L40 || interrupt || Tesseract_DaruniaOpenedGuard(chosen)) ? 3 : 9;
         }
         SetPose(saria, Pose::Aim);
         if (--saria.windup == 0) {
@@ -453,11 +480,16 @@ void Update(Actor* actor, PlayState* play) {
         saria.label = "Saria: Regroup";
     } else if (order == Order::Focus && !chosen) {
         saria.label = "Saria: No clear target";
-    } else if (saria.windup > 0 && saria.action == TESS_ACTION_MASTERY) {
-        saria.label = "Saria: Rescue Shot";
     } else if (saria.windup > 0) {
-        saria.label = saria.interrupt ? "Saria: Interrupt!" : saria.action == TESS_ACTION_SIGNATURE ?
-                      "Saria: Pinning Arrow" : Tesseract_DaruniaOpenedGuard(chosen) ? "Saria: Cover shot" : "Saria: Taking aim";
+        switch (saria.action) {
+            case TESS_ACTION_L40: saria.label = "Saria: Long Pin"; break;
+            case TESS_ACTION_L70: saria.label = "Saria: Overwatch"; break;
+            case TESS_ACTION_MASTERY: saria.label = "Saria: Rescue Shot"; break;
+            default:
+                saria.label = saria.interrupt ? "Saria: Interrupt!" : saria.action == TESS_ACTION_SIGNATURE ?
+                              "Saria: Pinning Arrow" : Tesseract_DaruniaOpenedGuard(chosen) ? "Saria: Cover shot" : "Saria: Taking aim";
+                break;
+        }
     } else if (saria.cooldown > ArrowCooldown - 8) {
         saria.label = "Saria: Arrow away";
     } else {
@@ -536,7 +568,7 @@ void EnsureSaria() {
 void ForgetActor(void* ref) {
     shots.erase(std::remove_if(shots.begin(), shots.end(), [ref](const Shot& s) { return s.arrow == ref; }), shots.end());
     for (Shot& shot : shots) {
-        if (shot.rescueTarget == ref) shot.rescueTarget = nullptr;
+        if (shot.target == ref) shot.target = nullptr;
     }
     pins.erase(std::remove_if(pins.begin(), pins.end(), [ref](const Pin& p) { return p.enemy == ref; }), pins.end());
     if (companion && companion->target == ref) {
@@ -660,7 +692,7 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
     const bool rescue = shot->action == TESS_ACTION_MASTERY;
     const bool practiceRescue = rescue && Tesseract_TrialNeeds(TESS_RECRUIT_SARIA, TESS_TRIAL_RESCUE_SHOT);
     const bool interrupt = rescue
-        ? shot->rescueTarget == target && (practiceRescue ? Tesseract_TrialWindingUp(target) : ThreatensWoundedAlly(play, target))
+        ? shot->target == target && (practiceRescue ? Tesseract_TrialWindingUp(target) : ThreatensWoundedAlly(play, target))
         : Tesseract_FieldWindingUp(target);
     if (!shot->credited && !shot->burst) {
         Tesseract_RecordContribution(TESS_RECRUIT_SARIA, interrupt ? TESS_OUTCOME_INTERRUPT : TESS_OUTCOME_HIT);
@@ -680,9 +712,20 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(TESS_RECRUIT_SARIA, &sheet);
     // Apply a pin after the enemy consumes this frame's native hit; freezing it earlier discards damage.
-    s16 ticks = shot->burst ? 22 : shot->action == TESS_ACTION_L10 ? 18 :
-                shot->action == TESS_ACTION_BASIC ? (Tesseract_FullPower(TESS_RECRUIT_SARIA) ? 4 : 0) :
-                rescue && !interrupt ? 0 : 10;
+    s16 ticks = 10;
+    if (shot->burst) {
+        ticks = 22;
+    } else {
+        switch (shot->action) {
+            case TESS_ACTION_BASIC: ticks = Tesseract_FullPower(TESS_RECRUIT_SARIA) ? 4 : 0; break;
+            case TESS_ACTION_L10: ticks = 18; break;
+            case TESS_ACTION_L40:
+                ticks = shot->target == target && SariaTechniqueMatches(play, target, shot->action) ? LongPinTicks : 0;
+                break;
+            case TESS_ACTION_L70: ticks = 0; break;
+            case TESS_ACTION_MASTERY: ticks = interrupt ? 10 : 0; break;
+        }
+    }
     if (ticks > 0) pins.push_back({target, static_cast<s16>(ticks + std::min(5, sheet.stagger / 5))});
     return damage + std::min(8, sheet.total[TESS_STAT_DEXTERITY] / 18);
 }
