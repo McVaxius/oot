@@ -56,7 +56,7 @@ static TesseractGearCopy Decode(const Json& obj) {
         c.artifact = artifact;
     }
     const u8 prefix = Number(obj, "prefix", UINT8_MAX);
-    if (TesseractGear::ValidBasicPrefix(c, prefix)) c.prefix = prefix;
+    if (TesseractGear::ValidPrefix(c, prefix)) c.prefix = prefix;
     const u8 suffix = Number(obj, "suffix", UINT8_MAX);
     if (TesseractGear::ValidSuffix(c, suffix)) c.suffix = suffix;
     return c;

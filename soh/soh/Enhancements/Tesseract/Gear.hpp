@@ -7,13 +7,20 @@ namespace TesseractGear {
 enum Effect {
     None, Strength, Dexterity, Intelligence, Wisdom, Stamina, Armor, Stagger, FireWard, SpellWard, Interrupt,
     EffectCount, // Limit for the legacy signed rolls.
-    MaxHealth = EffectCount, MaxMana, FireResistance, IceResistance, PoisonResistance, AllEffectCount
+    MaxHealth = EffectCount, MaxMana, FireResistance, IceResistance, PoisonResistance,
+    HammerStagger, ChargedDamage, ArrowRange, WaterDamage, FireDamage, IceDamage, LightDamage, ShadowDamage,
+    ImpactArmor, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
 enum class BasicPrefix : u8 {
     Keen = 1, Heavy, Truepoint, Stalwart, Steadyhand, Quickdraw, Clearcast, Broadgrip, Taut, Balanced
 };
+enum class CommonPrefix : u8 {
+    Tempered = 11, Whetstone, Farstrung, Flowing, Clearflame, Coldforged, Dawncut, Nightcut, Padded, Facetset
+};
+constexpr int CommonPrefixDamage = 2;
+constexpr u8 TemperedStagger = 6;
 struct Item {
     const char* name;
     u8 slot;
@@ -36,9 +43,11 @@ int Count(u8 base);
 int Tier(const TesseractGearCopy& copy);
 const char* PrefixName(const TesseractGearCopy& copy);
 const char* PrefixValue(const TesseractGearCopy& copy);
+int PrefixTier(const TesseractGearCopy& copy);
 Effect PrefixStat(const TesseractGearCopy& copy);
-bool ValidBasicPrefix(const TesseractGearCopy& copy, u8 prefix);
+bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix);
 bool EquippedBasicPrefix(u8 fighter, BasicPrefix prefix);
+bool EquippedCommonPrefix(u8 fighter, CommonPrefix prefix);
 const char* SuffixName(const TesseractGearCopy& copy);
 std::string SuffixValue(const TesseractGearCopy& copy);
 Effect SuffixStat(const TesseractGearCopy& copy);
@@ -46,6 +55,7 @@ bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix);
 s32 BonusHealth(u8 fighter);
 s32 BonusMana(u8 fighter);
 u8 IncomingAffinity(const Actor& source, u8 hitEffect);
+s32 ImpactArmorBonus(u8 fighter, u8 hitEffect);
 s32 ResistGearDamage(u8 fighter, const ColliderInfo& hit, s32 damage);
 const char* ArtifactName(const TesseractGearCopy& copy);
 bool ValidArtifact(u8 base, u8 artifact);

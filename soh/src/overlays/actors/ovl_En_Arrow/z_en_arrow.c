@@ -256,6 +256,9 @@ void EnArrow_Shoot(EnArrow* this, PlayState* play) {
         } else {
             Actor_SetProjectileSpeed(&this->actor, 150.0f);
             this->timer = 12;
+            if (gSaveContext.ship.tesseractEnabled) {
+                this->timer += Tesseract_HeroArrowExtraFlight(&this->actor);
+            }
         }
     }
 }

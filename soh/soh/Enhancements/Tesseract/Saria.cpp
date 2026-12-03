@@ -118,7 +118,9 @@ bool CanShoot(PlayState* play, Saria& saria, Actor* enemy) {
         return false;
     }
     Vec3f start = Muzzle(saria);
-    return Math_Vec3f_DistXYZ(&start, &enemy->focus.pos) <= BowRange && ClearLine(play, start, enemy->focus.pos);
+    const float range = BowRange + (TesseractGear::EquippedCommonPrefix(TESS_RECRUIT_SARIA,
+        TesseractGear::CommonPrefix::Farstrung) ? 100.0f : 0.0f);
+    return Math_Vec3f_DistXYZ(&start, &enemy->focus.pos) <= range && ClearLine(play, start, enemy->focus.pos);
 }
 
 bool ThreatensWoundedAlly(PlayState* play, Actor* foe) {

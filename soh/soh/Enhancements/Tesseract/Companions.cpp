@@ -42,7 +42,10 @@ extern PlayState* gPlayState;
 namespace {
 
 using TesseractGear::BasicPrefix;
+using TesseractGear::CommonPrefix;
+using TesseractGear::CommonPrefixDamage;
 using TesseractGear::EquippedBasicPrefix;
+using TesseractGear::EquippedCommonPrefix;
 
 constexpr s16 GreenFlameOn = 0; // BBGREEN_FLAME_ON in EnBb
 constexpr s16 GreenFlameOff = 1;
@@ -1983,14 +1986,25 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     }
     auto& f = *reinterpret_cast<Fighter*>(attack->actor);
     const int id = f.kit->id;
+    const u32 flags = f.attack.info.toucher.dmgFlags;
+    const bool shadowPass = IsShadowPass(f);
     // A cut admits just one actor, so a bounce here is from that actor's own guard.
-    if (IsShadowPass(f) && (f.credited || receiver != f.target || (attack->atFlags & AT_BOUNCED))) return 0.0f;
-    if (IsRutoFieldWater(f) && f.attack.info.toucher.dmgFlags == DMG_ARROW_NORMAL) {
+    if (shadowPass && (f.credited || receiver != f.target || (attack->atFlags & AT_BOUNCED))) return 0.0f;
+    const bool waterAttack = IsRutoFieldWater(f) && flags == DMG_ARROW_NORMAL;
+    if (waterAttack) {
         // Native damage has reached this receiver's hurtbox. Spend its own tether once.
         auto tether = std::find(f.tethered.begin(), f.tethered.end(), receiver);
         if (tether == f.tethered.end() || RutoWaterBlocked(play, receiver)) return 0.0f;
         *tether = nullptr;
         Tesseract_CreatureWaterHit(play, const_cast<Actor*>(receiver));
+    }
+    // Native AC damage already checked this receiver's collider and element.
+    const bool lightAttack = (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_NAVI) &&
+                             (flags & (DMG_ARROW_LIGHT | DMG_MAGIC_LIGHT));
+    if ((waterAttack && EquippedCommonPrefix(id, CommonPrefix::Flowing)) ||
+        (lightAttack && EquippedCommonPrefix(id, CommonPrefix::Dawncut)) ||
+        (shadowPass && (flags & DMG_SLASH) && EquippedCommonPrefix(id, CommonPrefix::Nightcut))) {
+        damage += CommonPrefixDamage;
     }
     if (id == TESS_RECRUIT_RAURU && f.signature && Tesseract_IsTrialTarget(receiver)) {
         Tesseract_TrialEvent(id, TESS_TRIAL_LIGHT_OPENING, receiver);

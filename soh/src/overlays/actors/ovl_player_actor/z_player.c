@@ -9966,6 +9966,9 @@ s32 func_80844BE4(Player* this, PlayState* play) {
             }
 
             func_80837948(play, this, temp);
+            if (gSaveContext.ship.tesseractEnabled) {
+                Tesseract_HeroChargeReleased(play, this);
+            }
             Player_SetInvulnerability(this, -8);
 
             this->stateFlags2 |= PLAYER_STATE2_SPIN_ATTACKING;

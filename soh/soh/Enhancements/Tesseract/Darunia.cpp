@@ -58,6 +58,8 @@ struct Darunia {
     Vec3f waveOrigin;
     s16 waveYaw;
     Actor* struck[12];
+    bool temperedContact[12];
+    u32 temperedFrame;
     u8 struckCount;
     Actor* shieldContacts[COLLISION_CHECK_AC_MAX];
     u8 shieldContactCount;
@@ -134,7 +136,10 @@ void ResolveHit(PlayState* play, Darunia& darunia) {
                 Tesseract_TrialEvent(TESS_RECRUIT_DARUNIA, TESS_TRIAL_GUARD_BREAK, foe);
                 shield = true;
             }
-            if (darunia.struckCount < 12) darunia.struck[darunia.struckCount++] = foe;
+            if (darunia.struckCount < ARRAY_COUNT(darunia.struck)) {
+                darunia.struck[darunia.struckCount] = foe;
+                darunia.temperedContact[darunia.struckCount++] = false;
+            }
             continue;
         }
         auto* stalfos = reinterpret_cast<EnTest*>(foe);
@@ -142,7 +147,10 @@ void ResolveHit(PlayState* play, Darunia& darunia) {
         EnTest_SetupStunned(stalfos);
         stalfos->actor.colorFilterTimer = GuardBreakTicks + (darunia.burst || Tesseract_FullPower(TESS_RECRUIT_DARUNIA) ? 12 : 0);
         darunia.brokenGuard = darunia.opening = foe;
-        if (darunia.struckCount < 12) darunia.struck[darunia.struckCount++] = foe;
+        if (darunia.struckCount < ARRAY_COUNT(darunia.struck)) {
+            darunia.struck[darunia.struckCount] = foe;
+            darunia.temperedContact[darunia.struckCount++] = false;
+        }
         Tesseract_CompanionSawGuardBreak(play, foe);
         if (!darunia.credited && !darunia.burst) {
             Tesseract_RecordContribution(TESS_RECRUIT_DARUNIA, TESS_OUTCOME_INTERRUPT);
@@ -390,9 +398,24 @@ void ForgetActor(void* ref) {
     }
 }
 
+void ApplyTemperedStagger(void* ref) {
+    if (!companion || !gPlayState || gPlayState->gameplayFrames - companion->temperedFrame > 1) return;
+    auto& d = *companion;
+    for (u8 i = 0; i < d.struckCount; ++i) {
+        if (d.struck[i] != ref || !d.temperedContact[i]) continue;
+        d.temperedContact[i] = false;
+        Actor* foe = d.struck[i];
+        if (foe->colChkInfo.health && Tesseract_FieldCanTarget(gPlayState, foe)) {
+            foe->freezeTimer = std::max<u16>(foe->freezeTimer, TesseractGear::TemperedStagger);
+        }
+        return;
+    }
+}
+
 void RegisterDarunia() {
     auto* hooks = GameInteractor::Instance;
     hooks->RegisterGameHook<GameInteractor::OnPlayerUpdate>(EnsureDarunia);
+    hooks->RegisterGameHook<GameInteractor::OnActorUpdate>(ApplyTemperedStagger);
     hooks->RegisterGameHook<GameInteractor::OnActorKill>(ForgetActor);
     hooks->RegisterGameHook<GameInteractor::OnActorDestroy>(ForgetActor);
     hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>([] { companion = nullptr; regrouping = false; });
@@ -436,7 +459,15 @@ f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const 
     Actor* foe = receiver->actor;
     auto* shieldEnd = d.shieldContacts + d.shieldContactCount;
     if (std::find(d.shieldContacts, shieldEnd, foe) != shieldEnd) return damage;
-    if (d.struckCount < 12) d.struck[d.struckCount++] = foe;
+    if (d.struckCount < ARRAY_COUNT(d.struck)) {
+        const bool tempered = damage > 0.0f && !d.burst && d.action != TESS_ACTION_BASIC && !d.wave &&
+            !Tesseract_TrialRunning() && foe->category == ACTORCAT_ENEMY && !(attacker->atFlags & AT_BOUNCED) &&
+            !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) &&
+            TesseractGear::EquippedCommonPrefix(TESS_RECRUIT_DARUNIA, TesseractGear::CommonPrefix::Tempered);
+        d.struck[d.struckCount] = foe;
+        d.temperedContact[d.struckCount++] = tempered;
+        if (tempered) d.temperedFrame = play->gameplayFrames;
+    }
     if (!d.credited && !d.burst) {
         Tesseract_RecordContribution(TESS_RECRUIT_DARUNIA, TESS_OUTCOME_HIT);
         d.credited = true;

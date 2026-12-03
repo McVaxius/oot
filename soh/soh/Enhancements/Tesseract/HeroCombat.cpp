@@ -12,24 +12,30 @@ extern "C" {
 #include "global.h"
 #include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
+#include "src/overlays/actors/ovl_En_M_Thunder/z_en_m_thunder.h"
 void EnTest_SetupStunned(EnTest* stalfos);
 extern PlayState* gPlayState;
 }
 
 namespace {
 using TesseractGear::BasicPrefix;
+using TesseractGear::CommonPrefix;
+using TesseractGear::CommonPrefixDamage;
 using TesseractGear::EquippedBasicPrefix;
+using TesseractGear::EquippedCommonPrefix;
 
 struct Contact {
     Actor* source;
     u32 frame;
     bool counter;
-    bool stagger;
+    u8 staggerTicks;
+    bool hammer;
 };
 
 std::unordered_map<Actor*, Contact> contacts;
 std::unordered_map<Actor*, bool> projectiles;
 bool swingCredited = false;
+bool chargedSwing = false;
 bool guardArmed = false;
 u32 guardFrame;
 Actor* guarded;
@@ -68,7 +74,7 @@ void Reset() {
     contacts.clear();
     projectiles.clear();
     guarded = evaded = comboTarget = nullptr;
-    swingCredited = guardArmed = false;
+    swingCredited = chargedSwing = guardArmed = false;
     comboHits = 0;
 }
 
@@ -83,14 +89,23 @@ static RegisterShipInitFunc registerHero(RegisterHero);
 
 extern "C" void Tesseract_HeroBeginSwing(PlayState* play, Player* player) {
     if (player == GET_PLAYER(play)) {
-        swingCredited = false;
+        swingCredited = chargedSwing = false;
     }
+}
+
+extern "C" void Tesseract_HeroChargeReleased(PlayState* play, Player* player) {
+    if (player == GET_PLAYER(play)) chargedSwing = player->unk_858 > 0.15f;
 }
 
 extern "C" void Tesseract_HeroNockArrow(Actor* arrow) {
     if (arrow && arrow->id == ACTOR_EN_ARROW) {
         projectiles[arrow] = false;
     }
+}
+
+extern "C" u8 Tesseract_HeroArrowExtraFlight(Actor* arrow) {
+    if (arrow->params < ARROW_NORMAL || arrow->params > ARROW_LIGHT || !projectiles.count(arrow)) return 0;
+    return EquippedCommonPrefix(0, CommonPrefix::Farstrung) ? 2 : 0;
 }
 
 extern "C" void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow) {
@@ -171,7 +186,7 @@ extern "C" f32 Tesseract_HeroResistDamage(const Actor* source, u8 hitEffect, f32
     if (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE)
         resistance += sheet.effective[TESS_AFFINITY_MAGIC];
     if (type == TESS_AFFINITY_PHYSICAL)
-        resistance += sheet.armor;
+        resistance += sheet.armor + TesseractGear::ImpactArmorBonus(0, hitEffect);
     return std::max(1.0f, std::round(damage * (100 - std::clamp(resistance, -50, 75)) / 100.0f));
 }
 
@@ -190,9 +205,19 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
         return damage;
     const bool clean = !(info->acHit->atFlags & AT_BOUNCED) && !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) &&
                        !(info->bumperFlags & BUMP_NO_DAMAGE);
-    if (clean && source == &player->actor && (touch.dmgFlags & DMG_HAMMER_SWING) &&
-        EquippedBasicPrefix(0, BasicPrefix::Heavy)) {
-        return std::min(250.0f, damage + 1.0f);
+    if (clean && source == &player->actor && (touch.dmgFlags & DMG_HAMMER)) {
+        if ((touch.dmgFlags & DMG_HAMMER_JUMP) && !Tesseract_TrialRunning() &&
+            EquippedCommonPrefix(0, CommonPrefix::Tempered)) {
+            contacts[target] = { source, play->gameplayFrames, false, TesseractGear::TemperedStagger, true };
+        }
+        if ((touch.dmgFlags & DMG_HAMMER_SWING) && EquippedBasicPrefix(0, BasicPrefix::Heavy)) {
+            return std::min(250.0f, damage + 1.0f);
+        }
+    }
+    if (clean && source->id == ACTOR_EN_M_THUNDER &&
+        reinterpret_cast<EnMThunder*>(source)->spinChargePercent > 0.15f &&
+        EquippedCommonPrefix(0, CommonPrefix::Whetstone)) {
+        return std::min(250.0f, damage + CommonPrefixDamage);
     }
     bool sword = source == &player->actor && (touch.dmgFlags & DMG_SWORD);
     bool arrow = projectiles.count(source) != 0;
@@ -201,8 +226,18 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
         return damage;
     bool spell = magic || (touch.dmgFlags & (DMG_ARROW_FIRE | DMG_ARROW_ICE | DMG_ARROW_LIGHT));
     f32 result = damage + std::clamp((spell ? sheet.spell : sheet.melee) - 2, 0, 45) / 4;
+    if (clean && arrow && source->id == ACTOR_EN_ARROW &&
+        (((touch.dmgFlags & DMG_ARROW_FIRE) && EquippedCommonPrefix(0, CommonPrefix::Clearflame)) ||
+         ((touch.dmgFlags & DMG_ARROW_ICE) && EquippedCommonPrefix(0, CommonPrefix::Coldforged)) ||
+         ((touch.dmgFlags & DMG_ARROW_LIGHT) && EquippedCommonPrefix(0, CommonPrefix::Dawncut)))) {
+        result += CommonPrefixDamage;
+    }
     bool timing = false;
     if (sword) {
+        if (clean && chargedSwing && player->meleeWeaponAnimation >= PLAYER_MWA_SPIN_ATTACK_1H &&
+            EquippedCommonPrefix(0, CommonPrefix::Whetstone)) {
+            result += CommonPrefixDamage;
+        }
         if (clean && (touch.dmgFlags & DMG_SLASH)) {
             const s32 motion = player->meleeWeaponAnimation;
             const bool thrust = motion >= PLAYER_MWA_STAB_1H && motion <= PLAYER_MWA_STAB_COMBO_2H;
@@ -230,7 +265,7 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
     // A spell actor can damage several enemies or tick repeatedly. Treat its whole lifetime as one contribution.
     if (magic)
         projectiles.try_emplace(source, false);
-    contacts[target] = { source, play->gameplayFrames, timing, full };
+    contacts[target] = { source, play->gameplayFrames, timing, static_cast<u8>(full ? 2 : 0), false };
     return std::clamp(std::round(result), 1.0f, 250.0f);
 }
 
@@ -242,6 +277,12 @@ extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
     contacts.erase(hit);
     if (gPlayState->gameplayFrames - impact.frame > 2)
         return;
+    if (impact.hammer) {
+        if (target->category == ACTORCAT_ENEMY && target->colChkInfo.health > target->colChkInfo.damage) {
+            target->freezeTimer = std::max<u16>(target->freezeTimer, impact.staggerTicks);
+        }
+        return;
+    }
     bool sword = impact.source == &GET_PLAYER(gPlayState)->actor;
     auto arrow = projectiles.find(impact.source);
     if ((!sword && arrow == projectiles.end()) || (sword ? swingCredited : arrow->second))
@@ -256,8 +297,8 @@ extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
         Tesseract_TrialEvent(0, TESS_TRIAL_COUNTER, target);
         guarded = evaded = nullptr;
     }
-    if (impact.stagger && target->category == ACTORCAT_ENEMY && target->colChkInfo.health > 0) {
-        target->freezeTimer = std::max<u16>(target->freezeTimer, 2);
+    if (impact.staggerTicks && target->category == ACTORCAT_ENEMY && target->colChkInfo.health > 0) {
+        target->freezeTimer = std::max<u16>(target->freezeTimer, impact.staggerTicks);
     }
 }
 

@@ -78,7 +78,8 @@ bool Match(const TesseractGearCopy& c) {
     if (f.fighter && !Eligible(f.fighter-1,c.base)) return false;
     if (f.tier && std::none_of(std::begin(c.affix),std::end(c.affix),[](s8 a){return a!=0;})) return false;
     if (f.tier || f.effect) {
-        bool found = c.prefix && (!f.tier || f.tier == 1) && (!f.effect || PrefixStat(c) == f.effect);
+        bool found = PrefixName(c) && (!f.tier || f.tier - 1 == PrefixTier(c)) &&
+                     (!f.effect || PrefixStat(c) == f.effect);
         const Effect suffix = SuffixStat(c);
         const Effect suffixFilter = suffix == FireResistance ? FireWard : suffix;
         found |= suffix != None && (!f.tier || f.tier == 1) && (!f.effect || suffixFilter == f.effect);
@@ -378,7 +379,7 @@ int CopyColumn(GfxPrint& pr, int x, const TesseractGearCopy* c) {
     Text(pr, x, CompareItemY + 2 * CompareLineHeight, Tiers[Tier(*c)], Ink::Green);
     int y = CompareItemY + 3 * CompareLineHeight;
     if (const char* name = PrefixName(*c)) {
-        CompareAffix(pr, x, y, 0, PrefixValue(*c), name);
+        CompareAffix(pr, x, y, PrefixTier(*c), PrefixValue(*c), name);
     }
     if (const char* name = SuffixName(*c)) {
         CompareAffix(pr, x, y, 0, SuffixValue(*c), name);
