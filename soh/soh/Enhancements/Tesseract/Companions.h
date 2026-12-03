@@ -4,6 +4,7 @@
 
 #ifdef __cplusplus
 f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* target, f32 damage);
+f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target);
 
 extern "C" {
 #endif

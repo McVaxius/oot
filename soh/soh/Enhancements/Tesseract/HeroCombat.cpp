@@ -13,7 +13,9 @@
 extern "C" {
 #include "global.h"
 #include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
+#include "src/overlays/actors/ovl_En_Ik/z_en_ik.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
+#include "src/overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "src/overlays/actors/ovl_En_M_Thunder/z_en_m_thunder.h"
 #include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
 void EnTest_SlashDownEnd(EnTest* stalfos, PlayState* play);
@@ -76,6 +78,48 @@ int comboHits = 0;
 bool Hostile(const Actor* actor) {
     return actor && actor->update && actor->colChkInfo.health && (actor->flags & ACTOR_FLAG_HOSTILE) &&
            (actor->category == ACTORCAT_ENEMY || actor->category == ACTORCAT_BOSS);
+}
+
+bool OpeningHitDealsDamage(const Collider& receiver, const ColliderInfo& hit, bool clean) {
+    if (!(receiver.acFlags & AC_HIT) || (receiver.acFlags & (AC_HARD | AC_NO_DAMAGE)) ||
+        !(hit.bumperFlags & BUMP_HIT) || (hit.bumperFlags & BUMP_NO_DAMAGE)) return false;
+
+    const Actor& target = *receiver.actor;
+    switch (target.id) {
+        case ACTOR_EN_TEST: {
+            const auto& stalfos = reinterpret_cast<const EnTest&>(target);
+            const u32 flags = hit.acHitInfo->toucher.dmgFlags;
+            // Native Stalfos ignores seeds and won't take another freezing hit while stunned.
+            const bool repeatsStun = stalfos.unk_7C8 == 0xB && (flags & (DMG_ARROW_ICE | DMG_ARROW_LIGHT));
+            return &receiver == &stalfos.bodyCollider.base && !(flags & (DMG_SLINGSHOT | DMG_MAGIC_FIRE)) &&
+                   !repeatsStun;
+        }
+        case ACTOR_EN_TITE: {
+            const auto& tektite = reinterpret_cast<const EnTite&>(target);
+            // Native EnTiteAction values are private to z_en_tite.c.
+            constexpr u8 idleAction = 0x6;
+            constexpr u8 stunnedAction = 0x7;
+            const u8 effect = target.colChkInfo.damageEffect;
+            if (&receiver != &tektite.collider.base || &hit != &tektite.colliderItem.info ||
+                tektite.action < idleAction || effect == 0xE) return false;
+            if (effect == 1 || effect == 0xF) return tektite.action != stunnedAction;
+            // Actor_UpdateAll decrements the native red filter before EnTite checks damage.
+            return target.colorFilterTimer <= 1 || !(target.colorFilterParams & 0x4000);
+        }
+        case ACTOR_EN_WF: {
+            const auto& wolfos = reinterpret_cast<const EnWf&>(target);
+            return &receiver == &wolfos.colliderCylinderBody.base || &receiver == &wolfos.colliderCylinderTail.base;
+        }
+        case ACTOR_EN_IK: {
+            const auto& knuckle = reinterpret_cast<const EnIk&>(target);
+            const u8 reaction = target.colChkInfo.damageEffect;
+            // Native armored Knuckles reject the projectile reaction until their armor breaks.
+            return &receiver == &knuckle.bodyCollider.base && knuckle.unk_2F8 != 2 && knuckle.unk_2F8 != 3 &&
+                   reaction != 0 && reaction != 0xD && (reaction != 0xE || knuckle.armorStatusFlag);
+        }
+        default:
+            return clean;
+    }
 }
 
 bool FieldBow(const PlayState* play, const Player* player, const Actor* arrow) {
@@ -380,6 +424,8 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
         return damage;
     bool spell = magic || (touch.dmgFlags & (DMG_ARROW_FIRE | DMG_ARROW_ICE | DMG_ARROW_LIGHT));
     f32 result = damage + std::clamp((spell ? sheet.spell : sheet.melee) - 2, 0, 45) / 4;
+    // A nearest quad can retain a bounce from a previous receiver after selecting this hit.
+    if (OpeningHitDealsDamage(*receiver, *info, clean)) result += Tesseract_FieldOpeningBonus(play, target);
     if (clean && arrow && source->id == ACTOR_EN_ARROW &&
         (((touch.dmgFlags & DMG_ARROW_FIRE) && EquippedCommonPrefix(0, CommonPrefix::Clearflame)) ||
          ((touch.dmgFlags & DMG_ARROW_ICE) && EquippedCommonPrefix(0, CommonPrefix::Coldforged)) ||

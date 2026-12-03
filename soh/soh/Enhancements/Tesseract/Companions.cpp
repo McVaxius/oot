@@ -70,6 +70,7 @@ constexpr int ForgeFollowupWindup = 6;
 constexpr float QuarryOverheadHeight = 26.0f;
 constexpr int CurrentSweepRadius = 84;
 constexpr u32 SheikFeintWindow = 48;
+constexpr u32 LeadOpeningWindow = 36;
 constexpr float FeintStrikeRange = 84.0f;
 
 struct Kit {
@@ -148,6 +149,8 @@ struct Fighter {
     Actor* baited;
     Actor* feintTarget;
     u32 feintFrame;
+    Actor* opening;
+    u32 openingFrame;
     Actor* dispelled;
     Actor* suppressedGuard;
     Actor* weakenedGuard;
@@ -444,6 +447,12 @@ Actor* RecoveryAlly(PlayState* play, Fighter& f, u8 id, bool revive, TesseractFi
 bool VisibleInRoom(PlayState* play, const Actor* actor) {
     return actor && !actor->init && actor->update && actor->draw && actor->isDrawn &&
            (actor->room < 0 || actor->room == play->roomCtx.curRoom.num);
+}
+
+bool CanBait(PlayState* play, Fighter& sheik, Actor* foe) {
+    return VisibleInRoom(play, foe) && foe->id == ACTOR_EN_TEST && !foe->freezeTimer && WindingUp(foe) &&
+           Actor_WorldDistXZToActor(&sheik.actor, foe) <= 72.0f &&
+           std::fabs(foe->world.pos.y - sheik.actor.world.pos.y) <= 38.0f;
 }
 
 bool IsRutoWaterAttack(u8 action) {
@@ -988,7 +997,8 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             continue;
         }
         const bool masterySignature = action == TESS_ACTION_MASTERY &&
-                                      (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_IMPA);
+                                      (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_IMPA ||
+                                       id == TESS_RECRUIT_RUTO || id == TESS_RECRUIT_SHEIK);
         const bool warning = id == TESS_RECRUIT_NAVI &&
                              (action == TESS_ACTION_L10 || action == TESS_ACTION_L55 || action == TESS_ACTION_MASTERY);
         const bool allyWard = IsNaviAllyWard(id, action);
@@ -1035,6 +1045,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
                                    waterAttack ? RutoWaterTarget(play, f, foe) :
                                    biggoron ? BiggoronOrderTarget(play, f, foe, action) :
                                    CanReach(play, f, foe, warning || allyWard || spellWard ? f.kit->range : 450);
+            if (masterySignature && id == TESS_RECRUIT_SHEIK && !CanBait(play, f, foe)) return;
             const bool cleaveGuard = biggoron && action == TESS_ACTION_L40 && tactic == TESS_TACTIC_GUARD_UP;
             if (!reachable || (!cleaveGuard && !Tesseract_FieldTacticMatches(play, foe, tactic, f.kit->damage))) {
                 return;
@@ -1290,10 +1301,7 @@ bool Smoke(PlayState* play, Fighter& f) {
     const bool bait = sheik && !f.burst && !Tesseract_TrialRunning() &&
         (f.action == TESS_ACTION_SIGNATURE || f.action == TESS_ACTION_PERSONAL) &&
         (Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_L10) ||
-         Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_PERSONAL)) &&
-        !f.target->freezeTimer && VisibleInRoom(play, f.target) &&
-        Actor_WorldDistXZToActor(&f.actor, f.target) <= 72.0f &&
-        std::fabs(f.target->world.pos.y - f.actor.world.pos.y) <= 38.0f;
+         Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_PERSONAL)) && CanBait(play, f, f.target);
     f.target->shape.rot.y = Actor_WorldYawTowardPoint(f.target, &f.actor.world.pos);
     f.target->world.rot.y = f.target->shape.rot.y;
     if (bait || !sheik) {
@@ -1301,6 +1309,12 @@ bool Smoke(PlayState* play, Fighter& f) {
         f.baited = f.target;
     }
     return bait;
+}
+
+void OpenForLead(PlayState* play, Fighter& f, Actor* target) {
+    f.opening = target;
+    f.openingFrame = play->gameplayFrames;
+    Spark(play, target->focus.pos, f.kit->color);
 }
 
 void CheckSheikFeint(PlayState* play, Fighter& f) {
@@ -1330,7 +1344,8 @@ void CheckSheikFeint(PlayState* play, Fighter& f) {
     f.feintFrame = play->gameplayFrames;
     f.baited = nullptr;
     f.recentFeint = 0;
-    Spark(play, foe.actor.focus.pos, f.kit->color);
+    if (IsMasterySignature(f)) OpenForLead(play, f, &foe.actor);
+    else Spark(play, foe.actor.focus.pos, f.kit->color);
 }
 
 bool BreakMagicGuard(Actor* target) {
@@ -1569,6 +1584,22 @@ void CreditHit(Fighter& f) {
     }
 }
 
+bool LeadOpeningBlocked(const Actor* target) {
+    // These actors discard a soft body hit when their own native guard bounces.
+    switch (target->id) {
+        case ACTOR_EN_TEST:
+            return reinterpret_cast<const EnTest*>(target)->shieldCollider.base.acFlags & AC_BOUNCED;
+        case ACTOR_EN_WF:
+            // Plated already rejects the matching attack before its body can register the hit.
+            return Tesseract_CreatureAffix(target) != TESS_CREATURE_PLATED &&
+                   (reinterpret_cast<const EnWf*>(target)->colliderSpheres.base.acFlags & AC_BOUNCED);
+        case ACTOR_EN_IK:
+            return reinterpret_cast<const EnIk*>(target)->shieldCollider.base.acFlags & AC_BOUNCED;
+        default:
+            return false;
+    }
+}
+
 void ResolveHit(PlayState* play, Fighter& f) {
     // Iron Knuckle shields can bounce a hit without setting AT_HIT.
     if (BiggoronField(f) && f.action == TESS_ACTION_L40 && (f.attack.base.atFlags & AT_BOUNCED) &&
@@ -1648,6 +1679,11 @@ void ResolveHit(PlayState* play, Fighter& f) {
             if (tetherLanded) {
                 f.tethered = { hit, nullptr };
                 f.tetherFrame = play->gameplayFrames;
+                if (hit == f.target && IsMasterySignature(f) && (hurtbox->acFlags & AC_HIT) &&
+                    f.attack.info.atHitInfo->acHit == &f.attack.base && !LeadOpeningBlocked(hit) &&
+                    CanReach(play, f, hit, f.kit->range)) {
+                    OpenForLead(play, f, hit);
+                }
             }
         }
         if (f.burst || (f.signature && Tesseract_CanUseTechnique(id, TESS_ACTION_PERSONAL))) {
@@ -1731,6 +1767,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
 
 void Incapacitate(Fighter& f) {
     Cancel(f);
+    f.opening = nullptr;
     f.body.base.acFlags &= ~AC_HIT;
     f.recentBlock = f.recentFeint = f.recoverGuard = 0;
     f.baited = nullptr;
@@ -1981,7 +2018,11 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (!FieldActive(play)) {
         Cancel(f);
+        f.opening = nullptr;
         return;
+    }
+    if (f.opening && (play->gameplayFrames - f.openingFrame > LeadOpeningWindow || Tesseract_TrialRunning())) {
+        f.opening = nullptr;
     }
     UpdateSuppression(play, f);
     if (f.dispelled && play->gameplayFrames - f.dispelFrame > DispelFollowupTicks) f.dispelled = nullptr;
@@ -2264,6 +2305,7 @@ void Forget(void* ref) {
         if (f->forge.target == ref) f->forge = {};
         if (f->baited == ref) f->baited = nullptr;
         if (f->feintTarget == ref) f->feintTarget = nullptr;
+        if (f->opening == ref) f->opening = nullptr;
         if (f->dispelled == ref) f->dispelled = nullptr;
         if (f->suppressedGuard == ref) f->suppressedGuard = nullptr;
         if (f->weakenedGuard == ref) f->weakenedGuard = nullptr;
@@ -2300,6 +2342,7 @@ void Register() {
             for (Fighter* f : active) {
                 if (f) {
                     Cancel(*f);
+                    f->opening = nullptr;
                 }
             }
         }
@@ -2324,8 +2367,28 @@ void Tesseract_EndTrialTechniques(u8 fighter) {
     if (fighter < ARRAY_COUNT(active) && active[fighter]) {
         auto& f = *active[fighter];
         Cancel(f);
+        f.opening = nullptr;
         f.recentBlock = f.recoverGuard = 0;
     }
+}
+
+f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target) {
+    if (!FieldActive(play) || regrouping || Tesseract_TrialRunning() || !Tesseract_FieldCanTarget(play, target) ||
+        LeadOpeningBlocked(target)) {
+        return 0.0f;
+    }
+    bool opened = false;
+    for (u8 id : { TESS_RECRUIT_RUTO, TESS_RECRUIT_SHEIK }) {
+        Fighter* f = active[id];
+        if (f && f->opening == target && play->gameplayFrames - f->openingFrame <= LeadOpeningWindow &&
+            !f->down && f->actor.colChkInfo.health && !f->actor.init && f->actor.update &&
+            f->actor.room == play->roomCtx.curRoom.num && Tesseract_IsInParty(id) &&
+            Tesseract_CanUseTechnique(id, TESS_ACTION_MASTERY)) {
+            f->opening = nullptr;
+            opened = true;
+        }
+    }
+    return opened ? 2.0f : 0.0f;
 }
 
 extern "C" bool Tesseract_FieldCanTarget(PlayState* play, const Actor* target) {
@@ -2449,6 +2512,7 @@ extern "C" void Tesseract_FieldOrder(bool focus, bool regroup) {
     for (Fighter* f : active) {
         if (f) {
             Cancel(*f);
+            if (regroup) f->opening = nullptr;
         }
     }
 }
@@ -2469,6 +2533,7 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         return false;
     }
     if (!Tesseract_TrySpendPower(id)) return false;
+    f.opening = nullptr;
     if (id == TESS_RECRUIT_SHEIK) ClearSheikFeint(f);
     if (id == TESS_RECRUIT_IMPA) {
         f.cleanLanding = false;
