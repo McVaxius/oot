@@ -36,6 +36,8 @@ constexpr u16 VenomousRules = 8;
 constexpr u16 CreatureElementSuffixRules = 9;
 constexpr u16 CreatureSeedRules = 10;
 constexpr u16 CreatureFeigningRules = 14;
+constexpr u16 CreatureRiphunterRules = 16;
+constexpr u32 RiphunterWindow = 48;
 constexpr u8 PoisonTickInterval = 20;
 constexpr u8 PoisonDuration = 3 * PoisonTickInterval;
 constexpr u8 MildPoisonTickInterval = 60;
@@ -157,6 +159,7 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_ICE_LENS, Forest, "of the Ice Lens", "Absorbs one Ice hit and sends an ice bolt back", "Move aside after its first Ice hit!" },
     { TESS_CREATURE_SECOND_VENOM, Jabu, "of the Second Venom", "A second sting while Poisoned inflicts stronger Poison", "Block its next dive while Poisoned!" },
     { TESS_CREATURE_FEIGNING, Forest, "Feigning", "Fakes a windup, pauses, then winds up again to slash", "Watch for the second windup before it swings!" },
+    { TESS_CREATURE_RIPHUNTER, Forest, "Riphunter", "Briefly hunts the fighter who spent a Burst", "It goes after whoever just used a Burst!" },
 };
 
 struct Member {
@@ -192,6 +195,12 @@ struct StolenLight {
     bool next = false;
 };
 
+struct RecentBurst {
+    Actor* actor = nullptr;
+    u32 frame = 0;
+    u8 fighter = 0;
+};
+
 enum class FirstPackStrike { Pending, Packmate, Resolved };
 
 struct Encounter {
@@ -210,6 +219,7 @@ struct Encounter {
     SuffixField suffixField{};
     u32 recentCastUntil[TESS_RECRUIT_COUNT]{};
     bool leadCastPending = false;
+    RecentBurst riphunterBurst{};
     StolenLight stolenLight[TESS_RECRUIT_COUNT]{};
     const Actor* ashFire = nullptr;
     bool temperedAsh = false;
@@ -287,6 +297,9 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             continue;
         }
         if (save.rulesVersion < CreatureFeigningRules && affix.id == TESS_CREATURE_FEIGNING) {
+            continue;
+        }
+        if (save.rulesVersion < CreatureRiphunterRules && affix.id == TESS_CREATURE_RIPHUNTER) {
             continue;
         }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -662,6 +675,7 @@ void Register() {
         if (current.absorbedFire == ptr) current.absorbedFire = nullptr;
         if (current.watchedShot == ptr) current.watchedShot = nullptr;
         if (ptr == current.ashFire) current.ashFire = nullptr;
+        if (ptr == current.riphunterBurst.actor) current.riphunterBurst = {};
         if (current.affix && current.affix->id == TESS_CREATURE_STOLEN_LIGHT) {
             for (auto& light : current.stolenLight) {
                 if (light.attack == ptr) light.attack = nullptr;
@@ -821,6 +835,21 @@ Actor* LivePackMember(const Member& member) {
 bool PackmatesClose(PlayState* play, Actor* a, Actor* b, f32 range) {
     return std::fabs(a->world.pos.y - b->world.pos.y) < 46.0f && Actor_WorldDistXZToActor(a, b) < range &&
            ClearLine(play, a->focus.pos, b->focus.pos);
+}
+
+Actor* RiphunterFighter(PlayState* play, u8 fighter) {
+    if (fighter == 0) {
+        auto* player = GET_PLAYER(play);
+        return player && player->actor.update && gSaveContext.health > 0 && !(player->stateFlags1 & PLAYER_STATE1_DEAD)
+                   ? &player->actor : nullptr;
+    }
+    if (fighter >= TESS_RECRUIT_COUNT || !Tesseract_IsInParty(fighter)) return nullptr;
+
+    auto* ally = Tesseract_ActiveCompanion(fighter);
+    TesseractFighterSheet sheet{};
+    return ally && ally->update && !ally->init && ally->room == play->roomCtx.curRoom.num &&
+                   Tesseract_GetFighterSheet(fighter, &sheet) && sheet.currentHp > 0
+               ? ally : nullptr;
 }
 
 bool PackLeadStanding(const Actor* lead) {
@@ -1228,6 +1257,30 @@ extern "C" void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* 
     const int resist = std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], 0, 65);
     current.frostSlowUntil[0] = play->gameplayFrames + 70 * (100 - resist) / 100;
     DefenseSparks(play, target, { 132, 224, 255, 255 });
+}
+
+extern "C" void Tesseract_CreatureBurstCommitted(PlayState* play, u8 fighter) {
+    if (!current.room || !InRoom(play, *current.room)) return;
+    auto* hunter = LivePackMember(current.members[0]);
+    if (Tesseract_CreatureAffix(hunter) != TESS_CREATURE_RIPHUNTER) return;
+
+    if (auto* spender = RiphunterFighter(play, fighter)) {
+        current.riphunterBurst = { spender, play->gameplayFrames, fighter };
+    }
+}
+
+extern "C" Actor* Tesseract_RiphunterTarget(PlayState* play, const Actor* hunter, u32* burstFrame) {
+    const auto& burst = current.riphunterBurst;
+    if (!burst.actor || !current.room || !InRoom(play, *current.room) ||
+        play->gameplayFrames - burst.frame >= RiphunterWindow || Player_InCsMode(play) ||
+        play->roomCtx.status != 0 || play->transitionTrigger != TRANS_TRIGGER_OFF ||
+        play->transitionMode != TRANS_MODE_OFF || hunter != LivePackMember(current.members[0])) return nullptr;
+
+    auto* target = RiphunterFighter(play, burst.fighter);
+    if (target != burst.actor || !PackmatesClose(play, current.members[0].actor, target, 160.0f)) return nullptr;
+
+    *burstFrame = burst.frame;
+    return target;
 }
 
 extern "C" void Tesseract_CreatureCastCommitted(PlayState* play, u8 fighter) {

@@ -59,6 +59,7 @@ typedef enum {
     TESS_CREATURE_SIGNALBRIGHT = 49,
     TESS_CREATURE_TRUCEBOUND = 50,
     TESS_CREATURE_FEIGNING = 51,
+    TESS_CREATURE_RIPHUNTER = 52,
     TESS_CREATURE_SECOND_BELL = 101,
     TESS_CREATURE_BROKEN_TEETH = 102,
     TESS_CREATURE_FALLING_LEAF = 103,
@@ -110,6 +111,8 @@ bool Tesseract_CreatureIceBolt(const Collider* attack);
 f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage);
 void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target);
 void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target);
+void Tesseract_CreatureBurstCommitted(PlayState* play, u8 fighter);
+Actor* Tesseract_RiphunterTarget(PlayState* play, const Actor* hunter, u32* burstFrame);
 void Tesseract_CreatureCastCommitted(PlayState* play, u8 fighter);
 void Tesseract_CreatureLeadCastEnded(PlayState* play, bool recovered);
 void Tesseract_CreatureLightAttack(PlayState* play, u8 fighter, const Actor* attack);

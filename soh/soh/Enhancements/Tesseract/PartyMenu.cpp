@@ -4,6 +4,7 @@
 #include "Campaign.h"
 #include "Companions.h"
 #include "DungeonEvents.h"
+#include "Encounters.h"
 #include "GearMenu.h"
 #include "NewGamePlus.h"
 #include "Progression.h"
@@ -857,6 +858,7 @@ extern "C" bool Tesseract_CommitHeroSweep(PlayState* play, Player* player) {
         !Tesseract_TrySpendPower(0)) {
         return false;
     }
+    Tesseract_CreatureBurstCommitted(play, 0);
     BurstResult(true);
     return true;
 }
@@ -897,9 +899,11 @@ extern "C" void Tesseract_BurstInput(PlayState* play, Player* player, Input* inp
             } else if (id == 0) {
                 bursts.heroRequested = true;
             } else {
-                BurstResult((id == TESS_RECRUIT_DARUNIA || id == TESS_RECRUIT_SARIA)
-                                ? Tesseract_StartPilotBurst(play, id)
-                                : Tesseract_StartFieldBurst(play, id));
+                const bool committed = (id == TESS_RECRUIT_DARUNIA || id == TESS_RECRUIT_SARIA)
+                                           ? Tesseract_StartPilotBurst(play, id)
+                                           : Tesseract_StartFieldBurst(play, id);
+                if (committed) Tesseract_CreatureBurstCommitted(play, id);
+                BurstResult(committed);
             }
         }
     }

@@ -227,6 +227,7 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->switchFlag = (thisx->params >> 8) & 0xFF;
     thisx->params &= 0xFF;
     this->eyeIndex = 0;
+    this->riphunterBurstFrame = play->gameplayFrames - 1u;
     this->unk_2F4 = 10.0f; // Set and not used
 
     Collider_InitJntSph(play, &this->colliderSpheres);
@@ -896,6 +897,15 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
         }
     }
 
+    if (this->riphunterSlash) {
+        if (SkelAnime_Update(&this->skelAnime)) {
+            this->riphunterSlash = false;
+            this->slashStatus = 0;
+            EnWf_SetupWait(this);
+        }
+        return;
+    }
+
     if ((!heavy && !EnWf_UsesReachAttack(affix) && (curFrame == 15) && !Actor_IsTargeted(play, &this->actor) &&
          (!Actor_IsFacingPlayer(&this->actor, 0x2000) || (this->actor.xzDistToPlayer >= 100.0f))) ||
         SkelAnime_Update(&this->skelAnime)) {
@@ -1412,7 +1422,7 @@ void func_80B36F40(EnWf* this, PlayState* play) {
     if ((this->action == WOLFOS_ACTION_WAIT) && (this->unk_2E2 != 0)) {
         this->unk_4D4.y = Math_SinS(this->unk_2E2 * 4200) * 8920.0f;
     } else if (this->action != WOLFOS_ACTION_STUNNED) {
-        if (this->action != WOLFOS_ACTION_SLASH) {
+        if (this->action != WOLFOS_ACTION_SLASH && this->action != WOLFOS_ACTION_RIPHUNT) {
             Math_SmoothStepToS(&this->unk_4D4.y, this->actor.yawTowardsPlayer - this->actor.shape.rot.y, 1, 1500, 0);
             this->unk_4D4.y = CLAMP(this->unk_4D4.y, -0x3127, 0x3127);
         } else {
@@ -1957,6 +1967,57 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
     EnWf_SetupAction(this, EnWf_PackMove);
 }
 
+static void EnWf_RiphunterRun(EnWf* this, PlayState* play) {
+    this->skelAnime.playSpeed = this->actor.speedXZ * 0.175f;
+    SkelAnime_Update(&this->skelAnime);
+}
+
+static void EnWf_UpdateRiphunter(EnWf* this, PlayState* play) {
+    Actor* actor = &this->actor;
+    if (this->action != WOLFOS_ACTION_SLASH) this->riphunterSlash = false;
+    bool pursuing = this->action == WOLFOS_ACTION_RIPHUNT;
+    // Once the first claw is active, let the native swing resolve at its committed yaw.
+    bool winding = this->riphunterSlash && this->skelAnime.curFrame <= 9.0f;
+    bool ready = this->action == WOLFOS_ACTION_WAIT || this->action == WOLFOS_ACTION_RUN_AT_PLAYER ||
+                 this->action == WOLFOS_ACTION_RUN_AROUND_PLAYER || this->action == WOLFOS_ACTION_SEARCH_FOR_PLAYER ||
+                 this->action == WOLFOS_ACTION_SIDESTEP;
+    if (!ready && !pursuing && !winding) return;
+
+    u32 burstFrame = 0;
+    Actor* target = Tesseract_RiphunterTarget(play, actor, &burstFrame);
+    bool grounded = (actor->bgCheckFlags & BGCHECKFLAG_GROUND) && !(actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW);
+    if (pursuing || winding) {
+        if (!target || !grounded || burstFrame != this->riphunterBurstFrame) {
+            this->riphunterSlash = false;
+            this->slashStatus = 0;
+            EnWf_SetupWait(this);
+            return;
+        }
+        if (winding) return;
+    } else {
+        if (!target || !grounded || burstFrame == this->riphunterBurstFrame) return;
+        this->riphunterBurstFrame = burstFrame;
+        EnWf_SetupRunAtPlayer(this, play);
+        this->action = WOLFOS_ACTION_RIPHUNT;
+        EnWf_SetupAction(this, EnWf_RiphunterRun);
+        Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_CRY);
+        Tesseract_CreatureTell(play, actor);
+    }
+
+    s16 yaw = Actor_WorldYawTowardActor(actor, target);
+    Math_ScaledStepToS(&actor->shape.rot.y, yaw, 0x1800);
+    actor->world.rot.y = actor->shape.rot.y;
+    s16 turn = yaw - actor->shape.rot.y;
+    if (ABS(turn) <= 0x800 && Actor_WorldDistXZToActor(actor, target) <= 42.0f) {
+        EnWf_SetupSlash(this);
+        actor->shape.rot.y = actor->world.rot.y = yaw;
+        this->riphunterSlash = true;
+    } else {
+        actor->speedXZ = ABS(turn) <= 0x2000 && Tesseract_CreatureLane(play, &actor->world.pos, actor->world.rot.y, 14)
+                             ? 7.0f : 0.0f;
+    }
+}
+
 void EnWf_Update(Actor* thisx, PlayState* play) {
     s32 pad;
     EnWf* this = (EnWf*)thisx;
@@ -2010,6 +2071,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
 
     if (this->actor.colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC) {
         EnWf_TryPackOrder(this, play);
+        if (affix == TESS_CREATURE_RIPHUNTER) EnWf_UpdateRiphunter(this, play);
         f32 speed = this->actor.speedXZ;
         if (this->action == WOLFOS_ACTION_RUN_AT_PLAYER ||
             (this->action == WOLFOS_ACTION_RUN_AROUND_PLAYER && Tesseract_CreatureLegacy(&this->actor))) {
