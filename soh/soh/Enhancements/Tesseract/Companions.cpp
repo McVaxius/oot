@@ -60,6 +60,7 @@ constexpr float ScoutSpearTipRange = 60.0f;
 constexpr u16 NeedlewoundStagger = 6;
 constexpr u32 DispelFollowupTicks = 72;
 constexpr int SuppressMagicTicks = 24;
+constexpr int GuardWeakenerTicks = 30;
 constexpr float DispellingCircleRadius = 84.0f;
 constexpr u32 RutoTetherWindow = 100;
 constexpr float MirrorReturnRange = 240.0f;
@@ -149,6 +150,8 @@ struct Fighter {
     u32 feintFrame;
     Actor* dispelled;
     Actor* suppressedGuard;
+    Actor* weakenedGuard;
+    u32 guardFrame;
     u32 blockFrame;
     u32 dispelFrame;
     u32 suppressionFrame;
@@ -162,7 +165,7 @@ struct Fighter {
     bool down;
     u8 action, remedyRecipient;
     bool signature, moving, burst, credited, shortenedSuppression;
-    bool protectRecovery;
+    bool protectRecovery, cleanLanding;
     AllyWard naviWard;
     AllyWard spellWard;
     ShadowPassRoute shadowPass;
@@ -370,6 +373,12 @@ bool IsWardTechnique(u8 id, u8 action, bool burst) {
 bool IsRadiantShot(const Fighter& f) {
     return !f.burst && (f.action == TESS_ACTION_SIGNATURE || f.action == TESS_ACTION_PERSONAL) &&
            Tesseract_CanUseTechnique(TESS_RECRUIT_RAURU, TESS_ACTION_PERSONAL);
+}
+
+bool IsMasterySignature(const Fighter& f) {
+    return !f.burst && !f.down && f.actor.colChkInfo.health && !Tesseract_TrialRunning() &&
+           Tesseract_IsInParty(f.kit->id) && Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_MASTERY) &&
+           (f.action == TESS_ACTION_SIGNATURE || f.action == TESS_ACTION_PERSONAL);
 }
 
 u16 ManaCost(int id, u8 action) {
@@ -978,6 +987,8 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             if (selected) return selected;
             continue;
         }
+        const bool masterySignature = action == TESS_ACTION_MASTERY &&
+                                      (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_IMPA);
         const bool warning = id == TESS_RECRUIT_NAVI &&
                              (action == TESS_ACTION_L10 || action == TESS_ACTION_L55 || action == TESS_ACTION_MASTERY);
         const bool allyWard = IsNaviAllyWard(id, action);
@@ -997,6 +1008,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
              (warning || allyWard || spellWard || mirrorReturn || IsWardTechnique(id, action, false)))) {
             continue;
         }
+        if (masterySignature) action = TESS_ACTION_SIGNATURE;
         if (ManaCost(id, action)) {
             TesseractFighterSheet sheet{};
             if (!Tesseract_GetFighterSheet(id, &sheet) || sheet.currentMana < ManaCost(id, action)) {
@@ -1028,6 +1040,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
                 return;
             }
             if (id == TESS_RECRUIT_RAURU) {
+                if (masterySignature && !FreshMagicGuard(foe)) return;
                 if (spellWard && !RauruWardThreat(play, foe, action)) return;
                 if ((IsDispelShot(action) || action == TESS_ACTION_L100) && !FreshMagicGuard(foe)) return;
                 if (action == TESS_ACTION_L55 && !CanFollowDispel(play, f, foe)) return;
@@ -1382,7 +1395,8 @@ void Fire(PlayState* play, Fighter& f) {
     Vec3f from = Origin(f);
     Vec3f aim = f.target->focus.pos;
     f.actor.shape.rot.y = Math_Vec3f_Yaw(&from, &aim);
-    f.cooldown = f.kit->cooldown;
+    f.cooldown = f.kit->cooldown - (f.cleanLanding ? 8 : 0);
+    f.cleanLanding = false;
     f.protectRecovery = false;
     if (f.signature) {
         f.signatureCooldown = f.cooldown + 20;
@@ -1695,6 +1709,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.lastTarget = nullptr;
     f.windup = f.flight = f.guarding = 0;
     f.burst = false;
+    f.cleanLanding = false;
     f.protectRecovery = false;
     f.follow = f.evade = f.ward = 0;
     f.mirrorProjectile = nullptr;
@@ -1706,6 +1721,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
         f.naviWard = {};
         f.spellWard = {};
         f.dispelled = nullptr;
+        f.weakenedGuard = nullptr;
         f.tethered = {};
     }
     f.blockedThreat = nullptr;
@@ -1799,6 +1815,7 @@ void Fight(PlayState* play, Fighter& f) {
         const float range = !f.burst && BasicScoutSpear(f.kit->id, f.action) ? ScoutSpearRange : f.kit->range;
         if (!CanReach(play, f, f.target, range) || (focusing && f.target != GET_PLAYER(play)->focusActor)) {
             f.windup = 0;
+            f.cleanLanding = false;
             if (f.forge.phase == ForgePhase::Windup) f.forge = {};
             return;
         }
@@ -1928,6 +1945,7 @@ void Fight(PlayState* play, Fighter& f) {
         f.action = action;
         f.signature = action != TESS_ACTION_BASIC;
         f.burst = false;
+        f.cleanLanding = false;
         f.actor.shape.rot.y = Actor_WorldYawTowardPoint(&f.actor, &f.target->world.pos);
         if (IsSheikFieldCasterNeedle(f) && action == TESS_ACTION_L55) {
             f.windup = 1;
@@ -1937,12 +1955,13 @@ void Fight(PlayState* play, Fighter& f) {
             bool crossedStrip = false;
             if (Step(play, f.actor, flank, 36.0f, true, &crossedStrip)) {
                 f.evade = 7;
+                f.cleanLanding = IsMasterySignature(f);
                 if (crossedStrip) Tesseract_TrialEvent(f.kit->id, TESS_TRIAL_HOVER, f.target);
             }
         }
         const bool rauruReaction = f.kit->id == TESS_RECRUIT_RAURU && !Tesseract_TrialRunning() &&
                                    (action == TESS_ACTION_L40 || action == TESS_ACTION_L55);
-        f.windup = rauruReaction ? RauruReactionWindup : f.kit->windup;
+        f.windup = rauruReaction ? RauruReactionWindup : f.kit->windup - (f.cleanLanding ? 2 : 0);
         if (f.windup > 1 && f.kit->id == TESS_RECRUIT_SHEIK && !Tesseract_TrialRunning() &&
             (action == TESS_ACTION_BASIC || IsSheikCasterNeedle(action) || action == TESS_ACTION_L100) &&
             EquippedBasicPrefix(f.kit->id, BasicPrefix::Quickdraw)) {
@@ -2030,6 +2049,7 @@ void Update(Actor* actor, PlayState* play) {
             f.action == TESS_ACTION_L100 || f.action == TESS_ACTION_L10)) Cancel(f, true);
         f.recoverGuard = 0;
         f.recovery = 16;
+        f.cleanLanding = false;
     }
     if (f.recovery) {
         --f.recovery;
@@ -2065,6 +2085,17 @@ void Update(Actor* actor, PlayState* play) {
             f.spellWard = {};
         } else if (--f.spellWard.ticks == 0 || LivingWardAlly(play, charge.id) != charge.ally) {
             f.spellWard = {};
+        }
+    }
+    if (Actor* guard = f.weakenedGuard) {
+        const u32 age = play->gameplayFrames - f.guardFrame;
+        if (age > 2 || Tesseract_TrialRunning() || !Tesseract_FieldCanTarget(play, guard)) {
+            f.weakenedGuard = nullptr;
+        } else if (age != 0 && MagicGuardDown(guard)) {
+            auto& bubble = *reinterpret_cast<EnBb*>(guard);
+            // The native flame countdown reaches zero when the Bubble consumes this break.
+            if (bubble.actionVar2 == 0) bubble.timer += GuardWeakenerTicks;
+            f.weakenedGuard = nullptr;
         }
     }
     ResolveHit(play, f);
@@ -2235,6 +2266,7 @@ void Forget(void* ref) {
         if (f->feintTarget == ref) f->feintTarget = nullptr;
         if (f->dispelled == ref) f->dispelled = nullptr;
         if (f->suppressedGuard == ref) f->suppressedGuard = nullptr;
+        if (f->weakenedGuard == ref) f->weakenedGuard = nullptr;
         for (Actor*& enemy : f->tethered) {
             if (enemy == ref) enemy = nullptr;
         }
@@ -2439,6 +2471,7 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
     if (!Tesseract_TrySpendPower(id)) return false;
     if (id == TESS_RECRUIT_SHEIK) ClearSheikFeint(f);
     if (id == TESS_RECRUIT_IMPA) {
+        f.cleanLanding = false;
         f.shadowPass = route;
         f.follow = 0;
         f.evade = 0;
@@ -2474,7 +2507,16 @@ extern "C" bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* atta
     if (f.kit->id != TESS_RECRUIT_RAURU) return false;
     auto* bubble = reinterpret_cast<EnBb*>(receiver);
     if (IsRadiantShot(f)) {
+        const bool weaken = !f.credited && IsMasterySignature(f) && FreshMagicGuard(receiver) &&
+                            attack == &f.attack.base && (attack->atFlags & AT_HIT) &&
+                            !(attack->atFlags & AT_BOUNCED) && attack->at == receiver &&
+                            f.attack.info.atHit == &bubble->collider.base &&
+                            CanReach(play, f, receiver, f.kit->range);
         if (!EnBb_TryBreakGreenGuard(bubble)) return false;
+        if (weaken) {
+            f.weakenedGuard = receiver;
+            f.guardFrame = play->gameplayFrames;
+        }
     } else {
         if (!IsRauruFieldDispel(f) || !IsDispelShot(f.action) || attack != &f.attack.base ||
             !(attack->atFlags & AT_HIT) || (attack->atFlags & AT_BOUNCED) || attack->at != receiver ||
