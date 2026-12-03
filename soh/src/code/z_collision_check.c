@@ -3080,7 +3080,7 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
     if (!(collider->acFlags & AC_HARD)) {
         if (gSaveContext.ship.tesseractEnabled && damage > 0 && info->acHit != NULL) {
             const Collider* attack = info->acHit;
-            if (!Tesseract_CreatureLightRing(attack)) {
+            if (!Tesseract_CreatureLightRing(attack) && !Tesseract_CreatureIceBolt(attack)) {
                 damage = Tesseract_HeroCollisionDamage(play, collider, info, damage);
             }
             if (!(collider->acFlags & AC_NO_DAMAGE)) {
@@ -3100,6 +3100,9 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
         if (damage > 0 && info->acHit != NULL && (info->acHit->atFlags & AT_TYPE_PLAYER) &&
             Tesseract_NaviMarked(collider->actor)) {
             damage += 1;
+        }
+        if (gSaveContext.ship.tesseractEnabled && damage > 0 && info->acHit != NULL) {
+            damage = Tesseract_CreatureSuffixDamage(play, info->acHit, collider, info, damage);
         }
         if (gSaveContext.ship.tesseractEnabled) {
             collider->actor->colChkInfo.damage = CLAMP_MAX(collider->actor->colChkInfo.damage + damage, 255);

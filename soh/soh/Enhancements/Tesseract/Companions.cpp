@@ -51,6 +51,8 @@ constexpr float ScoutSpearRange = 86.0f;
 constexpr u32 DispelFollowupTicks = 72;
 constexpr int SuppressMagicTicks = 24;
 constexpr float DispellingCircleRadius = 84.0f;
+constexpr u32 RutoTetherWindow = 100;
+constexpr int CurrentSweepRadius = 84;
 
 struct Kit {
     u8 id;
@@ -124,6 +126,8 @@ struct Fighter {
     u32 dispelFrame;
     u32 suppressionFrame;
     int suppressedFlameTicks;
+    std::array<Actor*, 2> tethered;
+    u32 tetherFrame;
     const char* pose;
     Vec3f shot, velocity;
     int windup, cooldown, flight, recovery, guarding, signatureCooldown, heroFrame;
@@ -384,6 +388,63 @@ Actor* RecoveryAlly(PlayState* play, Fighter& f, u8 id, bool revive, TesseractFi
 bool VisibleInRoom(PlayState* play, const Actor* actor) {
     return actor && !actor->init && actor->update && actor->draw && actor->isDrawn &&
            (actor->room < 0 || actor->room == play->roomCtx.curRoom.num);
+}
+
+bool IsRutoWaterAttack(u8 action) {
+    return action == TESS_ACTION_L70 || action == TESS_ACTION_L100;
+}
+
+bool IsRutoFieldWater(const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_RUTO && !f.burst && !Tesseract_TrialRunning() && IsRutoWaterAttack(f.action);
+}
+
+bool CanTakeRutoWater(PlayState* play, const Actor* target) {
+    if (!Tesseract_FieldCanTarget(play, target) || target->category != ACTORCAT_ENEMY ||
+        !target->colChkInfo.health || !target->colChkInfo.damageTable) {
+        return false;
+    }
+    const auto& table = target->colChkInfo.damageTable->table;
+    // Native damage entries pack the damage amount in the low nibble.
+    return table[std::countr_zero(static_cast<u32>(DMG_HOOKSHOT))] &&
+           (table[std::countr_zero(static_cast<u32>(DMG_ARROW_NORMAL))] & 0xF);
+}
+
+bool RutoWaterTarget(PlayState* play, Fighter& ruto, Actor* target) {
+    return target && play->gameplayFrames - ruto.tetherFrame <= RutoTetherWindow &&
+           std::find(ruto.tethered.begin(), ruto.tethered.end(), target) != ruto.tethered.end() &&
+           VisibleInRoom(play, target) && CanTakeRutoWater(play, target) && CanReach(play, ruto, target, ruto.kit->range);
+}
+
+bool RutoSweepTarget(PlayState* play, Fighter& ruto, Actor* target) {
+    if (!RutoWaterTarget(play, ruto, target)) return false;
+    Actor* anchor = ruto.target;
+    return target == anchor || (RutoWaterTarget(play, ruto, anchor) &&
+           Math_Vec3f_DistXYZ(&anchor->focus.pos, &target->focus.pos) <= CurrentSweepRadius &&
+           Clear(play, anchor->focus.pos, target->focus.pos));
+}
+
+bool RutoWaterBlocked(const PlayState* play, const Actor* receiver) {
+    // These actors discard a body hit if their own native guard bounced during the collision pass.
+    switch (receiver->id) {
+        case ACTOR_EN_WF:
+            // Plated already rejects the matching attack in collision order and accepts other body hits.
+            if (Tesseract_CreatureAffix(receiver) == TESS_CREATURE_PLATED) return false;
+            break;
+        case ACTOR_EN_AM:
+        case ACTOR_EN_DODONGO:
+        case ACTOR_EN_GELDB:
+        case ACTOR_EN_IK:
+        case ACTOR_EN_MB:
+        case ACTOR_EN_PEEHAT:
+        case ACTOR_EN_TEST: break;
+        default: return false;
+    }
+    const auto& collision = play->colChkCtx;
+    for (s32 i = 0; i < collision.colACCount; ++i) {
+        const Collider* guard = collision.colAC[i];
+        if (guard && guard->actor == receiver && (guard->acFlags & AC_BOUNCED)) return true;
+    }
+    return false;
 }
 
 bool IsShadowPass(const Fighter& f) {
@@ -692,6 +753,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
                              (action == TESS_ACTION_L10 || action == TESS_ACTION_L55 || action == TESS_ACTION_MASTERY);
         const bool allyWard = IsNaviAllyWard(id, action);
         const bool spellWard = IsRauruWard(id, action);
+        const bool waterAttack = id == TESS_RECRUIT_RUTO && IsRutoWaterAttack(action);
         const bool casterNeedle = id == TESS_RECRUIT_SHEIK && IsSheikCasterNeedle(action);
         if (tactic == TESS_TACTIC_OFF || !Tesseract_CanUseTactic(id, tactic) ||
             selector >= TESS_TARGET_WOUNDED || !Tesseract_CanUseTechnique(id, action) ||
@@ -722,6 +784,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             }
             if (allyWard && !VisibleInRoom(play, foe)) return;
             const bool reachable = casterNeedle ? SheikCasterNeedleTarget(play, f, foe) :
+                                   waterAttack ? RutoWaterTarget(play, f, foe) :
                                    CanReach(play, f, foe, warning || allyWard || spellWard ? f.kit->range : 450);
             if (!reachable || !Tesseract_FieldTacticMatches(play, foe, tactic, f.kit->damage)) {
                 return;
@@ -975,6 +1038,8 @@ void Fire(PlayState* play, Fighter& f) {
     if (casterNeedle && (!Tesseract_CanUseTechnique(id, f.action) || !SheikCasterNeedleTarget(play, f, f.target))) {
         return;
     }
+    const bool waterAttack = IsRutoFieldWater(f);
+    if (waterAttack && !RutoWaterTarget(play, f, f.target)) return;
     AllyWard ward{};
     if (!f.burst && !Tesseract_TrialRunning()) {
         if (IsNaviAllyWard(id, f.action)) {
@@ -995,8 +1060,10 @@ void Fire(PlayState* play, Fighter& f) {
     const bool circle = id == TESS_RECRUIT_RAURU && !f.burst && !Tesseract_TrialRunning() &&
                         f.action == TESS_ACTION_L100;
     if (circle && (!Tesseract_CanUseTechnique(id, f.action) || !FreshMagicGuard(f.target))) return;
-    if (!f.burst && ManaCost(id, f.action) && !Tesseract_TrySpendMana(id, ManaCost(id, f.action))) {
-        return;
+    const int mana = f.burst ? 0 : ManaCost(id, f.action);
+    if (mana) {
+        if (!Tesseract_TrySpendMana(id, mana)) return;
+        if (IsCaster(id)) Tesseract_CreatureCastCommitted(play, id);
     }
     f.credited = false;
     Vec3f from = Origin(f);
@@ -1014,7 +1081,8 @@ void Fire(PlayState* play, Fighter& f) {
         }
         return;
     }
-    f.attack.info.toucher.dmgFlags = f.kit->damage;
+    // Hookshot establishes the tether. Water takes the native projectile damage response.
+    f.attack.info.toucher.dmgFlags = waterAttack ? DMG_ARROW_NORMAL : f.kit->damage;
     if (casterNeedle) {
         LaunchShot(f, from, aim, f.action == TESS_ACTION_L55 ? 56.0f : 42.0f);
         return;
@@ -1070,6 +1138,16 @@ void Fire(PlayState* play, Fighter& f) {
             }
         }
         return;
+    }
+    if (waterAttack && f.action == TESS_ACTION_L100) {
+        SubmitHit(play, f, aim, CurrentSweepRadius);
+        for (Actor* foe : f.tethered) {
+            if (RutoSweepTarget(play, f, foe)) Spark(play, foe->focus.pos, f.kit->color);
+        }
+        return;
+    }
+    if (f.attack.info.toucher.dmgFlags & (DMG_ARROW_LIGHT | DMG_MAGIC_LIGHT)) {
+        Tesseract_CreatureLightAttack(play, id, &f.actor);
     }
     if ((f.burst || f.action == TESS_ACTION_L100) && (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_NAVI ||
                                                        id == TESS_RECRUIT_RUTO)) {
@@ -1146,6 +1224,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
         return;
     }
     const int id = f.kit->id;
+    if (IsRutoFieldWater(f)) return;
     if (IsSheikFieldCasterNeedle(f)) {
         if (!bounced && hit == f.target && ExposedCaster(hit)) {
             auto& caster = *reinterpret_cast<EnAnubice*>(hit);
@@ -1177,15 +1256,30 @@ void ResolveHit(PlayState* play, Fighter& f) {
     if (id == TESS_RECRUIT_NAVI) {
         MarkTarget(hit, Tesseract_CanUseTechnique(id, TESS_ACTION_PERSONAL) ? 85 : 44);
         Tesseract_TrialEvent(id, TESS_TRIAL_MARK, hit);
-    } else if (f.kit->id == TESS_RECRUIT_RUTO && !hit->freezeTimer) {
+    } else if (id == TESS_RECRUIT_RUTO && !hit->freezeTimer) {
+        bool tetherLanded = false;
         if (std::fabs(hit->speedXZ) > 0.5f) {
             Tesseract_TrialEvent(id, TESS_TRIAL_TETHER, hit);
         }
-        if (!Tesseract_IsTrialTarget(hit)) hit->freezeTimer = f.action == TESS_ACTION_L40 || f.burst ? 12 : 6;
+        if (!Tesseract_IsTrialTarget(hit)) {
+            hit->freezeTimer = f.action == TESS_ACTION_L40 || f.burst ? 12 : 6;
+            const Collider* hurtbox = f.attack.info.atHit;
+            tetherLanded = !f.burst && !Tesseract_TrialRunning() &&
+                           (f.action == TESS_ACTION_SIGNATURE || f.action == TESS_ACTION_L40 ||
+                            f.action == TESS_ACTION_PERSONAL) &&
+                           f.attack.info.toucher.dmgFlags == DMG_HOOKSHOT && hurtbox && hurtbox->actor == hit &&
+                           !(hurtbox->acFlags & (AC_HARD | AC_NO_DAMAGE)) && f.attack.info.atHitInfo &&
+                           !(f.attack.info.atHitInfo->bumperFlags & BUMP_NO_DAMAGE) && CanTakeRutoWater(play, hit);
+            if (tetherLanded) {
+                f.tethered = { hit, nullptr };
+                f.tetherFrame = play->gameplayFrames;
+            }
+        }
         if (f.burst || (f.signature && Tesseract_CanUseTechnique(id, TESS_ACTION_PERSONAL))) {
             for (Actor* other = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; other; other = other->next) {
                 if (other != hit && Tesseract_FieldCanTarget(play, other) &&
                     Math_Vec3f_DistXYZ(&hit->focus.pos, &other->focus.pos) < 92 && Clear(play, hit->focus.pos, other->focus.pos)) {
+                    if (tetherLanded && !other->freezeTimer && CanTakeRutoWater(play, other)) f.tethered[1] = other;
                     other->freezeTimer = 6;
                     Spark(play, other->focus.pos, f.kit->color);
                     break;
@@ -1243,6 +1337,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
         f.naviWard = {};
         f.spellWard = {};
         f.dispelled = nullptr;
+        f.tethered = {};
     }
     f.blockedThreat = nullptr;
     f.attack.base.atFlags &= ~(AT_HIT | AT_BOUNCED);
@@ -1423,6 +1518,7 @@ void Update(Actor* actor, PlayState* play) {
     }
     UpdateSuppression(play, f);
     if (f.dispelled && play->gameplayFrames - f.dispelFrame > DispelFollowupTicks) f.dispelled = nullptr;
+    if (id == TESS_RECRUIT_RUTO && play->gameplayFrames - f.tetherFrame > RutoTetherWindow) f.tethered = {};
     f.moving = false;
     const bool wasDown = f.down != 0;
     TesseractFighterSheet sheet{};
@@ -1661,6 +1757,9 @@ void Forget(void* ref) {
         if (f->baited == ref) f->baited = nullptr;
         if (f->dispelled == ref) f->dispelled = nullptr;
         if (f->suppressedGuard == ref) f->suppressedGuard = nullptr;
+        for (Actor*& enemy : f->tethered) {
+            if (enemy == ref) enemy = nullptr;
+        }
         if (f->attack.base.at == ref) {
             f->attack.base.at = nullptr;
         }
@@ -1783,6 +1882,12 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
             !Tesseract_CanUseTechnique(f.kit->id, f.action)) return false;
         return IsDispelShot(f.action) ? FreshMagicGuard(target) : MagicGuardDown(target);
     }
+    if (IsRutoFieldWater(f)) {
+        if (attacker != &f.attack.base) return false;
+        Actor* target = receiver->actor;
+        if (f.action == TESS_ACTION_L70) return target == f.target && RutoWaterTarget(play, f, target);
+        return RutoSweepTarget(play, f, target);
+    }
     if (f.kit->id == TESS_RECRUIT_BIGGORON) {
         s16 angle = Actor_WorldYawTowardPoint(source, &receiver->actor->world.pos) - source->shape.rot.y;
         return std::abs(static_cast<int>(angle)) < 0x4000 && Clear(play, Origin(f), receiver->actor->focus.pos);
@@ -1880,6 +1985,13 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     const int id = f.kit->id;
     // A cut admits just one actor, so a bounce here is from that actor's own guard.
     if (IsShadowPass(f) && (f.credited || receiver != f.target || (attack->atFlags & AT_BOUNCED))) return 0.0f;
+    if (IsRutoFieldWater(f) && f.attack.info.toucher.dmgFlags == DMG_ARROW_NORMAL) {
+        // Native damage has reached this receiver's hurtbox. Spend its own tether once.
+        auto tether = std::find(f.tethered.begin(), f.tethered.end(), receiver);
+        if (tether == f.tethered.end() || RutoWaterBlocked(play, receiver)) return 0.0f;
+        *tether = nullptr;
+        Tesseract_CreatureWaterHit(play, const_cast<Actor*>(receiver));
+    }
     if (id == TESS_RECRUIT_RAURU && f.signature && Tesseract_IsTrialTarget(receiver)) {
         Tesseract_TrialEvent(id, TESS_TRIAL_LIGHT_OPENING, receiver);
     }

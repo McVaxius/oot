@@ -33,9 +33,13 @@ constexpr u16 CreatureDefenseRules = 4;
 constexpr u16 CreatureElementRules = 5;
 constexpr u16 CreaturePackRules = 6;
 constexpr u16 VenomousRules = 8;
+constexpr u16 CreatureElementSuffixRules = 9;
 constexpr u8 PoisonTickInterval = 20;
 constexpr u8 PoisonDuration = 3 * PoisonTickInterval;
+constexpr u8 MildPoisonTickInterval = 60;
+constexpr u8 MildPoisonDuration = 4 * MildPoisonTickInterval;
 constexpr Color_RGBA8 PoisonColor{ 130, 255, 80, 255 };
+constexpr Color_RGBA8 StrongPoisonColor{ 210, 129, 255, 255 };
 enum CreatureRoom : u8 { Forest = 1, Fire = 2, Jabu = 4 };
 
 struct PackRoom {
@@ -140,6 +144,16 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_SENTINEL, Forest, "Sentinel", "Holds position and intercepts approaches to the back line", "It guards the wolves behind it!" },
     { TESS_CREATURE_SIGNALBRIGHT, Forest, "Signalbright", "Calls visibly, then marks its target for packmates", "Watch for the call and get away from the pack!" },
     { TESS_CREATURE_TRUCEBOUND, Forest, "Trucebound", "Briefly backs out of range when its last packmate falls", "It gives ground when its last packmate falls!" },
+    { TESS_CREATURE_LAST_CINDER, Forest, "of the Last Cinder", "Leaves a marked fire patch on defeat", "Give its last flames room!" },
+    { TESS_CREATURE_COLD_WAKE, Forest, "of the Cold Wake", "Leaves a field that weakens Fire hits on defeat", "Use Fire outside its cold wake!" },
+    { TESS_CREATURE_FLOOD_MARK, Forest, "of the Flood Mark", "The first Water hit can push the nearby lead back", "Step back before hitting it with Water!" },
+    { TESS_CREATURE_DRY_WELLSPRING, Forest, "of the Dry Wellspring", "Marked claws drain mana after a recent cast", "Guard its marked claws after casting!" },
+    { TESS_CREATURE_STOLEN_LIGHT, Forest, "of Stolen Light", "Its frontal block weakens the attacker's next Light attack", "Strike around its guard to keep your Light!" },
+    { TESS_CREATURE_TEMPERED_ASH, Forest, "of Tempered Ash", "Din's Fire grants Fire resistance until hit by Water", "Wash its fire resistance away with Water!" },
+    { TESS_CREATURE_BITTER_WIND, Forest, "of the Bitter Wind", "Its knockback slash applies Slow", "Watch for the follow-up slash!" },
+    { TESS_CREATURE_SOOT_RING, Forest, "of the Soot Ring", "Releases smoke when its first slash is interrupted", "Expect smoke when you stop its slash!" },
+    { TESS_CREATURE_ICE_LENS, Forest, "of the Ice Lens", "Absorbs one Ice hit and sends an ice bolt back", "Move aside after its first Ice hit!" },
+    { TESS_CREATURE_SECOND_VENOM, Jabu, "of the Second Venom", "A second sting while Poisoned inflicts stronger Poison", "Block its next dive while Poisoned!" },
 };
 
 struct Member {
@@ -159,6 +173,20 @@ struct CreatureHazard {
     s16 contactCooldown = 0;
     bool returning = false;
     bool registered = false;
+    f32 rise = 0.0f;
+};
+
+struct SuffixField {
+    Vec3f point{};
+    s16 radius = 0;
+    u8 ticks = 0;
+    u8 age = 0;
+    bool knockedBack = false;
+};
+
+struct StolenLight {
+    const Actor* attack = nullptr;
+    bool next = false;
 };
 
 enum class FirstPackStrike { Pending, Packmate, Resolved };
@@ -175,6 +203,16 @@ struct Encounter {
     Vec3f dashOrigin{};
     u32 frostSlowUntil[TESS_RECRUIT_COUNT]{};
     u8 poisonFrames[TESS_RECRUIT_COUNT]{};
+    bool strongPoison[TESS_RECRUIT_COUNT]{};
+    SuffixField suffixField{};
+    u32 recentCastUntil[TESS_RECRUIT_COUNT]{};
+    bool leadCastPending = false;
+    StolenLight stolenLight[TESS_RECRUIT_COUNT]{};
+    const Actor* ashFire = nullptr;
+    bool temperedAsh = false;
+    bool floodReleased = false;
+    bool smokeReleased = false;
+    bool iceAbsorbed = false;
     Vec3f projectileImpact{};
     u32 projectileFrame = 0;
     bool projectilePending = false;
@@ -239,6 +277,10 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             affix.id <= TESS_CREATURE_TRUCEBOUND) {
             continue;
         }
+        if (save.rulesVersion < CreatureElementSuffixRules && affix.id >= TESS_CREATURE_LAST_CINDER &&
+            affix.id <= TESS_CREATURE_SECOND_VENOM) {
+            continue;
+        }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -296,6 +338,9 @@ void Prepare(Member& member, bool lead) {
     }
     if (current.affix->id == TESS_CREATURE_BROKEN_TEETH) {
         reinterpret_cast<EnWf*>(actor)->affixMaxHealth = actor->colChkInfo.health;
+    }
+    if (current.affix->id >= TESS_CREATURE_LAST_CINDER && current.affix->id <= TESS_CREATURE_ICE_LENS) {
+        current.affixSeen = true;
     }
     const bool small = current.affix->id == TESS_CREATURE_DIMINUTIVE;
     if (!small && current.affix->id != TESS_CREATURE_TOWERING) return;
@@ -425,6 +470,8 @@ Member* Find(const Actor* actor) {
 
 void PackmateFell(PlayState* play, Actor* actor);
 void TickPoison(PlayState* play);
+void StartSuffixField(PlayState* play, const Actor* actor, s16 radius, u8 ticks);
+void TickSuffixField(PlayState* play);
 
 struct NativeGearFight {
     s16 scene;
@@ -574,6 +621,10 @@ void Defeat(void* ptr) {
         member->defeated = true;
         --current.remaining;
         if (!namedLead) PackmateFell(gPlayState, actor);
+        if (namedLead && InRoom(gPlayState, *current.room)) {
+            if (current.affix->id == TESS_CREATURE_LAST_CINDER) StartSuffixField(gPlayState, actor, 32, 55);
+            if (current.affix->id == TESS_CREATURE_COLD_WAKE) StartSuffixField(gPlayState, actor, 57, 115);
+        }
         if (current.remaining == 0) ClearSnapshot();
     }
     if (awardNamed) TesseractGear::NamedDefeat(gPlayState, current.room->namedReward, current.room->region);
@@ -602,6 +653,12 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>([](void* ptr) {
         if (current.absorbedFire == ptr) current.absorbedFire = nullptr;
         if (current.watchedShot == ptr) current.watchedShot = nullptr;
+        if (ptr == current.ashFire) current.ashFire = nullptr;
+        if (current.affix && current.affix->id == TESS_CREATURE_STOLEN_LIGHT) {
+            for (auto& light : current.stolenLight) {
+                if (light.attack == ptr) light.attack = nullptr;
+            }
+        }
         if (auto* m = Find(static_cast<Actor*>(ptr))) {
             m->actor = nullptr;
         }
@@ -614,9 +671,11 @@ void Register() {
             current = {};
             return;
         }
-        if (current.remaining && current.affix && current.affix->id == TESS_CREATURE_VENOMOUS) {
+        if (current.remaining && current.affix &&
+            (current.affix->id == TESS_CREATURE_VENOMOUS || current.affix->id == TESS_CREATURE_SECOND_VENOM)) {
             TickPoison(gPlayState);
         }
+        if (current.suffixField.ticks) TickSuffixField(gPlayState);
         if (current.affixSeen && current.members[0].actor && !current.members[0].defeated) {
             Tesseract_StoryNamedPack(gPlayState, current.members[0].actor, current.affix->id == TESS_CREATURE_FLEET,
                                      current.legacy ? nullptr : current.affix->warning);
@@ -876,7 +935,8 @@ void Strike(PlayState* play, CreatureHazard& hazard, s16 radius, s16 height, u8 
 }
 
 bool Advance(PlayState* play, CreatureHazard& hazard, float step) {
-    const auto next = Along(hazard.point, hazard.yaw, step);
+    auto next = Along(hazard.point, hazard.yaw, step);
+    next.y += hazard.rise;
     auto a = hazard.point;
     auto b = next;
     a.y += 10.0f;
@@ -890,13 +950,92 @@ void FloorTell(PlayState* play, Actor* actor, Vec3f point, float radius) {
     Actor_SpawnFloorDustRing(play, actor, &point, radius, 7, 1.8f, 140, 12, false);
 }
 
+void StartSuffixField(PlayState* play, const Actor* actor, s16 radius, u8 ticks) {
+    auto point = actor->world.pos;
+    if (actor->floorPoly && actor->floorHeight > BGCHECK_Y_MIN) point.y = actor->floorHeight;
+    if (!SafeFloor(play, point)) return;
+    radius = OpenRadius(play, point, radius);
+    if (radius >= 18) current.suffixField = { point, radius, ticks };
+}
+
+bool InSuffixField(const Vec3f& point, float radius, float height) {
+    const auto& center = current.suffixField.point;
+    const float dx = point.x - center.x;
+    const float dz = point.z - center.z;
+    return std::fabs(point.y - center.y) < height && dx * dx + dz * dz < radius * radius;
+}
+
+void TickSuffixField(PlayState* play) {
+    if (!Tesseract_FieldActive(play)) return;
+    auto& field = current.suffixField;
+    const auto id = current.affix->id;
+    const auto age = field.age++;
+    --field.ticks;
+    const bool cinder = id == TESS_CREATURE_LAST_CINDER;
+    const bool wave = id == TESS_CREATURE_FLOOD_MARK;
+    if (id == TESS_CREATURE_SOOT_RING) {
+        if (age % 3 == 0) {
+            Vec3f point = Along(field.point, static_cast<s16>(age * 0x3777), static_cast<f32>(4 + age / 2));
+            point.y += 8.0f;
+            Vec3f rise{ 0.0f, 0.75f, 0.0f };
+            Vec3f still{};
+            Color_RGBA8 smoke{ 107, 104, 109, 205 };
+            Color_RGBA8 edge{ 58, 54, 60, 0 };
+            EffectSsDust_Spawn(play, 1, &point, &rise, &still, &smoke, &edge, 100, 6, 13, 0);
+        }
+        return;
+    }
+    const float radius = wave ? std::min<float>(field.radius, static_cast<f32>(15 + 5 * age)) : field.radius;
+    if (age % (wave ? 2 : 5) == 0) {
+        const Color_RGBA8 color = cinder ? Color_RGBA8{ 255, 126, 49, 255 } : Color_RGBA8{ 146, 220, 255, 255 };
+        Vec3f point = field.point;
+        if (cinder) {
+            Vec3f rise{ 0.0f, 0.55f, 0.0f };
+            Vec3f still{};
+            EffectSsDFire_Spawn(play, &point, &rise, &still, 26, 3, 220, 4, 12);
+        }
+        point.y += 5.0f;
+        for (int i = 0; i < 6; ++i) {
+            Mark(play, Along(point, static_cast<s16>(i * 0x2AAA), radius - 2.0f), color);
+        }
+    }
+    auto* player = GET_PLAYER(play);
+    auto& lead = player->actor;
+    if (wave && age >= 4 && !field.knockedBack && !player->knockbackType && !player->invincibilityTimer &&
+        !(player->stateFlags1 & PLAYER_STATE1_DAMAGED) && (lead.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+        InSuffixField(lead.world.pos, radius, 18.0f)) {
+        const s16 yaw = Math_Vec3f_Yaw(&field.point, &lead.world.pos);
+        if (Tesseract_CreatureLane(play, &lead.world.pos, yaw, 20.0f)) {
+            Actor_SetPlayerKnockbackSmallNoDamage(play, current.members[0].actor, 3.0f, yaw, 6.0f);
+            field.knockedBack = true;
+        }
+    }
+    if (!cinder || age < 8 || (age - 8) % 18) return;
+    for (u8 fighter = 0; fighter < TESS_RECRUIT_COUNT; ++fighter) {
+        Actor* actor = fighter ? Tesseract_ActiveCompanion(fighter) : &lead;
+        TesseractFighterSheet sheet{};
+        if (!actor || !actor->update || !InSuffixField(actor->world.pos, radius, 15.0f) ||
+            (!fighter && (player->invincibilityTimer || !(lead.bgCheckFlags & BGCHECKFLAG_GROUND))) ||
+            !Tesseract_GetFighterSheet(fighter, &sheet) || !sheet.currentHp) continue;
+        const int resistance =
+            std::clamp(sheet.effective[TESS_AFFINITY_FIRE] + sheet.effective[TESS_AFFINITY_MAGIC], -50, 75);
+        const int damage = (4 * (100 - resistance) + 50) / 100;
+        DefenseSparks(play, actor, { 255, 126, 49, 255 });
+        if (fighter) Tesseract_ChangeFighterHealth(play, fighter, -damage);
+        else Health_ChangeBy(play, static_cast<s16>(-damage));
+    }
+}
+
 void TickPoison(PlayState* play) {
     if (!Tesseract_FieldActive(play)) return;
+    const bool secondVenom = current.affix->id == TESS_CREATURE_SECOND_VENOM;
     for (u8 fighter = 0; fighter < TESS_RECRUIT_COUNT; ++fighter) {
         auto& frames = current.poisonFrames[fighter];
         if (!frames) continue;
         --frames;
-        if (frames % PoisonTickInterval) continue;
+        const bool strong = secondVenom && current.strongPoison[fighter];
+        const bool mild = secondVenom && !strong;
+        if (frames % (mild ? MildPoisonTickInterval : PoisonTickInterval)) continue;
         Actor* actor = fighter ? Tesseract_ActiveCompanion(fighter) : &GET_PLAYER(play)->actor;
         TesseractFighterSheet sheet{};
         if (!actor || !actor->update || !Tesseract_GetFighterSheet(fighter, &sheet) || sheet.currentHp == 0) {
@@ -904,8 +1043,9 @@ void TickPoison(PlayState* play) {
             continue;
         }
         const int resistance = std::clamp<int>(sheet.effective[TESS_AFFINITY_POISON], -50, 75);
-        const int damage = (4 * (100 - resistance) + 50) / 100;
-        DefenseSparks(play, actor, PoisonColor);
+        const int potency = mild ? 2 : strong ? 6 : 4;
+        const int damage = (potency * (100 - resistance) + 50) / 100;
+        DefenseSparks(play, actor, strong ? StrongPoisonColor : PoisonColor);
         const bool alive = fighter ? Tesseract_ChangeFighterHealth(play, fighter, -damage) > 0
                                    : Health_ChangeBy(play, static_cast<s16>(-damage)) != 0;
         if (!alive) frames = 0;
@@ -932,9 +1072,12 @@ extern "C" void Tesseract_CreatureElementTell(PlayState* play, Actor* actor) {
         case TESS_CREATURE_FROSTBITTEN:
         case TESS_CREATURE_RIMECLAD: DefenseSparks(play, actor, { 132, 224, 255, 255 }); break;
         case TESS_CREATURE_VENOMOUS:
+        case TESS_CREATURE_SECOND_VENOM:
             Tesseract_CreatureTell(play, actor);
             DefenseSparks(play, actor, PoisonColor);
             break;
+        case TESS_CREATURE_DRY_WELLSPRING: DefenseSparks(play, actor, { 184, 199, 133, 255 }); break;
+        case TESS_CREATURE_BITTER_WIND: DefenseSparks(play, actor, { 174, 222, 250, 255 }); break;
         case TESS_CREATURE_LUMINOUS: DefenseSparks(play, actor, { 255, 243, 148, 255 }); break;
         case TESS_CREATURE_PENUMBRA: DefenseSparks(play, actor, { 179, 94, 255, 255 }); break;
         case TESS_CREATURE_STEAMING: DefenseSparks(play, actor, { 220, 237, 238, 255 }); break;
@@ -961,7 +1104,15 @@ extern "C" bool Tesseract_CreatureLightRing(const Collider* attack) {
            current.affix->id == TESS_CREATURE_LUMINOUS;
 }
 
+extern "C" bool Tesseract_CreatureIceBolt(const Collider* attack) {
+    return attack == &current.hazards[0].collider.base && current.affix &&
+           current.affix->id == TESS_CREATURE_ICE_LENS;
+}
+
 extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Actor* target) {
+    if (Tesseract_CreatureIceBolt(attack)) {
+        return target && ClearLine(gPlayState, current.hazards[0].point, target->focus.pos);
+    }
     if (!Tesseract_CreatureLightRing(attack)) return true;
     if (!target) return false;
     const auto& hazard = current.hazards[0];
@@ -991,10 +1142,16 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
     }
     const auto id = Tesseract_CreatureAffix(attack->actor);
     const bool ring = Tesseract_CreatureLightRing(attack);
+    const bool bolt = id == TESS_CREATURE_ICE_LENS && Tesseract_CreatureIceBolt(attack);
+    if (bolt && InRoom(play, *current.room)) {
+        const u8 fighter = FighterId(play, target);
+        TesseractFighterSheet sheet{};
+        if (fighter >= TESS_RECRUIT_COUNT || !Tesseract_GetFighterSheet(fighter, &sheet)) return damage;
+        const int resist = std::clamp(sheet.effective[TESS_AFFINITY_ICE] + sheet.effective[TESS_AFFINITY_MAGIC], -50, 75);
+        return std::max(1.0f, std::round(5.0f * (100 - resist) / 100.0f));
+    }
     if ((!ring && id != TESS_CREATURE_CINDERING && id != TESS_CREATURE_PENUMBRA) ||
         !InRoom(play, *current.room)) return damage;
-    const u8 fighter = FighterId(play, target);
-    if (fighter >= TESS_RECRUIT_COUNT) return damage;
     if (!ring) {
         const auto* wolf = reinterpret_cast<const EnWf*>(attack->actor);
         if (attack != &wolf->colliderSpheres.base || wolf->action != WOLFOS_ACTION_SLASH) return damage;
@@ -1002,6 +1159,8 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
             return damage;
         }
     }
+    const u8 fighter = FighterId(play, target);
+    if (fighter >= TESS_RECRUIT_COUNT) return damage;
     const u8 type = ring ? TESS_AFFINITY_LIGHT : id == TESS_CREATURE_CINDERING ? TESS_AFFINITY_FIRE : TESS_AFFINITY_SHADOW;
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(fighter, &sheet);
@@ -1014,17 +1173,36 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
 extern "C" void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target) {
     if (!attack || !(attack->atFlags & AT_TYPE_ENEMY) || (attack->atFlags & AT_BOUNCED)) return;
     const auto id = Tesseract_CreatureAffix(attack->actor);
-    if ((id != TESS_CREATURE_VENOMOUS && id != TESS_CREATURE_FROSTBITTEN) || !InRoom(play, *current.room)) return;
+    const bool poison = id == TESS_CREATURE_VENOMOUS || id == TESS_CREATURE_SECOND_VENOM;
+    const bool drain = id == TESS_CREATURE_DRY_WELLSPRING;
+    if ((!poison && !drain && id != TESS_CREATURE_FROSTBITTEN) || !InRoom(play, *current.room)) return;
     if (id == TESS_CREATURE_FROSTBITTEN && attack != &reinterpret_cast<const EnFirefly*>(attack->actor)->collider.base) {
         return;
     }
-    if (id == TESS_CREATURE_VENOMOUS &&
+    if (poison &&
         (!current.affixSeen || attack != &reinterpret_cast<const EnEiyer*>(attack->actor)->collider.base)) return;
     const u8 fighter = FighterId(play, target);
     if (fighter >= TESS_RECRUIT_COUNT) return;
-    if (id == TESS_CREATURE_VENOMOUS) {
-        current.poisonFrames[fighter] = PoisonDuration;
-        DefenseSparks(play, target, PoisonColor);
+    if (!fighter && (drain || id == TESS_CREATURE_SECOND_VENOM) && GET_PLAYER(play)->invincibilityTimer) return;
+    if (poison) {
+        auto& remaining = current.poisonFrames[fighter];
+        const bool strong = id == TESS_CREATURE_SECOND_VENOM && remaining != 0;
+        current.strongPoison[fighter] = strong;
+        remaining = id == TESS_CREATURE_SECOND_VENOM && !strong ? MildPoisonDuration : PoisonDuration;
+        DefenseSparks(play, target, strong ? StrongPoisonColor : PoisonColor);
+        return;
+    }
+    if (drain) {
+        const auto* wolf = reinterpret_cast<const EnWf*>(attack->actor);
+        auto& recent = current.recentCastUntil[fighter];
+        TesseractFighterSheet sheet{};
+        if (attack == &wolf->colliderSpheres.base && wolf->action == WOLFOS_ACTION_SLASH && recent &&
+            play->gameplayFrames <= recent && Tesseract_GetFighterSheet(fighter, &sheet) && sheet.currentMana > 0) {
+            recent = 0;
+            if (Tesseract_TrySpendMana(fighter, std::min(3, sheet.currentMana))) {
+                DefenseSparks(play, target, { 184, 199, 133, 255 });
+            }
+        }
         return;
     }
     TesseractFighterSheet sheet{};
@@ -1032,6 +1210,100 @@ extern "C" void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* at
     const int resist = std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], 0, 65);
     current.frostSlowUntil[fighter] = play->gameplayFrames + 44 * (100 - resist) / 100;
     DefenseSparks(play, target, { 132, 224, 255, 255 });
+}
+
+extern "C" void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target) {
+    if (!attack || (attack->atFlags & AT_BOUNCED) || Tesseract_CreatureAffix(attack->actor) != TESS_CREATURE_BITTER_WIND ||
+        !InRoom(play, *current.room) || attack != &reinterpret_cast<const EnWf*>(attack->actor)->colliderSpheres.base) return;
+    TesseractFighterSheet sheet{};
+    Tesseract_GetFighterSheet(0, &sheet);
+    const int resist = std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], 0, 65);
+    current.frostSlowUntil[0] = play->gameplayFrames + 70 * (100 - resist) / 100;
+    DefenseSparks(play, target, { 132, 224, 255, 255 });
+}
+
+extern "C" void Tesseract_CreatureCastCommitted(PlayState* play, u8 fighter) {
+    if (fighter >= TESS_RECRUIT_COUNT || !current.affix || current.affix->id != TESS_CREATURE_DRY_WELLSPRING ||
+        !InRoom(play, *current.room)) return;
+    if (fighter == 0) {
+        // The native spell cutscene still prevents Link from taking a hit at commitment.
+        current.leadCastPending = Tesseract_CreatureAffix(current.members[0].actor) == TESS_CREATURE_DRY_WELLSPRING;
+    } else {
+        current.recentCastUntil[fighter] = play->gameplayFrames + 105;
+    }
+}
+
+extern "C" void Tesseract_CreatureLeadCastEnded(PlayState* play, bool recovered) {
+    if (!current.leadCastPending) return;
+    current.leadCastPending = false;
+    if (recovered && Tesseract_CreatureAffix(current.members[0].actor) == TESS_CREATURE_DRY_WELLSPRING &&
+        InRoom(play, *current.room)) current.recentCastUntil[0] = play->gameplayFrames + 105;
+}
+
+extern "C" void Tesseract_CreatureLightAttack(PlayState* play, u8 fighter, const Actor* attack) {
+    if (fighter >= TESS_RECRUIT_COUNT || !current.affix || current.affix->id != TESS_CREATURE_STOLEN_LIGHT ||
+        !InRoom(play, *current.room)) return;
+    auto& light = current.stolenLight[fighter];
+    light.attack = light.next ? attack : nullptr;
+    light.next = false;
+}
+
+extern "C" void Tesseract_CreatureWaterHit(PlayState* play, Actor* target) {
+    const auto id = Tesseract_CreatureAffix(target);
+    if ((id != TESS_CREATURE_FLOOD_MARK && id != TESS_CREATURE_TEMPERED_ASH) || !InRoom(play, *current.room)) return;
+    if (id == TESS_CREATURE_FLOOD_MARK && !current.floodReleased) {
+        StartSuffixField(play, target, 53, 13);
+        current.floodReleased = true;
+    } else if (id == TESS_CREATURE_TEMPERED_ASH && current.temperedAsh) {
+        current.temperedAsh = false;
+        DefenseSparks(play, target, { 132, 224, 255, 255 });
+    }
+}
+
+extern "C" void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor) {
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_SOOT_RING || !InRoom(play, *current.room) ||
+        current.smokeReleased) return;
+    current.smokeReleased = true;
+    StartSuffixField(play, actor, 27, 24);
+}
+
+extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
+                                              const ColliderInfo* hit, f32 damage) {
+    if (!current.affix || current.affix->id < TESS_CREATURE_LAST_CINDER || !InRoom(play, *current.room) ||
+        !attack->actor || !hit->acHitInfo || !(attack->atFlags & AT_TYPE_PLAYER) || (attack->atFlags & AT_BOUNCED) ||
+        (target->acFlags & (AC_HARD | AC_NO_DAMAGE))) return damage;
+    const u32 flags = hit->acHitInfo->toucher.dmgFlags;
+    switch (current.affix->id) {
+        case TESS_CREATURE_COLD_WAKE: {
+            const auto& pos = hit->bumper.hitPos;
+            if ((flags & FireDamage) && current.suffixField.ticks &&
+                InSuffixField({ f32(pos.x), f32(pos.y), f32(pos.z) }, current.suffixField.radius, 53.0f)) {
+                return std::max(1.0f, std::floor(damage * 0.5f));
+            }
+            break;
+        }
+        case TESS_CREATURE_STOLEN_LIGHT:
+            if ((flags & LightDamage) && std::any_of(std::begin(current.stolenLight), std::end(current.stolenLight),
+                    [&](const auto& light) { return light.attack == attack->actor; })) {
+                return std::max(1.0f, std::floor(damage * 0.5f));
+            }
+            break;
+        case TESS_CREATURE_TEMPERED_ASH: {
+            if (!(flags & FireDamage) || Tesseract_CreatureAffix(target->actor) != TESS_CREATURE_TEMPERED_ASH) break;
+            const auto* wolf = reinterpret_cast<const EnWf*>(target->actor);
+            if (wolf->colliderSpheres.base.acFlags & AC_BOUNCED) break;
+            if (attack->actor->id == ACTOR_MAGIC_FIRE && (flags & DMG_MAGIC_FIRE) && attack->actor != current.ashFire) {
+                current.ashFire = attack->actor;
+                current.temperedAsh = true;
+                DefenseSparks(play, target->actor, { 255, 145, 61, 255 });
+            }
+            if (current.temperedAsh) return std::max(1.0f, std::floor(damage * 0.5f));
+            break;
+        }
+        default:
+            break;
+    }
+    return damage;
 }
 
 extern "C" void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, const ColliderInfo* hit, bool tailOnly) {
@@ -1129,12 +1401,29 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
                                                 Collider* receiver, ColliderInfo* receiverInfo) {
     auto* actor = receiver->actor;
     const auto affix = Tesseract_CreatureAffix(actor);
-    if ((affix != TESS_CREATURE_PLATED && affix != TESS_CREATURE_WARDED) || !InRoom(play, *current.room)) {
-        return false;
-    }
+    const bool lens = affix == TESS_CREATURE_ICE_LENS;
+    if ((affix != TESS_CREATURE_PLATED && affix != TESS_CREATURE_WARDED && !lens &&
+         affix != TESS_CREATURE_STOLEN_LIGHT) || !InRoom(play, *current.room)) return false;
     const u32 flags = attackInfo->toucher.dmgFlags;
+    auto* source = attack->actor;
     const bool damaging = !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) &&
                           !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE);
+    if (affix == TESS_CREATURE_STOLEN_LIGHT) {
+        const auto* wolf = reinterpret_cast<const EnWf*>(actor);
+        if (source && receiver == &wolf->colliderSpheres.base && wolf->action == WOLFOS_ACTION_BLOCKING &&
+            (receiver->acFlags & AC_HARD)) {
+            const bool arrow = source->id == ACTOR_EN_ARROW && !reinterpret_cast<const EnArrow*>(source)->isSariaArrow;
+            const u8 fighter = arrow ? 0 : FighterId(play, source);
+            const s16 from = arrow ? static_cast<s16>(source->world.rot.y + 0x8000)
+                                   : Actor_WorldYawTowardActor(actor, source);
+            if (fighter < TESS_RECRUIT_COUNT &&
+                std::abs(static_cast<int>(static_cast<s16>(from - actor->shape.rot.y))) <= 0x3000) {
+                current.stolenLight[fighter].next = true;
+                DefenseSparks(play, source, { 177, 155, 235, 255 });
+            }
+        }
+        return false;
+    }
     const bool sameContact = current.blockedAttack == attack && current.blockedFrame == play->gameplayFrames;
     if (affix == TESS_CREATURE_PLATED) {
         auto* wolf = reinterpret_cast<EnWf*>(actor);
@@ -1151,17 +1440,27 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
         return false;
     }
 
-    if (!(flags & (FireDamage | IceDamage | LightDamage)) || !damaging) {
+    if (!(flags & (lens ? IceDamage : (FireDamage | IceDamage | LightDamage))) || !damaging) {
         return false;
     }
-    const auto* source = attack->actor;
     // A second hurtbox can report the same hit. Din's Fire can also overlap the ward over many ticks.
     if (sameContact || (source && source == current.absorbedFire)) {
         return true;
     }
-    if (!current.wardReady) return false;
-    current.wardReady = false;
-    current.wardCooldown = 110;
+    if (lens ? current.iceAbsorbed : !current.wardReady) return false;
+    if (lens) {
+        current.iceAbsorbed = true;
+        auto& bolt = current.hazards[0];
+        auto aim = GET_PLAYER(play)->actor.focus.pos;
+        auto origin = actor->focus.pos;
+        if (StartHazard(play, actor, bolt, origin, Math_Vec3f_Yaw(&origin, &aim), 38)) {
+            bolt.rise = std::clamp((aim.y - origin.y) * 7.0f /
+                                  std::max(1.0f, Math_Vec3f_DistXZ(&origin, &aim)), -3.5f, 3.5f);
+        }
+    } else {
+        current.wardReady = false;
+        current.wardCooldown = 110;
+    }
     current.blockedAttack = attack;
     current.blockedFrame = play->gameplayFrames;
     if (source && source->id == ACTOR_MAGIC_FIRE) current.absorbedFire = source;
@@ -1601,6 +1900,14 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         --hazard.ticks;
         auto point = hazard.point;
         switch (id) {
+            case TESS_CREATURE_ICE_LENS:
+                if (elapsed >= 9 && !Advance(play, hazard, 7.0f)) {
+                    hazard.ticks = 0;
+                    break;
+                }
+                if (elapsed % 2 == 0) Mark(play, hazard.point, { 156, 230, 255, 255 });
+                if (elapsed >= 9) Strike(play, hazard, 7, 14, 5);
+                break;
             case TESS_CREATURE_LUMINOUS: {
                 const s16 radius = std::min<s16>(hazard.radiusLimit, 14 + std::max(0, elapsed - 10) * 5);
                 if (elapsed % 3 == 0) {
@@ -1753,7 +2060,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
 extern "C" f32 Tesseract_CreatureElementSpeed(PlayState* play, const Actor* fighter) {
     if (!current.affix || !InRoom(play, *current.room)) return 1.0f;
     const auto id = current.affix->id;
-    if (id == TESS_CREATURE_FROSTBITTEN) {
+    if (id == TESS_CREATURE_FROSTBITTEN || id == TESS_CREATURE_BITTER_WIND) {
         const u8 recipient = FighterId(play, fighter);
         return recipient < TESS_RECRUIT_COUNT && play->gameplayFrames < current.frostSlowUntil[recipient] ? 0.55f : 1.0f;
     }

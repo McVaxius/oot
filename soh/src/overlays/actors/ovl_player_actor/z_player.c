@@ -3018,6 +3018,10 @@ s32 func_808350A4(PlayState* play, Player* this) {
             Player_RequestRumble(this, 255, 20, 150, 0);
         }
 
+        if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && this->heldActor->id == ACTOR_EN_ARROW &&
+            this->heldActor->params == ARROW_LIGHT) {
+            Tesseract_CreatureLightAttack(play, 0, this->heldActor);
+        }
         this->unk_A73 = 4;
         this->heldActor->parent = NULL;
         this->actor.child = NULL;
@@ -3319,6 +3323,9 @@ s32 Player_SetupAction(PlayState* play, Player* this, PlayerActionFunc actionFun
         AudioOcarina_SetInstrument(OCARINA_INSTRUMENT_OFF);
         this->stateFlags2 &= ~(PLAYER_STATE2_ATTEMPT_PLAY_FOR_ACTOR | PLAYER_STATE2_PLAY_FOR_ACTOR);
     } else if (Player_Action_808507F4 == this->actionFunc) {
+        if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+            Tesseract_CreatureLeadCastEnded(play, false);
+        }
         func_80832340(play, this);
     }
 
@@ -4902,7 +4909,12 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && this->actor.colChkInfo.damage) {
                     Tesseract_CreatureReceiveHit(play, this->cylinder.info.acHit, &this->actor);
                 }
+                const bool canTakeHit = !this->invincibilityTimer && this->actor.colChkInfo.damage != 0;
                 func_80837C0C(play, this, sp4C, 4.0f, 5.0f, Actor_WorldYawTowardActor(ac, &this->actor), 20);
+                if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && canTakeHit &&
+                    sp4C == PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE && (this->stateFlags1 & PLAYER_STATE1_DAMAGED)) {
+                    Tesseract_CreatureKnockbackHit(play, this->cylinder.info.acHit, &this->actor);
+                }
             } else if (this->invincibilityTimer != 0) {
                 return 0;
             } else {
@@ -15266,6 +15278,9 @@ void Player_Action_808507F4(Player* this, PlayState* play) {
         if (this->av1.actionVar1 < 0) {
             if ((this->itemAction == PLAYER_IA_NAYRUS_LOVE) || isFastFarores ||
                 (gSaveContext.magicState == MAGIC_STATE_IDLE)) {
+                if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+                    Tesseract_CreatureLeadCastEnded(play, true);
+                }
                 func_80839FFC(this, play);
                 func_8005B1A4(Play_GetCamera(play, 0));
             }
@@ -15274,10 +15289,14 @@ void Player_Action_808507F4(Player* this, PlayState* play) {
                 LinkAnimation_PlayOnceSetSpeed(play, &this->skelAnime, D_80854A58[this->av1.actionVar1],
                                                0.83f * (isFastFarores ? 2 : 1));
 
+                const bool reservedMagic = gSaveContext.magicState == MAGIC_STATE_METER_FLASH_2;
                 if (Player_SpawnMagicSpell(play, this, this->av1.actionVar1) != NULL) {
                     this->stateFlags1 |= PLAYER_STATE1_IN_ITEM_CS | PLAYER_STATE1_IN_CUTSCENE;
                     if ((this->av1.actionVar1 != 0) || (gSaveContext.respawn[RESPAWN_MODE_TOP].data <= 0)) {
                         gSaveContext.magicState = MAGIC_STATE_CONSUME_SETUP;
+                        if (reservedMagic && gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+                            Tesseract_CreatureCastCommitted(play, 0);
+                        }
                     }
                 } else {
                     Magic_Reset(play);

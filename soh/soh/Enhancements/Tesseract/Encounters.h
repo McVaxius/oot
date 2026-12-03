@@ -68,6 +68,16 @@ typedef enum {
     TESS_CREATURE_STONE_RAIN = 108,
     TESS_CREATURE_RETURNING_SPARKS = 109,
     TESS_CREATURE_CRACKED_FLOOR = 110,
+    TESS_CREATURE_LAST_CINDER = 111,
+    TESS_CREATURE_COLD_WAKE = 112,
+    TESS_CREATURE_FLOOD_MARK = 113,
+    TESS_CREATURE_DRY_WELLSPRING = 114,
+    TESS_CREATURE_STOLEN_LIGHT = 115,
+    TESS_CREATURE_TEMPERED_ASH = 116,
+    TESS_CREATURE_BITTER_WIND = 117,
+    TESS_CREATURE_SOOT_RING = 118,
+    TESS_CREATURE_ICE_LENS = 119,
+    TESS_CREATURE_SECOND_VENOM = 120,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -95,8 +105,17 @@ bool Tesseract_CreatureFlank(const Actor* attacker, const Actor* target);
 void Tesseract_CreatureDashStarted(Actor* actor);
 bool Tesseract_CreatureHazardReaches(const Collider* attack, const Actor* target);
 bool Tesseract_CreatureLightRing(const Collider* attack);
+bool Tesseract_CreatureIceBolt(const Collider* attack);
 f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage);
 void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target);
+void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target);
+void Tesseract_CreatureCastCommitted(PlayState* play, u8 fighter);
+void Tesseract_CreatureLeadCastEnded(PlayState* play, bool recovered);
+void Tesseract_CreatureLightAttack(PlayState* play, u8 fighter, const Actor* attack);
+void Tesseract_CreatureWaterHit(PlayState* play, Actor* target);
+void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor);
+f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
+                                   const ColliderInfo* hit, f32 damage);
 void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, const ColliderInfo* hit, bool tailOnly);
 bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* attack, ColliderInfo* attackInfo,
                                      Collider* receiver, ColliderInfo* receiverInfo);

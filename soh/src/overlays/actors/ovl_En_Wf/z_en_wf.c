@@ -851,6 +851,18 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
         this->slashStatus = 0;
     }
 
+    if (affix == TESS_CREATURE_DRY_WELLSPRING && curFrame < 8 && play->gameplayFrames % 4 == 0) {
+        Tesseract_CreatureElementTell(play, &this->actor);
+    }
+    if (affix == TESS_CREATURE_BITTER_WIND) {
+        u8 effect = curFrame >= 17 ? HIT_SPECIAL_EFFECT_KNOCKBACK : HIT_SPECIAL_EFFECT_NONE;
+        this->colliderSpheresElements[0].info.toucher.effect = effect;
+        this->colliderSpheresElements[1].info.toucher.effect = effect;
+        if (curFrame >= 13 && curFrame < 17 && play->gameplayFrames % 3 == 0) {
+            Tesseract_CreatureElementTell(play, &this->actor);
+        }
+    }
+
     if ((!heavy && !EnWf_UsesReachAttack(affix) && (curFrame == 15) && !Actor_IsTargeted(play, &this->actor) &&
          (!Actor_IsFacingPlayer(&this->actor, 0x2000) || (this->actor.xzDistToPlayer >= 100.0f))) ||
         SkelAnime_Update(&this->skelAnime)) {
@@ -1943,6 +1955,8 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
             this->affixCooldown = 88;
             Tesseract_CreatureTell(play, &this->actor);
             Tesseract_CreatureHazard(play, &this->actor, this->actor.yawTowardsPlayer);
+        } else if (stagger && affix == TESS_CREATURE_SOOT_RING && before == WOLFOS_ACTION_SLASH) {
+            Tesseract_CreatureInterrupted(play, &this->actor);
         } else if (stagger && affix == TESS_CREATURE_ANCHORFOOT && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
             Tesseract_CreatureTell(play, &this->actor);
         }
