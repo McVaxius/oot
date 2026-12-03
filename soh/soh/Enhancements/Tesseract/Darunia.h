@@ -6,6 +6,7 @@
 bool Tesseract_PilotStep(PlayState* play, Actor& actor, Vec3f point);
 bool Tesseract_SafePartyAnchor(PlayState* play, const Player& player);
 Actor* Tesseract_SelectPartyTarget(PlayState* play, Actor& actor, u8 fighter, u8& action, bool signatureReady);
+bool Tesseract_DaruniaTechniqueMatches(PlayState* play, Actor* target, u8 action);
 bool Tesseract_DaruniaOpenedGuard(Actor* target);
 bool Tesseract_StartDaruniaBurst(PlayState* play, Actor* target);
 f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const Collider* receiver, f32 damage);
