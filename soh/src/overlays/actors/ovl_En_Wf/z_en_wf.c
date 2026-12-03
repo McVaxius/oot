@@ -6,6 +6,7 @@
 
 #include "z_en_wf.h"
 #include "soh/Enhancements/Tesseract/Encounters.h"
+#include "soh/Enhancements/Tesseract/Saria.h"
 #include "vt.h"
 #include "overlays/actors/ovl_En_Encount1/z_en_encount1.h"
 #include "objects/object_wf/object_wf.h"
@@ -2078,8 +2079,10 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         EnWf_TryPackOrder(this, play);
         if (affix == TESS_CREATURE_RIPHUNTER) EnWf_UpdateRiphunter(this, play);
         f32 speed = this->actor.speedXZ;
-        if (this->action == WOLFOS_ACTION_RUN_AT_PLAYER ||
-            (this->action == WOLFOS_ACTION_RUN_AROUND_PLAYER && Tesseract_CreatureLegacy(&this->actor))) {
+        if (this->action == WOLFOS_ACTION_RUN_AT_PLAYER) {
+            this->actor.speedXZ = Tesseract_SariaCapWolfosTravel(play, &this->actor,
+                                                               Tesseract_EncounterTravelSpeed(&this->actor));
+        } else if (this->action == WOLFOS_ACTION_RUN_AROUND_PLAYER && Tesseract_CreatureLegacy(&this->actor)) {
             this->actor.speedXZ = Tesseract_EncounterTravelSpeed(&this->actor);
         }
         if (affix == TESS_CREATURE_ANCHORFOOT && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {

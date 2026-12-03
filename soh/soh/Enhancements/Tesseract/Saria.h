@@ -13,6 +13,7 @@ extern "C" {
 #endif
 
 bool Tesseract_SariaCombatActive(PlayState* play);
+f32 Tesseract_SariaCapWolfosTravel(PlayState* play, const Actor* actor, f32 travelSpeed);
 bool Tesseract_SariaCanTarget(PlayState* play, const Actor* actor);
 bool Tesseract_StartPilotBurst(PlayState* play, u8 fighter);
 bool Tesseract_IsPilotAlly(const Actor* actor);

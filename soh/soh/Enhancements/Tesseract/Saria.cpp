@@ -35,9 +35,12 @@ namespace {
 constexpr float BowRange = 450.0f;
 constexpr int ArrowCooldown = 28;
 constexpr s16 LongPinTicks = 28;
+constexpr s16 SlowTicks = 40;
+constexpr f32 SlowedAdvanceSpeed = 3.0f;
 
 enum class Order { Auto, Focus, Regroup };
 enum class Pose { Wait, Run, Aim };
+enum class Control { Pin, Slow };
 
 struct Saria {
     Actor actor;
@@ -71,9 +74,9 @@ struct Shot {
     bool burst;
     bool credited;
 };
-struct Pin { Actor* enemy; s16 ticks; };
+struct ArrowControl { Actor* enemy; Control effect; s16 ticks; };
 std::vector<Shot> shots;
-std::vector<Pin> pins;
+std::vector<ArrowControl> arrowControls;
 unsigned volley;
 ColliderCylinderInit bodyInit = {
     { COLTYPE_HIT3, AT_NONE, AC_ON | AC_TYPE_ENEMY, OC1_NONE, OC2_NONE, COLSHAPE_CYLINDER },
@@ -172,9 +175,20 @@ bool Exposed(Actor* foe) {
     return false;
 }
 
+bool AdvancingFast(const Actor& foe, f32 speed) {
+    const s16 angle = foe.world.rot.y - foe.yawTowardsPlayer;
+    return speed > SlowedAdvanceSpeed && std::abs(static_cast<int>(angle)) < 0x2000;
+}
+
+bool ChargingWolfos(const Actor& foe) {
+    return foe.id == ACTOR_EN_WF && reinterpret_cast<const EnWf&>(foe).action == WOLFOS_ACTION_RUN_AT_PLAYER &&
+           AdvancingFast(foe, foe.speedXZ);
+}
+
 bool SariaTechniqueMatches(PlayState* play, Actor* foe, u8 action) {
     switch (action) {
         case TESS_ACTION_L40: return !foe->freezeTimer && Exposed(foe);
+        case TESS_ACTION_L55: return !foe->freezeTimer && ChargingWolfos(*foe);
         // Body-arrow hits stop the Stalfos slash. Anubis casts are immune to normal arrow damage.
         case TESS_ACTION_L70: return !foe->freezeTimer && foe->id == ACTOR_EN_TEST && Tesseract_FieldWindingUp(foe);
         case TESS_ACTION_MASTERY: return ThreatensWoundedAlly(play, foe);
@@ -464,7 +478,8 @@ void Update(Actor* actor, PlayState* play) {
         if (saria.windup == 0 || (interrupt && !saria.interrupt)) {
             saria.interrupt = interrupt;
             saria.windup = action == TESS_ACTION_MASTERY || action == TESS_ACTION_L70 ? 2 :
-                           (action == TESS_ACTION_L40 || interrupt || Tesseract_DaruniaOpenedGuard(chosen)) ? 3 : 9;
+                           (action == TESS_ACTION_L40 || action == TESS_ACTION_L55 || interrupt ||
+                            Tesseract_DaruniaOpenedGuard(chosen)) ? 3 : 9;
         }
         SetPose(saria, Pose::Aim);
         if (--saria.windup == 0) {
@@ -483,6 +498,7 @@ void Update(Actor* actor, PlayState* play) {
     } else if (saria.windup > 0) {
         switch (saria.action) {
             case TESS_ACTION_L40: saria.label = "Saria: Long Pin"; break;
+            case TESS_ACTION_L55: saria.label = "Saria: Slowing Arrow"; break;
             case TESS_ACTION_L70: saria.label = "Saria: Overwatch"; break;
             case TESS_ACTION_MASTERY: saria.label = "Saria: Rescue Shot"; break;
             default:
@@ -570,7 +586,7 @@ void ForgetActor(void* ref) {
     for (Shot& shot : shots) {
         if (shot.target == ref) shot.target = nullptr;
     }
-    pins.erase(std::remove_if(pins.begin(), pins.end(), [ref](const Pin& p) { return p.enemy == ref; }), pins.end());
+    std::erase_if(arrowControls, [ref](const ArrowControl& control) { return control.enemy == ref; });
     if (companion && companion->target == ref) {
         CancelShot(*companion);
     }
@@ -615,12 +631,23 @@ void RegisterSaria() {
     interactor->RegisterGameHook<GameInteractor::OnActorKill>(ForgetActor);
     interactor->RegisterGameHook<GameInteractor::OnActorDestroy>(ForgetActor);
     interactor->RegisterGameHook<GameInteractor::OnActorUpdate>([](void* ref) {
-        for (auto it = pins.begin(); it != pins.end();) {
+        for (auto it = arrowControls.begin(); it != arrowControls.end();) {
             if (it->enemy != ref) { ++it; continue; }
             if (Tesseract_FieldCanTarget(gPlayState, it->enemy)) {
-                it->enemy->freezeTimer = std::max<s16>(it->enemy->freezeTimer, it->ticks);
+                Actor& enemy = *it->enemy;
+                if (it->effect == Control::Pin) {
+                    enemy.freezeTimer = std::max<s16>(enemy.freezeTimer, it->ticks);
+                } else if (it->ticks > 0) {
+                    // Preserve native recoil and dodge. Leave the final tick for the next Wolfos movement.
+                    if ((enemy.bgCheckFlags & BGCHECKFLAG_GROUND) && ChargingWolfos(enemy)) {
+                        enemy.speedXZ = SlowedAdvanceSpeed;
+                    }
+                    --it->ticks;
+                    ++it;
+                    continue;
+                }
             }
-            it = pins.erase(it);
+            it = arrowControls.erase(it);
         }
     });
     interactor->RegisterGameHook<GameInteractor::OnPlayDrawEnd>(DrawPartyFeedback);
@@ -637,7 +664,7 @@ void RegisterSaria() {
         order = Order::Auto;
         claimedButtons = feedbackTicks = 0;
         shots.clear();
-        pins.clear();
+        arrowControls.clear();
     });
 }
 static RegisterShipInitFunc registerSaria(RegisterSaria);
@@ -646,6 +673,15 @@ static RegisterShipInitFunc registerSaria(RegisterSaria);
 
 extern "C" bool Tesseract_SariaCombatActive(PlayState* play) {
     return Tesseract_FieldActive(play) && Tesseract_IsInParty(TESS_RECRUIT_SARIA);
+}
+
+extern "C" f32 Tesseract_SariaCapWolfosTravel(PlayState* play, const Actor* actor, f32 travelSpeed) {
+    if (!(actor->bgCheckFlags & BGCHECKFLAG_GROUND) || !AdvancingFast(*actor, travelSpeed)) return travelSpeed;
+    // The native damage reaction takes precedence on the frame the arrow lands.
+    const bool slowed = std::any_of(arrowControls.begin(), arrowControls.end(), [actor](const ArrowControl& control) {
+        return control.enemy == actor && control.effect == Control::Slow && control.ticks < SlowTicks;
+    });
+    return slowed && Tesseract_FieldCanTarget(play, actor) ? SlowedAdvanceSpeed : travelSpeed;
 }
 
 extern "C" bool Tesseract_SariaCanTarget(PlayState* play, const Actor* actor) {
@@ -711,7 +747,7 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
     }
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(TESS_RECRUIT_SARIA, &sheet);
-    // Apply a pin after the enemy consumes this frame's native hit; freezing it earlier discards damage.
+    // Apply control after the enemy consumes this frame's native hit.
     s16 ticks = 10;
     if (shot->burst) {
         ticks = 22;
@@ -722,11 +758,27 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
             case TESS_ACTION_L40:
                 ticks = shot->target == target && SariaTechniqueMatches(play, target, shot->action) ? LongPinTicks : 0;
                 break;
+            case TESS_ACTION_L55: {
+                ticks = 0;
+                if (shot->target != target || Tesseract_TrialRunning() ||
+                    !Tesseract_CanUseTechnique(TESS_RECRUIT_SARIA, shot->action) ||
+                    !SariaTechniqueMatches(play, target, shot->action) || (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE))) {
+                    break;
+                }
+                const auto& wolfos = *reinterpret_cast<const EnWf*>(target);
+                if (receiver != &wolfos.colliderCylinderBody.base && receiver != &wolfos.colliderCylinderTail.base) break;
+                const bool alreadySlowed = std::any_of(arrowControls.begin(), arrowControls.end(),
+                    [target](const ArrowControl& control) { return control.enemy == target && control.effect == Control::Slow; });
+                if (!alreadySlowed) arrowControls.push_back({target, Control::Slow, SlowTicks});
+                break;
+            }
             case TESS_ACTION_L70: ticks = 0; break;
             case TESS_ACTION_MASTERY: ticks = interrupt ? 10 : 0; break;
         }
     }
-    if (ticks > 0) pins.push_back({target, static_cast<s16>(ticks + std::min(5, sheet.stagger / 5))});
+    if (ticks > 0) {
+        arrowControls.push_back({target, Control::Pin, static_cast<s16>(ticks + std::min(5, sheet.stagger / 5))});
+    }
     return damage + std::min(8, sheet.total[TESS_STAT_DEXTERITY] / 18);
 }
 
