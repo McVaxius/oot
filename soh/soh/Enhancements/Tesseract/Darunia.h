@@ -18,7 +18,8 @@ struct TesseractPartyBody {
     bool down;
 };
 void Tesseract_InitPartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, s16 radius, s16 height);
-bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, u8 fighter, bool brace);
+bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, u8 fighter, bool brace,
+                              s32 chipResistance = 0);
 
 extern "C" {
 #endif

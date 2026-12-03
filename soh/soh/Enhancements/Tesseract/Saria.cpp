@@ -247,7 +247,8 @@ void Tesseract_InitPartyBody(PlayState* play, Actor& actor, TesseractPartyBody& 
     body.collider.dim.height = height;
 }
 
-bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, u8 fighter, bool brace) {
+bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, u8 fighter, bool brace,
+                              s32 chipResistance) {
     const bool wasDown = body.down != 0;
     TesseractFighterSheet sheet{};
     if (!Tesseract_UpdatePartyHealth(actor, fighter, body.down, sheet)) {
@@ -264,9 +265,10 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
             int damage = std::max(1, actor.colChkInfo.damage - sheet.armor / 3);
             if (brace) {
                 damage = std::max(1, damage / 3);
+                damage = std::max(1, damage * (100 - chipResistance) / 100);
                 Tesseract_RecordContribution(fighter, TESS_OUTCOME_GUARD);
             }
-            damage = TesseractGear::ResistGearDamage(fighter, body.collider.info, damage);
+            damage = TesseractGear::ResistGearDamage(play, fighter, actor, body.collider.info, damage);
             const int hp = Tesseract_ChangeFighterHealth(play, fighter, -damage);
             actor.colChkInfo.health = std::clamp(hp, 0, 255);
             body.recovery = 16;

@@ -8,7 +8,7 @@ struct PlayState;
 extern "C" {
 #endif
 
-#define TESSERACT_NEW_RUN_RULES_VERSION 11
+#define TESSERACT_NEW_RUN_RULES_VERSION 13
 
 void Tesseract_InitCampaign(u8 lead, u8 outfit);
 void Tesseract_InitRun(u8 lead, u8 outfit, u8 mode, const char* seed);
@@ -28,7 +28,7 @@ bool Tesseract_IsReviveOrder(u8 recruit, u8 tactic, u8 target, u8 action);
 bool Tesseract_ValidTacticRule(u8 recruit, u8 tactic, u8 target, u8 action);
 u8 Tesseract_RedPotionStock(void);
 bool Tesseract_AssignRedPotion(bool assigned);
-bool Tesseract_UseRedPotion(struct PlayState* play, u8 recipient);
+bool Tesseract_UseRedPotion(struct PlayState* play, u8 provider, u8 recipient);
 u8 Tesseract_BottleFairyOwner(u8 slot);
 bool Tesseract_HasAssignedFairy(u8 fighter);
 u8 Tesseract_UnassignedFairyStock(void);

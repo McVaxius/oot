@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
+#include "Companions.h"
 #include "Darunia.h"
 #include "Encounters.h"
 #include "Gear.hpp"
@@ -31,6 +32,7 @@ using TesseractGear::EquippedUncommonPrefix;
 using TesseractGear::SuffixBonus;
 using TesseractGear::UncommonPrefix;
 using TesseractGear::UncommonPrefixRules;
+using TesseractGear::UncommonSuffix;
 
 struct Contact {
     Actor* source;
@@ -49,6 +51,7 @@ struct Projectile {
 
 constexpr u8 StillAimReady = 8;
 constexpr u8 StillAimExpires = 28;
+constexpr u32 QuickStepAimWindow = 45;
 
 std::unordered_map<Actor*, Contact> contacts;
 std::unordered_map<Actor*, Projectile> projectiles;
@@ -59,6 +62,8 @@ bool guardMagicSpent = false;
 bool bowGroundMoving = false;
 bool bowStopPending = false;
 u32 bowStopFrame;
+Actor* quickStepTarget;
+u32 quickStepFrame;
 u32 guardFrame;
 Actor* guarded;
 Actor* evaded;
@@ -104,12 +109,15 @@ void Forget(void* ptr) {
         evaded = nullptr;
     if (comboTarget == actor)
         comboTarget = nullptr;
+    if (quickStepTarget == actor)
+        quickStepTarget = nullptr;
 }
 
 void Reset() {
     contacts.clear();
     projectiles.clear();
     guarded = evaded = comboTarget = nullptr;
+    quickStepTarget = nullptr;
     swingCredited = chargedSwing = guardArmed = false;
     guardMagicSpent = bowGroundMoving = bowStopPending = false;
     comboHits = 0;
@@ -159,6 +167,13 @@ extern "C" void Tesseract_HeroTrackBowAim(PlayState* play, Player* player) {
     }
 }
 
+extern "C" void Tesseract_HeroLandQuickStep(PlayState* play, Player* player) {
+    if (!Hostile(player->focusActor) || Tesseract_TrialRunning() ||
+        !SuffixBonus(0, UncommonSuffix::TrimFletching)) return;
+    quickStepTarget = player->focusActor;
+    quickStepFrame = play->gameplayFrames;
+}
+
 extern "C" f32 Tesseract_HeroBowReadySpeed(PlayState* play, Player* player) {
     if (!FieldBow(play, player, player->heldActor)) return 1.0f;
     const auto shot = projectiles.find(player->heldActor);
@@ -201,6 +216,11 @@ extern "C" void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow) {
         BowStationary(*player) && EquippedUncommonPrefix(0, UncommonPrefix::Fletched)) {
         correction += 256;
     }
+    if (fieldBow && lock == quickStepTarget && play->gameplayFrames - quickStepFrame <= QuickStepAimWindow &&
+        (player->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !Tesseract_TrialRunning()) {
+        correction += static_cast<s16>(SuffixBonus(0, UncommonSuffix::TrimFletching));
+        quickStepTarget = nullptr;
+    }
     Math_ScaledStepToS(&arrow->world.rot.y, Math_Vec3f_Yaw(&arrow->world.pos, &lock->focus.pos), correction);
     Math_ScaledStepToS(&arrow->world.rot.x, Math_Vec3f_Pitch(&arrow->world.pos, &lock->focus.pos), correction);
 }
@@ -241,10 +261,12 @@ extern "C" void Tesseract_HeroUpdateHandling(PlayState* play, Player* player, In
     if (!(input->cur.button & BTN_R))
         guardArmed = false;
     if (gSaveContext.ship.tesseract.rulesVersion < UncommonPrefixRules) return;
+    if (player->focusActor != quickStepTarget) quickStepTarget = nullptr;
     if (!(player->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ||
         player->stateFlags1 & (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_ON_HORSE | PLAYER_STATE1_DAMAGED) ||
         Player_InCsMode(play) || Tesseract_TrialRunning()) {
         bowGroundMoving = bowStopPending = false;
+        quickStepTarget = nullptr;
         return;
     }
     const bool moving = !BowStationary(*player);
@@ -311,6 +333,8 @@ extern "C" f32 Tesseract_HeroResistDamage(const Actor* source, u8 hitEffect, f32
     int resistance = sheet.effective[type] + TesseractGear::WaterContactResistance(0, *source);
     if (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE)
         resistance += sheet.effective[TESS_AFFINITY_MAGIC];
+    if (type == TESS_AFFINITY_FIRE && gPlayState)
+        resistance += TesseractGear::SummitResistance(gPlayState, 0, GET_PLAYER(gPlayState)->actor);
     if (type == TESS_AFFINITY_PHYSICAL)
         resistance += sheet.armor + TesseractGear::ImpactArmorBonus(0, hitEffect);
     return std::max(1.0f, std::round(damage * (100 - std::clamp(resistance, -50, 75)) / 100.0f));
@@ -322,6 +346,9 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
         return damage;
     Player* player = GET_PLAYER(play);
     Actor* target = receiver->actor;
+    if (info->acHit->atFlags & AT_TYPE_ENEMY) {
+        damage = Tesseract_FieldGuardDamage(play, info->acHit, target, damage);
+    }
     auto& touch = info->acHitInfo->toucher;
     TesseractFighterSheet sheet{};
     if (target == &player->actor && (info->acHit->atFlags & AT_TYPE_ENEMY)) {

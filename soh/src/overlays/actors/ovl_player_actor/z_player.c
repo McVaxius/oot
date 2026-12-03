@@ -9832,6 +9832,15 @@ void Player_Action_8084411C(Player* this, PlayState* play) {
                 this->av2.actionVar2 = 20;
             }
         } else if (sp3C == 0) {
+            if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) &&
+                (this->stateFlags2 & PLAYER_STATE2_HOPPING) &&
+                (this->av1.actionVar1 == 1 || this->av1.actionVar1 == 3) &&
+                Player_CheckHostileLockOn(this) && this->fallDistance <= 80 &&
+                !(this->actor.bgCheckFlags & (BGCHECKFLAG_WALL | BGCHECKFLAG_WATER)) &&
+                !(this->stateFlags1 & (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_DAMAGED)) &&
+                sFloorType != FLOOR_TYPE_2 && sFloorType != FLOOR_TYPE_3 && sFloorType != FLOOR_TYPE_9) {
+                Tesseract_HeroLandQuickStep(play, this);
+            }
             func_8083A098(this, anim, play);
         }
     }

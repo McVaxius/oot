@@ -10,7 +10,9 @@ enum Effect {
     MaxHealth = EffectCount, MaxMana, FireResistance, IceResistance, PoisonResistance,
     HammerStagger, ChargedDamage, ArrowRange, WaterDamage, FireDamage, IceDamage, LightDamage, ShadowDamage,
     ImpactArmor, SpellMitigation, WaterResistance, LightResistance, ShadowResistance, PhysicalArmor,
-    SlowResistance, KnockbackResistance, LandingRecovery, BowRecovery, StillAim, AllEffectCount
+    SlowResistance, KnockbackResistance, LandingRecovery, BowRecovery, StillAim,
+    WaterStagger, HazardFire, GuardChip, CastGuard, StepAim, SupportMovement, ProtectRecovery,
+    RemedyReceived, RemedyDelivered, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -26,6 +28,10 @@ enum class UncommonPrefix : u8 {
 };
 enum class CommonSuffix : u8 {
     StillMind = 11, Floodgate, Daybreak, LongDusk, IronRib, LevelTrail, FirmGround, SoftLanding, TrimFlight, SlowStep
+};
+enum class UncommonSuffix : u8 {
+    PackedSatchel = 21, FreshBandage,
+    PondReed = 24, Summit, SturdySole, AmberThread, TrimFletching, LightMantle, RestedHand
 };
 constexpr int CommonPrefixDamage = 2;
 constexpr u8 TemperedStagger = 6;
@@ -63,12 +69,14 @@ int SuffixTier(const TesseractGearCopy& copy);
 Effect SuffixStat(const TesseractGearCopy& copy);
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix);
 s32 SuffixBonus(u8 fighter, CommonSuffix suffix);
+s32 SuffixBonus(u8 fighter, UncommonSuffix suffix);
 s32 BonusHealth(u8 fighter);
 s32 BonusMana(u8 fighter);
 u8 IncomingAffinity(const Actor& source, u8 hitEffect);
 s32 WaterContactResistance(u8 fighter, const Actor& source);
 s32 ImpactArmorBonus(u8 fighter, u8 hitEffect);
-s32 ResistGearDamage(u8 fighter, const ColliderInfo& hit, s32 damage);
+s32 SummitResistance(PlayState* play, u8 fighter, const Actor& target);
+s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const ColliderInfo& hit, s32 damage);
 const char* ArtifactName(const TesseractGearCopy& copy);
 bool ValidArtifact(u8 base, u8 artifact);
 std::string AffixValue(const TesseractGearCopy& copy, int index);

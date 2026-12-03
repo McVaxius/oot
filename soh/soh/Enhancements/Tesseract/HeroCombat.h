@@ -9,6 +9,7 @@ void Tesseract_HeroBeginSwing(PlayState* play, Player* player);
 void Tesseract_HeroChargeReleased(PlayState* play, Player* player);
 void Tesseract_HeroNockArrow(PlayState* play, Player* player);
 void Tesseract_HeroTrackBowAim(PlayState* play, Player* player);
+void Tesseract_HeroLandQuickStep(PlayState* play, Player* player);
 f32 Tesseract_HeroBowReadySpeed(PlayState* play, Player* player);
 f32 Tesseract_HeroBowRecoverySpeed(PlayState* play, Player* player);
 u8 Tesseract_HeroArrowExtraFlight(Actor* arrow);

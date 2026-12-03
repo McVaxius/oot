@@ -20,6 +20,7 @@ extern "C" {
 #include "objects/object_gi_hammer/object_gi_hammer.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 void EnTest_SetupStunned(EnTest* stalfos);
+void EnTest_SlashDown(EnTest* stalfos, PlayState* play);
 void EnTest_Stunned(EnTest* stalfos, PlayState* play);
 extern PlayState* gPlayState;
 }
@@ -29,6 +30,8 @@ namespace {
 constexpr float Reach = 60.0f;
 constexpr s16 ImpactFrame = 32;
 constexpr s16 GuardBreakTicks = 38;
+constexpr s16 BraceTicks = 28;
+constexpr u16 TimedBraceRules = 12;
 
 struct Darunia {
     Actor actor;
@@ -50,6 +53,7 @@ struct Darunia {
     s16 signatureCooldown;
     TesseractPartyBody body;
     Actor* brokenGuard;
+    Actor* braceTarget;
     s16 brace;
     bool burst;
     bool credited;
@@ -83,7 +87,15 @@ void StopSwing(Darunia& darunia) {
     darunia.shieldContactCount = 0;
 }
 
+void ClearTimedBrace(Darunia& darunia) {
+    if (darunia.braceTarget) {
+        darunia.braceTarget = nullptr;
+        darunia.brace = 0;
+    }
+}
+
 void Suspend(Darunia& darunia) {
+    ClearTimedBrace(darunia);
     StopSwing(darunia);
     darunia.target = nullptr;
     darunia.opening = nullptr;
@@ -105,6 +117,28 @@ bool ClearSwing(PlayState* play, Darunia& darunia, Actor* enemy) {
     s32 bgId;
     return !BgCheck_ProjectileLineTest(&play->colCtx, &start, &enemy->focus.pos, &hit, &poly, true, true, true, true,
                                        &bgId);
+}
+
+bool ThreateningSlash(Darunia& darunia, EnTest& stalfos) {
+    auto& foe = stalfos.actor;
+    if (stalfos.actionFunc != EnTest_SlashDown ||
+        (stalfos.skelAnime.curFrame >= 7.0f && !stalfos.meleeWeaponState) ||
+        std::fabs(foe.world.pos.y - darunia.actor.world.pos.y) > 24.0f || foe.freezeTimer) {
+        return false;
+    }
+    const s16 angle = static_cast<s16>(Actor_WorldYawTowardActor(&foe, &darunia.actor) - foe.shape.rot.y);
+    return std::abs(static_cast<int>(angle)) < 0x3000;
+}
+
+bool BracedContact(PlayState* play, const Darunia& darunia) {
+    const auto& body = darunia.body.collider;
+    Actor* foe = darunia.braceTarget;
+    if (!darunia.brace || !(body.base.acFlags & AC_HIT) || !darunia.actor.colChkInfo.damage || !foe ||
+        body.base.ac != foe || !Tesseract_FieldCanTarget(play, foe)) {
+        return false;
+    }
+    const auto& sword = reinterpret_cast<const EnTest*>(foe)->swordCollider;
+    return body.info.acHit == &sword.base && body.info.acHitInfo == &sword.info && sword.info.toucher.damage >= 16;
 }
 
 bool WalkToward(PlayState* play, Darunia& darunia, Vec3f point, float stopDistance) {
@@ -195,7 +229,7 @@ void StartSwing(PlayState* play, Darunia& d, bool burst) {
     d.burst = burst;
     d.wave = d.credited = false;
     d.struckCount = 0;
-    if (d.action == TESS_ACTION_L40 || d.action == TESS_ACTION_MASTERY) d.brace = 28;
+    if (d.action == TESS_ACTION_L40 || d.action == TESS_ACTION_MASTERY) d.brace = BraceTicks;
     Animation_Change(&d.skeleton, (AnimationHeader*)gDaruniaHitLinkAnim, 1.5f, 17.0f, 38.0f, ANIMMODE_ONCE, -2.0f);
     d.swinging = true;
     d.walking = false;
@@ -239,7 +273,11 @@ void Update(Actor* actor, PlayState* play) {
         Suspend(darunia);
         return;
     }
-    if (!Tesseract_UpdatePartyBody(play, *actor, darunia.body, TESS_RECRUIT_DARUNIA, darunia.brace > 0)) {
+    const bool timedContact = BracedContact(play, darunia);
+    const bool braced = darunia.braceTarget ? timedContact : darunia.brace > 0;
+    const int chipResistance = timedContact && darunia.brace >= BraceTicks - 8 && !Tesseract_TrialRunning() ?
+        TesseractGear::SuffixBonus(TESS_RECRUIT_DARUNIA, TesseractGear::UncommonSuffix::SturdySole) : 0;
+    if (!Tesseract_UpdatePartyBody(play, *actor, darunia.body, TESS_RECRUIT_DARUNIA, braced, chipResistance)) {
         Suspend(darunia);
         darunia.brace = 0;
         darunia.label = "Darunia: Downed";
@@ -248,7 +286,13 @@ void Update(Actor* actor, PlayState* play) {
         return;
     }
     actor->draw = Draw;
-    if (darunia.brace) --darunia.brace;
+    if (timedContact) {
+        ClearTimedBrace(darunia);
+        darunia.hitLabel = "Darunia: Brace held!";
+        darunia.feedbackTicks = 19;
+    } else if (darunia.brace && !--darunia.brace) {
+        darunia.braceTarget = nullptr;
+    }
     if (darunia.signatureCooldown) --darunia.signatureCooldown;
     ResolveHit(play, darunia);
     if (darunia.opening && !Tesseract_DaruniaOpenedGuard(darunia.opening)) {
@@ -264,13 +308,25 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (darunia.swinging) {
         Swing(play, darunia);
-    } else if (!Tesseract_TrialNeeds(TESS_RECRUIT_DARUNIA, TESS_TRIAL_RECOVERY)) {
+    } else if (!darunia.braceTarget && !Tesseract_TrialNeeds(TESS_RECRUIT_DARUNIA, TESS_TRIAL_RECOVERY)) {
         darunia.target = regrouping && !Tesseract_TrialRunning() ? nullptr : Tesseract_SelectPartyTarget(play, *actor, TESS_RECRUIT_DARUNIA,
                                                                             darunia.action, !darunia.signatureCooldown);
         if (darunia.target) {
             darunia.walking = WalkToward(play, darunia, darunia.target->world.pos, 45.0f);
             if (darunia.cooldown == 0 && ClearSwing(play, darunia, darunia.target)) {
-                StartSwing(play, darunia, false);
+                if (darunia.action == TESS_ACTION_L25 && darunia.target->id == ACTOR_EN_TEST &&
+                    gSaveContext.ship.tesseract.rulesVersion >= TimedBraceRules && !Tesseract_TrialRunning()) {
+                    if (!darunia.body.recovery &&
+                        ThreateningSlash(darunia, *reinterpret_cast<EnTest*>(darunia.target))) {
+                        darunia.actor.shape.rot.y = Actor_WorldYawTowardActor(actor, darunia.target);
+                        darunia.walking = false;
+                        darunia.braceTarget = darunia.target;
+                        darunia.brace = BraceTicks;
+                        darunia.signatureCooldown = 59;
+                    }
+                } else {
+                    StartSwing(play, darunia, false);
+                }
             }
         } else {
             Player* player = GET_PLAYER(play);
@@ -292,6 +348,8 @@ void Update(Actor* actor, PlayState* play) {
         darunia.label = "Darunia: Fault Line";
     } else if (regrouping) {
         darunia.label = "Darunia: Regroup";
+    } else if (darunia.braceTarget) {
+        darunia.label = "Darunia: Brace";
     } else if (darunia.swinging) {
         darunia.label = "Darunia: Hammer strike";
     } else {
@@ -383,6 +441,7 @@ void ForgetActor(void* ref) {
         companion->opening = nullptr;
     }
     if (companion->brokenGuard == ref) companion->brokenGuard = nullptr;
+    if (companion->braceTarget == ref) ClearTimedBrace(*companion);
     for (u8 i = 0; i < companion->shieldContactCount; ++i) {
         if (companion->shieldContacts[i] == ref) companion->shieldContacts[i] = nullptr;
     }
@@ -438,7 +497,8 @@ Actor* Tesseract_DaruniaActor(bool includeDowned) {
 }
 
 bool Tesseract_StartDaruniaBurst(PlayState* play, Actor* target) {
-    if (!companion || companion->body.down || companion->swinging || companion->actor.room != play->roomCtx.curRoom.num ||
+    if (!companion || companion->body.down || companion->swinging || companion->braceTarget ||
+        companion->actor.room != play->roomCtx.curRoom.num ||
         !Tesseract_FieldCanTarget(play, target) || Actor_WorldDistXZToActor(&companion->actor, target) > 170.0f ||
         std::fabs(target->world.pos.y - companion->actor.world.pos.y) > 30.0f) return false;
     Vec3f from = companion->actor.world.pos, hit;
@@ -489,6 +549,7 @@ bool Tesseract_DaruniaOpenedGuard(Actor* target) {
 void Tesseract_DaruniaSetOrder(bool, bool regroup) {
     regrouping = regroup;
     if (companion && !companion->burst) {
+        ClearTimedBrace(*companion);
         companion->target = nullptr;
         companion->feedbackTicks = 0;
         StopSwing(*companion);

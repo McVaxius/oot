@@ -1043,7 +1043,12 @@ void TickSuffixField(PlayState* play) {
         InSuffixField(lead.world.pos, radius, 18.0f)) {
         const s16 yaw = Math_Vec3f_Yaw(&field.point, &lead.world.pos);
         if (Tesseract_CreatureLane(play, &lead.world.pos, yaw, 20.0f)) {
-            Actor_SetPlayerKnockbackSmallNoDamage(play, current.members[0].actor, 3.0f, yaw, 6.0f);
+            const bool dry = !(lead.bgCheckFlags & BGCHECKFLAG_WATER) &&
+                             !(player->stateFlags1 & PLAYER_STATE1_IN_WATER);
+            const int resist = dry && !Tesseract_TrialRunning() ?
+                TesseractGear::SuffixBonus(0, TesseractGear::UncommonSuffix::PondReed) : 0;
+            Actor_SetPlayerKnockbackSmallNoDamage(play, current.members[0].actor, 3.0f * (100 - resist) / 100.0f,
+                                                 yaw, 6.0f);
             field.knockedBack = true;
         }
     }
@@ -1054,8 +1059,8 @@ void TickSuffixField(PlayState* play) {
         if (!actor || !actor->update || !InSuffixField(actor->world.pos, radius, 15.0f) ||
             (!fighter && (player->invincibilityTimer || !(lead.bgCheckFlags & BGCHECKFLAG_GROUND))) ||
             !Tesseract_GetFighterSheet(fighter, &sheet) || !sheet.currentHp) continue;
-        const int resistance =
-            std::clamp(sheet.effective[TESS_AFFINITY_FIRE] + sheet.effective[TESS_AFFINITY_MAGIC], -50, 75);
+        const int resistance = std::clamp(sheet.effective[TESS_AFFINITY_FIRE] + sheet.effective[TESS_AFFINITY_MAGIC] +
+                                          TesseractGear::SummitResistance(play, fighter, *actor), -50, 75);
         const int damage = (4 * (100 - resistance) + 50) / 100;
         DefenseSparks(play, actor, { 255, 126, 49, 255 });
         if (fighter) Tesseract_ChangeFighterHealth(play, fighter, -damage);
@@ -1185,7 +1190,8 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
         TesseractFighterSheet sheet{};
         if (fighter >= TESS_RECRUIT_COUNT || !Tesseract_GetFighterSheet(fighter, &sheet)) return damage;
         const int resist = std::clamp(sheet.effective[TESS_AFFINITY_ICE] + sheet.effective[TESS_AFFINITY_MAGIC], -50, 75);
-        return std::max(1.0f, std::round(5.0f * (100 - resist) / 100.0f));
+        const float element = Tesseract_FieldGuardDamage(play, attack, target, 5.0f);
+        return std::max(1.0f, std::round(element * (100 - resist) / 100.0f));
     }
     if ((!ring && id != TESS_CREATURE_CINDERING && id != TESS_CREATURE_PENUMBRA) ||
         !InRoom(play, *current.room)) return damage;
@@ -1201,8 +1207,9 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
     const u8 type = ring ? TESS_AFFINITY_LIGHT : id == TESS_CREATURE_CINDERING ? TESS_AFFINITY_FIRE : TESS_AFFINITY_SHADOW;
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(fighter, &sheet);
-    const int resistance = std::clamp(sheet.effective[type] + sheet.effective[TESS_AFFINITY_MAGIC], -50, 75);
-    const float element = ring ? damage : 4.0f;
+    const int summit = type == TESS_AFFINITY_FIRE ? TesseractGear::SummitResistance(play, fighter, *target) : 0;
+    const int resistance = std::clamp(sheet.effective[type] + sheet.effective[TESS_AFFINITY_MAGIC] + summit, -50, 75);
+    const float element = ring ? Tesseract_FieldGuardDamage(play, attack, target, damage) : 4.0f;
     const float adjusted = std::max(1.0f, std::round(element * (100 - resistance) / 100.0f));
     return ring ? adjusted : damage + adjusted;
 }

@@ -3,6 +3,8 @@
 #include "z64.h"
 
 #ifdef __cplusplus
+f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* target, f32 damage);
+
 extern "C" {
 #endif
 

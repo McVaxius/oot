@@ -47,7 +47,9 @@ using TesseractGear::CommonPrefixDamage;
 using TesseractGear::EquippedBasicPrefix;
 using TesseractGear::EquippedCommonPrefix;
 using TesseractGear::EquippedUncommonPrefix;
+using TesseractGear::SuffixBonus;
 using TesseractGear::UncommonPrefix;
+using TesseractGear::UncommonSuffix;
 
 constexpr s16 GreenFlameOn = 0; // BBGREEN_FLAME_ON in EnBb
 constexpr s16 GreenFlameOff = 1;
@@ -142,6 +144,7 @@ struct Fighter {
     bool down;
     u8 action, remedyRecipient;
     bool signature, moving, burst, credited, shortenedSuppression;
+    bool protectRecovery;
     AllyWard naviWard;
     AllyWard spellWard;
     ShadowPassRoute shadowPass;
@@ -350,6 +353,19 @@ u16 ManaCost(int id, u8 action) {
         return 0;
     }
     return action == TESS_ACTION_L100 ? 8 : 3;
+}
+
+bool PreparingSupport(u8 id, u8 action) {
+    return IsRauruWard(id, action) || IsNaviAllyWard(id, action) ||
+           (id == TESS_RECRUIT_RUTO && (action == TESS_ACTION_L10 || action == TESS_ACTION_L55)) ||
+           action == TESS_ACTION_REVIVE;
+}
+
+void ProtectedAlly(Fighter& f) {
+    if (f.cooldown && !f.burst && !Tesseract_TrialRunning() &&
+        SuffixBonus(f.kit->id, UncommonSuffix::RestedHand)) {
+        f.protectRecovery = true;
+    }
 }
 
 bool PouchReady(PlayState* play) {
@@ -875,17 +891,32 @@ bool Step(PlayState* play, Actor& actor, Vec3f goal, float speed, bool hover = f
     return true;
 }
 
-void Formation(PlayState* play, Fighter& f) {
+Vec3f FormationPoint(PlayState* play, const Fighter& f) {
     Player* link = GET_PLAYER(play);
     bool right = gSaveContext.ship.tesseract.activeParty[0] != f.kit->id;
     s16 angle = link->actor.shape.rot.y + (right ? 0x5600 : -0x5600);
     Vec3f goal = link->actor.world.pos;
     goal.x += Math_SinS(angle) * 57;
     goal.z += Math_CosS(angle) * 57;
+    return goal;
+}
+
+void Formation(PlayState* play, Fighter& f) {
+    Player* link = GET_PLAYER(play);
+    const Vec3f goal = FormationPoint(play, f);
     if (f.actor.xzDistToPlayer > 260.0f && (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
         f.actor.world.pos = link->actor.world.pos;
     }
     f.moving = Step(play, f.actor, goal, f.actor.xzDistToPlayer > 90 ? 7.0f : 4.0f);
+}
+
+void MoveDuringSupport(PlayState* play, Fighter& f) {
+    if (f.windup <= 1 || f.burst || f.kit->id == TESS_RECRUIT_NAVI || Tesseract_TrialRunning() ||
+        !PreparingSupport(f.kit->id, f.action)) return;
+    const int speed = std::min(2, SuffixBonus(f.kit->id, UncommonSuffix::LightMantle));
+    if (!speed) return;
+    f.moving = Step(play, f.actor, FormationPoint(play, f), static_cast<float>(speed));
+    if (f.moving) Collider_UpdateCylinder(&f.actor, &f.body);
 }
 
 void Spark(PlayState* play, Vec3f point, Color_RGBA8 color) {
@@ -1077,6 +1108,7 @@ void Fire(PlayState* play, Fighter& f) {
     Vec3f aim = f.target->focus.pos;
     f.actor.shape.rot.y = Math_Vec3f_Yaw(&from, &aim);
     f.cooldown = f.kit->cooldown;
+    f.protectRecovery = false;
     if (f.signature) {
         f.signatureCooldown = f.cooldown + 20;
     }
@@ -1120,6 +1152,7 @@ void Fire(PlayState* play, Fighter& f) {
             if (prior < 75 && Math_Vec3f_DistXZ(&goal,&f.target->world.pos) > prior + 12 &&
                 Step(play, *ally, goal, 50)) {
                 Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+                ProtectedAlly(f);
                 break;
             }
         }
@@ -1345,6 +1378,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.lastTarget = nullptr;
     f.windup = f.flight = f.guarding = 0;
     f.burst = false;
+    f.protectRecovery = false;
     f.follow = f.evade = f.ward = 0;
     if (!keepFieldEffects) {
         f.naviWard = {};
@@ -1395,13 +1429,16 @@ void Fight(PlayState* play, Fighter& f) {
                 f.target = nullptr;
                 return;
             }
+            if (revive) MoveDuringSupport(play, f);
             if (--f.windup == 0) {
-                if (CombatNearby(play, f, revive) && (revive ? Tesseract_ReviveAlly(f.kit->id, f.remedyRecipient) :
-                                                              Tesseract_UseRedPotion(play, f.remedyRecipient))) {
+                if (CombatNearby(play, f, revive) &&
+                    (revive ? Tesseract_ReviveAlly(f.kit->id, f.remedyRecipient)
+                            : Tesseract_UseRedPotion(play, f.kit->id, f.remedyRecipient))) {
                     Spark(play, f.target->focus.pos, revive ? f.kit->color : Color_RGBA8{ 255, 100, 130, 255 });
                     if (f.remedyRecipient) Sfx_PlaySfxCentered(NA_SE_SY_HP_RECOVER);
                     Tesseract_RecordContribution(f.kit->id, TESS_OUTCOME_SUPPORT);
                     f.cooldown = f.kit->cooldown;
+                    f.protectRecovery = false;
                     f.signatureCooldown = 46;
                 }
                 f.target = nullptr;
@@ -1413,6 +1450,7 @@ void Fight(PlayState* play, Fighter& f) {
             f.windup = 0;
             return;
         }
+        MoveDuringSupport(play, f);
         if (--f.windup == 0) {
             Fire(play, f);
         }
@@ -1474,7 +1512,9 @@ void Fight(PlayState* play, Fighter& f) {
         f.moving = Step(play, f.actor, f.target->world.pos, 5);
         return;
     }
-    if (!f.cooldown && !f.flight && CanReach(play, f, f.target, range)) {
+    const int basicRecovery = f.protectRecovery && action == TESS_ACTION_BASIC ?
+        std::min(8, SuffixBonus(f.kit->id, UncommonSuffix::RestedHand)) : 0;
+    if (f.cooldown <= basicRecovery && !f.flight && CanReach(play, f, f.target, range)) {
         Vec3f flank{};
         if (f.kit->id == TESS_RECRUIT_IMPA && action != TESS_ACTION_BASIC) {
             flank = f.target->world.pos;
@@ -1556,6 +1596,7 @@ void Update(Actor* actor, PlayState* play) {
                 if (charge.pending) {
                     Spark(play, charge.hit, f.kit->color);
                     Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+                    if (IsNaviAllyWard(id, f.action)) ProtectedAlly(f);
                     charge.pending = false;
                 }
                 if (charge.contact && (!charge.threat || charge.contactFrame != play->gameplayFrames)) charge = {};
@@ -1579,7 +1620,7 @@ void Update(Actor* actor, PlayState* play) {
         f.body.base.acFlags &= ~AC_HIT;
         if (actor->colChkInfo.damage) {
             const int loss = TesseractGear::ResistGearDamage(
-                id, f.body.info, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12));
+                play, id, *actor, f.body.info, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12));
             const int hp = Tesseract_ChangeFighterHealth(play, id, -loss);
             actor->colChkInfo.health = std::clamp(hp, 0, 255);
         }
@@ -1606,8 +1647,8 @@ void Update(Actor* actor, PlayState* play) {
     if (f.recentFeint) --f.recentFeint;
     if (f.evade) --f.evade;
     if (f.recoverGuard) --f.recoverGuard;
-    if (f.cooldown) {
-        --f.cooldown;
+    if (f.cooldown && --f.cooldown == 0) {
+        f.protectRecovery = false;
     }
     if (f.signatureCooldown) {
         --f.signatureCooldown;
@@ -1623,6 +1664,7 @@ void Update(Actor* actor, PlayState* play) {
             }
             Spark(play, charge.hit, f.kit->color);
             Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+            if (IsRauruWard(id, f.action)) ProtectedAlly(f);
             f.spellWard = {};
         } else if (--f.spellWard.ticks == 0 || LivingWardAlly(play, charge.id) != charge.ally) {
             f.spellWard = {};
@@ -1990,6 +2032,22 @@ extern "C" bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* atta
     return true;
 }
 
+f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* target, f32 damage) {
+    if (!attack || !attack->actor || !target || target->id != actorId || damage <= 1.0f ||
+        !(attack->atFlags & AT_TYPE_ENEMY) || (attack->atFlags & AT_BOUNCED)) return damage;
+    for (const Fighter* caster : active) {
+        if (!caster || &caster->actor != target) continue;
+        const u8 id = caster->kit->id;
+        const Actor* threat = attack->actor;
+        if (!caster->windup || caster->burst || caster->down || caster->action == TESS_ACTION_RED_POTION ||
+            !ManaCost(id, caster->action) || !FieldActive(play) || Tesseract_TrialRunning() || !threat->update ||
+            (threat->room >= 0 && threat->room != play->roomCtx.curRoom.num)) return damage;
+        const int guard = std::min(75, SuffixBonus(id, UncommonSuffix::AmberThread));
+        return guard ? std::max(1.0f, std::floor(damage * (100 - guard) / 100.0f)) : damage;
+    }
+    return damage;
+}
+
 extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack, const Actor* receiver, f32 damage) {
     if (!attack || !attack->actor || attack->actor->id != actorId || !Tesseract_FieldCanTarget(play, receiver) || damage <= 0) {
         return damage;
@@ -2111,6 +2169,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             f.ward = 0;
             Tesseract_TrialEvent(id, TESS_TRIAL_WARD, threat);
             Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+            if (IsWardTechnique(id, f.action, f.burst)) ProtectedAlly(f);
         } else {
             s16 angle = Actor_WorldYawTowardPoint(&f.actor, &threat->world.pos) - f.actor.shape.rot.y;
             if (std::abs(static_cast<int>(angle)) > 0x4800) continue;

@@ -1,4 +1,5 @@
 #include "Campaign.h"
+#include "Gear.hpp"
 #include "GearSave.h"
 #include "soh/util.h"
 #include "Progression.h"
@@ -245,7 +246,7 @@ bool Tesseract_AssignRedPotion(bool assigned) {
     return true;
 }
 
-bool Tesseract_UseRedPotion(PlayState* play, u8 recipient) {
+bool Tesseract_UseRedPotion(PlayState* play, u8 provider, u8 recipient) {
     if (!play || !gSaveContext.ship.tesseractEnabled || !gSaveContext.ship.tesseract.redPotionAssigned ||
         (recipient != 0 && !Tesseract_IsInParty(recipient))) {
         return false;
@@ -259,8 +260,13 @@ bool Tesseract_UseRedPotion(PlayState* play, u8 recipient) {
         return false;
     }
     if (recipient == 0) {
+        using TesseractGear::SuffixBonus;
+        using TesseractGear::UncommonSuffix;
         const s32 hpBefore = sheet.currentHp;
-        Health_ChangeBy(play, static_cast<s16>(std::min<int>(MAX_HEALTH, sheet.hp - sheet.currentHp)));
+        const int bonus = SuffixBonus(recipient, UncommonSuffix::PackedSatchel) +
+                          SuffixBonus(provider, UncommonSuffix::FreshBandage);
+        const int capacity = MAX_HEALTH * (100 + bonus) / 100;
+        Health_ChangeBy(play, static_cast<s16>(std::min<int>(capacity, sheet.hp - sheet.currentHp)));
         Tesseract_GetFighterSheet(recipient, &sheet);
         if (sheet.currentHp <= hpBefore) return false;
     } else if (Tesseract_ChangeFighterHealth(play, recipient, sheet.hp - sheet.currentHp) <= sheet.currentHp) {
