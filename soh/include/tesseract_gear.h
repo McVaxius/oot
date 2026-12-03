@@ -20,7 +20,7 @@ typedef enum {
 } TesseractGearSlot;
 
 enum { TESS_GEAR_CAP = 10, TESS_GEAR_CLAIMS = 128, TESS_GEAR_OFFERS = 6 };
-enum { TESS_GEAR_NAMED_ROOMS = 2, TESS_GEAR_FINALE_CLAIM = 127 };
+enum { TESS_GEAR_NAMED_ROOMS = 3, TESS_GEAR_FINALE_CLAIM = 127 };
 typedef struct {
     u32 id; // Zero denotes an empty inventory cell. IDs remain stable when the item changes hands.
     u8 base;

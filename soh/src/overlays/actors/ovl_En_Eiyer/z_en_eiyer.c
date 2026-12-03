@@ -1,5 +1,6 @@
 #include "z_en_eiyer.h"
 #include "objects/object_ei/object_ei.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 
 #define FLAGS (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE)
@@ -14,7 +15,7 @@ void EnEiyer_SetupUnderground(EnEiyer* this);
 void EnEiyer_SetupInactive(EnEiyer* this);
 void EnEiyer_SetupAmbush(EnEiyer* this, PlayState* play);
 void EnEiyer_SetupGlide(EnEiyer* this);
-void EnEiyer_SetupStartAttack(EnEiyer* this);
+void EnEiyer_SetupStartAttack(EnEiyer* this, PlayState* play);
 void EnEiyer_SetupDiveAttack(EnEiyer* this, PlayState* play);
 void EnEiyer_SetupLand(EnEiyer* this);
 void EnEiyer_SetupHurt(EnEiyer* this);
@@ -250,8 +251,9 @@ void EnEiyer_SetupGlide(EnEiyer* this) {
     this->actionFunc = EnEiyer_Glide;
 }
 
-void EnEiyer_SetupStartAttack(EnEiyer* this) {
+void EnEiyer_SetupStartAttack(EnEiyer* this, PlayState* play) {
     this->actionFunc = EnEiyer_StartAttack;
+    Tesseract_CreatureElementTell(play, &this->actor);
 }
 
 void EnEiyer_SetupDiveAttack(EnEiyer* this, PlayState* play) {
@@ -444,7 +446,7 @@ void EnEiyer_Glide(EnEiyer* this, PlayState* play) {
     }
 
     if (this->timer == 0 && this->actor.yDistToPlayer < 0.0f && this->actor.xzDistToPlayer < 120.0f) {
-        EnEiyer_SetupStartAttack(this);
+        EnEiyer_SetupStartAttack(this, play);
     }
 
     Actor_PlaySfx_Flagged(&this->actor, NA_SE_EN_EIER_FLY - SFX_FLAG);
@@ -619,6 +621,11 @@ void EnEiyer_UpdateDamage(EnEiyer* this, PlayState* play) {
                 if (this->actor.colChkInfo.damage == 0) {
                     EnEiyer_SetupAmbush(this, play);
                 } else {
+                    // A buried Stinger dies on any damaging hit, even if it still has health.
+                    if (this->actor.colChkInfo.health && Tesseract_IsEncounterMember(&this->actor)) {
+                        this->actor.colChkInfo.health = 0;
+                        GameInteractor_ExecuteOnEnemyDefeat(&this->actor);
+                    }
                     EnEiyer_SetupDie(this);
                 }
             } else if (this->actor.colChkInfo.damageEffect == 1) {

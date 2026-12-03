@@ -1,5 +1,6 @@
 #include "Encounters.h"
 #include "Campaign.h"
+#include "Companions.h"
 #include "Gear.hpp"
 #include "Progression.h"
 #include "Story.h"
@@ -18,6 +19,7 @@
 extern "C" {
 #include "global.h"
 #include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
+#include "overlays/actors/ovl_En_Eiyer/z_en_eiyer.h"
 #include "overlays/actors/ovl_En_Firefly/z_en_firefly.h"
 #include "overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "overlays/actors/ovl_En_Wf/z_en_wf.h"
@@ -26,35 +28,47 @@ extern PlayState* gPlayState;
 
 namespace {
 constexpr u8 NativePackSize = 2;
+constexpr u8 MaxNativePackSize = 4;
 constexpr u16 CreatureDefenseRules = 4;
 constexpr u16 CreatureElementRules = 5;
 constexpr u16 CreaturePackRules = 6;
-enum CreatureRoom : u8 { Forest = 1, Fire = 2 };
+constexpr u16 VenomousRules = 8;
+constexpr u8 PoisonTickInterval = 20;
+constexpr u8 PoisonDuration = 3 * PoisonTickInterval;
+constexpr Color_RGBA8 PoisonColor{ 130, 255, 80, 255 };
+enum CreatureRoom : u8 { Forest = 1, Fire = 2, Jabu = 4 };
 
 struct PackRoom {
     s16 scene;
     s8 room;
     s16 species;
     s16 params;
-    s8 originals[NativePackSize]; // Source room actor-list indices, in lead order.
-    Vec3f additions[2 * NativePackSize]; // The first pair is used before recruitment.
+    s8 originals[MaxNativePackSize]; // Source room actor-list indices, in lead order.
+    Vec3f additions[2 * MaxNativePackSize]; // The first nativeCount positions are used before recruitment.
     u8 region;
     const char* name;
     u8 creatureRoom;
-    s8 adultOriginals[NativePackSize] = { -1, -1 };
+    u8 namedReward;
+    s8 adultOriginals[MaxNativePackSize] = { -1, -1, -1, -1 };
+    u8 nativeCount = NativePackSize;
 };
 
 const PackRoom Rooms[] = {
     { SCENE_FOREST_TEMPLE, 0, ACTOR_EN_WF, static_cast<s16>(0xFF00), { 0, 1 },
       { { -23, 309, 361 }, { 249, 309, 407 }, { -35, 309, 510 }, { 267, 309, 496 } }, TESS_GEAR_FOREST,
-      "Bramble", Forest },
+      "Bramble", Forest, 0 },
     { SCENE_FIRE_TEMPLE, 0, ACTOR_EN_FIREFLY, 0, { 0, 4 },
       { { -105, 360, 12 }, { 105, 373, 12 }, { -78, 344, -84 }, { 78, 354, -84 } },
-      TESS_GEAR_FIRE, "Cinderwing", Fire },
+      TESS_GEAR_FIRE, "Cinderwing", Fire, 1 },
     // Lower Trail bend and slope. Leave the other red Tektites in their authored positions.
     { SCENE_DEATH_MOUNTAIN_TRAIL, 0, ACTOR_EN_TITE, TEKTITE_RED, { 9, 11 },
       { { -2050, 264, 1840 }, { -2040, 322, 1370 }, { -1930, 262, 2000 }, { -1890, 332, 1290 } },
-      TESS_GEAR_REGION_COUNT, nullptr, 0, { 7, 6 } },
+      TESS_GEAR_REGION_COUNT, nullptr, 0, TESS_GEAR_NAMED_ROOMS, { 7, 6 } },
+    // The Boomerang room's Stingers share a flat floor beyond the shutter.
+    { SCENE_JABU_JABU, 9, ACTOR_EN_EIYER, 0xA, { 0, 1, 2, 3 },
+      { { 1462, -340, -4790 }, { 1670, -340, -4790 }, { 1462, -340, -4590 }, { 1670, -340, -4590 },
+        { 1490, -340, -4730 }, { 1630, -340, -4730 }, { 1490, -340, -4640 }, { 1630, -340, -4640 } },
+      TESS_GEAR_WATER, "Stinger", Jabu, 2, { -1, -1, -1, -1 }, MaxNativePackSize },
 };
 
 struct CreatureAffix {
@@ -111,7 +125,7 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_DRENCHED, Forest, "Drenched", "Resists Fire and takes extra Ice damage", "Try Ice instead of Fire!" },
     { TESS_CREATURE_LUMINOUS, Forest, "Luminous", "A heavy guard break releases a light ring", "Step back after breaking its guard!" },
     { TESS_CREATURE_PENUMBRA, Forest, "Penumbra", "A marked flank slash adds Shadow damage", "Turn to face its shadowed flank!" },
-    // Venomous starts with the rules-8 Stinger cohort in Jabu-Jabu.
+    { TESS_CREATURE_VENOMOUS, Jabu, "Venomous", "Its marked sting inflicts brief Poison", "Block or dodge its green sting!" },
     { TESS_CREATURE_STEAMING, Forest, "Steaming", "Leaves a slowing vapor trail after its dash", "Keep out of the vapor behind its dash!" },
     { TESS_CREATURE_EMBERCLAD, Forest, "Emberclad", "Heavy impacts break its armor and leave fire", "Break its armor with impact and clear the flames!" },
     { TESS_CREATURE_RIMECLAD, Forest, "Rimeclad", "Leaves slowing frost where it lands", "Give its landing spot room!" },
@@ -151,16 +165,16 @@ enum class FirstPackStrike { Pending, Packmate, Resolved };
 
 struct Encounter {
     const PackRoom* room = nullptr;
-    Member members[3 * NativePackSize]{};
+    Member members[3 * MaxNativePackSize]{};
     u8 count = 0;
     u8 remaining = 0;
-    u8 slot = 0;
     const CreatureAffix* affix = nullptr;
     std::string label;
     float strength = 1.0f;
     CreatureHazard hazards[3]{};
     Vec3f dashOrigin{};
     u32 frostSlowUntil[TESS_RECRUIT_COUNT]{};
+    u8 poisonFrames[TESS_RECRUIT_COUNT]{};
     Vec3f projectileImpact{};
     u32 projectileFrame = 0;
     bool projectilePending = false;
@@ -321,9 +335,12 @@ bool InRoom(PlayState* play, const PackRoom& room) {
 void ClearDepartedNamedLeads(PlayState* play) {
     if (!play || !gSaveContext.ship.tesseractEnabled || play->roomCtx.curRoom.num < 0) return;
     auto& defeated = gSaveContext.ship.tesseract.gear.namedLeadDefeated;
-    for (u8 slot = 0; defeated && slot < TESS_GEAR_NAMED_ROOMS; ++slot) {
-        if (play->sceneNum != Rooms[slot].scene || play->roomCtx.curRoom.num != Rooms[slot].room) {
-            defeated &= ~(1u << slot);
+    if (!defeated) return;
+    for (const auto& room : Rooms) {
+        // The Boomerang room has a permanent native clear. Keep its latch through partial-clear saves.
+        if (room.creatureRoom == Jabu || room.namedReward >= TESS_GEAR_NAMED_ROOMS) continue;
+        if (play->sceneNum != room.scene || play->roomCtx.curRoom.num != room.room) {
+            defeated &= ~(1u << room.namedReward);
         }
     }
 }
@@ -344,30 +361,31 @@ void SpawnPack() {
         ClearSnapshot();
         current = {};
     }
+    const auto& save = gSaveContext.ship.tesseract;
     for (u8 slot = 0; slot < ARRAY_COUNT(Rooms); ++slot) {
         const auto& room = Rooms[slot];
+        if (room.creatureRoom == Jabu && save.rulesVersion < VenomousRules) continue;
         if (!InRoom(play, room) || Flags_GetClear(play, room.room)) continue;
         const s8* nativeIndices = gSaveContext.sceneLayer >= SCENE_LAYER_ADULT_DAY && room.adultOriginals[0] >= 0
                                       ? room.adultOriginals
                                       : room.originals;
-        Actor* originals[NativePackSize]{};
+        Actor* originals[MaxNativePackSize]{};
         for (Actor* a = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; a; a = a->next) {
             if (a->room != room.room || a->id != room.species || !a->update) continue;
-            if (room.species == ACTOR_EN_TITE && a->params != room.params) continue;
+            if ((room.species == ACTOR_EN_TITE || room.species == ACTOR_EN_EIYER) && a->params != room.params) continue;
             const s16 index = GetActorListIndex(a);
-            for (unsigned i = 0; i < NativePackSize; ++i) {
+            for (unsigned i = 0; i < room.nativeCount; ++i) {
                 if (index == nativeIndices[i]) originals[i] = a;
             }
         }
         // A modified layout or absent native cohort keeps its own authored behavior.
-        if (!originals[0] || !originals[1]) continue;
-        const unsigned added = NativePackSize * (HasCombatRecruit() ? 2 : 1);
+        if (std::any_of(originals, originals + room.nativeCount, [](Actor* original) { return !original; })) continue;
+        const unsigned added = room.nativeCount * (HasCombatRecruit() ? 2 : 1);
         // The open Trail uses normal field combat and XP as the player moves between enemies.
         const bool tracked = room.name != nullptr;
         if (tracked) {
             current.room = &room;
-            current.slot = slot;
-            for (Actor* original : originals) current.members[current.count++].actor = original;
+            for (unsigned i = 0; i < room.nativeCount; ++i) current.members[current.count++].actor = originals[i];
         }
         for (unsigned i = 0; i < added; ++i) {
             const Vec3f p = room.additions[i];
@@ -375,10 +393,9 @@ void SpawnPack() {
             if (tracked && extra && extra->update) current.members[current.count++].actor = extra;
         }
         if (!tracked) break;
-        const bool completePack = current.count == NativePackSize + added;
+        const bool completePack = current.count == room.nativeCount + added;
         current.remaining = current.count;
         Snapshot(slot);
-        const auto& save = gSaveContext.ship.tesseract;
         if (completePack) current.affix = RollCreatureAffix(save, slot);
         if (current.affix) {
             current.legacy = save.rulesVersion < 2;
@@ -407,6 +424,7 @@ Member* Find(const Actor* actor) {
 }
 
 void PackmateFell(PlayState* play, Actor* actor);
+void TickPoison(PlayState* play);
 
 struct NativeGearFight {
     s16 scene;
@@ -541,7 +559,7 @@ void Defeat(void* ptr) {
     if (member && member->defeated) return;
     const bool namedLead = member == &current.members[0] && current.affix;
     auto& defeated = gSaveContext.ship.tesseract.gear.namedLeadDefeated;
-    const u8 bit = 1u << current.slot;
+    const u8 bit = namedLead ? 1u << current.room->namedReward : 0;
     const bool awardNamed = namedLead && !(defeated & bit) && CanAwardGear(gPlayState);
     if (actor->category == ACTORCAT_ENEMY && (!namedLead || awardNamed)) Tesseract_AwardEncounterXP(2);
     if (awardNamed) {
@@ -558,7 +576,7 @@ void Defeat(void* ptr) {
         if (!namedLead) PackmateFell(gPlayState, actor);
         if (current.remaining == 0) ClearSnapshot();
     }
-    if (awardNamed) TesseractGear::NamedDefeat(gPlayState, current.slot, current.room->region);
+    if (awardNamed) TesseractGear::NamedDefeat(gPlayState, current.room->namedReward, current.room->region);
     if (!namedLead) AwardEnemyGear(actor, member);
 }
 
@@ -594,7 +612,12 @@ void Register() {
         if (!InRoom(gPlayState, *current.room)) {
             ClearSnapshot();
             current = {};
-        } else if (current.affixSeen && current.members[0].actor && !current.members[0].defeated) {
+            return;
+        }
+        if (current.remaining && current.affix && current.affix->id == TESS_CREATURE_VENOMOUS) {
+            TickPoison(gPlayState);
+        }
+        if (current.affixSeen && current.members[0].actor && !current.members[0].defeated) {
             Tesseract_StoryNamedPack(gPlayState, current.members[0].actor, current.affix->id == TESS_CREATURE_FLEET,
                                      current.legacy ? nullptr : current.affix->warning);
         }
@@ -618,6 +641,10 @@ extern "C" f32 Tesseract_ScaleEncounterDamage(const Actor* attacker, const Actor
     if (Find(attacker)) return std::clamp(std::round(damage * current.strength), 1.0f, 255.0f);
     if (Find(defender)) return std::max(1.0f, std::round(damage / (1.0f + (current.strength - 1.0f) * 0.4f)));
     return damage;
+}
+
+extern "C" bool Tesseract_IsEncounterMember(const Actor* actor) {
+    return gSaveContext.ship.tesseractEnabled && current.room && InRoom(gPlayState, *current.room) && Find(actor);
 }
 
 extern "C" f32 Tesseract_EncounterTravelSpeed(const Actor* actor) {
@@ -862,6 +889,28 @@ bool Advance(PlayState* play, CreatureHazard& hazard, float step) {
 void FloorTell(PlayState* play, Actor* actor, Vec3f point, float radius) {
     Actor_SpawnFloorDustRing(play, actor, &point, radius, 7, 1.8f, 140, 12, false);
 }
+
+void TickPoison(PlayState* play) {
+    if (!Tesseract_FieldActive(play)) return;
+    for (u8 fighter = 0; fighter < TESS_RECRUIT_COUNT; ++fighter) {
+        auto& frames = current.poisonFrames[fighter];
+        if (!frames) continue;
+        --frames;
+        if (frames % PoisonTickInterval) continue;
+        Actor* actor = fighter ? Tesseract_ActiveCompanion(fighter) : &GET_PLAYER(play)->actor;
+        TesseractFighterSheet sheet{};
+        if (!actor || !actor->update || !Tesseract_GetFighterSheet(fighter, &sheet) || sheet.currentHp == 0) {
+            frames = 0;
+            continue;
+        }
+        const int resistance = std::clamp<int>(sheet.effective[TESS_AFFINITY_POISON], -50, 75);
+        const int damage = (4 * (100 - resistance) + 50) / 100;
+        DefenseSparks(play, actor, PoisonColor);
+        const bool alive = fighter ? Tesseract_ChangeFighterHealth(play, fighter, -damage) > 0
+                                   : Health_ChangeBy(play, static_cast<s16>(-damage)) != 0;
+        if (!alive) frames = 0;
+    }
+}
 }
 
 extern "C" bool Tesseract_CreatureFlightLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance) {
@@ -882,6 +931,10 @@ extern "C" void Tesseract_CreatureElementTell(PlayState* play, Actor* actor) {
         }
         case TESS_CREATURE_FROSTBITTEN:
         case TESS_CREATURE_RIMECLAD: DefenseSparks(play, actor, { 132, 224, 255, 255 }); break;
+        case TESS_CREATURE_VENOMOUS:
+            Tesseract_CreatureTell(play, actor);
+            DefenseSparks(play, actor, PoisonColor);
+            break;
         case TESS_CREATURE_LUMINOUS: DefenseSparks(play, actor, { 255, 243, 148, 255 }); break;
         case TESS_CREATURE_PENUMBRA: DefenseSparks(play, actor, { 179, 94, 255, 255 }); break;
         case TESS_CREATURE_STEAMING: DefenseSparks(play, actor, { 220, 237, 238, 255 }); break;
@@ -959,11 +1012,21 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
 }
 
 extern "C" void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target) {
-    if (!attack || !(attack->atFlags & AT_TYPE_ENEMY) || (attack->atFlags & AT_BOUNCED) ||
-        Tesseract_CreatureAffix(attack->actor) != TESS_CREATURE_FROSTBITTEN || !InRoom(play, *current.room)) return;
-    if (attack != &reinterpret_cast<const EnFirefly*>(attack->actor)->collider.base) return;
+    if (!attack || !(attack->atFlags & AT_TYPE_ENEMY) || (attack->atFlags & AT_BOUNCED)) return;
+    const auto id = Tesseract_CreatureAffix(attack->actor);
+    if ((id != TESS_CREATURE_VENOMOUS && id != TESS_CREATURE_FROSTBITTEN) || !InRoom(play, *current.room)) return;
+    if (id == TESS_CREATURE_FROSTBITTEN && attack != &reinterpret_cast<const EnFirefly*>(attack->actor)->collider.base) {
+        return;
+    }
+    if (id == TESS_CREATURE_VENOMOUS &&
+        (!current.affixSeen || attack != &reinterpret_cast<const EnEiyer*>(attack->actor)->collider.base)) return;
     const u8 fighter = FighterId(play, target);
     if (fighter >= TESS_RECRUIT_COUNT) return;
+    if (id == TESS_CREATURE_VENOMOUS) {
+        current.poisonFrames[fighter] = PoisonDuration;
+        DefenseSparks(play, target, PoisonColor);
+        return;
+    }
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(fighter, &sheet);
     const int resist = std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], 0, 65);
