@@ -12,7 +12,8 @@ enum Effect {
     ImpactArmor, SpellMitigation, WaterResistance, LightResistance, ShadowResistance, PhysicalArmor,
     SlowResistance, KnockbackResistance, LandingRecovery, BowRecovery, StillAim,
     WaterStagger, HazardFire, GuardChip, CastGuard, StepAim, SupportMovement, ProtectRecovery,
-    RemedyReceived, RemedyDelivered, PoisonTickReduction, FullPowerPoisonTickReduction, AllEffectCount
+    RemedyReceived, RemedyDelivered, PoisonTickReduction, FullPowerPoisonTickReduction,
+    LowHealthRemedy, LastAssignedRemedy, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -36,6 +37,7 @@ enum class UncommonSuffix : u8 {
     PackedSatchel = 21, FreshBandage,
     PondReed = 24, Summit, SturdySole, AmberThread, TrimFletching, LightMantle, RestedHand
 };
+enum class PouchSuffix : u8 { RescueBow = 36, LastRemedy = 52 };
 constexpr int CommonPrefixDamage = 2;
 constexpr u8 TemperedStagger = 6;
 struct Item {
@@ -74,6 +76,7 @@ Effect SuffixStat(const TesseractGearCopy& copy);
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix);
 s32 SuffixBonus(u8 fighter, CommonSuffix suffix);
 s32 SuffixBonus(u8 fighter, UncommonSuffix suffix);
+s32 SuffixBonus(u8 fighter, PouchSuffix suffix);
 s32 BonusHealth(u8 fighter);
 s32 BonusMana(u8 fighter);
 s32 PoisonTickResistance(u8 fighter);

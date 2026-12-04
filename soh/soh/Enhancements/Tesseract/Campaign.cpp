@@ -260,11 +260,21 @@ bool Tesseract_UseRedPotion(PlayState* play, u8 provider, u8 recipient) {
         return false;
     }
     if (recipient == 0) {
+        using TesseractGear::PouchSuffix;
         using TesseractGear::SuffixBonus;
         using TesseractGear::UncommonSuffix;
         const s32 hpBefore = sheet.currentHp;
-        const int bonus = SuffixBonus(recipient, UncommonSuffix::PackedSatchel) +
-                          SuffixBonus(provider, UncommonSuffix::FreshBandage);
+        int bonus = SuffixBonus(recipient, UncommonSuffix::PackedSatchel) +
+                    SuffixBonus(provider, UncommonSuffix::FreshBandage);
+        const int rescue = SuffixBonus(provider, PouchSuffix::RescueBow);
+        TesseractFighterSheet caster{};
+        if (rescue && Tesseract_GetFighterSheet(provider, &caster) && caster.currentHp > 0 &&
+            caster.currentHp <= caster.hp / 4) {
+            bonus += rescue;
+        }
+        if (std::find(potion + 1, end, ITEM_POTION_RED) == end) {
+            bonus += SuffixBonus(provider, PouchSuffix::LastRemedy);
+        }
         const int capacity = MAX_HEALTH * (100 + bonus) / 100;
         Health_ChangeBy(play, static_cast<s16>(std::min<int>(capacity, sheet.hp - sheet.currentHp)));
         Tesseract_GetFighterSheet(recipient, &sheet);
