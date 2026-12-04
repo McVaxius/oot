@@ -44,6 +44,9 @@ void EnMb_SpearGuardPrepareAndCharge(EnMb*, PlayState*);
 void EnMb_SpearPatrolPrepareAndCharge(EnMb*, PlayState*);
 void EnMb_SetupSpearEndChargeQuick(EnMb*);
 void EnTest_SlashDown(EnTest*, PlayState*);
+void EnTest_SlashDownEnd(EnTest*, PlayState*);
+void EnTest_Recoil(EnTest*, PlayState*);
+void EnTest_Stunned(EnTest*, PlayState*);
 void EnTest_SetupRecoil(EnTest*);
 extern PlayState* gPlayState;
 }
@@ -181,6 +184,7 @@ struct Fighter {
     Actor* baited;
     Actor* feintTarget;
     u32 feintFrame;
+    bool twinSecond;
     Actor* opening;
     u32 openingFrame;
     Actor* dispelled;
@@ -844,6 +848,33 @@ bool SheikFeintFollowupTarget(PlayState* play, Fighter& sheik, Actor* foe, u8 ac
     return !sheik.baited && foe && foe == sheik.feintTarget && foe->id == ACTOR_EN_TEST &&
            play->gameplayFrames - sheik.feintFrame <= SheikFeintWindow && VisibleInRoom(play, foe) &&
            CanReach(play, sheik, foe, action == TESS_ACTION_L40 ? FeintStrikeRange : sheik.kit->range);
+}
+
+bool IsTwinNeedles(const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_SHEIK && f.action == TESS_ACTION_L100 && !f.burst && !Tesseract_TrialRunning();
+}
+
+bool ExposedForTwinNeedles(PlayState* play, Fighter& sheik, Actor* foe) {
+    if (!VisibleInRoom(play, foe) || !CanReach(play, sheik, foe, sheik.kit->range)) return false;
+    if (foe->freezeTimer || GuardUp(foe) || (foe->colorFilterTimer && (foe->colorFilterParams & 0x4000))) return false;
+    if (foe->id == ACTOR_EN_TEST) {
+        const auto action = reinterpret_cast<const EnTest*>(foe)->actionFunc;
+        const bool feint = foe == sheik.feintTarget && play->gameplayFrames - sheik.feintFrame <= SheikFeintWindow;
+        return (action == EnTest_SlashDown && feint) ||
+               action == EnTest_SlashDownEnd || action == EnTest_Recoil || action == EnTest_Stunned;
+    }
+    if (foe->id == ACTOR_EN_WF) {
+        const int action = reinterpret_cast<const EnWf*>(foe)->action;
+        return action == WOLFOS_ACTION_STUNNED || action == WOLFOS_ACTION_RECOIL_FROM_BLOCKED_SLASH;
+    }
+    return false;
+}
+
+Actor* SecondNeedleTarget(PlayState* play, Fighter& sheik, const Actor* first) {
+    for (Actor* foe = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; foe; foe = foe->next) {
+        if (foe != first && ExposedForTwinNeedles(play, sheik, foe)) return foe;
+    }
+    return nullptr;
 }
 
 void ClearSheikFeint(Fighter& sheik) {
@@ -1525,6 +1556,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         const bool thrustCounter = id == TESS_RECRUIT_IMPA && action == TESS_ACTION_L70 && !Tesseract_TrialRunning();
         const bool casterNeedle = id == TESS_RECRUIT_SHEIK && IsSheikCasterNeedle(action);
         const bool feintFollowup = id == TESS_RECRUIT_SHEIK && IsSheikFeintFollowup(action);
+        const bool twinNeedles = id == TESS_RECRUIT_SHEIK && action == TESS_ACTION_L100 && !Tesseract_TrialRunning();
         const bool mirrorReturn = id == TESS_RECRUIT_NABOORU && IsMirrorReturn(action);
         const bool riposte = id == TESS_RECRUIT_NABOORU && action == TESS_ACTION_L55;
         const bool shieldStance = id == TESS_RECRUIT_NABOORU && action == TESS_ACTION_L70;
@@ -1535,7 +1567,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             (action != TESS_ACTION_BASIC && !riposte && !biggoronReaction && !feintFollowup &&
               f.signatureCooldown && !replacesInspection) ||
             ((warning || inspect || allyWard || spellWard || casterNeedle || shieldStance || woundedFeint || hoverPivot ||
-              twinIntercept || thrustCounter) && f.cooldown && !replacesInspection) ||
+              twinIntercept || thrustCounter || twinNeedles) && f.cooldown && !replacesInspection) ||
             (mirrorReturn && f.cooldown) || ((mirrorReturn || riposte || shieldStance) && f.recovery) ||
             (tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS &&
              (warning || allyWard || spellWard || mirrorReturn || shieldStance || IsWardTechnique(id, action, false)))) {
@@ -1576,6 +1608,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
                                    mirrorReturn ? IncomingMirrorFire(play, f, foe) != nullptr :
                                    casterNeedle ? SheikCasterNeedleTarget(play, f, foe) :
                                    feintFollowup ? SheikFeintFollowupTarget(play, f, foe, action) :
+                                   twinNeedles ? ExposedForTwinNeedles(play, f, foe) && SecondNeedleTarget(play, f, foe) :
                                    waterAttack ? RutoWaterTarget(play, f, foe) :
                                    biggoron ? BiggoronOrderTarget(play, f, foe, action) :
                                    CanReach(play, f, foe, warning || focusedMark || inspect || allyWard ||
@@ -1978,6 +2011,9 @@ void Fire(PlayState* play, Fighter& f) {
     if (casterNeedle && (!Tesseract_CanUseTechnique(id, f.action) || !SheikCasterNeedleTarget(play, f, f.target))) {
         return;
     }
+    const bool twinNeedles = IsTwinNeedles(f);
+    if (twinNeedles && (!Tesseract_CanUseTechnique(id, f.action) || !ExposedForTwinNeedles(play, f, f.target) ||
+                        !SecondNeedleTarget(play, f, f.target))) return;
     const bool feintFollowup = IsSheikFieldFeintFollowup(f);
     if (feintFollowup &&
         (!Tesseract_CanUseTechnique(id, f.action) || !SheikFeintFollowupTarget(play, f, f.target, f.action))) return;
@@ -2106,6 +2142,13 @@ void Fire(PlayState* play, Fighter& f) {
         aim.y = f.target->world.pos.y + 25.0f;
         SubmitHit(play, f, aim, 19);
         Spark(play, aim, f.kit->color);
+        return;
+    }
+    if (twinNeedles) {
+        f.twinSecond = false;
+        // Use the normal arrow entry so the native Stalfos body applies damage even during stun.
+        f.attack.info.toucher.dmgFlags = DMG_ARROW_NORMAL;
+        LaunchShot(f, from, aim, 28.0f);
         return;
     }
     if (casterNeedle) {
@@ -2254,6 +2297,13 @@ void CreditHit(Fighter& f) {
     f.credited = true;
     if (IsShadowPass(f)) return;
     const int id = f.kit->id;
+    if (IsTwinNeedles(f)) {
+        if (!f.twinSecond) {
+            Tesseract_RecordContribution(id, TESS_OUTCOME_HIT);
+            f.follow = 4;
+        }
+        return;
+    }
     if (IsTwinIntercept(f)) {
         if (!f.interceptSecond) Tesseract_RecordContribution(id, TESS_OUTCOME_HIT);
         return;
@@ -2373,7 +2423,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
             f.pivotHit = { hit, play->gameplayFrames, hit->colChkInfo.health };
         }
     }
-    if (IsRutoFieldWater(f) || IsSheikFieldFeintFollowup(f)) return;
+    if (IsRutoFieldWater(f) || IsSheikFieldFeintFollowup(f) || IsTwinNeedles(f)) return;
     const auto* casterBody = id == TESS_RECRUIT_SHEIK && hit->id == ACTOR_EN_ANUBICE ?
                              &reinterpret_cast<const EnAnubice*>(hit)->collider : nullptr;
     const bool needleContact = !bounced && casterBody && ExposedCaster(hit) &&
@@ -2543,6 +2593,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     if (f.feintAlly) ClearWoundedFeint(f);
     if (IsShadowPass(f)) EndShadowPass(f);
     if (f.kit->id == TESS_RECRUIT_SHEIK) ClearSheikFeint(f);
+    f.twinSecond = false;
     f.target = nullptr;
     f.lastTarget = nullptr;
     f.lastInspected = nullptr;
@@ -2630,6 +2681,14 @@ void Fight(PlayState* play, Fighter& f) {
     }
     const bool mirrorReturn = IsNabooruMirror(f);
     if (f.flight) {
+        if (IsTwinNeedles(f)) {
+            if (Tesseract_CanUseTechnique(f.kit->id, f.action) && ExposedForTwinNeedles(play, f, f.target)) {
+                TickShot(play, f);
+            } else {
+                f.flight = 0;
+            }
+            return;
+        }
         if (IsSheikFieldFeintFollowup(f)) {
             if (Tesseract_CanUseTechnique(f.kit->id, f.action) &&
                 SheikFeintFollowupTarget(play, f, f.target, f.action)) {
@@ -2732,6 +2791,20 @@ void Fight(PlayState* play, Fighter& f) {
     }
     if (f.follow) {
         if (--f.follow) return;
+        if (IsTwinNeedles(f)) {
+            if (Tesseract_CanUseTechnique(f.kit->id, f.action)) {
+                if (Actor* second = SecondNeedleTarget(play, f, f.target)) {
+                    f.target = f.lastTarget = second;
+                    f.twinSecond = true;
+                    f.credited = false;
+                    Vec3f from = Origin(f);
+                    Vec3f aim = second->focus.pos;
+                    f.actor.shape.rot.y = Math_Vec3f_Yaw(&from, &aim);
+                    LaunchShot(f, from, aim, 28.0f);
+                }
+            }
+            return;
+        }
         if (nabooruField && f.heavyBlock) {
             if (ChoosesNabooruRiposte(play, f)) {
                 f.target = f.heavyBlock;
@@ -3581,6 +3654,10 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
         const auto& foe = *reinterpret_cast<const EnTest*>(f.target);
         return receiver == &foe.bodyCollider.base || receiver == &foe.shieldCollider.base;
     }
+    if (IsTwinNeedles(f)) {
+        return attacker == &f.attack.base && receiver->actor == f.target &&
+               Tesseract_CanUseTechnique(f.kit->id, f.action) && ExposedForTwinNeedles(play, f, f.target);
+    }
     if (IsSheikFieldCasterNeedle(f)) {
         return attacker == &f.attack.base && receiver->actor == f.target &&
                Tesseract_CanUseTechnique(f.kit->id, f.action) && SheikCasterNeedleTarget(play, f, f.target);
@@ -3703,6 +3780,10 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
     }
     f.opening = nullptr;
     if (id == TESS_RECRUIT_SHEIK) ClearSheikFeint(f);
+    if (id == TESS_RECRUIT_SHEIK) {
+        if (!f.burst && f.action == TESS_ACTION_L100) f.follow = 0;
+        f.twinSecond = false;
+    }
     if (id == TESS_RECRUIT_IMPA) {
         if (f.interceptSecond && f.interceptHit.body) f.attack.base.atFlags &= ~AT_ON;
         f.interceptHit = {};
@@ -3948,6 +4029,7 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     const bool cleanHit = sweepHit || (!(attack->atFlags & AT_BOUNCED) && hurtbox && hurtbox->actor == receiver &&
         !(hurtbox->acFlags & (AC_HARD | AC_NO_DAMAGE)) && f.attack.info.atHitInfo &&
         !(f.attack.info.atHitInfo->bumperFlags & BUMP_NO_DAMAGE));
+    if (IsTwinNeedles(f) && (f.credited || (attack->atFlags & AT_BOUNCED))) return 0.0f;
     if (IsSheikFieldFeintFollowup(f)) {
         if (attack != &f.attack.base || !cleanHit || f.credited || f.target != receiver ||
             f.feintTarget != receiver || receiver->id != ACTOR_EN_TEST) return 0.0f;
