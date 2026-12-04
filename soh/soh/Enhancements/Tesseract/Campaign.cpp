@@ -259,13 +259,16 @@ bool Tesseract_UseRedPotion(PlayState* play, u8 provider, u8 recipient) {
         sheet.currentHp >= sheet.hp) {
         return false;
     }
+    using TesseractGear::PouchSuffix;
+    using TesseractGear::SuffixBonus;
+    using TesseractGear::UncommonSuffix;
+    const s32 hpBefore = sheet.currentHp;
+    const s32 missing = sheet.hp - hpBefore;
+    s32 amount = missing;
     if (recipient == 0) {
-        using TesseractGear::PouchSuffix;
-        using TesseractGear::SuffixBonus;
-        using TesseractGear::UncommonSuffix;
-        const s32 hpBefore = sheet.currentHp;
         int bonus = SuffixBonus(recipient, UncommonSuffix::PackedSatchel) +
                     SuffixBonus(provider, UncommonSuffix::FreshBandage);
+        if (Tesseract_RecentlyRevived(play, recipient)) bonus += SuffixBonus(provider, PouchSuffix::FirstAid);
         const int rescue = SuffixBonus(provider, PouchSuffix::RescueBow);
         TesseractFighterSheet caster{};
         if (rescue && Tesseract_GetFighterSheet(provider, &caster) && caster.currentHp > 0 &&
@@ -275,14 +278,15 @@ bool Tesseract_UseRedPotion(PlayState* play, u8 provider, u8 recipient) {
         if (std::find(potion + 1, end, ITEM_POTION_RED) == end) {
             bonus += SuffixBonus(provider, PouchSuffix::LastRemedy);
         }
-        const int capacity = MAX_HEALTH * (100 + bonus) / 100;
-        Health_ChangeBy(play, static_cast<s16>(std::min<int>(capacity, sheet.hp - sheet.currentHp)));
+        amount = std::min<int>(MAX_HEALTH * (100 + bonus) / 100, missing);
+        Health_ChangeBy(play, static_cast<s16>(amount));
         Tesseract_GetFighterSheet(recipient, &sheet);
         if (sheet.currentHp <= hpBefore) return false;
-    } else if (Tesseract_ChangeFighterHealth(play, recipient, sheet.hp - sheet.currentHp) <= sheet.currentHp) {
+    } else if (Tesseract_ChangeFighterHealth(play, recipient, amount) <= hpBefore) {
         return false;
     }
 
+    Tesseract_ClearRecentRevival(recipient);
     EmptyBottle(play, static_cast<u8>(potion - items));
     return true;
 }

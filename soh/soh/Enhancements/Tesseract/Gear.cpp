@@ -87,7 +87,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                 "Bow recovery", "Still aim", "Water push resist", "Hot-room Fire resist",
                                 "Guard chip resist", "Cast guard", "Step aim", "Support movement", "Protect recovery",
                                 "Lead remedy", "Rauru remedy", "Poison tick resist",
-                                  "Full-Power Poison tick resist", "Low-HP Rauru remedy", "Last Rauru remedy" };
+                                  "Full-Power Poison tick resist", "Low-HP Rauru remedy", "Last Rauru remedy", "Fresh revival remedy" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -103,7 +103,7 @@ enum class Stream : u32 {
     MinibossUncommonSuffix, BossUncommonSuffix,
     BossMagicPrefix,
     NamedPoisonSuffix = 38, QuestPoisonSuffix, MinibossPoisonSuffix, BossPoisonSuffix,
-    BossPouchSuffix = 42
+    BossPouchSuffix = 42, BossFirstAidSuffix = 43
 };
 constexpr u32 GearRules = 2;
 constexpr u16 BasicSuffixRules = 4;
@@ -113,6 +113,7 @@ constexpr u16 UncommonSuffixRules = 12;
 constexpr u16 RemedySuffixRules = 13;
 constexpr u16 PoisonSuffixRules = 18;
 constexpr u16 PouchSuffixRules = 20;
+constexpr u16 FirstAidRules = 24;
 constexpr int FacetsetResistance = 15;
 constexpr int FirstNamedClaim = 64;
 constexpr int FirstQuestClaim = 112;
@@ -345,12 +346,16 @@ constexpr SuffixEntry LongVigil = {
 constexpr SuffixEntry RescueBow = {
     "of the Rescue Bow", LowHealthRemedy, 10, 0, BaseBit(TESS_CHANNELING_ROD) | BaseBit(TESS_PRISM_FOCUS), Magic,
 };
+constexpr SuffixEntry FirstAid = {
+    "of First Aid", RevivedRemedy, 20, 0, BaseBit(TESS_PRISM_FOCUS), Magic,
+};
 constexpr SuffixEntry LastRemedy = {
     "of the Last Remedy", LastAssignedRemedy, 25, 0, BaseBit(TESS_PRISM_FOCUS), Rare,
 };
 
 static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == static_cast<u8>(PouchSuffix::RescueBow)) return &RescueBow;
+    if (suffix == static_cast<u8>(PouchSuffix::FirstAid)) return &FirstAid;
     if (suffix == static_cast<u8>(PouchSuffix::LastRemedy)) return &LastRemedy;
     if (suffix == ClearBloodId) return &ClearBlood;
     if (suffix == LongVigilId) return &LongVigil;
@@ -372,7 +377,7 @@ std::string SuffixValue(const TesseractGearCopy& copy) {
                          suffix->effect == CastGuard || suffix->effect == RemedyReceived ||
                          suffix->effect == RemedyDelivered || suffix->effect == PoisonTickReduction ||
                          suffix->effect == FullPowerPoisonTickReduction || suffix->effect == LowHealthRemedy ||
-                         suffix->effect == LastAssignedRemedy;
+                         suffix->effect == LastAssignedRemedy || suffix->effect == RevivedRemedy;
     const char* sign = suffix->effect == ProtectRecovery ? " -" : " +";
     return std::string(Effects[suffix->effect]) + sign + std::to_string(suffix->points) + (percent ? "%" : "");
 }
@@ -584,7 +589,8 @@ s32 SuffixBonus(u8 fighter, UncommonSuffix suffix) {
 }
 
 s32 SuffixBonus(u8 fighter, PouchSuffix suffix) {
-    if (gSaveContext.ship.tesseract.rulesVersion < PouchSuffixRules || fighter != TESS_RECRUIT_RAURU) return 0;
+    const u16 rules = suffix == PouchSuffix::FirstAid ? FirstAidRules : PouchSuffixRules;
+    if (gSaveContext.ship.tesseract.rulesVersion < rules || fighter != TESS_RECRUIT_RAURU) return 0;
     const auto* entry = SuffixFor(static_cast<u8>(suffix));
     return entry ? TotalModifier(fighter, entry->effect) : 0;
 }
@@ -1096,7 +1102,14 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
                        Stream::BossUncommonSuffix, claim);
     RollPoisonSuffix(copy, source == FightReward::Miniboss ? Stream::MinibossPoisonSuffix :
                      Stream::BossPoisonSuffix, claim);
-    if (source == FightReward::Boss) RollBossPouchSuffix(copy, claim);
+    if (source == FightReward::Boss) {
+        RollBossPouchSuffix(copy, claim);
+        constexpr u8 firstAid = static_cast<u8>(PouchSuffix::FirstAid);
+        if (gSaveContext.ship.tesseract.rulesVersion >= FirstAidRules && !copy.suffix &&
+            ValidSuffix(copy, firstAid) && Dice(Stream::BossFirstAidSuffix, claim)() % 3 == 0) {
+            copy.suffix = firstAid;
+        }
+    }
     Grant(copy, claim);
     Play_PerformSave(play);
     return true;

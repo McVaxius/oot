@@ -13,7 +13,7 @@ enum Effect {
     SlowResistance, KnockbackResistance, LandingRecovery, BowRecovery, StillAim,
     WaterStagger, HazardFire, GuardChip, CastGuard, StepAim, SupportMovement, ProtectRecovery,
     RemedyReceived, RemedyDelivered, PoisonTickReduction, FullPowerPoisonTickReduction,
-    LowHealthRemedy, LastAssignedRemedy, AllEffectCount
+    LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -41,7 +41,7 @@ enum class UncommonSuffix : u8 {
     PackedSatchel = 21, FreshBandage,
     PondReed = 24, Summit, SturdySole, AmberThread, TrimFletching, LightMantle, RestedHand
 };
-enum class PouchSuffix : u8 { RescueBow = 36, LastRemedy = 52 };
+enum class PouchSuffix : u8 { RescueBow = 36, FirstAid = 37, LastRemedy = 52 };
 constexpr int CommonPrefixDamage = 2;
 constexpr u8 TemperedStagger = 6;
 enum class ArtifactEffect : u8 { FifthNote = 100 };

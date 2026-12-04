@@ -54,6 +54,8 @@ bool Tesseract_TrySpendMana(u8 fighter, u16 amount);
 void Tesseract_RestoreMana(u8 fighter, u16 amount);
 s32 Tesseract_ChangeFighterHealth(struct PlayState* play, u8 fighter, s32 amount);
 bool Tesseract_ReviveAlly(u8 caster, u8 recipient);
+bool Tesseract_RecentlyRevived(struct PlayState* play, u8 fighter);
+void Tesseract_ClearRecentRevival(u8 fighter);
 void Tesseract_RestParty(struct PlayState* play);
 s16 Tesseract_LeadHealthChange(s16 amount);
 void Tesseract_FillLeadMagic(void);

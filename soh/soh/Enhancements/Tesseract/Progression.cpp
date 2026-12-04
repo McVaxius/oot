@@ -143,6 +143,34 @@ u16 trackedEncounter;
 s16 combatScene = -1, combatRoom = -1;
 u8 quietFrames;
 u32 contributionFrame[TESS_RECRUIT_COUNT];
+constexpr u32 FirstAidWindow = 120;
+struct RecentRevival {
+    u32 frame = 0;
+    s16 scene = -1;
+    s16 room = -1;
+};
+RecentRevival recentRevivals[TESS_RECRUIT_COUNT];
+bool leadReviving;
+
+void RememberRevival(PlayState* play, u8 id) {
+    if (play) recentRevivals[id] = { play->gameplayFrames, play->sceneNum, play->roomCtx.curRoom.num };
+}
+
+void TrackLeadRevival(PlayState* play) {
+    const auto state = play->gameOverCtx.state;
+    const bool down = (GET_PLAYER(play)->stateFlags1 & PLAYER_STATE1_DEAD) || gSaveContext.health <= 0;
+    if (down) {
+        recentRevivals[0] = {};
+        if (state >= GAMEOVER_REVIVE_START && state <= GAMEOVER_REVIVE_FADE_OUT) {
+            leadReviving = true;
+        } else if (state != GAMEOVER_INACTIVE) {
+            leadReviving = false;
+        }
+    } else if (leadReviving && !gSaveContext.healthAccumulator) {
+        leadReviving = false;
+        RememberRevival(play, 0);
+    }
+}
 struct QuickCast {
     u32 frame;
     s16 room;
@@ -520,6 +548,8 @@ void Tick() {
     }
     const auto room = play->roomCtx.curRoom.num;
     if (combatScene != play->sceneNum || combatRoom != room) {
+        std::fill_n(recentRevivals, TESS_RECRUIT_COUNT, RecentRevival{});
+        leadReviving = false;
         combatScene = play->sceneNum;
         combatRoom = room;
         ordinaryParticipants = 0;
@@ -527,6 +557,7 @@ void Tick() {
         quietFrames = 0;
         std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
     }
+    TrackLeadRevival(play);
     const u16 encounterKey = gSaveContext.ship.tesseract.encounterKey;
     // Leaving the room clears tracking above. A tracked pack that ends in place has resolved.
     if (trackedEncounter && !encounterKey) RecoverDowned();
@@ -593,6 +624,8 @@ bool QuestFlag(s16 flag) {
     }
 }
 void ResetRuntime() {
+    std::fill_n(recentRevivals, TESS_RECRUIT_COUNT, RecentRevival{});
+    leadReviving = false;
     ordinaryParticipants = trackedEncounter = quietFrames = 0;
     combatScene = combatRoom = -1;
     trial = {};
@@ -786,9 +819,14 @@ s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 id, s32 amount) {
     if (!id || !Tesseract_GetFighterSheet(id, &sheet) || !sheet.currentHp) return -1;
     auto& fighter = gSaveContext.ship.tesseract.fighters[id];
     int next = std::clamp(sheet.currentHp + amount, 0, sheet.hp);
-    if (!next && Tesseract_ConsumeFighterFairy(play, id)) {
-        next = std::max(1, sheet.hp / 2);
-        Sfx_PlaySfxCentered(NA_SE_EV_FIATY_HEAL);
+    if (!next) {
+        if (Tesseract_ConsumeFighterFairy(play, id)) {
+            next = std::max(1, sheet.hp / 2);
+            RememberRevival(play, id);
+            Sfx_PlaySfxCentered(NA_SE_EV_FIATY_HEAL);
+        } else {
+            recentRevivals[id] = {};
+        }
     }
     fighter.hpSpent = sheet.hp - next;
     fighter.downed = next == 0;
@@ -806,11 +844,26 @@ bool Tesseract_ReviveAlly(u8 caster, u8 recipient) {
     }
     fighters[recipient].hpSpent = sheet.hp - std::max(1, sheet.hp / 4);
     fighters[recipient].downed = false;
+    RememberRevival(gPlayState, recipient);
     return true;
+}
+
+bool Tesseract_RecentlyRevived(PlayState* play, u8 id) {
+    if (!play || id >= TESS_RECRUIT_COUNT || combatScene != play->sceneNum ||
+        combatRoom != play->roomCtx.curRoom.num) return false;
+    const auto& revival = recentRevivals[id];
+    return revival.scene == play->sceneNum && revival.room == play->roomCtx.curRoom.num &&
+           play->gameplayFrames - revival.frame <= FirstAidWindow;
+}
+
+void Tesseract_ClearRecentRevival(u8 id) {
+    if (id < TESS_RECRUIT_COUNT) recentRevivals[id] = {};
 }
 
 void Tesseract_RestParty(PlayState* play) {
     if (!gSaveContext.ship.tesseractEnabled) return;
+    std::fill_n(recentRevivals, TESS_RECRUIT_COUNT, RecentRevival{});
+    leadReviving = false;
     for (auto& fighter : gSaveContext.ship.tesseract.fighters) {
         fighter.hpSpent = fighter.manaSpent = 0;
         fighter.downed = false;
