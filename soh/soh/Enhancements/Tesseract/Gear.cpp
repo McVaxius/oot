@@ -86,7 +86,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                 "Shadow resist", "Armor", "Slow resist", "Push resist", "Landing pace",
                                 "Bow recovery", "Still aim", "Water push resist", "Hot-room Fire resist",
                                 "Guard chip resist", "Cast guard", "Step aim", "Support movement", "Protect recovery",
-                                "Lead remedy", "Rauru remedy" };
+                                "Lead remedy", "Rauru remedy", "Poison tick resist",
+                                  "Full-Power Poison tick resist" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -100,7 +101,8 @@ enum class Stream : u32 {
     MinibossUncommonPrefix, BossUncommonPrefix,
     QuestUncommonSuffix, VendorUncommonSuffix, OrdinaryUncommonSuffix, NamedUncommonSuffix,
     MinibossUncommonSuffix, BossUncommonSuffix,
-    BossMagicPrefix
+    BossMagicPrefix,
+    NamedPoisonSuffix = 38, QuestPoisonSuffix, MinibossPoisonSuffix, BossPoisonSuffix
 };
 constexpr u32 GearRules = 2;
 constexpr u16 BasicSuffixRules = 4;
@@ -108,6 +110,7 @@ constexpr u16 CommonPrefixRules = 7;
 constexpr u16 CommonSuffixRules = 10;
 constexpr u16 UncommonSuffixRules = 12;
 constexpr u16 RemedySuffixRules = 13;
+constexpr u16 PoisonSuffixRules = 18;
 constexpr int FacetsetResistance = 15;
 constexpr int FirstNamedClaim = 64;
 constexpr int FirstQuestClaim = 112;
@@ -321,7 +324,18 @@ constexpr SuffixEntry Suffixes[] = {
 };
 static_assert(ARRAY_COUNT(Suffixes) == static_cast<u8>(UncommonSuffix::RestedHand));
 
+constexpr u8 ClearBloodId = 31;
+constexpr u8 LongVigilId = 47;
+constexpr SuffixEntry ClearBlood = {
+    "of Clear Blood", PoisonTickReduction, 30, 1u << Stamina, BodyGear | Accessories, Magic,
+};
+constexpr SuffixEntry LongVigil = {
+    "of the Long Vigil", FullPowerPoisonTickReduction, 30, 1u << Stamina, BodyGear | Accessories, Rare,
+};
+
 static const SuffixEntry* SuffixFor(u8 suffix) {
+    if (suffix == ClearBloodId) return &ClearBlood;
+    if (suffix == LongVigilId) return &LongVigil;
     if (!suffix || suffix > ARRAY_COUNT(Suffixes)) return nullptr;
     const auto& entry = Suffixes[suffix - 1];
     return entry.name ? &entry : nullptr;
@@ -338,7 +352,8 @@ std::string SuffixValue(const TesseractGearCopy& copy) {
     const bool percent = (suffix->tier == Common && suffix->effect != PhysicalArmor && suffix->effect != StillAim) ||
                          suffix->effect == WaterStagger || suffix->effect == HazardFire || suffix->effect == GuardChip ||
                          suffix->effect == CastGuard || suffix->effect == RemedyReceived ||
-                         suffix->effect == RemedyDelivered;
+                         suffix->effect == RemedyDelivered || suffix->effect == PoisonTickReduction ||
+                         suffix->effect == FullPowerPoisonTickReduction;
     const char* sign = suffix->effect == ProtectRecovery ? " -" : " +";
     return std::string(Effects[suffix->effect]) + sign + std::to_string(suffix->points) + (percent ? "%" : "");
 }
@@ -353,6 +368,14 @@ Effect SuffixStat(const TesseractGearCopy& copy) {
     return suffix ? suffix->effect : None;
 }
 
+static bool HigherSuffixBand(const TesseractGearCopy& copy, AffixTier tier) {
+    if (copy.tier[0] >= tier) return true;
+    for (size_t i = 1; i < ARRAY_COUNT(copy.affix) && copy.affix[i]; ++i) {
+        if (copy.affix[i] > 0 && copy.tier[i] >= tier) return true;
+    }
+    return false;
+}
+
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
     const auto* entry = SuffixFor(suffix);
     if (!entry || !copy.id || !copy.affix[0] || copy.artifact ||
@@ -361,7 +384,8 @@ bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
         return false;
     }
     if (entry->tier == Basic ? copy.tier[0] != Basic :
-        entry->tier == Common ? !CommonBand(copy) : !UncommonBand(copy)) return false;
+        entry->tier == Common ? !CommonBand(copy) :
+        entry->tier == Uncommon ? !UncommonBand(copy) : !HigherSuffixBand(copy, entry->tier)) return false;
     return std::none_of(std::begin(copy.affix), std::end(copy.affix), [&](s8 effect) {
         return effect < 0 && (entry->drawbacks & (1u << -effect));
     });
@@ -504,6 +528,12 @@ static int TotalModifier(u8 fighter, int effect) {
 }
 s32 BonusHealth(u8 fighter) { return TotalModifier(fighter, MaxHealth); }
 s32 BonusMana(u8 fighter) { return TotalModifier(fighter, MaxMana); }
+
+s32 PoisonTickResistance(u8 fighter) {
+    if (gSaveContext.ship.tesseract.rulesVersion < PoisonSuffixRules) return 0;
+    const int clearBlood = TotalModifier(fighter, PoisonTickReduction);
+    return clearBlood + (Tesseract_FullPower(fighter) ? TotalModifier(fighter, FullPowerPoisonTickReduction) : 0);
+}
 
 s32 SuffixBonus(u8 fighter, CommonSuffix suffix) {
     return TotalModifier(fighter, Suffixes[static_cast<u8>(suffix) - 1].effect);
@@ -721,6 +751,12 @@ static void RollUncommonSuffix(TesseractGearCopy& copy, Stream source, u32 ident
     else if (ValidSuffix(copy, delivered)) copy.suffix = delivered;
 }
 
+static void RollPoisonSuffix(TesseractGearCopy& copy, Stream source, u32 identity, u32 sequence = 0) {
+    if (gSaveContext.ship.tesseract.rulesVersion < PoisonSuffixRules || copy.suffix) return;
+    const u8 suffix = ValidSuffix(copy, LongVigilId) ? LongVigilId : ClearBloodId;
+    if (ValidSuffix(copy, suffix) && Dice(source, identity, sequence)() % 3 == 0) copy.suffix = suffix;
+}
+
 static bool Drops(Stream source, u32 identity, u32 odds, u32 sequence = 0) {
     auto rng = Dice(source, identity, sequence);
     constexpr u64 range = u64(std::mt19937::max()) + 1;
@@ -846,6 +882,7 @@ static void QuestGear(GetItemEntry item) {
         RollBasicSuffix(copy, Stream::QuestBasicSuffix, claim);
         RollCommonSuffix(copy, Stream::QuestCommonSuffix, claim);
         RollUncommonSuffix(copy, Stream::QuestUncommonSuffix, claim);
+        RollPoisonSuffix(copy, Stream::QuestPoisonSuffix, claim);
         Grant(copy, claim);
         State().questBase[reward.base] = 1;
         State().claims[claim] = 1;
@@ -961,6 +998,7 @@ void NamedDefeat(PlayState* play, u8 encounter, u8 region) {
         RollUncommonPrefix(copy, Stream::NamedUncommonPrefix, identity, defeat);
         RollCommonSuffix(copy, Stream::NamedCommonSuffix, identity, defeat);
         RollUncommonSuffix(copy, Stream::NamedUncommonSuffix, identity, defeat);
+        RollPoisonSuffix(copy, Stream::NamedPoisonSuffix, identity, defeat);
         GrantRepeatable(copy);
     }
     campaign.namedClaims |= 1u << encounter;
@@ -986,6 +1024,8 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss) RollMagicBossPrefix(copy, claim);
     RollUncommonSuffix(copy, source == FightReward::Miniboss ? Stream::MinibossUncommonSuffix :
                        Stream::BossUncommonSuffix, claim);
+    RollPoisonSuffix(copy, source == FightReward::Miniboss ? Stream::MinibossPoisonSuffix :
+                     Stream::BossPoisonSuffix, claim);
     Grant(copy, claim);
     Play_PerformSave(play);
     return true;

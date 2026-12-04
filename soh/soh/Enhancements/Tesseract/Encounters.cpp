@@ -1090,7 +1090,8 @@ void TickPoison(PlayState* play) {
             frames = 0;
             continue;
         }
-        const int resistance = std::clamp<int>(sheet.effective[TESS_AFFINITY_POISON], -50, 75);
+        const int resistance = std::clamp<int>(sheet.effective[TESS_AFFINITY_POISON] +
+                                               TesseractGear::PoisonTickResistance(fighter), -50, 75);
         const int potency = mild ? 2 : strong ? 6 : 4;
         const int damage = (potency * (100 - resistance) + 50) / 100;
         DefenseSparks(play, actor, strong ? StrongPoisonColor : PoisonColor);
