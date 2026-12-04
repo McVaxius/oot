@@ -4905,6 +4905,12 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 Actor* ac = this->cylinder.base.ac;
                 s32 sp4C;
 
+                // Record the invulnerable roll before the native hit response can replace its action.
+                if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) &&
+                    this->actionFunc == Player_Action_Roll && this->invincibilityTimer < 0) {
+                    Tesseract_HeroEvaded(play, this);
+                }
+
                 if (ac->flags & ACTOR_FLAG_SFX_FOR_PLAYER_BODY_HIT) {
                     Player_PlaySfx(this, NA_SE_PL_BODY_HIT);
                 }
@@ -9879,9 +9885,6 @@ void Player_Action_Roll(Player* this, PlayState* play) {
     this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET;
 
     ocCollidedActor = NULL;
-    if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
-        Tesseract_HeroEvaded(play, this);
-    }
     animDone = LinkAnimation_Update(play, &this->skelAnime);
 
     if (LinkAnimation_OnFrame(&this->skelAnime, 8.0f)) {

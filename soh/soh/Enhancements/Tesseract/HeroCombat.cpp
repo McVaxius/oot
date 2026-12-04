@@ -369,8 +369,12 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player) {
 }
 
 extern "C" void Tesseract_HeroEvaded(PlayState* play, Player* player) {
-    if (player->invincibilityTimer < 0 && player->cylinder.base.acFlags & AC_HIT && Hostile(player->cylinder.base.ac)) {
-        evaded = player->cylinder.base.ac;
+    const auto& body = player->cylinder;
+    Actor* source = body.base.ac;
+    const Collider* attack = body.info.acHit;
+    if (player->invincibilityTimer < 0 && (body.base.acFlags & AC_HIT) && (body.info.bumperFlags & BUMP_HIT) &&
+        attack && body.info.acHitInfo && (attack->atFlags & AT_TYPE_ENEMY) && attack->actor == source && Hostile(source)) {
+        evaded = source;
         evadeFrame = play->gameplayFrames;
     }
 }
