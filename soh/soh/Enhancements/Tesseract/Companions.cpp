@@ -34,6 +34,7 @@ extern "C" {
 #include "src/overlays/actors/ovl_En_Bb/z_en_bb.h"
 #include "src/overlays/actors/ovl_En_Ik/z_en_ik.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
+#include "src/overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
 void EnAnubice_ShootFireball(EnAnubice*, PlayState*);
 void EnAnubice_SetupIdle(EnAnubice*, PlayState*);
@@ -212,6 +213,7 @@ struct Fighter {
         u32 frame;
         u8 health;
     } pivotHit{};
+    Actor* brightchannelTarget{};
 };
 
 s16 actorId = -1;
@@ -594,6 +596,36 @@ bool RutoWaterBlocked(const PlayState* play, const Actor* receiver) {
         if (guard && guard->actor == receiver && (guard->acFlags & AC_BOUNCED)) return true;
     }
     return false;
+}
+
+// The damage callback has already admitted a positive soft collider element.
+bool BrightchannelHitDealsDamage(const PlayState* play, const Actor* foe) {
+    if (foe->freezeTimer > 1 || RutoWaterBlocked(play, foe)) return false;
+    const u8 effect = foe->colChkInfo.damageEffect;
+    switch (foe->id) {
+        case ACTOR_EN_TEST:
+            // Native Stalfos discards another Light hit during its existing stun.
+            return reinterpret_cast<const EnTest*>(foe)->unk_7C8 != 0xB;
+        case ACTOR_EN_BB: {
+            const auto& bubble = *reinterpret_cast<const EnBb*>(foe);
+            constexpr u8 down = 3;
+            constexpr u8 stunned = 4;
+            if (bubble.action != down && foe->params >= ENBB_RED && (bubble.collider.base.atFlags & AT_BOUNCED)) {
+                return false;
+            }
+            return effect == 0x8 ? bubble.action != stunned : bubble.action != down || bubble.timer < 190;
+        }
+        case ACTOR_EN_IK: {
+            const auto& knuckle = *reinterpret_cast<const EnIk*>(foe);
+            // Armored Knuckles ignore the native Light Arrow reaction until their armor breaks.
+            return knuckle.unk_2F8 != 2 && knuckle.unk_2F8 != 3 &&
+                   effect != 0 && effect != 0xD && (effect != 0xE || knuckle.armorStatusFlag);
+        }
+        case ACTOR_EN_TITE:
+            return Tesseract_TektiteBodyTakesDamage(&reinterpret_cast<const EnTite*>(foe)->collider.base);
+        default:
+            return true;
+    }
 }
 
 bool IsShadowPass(const Fighter& f) {
@@ -1605,6 +1637,13 @@ void TickShadowPass(PlayState* play, Fighter& impa) {
 }
 
 void LaunchShot(Fighter& f, Vec3f from, Vec3f aim, float speed) {
+    const u8 id = f.kit->id;
+    const u32 flags = f.attack.info.toucher.dmgFlags;
+    const bool brightchannel = !f.burst && !Tesseract_TrialRunning() &&
+                               (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_NAVI) &&
+                               (flags == DMG_ARROW_LIGHT || flags == DMG_MAGIC_LIGHT) &&
+                               TesseractGear::EquippedMagicPrefix(id, TesseractGear::MagicPrefix::Brightchannel);
+    f.brightchannelTarget = brightchannel ? f.target : nullptr;
     f.shot = from;
     const float ratio = speed / std::max(1.0f, Math_Vec3f_DistXYZ(&from, &aim));
     f.velocity = { (aim.x-from.x)*ratio, (aim.y-from.y)*ratio, (aim.z-from.z)*ratio };
@@ -1811,6 +1850,7 @@ void Fire(PlayState* play, Fighter& f) {
         if (IsCaster(id)) Tesseract_CreatureCastCommitted(play, id);
     }
     f.credited = false;
+    f.brightchannelTarget = nullptr;
     Vec3f from = Origin(f);
     Vec3f aim = f.target->focus.pos;
     f.actor.shape.rot.y = Math_Vec3f_Yaw(&from, &aim);
@@ -2070,6 +2110,7 @@ void ResolveShieldStance(PlayState* play, Fighter& f) {
 }
 
 void ResolveHit(PlayState* play, Fighter& f) {
+    if (!f.flight || (f.attack.base.atFlags & AT_HIT)) f.brightchannelTarget = nullptr;
     if (f.counterpartStagger.target) f.counterpartStagger = {};
     if (f.riposteStagger.target) f.riposteStagger = {};
     f.pivotHit = {};
@@ -2258,6 +2299,7 @@ void Animate(Fighter& f, PlayState* play) {
 }
 
 void Cancel(Fighter& f, bool keepFieldEffects = false) {
+    f.brightchannelTarget = nullptr;
     f.riposteSwing = {};
     f.counterpartStagger = {};
     f.riposteStagger = {};
@@ -2912,6 +2954,7 @@ void Forget(void* ref) {
         if (f->pivotHit.target == ref) f->pivotHit = {};
         if (f->feintAlly && (f->feintAlly == ref || f->baited == ref)) ClearWoundedFeint(*f);
         if (f->lastInspected == ref) f->lastInspected = nullptr;
+        if (f->brightchannelTarget == ref) f->brightchannelTarget = nullptr;
         if (f->flanked == ref) f->flanked = nullptr;
         if (f->shadowPass.second == ref) f->shadowPass.second = nullptr;
         if (f->target == ref || f->lastTarget == ref) {
@@ -3451,7 +3494,16 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
         auto tether = std::find(f.tethered.begin(), f.tethered.end(), receiver);
         if (tether == f.tethered.end() || RutoWaterBlocked(play, receiver)) return 0.0f;
         *tether = nullptr;
+        if (f.action == TESS_ACTION_L100 && attack == &f.attack.base &&
+            TesseractGear::EquippedMagicPrefix(id, TesseractGear::MagicPrefix::Riverchannel)) {
+            damage += TesseractGear::MagicChannelDamage;
+        }
         Tesseract_CreatureWaterHit(play, const_cast<Actor*>(receiver));
+    }
+    if (f.brightchannelTarget == receiver && !f.burst && !Tesseract_TrialRunning() && attack == &f.attack.base &&
+        BrightchannelHitDealsDamage(play, receiver)) {
+        f.brightchannelTarget = nullptr;
+        damage += TesseractGear::MagicChannelDamage;
     }
     // Native AC damage already checked this receiver's collider and element.
     const bool lightAttack = (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_NAVI) &&

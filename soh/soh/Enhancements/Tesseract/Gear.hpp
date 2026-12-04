@@ -17,6 +17,7 @@ enum Effect {
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
 constexpr u16 UncommonPrefixRules = 11;
+constexpr u16 MagicPrefixRules = 17;
 enum class BasicPrefix : u8 {
     Keen = 1, Heavy, Truepoint, Stalwart, Steadyhand, Quickdraw, Clearcast, Broadgrip, Taut, Balanced
 };
@@ -26,6 +27,8 @@ enum class CommonPrefix : u8 {
 enum class UncommonPrefix : u8 {
     Needlewound = 21, Serrated, Longbite, Goblinwise, Rookguard, Sparkguard, Lowcenter, Fletched, Surechoke, Runners
 };
+enum class MagicPrefix : u8 { Brightchannel = 35, Riverchannel };
+constexpr int MagicChannelDamage = 3;
 enum class CommonSuffix : u8 {
     StillMind = 11, Floodgate, Daybreak, LongDusk, IronRib, LevelTrail, FirmGround, SoftLanding, TrimFlight, SlowStep
 };
@@ -63,6 +66,7 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix);
 bool EquippedBasicPrefix(u8 fighter, BasicPrefix prefix);
 bool EquippedCommonPrefix(u8 fighter, CommonPrefix prefix);
 bool EquippedUncommonPrefix(u8 fighter, UncommonPrefix prefix);
+bool EquippedMagicPrefix(u8 fighter, MagicPrefix prefix);
 const char* SuffixName(const TesseractGearCopy& copy);
 std::string SuffixValue(const TesseractGearCopy& copy);
 int SuffixTier(const TesseractGearCopy& copy);

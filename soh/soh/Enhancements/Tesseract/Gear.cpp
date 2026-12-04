@@ -99,7 +99,8 @@ enum class Stream : u32 {
     QuestUncommonPrefix, VendorUncommonPrefix, OrdinaryUncommonPrefix, NamedUncommonPrefix,
     MinibossUncommonPrefix, BossUncommonPrefix,
     QuestUncommonSuffix, VendorUncommonSuffix, OrdinaryUncommonSuffix, NamedUncommonSuffix,
-    MinibossUncommonSuffix, BossUncommonSuffix
+    MinibossUncommonSuffix, BossUncommonSuffix,
+    BossMagicPrefix
 };
 constexpr u32 GearRules = 2;
 constexpr u16 BasicSuffixRules = 4;
@@ -128,7 +129,7 @@ constexpr u64 BodyGear = BaseBit(TESS_FIELD_COAT) | BaseBit(TESS_FORGE_PLATE) | 
 constexpr u64 FieldShields =
     BaseBit(TESS_TRAILKEEPER_SHIELD) | BaseBit(TESS_KITE_SHIELD) | BaseBit(TESS_REED_BUCKLER);
 
-// The table index plus one is the saved EP001 through EP030 identity.
+// The table index plus one is the saved equipment prefix ID.
 constexpr PrefixEntry Prefixes[] = {
     { "Keen", "+1 slice damage", None,
       BaseBit(TESS_FIELD_SWORD) | BaseBit(TESS_SCOUT_BLADE) | BaseBit(TESS_DUNE_SCIMITAR) |
@@ -176,11 +177,18 @@ constexpr PrefixEntry Prefixes[] = {
     { "Surechoke", "Tighter volley grouping", None, BaseBit(TESS_SCOUT_BOW) | BaseBit(TESS_FAIRY_BOW),
       Uncommon, 1u << Dexterity },
     { "Runner's", "Quicker draw after stop", None, BaseBit(TESS_SCOUT_BOW), Uncommon },
+    {}, // EP031 Guardbreaker's
+    {}, // EP032 Skysplit
+    {}, // EP033 Groundsplit
+    {}, // EP034 Braidbound
+    { "Brightchannel", "Single Light hit +3", LightDamage, BaseBit(TESS_PRISM_FOCUS) | BaseBit(TESS_FAIRY_FOCUS),
+      Magic, 1u << Intelligence },
+    { "Riverchannel", "Area Water damage +3", WaterDamage, BaseBit(TESS_PRISM_FOCUS), Magic, 1u << Intelligence },
 };
-static_assert(ARRAY_COUNT(Prefixes) == static_cast<u8>(UncommonPrefix::Runners));
+static_assert(ARRAY_COUNT(Prefixes) == static_cast<u8>(MagicPrefix::Riverchannel));
 
 static const PrefixEntry* PrefixFor(u8 prefix) {
-    return prefix && prefix <= ARRAY_COUNT(Prefixes) ? &Prefixes[prefix - 1] : nullptr;
+    return prefix && prefix <= ARRAY_COUNT(Prefixes) && Prefixes[prefix - 1].name ? &Prefixes[prefix - 1] : nullptr;
 }
 
 const char* PrefixName(const TesseractGearCopy& copy) {
@@ -225,7 +233,11 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
         return copy.tier[0] == Basic && (entry->stat == None ||
             std::find(std::begin(copy.affix), std::end(copy.affix), -entry->stat) == std::end(copy.affix));
     }
-    if (entry->tier == Uncommon ? !UncommonBand(copy) : !CommonBand(copy)) return false;
+    if (entry->tier == Magic) {
+        if (copy.tier[0] != Magic) return false;
+    } else if (entry->tier == Uncommon ? !UncommonBand(copy) : !CommonBand(copy)) {
+        return false;
+    }
     return std::none_of(std::begin(copy.affix), std::end(copy.affix), [&](s8 effect) {
         return effect < 0 && (entry->drawbacks & (1u << -effect));
     });
@@ -445,6 +457,10 @@ bool EquippedUncommonPrefix(u8 fighter, UncommonPrefix prefix) {
     return gSaveContext.ship.tesseract.rulesVersion >= UncommonPrefixRules &&
            EquippedPrefix(fighter, static_cast<u8>(prefix));
 }
+bool EquippedMagicPrefix(u8 fighter, MagicPrefix prefix) {
+    return gSaveContext.ship.tesseract.rulesVersion >= MagicPrefixRules &&
+           EquippedPrefix(fighter, static_cast<u8>(prefix));
+}
 bool Equip(u32 id, u8 fighter, u8 slot) {
     auto* c = Find(id);
     if (!c || !Recruited(fighter) || !Eligible(fighter, c->base) || slot >= TESS_GEAR_SLOT_COUNT) return false;
@@ -639,6 +655,19 @@ static void RollUncommonPrefix(TesseractGearCopy& copy, Stream source, u32 ident
         if (ValidPrefix(copy, prefix)) pool[count++] = prefix;
     }
     if (count) copy.prefix = pool[Dice(source, identity, sequence)() % count];
+}
+
+static void RollMagicBossPrefix(TesseractGearCopy& copy, u32 claim) {
+    if (gSaveContext.ship.tesseract.rulesVersion < MagicPrefixRules || copy.tier[0] != Magic) return;
+    constexpr u8 bright = static_cast<u8>(MagicPrefix::Brightchannel);
+    constexpr u8 river = static_cast<u8>(MagicPrefix::Riverchannel);
+    const bool brightEligible = ValidPrefix(copy, bright);
+    const bool riverEligible = ValidPrefix(copy, river);
+    if (brightEligible && riverEligible) {
+        copy.prefix = Dice(Stream::BossMagicPrefix, claim)() % 2 ? river : bright;
+    } else if (brightEligible || riverEligible) {
+        copy.prefix = brightEligible ? bright : river;
+    }
 }
 
 static void RollBasicSuffix(TesseractGearCopy& copy, Stream source, u32 identity, u32 sequence = 0) {
@@ -954,6 +983,7 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     auto copy = Roll(base, rng, tier);
     RollUncommonPrefix(copy, source == FightReward::Miniboss ? Stream::MinibossUncommonPrefix :
                        Stream::BossUncommonPrefix, claim);
+    if (source == FightReward::Boss) RollMagicBossPrefix(copy, claim);
     RollUncommonSuffix(copy, source == FightReward::Miniboss ? Stream::MinibossUncommonSuffix :
                        Stream::BossUncommonSuffix, claim);
     Grant(copy, claim);
