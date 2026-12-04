@@ -33,12 +33,16 @@ extern "C" {
 #include "src/overlays/actors/ovl_En_Okuta/z_en_okuta.h"
 #include "src/overlays/actors/ovl_En_Bb/z_en_bb.h"
 #include "src/overlays/actors/ovl_En_Ik/z_en_ik.h"
+#include "src/overlays/actors/ovl_En_Mb/z_en_mb.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 #include "src/overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
 void EnAnubice_ShootFireball(EnAnubice*, PlayState*);
 void EnAnubice_SetupIdle(EnAnubice*, PlayState*);
 void EnBb_Green(EnBb*, PlayState*);
+void EnMb_SpearGuardPrepareAndCharge(EnMb*, PlayState*);
+void EnMb_SpearPatrolPrepareAndCharge(EnMb*, PlayState*);
+void EnMb_SetupSpearEndChargeQuick(EnMb*);
 void EnTest_SlashDown(EnTest*, PlayState*);
 void EnTest_SetupRecoil(EnTest*);
 extern PlayState* gPlayState;
@@ -79,6 +83,7 @@ constexpr int ForgeFollowupWindup = 6;
 constexpr float QuarryOverheadHeight = 26.0f;
 constexpr int CurrentSweepRadius = 84;
 constexpr u32 HoverPivotWindow = 75;
+constexpr int ThrustCounterWindup = 2;
 constexpr u32 SheikFeintWindow = 48;
 constexpr u32 LeadOpeningWindow = 36;
 constexpr float FeintStrikeRange = 84.0f;
@@ -681,6 +686,31 @@ bool ImpaGroundRoute(PlayState* play, Vec3f start, Vec3f& end) {
 Vec3f ImpaPositionAround(const Actor& target, s16 angle, float radius) {
     return { target.world.pos.x + Math_SinS(angle) * radius, target.world.pos.y,
              target.world.pos.z + Math_CosS(angle) * radius };
+}
+
+bool IsThrustCounter(const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_IMPA && f.action == TESS_ACTION_L70 && !f.burst && !Tesseract_TrialRunning();
+}
+
+bool SpearWindingUp(const Actor& foe, int ticksNeeded) {
+    if (foe.id != ACTOR_EN_MB || foe.freezeTimer) return false;
+    const auto& moblin = reinterpret_cast<const EnMb&>(foe);
+    return moblin.attack == 0 && moblin.timer3 >= ticksNeeded &&
+           (moblin.actionFunc == EnMb_SpearGuardPrepareAndCharge || moblin.actionFunc == EnMb_SpearPatrolPrepareAndCharge);
+}
+
+bool ThrustCounterTarget(PlayState* play, Fighter& impa, Actor* foe, int ticksNeeded, Vec3f& aim) {
+    if (!VisibleInRoom(play, foe) ||
+        foe->category != ACTORCAT_ENEMY || !SpearWindingUp(*foe, ticksNeeded) ||
+        !CanReach(play, impa, foe, impa.kit->range)) return false;
+    Vec3f origin = Origin(impa);
+    const s16 facing = Actor_WorldYawTowardPoint(foe, &origin) - foe->shape.rot.y;
+    if (std::abs(static_cast<int>(facing)) >= 0x2400) return false;
+    const auto& front = reinterpret_cast<const EnMb*>(foe)->frontShielding.elements[0].dim.vtx;
+    // The native front tris were placed by the Moblin's draw.
+    aim = { (front[1].x + front[2].x) * 0.5f, (front[1].y + front[2].y) * 0.5f,
+            (front[1].z + front[2].z) * 0.5f };
+    return Math_Vec3f_DistXYZ(&origin, &aim) <= impa.kit->range - 12.0f && Clear(play, origin, aim);
 }
 
 bool IsTwinIntercept(const Fighter& f) {
@@ -1399,6 +1429,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         const bool woundedFeint = IsWoundedFeint(id, action);
         const bool hoverPivot = id == TESS_RECRUIT_IMPA && action == TESS_ACTION_L40;
         const bool twinIntercept = id == TESS_RECRUIT_IMPA && action == TESS_ACTION_L100 && !Tesseract_TrialRunning();
+        const bool thrustCounter = id == TESS_RECRUIT_IMPA && action == TESS_ACTION_L70 && !Tesseract_TrialRunning();
         const bool casterNeedle = id == TESS_RECRUIT_SHEIK && IsSheikCasterNeedle(action);
         const bool feintFollowup = id == TESS_RECRUIT_SHEIK && IsSheikFeintFollowup(action);
         const bool mirrorReturn = id == TESS_RECRUIT_NABOORU && IsMirrorReturn(action);
@@ -1411,7 +1442,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             (action != TESS_ACTION_BASIC && !riposte && !biggoronReaction && !feintFollowup &&
               f.signatureCooldown && !replacesInspection) ||
             ((warning || inspect || allyWard || spellWard || casterNeedle || shieldStance || woundedFeint || hoverPivot ||
-              twinIntercept) && f.cooldown && !replacesInspection) ||
+              twinIntercept || thrustCounter) && f.cooldown && !replacesInspection) ||
             (mirrorReturn && f.cooldown) || ((mirrorReturn || riposte || shieldStance) && f.recovery) ||
             (tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS &&
              (warning || allyWard || spellWard || mirrorReturn || shieldStance || IsWardTechnique(id, action, false)))) {
@@ -1448,6 +1479,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             const bool reachable = woundedFeint ? WoundedFeintAlly(play, f, foe) != nullptr :
                                    hoverPivot ? HoverPivotPosition(play, f, foe, first) :
                                    twinIntercept ? TwinInterceptRoute(play, f, foe, first, second) :
+                                   thrustCounter ? ThrustCounterTarget(play, f, foe, ThrustCounterWindup + 2, first) :
                                    mirrorReturn ? IncomingMirrorFire(play, f, foe) != nullptr :
                                    casterNeedle ? SheikCasterNeedleTarget(play, f, foe) :
                                    feintFollowup ? SheikFeintFollowupTarget(play, f, foe, action) :
@@ -1460,7 +1492,8 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             if (masterySignature && id == TESS_RECRUIT_COUNTERPART && !WindingUp(foe)) return;
             const bool cleaveGuard = biggoron && action == TESS_ACTION_L40 && tactic == TESS_TACTIC_GUARD_UP;
             const bool inspectWeakness = inspect && tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS;
-            if (!reachable || (!cleaveGuard &&
+            const bool thrustInterrupt = thrustCounter && tactic == TESS_TACTIC_INTERRUPT;
+            if (!reachable || (!cleaveGuard && !thrustInterrupt &&
                                !(inspectWeakness ? NaviWeaknesses(foe) != 0 :
                                  Tesseract_FieldTacticMatches(play, foe, tactic, f.kit->damage)))) {
                 return;
@@ -1856,6 +1889,9 @@ void Fire(PlayState* play, Fighter& f) {
     if (hoverPivot && (!Tesseract_CanUseTechnique(id, f.action) ||
         !HoverPivotPosition(play, f, f.target, pivotPosition))) return;
     Vec3f first{}, second{};
+    if (IsThrustCounter(f) && (!Tesseract_CanUseTechnique(id, f.action) ||
+        !ThrustCounterTarget(play, f, f.target, ThrustCounterWindup, first) ||
+        Math_Vec3f_DistXYZ(&f.actor.world.pos, &f.impaActionPosition) > 4.0f)) return;
     if (IsTwinIntercept(f) && (!Tesseract_CanUseTechnique(id, f.action) ||
         !TwinInterceptRoute(play, f, f.target, first, second))) return;
     Actor* feintAlly = nullptr;
@@ -1926,6 +1962,11 @@ void Fire(PlayState* play, Fighter& f) {
     }
     // Hookshot establishes the tether. Water takes the native projectile damage response.
     f.attack.info.toucher.dmgFlags = waterAttack ? DMG_ARROW_NORMAL : f.kit->damage;
+    if (IsThrustCounter(f)) {
+        SubmitHit(play, f, first, 16);
+        Spark(play, first, f.kit->color);
+        return;
+    }
     if (IsTwinIntercept(f)) {
         f.interceptSecond = false;
         f.interceptLocked = GET_PLAYER(play)->focusActor == f.target;
@@ -2172,6 +2213,19 @@ void ResolveHit(PlayState* play, Fighter& f) {
     f.pivotHit = {};
     if (f.interceptSecond) f.interceptHit = {};
     if (f.quickCounter && !f.follow) f.quickCounter = false;
+    if (IsThrustCounter(f)) {
+        const bool bounced = (f.attack.base.atFlags & AT_BOUNCED) != 0;
+        f.attack.base.atFlags &= ~(AT_HIT | AT_BOUNCED);
+        f.attack.base.at = nullptr;
+        if (!bounced || f.windup || !Tesseract_CanUseTechnique(f.kit->id, f.action) ||
+            !VisibleInRoom(play, f.target) || !CanReach(play, f, f.target, f.kit->range) ||
+            !SpearWindingUp(*f.target, 1)) return;
+        // Only this Moblin's front tris admit this strike. BUMP_NO_AT_INFO suppresses AT_HIT.
+        EnMb_SetupSpearEndChargeQuick(reinterpret_cast<EnMb*>(f.target));
+        Spark(play, f.target->focus.pos, f.kit->color);
+        Tesseract_RecordContribution(f.kit->id, TESS_OUTCOME_INTERRUPT);
+        return;
+    }
     // Iron Knuckle shields can bounce a hit without setting AT_HIT.
     if (BiggoronField(f) && f.action == TESS_ACTION_L40 && (f.attack.base.atFlags & AT_BOUNCED) &&
         Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_L40)) {
@@ -2376,7 +2430,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.burst = false;
     f.cleanLanding = false;
     f.protectRecovery = false;
-    if (f.quickCounter && !f.follow) f.attack.base.atFlags &= ~AT_ON;
+    if (IsThrustCounter(f) || (f.quickCounter && !f.follow)) f.attack.base.atFlags &= ~AT_ON;
     f.quickCounter = false;
     f.follow = f.evade = f.ward = 0;
     if (f.kit->id == TESS_RECRUIT_RUTO) f.spellWard = {};
@@ -2668,9 +2722,11 @@ void Fight(PlayState* play, Fighter& f) {
         std::min(8, SuffixBonus(f.kit->id, UncommonSuffix::RestedHand)) : 0;
     if (f.cooldown <= basicRecovery && !f.flight && CanReach(play, f, f.target, range)) {
         Vec3f flank{};
+        const bool thrustCounter = f.kit->id == TESS_RECRUIT_IMPA && action == TESS_ACTION_L70 &&
+                                   !Tesseract_TrialRunning();
         const bool impaMove = f.kit->id == TESS_RECRUIT_IMPA &&
                               (action == TESS_ACTION_L40 || action == TESS_ACTION_L100) && !Tesseract_TrialRunning();
-        if (f.kit->id == TESS_RECRUIT_IMPA && action != TESS_ACTION_BASIC && !impaMove) {
+        if (f.kit->id == TESS_RECRUIT_IMPA && action != TESS_ACTION_BASIC && !impaMove && !thrustCounter) {
             flank = f.target->world.pos;
             const s16 angle = f.target->shape.rot.y + 0x5300;
             flank.x += Math_SinS(angle) * 35;
@@ -2692,6 +2748,12 @@ void Fight(PlayState* play, Fighter& f) {
         f.actor.shape.rot.y = Actor_WorldYawTowardPoint(&f.actor, &f.target->world.pos);
         if (IsSheikFieldCasterNeedle(f) && action == TESS_ACTION_L55) {
             f.windup = 1;
+            return;
+        }
+        if (thrustCounter) {
+            f.impaActionPosition = f.actor.world.pos;
+            f.attack.base.atFlags &= ~(AT_HIT | AT_BOUNCED);
+            f.windup = ThrustCounterWindup;
             return;
         }
         if (f.signature && f.kit->id == TESS_RECRUIT_IMPA && !impaMove) {
@@ -2795,6 +2857,7 @@ void Update(Actor* actor, PlayState* play) {
         }
         if (IsShadowPass(f)) EndShadowPass(f);
         if (IsTwinIntercept(f) && (f.windup || f.interceptHit.body)) Cancel(f, true);
+        if (IsThrustCounter(f)) Cancel(f, true);
         if (id == TESS_RECRUIT_NABOORU && !f.burst && !Tesseract_TrialRunning() &&
             (f.mirrorProjectile || f.shieldStance.ticks || f.heavyBlock ||
              (f.flight && f.action == TESS_ACTION_L100))) Cancel(f, true);
@@ -3390,6 +3453,12 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
     if (IsNabooruMirror(f) && f.action == TESS_ACTION_L100) {
         return attacker == &f.attack.base && receiver->actor == f.target && VisibleInRoom(play, f.target) &&
                Tesseract_CanUseTechnique(f.kit->id, f.action) && Clear(play, f.shot, f.target->focus.pos);
+    }
+    if (IsThrustCounter(f)) {
+        return attacker == &f.attack.base && receiver->actor == f.target &&
+               Tesseract_CanUseTechnique(f.kit->id, f.action) && VisibleInRoom(play, f.target) &&
+               SpearWindingUp(*f.target, 1) && CanReach(play, f, f.target, f.kit->range) &&
+               receiver == &reinterpret_cast<const EnMb*>(f.target)->frontShielding.base;
     }
     if (IsTwinIntercept(f)) {
         return attacker == &f.attack.base && receiver->actor == f.target && VisibleInRoom(play, f.target) &&
