@@ -113,6 +113,7 @@ constexpr u16 UncommonSuffixRules = 12;
 constexpr u16 RemedySuffixRules = 13;
 constexpr u16 PoisonSuffixRules = 18;
 constexpr u16 PouchSuffixRules = 20;
+constexpr u16 NamedDrawbackRules = 26;
 constexpr u16 FirstAidRules = 24;
 constexpr int FacetsetResistance = 15;
 constexpr int FirstNamedClaim = 64;
@@ -135,6 +136,38 @@ static_assert(TESS_GEAR_BASE_COUNT <= 64);
 constexpr u64 BaseBit(u8 base) { return u64{1} << base; }
 
 constexpr u64 BodyGear = BaseBit(TESS_FIELD_COAT) | BaseBit(TESS_FORGE_PLATE) | BaseBit(TESS_WARD_MANTLE);
+
+constexpr u64 Accessories =
+    BaseBit(TESS_THORN_GUARD) | BaseBit(TESS_QUICKSILVER_WRAP) | BaseBit(TESS_STILLWATER_BAND) |
+    BaseBit(TESS_ECHO_PENDANT) | BaseBit(TESS_RANCH_BELL) | BaseBit(TESS_IRON_KNOT) | BaseBit(TESS_FIELD_BEAD);
+constexpr u64 ResistanceBases = BodyGear | Accessories | BaseBit(TESS_TRAILKEEPER_SHIELD) |
+                                BaseBit(TESS_KITE_SHIELD) | BaseBit(TESS_REED_BUCKLER);
+
+struct NamedDrawback {
+    u8 id;
+    const char* name;
+    const char* value;
+    Effect effect;
+    AffixTier tier;
+    int points;
+    u64 bases;
+};
+
+constexpr NamedDrawback NamedDrawbacks[] = {
+    { 83, "Leadbound", "Dexterity -1", Dexterity, Basic, 1, BaseBit(TESS_QUICKSILVER_WRAP) },
+    { 85, "of the Poor Seal", "Poison resist -15%", PoisonResistance, Common, 15, ResistanceBases },
+    { 86, "of the Broken Hearth", "Fire resist -15%", FireResistance, Common, 15, ResistanceBases },
+    { 87, "of the Frost Crack", "Ice resist -15%", IceResistance, Common, 15, ResistanceBases },
+};
+
+static const NamedDrawback* FindNamedDrawback(u8 id, AffixTier tier) {
+    for (const auto& drawback : NamedDrawbacks) {
+        if (drawback.id == id && drawback.tier == tier) return &drawback;
+    }
+    return nullptr;
+}
+
+static bool ValidNamedDrawback(const TesseractGearCopy& copy, const NamedDrawback& drawback);
 constexpr u64 FieldShields =
     BaseBit(TESS_TRAILKEEPER_SHIELD) | BaseBit(TESS_KITE_SHIELD) | BaseBit(TESS_REED_BUCKLER);
 
@@ -205,21 +238,25 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
 }
 
 const char* PrefixName(const TesseractGearCopy& copy) {
+    if (const auto* drawback = FindNamedDrawback(copy.prefix, Basic)) return drawback->name;
     const auto* prefix = PrefixFor(copy.prefix);
     return prefix ? prefix->name : nullptr;
 }
 
 const char* PrefixValue(const TesseractGearCopy& copy) {
+    if (const auto* drawback = FindNamedDrawback(copy.prefix, Basic)) return drawback->value;
     const auto* prefix = PrefixFor(copy.prefix);
     return prefix ? prefix->value : nullptr;
 }
 
 int PrefixTier(const TesseractGearCopy& copy) {
+    if (const auto* drawback = FindNamedDrawback(copy.prefix, Basic)) return drawback->tier;
     const auto* prefix = PrefixFor(copy.prefix);
     return prefix ? prefix->tier : Basic;
 }
 
 Effect PrefixStat(const TesseractGearCopy& copy) {
+    if (const auto* drawback = FindNamedDrawback(copy.prefix, Basic)) return drawback->effect;
     const auto* prefix = PrefixFor(copy.prefix);
     return prefix ? prefix->stat : None;
 }
@@ -237,6 +274,7 @@ static bool UncommonBand(const TesseractGearCopy& copy) {
 }
 
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
+    if (const auto* drawback = FindNamedDrawback(prefix, Basic)) return ValidNamedDrawback(copy, *drawback);
     const auto* entry = PrefixFor(prefix);
     if (!entry || !copy.id || !copy.affix[0] || copy.artifact ||
         copy.base >= TESS_GEAR_BASE_COUNT || !(entry->bases & BaseBit(copy.base))) {
@@ -264,12 +302,6 @@ struct SuffixEntry {
     u64 bases;
     AffixTier tier = Basic;
 };
-
-constexpr u64 Accessories =
-    BaseBit(TESS_THORN_GUARD) | BaseBit(TESS_QUICKSILVER_WRAP) | BaseBit(TESS_STILLWATER_BAND) |
-    BaseBit(TESS_ECHO_PENDANT) | BaseBit(TESS_RANCH_BELL) | BaseBit(TESS_IRON_KNOT) | BaseBit(TESS_FIELD_BEAD);
-constexpr u64 ResistanceBases = BodyGear | Accessories | BaseBit(TESS_TRAILKEEPER_SHIELD) |
-                                BaseBit(TESS_KITE_SHIELD) | BaseBit(TESS_REED_BUCKLER);
 
 constexpr u64 GroundFootGear =
     BaseBit(TESS_TRAIL_BOOTS) | BaseBit(TESS_SURESTEP_GREAVES) | BaseBit(TESS_REED_SANDALS);
@@ -365,11 +397,13 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
 }
 
 const char* SuffixName(const TesseractGearCopy& copy) {
+    if (const auto* drawback = FindNamedDrawback(copy.suffix, Common)) return drawback->name;
     const auto* suffix = SuffixFor(copy.suffix);
     return suffix ? suffix->name : nullptr;
 }
 
 std::string SuffixValue(const TesseractGearCopy& copy) {
+    if (const auto* drawback = FindNamedDrawback(copy.suffix, Common)) return drawback->value;
     const auto* suffix = SuffixFor(copy.suffix);
     if (!suffix) return {};
     const bool percent = (suffix->tier == Common && suffix->effect != PhysicalArmor && suffix->effect != StillAim) ||
@@ -383,11 +417,13 @@ std::string SuffixValue(const TesseractGearCopy& copy) {
 }
 
 int SuffixTier(const TesseractGearCopy& copy) {
+    if (const auto* drawback = FindNamedDrawback(copy.suffix, Common)) return drawback->tier;
     const auto* suffix = SuffixFor(copy.suffix);
     return suffix ? suffix->tier : Basic;
 }
 
 Effect SuffixStat(const TesseractGearCopy& copy) {
+    if (const auto* drawback = FindNamedDrawback(copy.suffix, Common)) return drawback->effect;
     const auto* suffix = SuffixFor(copy.suffix);
     return suffix ? suffix->effect : None;
 }
@@ -401,6 +437,7 @@ static bool HigherSuffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 }
 
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
+    if (const auto* drawback = FindNamedDrawback(suffix, Common)) return ValidNamedDrawback(copy, *drawback);
     const auto* entry = SuffixFor(suffix);
     if (!entry || !copy.id || !copy.affix[0] || copy.artifact ||
         copy.base >= TESS_GEAR_BASE_COUNT || !(entry->bases & BaseBit(copy.base)) ||
@@ -413,6 +450,70 @@ bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
     return std::none_of(std::begin(copy.affix), std::end(copy.affix), [&](s8 effect) {
         return effect < 0 && (entry->drawbacks & (1u << -effect));
     });
+}
+
+static std::array<int, 5> CompensationPool(u8 base) {
+    return { Catalog[base].effect, Stamina, Armor, FireWard, SpellWard };
+}
+
+static bool CompensatesPenalty(Effect penalty, int benefit) {
+    if (benefit == penalty) return true;
+    if (penalty == FireResistance && (benefit == FireWard || benefit == HazardFire)) return true;
+    if ((penalty == FireResistance || penalty == IceResistance) &&
+        (benefit == SpellWard || benefit == SpellMitigation)) return true;
+    return penalty == PoisonResistance &&
+           (benefit == Stamina || benefit == PoisonTickReduction || benefit == FullPowerPoisonTickReduction);
+}
+
+static bool ValidNamedDrawback(const TesseractGearCopy& copy, const NamedDrawback& drawback) {
+    if (!copy.id || !copy.base || copy.base >= TESS_GEAR_BASE_COUNT || copy.artifact ||
+        !(drawback.bases & BaseBit(copy.base)) || copy.tier[0] > Common ||
+        (copy.affix[2] && (drawback.tier == Basic ? copy.suffix != 0 : copy.prefix != 0)) ||
+        CompensatesPenalty(drawback.effect, Catalog[copy.base].effect)) return false;
+
+    // Positive name rolls keep their original results, even if that leaves no legal drawback on this copy.
+    const auto* prefix = PrefixFor(copy.prefix);
+    if (prefix && CompensatesPenalty(drawback.effect, prefix->stat)) return false;
+    const auto* suffix = SuffixFor(copy.suffix);
+    if (suffix && CompensatesPenalty(drawback.effect, suffix->effect)) return false;
+
+    const int final = copy.affix[2] ? 2 : copy.affix[1] ? 1 : 0;
+    const int benefit = copy.affix[final];
+    const auto pool = CompensationPool(copy.base);
+    if (final == 0 || std::find(pool.begin(), pool.end(), benefit) == pool.end() ||
+        CompensatesPenalty(drawback.effect, benefit)) return false;
+    bool matched = false;
+    int originalPenalty = Catalog[copy.base].effect;
+    for (int i = 0; i < final; ++i) {
+        if (copy.tier[i + 1] != copy.tier[i] + 1 || benefit == originalPenalty) return false;
+        if (copy.tier[i] == drawback.tier && copy.affix[i] == -drawback.effect) {
+            matched = true;
+        } else if (copy.affix[i] != -originalPenalty) {
+            return false;
+        }
+        originalPenalty = originalPenalty == Stamina ? Armor : Stamina;
+    }
+    return matched;
+}
+
+bool ValidSignedAffix(s64 effect) {
+    return (effect != 0 && effect > -EffectCount && effect < EffectCount) ||
+           (effect >= -PoisonResistance && effect <= -FireResistance);
+}
+
+bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete) {
+    const auto* prefix = FindNamedDrawback(copy.prefix, Basic);
+    const auto* suffix = FindNamedDrawback(copy.suffix, Common);
+    if (prefix && suffix) return false;
+    if (prefix || suffix) return complete && ValidNamedDrawback(copy, prefix ? *prefix : *suffix);
+    return std::none_of(std::begin(copy.affix), std::end(copy.affix), [](s8 effect) { return effect <= -EffectCount; });
+}
+
+static const NamedDrawback* NamedDrawbackAt(const TesseractGearCopy& copy, int index) {
+    const auto tier = copy.tier[index];
+    const auto* drawback = tier == Basic ? FindNamedDrawback(copy.prefix, Basic) :
+                           tier == Common ? FindNamedDrawback(copy.suffix, Common) : nullptr;
+    return drawback && copy.affix[index] == -drawback->effect ? drawback : nullptr;
 }
 
 struct ArtifactPair {
@@ -554,10 +655,12 @@ bool Lock(u32 id) {
 static int Magnitude(u8 tier) { static const int points[] = { 1, 2, 3, 5, 7, 9, 12 }; return points[std::min<int>(tier,6)]; }
 static int Modifier(const TesseractGearCopy& c, int effect) {
     int sum = Catalog[c.base].effect == effect ? 2 : 0;
-    if (c.prefix && PrefixTier(c) == Basic && PrefixStat(c) == effect) ++sum;
+    if (const auto* prefix = PrefixFor(c.prefix); prefix && prefix->tier == Basic && prefix->stat == effect) ++sum;
     if (const auto* suffix = SuffixFor(c.suffix); suffix && suffix->effect == effect) sum += suffix->points;
     for (int i = 0; i < 3 && c.affix[i]; ++i) {
-        if (std::abs(c.affix[i]) == effect) sum += (c.affix[i] > 0 ? 1 : -1) * Magnitude(c.tier[i]);
+        if (std::abs(c.affix[i]) != effect) continue;
+        const auto* drawback = NamedDrawbackAt(c, i);
+        sum += drawback ? -drawback->points : (c.affix[i] > 0 ? 1 : -1) * Magnitude(c.tier[i]);
     }
     return sum;
 }
@@ -664,6 +767,7 @@ int Tier(const TesseractGearCopy& c) {
     return std::max({PrefixTier(c), SuffixTier(c), int(c.tier[0]), int(c.tier[1]), int(c.tier[2])});
 }
 std::string AffixValue(const TesseractGearCopy& c, int index) {
+    if (NamedDrawbackAt(c, index)) return {};
     return std::string(Effects[std::abs(c.affix[index])]) + (c.affix[index] > 0 ? " +" : " -") +
            std::to_string(Magnitude(c.tier[index]));
 }
@@ -677,6 +781,8 @@ std::string Detail(const TesseractGearCopy& c) {
         out += std::string(Tiers[SuffixTier(c)]) + " " + suffix + " - " + SuffixValue(c);
     }
     for (int i = 0; i < 3 && c.affix[i]; ++i) {
+        const auto value = AffixValue(c, i);
+        if (value.empty()) continue;
         if (!out.empty()) out += ", ";
         out += Tiers[c.tier[i]];
         out += ' ';
@@ -684,7 +790,7 @@ std::string Detail(const TesseractGearCopy& c) {
             out += artifact;
             out += " - ";
         }
-        out += AffixValue(c, i);
+        out += value;
     }
     return out.empty() ? "Unrolled" : out;
 }
@@ -860,7 +966,7 @@ static TesseractGearCopy Roll(u8 base, std::mt19937& rng, AffixTier startingTier
             ++tier;
             continue;
         }
-        std::array<int,5> pool = { Catalog[base].effect, Stamina, Armor, FireWard, SpellWard };
+        const auto pool = CompensationPool(base);
         int pos = rng() % pool.size();
         while (std::any_of(copy.affix, copy.affix+i, [&](s8 a){ return a == -pool[pos]; }))
             pos = (pos + 1) % pool.size();
@@ -870,6 +976,23 @@ static TesseractGearCopy Roll(u8 base, std::mt19937& rng, AffixTier startingTier
     }
     return copy;
 }
+static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng) {
+    if (gSaveContext.ship.tesseract.rulesVersion < NamedDrawbackRules || copy.affix[0] >= 0 || copy.artifact) return;
+    std::array<TesseractGearCopy, ARRAY_COUNT(NamedDrawbacks)> legal{};
+    size_t count = 0;
+    for (const auto& drawback : NamedDrawbacks) {
+        if (drawback.tier == Basic ? copy.prefix != 0 : copy.suffix != 0) continue;
+        for (int i = 0; i < 2 && copy.affix[i] < 0; ++i) {
+            if (copy.tier[i] != drawback.tier) continue;
+            auto candidate = copy;
+            candidate.affix[i] = -drawback.effect;
+            (drawback.tier == Basic ? candidate.prefix : candidate.suffix) = drawback.id;
+            if (ValidNamedDrawbackRoll(candidate, true)) legal[count++] = candidate;
+        }
+    }
+    if (count) copy = legal[rng() % count];
+}
+
 static TesseractGearCopy* AcquisitionCell(u8 base, u32 discard) {
     if (!base || base >= TESS_GEAR_BASE_COUNT) return nullptr;
     for (auto& c : State().owned[base]) if (!c.id) return discard ? nullptr : &c;
@@ -959,6 +1082,7 @@ static void QuestGear(GetItemEntry item) {
         RollCommonSuffix(copy, Stream::QuestCommonSuffix, claim);
         RollUncommonSuffix(copy, Stream::QuestUncommonSuffix, claim);
         RollPoisonSuffix(copy, Stream::QuestPoisonSuffix, claim);
+        NameRolledDrawback(copy, rng);
         Grant(copy, claim);
         State().questBase[reward.base] = 1;
         State().claims[claim] = 1;
@@ -979,7 +1103,8 @@ u32 BuyBase(u8 base) {
     return Catalog[base].slot <= TESS_OFF_HAND ? 2200 : 960;
 }
 static u32 Premium(const TesseractGearCopy& c) {
-    s32 points = 12 * (c.prefix ? Magnitude(PrefixTier(c)) : 0) + 12 * (c.suffix ? Magnitude(SuffixTier(c)) : 0);
+    s32 points = 12 * (PrefixFor(c.prefix) ? Magnitude(PrefixTier(c)) : 0) +
+                 12 * (SuffixFor(c.suffix) ? Magnitude(SuffixTier(c)) : 0);
     for (int i = 0; i < 3 && c.affix[i]; ++i)
         points += (c.affix[i] > 0 ? 12 : -8) * Magnitude(c.tier[i]);
     return BuyBase(c.base) * std::max(0,points) / 100;
@@ -998,6 +1123,7 @@ void PrepareOffers(PlayState* play, int merchant) {
         RollBasicSuffix(offer.copy, Stream::VendorBasicSuffix, i);
         RollCommonSuffix(offer.copy, Stream::VendorCommonSuffix, i);
         RollUncommonSuffix(offer.copy, Stream::VendorUncommonSuffix, i);
+        NameRolledDrawback(offer.copy, rng);
         offer.price = BuyBase(offer.copy.base) + Premium(offer.copy);
         changed = true;
     }
@@ -1055,6 +1181,7 @@ void OrdinaryDefeat(PlayState* play, u32 identity, u8 region) {
     RollBasicSuffix(copy, Stream::OrdinaryBasicSuffix, identity, sequence);
     RollCommonSuffix(copy, Stream::OrdinaryCommonSuffix, identity, sequence);
     RollUncommonSuffix(copy, Stream::OrdinaryUncommonSuffix, identity, sequence);
+    NameRolledDrawback(copy, rng);
     GrantRepeatable(copy);
     Play_PerformSave(play);
 }
@@ -1075,6 +1202,7 @@ void NamedDefeat(PlayState* play, u8 encounter, u8 region) {
         RollCommonSuffix(copy, Stream::NamedCommonSuffix, identity, defeat);
         RollUncommonSuffix(copy, Stream::NamedUncommonSuffix, identity, defeat);
         RollPoisonSuffix(copy, Stream::NamedPoisonSuffix, identity, defeat);
+        NameRolledDrawback(copy, rng);
         GrantRepeatable(copy);
     }
     campaign.namedClaims |= 1u << encounter;

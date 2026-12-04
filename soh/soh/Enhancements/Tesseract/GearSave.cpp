@@ -43,22 +43,28 @@ static TesseractGearCopy Decode(const Json& obj) {
     const auto slot = TesseractGear::Catalog[c.base].slot;
     if (c.wearer && (!TesseractGear::Eligible(c.wearer-1,c.base) ||
         (c.slot != slot && !(slot==TESS_ACCESSORY_ONE && c.slot==TESS_ACCESSORY_TWO)))) c.wearer = 0;
-    if (!obj.contains("affixes") || !obj["affixes"].is_array()) return c;
-    int i=0;
-    for (const auto& a : obj["affixes"]) {
-        if (i==3 || !a.is_array() || a.size()!=2 || !a[0].is_number_integer() || !a[1].is_number_integer()) break;
-        auto k=a[0].get<s64>(), t=a[1].get<s64>();
-        if (k<=-TesseractGear::EffectCount || !k || k>=TesseractGear::EffectCount || t<0 || t>6) break;
-        c.affix[i]=s8(k); c.tier[i++]=u8(t);
+    const auto affixes = obj.find("affixes");
+    const bool hasAffixes = affixes != obj.end() && affixes->is_array();
+    int i = 0;
+    if (hasAffixes) {
+        for (const auto& a : *affixes) {
+            if (i == 3 || !a.is_array() || a.size() != 2 || !a[0].is_number_integer() || !a[1].is_number_integer()) break;
+            if (a[0].is_number_unsigned() && a[0].get<u64>() >= TesseractGear::EffectCount) break;
+            const auto effect = a[0].get<s64>(), tier = a[1].get<s64>();
+            if (!TesseractGear::ValidSignedAffix(effect) || tier < 0 || tier > 6) break;
+            c.affix[i] = s8(effect);
+            c.tier[i++] = u8(tier);
+        }
     }
     const u8 artifact = Number(obj, "artifact", UINT8_MAX);
     if (TesseractGear::ValidArtifact(c.base, artifact) && i && c.affix[i - 1] > 0 && c.tier[i - 1] == 6) {
         c.artifact = artifact;
     }
-    const u8 prefix = Number(obj, "prefix", UINT8_MAX);
-    if (TesseractGear::ValidPrefix(c, prefix)) c.prefix = prefix;
-    const u8 suffix = Number(obj, "suffix", UINT8_MAX);
-    if (TesseractGear::ValidSuffix(c, suffix)) c.suffix = suffix;
+    c.prefix = Number(obj, "prefix", UINT8_MAX);
+    c.suffix = Number(obj, "suffix", UINT8_MAX);
+    if (!TesseractGear::ValidNamedDrawbackRoll(c, hasAffixes && size_t(i) == affixes->size())) return {};
+    if (!TesseractGear::ValidPrefix(c, c.prefix)) c.prefix = 0;
+    if (!TesseractGear::ValidSuffix(c, c.suffix)) c.suffix = 0;
     return c;
 }
 } // namespace

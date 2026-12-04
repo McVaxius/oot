@@ -398,7 +398,8 @@ int CopyColumn(GfxPrint& pr, int x, const TesseractGearCopy* c) {
     for (int i = 0; i < 3 && c->affix[i]; ++i) {
         const bool last = i == 2 || !c->affix[i + 1];
         const char* name = last && c->tier[i] == 6 ? ArtifactName(*c) : nullptr;
-        CompareAffix(pr, x, y, c->tier[i], AffixValue(*c, i), name);
+        const auto value = AffixValue(*c, i);
+        if (!value.empty()) CompareAffix(pr, x, y, c->tier[i], value, name);
     }
     Text(pr, x, y, std::string(c->locked ? "Locked " : "") + Who(*c), Ink::Green);
     return y + CompareLineHeight;

@@ -70,6 +70,8 @@ const char* PrefixValue(const TesseractGearCopy& copy);
 int PrefixTier(const TesseractGearCopy& copy);
 Effect PrefixStat(const TesseractGearCopy& copy);
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix);
+bool ValidSignedAffix(s64 effect);
+bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete);
 bool EquippedBasicPrefix(u8 fighter, BasicPrefix prefix);
 bool EquippedCommonPrefix(u8 fighter, CommonPrefix prefix);
 bool EquippedUncommonPrefix(u8 fighter, UncommonPrefix prefix);
