@@ -31,6 +31,7 @@
 #include "soh/Enhancements/randomizer/randomizer_grotto.h"
 #include "soh/Enhancements/Tesseract/Saria.h"
 #include "soh/Enhancements/Tesseract/Campaign.h"
+#include "soh/Enhancements/Tesseract/Companions.h"
 #include "soh/Enhancements/Tesseract/PartyMenu.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "soh/Enhancements/Tesseract/Encounters.h"
@@ -4938,7 +4939,20 @@ s32 func_808382DC(Player* this, PlayState* play) {
                     knockbackSpeed *= Tesseract_HeroKnockbackScale(hammerWindup);
                 }
                 const bool canTakeHit = !this->invincibilityTimer && this->actor.colChkInfo.damage != 0;
+                u32 steadyGrantFrame = 0;
+                const Actor* steadySource = NULL;
+                if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && canTakeHit &&
+                    this->actor.category == ACTORCAT_PLAYER) {
+                    steadySource = Tesseract_ApplyLeadSteadyHit(play, this, &steadyGrantFrame);
+                }
+                const s16 healthBefore = gSaveContext.health;
+                const u32 hpSpentBefore = gSaveContext.ship.tesseract.fighters[0].hpSpent;
                 func_80837C0C(play, this, sp4C, knockbackSpeed, 5.0f, Actor_WorldYawTowardActor(ac, &this->actor), 20);
+                if (steadySource != NULL &&
+                    (gSaveContext.health < healthBefore ||
+                     gSaveContext.ship.tesseract.fighters[0].hpSpent > hpSpentBefore)) {
+                    Tesseract_ConsumeLeadSteady(play, steadySource, steadyGrantFrame);
+                }
                 if (combatKnockup && this->actionFunc == Player_Action_8084377C &&
                     (this->stateFlags1 & PLAYER_STATE1_DAMAGED)) {
                     this->av1.actionVar1 = (s8)Tesseract_HeroLandingPace();

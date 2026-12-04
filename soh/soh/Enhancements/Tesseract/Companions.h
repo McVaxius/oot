@@ -3,12 +3,16 @@
 #include "z64.h"
 
 #ifdef __cplusplus
+void Tesseract_SteadyDaruniaAlly(PlayState* play, Actor& darunia);
 f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* target, f32 damage);
+bool Tesseract_FieldCleaveBodyTakesDamage(const Collider* receiver);
 f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target);
 
 extern "C" {
 #endif
 
+const Actor* Tesseract_PeekLeadSteady(PlayState* play, u32* grantFrame);
+void Tesseract_ConsumeLeadSteady(PlayState* play, const Actor* source, u32 grantFrame);
 bool Tesseract_FieldCanTarget(PlayState* play, const Actor* target);
 bool Tesseract_FieldActive(PlayState* play);
 bool Tesseract_FieldWindingUp(Actor* target);
@@ -22,6 +26,8 @@ bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, const Colli
                             const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f* hit);
 bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* attack, Actor* receiver);
 f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack, const Actor* receiver, f32 damage);
+void Tesseract_ObserveSteadyCleave(PlayState* play, const Collider* attack, const Collider* receiver,
+                                  const ColliderInfo* receiverInfo);
 
 #ifdef __cplusplus
 }

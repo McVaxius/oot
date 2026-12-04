@@ -15,7 +15,11 @@ f32 Tesseract_HeroBowRecoverySpeed(PlayState* play, Player* player);
 u8 Tesseract_HeroArrowExtraFlight(Actor* arrow);
 void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow);
 f32 Tesseract_HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage);
-f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver, ColliderInfo* info, f32 damage);
+f32 Tesseract_ResistDamageWithSteady(f32 damage, s32 resistance, f32* steadyDamage);
+f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver, ColliderInfo* info, f32 damage,
+                                  f32* steadyDamage);
+const Actor* Tesseract_ApplyLeadSteadyHit(PlayState* play, Player* player, u32* grantFrame);
+bool Tesseract_TektiteBodyTakesDamage(const Collider* receiver);
 void Tesseract_HeroDamageLanded(Actor* target);
 void Tesseract_HeroUpdateHandling(PlayState* play, Player* player, Input* input);
 bool Tesseract_HeroGuarded(PlayState* play, Player* player);

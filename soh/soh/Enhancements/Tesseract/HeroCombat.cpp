@@ -96,15 +96,7 @@ bool OpeningHitDealsDamage(const Collider& receiver, const ColliderInfo& hit, bo
         }
         case ACTOR_EN_TITE: {
             const auto& tektite = reinterpret_cast<const EnTite&>(target);
-            // Native EnTiteAction values are private to z_en_tite.c.
-            constexpr u8 idleAction = 0x6;
-            constexpr u8 stunnedAction = 0x7;
-            const u8 effect = target.colChkInfo.damageEffect;
-            if (&receiver != &tektite.collider.base || &hit != &tektite.colliderItem.info ||
-                tektite.action < idleAction || effect == 0xE) return false;
-            if (effect == 1 || effect == 0xF) return tektite.action != stunnedAction;
-            // Actor_UpdateAll decrements the native red filter before EnTite checks damage.
-            return target.colorFilterTimer <= 1 || !(target.colorFilterParams & 0x4000);
+            return &hit == &tektite.colliderItem.info && Tesseract_TektiteBodyTakesDamage(&receiver);
         }
         case ACTOR_EN_WF: {
             const auto& wolfos = reinterpret_cast<const EnWf&>(target);
@@ -175,6 +167,20 @@ void RegisterHero() {
 }
 static RegisterShipInitFunc registerHero(RegisterHero);
 } // namespace
+
+extern "C" bool Tesseract_TektiteBodyTakesDamage(const Collider* receiver) {
+    if (!receiver || !receiver->actor || receiver->actor->id != ACTOR_EN_TITE) return false;
+    const Actor& target = *receiver->actor;
+    const auto& tektite = reinterpret_cast<const EnTite&>(target);
+    // Native EnTiteAction values are private to z_en_tite.c.
+    constexpr u8 idleAction = 0x6;
+    constexpr u8 stunnedAction = 0x7;
+    const u8 effect = target.colChkInfo.damageEffect;
+    if (receiver != &tektite.collider.base || tektite.action < idleAction || effect == 0xE) return false;
+    if (effect == 1 || effect == 0xF) return tektite.action != stunnedAction;
+    // Actor_UpdateAll decrements the native red filter before EnTite checks damage.
+    return target.colorFilterTimer <= 1 || !(target.colorFilterParams & 0x4000);
+}
 
 extern "C" void Tesseract_HeroBeginSwing(PlayState* play, Player* player) {
     if (player == GET_PLAYER(play)) {
@@ -369,10 +375,27 @@ extern "C" void Tesseract_HeroEvaded(PlayState* play, Player* player) {
     }
 }
 
-extern "C" f32 Tesseract_HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage) {
+static f32 LeadSteadyRawDamage(f32 damage) {
+    return damage > 1.0f ? std::max(1.0f, std::floor(damage * (2.0f / 3.0f))) : 0.0f;
+}
+
+extern "C" f32 Tesseract_ResistDamageWithSteady(f32 damage, s32 resistance, f32* steadyDamage) {
+    const auto resist = [resistance](f32 amount) {
+        return std::max(1.0f, std::round(amount * (100 - resistance) / 100.0f));
+    };
+    if (steadyDamage) {
+        const f32 guarded = LeadSteadyRawDamage(damage);
+        *steadyDamage = guarded > 0.0f ? resist(guarded) : 0.0f;
+    }
+    return resist(damage);
+}
+
+static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* steadyDamage) {
     TesseractFighterSheet sheet{};
-    if (!Tesseract_GetFighterSheet(0, &sheet))
+    if (!Tesseract_GetFighterSheet(0, &sheet)) {
+        if (steadyDamage) *steadyDamage = LeadSteadyRawDamage(damage);
         return damage;
+    }
     const u8 type = TesseractGear::IncomingAffinity(*source, hitEffect);
     int resistance = sheet.effective[type] + TesseractGear::WaterContactResistance(0, *source);
     if (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE)
@@ -381,10 +404,15 @@ extern "C" f32 Tesseract_HeroResistDamage(const Actor* source, u8 hitEffect, f32
         resistance += TesseractGear::SummitResistance(gPlayState, 0, GET_PLAYER(gPlayState)->actor);
     if (type == TESS_AFFINITY_PHYSICAL)
         resistance += sheet.armor + TesseractGear::ImpactArmorBonus(0, hitEffect);
-    return std::max(1.0f, std::round(damage * (100 - std::clamp(resistance, -50, 75)) / 100.0f));
+    return Tesseract_ResistDamageWithSteady(damage, std::clamp(resistance, -50, 75), steadyDamage);
 }
 
-extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver, ColliderInfo* info, f32 damage) {
+extern "C" f32 Tesseract_HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage) {
+    return HeroResistDamage(source, hitEffect, damage, nullptr);
+}
+
+extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver, ColliderInfo* info, f32 damage,
+                                             f32* steadyDamage) {
     Actor* source = info->acHit ? info->acHit->actor : nullptr;
     if (!source || !info->acHitInfo || damage <= 0.0f)
         return damage;
@@ -396,7 +424,7 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
     auto& touch = info->acHitInfo->toucher;
     TesseractFighterSheet sheet{};
     if (target == &player->actor && (info->acHit->atFlags & AT_TYPE_ENEMY)) {
-        return Tesseract_HeroResistDamage(source, touch.effect, damage);
+        return HeroResistDamage(source, touch.effect, damage, steadyDamage);
     }
     if (!Hostile(target) || !(info->acHit->atFlags & AT_TYPE_PLAYER))
         return damage;

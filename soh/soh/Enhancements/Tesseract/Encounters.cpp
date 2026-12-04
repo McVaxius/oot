@@ -2,6 +2,7 @@
 #include "Campaign.h"
 #include "Companions.h"
 #include "Gear.hpp"
+#include "HeroCombat.h"
 #include "Progression.h"
 #include "Story.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -1165,7 +1166,8 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Ac
     return x * x + z * z >= inner * inner && x * x + z * z <= outer * outer;
 }
 
-extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage) {
+extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage,
+                                               f32* steadyDamage) {
     if (!(attack->atFlags & AT_TYPE_ENEMY) || (attack->atFlags & AT_BOUNCED)) return damage;
     const bool firstStrike = current.firstStrike == FirstPackStrike::Pending ||
         (current.firstStrike == FirstPackStrike::Packmate && current.firstStrikeFrame == play->gameplayFrames);
@@ -1191,7 +1193,7 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
         if (fighter >= TESS_RECRUIT_COUNT || !Tesseract_GetFighterSheet(fighter, &sheet)) return damage;
         const int resist = std::clamp(sheet.effective[TESS_AFFINITY_ICE] + sheet.effective[TESS_AFFINITY_MAGIC], -50, 75);
         const float element = Tesseract_FieldGuardDamage(play, attack, target, 5.0f);
-        return std::max(1.0f, std::round(element * (100 - resist) / 100.0f));
+        return Tesseract_ResistDamageWithSteady(element, resist, steadyDamage);
     }
     if ((!ring && id != TESS_CREATURE_CINDERING && id != TESS_CREATURE_PENUMBRA) ||
         !InRoom(play, *current.room)) return damage;
@@ -1210,8 +1212,10 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
     const int summit = type == TESS_AFFINITY_FIRE ? TesseractGear::SummitResistance(play, fighter, *target) : 0;
     const int resistance = std::clamp(sheet.effective[type] + sheet.effective[TESS_AFFINITY_MAGIC] + summit, -50, 75);
     const float element = ring ? Tesseract_FieldGuardDamage(play, attack, target, damage) : 4.0f;
-    const float adjusted = std::max(1.0f, std::round(element * (100 - resistance) / 100.0f));
-    return ring ? adjusted : damage + adjusted;
+    const float adjusted = Tesseract_ResistDamageWithSteady(element, resistance, ring ? steadyDamage : nullptr);
+    if (ring) return adjusted;
+    if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += adjusted;
+    return damage + adjusted;
 }
 
 extern "C" void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target) {
@@ -1336,24 +1340,29 @@ extern "C" void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor) {
 }
 
 extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
-                                              const ColliderInfo* hit, f32 damage) {
+                                              const ColliderInfo* hit, f32 damage, f32* steadyDamage) {
     if (!current.affix || current.affix->id < TESS_CREATURE_LAST_CINDER || !InRoom(play, *current.room) ||
         !attack->actor || !hit->acHitInfo || !(attack->atFlags & AT_TYPE_PLAYER) || (attack->atFlags & AT_BOUNCED) ||
         (target->acFlags & (AC_HARD | AC_NO_DAMAGE))) return damage;
     const u32 flags = hit->acHitInfo->toucher.dmgFlags;
+    const auto halveDamage = [steadyDamage, damage]() {
+        const auto halve = [](f32 amount) { return std::max(1.0f, std::floor(amount * 0.5f)); };
+        if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage = halve(*steadyDamage);
+        return halve(damage);
+    };
     switch (current.affix->id) {
         case TESS_CREATURE_COLD_WAKE: {
             const auto& pos = hit->bumper.hitPos;
             if ((flags & FireDamage) && current.suffixField.ticks &&
                 InSuffixField({ f32(pos.x), f32(pos.y), f32(pos.z) }, current.suffixField.radius, 53.0f)) {
-                return std::max(1.0f, std::floor(damage * 0.5f));
+                return halveDamage();
             }
             break;
         }
         case TESS_CREATURE_STOLEN_LIGHT:
             if ((flags & LightDamage) && std::any_of(std::begin(current.stolenLight), std::end(current.stolenLight),
                     [&](const auto& light) { return light.attack == attack->actor; })) {
-                return std::max(1.0f, std::floor(damage * 0.5f));
+                return halveDamage();
             }
             break;
         case TESS_CREATURE_TEMPERED_ASH: {
@@ -1365,7 +1374,7 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
                 current.temperedAsh = true;
                 DefenseSparks(play, target->actor, { 255, 145, 61, 255 });
             }
-            if (current.temperedAsh) return std::max(1.0f, std::floor(damage * 0.5f));
+            if (current.temperedAsh) return halveDamage();
             break;
         }
         default:

@@ -3042,6 +3042,42 @@ void CollisionCheck_SetInfoGetDamageTable(CollisionCheckInfo* info, s32 index, C
     CollisionCheck_SetInfo2(info, DamageTable_Get(index), init);
 }
 
+// Keep ordinary damage in the actor until the Lead body response accepts this contact.
+typedef struct {
+    const PlayState* play;
+    const Collider* body;
+    const Actor* attacker;
+    const Collider* attack;
+    const ColliderInfo* toucher;
+    const Actor* source;
+    u32 collisionFrame;
+    u32 grantFrame;
+    u8 normalDamage;
+    u8 guardedDamage;
+} LeadSteadyHit;
+
+static LeadSteadyHit sLeadSteadyHit;
+
+const Actor* Tesseract_ApplyLeadSteadyHit(PlayState* play, Player* player, u32* grantFrame) {
+    const LeadSteadyHit hit = sLeadSteadyHit;
+    u32 currentGrantFrame = 0;
+    sLeadSteadyHit.body = NULL;
+    if (hit.play != play || hit.body != &player->cylinder.base || hit.collisionFrame != play->gameplayFrames ||
+        hit.attacker != player->cylinder.base.ac || hit.attack != player->cylinder.info.acHit ||
+        hit.toucher != player->cylinder.info.acHitInfo || hit.normalDamage != player->actor.colChkInfo.damage ||
+        Tesseract_PeekLeadSteady(play, &currentGrantFrame) != hit.source || currentGrantFrame != hit.grantFrame) {
+        return NULL;
+    }
+
+    player->actor.colChkInfo.damage = hit.guardedDamage;
+    *grantFrame = hit.grantFrame;
+    return hit.source;
+}
+
+static u8 CollisionCheck_AddTesseractDamage(u8 accumulated, f32 damage) {
+    return CLAMP_MAX(accumulated + damage, 255);
+}
+
 /**
  * Apply AC damage effect
  */
@@ -3049,6 +3085,9 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
                                 ColliderInfo* info) {
     DamageTable* tbl;
     f32 damage;
+    f32 steadyDamage = 0.0f;
+    const Actor* steadySource = NULL;
+    u32 steadyGrantFrame = 0;
 
     if (collider->actor == NULL || !(collider->acFlags & AC_HIT)) {
         return;
@@ -3080,11 +3119,18 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
     if (!(collider->acFlags & AC_HARD)) {
         if (gSaveContext.ship.tesseractEnabled && damage > 0 && info->acHit != NULL) {
             const Collider* attack = info->acHit;
+            const Actor* threat = attack->actor;
+            if (collider == &GET_PLAYER(play)->cylinder.base && (attack->atFlags & AT_TYPE_ENEMY) &&
+                threat != NULL && threat->update != NULL &&
+                (threat->room < 0 || threat->room == play->roomCtx.curRoom.num)) {
+                steadySource = Tesseract_PeekLeadSteady(play, &steadyGrantFrame);
+            }
+            f32* guarded = steadySource != NULL ? &steadyDamage : NULL;
             if (!Tesseract_CreatureLightRing(attack) && !Tesseract_CreatureIceBolt(attack)) {
-                damage = Tesseract_HeroCollisionDamage(play, collider, info, damage);
+                damage = Tesseract_HeroCollisionDamage(play, collider, info, damage, guarded);
             }
             if (!(collider->acFlags & AC_NO_DAMAGE)) {
-                damage = Tesseract_CreatureAttackDamage(play, attack, collider->actor, damage);
+                damage = Tesseract_CreatureAttackDamage(play, attack, collider->actor, damage, guarded);
                 if (collider->actor != &GET_PLAYER(play)->actor && damage > 0.0f) {
                     Tesseract_CreatureReceiveHit(play, attack, collider->actor);
                 }
@@ -3096,23 +3142,43 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
         if (gSaveContext.ship.tesseractEnabled && damage > 0 && info->acHit != NULL &&
             info->acHit->actor != NULL && info->acHit->actor->category == ACTORCAT_NPC) {
             damage = Tesseract_FieldHitDamage(play, info->acHit, collider->actor, damage);
+            if (damage > 0.0f) {
+                Tesseract_ObserveSteadyCleave(play, info->acHit, collider, info);
+            }
         }
         if (damage > 0 && info->acHit != NULL && (info->acHit->atFlags & AT_TYPE_PLAYER) &&
             Tesseract_NaviMarked(collider->actor)) {
             damage += 1;
+            if (steadyDamage > 0.0f) steadyDamage += 1;
         }
         if (gSaveContext.ship.tesseractEnabled && damage > 0 && info->acHit != NULL) {
-            damage = Tesseract_CreatureSuffixDamage(play, info->acHit, collider, info, damage);
+            f32* guarded = steadyDamage > 0.0f ? &steadyDamage : NULL;
+            damage = Tesseract_CreatureSuffixDamage(play, info->acHit, collider, info, damage, guarded);
         }
         if (gSaveContext.ship.tesseractEnabled) {
-            collider->actor->colChkInfo.damage = CLAMP_MAX(collider->actor->colChkInfo.damage + damage, 255);
+            const u8 accumulated = collider->actor->colChkInfo.damage;
+            const u8 normal = CollisionCheck_AddTesseractDamage(accumulated, damage);
+            collider->actor->colChkInfo.damage = normal;
+            if (steadyDamage > 0.0f) {
+                sLeadSteadyHit = (LeadSteadyHit){
+                    play, collider, info->acHit->actor, info->acHit, info->acHitInfo, steadySource,
+                    play->gameplayFrames, steadyGrantFrame, normal,
+                    CollisionCheck_AddTesseractDamage(accumulated, steadyDamage),
+                };
+            }
         } else {
             collider->actor->colChkInfo.damage += damage;
         }
     }
 
     if (CVarGetInteger(CVAR_ENHANCEMENT("IvanCoopModeEnabled"), 0)) {
-        collider->actor->colChkInfo.damage *= GET_PLAYER(play)->ivanDamageMultiplier;
+        const Player* player = GET_PLAYER(play);
+        collider->actor->colChkInfo.damage *= player->ivanDamageMultiplier;
+        // The shield quad can also reach this step on the same actor after the body.
+        if (sLeadSteadyHit.body != NULL && collider->actor == &player->actor) {
+            sLeadSteadyHit.normalDamage = collider->actor->colChkInfo.damage;
+            sLeadSteadyHit.guardedDamage *= player->ivanDamageMultiplier;
+        }
     }
 }
 
@@ -3172,6 +3238,7 @@ static ColChkApplyFunc sApplyDamageFuncs[4] = {
 void CollisionCheck_Damage(PlayState* play, CollisionCheckContext* colChkCtx) {
     s32 i;
 
+    sLeadSteadyHit.body = NULL;
     for (i = 0; i < colChkCtx->colACCount; i++) {
         Collider* collider = colChkCtx->colAC[i];
 

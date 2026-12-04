@@ -60,6 +60,7 @@ struct Darunia {
     s16 counterTicks;
     bool burst;
     bool credited;
+    bool steadied;
     bool wave;
     u8 waveStep;
     Vec3f waveOrigin;
@@ -174,6 +175,20 @@ bool WalkToward(PlayState* play, Darunia& darunia, Vec3f point, float stopDistan
     return true;
 }
 
+void CreditStrike(PlayState* play, Darunia& darunia, Actor* target, u8 outcome, bool steadyContact) {
+    if (darunia.burst) return;
+    if (!darunia.credited) {
+        Tesseract_RecordContribution(TESS_RECRUIT_DARUNIA, outcome);
+        darunia.credited = true;
+    }
+    if (!darunia.steadied && steadyContact &&
+        (darunia.action == TESS_ACTION_SIGNATURE || darunia.action == TESS_ACTION_MASTERY) &&
+        !Tesseract_TrialRunning() && ClearSwing(play, darunia, target)) {
+        darunia.steadied = true;
+        Tesseract_SteadyDaruniaAlly(play, darunia.actor);
+    }
+}
+
 void ResolveHit(PlayState* play, Darunia& darunia) {
     if (!darunia.pendingHit) return;
     darunia.pendingHit = false;
@@ -205,10 +220,7 @@ void ResolveHit(PlayState* play, Darunia& darunia) {
             darunia.stalfosStun[darunia.struckCount++] = 0;
         }
         Tesseract_CompanionSawGuardBreak(play, foe);
-        if (!darunia.credited && !darunia.burst) {
-            Tesseract_RecordContribution(TESS_RECRUIT_DARUNIA, TESS_OUTCOME_INTERRUPT);
-            darunia.credited = true;
-        }
+        CreditStrike(play, darunia, foe, TESS_OUTCOME_INTERRUPT, false);
         shield = true;
     }
     darunia.shieldContactCount = 0;
@@ -246,9 +258,8 @@ void StartSwing(PlayState* play, Darunia& d, bool burst) {
     d.actor.shape.rot.y = Actor_WorldYawTowardPoint(&d.actor, &d.target->world.pos);
     d.waveYaw = d.actor.shape.rot.y;
     d.burst = burst;
-    d.wave = d.credited = false;
+    d.wave = d.credited = d.steadied = false;
     d.struckCount = 0;
-    if (d.action == TESS_ACTION_MASTERY) d.brace = BraceTicks;
     const bool counter = d.action == TESS_ACTION_L70;
     if (counter || burst) ClearCounter(d);
     Animation_Change(&d.skeleton, (AnimationHeader*)gDaruniaHitLinkAnim, 1.5f, counter ? 29.0f : 17.0f, 38.0f,
@@ -261,7 +272,8 @@ void StartSwing(PlayState* play, Darunia& d, bool burst) {
 void Swing(PlayState* play, Darunia& darunia) {
     if (Animation_OnFrame(&darunia.skeleton, ImpactFrame) &&
         (darunia.burst || darunia.action == TESS_ACTION_L100 || darunia.action == TESS_ACTION_PERSONAL ||
-         darunia.action == TESS_ACTION_L10 || darunia.action == TESS_ACTION_SIGNATURE)) {
+         darunia.action == TESS_ACTION_L10 || darunia.action == TESS_ACTION_SIGNATURE ||
+         darunia.action == TESS_ACTION_MASTERY)) {
         darunia.wave = true;
         darunia.waveStep = 0;
         darunia.waveOrigin = darunia.actor.world.pos;
@@ -596,10 +608,10 @@ f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const 
         d.stalfosStun[d.struckCount++] = stun;
         if (tempered || stun) d.hammerEffectFrame = play->gameplayFrames;
     }
-    if (!d.credited && !d.burst) {
-        Tesseract_RecordContribution(TESS_RECRUIT_DARUNIA, TESS_OUTCOME_HIT);
-        d.credited = true;
-    }
+    // The native damage pass chose this receiver. A peer's bounce does not discard its body hit.
+    const bool steadyContact = damage > 0.0f && foe->category == ACTORCAT_ENEMY &&
+        Tesseract_FieldCleaveBodyTakesDamage(receiver);
+    CreditStrike(play, d, foe, TESS_OUTCOME_HIT, steadyContact);
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(TESS_RECRUIT_DARUNIA, &sheet);
     const int bonus = d.burst || d.action == TESS_ACTION_L100 ? 2 : 0;

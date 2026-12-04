@@ -108,7 +108,8 @@ void Tesseract_CreatureDashStarted(Actor* actor);
 bool Tesseract_CreatureHazardReaches(const Collider* attack, const Actor* target);
 bool Tesseract_CreatureLightRing(const Collider* attack);
 bool Tesseract_CreatureIceBolt(const Collider* attack);
-f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage);
+f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage,
+                                    f32* steadyDamage);
 void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target);
 void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target);
 void Tesseract_CreatureBurstCommitted(PlayState* play, u8 fighter);
@@ -119,7 +120,7 @@ void Tesseract_CreatureLightAttack(PlayState* play, u8 fighter, const Actor* att
 void Tesseract_CreatureWaterHit(PlayState* play, Actor* target);
 void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor);
 f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
-                                   const ColliderInfo* hit, f32 damage);
+                                   const ColliderInfo* hit, f32 damage, f32* steadyDamage);
 void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, const ColliderInfo* hit, bool tailOnly);
 bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* attack, ColliderInfo* attackInfo,
                                      Collider* receiver, ColliderInfo* receiverInfo);

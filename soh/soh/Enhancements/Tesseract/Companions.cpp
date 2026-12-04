@@ -3,6 +3,7 @@
 #include "DungeonEvents.h"
 #include "Encounters.h"
 #include "Gear.hpp"
+#include "HeroCombat.h"
 #include "Progression.h"
 #include "Saria.h"
 #include "Story.h"
@@ -64,6 +65,9 @@ constexpr int GuardWeakenerTicks = 30;
 constexpr float DispellingCircleRadius = 84.0f;
 constexpr u32 RutoTetherWindow = 100;
 constexpr float MirrorReturnRange = 240.0f;
+constexpr int TemperedGuardTicks = 180;
+constexpr int SteadyCleaveTicks = 65;
+constexpr u32 SteadyAllyWindow = 60;
 constexpr u32 ForgeFollowupWindow = 45;
 constexpr u32 ArmorSeamWindow = 72;
 constexpr int ForgeFollowupWindup = 6;
@@ -165,6 +169,7 @@ struct Fighter {
     Vec3f shot, velocity;
     int windup, cooldown, flight, recovery, guarding, signatureCooldown, heroFrame;
     int ward, recentBlock, recentFeint, evade, follow, recoverGuard;
+    int temperedGuard, steadyCleave;
     bool down;
     u8 action, remedyRecipient;
     bool signature, moving, burst, credited, shortenedSuppression;
@@ -186,6 +191,12 @@ struct Mark { Actor* enemy; int ticks; };
 std::vector<Mark> marks;
 std::vector<Actor*> warnedWindups;
 bool focusing = false, regrouping = false;
+struct SteadyAlly {
+    Actor* source;
+    Actor* recipient;
+    u32 frame;
+    u8 id;
+} steadyAlly;
 
 ColliderCylinderInit attackInit = {
     { COLTYPE_NONE, AT_ON | AT_TYPE_PLAYER, AC_NONE, OC1_NONE, OC2_NONE, COLSHAPE_CYLINDER },
@@ -378,10 +389,13 @@ bool IsRadiantShot(const Fighter& f) {
            Tesseract_CanUseTechnique(TESS_RECRUIT_RAURU, TESS_ACTION_PERSONAL);
 }
 
-bool IsMasterySignature(const Fighter& f) {
+bool HasFieldMastery(const Fighter& f) {
     return !f.burst && !f.down && f.actor.colChkInfo.health && !Tesseract_TrialRunning() &&
-           Tesseract_IsInParty(f.kit->id) && Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_MASTERY) &&
-           (f.action == TESS_ACTION_SIGNATURE || f.action == TESS_ACTION_PERSONAL);
+           Tesseract_IsInParty(f.kit->id) && Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_MASTERY);
+}
+
+bool IsMasterySignature(const Fighter& f) {
+    return (f.action == TESS_ACTION_SIGNATURE || f.action == TESS_ACTION_PERSONAL) && HasFieldMastery(f);
 }
 
 u16 ManaCost(int id, u8 action) {
@@ -767,45 +781,57 @@ float MirrorReturnDistance(PlayState* play, Fighter& f, Vec3f from) {
 
 void Spark(PlayState* play, Vec3f point, Color_RGBA8 color);
 
+void ReflectAnubisFireball(EnAnubiceFire& fire, Vec3f velocity) {
+    fire.actor.params = 1;
+    fire.cylinder.base.atFlags &= ~(AT_HIT | AT_BOUNCED | AT_TYPE_ENEMY);
+    fire.cylinder.base.atFlags |= AT_TYPE_PLAYER;
+    fire.cylinder.info.toucher.dmgFlags = DMG_ARROW_FIRE;
+    fire.unk_15A = 30;
+    fire.actor.velocity = velocity;
+}
+
 void ResolveMirrorReturn(PlayState* play, Fighter& f) {
     if (!f.mirrorPending) return;
     Actor* ball = f.mirrorProjectile;
     f.mirrorPending = false;
     f.mirrorProjectile = nullptr;
-    f.guarding = 0;
     const u8 id = f.kit->id;
-    if (!IsNabooruMirror(f) || !FieldActive(play) || regrouping || !Tesseract_IsInParty(id) ||
-        !Tesseract_CanUseTechnique(id, f.action) || !VisibleInRoom(play, ball) ||
+    const bool aimed = IsNabooruMirror(f);
+    if (aimed) f.guarding = 0;
+    if (id != TESS_RECRUIT_NABOORU || f.burst || Tesseract_TrialRunning() || !FieldActive(play) || regrouping ||
+        !Tesseract_IsInParty(id) || !Tesseract_CanUseTechnique(id, f.action) || !VisibleInRoom(play, ball) ||
         ball->id != ACTOR_EN_ANUBICE_FIRE || ball->params != 0) return;
 
     auto& fire = *reinterpret_cast<EnAnubiceFire*>(ball);
     const u8 flags = fire.cylinder.base.atFlags;
     if (!fire.unk_15A || !(flags & AT_TYPE_ENEMY) || (flags & (AT_HIT | AT_BOUNCED))) return;
-    const Vec3f at = ball->world.pos;
-    const float distance = MirrorReturnDistance(play, f, at);
-    if (distance < 1.0f) return;
-    const Vec3f aim = f.target->focus.pos;
-    const Vec3f direction{ aim.x - at.x, aim.y - at.y, aim.z - at.z };
-
-    fire.cylinder.base.atFlags &= ~(AT_HIT | AT_BOUNCED | AT_TYPE_ENEMY);
-    if (f.action == TESS_ACTION_L40) {
-        // Return the original fireball using its native reflected state.
-        fire.actor.params = 1;
-        fire.cylinder.base.atFlags |= AT_TYPE_PLAYER;
-        fire.cylinder.info.toucher.dmgFlags = DMG_ARROW_FIRE;
-        fire.unk_15A = 30;
-        const float step = 15.0f / distance;
-        fire.actor.velocity = { direction.x * step, direction.y * step, direction.z * step };
+    if (!aimed) {
+        const auto velocity = fire.actor.velocity;
+        ReflectAnubisFireball(fire, { -velocity.x, -velocity.y, -velocity.z });
+        f.guarding = 0;
+        f.recentBlock = 18;
     } else {
-        // Spend the fireball at contact and send its power along the clear lane to its caster.
-        fire.unk_15A = 0;
-        fire.actor.velocity = {};
-        f.attack.info.toucher.dmgFlags = DMG_ARROW_FIRE;
-        f.shot = at;
-        f.flight = static_cast<int>(std::ceil(distance / 12.0f));
-        f.velocity = { direction.x / f.flight, direction.y / f.flight, direction.z / f.flight };
+        const Vec3f at = ball->world.pos;
+        const float distance = MirrorReturnDistance(play, f, at);
+        if (distance < 1.0f) return;
+        const Vec3f aim = f.target->focus.pos;
+        const Vec3f direction{ aim.x - at.x, aim.y - at.y, aim.z - at.z };
+        if (f.action == TESS_ACTION_L40) {
+            const float step = 15.0f / distance;
+            ReflectAnubisFireball(fire, { direction.x * step, direction.y * step, direction.z * step });
+        } else {
+            // Spend the fireball at contact and send its power along the clear lane to its caster.
+            fire.cylinder.base.atFlags &= ~(AT_HIT | AT_BOUNCED | AT_TYPE_ENEMY);
+            fire.unk_15A = 0;
+            fire.actor.velocity = {};
+            f.attack.info.toucher.dmgFlags = DMG_ARROW_FIRE;
+            f.shot = at;
+            f.flight = static_cast<int>(std::ceil(distance / 12.0f));
+            f.velocity = { direction.x / f.flight, direction.y / f.flight, direction.z / f.flight };
+        }
     }
-    Audio_PlayActorSound2(ball, NA_SE_IT_SHIELD_REFLECT_SW);
+    if (HasFieldMastery(f)) f.temperedGuard = TemperedGuardTicks;
+    if (aimed) Audio_PlayActorSound2(ball, NA_SE_IT_SHIELD_REFLECT_SW);
     Spark(play, f.mirrorHit, f.kit->color);
     Tesseract_RecordContribution(id, TESS_OUTCOME_GUARD);
 }
@@ -815,6 +841,18 @@ Actor* LivingWardAlly(PlayState* play, u8 id) {
                   Tesseract_IsInParty(id) ? Tesseract_ActiveCompanion(id) : nullptr;
     return ally && !ally->init && ally->update && (ally->room < 0 || ally->room == play->roomCtx.curRoom.num) &&
                    (id == TESS_RECRUIT_NONE ? gSaveContext.health > 0 : ally->colChkInfo.health > 0) ? ally : nullptr;
+}
+
+bool LiveSteadyAlly(PlayState* play) {
+    return steadyAlly.source && steadyAlly.recipient && !regrouping && !Tesseract_TrialRunning() &&
+           play->gameplayFrames - steadyAlly.frame <= SteadyAllyWindow &&
+           Tesseract_CanUseTechnique(TESS_RECRUIT_DARUNIA, TESS_ACTION_MASTERY) &&
+           LivingWardAlly(play, TESS_RECRUIT_DARUNIA) == steadyAlly.source &&
+           LivingWardAlly(play, steadyAlly.id) == steadyAlly.recipient;
+}
+
+bool HasSteadyAlly(PlayState* play, const Actor* target) {
+    return target == steadyAlly.recipient && play->gameplayFrames != steadyAlly.frame && LiveSteadyAlly(play);
 }
 
 AllyWard SelectRauruWard(PlayState* play, Fighter& rauru, u8 action) {
@@ -998,7 +1036,8 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         }
         const bool masterySignature = action == TESS_ACTION_MASTERY &&
                                       (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_IMPA ||
-                                       id == TESS_RECRUIT_RUTO || id == TESS_RECRUIT_SHEIK);
+                                       id == TESS_RECRUIT_RUTO || id == TESS_RECRUIT_SHEIK ||
+                                       id == TESS_RECRUIT_BIGGORON || id == TESS_RECRUIT_NABOORU);
         const bool warning = id == TESS_RECRUIT_NAVI &&
                              (action == TESS_ACTION_L10 || action == TESS_ACTION_L55 || action == TESS_ACTION_MASTERY);
         const bool allyWard = IsNaviAllyWard(id, action);
@@ -1467,6 +1506,10 @@ void Fire(PlayState* play, Fighter& f) {
             f.ward = f.action == TESS_ACTION_L100 ? 110 : 65;
         } else {
             f.guarding = f.burst ? 58 : 23;
+            if (id == TESS_RECRUIT_NABOORU && f.temperedGuard && HasFieldMastery(f)) {
+                f.temperedGuard = 0;
+                f.guarding += 10;
+            }
         }
         Spark(play, from, f.kit->color);
         return;
@@ -1584,7 +1627,7 @@ void CreditHit(Fighter& f) {
     }
 }
 
-bool LeadOpeningBlocked(const Actor* target) {
+bool FieldBodyBlocked(const Actor* target) {
     // These actors discard a soft body hit when their own native guard bounces.
     switch (target->id) {
         case ACTOR_EN_TEST:
@@ -1680,7 +1723,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
                 f.tethered = { hit, nullptr };
                 f.tetherFrame = play->gameplayFrames;
                 if (hit == f.target && IsMasterySignature(f) && (hurtbox->acFlags & AC_HIT) &&
-                    f.attack.info.atHitInfo->acHit == &f.attack.base && !LeadOpeningBlocked(hit) &&
+                    f.attack.info.atHitInfo->acHit == &f.attack.base && !FieldBodyBlocked(hit) &&
                     CanReach(play, f, hit, f.kit->range)) {
                     OpenForLead(play, f, hit);
                 }
@@ -1768,6 +1811,8 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
 void Incapacitate(Fighter& f) {
     Cancel(f);
     f.opening = nullptr;
+    f.temperedGuard = f.steadyCleave = 0;
+    if (steadyAlly.recipient == &f.actor) steadyAlly = {};
     f.body.base.acFlags &= ~AC_HIT;
     f.recentBlock = f.recentFeint = f.recoverGuard = 0;
     f.baited = nullptr;
@@ -2019,8 +2064,10 @@ void Update(Actor* actor, PlayState* play) {
     if (!FieldActive(play)) {
         Cancel(f);
         f.opening = nullptr;
+        f.temperedGuard = f.steadyCleave = 0;
         return;
     }
+    if (Tesseract_TrialRunning()) f.temperedGuard = f.steadyCleave = 0;
     if (f.opening && (play->gameplayFrames - f.openingFrame > LeadOpeningWindow || Tesseract_TrialRunning())) {
         f.opening = nullptr;
     }
@@ -2103,6 +2150,8 @@ void Update(Actor* actor, PlayState* play) {
     if (f.ward) --f.ward;
     if (f.recentBlock) --f.recentBlock;
     if (f.recentFeint) --f.recentFeint;
+    if (f.temperedGuard) --f.temperedGuard;
+    if (f.steadyCleave) --f.steadyCleave;
     if (f.evade) --f.evade;
     if (f.recoverGuard) --f.recoverGuard;
     if (f.cooldown && --f.cooldown == 0) {
@@ -2283,6 +2332,7 @@ void SpawnParty() {
 }
 
 void Forget(void* ref) {
+    if (steadyAlly.source == ref || steadyAlly.recipient == ref) steadyAlly = {};
     for (Fighter* f : active) {
         if (!f) {
             continue;
@@ -2338,16 +2388,21 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnActorKill>(Forget);
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>(Forget);
     gi->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
-        if (gPlayState && gSaveContext.ship.tesseractEnabled && !FieldActive(gPlayState)) {
+        if (!gPlayState) return;
+        const bool fieldActive = FieldActive(gPlayState);
+        if (steadyAlly.source && (!fieldActive || !LiveSteadyAlly(gPlayState))) steadyAlly = {};
+        if (gSaveContext.ship.tesseractEnabled && !fieldActive) {
             for (Fighter* f : active) {
                 if (f) {
                     Cancel(*f);
                     f->opening = nullptr;
+                    f->temperedGuard = f->steadyCleave = 0;
                 }
             }
         }
     });
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
+        steadyAlly = {};
         std::fill_n(active, TESS_RECRUIT_COUNT, nullptr);
         marks.clear();
         warnedWindups.clear();
@@ -2364,17 +2419,70 @@ Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {
 }
 
 void Tesseract_EndTrialTechniques(u8 fighter) {
+    steadyAlly = {};
     if (fighter < ARRAY_COUNT(active) && active[fighter]) {
         auto& f = *active[fighter];
         Cancel(f);
         f.opening = nullptr;
+        f.temperedGuard = f.steadyCleave = 0;
         f.recentBlock = f.recoverGuard = 0;
     }
 }
 
+void Tesseract_SteadyDaruniaAlly(PlayState* play, Actor& darunia) {
+    if (!FieldActive(play) || regrouping || Tesseract_TrialRunning() ||
+        !Tesseract_CanUseTechnique(TESS_RECRUIT_DARUNIA, TESS_ACTION_MASTERY) ||
+        LivingWardAlly(play, TESS_RECRUIT_DARUNIA) != &darunia) return;
+
+    const auto& party = gSaveContext.ship.tesseract.activeParty;
+    const u8 ids[] = { TESS_RECRUIT_NONE, party[0], party[1] };
+    Vec3f from = darunia.world.pos;
+    from.y += 36.0f;
+    float closest = 70.0f;
+    Actor* recipient = nullptr;
+    u8 recipientId = TESS_RECRUIT_NONE;
+    for (u8 id : ids) {
+        if (id == TESS_RECRUIT_DARUNIA || id == TESS_RECRUIT_NAVI) continue;
+        Actor* ally = LivingWardAlly(play, id);
+        if (!ally) continue;
+        Vec3f to = ally->world.pos;
+        to.y += 28.0f;
+        const float distance = Math_Vec3f_DistXYZ(&from, &to);
+        if (distance < closest && Clear(play, from, to)) {
+            closest = distance;
+            recipient = ally;
+            recipientId = id;
+        }
+    }
+    if (recipient) {
+        steadyAlly = { &darunia, recipient, play->gameplayFrames, recipientId };
+        Spark(play, recipient->focus.pos, { 255, 165, 70, 255 });
+    }
+}
+
+extern "C" const Actor* Tesseract_PeekLeadSteady(PlayState* play, u32* grantFrame) {
+    if (!steadyAlly.source || !FieldActive(play) || !HasSteadyAlly(play, &GET_PLAYER(play)->actor)) return nullptr;
+    if (grantFrame) *grantFrame = steadyAlly.frame;
+    return steadyAlly.source;
+}
+
+extern "C" void Tesseract_ConsumeLeadSteady(PlayState* play, const Actor* source, u32 grantFrame) {
+    if (play && play == gPlayState && source && steadyAlly.source == source && steadyAlly.frame == grantFrame &&
+        steadyAlly.recipient == &GET_PLAYER(play)->actor) {
+        steadyAlly = {};
+    }
+}
+
+bool Tesseract_FieldCleaveBodyTakesDamage(const Collider* receiver) {
+    const Actor* target = receiver->actor;
+    return (receiver->acFlags & AC_HIT) && !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) &&
+           target->freezeTimer <= 1 && !FieldBodyBlocked(target) &&
+           (target->id != ACTOR_EN_TITE || Tesseract_TektiteBodyTakesDamage(receiver));
+}
+
 f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target) {
     if (!FieldActive(play) || regrouping || Tesseract_TrialRunning() || !Tesseract_FieldCanTarget(play, target) ||
-        LeadOpeningBlocked(target)) {
+        FieldBodyBlocked(target)) {
         return 0.0f;
     }
     bool opened = false;
@@ -2509,10 +2617,14 @@ extern "C" bool Tesseract_NaviMarked(const Actor* target) {
 extern "C" void Tesseract_FieldOrder(bool focus, bool regroup) {
     focusing = focus;
     regrouping = regroup;
+    if (regroup) steadyAlly = {};
     for (Fighter* f : active) {
         if (f) {
             Cancel(*f);
-            if (regroup) f->opening = nullptr;
+            if (regroup) {
+                f->opening = nullptr;
+                f->temperedGuard = f->steadyCleave = 0;
+            }
         }
     }
 }
@@ -2606,19 +2718,34 @@ extern "C" bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* atta
 }
 
 f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* target, f32 damage) {
-    if (!attack || !attack->actor || !target || target->id != actorId || damage <= 1.0f ||
+    if (!attack || !attack->actor || !target || damage <= 1.0f ||
         !(attack->atFlags & AT_TYPE_ENEMY) || (attack->atFlags & AT_BOUNCED)) return damage;
-    for (const Fighter* caster : active) {
-        if (!caster || &caster->actor != target) continue;
-        const u8 id = caster->kit->id;
-        const Actor* threat = attack->actor;
-        if (!caster->windup || caster->burst || caster->down || caster->action == TESS_ACTION_RED_POTION ||
-            !ManaCost(id, caster->action) || !FieldActive(play) || Tesseract_TrialRunning() || !threat->update ||
-            (threat->room >= 0 && threat->room != play->roomCtx.curRoom.num)) return damage;
-        const int guard = std::min(75, SuffixBonus(id, UncommonSuffix::AmberThread));
-        return guard ? std::max(1.0f, std::floor(damage * (100 - guard) / 100.0f)) : damage;
+    if (!FieldActive(play) || Tesseract_TrialRunning() || target == &GET_PLAYER(play)->actor) return damage;
+    const Actor* threat = attack->actor;
+    if (!threat->update || (threat->room >= 0 && threat->room != play->roomCtx.curRoom.num)) return damage;
+
+    if (target->id == actorId) {
+        for (const Fighter* caster : active) {
+            if (!caster || &caster->actor != target) continue;
+            const u8 id = caster->kit->id;
+            if (caster->windup && !caster->burst && !caster->down && caster->action != TESS_ACTION_RED_POTION &&
+                ManaCost(id, caster->action)) {
+                const int guard = std::min(75, SuffixBonus(id, UncommonSuffix::AmberThread));
+                if (guard) damage = std::max(1.0f, std::floor(damage * (100 - guard) / 100.0f));
+            }
+            break;
+        }
     }
-    return damage;
+
+    Fighter* biggoron = active[TESS_RECRUIT_BIGGORON];
+    const bool steadyCleave = biggoron && &biggoron->actor == target && biggoron->steadyCleave > 0 &&
+                             biggoron->steadyCleave < SteadyCleaveTicks && !biggoron->down &&
+                             Tesseract_CanUseTechnique(TESS_RECRUIT_BIGGORON, TESS_ACTION_MASTERY) &&
+                             LivingWardAlly(play, TESS_RECRUIT_BIGGORON) == target;
+    const bool steadiedAlly = HasSteadyAlly(play, target);
+    if (steadyCleave) biggoron->steadyCleave = 0;
+    if (steadiedAlly) steadyAlly = {};
+    return steadyCleave || steadiedAlly ? std::max(1.0f, std::floor(damage * (2.0f / 3.0f))) : damage;
 }
 
 extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack, const Actor* receiver, f32 damage) {
@@ -2729,6 +2856,20 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     return damage;
 }
 
+extern "C" void Tesseract_ObserveSteadyCleave(PlayState* play, const Collider* attack, const Collider* receiver,
+                                              const ColliderInfo* receiverInfo) {
+    Fighter* biggoron = active[TESS_RECRUIT_BIGGORON];
+    if (!biggoron || attack != &biggoron->attack.base || receiverInfo->acHit != attack ||
+        !(receiverInfo->bumperFlags & BUMP_HIT) || (receiverInfo->bumperFlags & BUMP_NO_DAMAGE)) return;
+    auto& f = *biggoron;
+    Actor* target = receiver->actor;
+    if (f.steadyCleave == SteadyCleaveTicks || !ForgeCleave(f.action) || f.forge.phase == ForgePhase::Contact ||
+        !HasFieldMastery(f) || !target || target->category != ACTORCAT_ENEMY || Tesseract_IsEventTarget(target) ||
+        !Tesseract_FieldCleaveBodyTakesDamage(receiver) || !CanReach(play, f, target, f.kit->range)) return;
+    f.steadyCleave = SteadyCleaveTicks;
+    Spark(play, f.actor.focus.pos, f.kit->color);
+}
+
 extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
                                       const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f* hit) {
     if (!Tesseract_TrialAllowsReceiver(attack, receiver)) return true;
@@ -2745,7 +2886,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             if (nabooru && nabooru->mirrorProjectile == attack->actor &&
                 attack->actor->id == ACTOR_EN_ANUBICE_FIRE &&
                 attack == &reinterpret_cast<const EnAnubiceFire*>(attack->actor)->cylinder.base) {
-                nabooru->guarding = 0;
+                if (IsNabooruMirror(*nabooru)) nabooru->guarding = 0;
                 nabooru->mirrorProjectile = nullptr;
                 nabooru->mirrorPending = false;
             }
@@ -2791,6 +2932,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             }
             return true;
         }
+        if (id == TESS_RECRUIT_NABOORU && f.mirrorPending && threat != f.mirrorProjectile) continue;
         if (f.blockedThreat == threat && f.blockFrame == play->gameplayFrames) {
             if (BiggoronField(f) && f.action == TESS_ACTION_L10 && target != &f.actor) continue;
             return true;
@@ -2830,15 +2972,26 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             if (magic && id == TESS_RECRUIT_NABOORU && (f.burst || f.action == TESS_ACTION_L10 ||
                 f.action == TESS_ACTION_L40 || f.action == TESS_ACTION_L100 || Tesseract_CanUseTechnique(id,TESS_ACTION_PERSONAL))) {
                 auto& fire = *reinterpret_cast<EnAnubiceFire*>(threat);
-                // Use the fireball's own reflected state and reverse its incoming trajectory.
-                fire.actor.params = 1;
-                fire.cylinder.base.atFlags &= ~(AT_HIT | AT_BOUNCED | AT_TYPE_ENEMY);
-                fire.cylinder.base.atFlags |= AT_TYPE_PLAYER;
-                fire.cylinder.info.toucher.dmgFlags = DMG_ARROW_FIRE;
-                fire.unk_15A = 30;
-                fire.actor.velocity.x *= -1;
-                fire.actor.velocity.y *= -1;
-                fire.actor.velocity.z *= -1;
+                if (!f.burst && !Tesseract_TrialRunning()) {
+                    const bool damaging = !(receiver->acFlags & AC_NO_DAMAGE) &&
+                                          !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE) &&
+                                          attackInfo->toucher.damage > receiverInfo->bumper.defense;
+                    if (!damaging || attack != &fire.cylinder.base || threat->params != 0 || !fire.unk_15A ||
+                        (attack->atFlags & (AT_HIT | AT_BOUNCED)) || !VisibleInRoom(play, threat) ||
+                        !Clear(play, Origin(f), *hit) ||
+                        (target == &GET_PLAYER(play)->actor && GET_PLAYER(play)->invincibilityTimer)) continue;
+                    if (f.mirrorPending) {
+                        if (f.mirrorProjectile == threat) return true;
+                        continue;
+                    }
+                    // Keep the projectile enemy-aligned until Link's shield has also been checked.
+                    f.mirrorProjectile = threat;
+                    f.mirrorHit = *hit;
+                    f.mirrorPending = true;
+                    return true;
+                }
+                const auto velocity = fire.actor.velocity;
+                ReflectAnubisFireball(fire, { -velocity.x, -velocity.y, -velocity.z });
             }
             f.guarding = 0;
             f.recentBlock = 18;
