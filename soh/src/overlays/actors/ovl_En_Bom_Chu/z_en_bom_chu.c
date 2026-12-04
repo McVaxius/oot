@@ -111,6 +111,7 @@ void EnBomChu_Explode(EnBomChu* this, PlayState* play) {
                                this->actor.world.pos.z, 0, 0, 0, BOMB_BODY);
     if (bomb != NULL) {
         bomb->timer = 0;
+        bomb->tesseractLeadOwned = this->tesseractLeadOwned;
     }
 
     this->timer = 1;

@@ -9,6 +9,8 @@
 
 #include "overlays/actors/ovl_Bg_Heavy_Block/z_bg_heavy_block.h"
 #include "overlays/actors/ovl_Door_Shutter/z_door_shutter.h"
+#include "overlays/actors/ovl_En_Bom/z_en_bom.h"
+#include "overlays/actors/ovl_En_Bom_Chu/z_en_bom_chu.h"
 #include "overlays/actors/ovl_En_Boom/z_en_boom.h"
 #include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "overlays/actors/ovl_En_Box/z_en_box.h"
@@ -2281,6 +2283,13 @@ void Player_InitExplosiveIA(PlayState* play, Player* this) {
         Actor_SpawnAsChild(&play->actorCtx, &this->actor, play, explosiveInfo->actorId, this->actor.world.pos.x,
                            this->actor.world.pos.y, this->actor.world.pos.z, 0, this->actor.shape.rot.y, 0, 0);
     if (spawnedActor != NULL) {
+        if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+            if (spawnedActor->id == ACTOR_EN_BOM) {
+                ((EnBom*)spawnedActor)->tesseractLeadOwned = true;
+            } else if (spawnedActor->id == ACTOR_EN_BOM_CHU) {
+                ((EnBomChu*)spawnedActor)->tesseractLeadOwned = true;
+            }
+        }
         if ((explosiveType != 0) && (play->bombchuBowlingStatus != 0)) {
             if (!CVarGetInteger(CVAR_CHEAT("InfiniteAmmo"), 0)) {
                 play->bombchuBowlingStatus--;

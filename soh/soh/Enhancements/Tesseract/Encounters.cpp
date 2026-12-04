@@ -19,7 +19,13 @@
 
 extern "C" {
 #include "global.h"
+#include "overlays/actors/ovl_Arms_Hook/z_arms_hook.h"
 #include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
+#include "overlays/actors/ovl_En_Bom/z_en_bom.h"
+#include "overlays/actors/ovl_En_Boom/z_en_boom.h"
+#include "overlays/actors/ovl_En_M_Fire1/z_en_m_fire1.h"
+#include "overlays/actors/ovl_En_M_Thunder/z_en_m_thunder.h"
+#include "overlays/actors/ovl_Magic_Fire/z_magic_fire.h"
 #include "overlays/actors/ovl_En_Eiyer/z_en_eiyer.h"
 #include "overlays/actors/ovl_En_Firefly/z_en_firefly.h"
 #include "overlays/actors/ovl_En_Tite/z_en_tite.h"
@@ -40,6 +46,8 @@ constexpr u16 CreatureFeigningRules = 14;
 constexpr u16 CreatureRiphunterRules = 16;
 constexpr u16 CreaturePackSuffixRules = 17;
 constexpr u16 CreatureRallySplitRules = 19;
+constexpr u16 CreatureDuelRules = 22;
+constexpr u32 GrudgingWindow = 128;
 constexpr u32 RiphunterWindow = 48;
 constexpr u8 PoisonTickInterval = 20;
 constexpr u8 PoisonDuration = 3 * PoisonTickInterval;
@@ -166,6 +174,8 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_EMPTY_BANNER, Forest, "of the Empty Banner", "Its frontal guard strengthens as packmates fall", "Strike around its guard as the pack falls!" },
     { TESS_CREATURE_RALLYING_CRY, Forest, "of the Rallying Cry", "Briefly armors the first nearby wounded packmate", "Watch for the cry when a packmate is wounded!" },
     { TESS_CREATURE_SPLIT_PACK, Forest, "of the Split Pack", "Sends its nearest available packmate around its target", "Watch for a packmate circling around you!" },
+    { TESS_CREATURE_GRUDGING, Forest, "Grudging", "Pursues the fighter who last staggered it", "It goes after the fighter who staggered it!" },
+    { TESS_CREATURE_DUELIST, Forest, "Duelist", "Controls distance against the fighter targeting it", "Watch its spacing when you lock on!" },
 };
 
 struct Member {
@@ -226,6 +236,7 @@ struct Encounter {
     u32 recentCastUntil[TESS_RECRUIT_COUNT]{};
     bool leadCastPending = false;
     RecentBurst riphunterBurst{};
+    decltype(riphunterBurst) grudgingStagger{};
     StolenLight stolenLight[TESS_RECRUIT_COUNT]{};
     const Actor* ashFire = nullptr;
     bool temperedAsh = false;
@@ -317,6 +328,10 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         }
         if (save.rulesVersion < CreatureRallySplitRules &&
             (affix.id == TESS_CREATURE_RALLYING_CRY || affix.id == TESS_CREATURE_SPLIT_PACK)) {
+            continue;
+        }
+        if (save.rulesVersion < CreatureDuelRules &&
+            (affix.id == TESS_CREATURE_GRUDGING || affix.id == TESS_CREATURE_DUELIST)) {
             continue;
         }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -696,6 +711,7 @@ void Register() {
         if (current.watchedShot == ptr) current.watchedShot = nullptr;
         if (ptr == current.ashFire) current.ashFire = nullptr;
         if (ptr == current.riphunterBurst.actor) current.riphunterBurst = {};
+        if (ptr == current.grudgingStagger.actor) current.grudgingStagger = {};
         if (current.affix && current.affix->id == TESS_CREATURE_STOLEN_LIGHT) {
             for (auto& light : current.stolenLight) {
                 if (light.attack == ptr) light.attack = nullptr;
@@ -842,7 +858,8 @@ void DefenseSparks(PlayState* play, Actor* actor, Color_RGBA8 color) {
 TesseractCreatureAffix PackAffix(PlayState* play) {
     const auto affix = Tesseract_CreatureAffix(current.members[0].actor);
     const bool pack = (affix >= TESS_CREATURE_DOMINANT && affix <= TESS_CREATURE_TRUCEBOUND) ||
-                      affix == TESS_CREATURE_RALLYING_CRY || affix == TESS_CREATURE_SPLIT_PACK;
+                      affix == TESS_CREATURE_RALLYING_CRY || affix == TESS_CREATURE_SPLIT_PACK ||
+                      affix == TESS_CREATURE_DUELIST;
     return pack && InRoom(play, *current.room) ? affix : TESS_CREATURE_ORDINARY;
 }
 
@@ -1423,6 +1440,77 @@ extern "C" Actor* Tesseract_RiphunterTarget(PlayState* play, const Actor* hunter
     return target;
 }
 
+static u8 GrudgingHitFighter(PlayState* play, const ColliderInfo* hit) {
+    if (!hit || !hit->acHit || !hit->acHitInfo || !(hit->bumperFlags & BUMP_HIT) ||
+        (hit->bumperFlags & BUMP_NO_DAMAGE) || !(hit->acHit->atFlags & AT_TYPE_PLAYER) || !hit->acHit->actor) {
+        return TESS_RECRUIT_COUNT;
+    }
+    const auto* attack = hit->acHit;
+    const auto* source = attack->actor;
+    const auto* player = GET_PLAYER(play);
+    switch (source->id) {
+        case ACTOR_EN_ARROW: {
+            const auto& arrow = *reinterpret_cast<const EnArrow*>(source);
+            if (attack != &arrow.collider.base || arrow.isCsNut ||
+                (source->parent && source->parent != &player->actor)) return TESS_RECRUIT_COUNT;
+            if (arrow.isSariaArrow) return TESS_RECRUIT_SARIA;
+            // The optional co-op actor uses the same projectile and drops its parent on release.
+            return source->parent == &player->actor ||
+                           !Actor_Find(&play->actorCtx, ACTOR_EN_PARTNER, ACTORCAT_ITEMACTION)
+                       ? TESS_RECRUIT_NONE : TESS_RECRUIT_COUNT;
+        }
+        case ACTOR_EN_BOM: {
+            const auto& bomb = *reinterpret_cast<const EnBom*>(source);
+            return source->params == BOMB_EXPLOSION && bomb.tesseractLeadOwned && attack == &bomb.explosionCollider.base
+                       ? TESS_RECRUIT_NONE : TESS_RECRUIT_COUNT;
+        }
+        case ACTOR_EN_BOOM:
+            return source == player->boomerangActor && attack == &reinterpret_cast<const EnBoom*>(source)->collider.base
+                       ? TESS_RECRUIT_NONE : TESS_RECRUIT_COUNT;
+        case ACTOR_ARMS_HOOK:
+            return source->parent == &player->actor && attack == &reinterpret_cast<const ArmsHook*>(source)->collider.base
+                       ? TESS_RECRUIT_NONE : TESS_RECRUIT_COUNT;
+        case ACTOR_EN_M_FIRE1:
+            return source->params == 0 && attack == &reinterpret_cast<const EnMFire1*>(source)->collider.base &&
+                           !Player_InCsMode(play) &&
+                           !Actor_Find(&play->actorCtx, ACTOR_EN_PARTNER, ACTORCAT_ITEMACTION)
+                       ? TESS_RECRUIT_NONE : TESS_RECRUIT_COUNT;
+        case ACTOR_EN_M_THUNDER:
+            return attack == &reinterpret_cast<const EnMThunder*>(source)->collider.base
+                       ? TESS_RECRUIT_NONE : TESS_RECRUIT_COUNT;
+        case ACTOR_MAGIC_FIRE:
+            return attack == &reinterpret_cast<const MagicFire*>(source)->collider.base
+                       ? TESS_RECRUIT_NONE : TESS_RECRUIT_COUNT;
+        default:
+            return FighterId(play, source);
+    }
+}
+
+extern "C" void Tesseract_GrudgingStagger(PlayState* play, Actor* wolf, const ColliderInfo* hit,
+                                          const ColliderInfo* other) {
+    if (!current.room || Tesseract_CreatureAffix(wolf) != TESS_CREATURE_GRUDGING || !InRoom(play, *current.room) ||
+        !LivePackMember(current.members[0]) || !GET_PLAYER(play)) return;
+
+    // Native damage is shared by both cylinders. Credit a fighter only if all contacts agree on the owner.
+    const u8 fighter = GrudgingHitFighter(play, hit);
+    if (fighter >= TESS_RECRUIT_COUNT || (other && GrudgingHitFighter(play, other) != fighter)) return;
+    if (auto* owner = RiphunterFighter(play, fighter)) {
+        current.grudgingStagger = { owner, play->gameplayFrames, fighter };
+    }
+}
+
+extern "C" Actor* Tesseract_GrudgingTarget(PlayState* play, const Actor* hunter, u32* staggerFrame) {
+    const auto& stagger = current.grudgingStagger;
+    if (!stagger.actor || !current.room || Tesseract_CreatureAffix(hunter) != TESS_CREATURE_GRUDGING || !InRoom(play, *current.room) ||
+        play->gameplayFrames - stagger.frame >= GrudgingWindow || Player_InCsMode(play) ||
+        play->roomCtx.status || play->transitionTrigger != TRANS_TRIGGER_OFF || play->transitionMode != TRANS_MODE_OFF ||
+        hunter != LivePackMember(current.members[0])) return nullptr;
+    auto* target = RiphunterFighter(play, stagger.fighter);
+    if (target != stagger.actor || !PackmatesClose(play, current.members[0].actor, target, 160.0f)) return nullptr;
+    *staggerFrame = stagger.frame;
+    return target;
+}
+
 extern "C" void Tesseract_CreatureCastCommitted(PlayState* play, u8 fighter) {
     if (fighter >= TESS_RECRUIT_COUNT || !current.affix || current.affix->id != TESS_CREATURE_DRY_WELLSPRING ||
         !InRoom(play, *current.room)) return;
@@ -1803,6 +1891,31 @@ extern "C" bool Tesseract_CreatureQuickSlash(Actor* actor) {
     return true;
 }
 
+static TesseractPackOrder DuelistOrder(PlayState* play, Actor* wolf, Player* player, bool ready, Vec3f* destination) {
+    if (!ready || player->zTargetActiveTimer < 5 || !(player->stateFlags1 & PLAYER_STATE1_HOSTILE_LOCK_ON) ||
+        player->focusActor != wolf || player->autoLockOnActor == wolf || !gSaveContext.health ||
+        play->roomCtx.status || play->transitionTrigger != TRANS_TRIGGER_OFF || play->transitionMode != TRANS_MODE_OFF ||
+        !PackmatesClose(play, wolf, &player->actor, 185.0f)) {
+        return TESS_PACK_NO_ORDER;
+    }
+    const auto* native = reinterpret_cast<const EnWf*>(wolf);
+    const bool moving = native->action == WOLFOS_ACTION_PACK_MOVE;
+    const f32 distance = Actor_WorldDistXZToActor(wolf, &player->actor);
+    const f32 close = moving && native->packOrder == TESS_PACK_RETREAT ? 74.0f : 56.0f;
+    const f32 far = moving && native->packOrder == TESS_PACK_ADVANCE ? 88.0f : 112.0f;
+    if (distance >= close && distance <= far) return TESS_PACK_NO_ORDER;
+
+    const s16 bearing = Actor_WorldYawTowardActor(&player->actor, wolf);
+    auto goal = Along(player->actor.world.pos, bearing, distance < close ? 89.0f : 73.0f);
+    goal.y = wolf->world.pos.y;
+    const f32 steps = Math_Vec3f_DistXZ(&wolf->world.pos, &goal);
+    if (steps <= 13.0f || !Tesseract_CreatureLane(play, &wolf->world.pos,
+                                               Actor_WorldYawTowardPoint(wolf, &goal), steps)) return TESS_PACK_NO_ORDER;
+    *destination = goal;
+    Tesseract_CreatureTell(play, wolf);
+    return distance < close ? TESS_PACK_RETREAT : TESS_PACK_ADVANCE;
+}
+
 extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor* actor, bool ready, bool recovering,
                                                          Vec3f* destination) {
     const auto affix = PackAffix(play);
@@ -1824,6 +1937,9 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
         return TESS_PACK_NO_ORDER;
     }
     if (affix == TESS_CREATURE_SPLIT_PACK) return SplitPackOrder(play, actor, lead, target, ready, destination);
+    if (affix == TESS_CREATURE_DUELIST) {
+        return actor == lead ? DuelistOrder(play, actor, player, ready, destination) : TESS_PACK_NO_ORDER;
+    }
     if (actor != lead) {
         if (!ready || frame >= member->packOrderUntil) return TESS_PACK_NO_ORDER;
         if (affix == TESS_CREATURE_WATCHFUL) return TESS_PACK_BLOCK;

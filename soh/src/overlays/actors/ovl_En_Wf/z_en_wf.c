@@ -1464,6 +1464,8 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
             s16 yawDiff = this->actor.yawTowardsPlayer - this->actor.shape.rot.y;
             bool tailOnly = !(this->colliderCylinderBody.base.acFlags & AC_HIT);
             const ColliderInfo* incoming = tailOnly ? &this->colliderCylinderTail.info : &this->colliderCylinderBody.info;
+            const ColliderInfo* other = !tailOnly && (this->colliderCylinderTail.base.acFlags & AC_HIT)
+                                                ? &this->colliderCylinderTail.info : NULL;
 
             if (affix != TESS_CREATURE_GLASSBACK && (tailOnly || ABS(yawDiff) > 19000)) {
                 this->actor.colChkInfo.damage *= 4;
@@ -1496,6 +1498,9 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                         Actor_SetColorFilter(&this->actor, 0, 120, 0, stun);
                         Actor_ApplyDamage(&this->actor);
                         EnWf_SetupStunned(this);
+                        if (affix == TESS_CREATURE_GRUDGING) {
+                            Tesseract_GrudgingStagger(play, &this->actor, incoming, other);
+                        }
                     }
                 } else { // LIGHT_MAGIC, FIRE, NONE
                     Actor_SetColorFilter(&this->actor, 0x4000, 255, 0, 8);
@@ -1509,6 +1514,9 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                         Enemy_StartFinishingBlow(play, &this->actor);
                     } else {
                         EnWf_SetupDamaged(this);
+                        if (affix == TESS_CREATURE_GRUDGING && this->actor.colChkInfo.damage > 0) {
+                            Tesseract_GrudgingStagger(play, &this->actor, incoming, other);
+                        }
                         if (steadfast) this->skelAnime.playSpeed *= 1.65f;
                         else if (affix == TESS_CREATURE_GROUNDED) this->skelAnime.playSpeed *= 0.75f;
                     }
@@ -1978,7 +1986,7 @@ static void EnWf_RiphunterRun(EnWf* this, PlayState* play) {
     SkelAnime_Update(&this->skelAnime);
 }
 
-static void EnWf_UpdateRiphunter(EnWf* this, PlayState* play) {
+static void EnWf_UpdateDirectedHunt(EnWf* this, PlayState* play, TesseractCreatureAffix affix) {
     Actor* actor = &this->actor;
     if (this->action != WOLFOS_ACTION_SLASH) this->riphunterSlash = false;
     bool pursuing = this->action == WOLFOS_ACTION_RIPHUNT;
@@ -1989,11 +1997,12 @@ static void EnWf_UpdateRiphunter(EnWf* this, PlayState* play) {
                  this->action == WOLFOS_ACTION_SIDESTEP;
     if (!ready && !pursuing && !winding) return;
 
-    u32 burstFrame = 0;
-    Actor* target = Tesseract_RiphunterTarget(play, actor, &burstFrame);
+    u32 targetFrame = 0;
+    Actor* target = affix == TESS_CREATURE_GRUDGING ? Tesseract_GrudgingTarget(play, actor, &targetFrame)
+                                                     : Tesseract_RiphunterTarget(play, actor, &targetFrame);
     bool grounded = (actor->bgCheckFlags & BGCHECKFLAG_GROUND) && !(actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW);
     if (pursuing || winding) {
-        if (!target || !grounded || burstFrame != this->riphunterBurstFrame) {
+        if (!target || !grounded || targetFrame != this->riphunterBurstFrame) {
             this->riphunterSlash = false;
             this->slashStatus = 0;
             EnWf_SetupWait(this);
@@ -2001,8 +2010,8 @@ static void EnWf_UpdateRiphunter(EnWf* this, PlayState* play) {
         }
         if (winding) return;
     } else {
-        if (!target || !grounded || burstFrame == this->riphunterBurstFrame) return;
-        this->riphunterBurstFrame = burstFrame;
+        if (!target || !grounded || targetFrame == this->riphunterBurstFrame) return;
+        this->riphunterBurstFrame = targetFrame;
         EnWf_SetupRunAtPlayer(this, play);
         this->action = WOLFOS_ACTION_RIPHUNT;
         EnWf_SetupAction(this, EnWf_RiphunterRun);
@@ -2077,7 +2086,9 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
 
     if (this->actor.colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC) {
         EnWf_TryPackOrder(this, play);
-        if (affix == TESS_CREATURE_RIPHUNTER) EnWf_UpdateRiphunter(this, play);
+        if (affix == TESS_CREATURE_RIPHUNTER || affix == TESS_CREATURE_GRUDGING) {
+            EnWf_UpdateDirectedHunt(this, play, affix);
+        }
         f32 speed = this->actor.speedXZ;
         if (this->action == WOLFOS_ACTION_RUN_AT_PLAYER) {
             this->actor.speedXZ = Tesseract_SariaCapWolfosTravel(play, &this->actor,
