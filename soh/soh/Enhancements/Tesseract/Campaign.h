@@ -8,7 +8,7 @@ struct PlayState;
 extern "C" {
 #endif
 
-#define TESSERACT_NEW_RUN_RULES_VERSION 16
+#define TESSERACT_NEW_RUN_RULES_VERSION 20
 
 void Tesseract_InitCampaign(u8 lead, u8 outfit);
 void Tesseract_InitRun(u8 lead, u8 outfit, u8 mode, const char* seed);
