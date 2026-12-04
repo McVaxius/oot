@@ -29,6 +29,8 @@ extern "C" {
 #include "objects/object_gi_shield_3/object_gi_shield_3.h"
 #include "src/overlays/actors/ovl_En_Anubice/z_en_anubice.h"
 #include "src/overlays/actors/ovl_En_Anubice_Fire/z_en_anubice_fire.h"
+#include "src/overlays/actors/ovl_En_Nutsball/z_en_nutsball.h"
+#include "src/overlays/actors/ovl_En_Okuta/z_en_okuta.h"
 #include "src/overlays/actors/ovl_En_Bb/z_en_bb.h"
 #include "src/overlays/actors/ovl_En_Ik/z_en_ik.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
@@ -1097,6 +1099,93 @@ bool IsNabooruRiposte(const Fighter& f) {
            !Tesseract_TrialRunning();
 }
 
+bool WaterGuardProjectile(PlayState* play, const Collider* attack) {
+    const Actor* source = attack->actor;
+    if (source->init || !source->update || (source->room >= 0 && source->room != play->roomCtx.curRoom.num)) {
+        return false;
+    }
+    switch (source->id) {
+        case ACTOR_EN_ANUBICE_FIRE: {
+            const auto& fire = *reinterpret_cast<const EnAnubiceFire*>(source);
+            return source->params == 0 && fire.unk_15A && attack == &fire.cylinder.base;
+        }
+        case ACTOR_EN_NUTSBALL:
+            return attack == &reinterpret_cast<const EnNutsball*>(source)->collider.base;
+        case ACTOR_EN_OKUTA:
+            return source->params == 0x10 && attack == &reinterpret_cast<const EnOkuta*>(source)->collider.base;
+        default:
+            return false;
+    }
+}
+
+bool AbsorbRutoWaterGuard(PlayState* play, Fighter& ruto, const Collider* attack, const ColliderInfo* attackInfo,
+                         const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit) {
+    auto& ward = ruto.spellWard;
+    auto& charge = ward.charges[0];
+    Player* player = GET_PLAYER(play);
+    Actor* ally = receiver->actor;
+    const u32 frame = play->gameplayFrames;
+    if (!ward.ticks || ruto.burst || regrouping || Tesseract_TrialRunning() ||
+        !Tesseract_IsInParty(TESS_RECRUIT_RUTO) ||
+        !Tesseract_CanUseTechnique(TESS_RECRUIT_RUTO, TESS_ACTION_L55) || ally == &ruto.actor ||
+        (receiver->acFlags & AC_NO_DAMAGE) || (receiverInfo->bumperFlags & BUMP_NO_DAMAGE) ||
+        attackInfo->toucher.damage <= receiverInfo->bumper.defense ||
+        !WaterGuardProjectile(play, attack)) {
+        return false;
+    }
+    if (charge.pending) return charge.ally == ally && charge.contact == attack && charge.contactFrame == frame;
+    // The native attack visits multiple receivers. Only Link's own shield can veto his body.
+    u8 id = TESS_RECRUIT_NONE;
+    if (ally == &player->actor) {
+        if (receiver != &player->cylinder.base || player->invincibilityTimer ||
+            (ward.shieldContact && ward.shieldFrame == frame)) return false;
+    } else {
+        if (receiver->shape != COLSHAPE_CYLINDER) return false;
+        for (u8 member : gSaveContext.ship.tesseract.activeParty) {
+            if (member && Tesseract_ActiveCompanion(member) == ally) {
+                id = member;
+                break;
+            }
+        }
+        if (id == TESS_RECRUIT_NONE) return false;
+    }
+    TesseractFighterSheet sheet{};
+    if (NearbyWardAlly(play, ruto, id, sheet) != ally) return false;
+    charge = { ally, attack, attack->actor, frame, hit, id, true };
+    return true;
+}
+
+void ResolveRutoWaterGuard(PlayState* play, Fighter& ruto) {
+    auto& ward = ruto.spellWard;
+    if (!ward.ticks) return;
+    if (ruto.burst || regrouping || Tesseract_TrialRunning()) {
+        ward = {};
+        return;
+    }
+    const auto charge = ward.charges[0];
+    if (charge.pending && charge.threat && charge.threat->update && charge.contactFrame == play->gameplayFrames) {
+        // A different ally can be protected even when Link bounces the same projectile.
+        // Let the native projectile handle that bounce before its own update.
+        if (!(charge.contact->atFlags & AT_BOUNCED)) {
+            if (charge.threat->id == ACTOR_EN_ANUBICE_FIRE) {
+                auto& fire = *reinterpret_cast<EnAnubiceFire*>(const_cast<Actor*>(charge.threat));
+                fire.unk_15A = 0;
+                fire.actor.velocity = {};
+            } else {
+                // Nuts and Octorok rocks use AT_HIT for their native impact.
+                const_cast<Collider*>(charge.contact)->atFlags |= AT_HIT;
+            }
+        }
+        Spark(play, charge.hit, ruto.kit->color);
+        Tesseract_RecordContribution(TESS_RECRUIT_RUTO, TESS_OUTCOME_SUPPORT);
+        if (IsWardTechnique(TESS_RECRUIT_RUTO, ruto.action, ruto.burst)) ProtectedAlly(ruto);
+        ward = {};
+        return;
+    }
+    ward.charges[0] = {};
+    if (!--ward.ticks) ward = {};
+}
+
 bool IsFocusedMark(const Fighter& f) {
     return f.kit->id == TESS_RECRUIT_NAVI && !f.burst && f.action == TESS_ACTION_L25 && !Tesseract_TrialRunning();
 }
@@ -1767,7 +1856,10 @@ void Fire(PlayState* play, Fighter& f) {
         f.attack.info.toucher.dmgFlags = DMG_SLASH_KOKIRI;
     }
     if (mirrorReturn || shieldStance || IsGuardTechnique(f)) {
-        if (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_NAVI || id == TESS_RECRUIT_RUTO) {
+        if (id == TESS_RECRUIT_RUTO && !f.burst && !Tesseract_TrialRunning()) {
+            f.spellWard = {};
+            f.spellWard.ticks = 65;
+        } else if (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_NAVI || id == TESS_RECRUIT_RUTO) {
             f.ward = f.action == TESS_ACTION_L100 ? 110 : 65;
         } else {
             f.guarding = f.burst ? 58 : shieldStance ? f.shieldStance.ticks : 23;
@@ -2154,6 +2246,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     if (f.quickCounter && !f.follow) f.attack.base.atFlags &= ~AT_ON;
     f.quickCounter = false;
     f.follow = f.evade = f.ward = 0;
+    if (f.kit->id == TESS_RECRUIT_RUTO) f.spellWard = {};
     f.mirrorProjectile = nullptr;
     f.mirrorDamage = 0;
     f.mirrorPending = false;
@@ -2582,7 +2675,9 @@ void Update(Actor* actor, PlayState* play) {
         f.protectRecovery = false;
     }
     if (f.signatureCooldown && --f.signatureCooldown == 0) f.inspectionRecovery = false;
-    if (f.spellWard.ticks) {
+    if (id == TESS_RECRUIT_RUTO) {
+        ResolveRutoWaterGuard(play, f);
+    } else if (f.spellWard.ticks) {
         const auto& charge = f.spellWard.charges[0];
         if (charge.pending) {
             // Let the native shield resolve first, then extinguish the absorbed fireball.
@@ -3159,6 +3254,7 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         return false;
     }
     if (!Tesseract_TrySpendPower(id)) return false;
+    if (id == TESS_RECRUIT_RUTO) f.spellWard = {};
     f.riposteSwing = {};
     f.counterpartStagger = {};
     f.riposteStagger = {};
@@ -3458,6 +3554,15 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         if (receiver == &GET_PLAYER(play)->shieldQuad.base) {
             if (navi) NoteWardShieldContact(play, navi->naviWard, attack);
             if (rauru) NoteWardShieldContact(play, rauru->spellWard, attack);
+            if (auto* ruto = active[TESS_RECRUIT_RUTO]) {
+                auto& ward = ruto->spellWard;
+                NoteWardShieldContact(play, ward, attack);
+                auto& lead = ward.charges[0];
+                // Any bounce on Link's shield wins over his body for this pass.
+                if (lead.pending && lead.id == TESS_RECRUIT_NONE && lead.contactFrame == ward.shieldFrame) {
+                    lead = {};
+                }
+            }
             Fighter* nabooru = active[TESS_RECRUIT_NABOORU];
             if (nabooru) NoteWardShieldContact(play, nabooru->shieldStance, attack);
             if (nabooru && nabooru->mirrorProjectile == attack->actor &&
@@ -3542,6 +3647,8 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             Spark(play, *hit, f.kit->color);
             return true;
         }
+        if (id == TESS_RECRUIT_RUTO && projectile &&
+            AbsorbRutoWaterGuard(play, f, attack, attackInfo, receiver, receiverInfo, *hit)) return true;
         if (!f.guarding && !f.ward) continue;
         if (&f.actor != target && (Actor_WorldDistXZToActor(&f.actor, target) > 83 ||
             (!f.ward && id != TESS_RECRUIT_NABOORU))) continue;
