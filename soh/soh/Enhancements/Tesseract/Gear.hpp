@@ -44,7 +44,7 @@ enum class UncommonSuffix : u8 {
 enum class PouchSuffix : u8 { RescueBow = 36, FirstAid = 37, LastRemedy = 52 };
 constexpr int CommonPrefixDamage = 2;
 constexpr u8 TemperedStagger = 6;
-enum class ArtifactEffect : u8 { FifthNote = 100 };
+enum class ArtifactEffect : u8 { SolarAegis = 98, FifthNote = 100, TwinReflection = 198 };
 struct Item {
     const char* name;
     u8 slot;

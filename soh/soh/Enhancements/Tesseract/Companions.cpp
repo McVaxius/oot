@@ -53,7 +53,9 @@ extern PlayState* gPlayState;
 
 namespace {
 
+using TesseractGear::ArtifactEffect;
 using TesseractGear::BasicPrefix;
+using TesseractGear::EquippedArtifact;
 using TesseractGear::CommonPrefix;
 using TesseractGear::CommonPrefixDamage;
 using TesseractGear::EquippedBasicPrefix;
@@ -236,6 +238,7 @@ struct Fighter {
     bool focusedMarkLocked{};
     Actor* heavyBlock{};
     AllyWard shieldStance{};
+    AllyWard solarWard{};
     decltype(counterpartStagger) riposteStagger{};
     struct {
         EnTestActionFunc action;
@@ -992,8 +995,9 @@ bool IsNabooruMirror(const Fighter& f) {
 }
 
 Actor* IncomingMirrorFire(PlayState* play, Fighter& f, Actor* caster) {
-    if (!VisibleInRoom(play, caster) || caster->id != ACTOR_EN_ANUBICE ||
-        !CanReach(play, f, caster, MirrorReturnRange) ||
+    const bool twin = EquippedArtifact(TESS_RECRUIT_NABOORU, ArtifactEffect::TwinReflection);
+    if (!VisibleInRoom(play, caster) || caster->id != ACTOR_EN_ANUBICE || !Tesseract_FieldCanTarget(play, caster) ||
+        (!twin && !CanReach(play, f, caster, MirrorReturnRange)) ||
         Actor_WorldDistXZToActor(&f.actor, caster) > MirrorReturnRange) return nullptr;
 
     TesseractFighterSheet sheet{};
@@ -1001,17 +1005,17 @@ Actor* IncomingMirrorFire(PlayState* play, Fighter& f, Actor* caster) {
     Vec3f mouth = reinterpret_cast<EnAnubice*>(caster)->fireballPos;
     for (Actor* ball = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; ball; ball = ball->next) {
         if (ball->id != ACTOR_EN_ANUBICE_FIRE || ball->params != 0 || !VisibleInRoom(play, ball)) continue;
-        const auto& fire = *reinterpret_cast<const EnAnubiceFire*>(ball);
+        const auto& fire = *reinterpret_cast<EnAnubiceFire*>(ball);
         const auto& velocity = ball->velocity;
         const float speedSquared = velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z;
         if (!fire.unk_15A || speedSquared < 1.0f || !(fire.cylinder.base.atFlags & AT_TYPE_ENEMY) ||
             (fire.cylinder.base.atFlags & (AT_HIT | AT_BOUNCED))) continue;
 
-        // The native Anubis spawns its fireball without a parent. Match the original spawn to the casting mouth.
+        // Anubis spawns the fireball without a parent. Match its original spawn to the casting mouth.
         Vec3f spawn = ball->home.pos;
         spawn.y -= 15.0f;
         const float distance = Math_Vec3f_DistXYZ(&spawn, &mouth);
-        if (distance > 48.0f || !Clear(play, ball->world.pos, caster->focus.pos)) continue;
+        if (distance > 48.0f || (!twin && !Clear(play, ball->world.pos, caster->focus.pos))) continue;
         bool belongsToCaster = true;
         for (Actor* other = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; other; other = other->next) {
             if (other == caster || other->id != ACTOR_EN_ANUBICE || !Tesseract_FieldCanTarget(play, other)) continue;
@@ -1038,15 +1042,51 @@ Actor* IncomingMirrorFire(PlayState* play, Fighter& f, Actor* caster) {
     return nullptr;
 }
 
-float MirrorReturnDistance(PlayState* play, Fighter& f, Vec3f from) {
-    if (!VisibleInRoom(play, f.target) || !CanReach(play, f, f.target, MirrorReturnRange) ||
-        Actor_WorldDistXZToActor(&f.actor, f.target) > MirrorReturnRange) return 0.0f;
+void Spark(PlayState* play, Vec3f point, Color_RGBA8 color);
 
-    Vec3f aim = f.target->focus.pos;
-    return Clear(play, from, aim) ? Math_Vec3f_DistXYZ(&from, &aim) : 0.0f;
+Actor* MirrorReturnTarget(PlayState* play, Fighter& f, Vec3f at) {
+    if (!VisibleInRoom(play, f.target) || !Tesseract_FieldCanTarget(play, f.target) ||
+        Actor_WorldDistXZToActor(&f.actor, f.target) > MirrorReturnRange) return nullptr;
+    if (Clear(play, at, f.target->focus.pos)) {
+        return CanReach(play, f, f.target, MirrorReturnRange) ? f.target : nullptr;
+    }
+    if (!EquippedArtifact(TESS_RECRUIT_NABOORU, ArtifactEffect::TwinReflection)) return nullptr;
+    Actor* best = nullptr;
+    float closest = MirrorReturnRange;
+    for (Actor* foe = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; foe; foe = foe->next) {
+        if (foe == f.target || !Tesseract_FieldCanTarget(play, foe) || !VisibleInRoom(play, foe) ||
+            Tesseract_IsEventTarget(foe)) continue;
+        const float range = Math_Vec3f_DistXYZ(&at, &foe->focus.pos);
+        if (range >= closest || !Clear(play, at, foe->focus.pos)) continue;
+        closest = range;
+        best = foe;
+    }
+    return best;
 }
 
-void Spark(PlayState* play, Vec3f point, Color_RGBA8 color);
+void GiveSolarWard(PlayState* play, Fighter& f) {
+    if (Tesseract_TrialRunning() || !EquippedArtifact(TESS_RECRUIT_NABOORU, ArtifactEffect::SolarAegis)) return;
+    const auto& party = gSaveContext.ship.tesseract.activeParty;
+    AllyWard ward{};
+    float closest = 83.0f;
+    for (u8 id : { static_cast<u8>(TESS_RECRUIT_NONE), party[0], party[1] }) {
+        if (id == TESS_RECRUIT_NABOORU) continue;
+        TesseractFighterSheet sheet{};
+        Actor* ally = NearbyWardAlly(play, f, id, sheet);
+        if (!ally) continue;
+        const float distance = Actor_WorldDistXZToActor(&f.actor, ally);
+        const s16 angle = static_cast<s16>(Actor_WorldYawTowardActor(&f.actor, ally) - f.actor.shape.rot.y);
+        if (distance >= closest || std::abs(static_cast<int>(angle)) > 0x4800) continue;
+        ward.charges[0].ally = ally;
+        ward.charges[0].id = id;
+        ward.ticks = 65;
+        closest = distance;
+    }
+    if (ward.ticks) {
+        f.solarWard = ward;
+        Spark(play, ward.charges[0].ally->focus.pos, f.kit->color);
+    }
+}
 
 void ReflectAnubisFireball(EnAnubiceFire& fire, Vec3f velocity) {
     fire.actor.params = 1;
@@ -1078,10 +1118,12 @@ void ResolveMirrorReturn(PlayState* play, Fighter& f) {
         f.guarding = 0;
         f.recentBlock = 18;
     } else {
-        const Vec3f at = ball->world.pos;
-        const float distance = MirrorReturnDistance(play, f, at);
+        Vec3f at = ball->world.pos;
+        Actor* destination = MirrorReturnTarget(play, f, at);
+        if (!destination) return;
+        Vec3f aim = destination->focus.pos;
+        const float distance = Math_Vec3f_DistXYZ(&at, &aim);
         if (distance < 1.0f) return;
-        const Vec3f aim = f.target->focus.pos;
         const Vec3f direction{ aim.x - at.x, aim.y - at.y, aim.z - at.z };
         if (f.action == TESS_ACTION_L40) {
             const float step = 15.0f / distance;
@@ -1092,12 +1134,14 @@ void ResolveMirrorReturn(PlayState* play, Fighter& f) {
             fire.unk_15A = 0;
             fire.actor.velocity = {};
             f.attack.info.toucher.dmgFlags = DMG_ARROW_FIRE;
+            f.target = destination;
             f.shot = at;
             f.flight = static_cast<int>(std::ceil(distance / 12.0f));
             f.velocity = { direction.x / f.flight, direction.y / f.flight, direction.z / f.flight };
         }
     }
     if (HasFieldMastery(f)) f.temperedGuard = TemperedGuardTicks;
+    GiveSolarWard(play, f);
     if (aimed) Audio_PlayActorSound2(ball, NA_SE_IT_SHIELD_REFLECT_SW);
     Spark(play, f.mirrorHit, f.kit->color);
     Tesseract_RecordContribution(id, TESS_OUTCOME_GUARD);
@@ -1193,6 +1237,33 @@ AllyWard SelectNaviWard(PlayState* play, Fighter& navi, u8 action) {
         ward.ticks = ward.aegis ? 110 : 65;
     }
     return ward;
+}
+
+bool AbsorbSolarWard(PlayState* play, Fighter& f, const Collider* attack, const ColliderInfo* attackInfo,
+                     const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit) {
+    auto& ward = f.solarWard;
+    auto& charge = ward.charges[0];
+    if (!ward.ticks || f.down || charge.ally != receiver->actor || Tesseract_TrialRunning() ||
+        !EquippedArtifact(TESS_RECRUIT_NABOORU, ArtifactEffect::SolarAegis) ||
+        LivingWardAlly(play, TESS_RECRUIT_NABOORU) != &f.actor || LivingWardAlly(play, charge.id) != charge.ally ||
+        (attack->atFlags & AT_BOUNCED) || (receiver->acFlags & AC_NO_DAMAGE) ||
+        (receiverInfo->bumperFlags & BUMP_NO_DAMAGE) ||
+        attackInfo->toucher.damage <= receiverInfo->bumper.defense) return false;
+    const u32 frame = play->gameplayFrames;
+    Player* player = GET_PLAYER(play);
+    if (charge.id == TESS_RECRUIT_NONE && (receiver != &player->cylinder.base || player->invincibilityTimer ||
+        (ward.shieldContact && ward.shieldFrame == frame))) return false;
+    if (charge.contact) {
+        if (charge.contact != attack || charge.threat != attack->actor || frame - charge.contactFrame > 1) return false;
+        charge.contactFrame = frame;
+        return true;
+    }
+    charge.contact = attack;
+    charge.threat = attack->actor;
+    charge.contactFrame = frame;
+    charge.hit = hit;
+    charge.pending = true;
+    return true;
 }
 
 bool AbsorbNaviWard(PlayState* play, Fighter& navi, const Collider* attack, const ColliderInfo* attackInfo,
@@ -2020,6 +2091,11 @@ void Fire(PlayState* play, Fighter& f) {
         if (!Tesseract_CanUseTechnique(id, f.action)) return;
         f.mirrorProjectile = IncomingMirrorFire(play, f, f.target);
         if (!f.mirrorProjectile) return;
+        if (EquippedArtifact(id, ArtifactEffect::TwinReflection) &&
+            !MirrorReturnTarget(play, f, f.mirrorProjectile->world.pos)) {
+            f.mirrorProjectile = nullptr;
+            return;
+        }
     }
     const bool riposte = IsNabooruRiposte(f);
     const bool shieldStance = id == TESS_RECRUIT_NABOORU && !f.burst && !Tesseract_TrialRunning() &&
@@ -2642,6 +2718,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     if (!keepFieldEffects) {
         f.naviWard = {};
         f.spellWard = {};
+        f.solarWard = {};
         f.dispelled = nullptr;
         f.weakenedGuard = nullptr;
         f.tethered = {};
@@ -2746,8 +2823,11 @@ void Fight(PlayState* play, Fighter& f) {
     }
     if (mirrorReturn && f.guarding) {
         if (Tesseract_CanUseTechnique(f.kit->id, f.action) && VisibleInRoom(play, f.target) &&
-            CanReach(play, f, f.target, MirrorReturnRange) && VisibleInRoom(play, f.mirrorProjectile) &&
-            f.mirrorProjectile->params == 0 && reinterpret_cast<const EnAnubiceFire*>(f.mirrorProjectile)->unk_15A) {
+            VisibleInRoom(play, f.mirrorProjectile) && f.mirrorProjectile->params == 0 &&
+            reinterpret_cast<const EnAnubiceFire*>(f.mirrorProjectile)->unk_15A &&
+            (CanReach(play, f, f.target, MirrorReturnRange) ||
+             (EquippedArtifact(f.kit->id, ArtifactEffect::TwinReflection) &&
+              MirrorReturnTarget(play, f, f.mirrorProjectile->world.pos)))) {
             return;
         }
         f.guarding = 0;
@@ -3138,6 +3218,15 @@ void Update(Actor* actor, PlayState* play) {
             f.spellWard = {};
         }
     }
+    if (f.solarWard.ticks) {
+        auto& charge = f.solarWard.charges[0];
+        if (charge.pending) {
+            Spark(play, charge.hit, f.kit->color);
+            charge.pending = false;
+        }
+        if (--f.solarWard.ticks == 0 || LivingWardAlly(play, charge.id) != charge.ally ||
+            (charge.contact && (!charge.threat || play->gameplayFrames - charge.contactFrame > 1))) f.solarWard = {};
+    }
     if (Actor* guard = f.weakenedGuard) {
         const u32 age = play->gameplayFrames - f.guardFrame;
         if (age > 2 || Tesseract_TrialRunning() || !Tesseract_FieldCanTarget(play, guard)) {
@@ -3442,6 +3531,9 @@ void Forget(void* ref) {
         auto& spellCharge = f->spellWard.charges[0];
         if (spellCharge.ally == ref) f->spellWard = {};
         else if (spellCharge.threat == ref) spellCharge.threat = nullptr;
+        auto& solarCharge = f->solarWard.charges[0];
+        if (solarCharge.ally == ref) f->solarWard = {};
+        else if (solarCharge.threat == ref) solarCharge.threat = nullptr;
     }
     marks.erase(std::remove_if(marks.begin(), marks.end(), [ref](const Mark& m) { return m.enemy == ref; }), marks.end());
     std::erase(warnedWindups, static_cast<Actor*>(ref));
@@ -3812,6 +3904,7 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         return false;
     }
     if (!Tesseract_TrySpendPower(id)) return false;
+    if (id == TESS_RECRUIT_NABOORU && f.solarWard.ticks) f.solarWard = {};
     f.guardSweep = {};
     if (id == TESS_RECRUIT_RUTO) f.spellWard = {};
     f.riposteSwing = {};
@@ -4194,6 +4287,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
     }
     Fighter* navi = active[TESS_RECRUIT_NAVI];
     Fighter* rauru = active[TESS_RECRUIT_RAURU];
+    Fighter* nabooru = active[TESS_RECRUIT_NABOORU];
     if (receiver->acFlags & AC_HARD) {
         if (receiver == &GET_PLAYER(play)->shieldQuad.base) {
             if (navi) NoteWardShieldContact(play, navi->naviWard, attack);
@@ -4207,8 +4301,20 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                     lead = {};
                 }
             }
-            Fighter* nabooru = active[TESS_RECRUIT_NABOORU];
-            if (nabooru) NoteWardShieldContact(play, nabooru->shieldStance, attack);
+            if (nabooru) {
+                NoteWardShieldContact(play, nabooru->shieldStance, attack);
+                auto& solar = nabooru->solarWard;
+                if (solar.ticks) {
+                    NoteWardShieldContact(play, solar, attack);
+                    auto& lead = solar.charges[0];
+                    // A native shield bounce takes priority over Link's body for the whole pass.
+                    if (lead.id == TESS_RECRUIT_NONE && lead.pending && lead.contactFrame == solar.shieldFrame) {
+                        lead.contact = nullptr;
+                        lead.threat = nullptr;
+                        lead.pending = false;
+                    }
+                }
+            }
             if (nabooru && nabooru->mirrorProjectile == attack->actor &&
                 attack->actor->id == ACTOR_EN_ANUBICE_FIRE &&
                 attack == &reinterpret_cast<const EnAnubiceFire*>(attack->actor)->cylinder.base) {
@@ -4251,8 +4357,10 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             TesseractFighterSheet sheet{};
             if (target != &f.actor && NearbyWardAlly(play, f, TESS_RECRUIT_NONE, sheet) != target) continue;
             const auto& fire = *reinterpret_cast<const EnAnubiceFire*>(threat);
-            if (attack != &fire.cylinder.base || !fire.unk_15A ||
-                MirrorReturnDistance(play, f, fire.actor.world.pos) < 1.0f) continue;
+            if (attack != &fire.cylinder.base || !fire.unk_15A) continue;
+            Vec3f at = fire.actor.world.pos;
+            Actor* destination = MirrorReturnTarget(play, f, at);
+            if (!destination || Math_Vec3f_DistXYZ(&at, &destination->focus.pos) < 1.0f) continue;
 
             // Allow a later native shield-quad contact with this same fireball to take priority.
             if (!f.mirrorPending) {
@@ -4352,8 +4460,11 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                     f.mirrorPending = true;
                     return true;
                 }
+                const bool solarContact = attack == &fire.cylinder.base && threat->params == 0 &&
+                    fire.unk_15A && realContact && !(attack->atFlags & AT_BOUNCED) && Clear(play, Origin(f), *hit);
                 const auto velocity = fire.actor.velocity;
                 ReflectAnubisFireball(fire, { -velocity.x, -velocity.y, -velocity.z });
+                if (solarContact) GiveSolarWard(play, f);
             }
             const bool earlyGuard = id == TESS_RECRUIT_COUNTERPART && f.guarding >= 16;
             f.guarding = 0;
@@ -4387,6 +4498,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
     }
     return (rauru && AbsorbRauruWard(play, *rauru, attack, attackInfo, receiver, receiverInfo, *hit)) ||
            (navi && AbsorbNaviWard(play, *navi, attack, attackInfo, receiver, receiverInfo, *hit)) ||
+           (nabooru && AbsorbSolarWard(play, *nabooru, attack, attackInfo, receiver, receiverInfo, *hit)) ||
            Tesseract_TrialAttackMissed(attack, receiver);
 }
 
