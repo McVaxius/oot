@@ -117,6 +117,7 @@ constexpr int FacetsetResistance = 15;
 constexpr int FirstNamedClaim = 64;
 constexpr int FirstQuestClaim = 112;
 constexpr int FixedPendingSlots = TESS_GEAR_CLAIMS * 2;
+constexpr u16 CombatMagicPrefixRules = 23;
 
 struct PrefixEntry {
     const char* name;
@@ -185,7 +186,7 @@ constexpr PrefixEntry Prefixes[] = {
     {}, // EP031 Guardbreaker's
     {}, // EP032 Skysplit
     {}, // EP033 Groundsplit
-    {}, // EP034 Braidbound
+    { "Braidbound", "Tether follow-up window +30 ticks", None, BaseBit(TESS_WATER_TETHER), Magic, 1u << Wisdom },
     { "Brightchannel", "Single Light hit +3", LightDamage, BaseBit(TESS_PRISM_FOCUS) | BaseBit(TESS_FAIRY_FOCUS),
       Magic, 1u << Intelligence },
     { "Riverchannel", "Area Water damage +3", WaterDamage, BaseBit(TESS_PRISM_FOCUS), Magic, 1u << Intelligence },
@@ -494,7 +495,8 @@ bool EquippedUncommonPrefix(u8 fighter, UncommonPrefix prefix) {
            EquippedPrefix(fighter, static_cast<u8>(prefix));
 }
 bool EquippedMagicPrefix(u8 fighter, MagicPrefix prefix) {
-    return gSaveContext.ship.tesseract.rulesVersion >= MagicPrefixRules &&
+    const u16 rules = prefix < MagicPrefix::Brightchannel ? CombatMagicPrefixRules : MagicPrefixRules;
+    return gSaveContext.ship.tesseract.rulesVersion >= rules &&
            EquippedPrefix(fighter, static_cast<u8>(prefix));
 }
 bool Equip(u32 id, u8 fighter, u8 slot) {
@@ -706,7 +708,8 @@ static void RollUncommonPrefix(TesseractGearCopy& copy, Stream source, u32 ident
 }
 
 static void RollMagicBossPrefix(TesseractGearCopy& copy, u32 claim) {
-    if (gSaveContext.ship.tesseract.rulesVersion < MagicPrefixRules || copy.tier[0] != Magic) return;
+    const u16 rules = gSaveContext.ship.tesseract.rulesVersion;
+    if (rules < MagicPrefixRules || copy.tier[0] != Magic || copy.prefix) return;
     constexpr u8 bright = static_cast<u8>(MagicPrefix::Brightchannel);
     constexpr u8 river = static_cast<u8>(MagicPrefix::Riverchannel);
     const bool brightEligible = ValidPrefix(copy, bright);
@@ -715,6 +718,9 @@ static void RollMagicBossPrefix(TesseractGearCopy& copy, u32 claim) {
         copy.prefix = Dice(Stream::BossMagicPrefix, claim)() % 2 ? river : bright;
     } else if (brightEligible || riverEligible) {
         copy.prefix = brightEligible ? bright : river;
+    } else if (rules >= CombatMagicPrefixRules) {
+        constexpr u8 braid = static_cast<u8>(MagicPrefix::Braidbound);
+        if (ValidPrefix(copy, braid)) copy.prefix = braid;
     }
 }
 

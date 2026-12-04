@@ -28,7 +28,9 @@ enum class CommonPrefix : u8 {
 enum class UncommonPrefix : u8 {
     Needlewound = 21, Serrated, Longbite, Goblinwise, Rookguard, Sparkguard, Lowcenter, Fletched, Surechoke, Runners
 };
-enum class MagicPrefix : u8 { Brightchannel = 35, Riverchannel };
+enum class MagicPrefix : u8 {
+    Braidbound = 34, Brightchannel = 35, Riverchannel
+};
 constexpr int MagicChannelDamage = 3;
 enum class CommonSuffix : u8 {
     StillMind = 11, Floodgate, Daybreak, LongDusk, IronRib, LevelTrail, FirmGround, SoftLanding, TrimFlight, SlowStep

@@ -70,7 +70,8 @@ constexpr u32 DispelFollowupTicks = 72;
 constexpr int SuppressMagicTicks = 24;
 constexpr int GuardWeakenerTicks = 30;
 constexpr float DispellingCircleRadius = 84.0f;
-constexpr u32 RutoTetherWindow = 100;
+constexpr u16 RutoTetherWindow = 100;
+constexpr u16 BraidboundTicks = 30;
 constexpr float ShieldStanceRange = 130.0f;
 constexpr int ShieldStanceTicks = 36;
 constexpr float MirrorReturnRange = 240.0f;
@@ -176,6 +177,7 @@ struct Fighter {
     int suppressedFlameTicks;
     std::array<Actor*, 2> tethered;
     u32 tetherFrame;
+    u16 tetherWindow;
     const char* pose;
     Vec3f shot, velocity;
     int windup, cooldown, flight, recovery, guarding, signatureCooldown, heroFrame;
@@ -575,7 +577,7 @@ bool CanTakeRutoWater(PlayState* play, const Actor* target) {
 }
 
 bool RutoWaterTarget(PlayState* play, Fighter& ruto, Actor* target) {
-    return target && play->gameplayFrames - ruto.tetherFrame <= RutoTetherWindow &&
+    return target && play->gameplayFrames - ruto.tetherFrame <= ruto.tetherWindow &&
            std::find(ruto.tethered.begin(), ruto.tethered.end(), target) != ruto.tethered.end() &&
            VisibleInRoom(play, target) && CanTakeRutoWater(play, target) && CanReach(play, ruto, target, ruto.kit->range);
 }
@@ -2337,6 +2339,12 @@ void ResolveHit(PlayState* play, Fighter& f) {
             if (tetherLanded) {
                 f.tethered = { hit, nullptr };
                 f.tetherFrame = play->gameplayFrames;
+                const auto* contact = f.attack.info.atHitInfo;
+                const bool braided = hit == f.target && (hurtbox->acFlags & AC_HIT) && hurtbox->ac == &f.actor &&
+                    contact->acHit == &f.attack.base && contact->acHitInfo == &f.attack.info &&
+                    (contact->bumperFlags & BUMP_HIT) && !FieldBodyBlocked(hit) &&
+                    TesseractGear::EquippedMagicPrefix(id, TesseractGear::MagicPrefix::Braidbound);
+                f.tetherWindow = RutoTetherWindow + (braided ? BraidboundTicks : 0);
                 if (hit == f.target && IsMasterySignature(f) && (hurtbox->acFlags & AC_HIT) &&
                     f.attack.info.atHitInfo->acHit == &f.attack.base && !FieldBodyBlocked(hit) &&
                     CanReach(play, f, hit, f.kit->range)) {
@@ -2796,7 +2804,7 @@ void Update(Actor* actor, PlayState* play) {
     }
     UpdateSuppression(play, f);
     if (f.dispelled && play->gameplayFrames - f.dispelFrame > DispelFollowupTicks) f.dispelled = nullptr;
-    if (id == TESS_RECRUIT_RUTO && play->gameplayFrames - f.tetherFrame > RutoTetherWindow) f.tethered = {};
+    if (id == TESS_RECRUIT_RUTO && play->gameplayFrames - f.tetherFrame > f.tetherWindow) f.tethered = {};
     f.moving = false;
     const bool wasDown = f.down != 0;
     TesseractFighterSheet sheet{};
