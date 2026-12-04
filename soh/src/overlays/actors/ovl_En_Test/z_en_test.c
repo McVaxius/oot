@@ -6,6 +6,7 @@
 
 #include "z_en_test.h"
 #include "objects/object_sk2/object_sk2.h"
+#include "soh/Enhancements/Tesseract/Saria.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 
 #define FLAGS (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED)
@@ -1711,7 +1712,12 @@ void EnTest_Update(Actor* thisx, PlayState* play) {
     EnTest_UpdateDamage(this, play);
 
     if (this->actor.colChkInfo.damageEffect != STALFOS_DMGEFF_FIREMAGIC) {
+        const f32 speed = this->actor.speedXZ;
+        if (this->actionFunc == EnTest_Jumpslash) {
+            this->actor.speedXZ = Tesseract_SariaCapStalfosJumpslash(play, &this->actor);
+        }
         Actor_MoveXZGravity(&this->actor);
+        this->actor.speedXZ = speed;
         Actor_UpdateBgCheckInfo(play, &this->actor, 75.0f, 30.0f, 30.0f, 0x1D);
 
         if (this->actor.params == STALFOS_TYPE_1) {

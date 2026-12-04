@@ -24,6 +24,7 @@ extern "C" {
 #include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 #include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
+void EnTest_Jumpslash(EnTest* stalfos, PlayState* play);
 void EnTest_Recoil(EnTest* stalfos, PlayState* play);
 void EnTest_SlashDownEnd(EnTest* stalfos, PlayState* play);
 void EnTest_Stunned(EnTest* stalfos, PlayState* play);
@@ -188,7 +189,11 @@ bool ChargingWolfos(const Actor& foe) {
 bool SariaTechniqueMatches(PlayState* play, Actor* foe, u8 action) {
     switch (action) {
         case TESS_ACTION_L40: return !foe->freezeTimer && Exposed(foe);
-        case TESS_ACTION_L55: return !foe->freezeTimer && ChargingWolfos(*foe);
+        case TESS_ACTION_L55:
+            return !foe->freezeTimer &&
+                   (ChargingWolfos(*foe) ||
+                    (foe->id == ACTOR_EN_TEST && reinterpret_cast<const EnTest*>(foe)->actionFunc == EnTest_Jumpslash &&
+                     AdvancingFast(*foe, foe->speedXZ)));
         // Body-arrow hits stop the Stalfos slash. Anubis casts are immune to normal arrow damage.
         case TESS_ACTION_L70: return !foe->freezeTimer && foe->id == ACTOR_EN_TEST && Tesseract_FieldWindingUp(foe);
         case TESS_ACTION_MASTERY: return ThreatensWoundedAlly(play, foe);
@@ -678,13 +683,27 @@ extern "C" bool Tesseract_SariaCombatActive(PlayState* play) {
     return Tesseract_FieldActive(play) && Tesseract_IsInParty(TESS_RECRUIT_SARIA);
 }
 
-extern "C" f32 Tesseract_SariaCapWolfosTravel(PlayState* play, const Actor* actor, f32 travelSpeed) {
-    if (!(actor->bgCheckFlags & BGCHECKFLAG_GROUND) || !AdvancingFast(*actor, travelSpeed)) return travelSpeed;
+namespace {
+
+bool HasTravelSlow(const Actor* actor) {
     // The native damage reaction takes precedence on the frame the arrow lands.
-    const bool slowed = std::any_of(arrowControls.begin(), arrowControls.end(), [actor](const ArrowControl& control) {
+    return std::any_of(arrowControls.begin(), arrowControls.end(), [actor](const ArrowControl& control) {
         return control.enemy == actor && control.effect == Control::Slow && control.ticks < SlowTicks;
     });
-    return slowed && Tesseract_FieldCanTarget(play, actor) ? SlowedAdvanceSpeed : travelSpeed;
+}
+
+} // namespace
+
+extern "C" f32 Tesseract_SariaCapWolfosTravel(PlayState* play, const Actor* actor, f32 travelSpeed) {
+    if (!(actor->bgCheckFlags & BGCHECKFLAG_GROUND) || !AdvancingFast(*actor, travelSpeed)) return travelSpeed;
+    return HasTravelSlow(actor) && Tesseract_FieldCanTarget(play, actor) ? SlowedAdvanceSpeed : travelSpeed;
+}
+
+extern "C" f32 Tesseract_SariaCapStalfosJumpslash(PlayState* play, const Actor* actor) {
+    const f32 speed = actor->speedXZ;
+    return AdvancingFast(*actor, speed) && HasTravelSlow(actor) && Tesseract_FieldCanTarget(play, actor)
+               ? SlowedAdvanceSpeed
+               : speed;
 }
 
 extern "C" bool Tesseract_SariaCanTarget(PlayState* play, const Actor* actor) {
@@ -768,8 +787,17 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
                     !SariaTechniqueMatches(play, target, shot->action) || (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE))) {
                     break;
                 }
-                const auto& wolfos = *reinterpret_cast<const EnWf*>(target);
-                if (receiver != &wolfos.colliderCylinderBody.base && receiver != &wolfos.colliderCylinderTail.base) break;
+                if (target->id == ACTOR_EN_TEST) {
+                    const auto& stalfos = *reinterpret_cast<const EnTest*>(target);
+                    if (receiver != &stalfos.bodyCollider.base || (stalfos.shieldCollider.base.acFlags & AC_BOUNCED)) {
+                        break;
+                    }
+                } else {
+                    const auto& wolfos = *reinterpret_cast<const EnWf*>(target);
+                    if (receiver != &wolfos.colliderCylinderBody.base && receiver != &wolfos.colliderCylinderTail.base) {
+                        break;
+                    }
+                }
                 const bool alreadySlowed = std::any_of(arrowControls.begin(), arrowControls.end(),
                     [target](const ArrowControl& control) { return control.enemy == target && control.effect == Control::Slow; });
                 if (!alreadySlowed) arrowControls.push_back({target, Control::Slow, SlowTicks});
