@@ -399,7 +399,8 @@ bool FireVolley(PlayState* play, Saria& saria, Actor* target, u8 action, bool bu
     unsigned group = ++volley;
     if (!Shoot(play, saria, target, action, burst, group)) return false;
     int extra = burst || action == TESS_ACTION_L100 ? 2 :
-                action == TESS_ACTION_PERSONAL || (action == TESS_ACTION_BASIC &&
+                action == TESS_ACTION_PERSONAL ||
+                    ((action == TESS_ACTION_BASIC || (action == TESS_ACTION_SIGNATURE && !Tesseract_TrialRunning())) &&
                      Tesseract_CanUseTechnique(TESS_RECRUIT_SARIA, TESS_ACTION_PERSONAL)) ? 1 : 0;
     if (extra && !Tesseract_TrialRunning() && TesseractGear::EquippedUncommonPrefix(
             TESS_RECRUIT_SARIA, TesseractGear::UncommonPrefix::Surechoke)) {
