@@ -3141,7 +3141,7 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
         }
         if (gSaveContext.ship.tesseractEnabled && damage > 0 && info->acHit != NULL &&
             info->acHit->actor != NULL && info->acHit->actor->category == ACTORCAT_NPC) {
-            damage = Tesseract_FieldHitDamage(play, info->acHit, collider->actor, damage);
+            damage = Tesseract_FieldHitDamage(play, info->acHit, collider, damage);
             if (damage > 0.0f) {
                 Tesseract_ObserveSteadyCleave(play, info->acHit, collider, info);
             }

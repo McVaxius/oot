@@ -136,6 +136,22 @@ struct AllyWard {
     bool aegis;
 };
 
+constexpr int GuardSweepWindup = 3;
+constexpr int GuardSweepRadius = 42;
+constexpr float GuardSweepGroupRange = 60.0f;
+constexpr float GuardSweepPush = 18.0f;
+
+struct GuardSweep {
+    struct Hit {
+        Actor* foe;
+        u8 health;
+    };
+    std::array<Hit, 2> hits;
+    Actor* ally;
+    u8 allyId;
+    u32 releaseFrame;
+};
+
 enum class ForgePhase { None, Ready, Windup, Swing, Contact, Seam };
 
 struct ForgeFollowup {
@@ -203,6 +219,7 @@ struct Fighter {
     Vec3f mirrorHit;
     u8 mirrorDamage;
     bool mirrorPending;
+    GuardSweep guardSweep{};
     ForgeFollowup forge;
     bool setFeetContact;
     struct {
@@ -838,6 +855,10 @@ bool BiggoronField(const Fighter& f) {
     return f.kit->id == TESS_RECRUIT_BIGGORON && !f.burst && !Tesseract_TrialRunning();
 }
 
+bool IsGuardSweep(const Fighter& f) {
+    return BiggoronField(f) && f.action == TESS_ACTION_L25;
+}
+
 bool BiggoronReaction(u8 action) {
     return action == TESS_ACTION_L55 || action == TESS_ACTION_L70;
 }
@@ -873,7 +894,12 @@ bool ForgeFollowupTarget(PlayState* play, Fighter& f, Actor* foe) {
            ForgeBodyAvailable(foe);
 }
 
+GuardSweep SelectGuardSweep(PlayState* play, Fighter& f, Actor* foe, bool releasing);
+
 bool BiggoronOrderTarget(PlayState* play, Fighter& f, Actor* foe, u8 action) {
+    if (action == TESS_ACTION_L25 && !Tesseract_TrialRunning()) {
+        return !f.cooldown && SelectGuardSweep(play, f, foe, false).ally;
+    }
     if (action == TESS_ACTION_L40) {
         return CanReach(play, f, foe, 450) && VisibleInRoom(play, foe) && BiggoronGuardUp(foe);
     }
@@ -1321,6 +1347,71 @@ void ResolveRutoWaterGuard(PlayState* play, Fighter& ruto) {
 
 bool IsFocusedMark(const Fighter& f) {
     return f.kit->id == TESS_RECRUIT_NAVI && !f.burst && f.action == TESS_ACTION_L25 && !Tesseract_TrialRunning();
+}
+
+bool GuardSweepVulnerable(PlayState* play, Fighter& f, Actor* foe) {
+    if (!VisibleInRoom(play, foe) || !CanReach(play, f, foe, f.kit->range) || Tesseract_IsEventTarget(foe) ||
+        !foe->colChkInfo.health || foe->freezeTimer || !(foe->bgCheckFlags & BGCHECKFLAG_GROUND) ||
+        (foe->flags & ACTOR_FLAG_ATTACHED_TO_ARROW) || foe->colChkInfo.mass == MASS_IMMOVABLE ||
+        !ForgeBodyAvailable(foe)) return false;
+    // These grounded foes have native body damage and consume collision displacement in their movement.
+    return foe->id == ACTOR_EN_TEST || foe->id == ACTOR_EN_WF || foe->id == ACTOR_EN_TITE;
+}
+
+bool GuardSweepThreat(PlayState* play, Actor* foe, Actor* ally, bool releasing) {
+    if (!ally || Actor_WorldDistXZToActor(foe, ally) > 110.0f ||
+        std::fabs(foe->world.pos.y - ally->world.pos.y) > 55.0f) return false;
+    if (ally == &GET_PLAYER(play)->actor && GET_PLAYER(play)->invincibilityTimer) return false;
+    if (foe->id == ACTOR_EN_TEST) {
+        const auto& stalfos = *reinterpret_cast<const EnTest*>(foe);
+        if (stalfos.actionFunc != EnTest_SlashDown || stalfos.skelAnime.curFrame >= (releasing ? 9.0f : 5.0f)) {
+            return false;
+        }
+    } else if (foe->id == ACTOR_EN_WF) {
+        const auto& wolfos = *reinterpret_cast<const EnWf*>(foe);
+        if (wolfos.action != WOLFOS_ACTION_SLASH || wolfos.skelAnime.curFrame >= (releasing ? 9.0f : 5.0f) ||
+            Actor_WorldDistXZToActor(foe, ally) > 65.0f) return false;
+    } else {
+        return false;
+    }
+    const s16 facing = Actor_WorldYawTowardActor(foe, ally) - foe->shape.rot.y;
+    return std::abs(static_cast<int>(facing)) < 0x3000 && Clear(play, foe->focus.pos, ally->focus.pos);
+}
+
+bool GuardSweepPeer(PlayState* play, Fighter& f, Actor* foe, Actor* peer) {
+    if (peer == foe || !VisibleInRoom(play, peer) || !CanReach(play, f, peer, f.kit->range) ||
+        Actor_WorldDistXZToActor(foe, peer) > GuardSweepGroupRange ||
+        std::fabs(foe->world.pos.y - peer->world.pos.y) > 24.0f) return false;
+    const s16 angle = Actor_WorldYawTowardActor(&f.actor, peer) - Actor_WorldYawTowardActor(&f.actor, foe);
+    return std::abs(static_cast<int>(angle)) < 0x4000 && Clear(play, foe->focus.pos, peer->focus.pos);
+}
+
+GuardSweep SelectGuardSweep(PlayState* play, Fighter& f, Actor* foe, bool releasing) {
+    if (f.recovery || !GuardSweepVulnerable(play, f, foe)) return {};
+    GuardSweep sweep{};
+    const auto& party = gSaveContext.ship.tesseract.activeParty;
+    for (u8 id : { static_cast<u8>(TESS_RECRUIT_NONE), party[0], party[1] }) {
+        if (id == TESS_RECRUIT_BIGGORON || id == TESS_RECRUIT_NAVI) continue;
+        Actor* ally = LivingWardAlly(play, id);
+        if (GuardSweepThreat(play, foe, ally, releasing)) {
+            sweep.ally = ally;
+            sweep.allyId = id;
+            break;
+        }
+    }
+    if (!sweep.ally) return {};
+    float closest = GuardSweepGroupRange + 1.0f;
+    for (Actor* peer = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; peer; peer = peer->next) {
+        if (!GuardSweepPeer(play, f, foe, peer) || !GuardSweepVulnerable(play, f, peer)) continue;
+        const float distance = Actor_WorldDistXZToActor(foe, peer);
+        if (distance < closest) {
+            sweep.hits[1].foe = peer;
+            closest = distance;
+        }
+    }
+    if (!sweep.hits[1].foe) return {};
+    sweep.hits[0].foe = foe;
+    return sweep;
 }
 
 bool FocusedMarkThreat(PlayState* play, Actor* foe, bool releasing) {
@@ -1859,6 +1950,13 @@ void Fire(PlayState* play, Fighter& f) {
         return;
     }
     if (BiggoronField(f) && f.action == TESS_ACTION_L40 && !Tesseract_CanUseTechnique(id, f.action)) return;
+    const bool guardSweep = IsGuardSweep(f);
+    if (guardSweep) {
+        if (!Tesseract_CanUseTechnique(id, f.action)) return;
+        f.guardSweep = SelectGuardSweep(play, f, f.target, true);
+        if (!f.guardSweep.ally) return;
+        f.guardSweep.releaseFrame = play->gameplayFrames;
+    }
     const bool mirrorReturn = IsNabooruMirror(f);
     if (mirrorReturn) {
         if (!Tesseract_CanUseTechnique(id, f.action)) return;
@@ -1976,6 +2074,15 @@ void Fire(PlayState* play, Fighter& f) {
         f.impaActionPosition = first;
         f.interceptEnd = { second.x - f.target->world.pos.x, 0.0f, second.z - f.target->world.pos.z };
         ImpaIntercept(play, f, first);
+        return;
+    }
+    if (guardSweep) {
+        const Vec3f peer = f.guardSweep.hits[1].foe->world.pos;
+        const Vec3f primary = f.target->world.pos;
+        aim = { (primary.x + peer.x) * 0.5f, (primary.y + peer.y) * 0.5f + 25.0f,
+                (primary.z + peer.z) * 0.5f };
+        SubmitHit(play, f, aim, GuardSweepRadius);
+        Spark(play, aim, f.kit->color);
         return;
     }
     if (forgeFollowup || focusedCleave) {
@@ -2210,6 +2317,7 @@ void ResolveShieldStance(PlayState* play, Fighter& f) {
 
 void ResolveHit(PlayState* play, Fighter& f) {
     if (!f.flight || (f.attack.base.atFlags & AT_HIT)) f.brightchannelTarget = nullptr;
+    if (f.guardSweep.ally && play->gameplayFrames - f.guardSweep.releaseFrame > 1) f.guardSweep = {};
     if (f.counterpartStagger.target) f.counterpartStagger = {};
     if (f.riposteStagger.target) f.riposteStagger = {};
     f.pivotHit = {};
@@ -2226,6 +2334,11 @@ void ResolveHit(PlayState* play, Fighter& f) {
         EnMb_SetupSpearEndChargeQuick(reinterpret_cast<EnMb*>(f.target));
         Spark(play, f.target->focus.pos, f.kit->color);
         Tesseract_RecordContribution(f.kit->id, TESS_OUTCOME_INTERRUPT);
+        return;
+    }
+    if (IsGuardSweep(f)) {
+        f.attack.base.atFlags &= ~(AT_HIT | AT_BOUNCED);
+        f.attack.base.at = nullptr;
         return;
     }
     // Iron Knuckle shields can bounce a hit without setting AT_HIT.
@@ -2296,7 +2409,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
             f.recoverGuard = 15;
             return;
         }
-        const bool fieldCleave = BiggoronField(f) && (ForgeCleave(f.action) || f.action == TESS_ACTION_L25);
+        const bool fieldCleave = BiggoronField(f) && ForgeCleave(f.action);
         const bool ordinaryBiggoron = id == TESS_RECRUIT_BIGGORON &&
             (f.burst || Tesseract_TrialRunning() || f.action == TESS_ACTION_MASTERY ||
              (fieldCleave && hit->id == ACTOR_EN_TEST &&
@@ -2448,6 +2561,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.heavyBlock = nullptr;
     f.shieldStance = {};
     f.forge = {};
+    f.guardSweep = {};
     f.setFeetContact = false;
     if (!keepFieldEffects) {
         f.naviWard = {};
@@ -2754,6 +2868,10 @@ void Fight(PlayState* play, Fighter& f) {
         f.burst = false;
         f.cleanLanding = false;
         f.actor.shape.rot.y = Actor_WorldYawTowardPoint(&f.actor, &f.target->world.pos);
+        if (IsGuardSweep(f)) {
+            f.windup = GuardSweepWindup;
+            return;
+        }
         if (IsSheikFieldCasterNeedle(f) && action == TESS_ACTION_L55) {
             f.windup = 1;
             return;
@@ -2870,6 +2988,7 @@ void Update(Actor* actor, PlayState* play) {
             (f.mirrorProjectile || f.shieldStance.ticks || f.heavyBlock ||
              (f.flight && f.action == TESS_ACTION_L100))) Cancel(f, true);
         if (BiggoronField(f) && (f.forge.target || f.setFeetContact || BiggoronReaction(f.action) ||
+            IsGuardSweep(f) ||
             f.action == TESS_ACTION_L100 || f.action == TESS_ACTION_L10)) Cancel(f, true);
         f.recoverGuard = 0;
         f.recovery = 16;
@@ -3136,12 +3255,35 @@ void FinishTwinIntercept(Actor* target) {
     ImpaIntercept(play, *impa, destination);
 }
 
+void FinishGuardSweep(Actor* target) {
+    Fighter* biggoron = active[TESS_RECRUIT_BIGGORON];
+    if (!biggoron || !biggoron->guardSweep.ally) return;
+    auto& sweep = biggoron->guardSweep;
+    auto hit = std::find_if(sweep.hits.begin(), sweep.hits.end(),
+                            [target](const GuardSweep::Hit& hit) { return hit.foe == target; });
+    if (hit == sweep.hits.end() || !hit->health) return;
+    const u8 health = hit->health;
+    hit->health = 0;
+    PlayState* play = gPlayState;
+    if (FieldActive(play) && play->gameplayFrames - sweep.releaseFrame == 1 && !regrouping &&
+        IsGuardSweep(*biggoron) && !biggoron->recovery &&
+        LivingWardAlly(play, TESS_RECRUIT_BIGGORON) == &biggoron->actor && target->colChkInfo.health < health) {
+        CreditHit(*biggoron);
+    }
+}
+
 void Forget(void* ref) {
+    FinishGuardSweep(static_cast<Actor*>(ref));
     FinishNabooruRiposte(static_cast<Actor*>(ref));
     if (steadyAlly.source == ref || steadyAlly.recipient == ref) steadyAlly = {};
     for (Fighter* f : active) {
         if (!f) {
             continue;
+        }
+        auto& sweep = f->guardSweep;
+        if (sweep.ally == ref) sweep = {};
+        for (auto& hit : sweep.hits) {
+            if (hit.foe == ref) hit = {};
         }
         if (f->counterpartStagger.target == ref) f->counterpartStagger = {};
         if (f->pivotHit.target == ref) f->pivotHit = {};
@@ -3151,7 +3293,8 @@ void Forget(void* ref) {
         if (f->flanked == ref) f->flanked = nullptr;
         if (f->shadowPass.second == ref) f->shadowPass.second = nullptr;
         if (f->target == ref || f->lastTarget == ref) {
-            if (IsShadowPass(*f) && f->shadowPass.phase == ShadowPassPhase::FirstCut && f->credited) {
+            if ((IsShadowPass(*f) && f->shadowPass.phase == ShadowPassPhase::FirstCut && f->credited) ||
+                (IsGuardSweep(*f) && sweep.ally)) {
                 f->target = f->lastTarget = nullptr;
             } else {
                 Cancel(*f, true);
@@ -3237,6 +3380,7 @@ void Register() {
         FinishNabooruRiposte(static_cast<Actor*>(ref));
         auto* target = static_cast<Actor*>(ref);
         FinishCounterpartStagger(target);
+        FinishGuardSweep(target);
         FinishImpaFlank(target);
         FinishTwinIntercept(target);
         if (target->id == ACTOR_EN_TEST) {
@@ -3477,6 +3621,16 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
     if (f.kit->id == TESS_RECRUIT_BIGGORON) {
         if (BiggoronField(f)) {
             Actor* foe = receiver->actor;
+            if (IsGuardSweep(f)) {
+                const auto& sweep = f.guardSweep;
+                Actor* primary = sweep.hits[0].foe;
+                Actor* peer = sweep.hits[1].foe;
+                return attacker == &f.attack.base && (foe == primary || foe == peer) &&
+                       play->gameplayFrames - sweep.releaseFrame == 1 && !f.recovery &&
+                       Tesseract_CanUseTechnique(f.kit->id, f.action) && sweep.ally &&
+                       LivingWardAlly(play, sweep.allyId) == sweep.ally && GuardSweepVulnerable(play, f, primary) &&
+                       GuardSweepThreat(play, primary, sweep.ally, true) && GuardSweepPeer(play, f, primary, peer);
+            }
             if (f.forge.phase == ForgePhase::Swing) {
                 return attacker == &f.attack.base && ForgeFollowupTarget(play, f, foe) &&
                        Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_PERSONAL);
@@ -3534,6 +3688,7 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         return false;
     }
     if (!Tesseract_TrySpendPower(id)) return false;
+    f.guardSweep = {};
     if (id == TESS_RECRUIT_RUTO) f.spellWard = {};
     f.riposteSwing = {};
     f.counterpartStagger = {};
@@ -3659,7 +3814,48 @@ f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Ac
     return steadyCleave || steadiedAlly ? std::max(1.0f, std::floor(damage * (2.0f / 3.0f))) : damage;
 }
 
-extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack, const Actor* receiver, f32 damage) {
+bool GuardSweepContact(const Fighter& f, const Collider& body, const ColliderInfo& info) {
+    return info.acHit == &f.attack.base && info.acHitInfo == &f.attack.info && (info.bumperFlags & BUMP_HIT) &&
+           !(info.bumperFlags & BUMP_NO_DAMAGE) && Tesseract_FieldCleaveBodyTakesDamage(&body);
+}
+
+bool GuardSweepBody(const Fighter& f, const Actor* foe, const Collider* receiver) {
+    const auto hit = [&](const Collider& body, const ColliderInfo& info) {
+        return (!receiver || receiver == &body) && GuardSweepContact(f, body, info);
+    };
+    switch (foe->id) {
+        case ACTOR_EN_TEST: {
+            const auto& stalfos = *reinterpret_cast<const EnTest*>(foe);
+            return hit(stalfos.bodyCollider.base, stalfos.bodyCollider.info);
+        }
+        case ACTOR_EN_WF: {
+            const auto& wolfos = *reinterpret_cast<const EnWf*>(foe);
+            return hit(wolfos.colliderCylinderTail.base, wolfos.colliderCylinderTail.info) ||
+                   hit(wolfos.colliderCylinderBody.base, wolfos.colliderCylinderBody.info);
+        }
+        case ACTOR_EN_TITE: {
+            const auto& tektite = *reinterpret_cast<const EnTite*>(foe);
+            return hit(tektite.collider.base, tektite.colliderItem.info);
+        }
+        default:
+            return false;
+    }
+}
+
+void ApplyGuardSweepPush(PlayState* play, const GuardSweep& sweep, GuardSweep::Hit& hit) {
+    Actor* foe = hit.foe;
+    hit.health = foe->colChkInfo.health;
+    const s16 yaw = Actor_WorldYawTowardActor(sweep.ally, foe);
+    const Vec3f start = foe->world.pos;
+    Vec3f end{ start.x + Math_SinS(yaw) * GuardSweepPush, start.y, start.z + Math_CosS(yaw) * GuardSweepPush };
+    if (!ImpaGroundRoute(play, start, end)) return;
+    // Native movement consumes this push and preserves the enemy's regular damage response.
+    foe->colChkInfo.displacement.x += end.x - start.x;
+    foe->colChkInfo.displacement.z += end.z - start.z;
+}
+
+extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack, const Collider* target, f32 damage) {
+    const Actor* receiver = target ? target->actor : nullptr;
     if (!attack || !attack->actor || attack->actor->id != actorId || !Tesseract_FieldCanTarget(play, receiver) || damage <= 0) {
         return damage;
     }
@@ -3738,11 +3934,20 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
             Spark(play, bubble->actor.focus.pos, f.kit->color);
         }
     }
+    GuardSweep::Hit* sweepHit = nullptr;
+    if (IsGuardSweep(f)) {
+        auto& sweep = f.guardSweep;
+        auto hit = std::find_if(sweep.hits.begin(), sweep.hits.end(),
+                                [receiver](const GuardSweep::Hit& hit) { return hit.foe == receiver; });
+        if (attack != &f.attack.base || play->gameplayFrames - sweep.releaseFrame != 1 || !sweep.ally ||
+            hit == sweep.hits.end() || hit->health || !GuardSweepBody(f, receiver, target)) return 0.0f;
+        sweepHit = &*hit;
+    }
     const bool spearThrust = !f.burst && BasicScoutSpear(id, f.action);
     const Collider* hurtbox = f.attack.info.atHit;
-    const bool cleanHit = !(attack->atFlags & AT_BOUNCED) && hurtbox && hurtbox->actor == receiver &&
+    const bool cleanHit = sweepHit || (!(attack->atFlags & AT_BOUNCED) && hurtbox && hurtbox->actor == receiver &&
         !(hurtbox->acFlags & (AC_HARD | AC_NO_DAMAGE)) && f.attack.info.atHitInfo &&
-        !(f.attack.info.atHitInfo->bumperFlags & BUMP_NO_DAMAGE);
+        !(f.attack.info.atHitInfo->bumperFlags & BUMP_NO_DAMAGE));
     if (IsSheikFieldFeintFollowup(f)) {
         if (attack != &f.attack.base || !cleanHit || f.credited || f.target != receiver ||
             f.feintTarget != receiver || receiver->id != ACTOR_EN_TEST) return 0.0f;
@@ -3790,7 +3995,8 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     if (id == TESS_RECRUIT_NAVI && f.burst) {
         MarkTarget(const_cast<Actor*>(receiver), 75);
     }
-    if (riposte) f.credited = true;
+    if (sweepHit) ApplyGuardSweepPush(play, f.guardSweep, *sweepHit);
+    else if (riposte) f.credited = true;
     else CreditHit(f);
     return damage;
 }
