@@ -80,6 +80,7 @@ typedef enum {
     TESS_CREATURE_SOOT_RING = 118,
     TESS_CREATURE_ICE_LENS = 119,
     TESS_CREATURE_SECOND_VENOM = 120,
+    TESS_CREATURE_EMPTY_BANNER = 122,
 } TesseractCreatureAffix;
 
 typedef enum {

@@ -38,6 +38,7 @@ constexpr u16 CreatureElementSuffixRules = 9;
 constexpr u16 CreatureSeedRules = 10;
 constexpr u16 CreatureFeigningRules = 14;
 constexpr u16 CreatureRiphunterRules = 16;
+constexpr u16 CreaturePackSuffixRules = 17;
 constexpr u32 RiphunterWindow = 48;
 constexpr u8 PoisonTickInterval = 20;
 constexpr u8 PoisonDuration = 3 * PoisonTickInterval;
@@ -161,6 +162,7 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_SECOND_VENOM, Jabu, "of the Second Venom", "A second sting while Poisoned inflicts stronger Poison", "Block its next dive while Poisoned!" },
     { TESS_CREATURE_FEIGNING, Forest, "Feigning", "Fakes a windup, pauses, then winds up again to slash", "Watch for the second windup before it swings!" },
     { TESS_CREATURE_RIPHUNTER, Forest, "Riphunter", "Briefly hunts the fighter who spent a Burst", "It goes after whoever just used a Burst!" },
+    { TESS_CREATURE_EMPTY_BANNER, Forest, "of the Empty Banner", "Its frontal guard strengthens as packmates fall", "Strike around its guard as the pack falls!" },
 };
 
 struct Member {
@@ -301,6 +303,9 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             continue;
         }
         if (save.rulesVersion < CreatureRiphunterRules && affix.id == TESS_CREATURE_RIPHUNTER) {
+            continue;
+        }
+        if (save.rulesVersion < CreaturePackSuffixRules && affix.id == TESS_CREATURE_EMPTY_BANNER) {
             continue;
         }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -1339,8 +1344,38 @@ extern "C" void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor) {
     StartSuffixField(play, actor, 27, 24);
 }
 
+namespace {
+f32 EmptyBannerDamage(const Collider* attack, const Collider* target, const ColliderInfo* hit, f32 damage) {
+    auto* lead = LivePackMember(current.members[0]);
+    if (!lead || lead != target->actor || lead->id != ACTOR_EN_WF || lead->freezeTimer > 1 ||
+        !(attack->atFlags & AT_TYPE_PLAYER) || !attack->actor ||
+        (target->acFlags & (AC_HARD | AC_NO_DAMAGE))) return damage;
+
+    const auto* wolf = reinterpret_cast<const EnWf*>(lead);
+    if (wolf->action != WOLFOS_ACTION_BLOCKING || target != &wolf->colliderCylinderBody.base ||
+        hit != &wolf->colliderCylinderBody.info || hit->acHit != attack ||
+        (wolf->colliderSpheres.base.acFlags & AC_BOUNCED)) return damage;
+
+    const s16 approach = attack->actor->id == ACTOR_EN_ARROW
+                            ? static_cast<s16>(attack->actor->world.rot.y + 0x8000)
+                            : Actor_WorldYawTowardActor(lead, attack->actor);
+    if (std::abs(static_cast<int>(static_cast<s16>(approach - lead->shape.rot.y))) > 0x3000) return damage;
+
+    // Despawn and temporary loss of targeting do not count as pack defeats.
+    const auto* first = std::begin(current.members) + 1;
+    const auto* last = std::begin(current.members) + current.count;
+    const auto fallen = std::count_if(first, last, [](const Member& member) {
+        return member.prepared && member.defeated;
+    });
+    return damage - std::min(std::floor(damage * 0.5f), static_cast<f32>(fallen));
+}
+}
+
 extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                               const ColliderInfo* hit, f32 damage, f32* steadyDamage) {
+    if (current.affix && current.affix->id == TESS_CREATURE_EMPTY_BANNER && InRoom(play, *current.room)) {
+        return EmptyBannerDamage(attack, target, hit, damage);
+    }
     if (!current.affix || current.affix->id < TESS_CREATURE_LAST_CINDER || !InRoom(play, *current.room) ||
         !attack->actor || !hit->acHitInfo || !(attack->atFlags & AT_TYPE_PLAYER) || (attack->atFlags & AT_BOUNCED) ||
         (target->acFlags & (AC_HARD | AC_NO_DAMAGE))) return damage;
