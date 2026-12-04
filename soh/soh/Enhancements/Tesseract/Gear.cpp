@@ -185,9 +185,11 @@ constexpr PrefixEntry Prefixes[] = {
     { "Surechoke", "Tighter volley grouping", None, BaseBit(TESS_SCOUT_BOW) | BaseBit(TESS_FAIRY_BOW),
       Uncommon, 1u << Dexterity },
     { "Runner's", "Quicker draw after stop", None, BaseBit(TESS_SCOUT_BOW), Uncommon },
-    {}, // EP031 Guardbreaker's
+    { "Guardbreaker's", "Heavy guard stagger +12 ticks", None,
+      BaseBit(TESS_FORGE_HAMMER), Magic, 1u << Stagger },
     {}, // EP032 Skysplit
-    {}, // EP033 Groundsplit
+    { "Groundsplit", "Ground-shock damage +2", None,
+      BaseBit(TESS_FORGE_HAMMER), Magic, 1u << Stagger },
     { "Braidbound", "Tether follow-up window +30 ticks", None, BaseBit(TESS_WATER_TETHER), Magic, 1u << Wisdom },
     { "Brightchannel", "Single Light hit +3", LightDamage, BaseBit(TESS_PRISM_FOCUS) | BaseBit(TESS_FAIRY_FOCUS),
       Magic, 1u << Intelligence },
@@ -727,8 +729,14 @@ static void RollMagicBossPrefix(TesseractGearCopy& copy, u32 claim) {
     } else if (rules >= WarmetalRules && ValidPrefix(copy, warmetal)) {
         copy.prefix = warmetal;
     } else if (rules >= CombatMagicPrefixRules) {
-        constexpr u8 braid = static_cast<u8>(MagicPrefix::Braidbound);
-        if (ValidPrefix(copy, braid)) copy.prefix = braid;
+        constexpr u8 first = static_cast<u8>(MagicPrefix::Guardbreakers);
+        constexpr u8 last = static_cast<u8>(MagicPrefix::Braidbound);
+        std::array<u8, last - first + 1> pool{};
+        size_t count = 0;
+        for (u8 prefix = first; prefix <= last; ++prefix) {
+            if (ValidPrefix(copy, prefix)) pool[count++] = prefix;
+        }
+        if (count) copy.prefix = pool[count == 1 ? 0 : Dice(Stream::BossMagicPrefix, claim)() % count];
     }
 }
 

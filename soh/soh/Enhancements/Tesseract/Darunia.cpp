@@ -31,6 +31,8 @@ constexpr float Reach = 60.0f;
 constexpr s16 ImpactFrame = 32;
 constexpr s16 GuardBreakTicks = 38;
 constexpr u8 ShockwaveStunTicks = 12;
+constexpr u8 GroundsplitDamage = 2;
+constexpr u8 GuardbreakersStagger = 12;
 constexpr s16 BraceTicks = 28;
 constexpr s16 CounterTicks = 30;
 constexpr u8 HammerLineStunTicks = 12;
@@ -243,7 +245,10 @@ void ResolveHit(PlayState* play, Darunia& darunia) {
         stalfos->lastDamageEffect = 1; // STALFOS_DMGEFF_STUN
         EnTest_SetupStunned(stalfos);
         const bool strong = darunia.burst || darunia.megaton || Tesseract_FullPower(TESS_RECRUIT_DARUNIA);
-        stalfos->actor.colorFilterTimer = GuardBreakTicks + (strong ? 12 : 0);
+        const bool guardbreakers = !darunia.burst && !Tesseract_TrialRunning() &&
+            TesseractGear::EquippedMagicPrefix(TESS_RECRUIT_DARUNIA, TesseractGear::MagicPrefix::Guardbreakers);
+        stalfos->actor.colorFilterTimer = GuardBreakTicks + (strong ? 12 : 0) +
+                                         (guardbreakers ? GuardbreakersStagger : 0);
         darunia.brokenGuard = darunia.opening = foe;
         if (darunia.struckCount < ARRAY_COUNT(darunia.struck)) {
             darunia.struck[darunia.struckCount] = foe;
@@ -668,6 +673,12 @@ f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const 
         // Native Stalfos damage resolution discards its body hit when its own shield also bounced.
         return damage;
     }
+    const bool groundsplit = field && hammerLine && !d.shockwave && damage > 0.0f &&
+        foe->category == ACTORCAT_ENEMY && (foe->bgCheckFlags & BGCHECKFLAG_GROUND) &&
+        d.struckCount < ARRAY_COUNT(d.struck) &&
+        std::find(d.struck, d.struck + d.struckCount, foe) == d.struck + d.struckCount &&
+        Tesseract_FieldCleaveBodyTakesDamage(receiver) &&
+        TesseractGear::EquippedMagicPrefix(TESS_RECRUIT_DARUNIA, TesseractGear::MagicPrefix::Groundsplit);
     if (d.struckCount < ARRAY_COUNT(d.struck)) {
         auto& reaction = d.hammerReactions[d.struckCount];
         reaction = {};
@@ -706,7 +717,8 @@ f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const 
     const bool heavy = !d.burst && d.action == TESS_ACTION_BASIC && !d.wave &&
                        !(attacker->atFlags & AT_BOUNCED) && !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) &&
                        TesseractGear::EquippedBasicPrefix(TESS_RECRUIT_DARUNIA, TesseractGear::BasicPrefix::Heavy);
-    return damage + static_cast<f32>(std::min(8, sheet.melee / 15) + bonus + heavy);
+    return damage + static_cast<f32>(std::min(8, sheet.melee / 15) + bonus + heavy +
+                                     (groundsplit ? GroundsplitDamage : 0));
 }
 
 bool Tesseract_DaruniaOpenedGuard(Actor* target) {

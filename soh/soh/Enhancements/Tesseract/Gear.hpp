@@ -29,6 +29,8 @@ enum class UncommonPrefix : u8 {
     Needlewound = 21, Serrated, Longbite, Goblinwise, Rookguard, Sparkguard, Lowcenter, Fletched, Surechoke, Runners
 };
 enum class MagicPrefix : u8 {
+    Guardbreakers = 31,
+    Groundsplit = 33,
     Braidbound = 34, Brightchannel = 35, Riverchannel, Warmetal = 38
 };
 constexpr int MagicChannelDamage = 3;
