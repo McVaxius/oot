@@ -1155,6 +1155,37 @@ bool AbsorbRutoWaterGuard(PlayState* play, Fighter& ruto, const Collider* attack
     return true;
 }
 
+bool ResolveWaterGuardPeerHit(PlayState* play, Fighter& ruto, const Collider* attack, const Actor* target) {
+    auto& ward = ruto.spellWard;
+    // A provisional Link contact can mask a peer until the native shield pass is complete.
+    if (!ward.ticks || ward.charges[0].pending || !ward.shieldContact ||
+        ward.shieldFrame != play->gameplayFrames || target == &GET_PLAYER(play)->actor) {
+        return false;
+    }
+
+    const auto& collision = play->colChkCtx;
+    for (s32 i = 0; i < collision.colACCount; ++i) {
+        Collider* receiver = collision.colAC[i];
+        if (!receiver || receiver->actor != target || receiver->shape != COLSHAPE_CYLINDER ||
+            !(receiver->acFlags & AC_HIT) || (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE))) {
+            continue;
+        }
+        const auto& info = reinterpret_cast<ColliderCylinder*>(receiver)->info;
+        if (receiver->ac != attack->actor || info.acHit != attack || !info.acHitInfo ||
+            !(info.bumperFlags & BUMP_HIT)) {
+            continue;
+        }
+        const auto& point = info.bumper.hitPos;
+        const Vec3f hit = { static_cast<f32>(point.x), static_cast<f32>(point.y), static_cast<f32>(point.z) };
+        if (AbsorbRutoWaterGuard(play, ruto, attack, info.acHitInfo, receiver, &info, hit)) {
+            // The normal companion update treats even a zero-damage AC hit as a stagger.
+            receiver->acFlags &= ~AC_HIT;
+            return true;
+        }
+    }
+    return false;
+}
+
 void ResolveRutoWaterGuard(PlayState* play, Fighter& ruto) {
     auto& ward = ruto.spellWard;
     if (!ward.ticks) return;
@@ -3340,6 +3371,12 @@ extern "C" bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* atta
 }
 
 f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* target, f32 damage) {
+    if (Fighter* ruto = active[TESS_RECRUIT_RUTO];
+        ruto && !ruto->down && ruto->actor.room == play->roomCtx.curRoom.num && damage > 0.0f &&
+        attack && attack->actor && target && (attack->atFlags & AT_TYPE_ENEMY) && FieldActive(play) &&
+        ResolveWaterGuardPeerHit(play, *ruto, attack, target)) {
+        return 0.0f;
+    }
     if (!attack || !attack->actor || !target || damage <= 1.0f ||
         !(attack->atFlags & AT_TYPE_ENEMY) || (attack->atFlags & AT_BOUNCED)) return damage;
     if (!FieldActive(play) || Tesseract_TrialRunning() || target == &GET_PLAYER(play)->actor) return damage;
