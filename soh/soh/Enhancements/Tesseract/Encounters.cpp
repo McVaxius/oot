@@ -39,6 +39,7 @@ constexpr u16 CreatureSeedRules = 10;
 constexpr u16 CreatureFeigningRules = 14;
 constexpr u16 CreatureRiphunterRules = 16;
 constexpr u16 CreaturePackSuffixRules = 17;
+constexpr u16 CreatureRallySplitRules = 19;
 constexpr u32 RiphunterWindow = 48;
 constexpr u8 PoisonTickInterval = 20;
 constexpr u8 PoisonDuration = 3 * PoisonTickInterval;
@@ -163,6 +164,8 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_FEIGNING, Forest, "Feigning", "Fakes a windup, pauses, then winds up again to slash", "Watch for the second windup before it swings!" },
     { TESS_CREATURE_RIPHUNTER, Forest, "Riphunter", "Briefly hunts the fighter who spent a Burst", "It goes after whoever just used a Burst!" },
     { TESS_CREATURE_EMPTY_BANNER, Forest, "of the Empty Banner", "Its frontal guard strengthens as packmates fall", "Strike around its guard as the pack falls!" },
+    { TESS_CREATURE_RALLYING_CRY, Forest, "of the Rallying Cry", "Briefly armors the first nearby wounded packmate", "Watch for the cry when a packmate is wounded!" },
+    { TESS_CREATURE_SPLIT_PACK, Forest, "of the Split Pack", "Sends its nearest available packmate around its target", "Watch for a packmate circling around you!" },
 };
 
 struct Member {
@@ -250,6 +253,10 @@ struct Encounter {
     u32 signalUntil = 0;
     u32 interceptUntil = 0;
     u32 firstStrikeFrame = 0;
+    u32 splitRetryFrame = 0;
+    u8 rallyMember = 0;
+    u8 splitMember = 0;
+    s8 splitDirection = 0;
     s16 chargeYaw = 0;
     s16 sentinelFacing = 0;
     bool chargeStarted = false;
@@ -306,6 +313,10 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             continue;
         }
         if (save.rulesVersion < CreaturePackSuffixRules && affix.id == TESS_CREATURE_EMPTY_BANNER) {
+            continue;
+        }
+        if (save.rulesVersion < CreatureRallySplitRules &&
+            (affix.id == TESS_CREATURE_RALLYING_CRY || affix.id == TESS_CREATURE_SPLIT_PACK)) {
             continue;
         }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -646,6 +657,9 @@ void Defeat(void* ptr) {
     }
     if (member) {
         member->defeated = true;
+        if (current.splitMember && (namedLead || member == &current.members[current.splitMember])) {
+            current.splitMember = 0;
+        }
         --current.remaining;
         if (!namedLead) PackmateFell(gPlayState, actor);
         if (namedLead && InRoom(gPlayState, *current.room)) {
@@ -688,6 +702,9 @@ void Register() {
             }
         }
         if (auto* m = Find(static_cast<Actor*>(ptr))) {
+            if (current.splitMember && (m == &current.members[0] || m == &current.members[current.splitMember])) {
+                current.splitMember = 0;
+            }
             m->actor = nullptr;
         }
     });
@@ -824,8 +841,9 @@ void DefenseSparks(PlayState* play, Actor* actor, Color_RGBA8 color) {
 
 TesseractCreatureAffix PackAffix(PlayState* play) {
     const auto affix = Tesseract_CreatureAffix(current.members[0].actor);
-    return affix >= TESS_CREATURE_DOMINANT && affix <= TESS_CREATURE_TRUCEBOUND && InRoom(play, *current.room)
-               ? affix : TESS_CREATURE_ORDINARY;
+    const bool pack = (affix >= TESS_CREATURE_DOMINANT && affix <= TESS_CREATURE_TRUCEBOUND) ||
+                      affix == TESS_CREATURE_RALLYING_CRY || affix == TESS_CREATURE_SPLIT_PACK;
+    return pack && InRoom(play, *current.room) ? affix : TESS_CREATURE_ORDINARY;
 }
 
 Actor* LivePackMember(const Member& member) {
@@ -864,6 +882,111 @@ bool PackLeadStanding(const Actor* lead) {
     const auto action = reinterpret_cast<const EnWf*>(lead)->action;
     return (lead->bgCheckFlags & BGCHECKFLAG_GROUND) && action != WOLFOS_ACTION_STUNNED &&
            action != WOLFOS_ACTION_DAMAGED && action != WOLFOS_ACTION_RECOIL_FROM_BLOCKED_SLASH;
+}
+
+void RallyWoundedPackmate(PlayState* play, Actor* lead) {
+    if (current.rallyMember || lead->freezeTimer || !PackLeadStanding(lead)) return;
+    for (u8 i = 1; i < current.count; ++i) {
+        auto& member = current.members[i];
+        auto* ally = LivePackMember(member);
+        if (!ally || ally->id != ACTOR_EN_WF || !member.maxHealth ||
+            2 * ally->colChkInfo.health > member.maxHealth || !PackmatesClose(play, lead, ally, 115.0f)) continue;
+        current.rallyMember = i;
+        member.packOrderUntil = play->gameplayFrames + 72;
+        Audio_PlayActorSound2(lead, NA_SE_EN_WOLFOS_CRY);
+        Tesseract_CreatureTell(play, lead);
+        Mark(play, lead->focus.pos, { 255, 190, 85, 255 });
+        Mark(play, ally->focus.pos, { 255, 190, 85, 255 });
+        return;
+    }
+}
+
+bool SplitPackReady(const Actor* actor) {
+    if (actor->id != ACTOR_EN_WF || actor->freezeTimer || !PackLeadStanding(actor)) return false;
+    const auto action = reinterpret_cast<const EnWf*>(actor)->action;
+    return action == WOLFOS_ACTION_WAIT || action == WOLFOS_ACTION_RUN_AT_PLAYER ||
+           action == WOLFOS_ACTION_RUN_AROUND_PLAYER || action == WOLFOS_ACTION_SEARCH_FOR_PLAYER ||
+           action == WOLFOS_ACTION_SIDESTEP || action == WOLFOS_ACTION_PACK_MOVE;
+}
+
+bool SplitPackWaypoint(PlayState* play, Actor* peer, Actor& target, s8 direction, Vec3f& goal) {
+    const s16 bearing = Actor_WorldYawTowardActor(&target, peer);
+    goal = Along(target.world.pos, static_cast<s16>(bearing + direction * 0x2000), 73.0f);
+    Vec3f start = peer->world.pos;
+    const f32 distance = Math_Vec3f_DistXZ(&start, &goal);
+    if (distance <= 13.0f || !SafeFloor(play, goal)) return false;
+
+    // A chord of the flank route must stay outside the player's immediate fight space.
+    const f32 dx = goal.x - start.x;
+    const f32 dz = goal.z - start.z;
+    const f32 px = target.world.pos.x - start.x;
+    const f32 pz = target.world.pos.z - start.z;
+    const f32 fraction = std::clamp((px * dx + pz * dz) / (dx * dx + dz * dz), 0.0f, 1.0f);
+    const f32 x = px - dx * fraction;
+    const f32 z = pz - dz * fraction;
+    return x * x + z * z >= 48.0f * 48.0f &&
+           Tesseract_CreatureLane(play, &start, Math_Vec3f_Yaw(&start, &goal), distance);
+}
+
+TesseractPackOrder SplitPackOrder(PlayState* play, Actor* actor, Actor* lead, Actor& target, bool ready,
+                                  Vec3f* destination) {
+    if (actor != lead && (!current.splitMember || actor != current.members[current.splitMember].actor)) {
+        return TESS_PACK_NO_ORDER;
+    }
+    const u32 frame = play->gameplayFrames;
+    const bool liveOrder = !lead->freezeTimer && PackLeadStanding(lead) &&
+        play->transitionTrigger == TRANS_TRIGGER_OFF && play->transitionMode == TRANS_MODE_OFF &&
+        gSaveContext.health > 0 && PackmatesClose(play, lead, &target, 185.0f);
+    if (!liveOrder) {
+        current.splitMember = 0;
+        return TESS_PACK_NO_ORDER;
+    }
+    const s16 leadBearing = Actor_WorldYawTowardActor(&target, lead);
+    if (current.splitMember) {
+        auto& member = current.members[current.splitMember];
+        auto* peer = LivePackMember(member);
+        Vec3f goal{};
+        if (!peer || frame >= member.packOrderUntil || !SplitPackReady(peer) ||
+            !PackmatesClose(play, peer, &target, 195.0f) ||
+            Math_CosS(Actor_WorldYawTowardActor(&target, peer) - leadBearing) <= -0.80f ||
+            !SplitPackWaypoint(play, peer, target, current.splitDirection, goal)) {
+            current.splitMember = 0;
+        } else if (actor == peer && ready) {
+            *destination = goal;
+            return TESS_PACK_ADVANCE;
+        }
+        return TESS_PACK_NO_ORDER;
+    }
+    if (actor != lead || !ready || frame < current.splitRetryFrame) return TESS_PACK_NO_ORDER;
+
+    u8 nearest = 0;
+    f32 nearestDistance = 145.0f;
+    for (u8 i = 1; i < current.count; ++i) {
+        auto* peer = LivePackMember(current.members[i]);
+        if (!peer || !SplitPackReady(peer) || !PackmatesClose(play, lead, peer, nearestDistance) ||
+            !PackmatesClose(play, peer, &target, 195.0f)) continue;
+        nearest = i;
+        nearestDistance = Actor_WorldDistXZToActor(lead, peer);
+    }
+    if (!nearest) return TESS_PACK_NO_ORDER;
+    auto& member = current.members[nearest];
+    const s16 angle = Actor_WorldYawTowardActor(&target, member.actor) - leadBearing;
+    if (Math_CosS(angle) <= -0.80f) return TESS_PACK_NO_ORDER;
+    s8 direction = angle < 0 ? -1 : 1;
+    Vec3f goal{};
+    if (!SplitPackWaypoint(play, member.actor, target, direction, goal)) {
+        direction = -direction;
+        if (!SplitPackWaypoint(play, member.actor, target, direction, goal)) return TESS_PACK_NO_ORDER;
+    }
+
+    current.splitMember = nearest;
+    current.splitDirection = direction;
+    current.splitRetryFrame = frame + 95;
+    member.packOrderUntil = frame + 55;
+    Audio_PlayActorSound2(lead, NA_SE_EN_WOLFOS_CRY);
+    Tesseract_CreatureTell(play, lead);
+    Mark(play, member.actor->focus.pos, { 165, 215, 255, 255 });
+    return TESS_PACK_NO_ORDER;
 }
 
 void PackmateFell(PlayState* play, Actor* actor) {
@@ -1346,6 +1469,24 @@ extern "C" void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor) {
 }
 
 namespace {
+f32 RallyingCryDamage(PlayState* play, const Collider* attack, const Collider* target, const ColliderInfo* hit,
+                      f32 damage) {
+    if (!current.rallyMember || damage <= 1.0f || !(attack->atFlags & AT_TYPE_PLAYER) || !attack->actor ||
+        (target->acFlags & (AC_HARD | AC_NO_DAMAGE)) || !(target->acFlags & AC_HIT) ||
+        !(hit->bumperFlags & BUMP_HIT) || (hit->bumperFlags & BUMP_NO_DAMAGE) ||
+        hit->acHit != attack || !hit->acHitInfo) return damage;
+    const auto& member = current.members[current.rallyMember];
+    auto* ally = LivePackMember(member);
+    if (!ally || ally != target->actor || ally->freezeTimer > 1 ||
+        !LivePackMember(current.members[0]) || play->gameplayFrames >= member.packOrderUntil) return damage;
+    const auto* wolf = reinterpret_cast<const EnWf*>(ally);
+    const bool body = target == &wolf->colliderCylinderBody.base && hit == &wolf->colliderCylinderBody.info;
+    const bool tail = target == &wolf->colliderCylinderTail.base && hit == &wolf->colliderCylinderTail.info;
+    if ((!body && !tail) || (wolf->colliderSpheres.base.acFlags & AC_BOUNCED) ||
+        wolf->action < WOLFOS_ACTION_WAIT) return damage;
+    return std::max(1.0f, damage - 1.0f);
+}
+
 f32 EmptyBannerDamage(const Collider* attack, const Collider* target, const ColliderInfo* hit, f32 damage) {
     auto* lead = LivePackMember(current.members[0]);
     if (!lead || lead != target->actor || lead->id != ACTOR_EN_WF || lead->freezeTimer > 1 ||
@@ -1374,6 +1515,9 @@ f32 EmptyBannerDamage(const Collider* attack, const Collider* target, const Coll
 
 extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                               const ColliderInfo* hit, f32 damage, f32* steadyDamage) {
+    if (current.affix && current.affix->id == TESS_CREATURE_RALLYING_CRY && InRoom(play, *current.room)) {
+        return RallyingCryDamage(play, attack, target, hit, damage);
+    }
     if (current.affix && current.affix->id == TESS_CREATURE_EMPTY_BANNER && InRoom(play, *current.room)) {
         return EmptyBannerDamage(attack, target, hit, damage);
     }
@@ -1668,11 +1812,18 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
     auto* player = GET_PLAYER(play);
     if (!member || !LivePackMember(*member) || !lead || !player || Player_InCsMode(play)) {
         if (member == &current.members[0] && affix == TESS_CREATURE_SIGNALBRIGHT) current.callUntil = 0;
+        if (affix == TESS_CREATURE_SPLIT_PACK && (!lead || !player || Player_InCsMode(play))) current.splitMember = 0;
         return TESS_PACK_NO_ORDER;
     }
     const u32 frame = play->gameplayFrames;
     // The native Wolfos defense and slash states both select the player.
     auto& target = player->actor;
+    if (affix == TESS_CREATURE_RALLYING_CRY) {
+        if (actor == lead && ready && play->transitionTrigger == TRANS_TRIGGER_OFF &&
+            play->transitionMode == TRANS_MODE_OFF && gSaveContext.health > 0) RallyWoundedPackmate(play, lead);
+        return TESS_PACK_NO_ORDER;
+    }
+    if (affix == TESS_CREATURE_SPLIT_PACK) return SplitPackOrder(play, actor, lead, target, ready, destination);
     if (actor != lead) {
         if (!ready || frame >= member->packOrderUntil) return TESS_PACK_NO_ORDER;
         if (affix == TESS_CREATURE_WATCHFUL) return TESS_PACK_BLOCK;
