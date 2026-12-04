@@ -192,6 +192,13 @@ struct Fighter {
     Actor* lastInspected{};
     bool inspectionRecovery{};
     bool focusedMarkLocked{};
+    Actor* heavyBlock{};
+    decltype(counterpartStagger) riposteStagger{};
+    struct {
+        EnTestActionFunc action;
+        const void* animation;
+        float frame;
+    } riposteSwing{};
     Actor* flanked{};
     u32 flankFrame{};
     Actor* feintAlly{};
@@ -1063,6 +1070,11 @@ void NoteWardShieldContact(PlayState* play, AllyWard& ward, const Collider* atta
     }
 }
 
+bool IsNabooruRiposte(const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_NABOORU && !f.burst && f.action == TESS_ACTION_L55 &&
+           !Tesseract_TrialRunning();
+}
+
 bool IsFocusedMark(const Fighter& f) {
     return f.kit->id == TESS_RECRUIT_NAVI && !f.burst && f.action == TESS_ACTION_L25 && !Tesseract_TrialRunning();
 }
@@ -1177,15 +1189,16 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         const bool casterNeedle = id == TESS_RECRUIT_SHEIK && IsSheikCasterNeedle(action);
         const bool feintFollowup = id == TESS_RECRUIT_SHEIK && IsSheikFeintFollowup(action);
         const bool mirrorReturn = id == TESS_RECRUIT_NABOORU && IsMirrorReturn(action);
+        const bool riposte = id == TESS_RECRUIT_NABOORU && action == TESS_ACTION_L55;
         const bool biggoron = id == TESS_RECRUIT_BIGGORON;
         const bool biggoronReaction = biggoron && BiggoronReaction(action);
         if (tactic == TESS_TACTIC_OFF || !Tesseract_CanUseTactic(id, tactic) ||
             selector >= TESS_TARGET_WOUNDED || !Tesseract_CanUseTechnique(id, action) ||
-            (action != TESS_ACTION_BASIC && !biggoronReaction && !feintFollowup &&
+            (action != TESS_ACTION_BASIC && !riposte && !biggoronReaction && !feintFollowup &&
               f.signatureCooldown && !replacesInspection) ||
             ((warning || inspect || allyWard || spellWard || casterNeedle || woundedFeint || hoverPivot) &&
               f.cooldown && !replacesInspection) ||
-            (mirrorReturn && (f.cooldown || f.recovery)) ||
+            (mirrorReturn && f.cooldown) || ((mirrorReturn || riposte) && f.recovery) ||
             (tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS &&
              (warning || allyWard || spellWard || mirrorReturn || IsWardTechnique(id, action, false)))) {
             continue;
@@ -1199,6 +1212,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         }
         if (allyWard && (f.naviWard.ticks || !SelectNaviWard(play, f, action).ticks)) continue;
         if (spellWard && (f.spellWard.ticks || !SelectRauruWard(play, f, action).ticks)) continue;
+        if (riposte && !f.heavyBlock) continue;
         Actor* best = nullptr;
         float bestDist = 451;
         const float advance = warning && Tesseract_CanUseTechnique(id, TESS_ACTION_MASTERY) ? 3.0f : 0.0f;
@@ -1213,6 +1227,8 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             }
             if (allyWard && !VisibleInRoom(play, foe)) return;
             if (inspect && (!VisibleInRoom(play, foe) || !(foe->flags & ACTOR_FLAG_HOSTILE))) return;
+            if (riposte && (foe != f.heavyBlock || !VisibleInRoom(play, foe) ||
+                            !CanReach(play, f, foe, f.kit->range))) return;
             Vec3f pivotPosition{};
             const bool reachable = woundedFeint ? WoundedFeintAlly(play, f, foe) != nullptr :
                                    hoverPivot ? HoverPivotPosition(play, f, foe, pivotPosition) :
@@ -1591,6 +1607,9 @@ void Fire(PlayState* play, Fighter& f) {
         f.mirrorProjectile = IncomingMirrorFire(play, f, f.target);
         if (!f.mirrorProjectile) return;
     }
+    const bool riposte = IsNabooruRiposte(f);
+    if (riposte && (!Tesseract_CanUseTechnique(id, f.action) || f.recovery || f.target != f.heavyBlock ||
+        !VisibleInRoom(play, f.target) || !CanReach(play, f, f.target, f.kit->range))) return;
     const bool casterNeedle = IsSheikFieldCasterNeedle(f);
     if (casterNeedle && (!Tesseract_CanUseTechnique(id, f.action) || !SheikCasterNeedleTarget(play, f, f.target))) {
         return;
@@ -1685,6 +1704,13 @@ void Fire(PlayState* play, Fighter& f) {
             aim.y += 8.0f;
         }
         SubmitHit(play, f, aim, 18);
+        Spark(play, aim, f.kit->color);
+        return;
+    }
+    if (riposte) {
+        f.heavyBlock = nullptr;
+        aim.y = f.target->world.pos.y + 25.0f;
+        SubmitHit(play, f, aim, 19);
         Spark(play, aim, f.kit->color);
         return;
     }
@@ -1852,6 +1878,7 @@ bool FieldBodyBlocked(const Actor* target) {
 
 void ResolveHit(PlayState* play, Fighter& f) {
     if (f.counterpartStagger.target) f.counterpartStagger = {};
+    if (f.riposteStagger.target) f.riposteStagger = {};
     f.pivotHit = {};
     if (f.quickCounter && !f.follow) f.quickCounter = false;
     // Iron Knuckle shields can bounce a hit without setting AT_HIT.
@@ -1861,7 +1888,9 @@ void ResolveHit(PlayState* play, Fighter& f) {
         f.signatureCooldown = std::min(f.signatureCooldown, 38);
     }
     if (!(f.attack.base.atFlags & AT_HIT)) {
-        if (BiggoronField(f) && f.action == TESS_ACTION_L40) f.attack.base.atFlags &= ~AT_BOUNCED;
+        if (IsNabooruRiposte(f) || (BiggoronField(f) && f.action == TESS_ACTION_L40)) {
+            f.attack.base.atFlags &= ~AT_BOUNCED;
+        }
         return;
     }
     Actor* hit = f.attack.base.at;
@@ -1899,6 +1928,18 @@ void ResolveHit(PlayState* play, Fighter& f) {
             hit->freezeTimer = (f.action == TESS_ACTION_L25 ? 10 : 7) + (needleWound ? NeedlewoundStagger : 0);
             Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
             Spark(play, hit->focus.pos, f.kit->color);
+        }
+        return;
+    }
+    if (IsNabooruRiposte(f)) {
+        const auto* body = f.attack.info.atHit;
+        const auto* contact = f.attack.info.atHitInfo;
+        if (!f.recovery && !bounced && hit == f.target && hit == f.blockedThreat && f.credited &&
+            hit->colChkInfo.damage > 0 && body && body->actor == hit && contact && contact->acHit == &f.attack.base &&
+            contact->acHitInfo == &f.attack.info && (contact->bumperFlags & BUMP_HIT) &&
+            !(contact->bumperFlags & BUMP_NO_DAMAGE) && Tesseract_FieldCleaveBodyTakesDamage(body)) {
+            // Wait until the native enemy update applies damage before installing a freeze.
+            f.riposteStagger = { hit, play->gameplayFrames, hit->colChkInfo.health };
         }
         return;
     }
@@ -2016,7 +2057,9 @@ void Animate(Fighter& f, PlayState* play) {
 }
 
 void Cancel(Fighter& f, bool keepFieldEffects = false) {
+    f.riposteSwing = {};
     f.counterpartStagger = {};
+    f.riposteStagger = {};
     f.pivotHit = {};
     f.flanked = nullptr;
     if (f.feintAlly) ClearWoundedFeint(f);
@@ -2036,6 +2079,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.mirrorProjectile = nullptr;
     f.mirrorDamage = 0;
     f.mirrorPending = false;
+    f.heavyBlock = nullptr;
     f.forge = {};
     f.setFeetContact = false;
     if (!keepFieldEffects) {
@@ -2061,6 +2105,13 @@ void Incapacitate(Fighter& f) {
     if (f.kit->id == TESS_RECRUIT_NAVI) marks.clear();
     f.actor.draw = nullptr;
     f.actor.isDrawn = false;
+}
+
+bool ChoosesNabooruRiposte(PlayState* play, Fighter& f) {
+    u8 action = TESS_ACTION_BASIC;
+    u8 remedyRecipient = 0;
+    const char* warningText = nullptr;
+    return Choose(play, f, action, remedyRecipient, warningText) == f.heavyBlock && action == TESS_ACTION_L55;
 }
 
 void Fight(PlayState* play, Fighter& f) {
@@ -2103,6 +2154,7 @@ void Fight(PlayState* play, Fighter& f) {
         // The final shot segment still needs its selected receiver for native collision.
         if (IsFocusedMark(f)) return;
     }
+    const bool nabooruField = f.kit->id == TESS_RECRUIT_NABOORU && !f.burst && !Tesseract_TrialRunning();
     if (mirrorReturn && f.guarding) {
         if (Tesseract_CanUseTechnique(f.kit->id, f.action) && VisibleInRoom(play, f.target) &&
             CanReach(play, f, f.target, MirrorReturnRange) && VisibleInRoom(play, f.mirrorProjectile) &&
@@ -2175,6 +2227,17 @@ void Fight(PlayState* play, Fighter& f) {
     }
     if (f.follow) {
         if (--f.follow) return;
+        if (nabooruField && f.heavyBlock) {
+            if (ChoosesNabooruRiposte(play, f)) {
+                f.target = f.heavyBlock;
+                f.action = TESS_ACTION_L55;
+                f.signature = true;
+                Fire(play, f);
+                if (!f.heavyBlock) return;
+            }
+            f.heavyBlock = nullptr;
+            f.riposteSwing = {};
+        }
         const bool reachable = CanReach(play, f, f.target, f.kit->range);
         if (f.quickCounter && (!reachable || f.recovery || f.target != f.blockedThreat || !HasFieldMastery(f))) {
             f.quickCounter = false;
@@ -2400,7 +2463,8 @@ void Update(Actor* actor, PlayState* play) {
             return;
         }
         if (IsShadowPass(f)) EndShadowPass(f);
-        if (IsNabooruMirror(f) && (f.mirrorProjectile || f.flight)) Cancel(f, true);
+        if ((IsNabooruMirror(f) && (f.mirrorProjectile || f.flight)) ||
+            (id == TESS_RECRUIT_NABOORU && !f.burst && !Tesseract_TrialRunning() && f.heavyBlock)) Cancel(f, true);
         if (BiggoronField(f) && (f.forge.target || f.setFeetContact || BiggoronReaction(f.action) ||
             f.action == TESS_ACTION_L100 || f.action == TESS_ACTION_L10)) Cancel(f, true);
         f.recoverGuard = 0;
@@ -2456,6 +2520,10 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (f.flanked && (Tesseract_TrialRunning() || play->gameplayFrames - f.flankFrame > HoverPivotWindow ||
                       !Tesseract_FieldCanTarget(play, f.flanked))) f.flanked = nullptr;
+    if (f.riposteSwing.action &&
+        (play->gameplayFrames - f.blockFrame > 2 || (IsNabooruRiposte(f) && !f.heavyBlock))) {
+        f.riposteSwing = {};
+    }
     ResolveHit(play, f);
     if (id == TESS_RECRUIT_SHEIK && !f.feintAlly) CheckSheikFeint(play, f);
     if (BiggoronField(f)) {
@@ -2599,7 +2667,24 @@ void SpawnParty() {
     }
 }
 
+void FinishNabooruRiposte(Actor* target) {
+    Fighter* nabooru = active[TESS_RECRUIT_NABOORU];
+    if (!nabooru || nabooru->riposteStagger.target != target) return;
+    const auto pending = nabooru->riposteStagger;
+    nabooru->riposteStagger = {};
+    PlayState* play = gPlayState;
+    if (!FieldActive(play) || pending.frame != play->gameplayFrames || regrouping || nabooru->recovery ||
+        !IsNabooruRiposte(*nabooru) || LivingWardAlly(play, TESS_RECRUIT_NABOORU) != &nabooru->actor ||
+        nabooru->blockedThreat != target ||
+        target->colChkInfo.health >= pending.health) return;
+    Tesseract_RecordContribution(TESS_RECRUIT_NABOORU, TESS_OUTCOME_HIT);
+    if (target->colChkInfo.health && Tesseract_FieldCanTarget(play, target)) {
+        target->freezeTimer = std::max<u16>(target->freezeTimer, 10);
+    }
+}
+
 void Forget(void* ref) {
+    FinishNabooruRiposte(static_cast<Actor*>(ref));
     if (steadyAlly.source == ref || steadyAlly.recipient == ref) steadyAlly = {};
     for (Fighter* f : active) {
         if (!f) {
@@ -2622,9 +2707,11 @@ void Forget(void* ref) {
             f->body.base.ac = nullptr;
         }
         if (f->blockedThreat == ref) {
+            f->riposteSwing = {};
             f->blockedThreat = nullptr;
             f->setFeetContact = false;
         }
+        if (f->heavyBlock == ref) f->heavyBlock = nullptr;
         if (f->forge.target == ref) f->forge = {};
         if (f->baited == ref) f->baited = nullptr;
         if (f->feintTarget == ref) f->feintTarget = nullptr;
@@ -2689,6 +2776,7 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnActorKill>(Forget);
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>(Forget);
     gi->RegisterGameHook<GameInteractor::OnActorUpdate>([](void* ref) {
+        FinishNabooruRiposte(static_cast<Actor*>(ref));
         auto* target = static_cast<Actor*>(ref);
         FinishCounterpartStagger(target);
         FinishImpaFlank(target);
@@ -2862,6 +2950,12 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
         return attacker == &f.attack.base && receiver->actor == f.target &&
                Clear(play, f.shot, f.target->focus.pos);
     }
+    if (IsNabooruRiposte(f)) {
+        return attacker == &f.attack.base && receiver->actor == f.target &&
+               receiver->actor == f.blockedThreat && VisibleInRoom(play, f.target) &&
+               Tesseract_CanUseTechnique(f.kit->id, f.action) &&
+               CanReach(play, f, f.target, f.kit->range);
+    }
     if (f.quickCounter && !f.follow) {
         // The native counter may hit the blocked foe's body or guard, never a nearby foe.
         return attacker == &f.attack.base && receiver->actor == f.blockedThreat &&
@@ -2965,7 +3059,9 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         return false;
     }
     if (!Tesseract_TrySpendPower(id)) return false;
+    f.riposteSwing = {};
     f.counterpartStagger = {};
+    f.riposteStagger = {};
     f.pivotHit = {};
     f.flanked = nullptr;
     if (f.feintAlly) ClearWoundedFeint(f);
@@ -2989,6 +3085,10 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         f.guarding = 0;
         f.mirrorProjectile = nullptr;
         f.mirrorPending = false;
+    }
+    if (id == TESS_RECRUIT_NABOORU && f.heavyBlock) {
+        f.guarding = f.follow = 0;
+        f.heavyBlock = nullptr;
     }
     if (id == TESS_RECRUIT_BIGGORON) {
         f.guarding = 0;
@@ -3162,6 +3262,14 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
         f.feintTarget = nullptr;
         if (f.action == TESS_ACTION_L40) damage += 2.0f;
     }
+    const bool riposte = IsNabooruRiposte(f);
+    if (riposte) {
+        const auto* contact = f.attack.info.atHitInfo;
+        if (attack != &f.attack.base || f.credited || receiver != f.target || receiver != f.blockedThreat ||
+            !cleanHit || contact->acHit != attack || contact->acHitInfo != &f.attack.info ||
+            !Tesseract_FieldCleaveBodyTakesDamage(hurtbox)) return 0.0f;
+        damage += 2.0f;
+    }
     if (cleanHit && !f.burst && (f.attack.info.toucher.dmgFlags & DMG_SLASH)) {
         const auto prefix = spearThrust ? BasicPrefix::Truepoint : BasicPrefix::Keen;
         if (EquippedBasicPrefix(id, prefix)) damage += 1.0f;
@@ -3183,7 +3291,8 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     if (id == TESS_RECRUIT_NAVI && f.burst) {
         MarkTarget(const_cast<Actor*>(receiver), 75);
     }
-    CreditHit(f);
+    if (riposte) f.credited = true;
+    else CreditHit(f);
     return damage;
 }
 
@@ -3264,7 +3373,22 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             return true;
         }
         if (id == TESS_RECRUIT_NABOORU && f.mirrorPending && threat != f.mirrorProjectile) continue;
-        if (f.blockedThreat == threat && f.blockFrame == play->gameplayFrames) {
+        const u32 blockAge = play->gameplayFrames - f.blockFrame;
+        if (f.riposteSwing.action && f.blockedThreat == threat && blockAge <= 2) {
+            const auto& stalfos = *reinterpret_cast<const EnTest*>(threat);
+            const bool ownSword = receiver == &f.body.base && receiverInfo == &f.body.info &&
+                                  attack == &stalfos.swordCollider.base && attackInfo == &stalfos.swordCollider.info &&
+                                  stalfos.meleeWeaponState > 0 && stalfos.actionFunc == f.riposteSwing.action &&
+                                  stalfos.skelAnime.animation == f.riposteSwing.animation &&
+                                  stalfos.skelAnime.curFrame >= f.riposteSwing.frame;
+            const bool replying = ownSword && f.follow && f.heavyBlock == threat && ChoosesNabooruRiposte(play, f);
+            if (ownSword && !f.recovery && !f.burst && !regrouping && !Tesseract_TrialRunning() &&
+                Tesseract_CanUseTechnique(id, TESS_ACTION_L55) &&
+                (blockAge == 0 || replying || (IsNabooruRiposte(f) && !f.heavyBlock))) return true;
+            // The selected Riposte protects only this sword's contact with Nabooru's own body.
+            if (!blockAge) continue;
+        }
+        if (f.blockedThreat == threat && !blockAge) {
             if (BiggoronField(f) && f.action == TESS_ACTION_L10 && target != &f.actor) continue;
             return true;
         }
@@ -3290,15 +3414,30 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         } else {
             s16 angle = Actor_WorldYawTowardPoint(&f.actor, &threat->world.pos) - f.actor.shape.rot.y;
             if (std::abs(static_cast<int>(angle)) > 0x4800) continue;
+            const bool realContact = !(receiver->acFlags & AC_NO_DAMAGE) &&
+                !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE) &&
+                attackInfo->toucher.damage > receiverInfo->bumper.defense;
             const bool setFeet = BiggoronField(f) && f.action == TESS_ACTION_L10;
             if (setFeet) {
-                const bool realContact = !(receiver->acFlags & AC_NO_DAMAGE) &&
-                    !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE) &&
-                    attackInfo->toucher.damage > receiverInfo->bumper.defense;
                 if (!realContact || !Tesseract_CanUseTechnique(id, TESS_ACTION_L10)) continue;
                 f.setFeetContact = !projectile && attackInfo->toucher.damage >= 0x10 &&
                     !(attack->atFlags & AT_BOUNCED) && target == LivingWardAlly(play, id) &&
                     VisibleInRoom(play, threat) && CanReach(play, f, threat, f.kit->range) && Clear(play, Origin(f), *hit);
+            }
+            if (id == TESS_RECRUIT_NABOORU) f.riposteSwing = {};
+            if (id == TESS_RECRUIT_NABOORU && !f.burst && !Tesseract_TrialRunning() && !projectile && realContact &&
+                receiver == &f.body.base && receiverInfo == &f.body.info && target == LivingWardAlly(play, id) &&
+                attackInfo->toucher.damage >= 0x10 && !(attack->atFlags & AT_BOUNCED) &&
+                Tesseract_CanUseTechnique(id, TESS_ACTION_L55) && VisibleInRoom(play, threat) &&
+                CanReach(play, f, threat, f.kit->range) && Clear(play, Origin(f), *hit)) {
+                f.heavyBlock = threat;
+                if (threat->id == ACTOR_EN_TEST) {
+                    const auto& stalfos = *reinterpret_cast<const EnTest*>(threat);
+                    if (attack == &stalfos.swordCollider.base && attackInfo == &stalfos.swordCollider.info &&
+                        stalfos.meleeWeaponState > 0 && ChoosesNabooruRiposte(play, f)) {
+                        f.riposteSwing = { stalfos.actionFunc, stalfos.skelAnime.animation, stalfos.skelAnime.curFrame };
+                    }
+                }
             }
             if (magic && id == TESS_RECRUIT_NABOORU && (f.burst || f.action == TESS_ACTION_L10 ||
                 f.action == TESS_ACTION_L40 || f.action == TESS_ACTION_L100 || Tesseract_CanUseTechnique(id,TESS_ACTION_PERSONAL))) {
@@ -3328,9 +3467,6 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             f.guarding = 0;
             f.recentBlock = 18;
             if (!setFeet && Tesseract_FieldCanTarget(play, threat)) {
-                const bool realContact = !(receiver->acFlags & AC_NO_DAMAGE) &&
-                    !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE) &&
-                    attackInfo->toucher.damage > receiverInfo->bumper.defense;
                 const bool cleanBlock = earlyGuard && realContact && !f.recovery && !projectile &&
                     !(attack->atFlags & AT_BOUNCED) && IsMasterySignature(f) &&
                     receiver == &f.body.base && receiverInfo == &f.body.info &&
