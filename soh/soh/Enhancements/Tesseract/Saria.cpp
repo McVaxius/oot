@@ -227,7 +227,8 @@ Actor* Tesseract_SelectPartyTarget(PlayState* play, Actor& actor, u8 fighter, u8
         u8 tactic = campaign.tactics[fighter][row];
         u8 move = campaign.tacticActions[fighter][row];
         const bool braceCounter = fighter == TESS_RECRUIT_DARUNIA && move == TESS_ACTION_L70;
-        const bool guardTremor = fighter == TESS_RECRUIT_DARUNIA && move == TESS_ACTION_L40;
+        const bool daruniaTargetCheck = braceCounter || (fighter == TESS_RECRUIT_DARUNIA &&
+            (move == TESS_ACTION_L40 || move == TESS_ACTION_L55));
         if (tactic == TESS_TACTIC_OFF || !Tesseract_CanUseTactic(fighter, tactic) ||
             !Tesseract_CanUseTechnique(fighter, move) || (move != TESS_ACTION_BASIC && !signatureReady && !braceCounter)) {
             continue;
@@ -239,7 +240,7 @@ Actor* Tesseract_SelectPartyTarget(PlayState* play, Actor& actor, u8 fighter, u8
             if ((campaign.tacticTargets[fighter][row] == TESS_TARGET_LINK && foe != lock) ||
                 !Reachable(play, actor, fighter, foe) || !Tesseract_FieldTacticMatches(play, foe, tactic, attackDamageFlags) ||
                 (fighter == TESS_RECRUIT_SARIA && !SariaTechniqueMatches(play, foe, move)) ||
-                ((braceCounter || guardTremor) && !Tesseract_DaruniaTechniqueMatches(play, foe, move))) {
+                (daruniaTargetCheck && !Tesseract_DaruniaTechniqueMatches(play, foe, move))) {
                 return;
             }
             bool opening = fighter == TESS_RECRUIT_DARUNIA ? IsGuarded(foe) : Tesseract_DaruniaOpenedGuard(foe);
