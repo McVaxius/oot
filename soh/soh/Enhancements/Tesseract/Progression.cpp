@@ -143,6 +143,12 @@ u16 trackedEncounter;
 s16 combatScene = -1, combatRoom = -1;
 u8 quietFrames;
 u32 contributionFrame[TESS_RECRUIT_COUNT];
+struct QuickCast {
+    u32 frame;
+    s16 room;
+    bool ready;
+};
+QuickCast quickCasts[TESS_RECRUIT_COUNT];
 
 bool Owned(u8 id) {
     return gSaveContext.ship.tesseractEnabled && (id == 0 || Tesseract_HasRecruit(id));
@@ -519,6 +525,7 @@ void Tick() {
         ordinaryParticipants = 0;
         trackedEncounter = 0;
         quietFrames = 0;
+        std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
     }
     const u16 encounterKey = gSaveContext.ship.tesseract.encounterKey;
     // Leaving the room clears tracking above. A tracked pack that ends in place has resolved.
@@ -590,6 +597,7 @@ void ResetRuntime() {
     combatScene = combatRoom = -1;
     trial = {};
     std::fill_n(contributionFrame, TESS_RECRUIT_COUNT, UINT32_MAX);
+    std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
 }
 void RegisterProgression() {
     auto gi = GameInteractor::Instance;
@@ -748,6 +756,20 @@ bool Tesseract_TrySpendMana(u8 id, u16 amount) {
     }
     gSaveContext.ship.tesseract.fighters[id].manaSpent += amount;
     return true;
+}
+void Tesseract_OpenQuickCast(PlayState* play, u8 id) {
+    if (id >= TESS_RECRUIT_COUNT || trial.active ||
+        !TesseractGear::EquippedArtifact(id, TesseractGear::ArtifactEffect::FifthNote)) return;
+    quickCasts[id] = { play->gameplayFrames, play->roomCtx.curRoom.num, true };
+}
+bool Tesseract_UseQuickCast(PlayState* play, u8 id) {
+    if (id >= TESS_RECRUIT_COUNT || trial.active ||
+        !TesseractGear::EquippedArtifact(id, TesseractGear::ArtifactEffect::FifthNote)) return false;
+    auto& cast = quickCasts[id];
+    const bool available = cast.ready && cast.room == play->roomCtx.curRoom.num &&
+                           play->gameplayFrames - cast.frame <= 90;
+    cast = {};
+    return available;
 }
 void Tesseract_RestoreMana(u8 id, u16 amount) {
     if (!Owned(id)) return;

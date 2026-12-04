@@ -506,6 +506,22 @@ bool EquippedMagicPrefix(u8 fighter, MagicPrefix prefix) {
     return gSaveContext.ship.tesseract.rulesVersion >= rules &&
            EquippedPrefix(fighter, static_cast<u8>(prefix));
 }
+bool EquippedArtifact(u8 fighter, ArtifactEffect effect) {
+    if (!gSaveContext.ship.tesseractEnabled) return false;
+    const u8 artifact = static_cast<u8>(effect);
+    for (const auto& pair : Artifacts) {
+        if ((artifact != pair.prefixId && artifact != pair.prefixId + 100) || !Eligible(fighter, pair.base)) continue;
+        const auto slot = Catalog[pair.base].slot;
+        for (const auto& copy : State().owned[pair.base]) {
+            if (!copy.id || copy.base != pair.base || copy.wearer != fighter + 1 || copy.artifact != artifact ||
+                (copy.slot != slot && (slot != TESS_ACCESSORY_ONE || copy.slot != TESS_ACCESSORY_TWO))) continue;
+            for (unsigned i = 0; i < ARRAY_COUNT(copy.affix) && copy.affix[i]; ++i) {
+                if (copy.affix[i] > 0 && copy.tier[i] == Artifact) return true;
+            }
+        }
+    }
+    return false;
+}
 bool Equip(u32 id, u8 fighter, u8 slot) {
     auto* c = Find(id);
     if (!c || !Recruited(fighter) || !Eligible(fighter, c->base) || slot >= TESS_GEAR_SLOT_COUNT) return false;

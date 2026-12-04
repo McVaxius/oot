@@ -266,6 +266,12 @@ struct SteadyAlly {
     u8 id;
 } steadyAlly;
 
+struct PendingElementalHit {
+    Actor* foe;
+    u32 frame;
+};
+std::array<PendingElementalHit, TESS_RECRUIT_COUNT> elementalHits;
+
 ColliderCylinderInit attackInit = {
     { COLTYPE_NONE, AT_ON | AT_TYPE_PLAYER, AC_NONE, OC1_NONE, OC2_NONE, COLSHAPE_CYLINDER },
     { ELEMTYPE_UNK0, { DMG_SLASH_MASTER, 0, 2 }, { 0, 0, 0 }, TOUCH_ON | TOUCH_SFX_NORMAL, BUMP_NONE, OCELEM_NONE },
@@ -331,6 +337,25 @@ bool WindingUp(Actor* target) {
         return stalfos->actionFunc == EnTest_SlashDown && stalfos->skelAnime.curFrame < 7.0f;
     }
     return Casting(target);
+}
+
+void ObserveFifthNoteHit(PlayState* play, u8 fighter, const Collider* receiver, u32 damageFlags) {
+    constexpr u32 elemental = DMG_ARROW_FIRE | DMG_ARROW_ICE | DMG_ARROW_LIGHT |
+                              DMG_MAGIC_FIRE | DMG_MAGIC_ICE | DMG_MAGIC_LIGHT;
+    if (!(damageFlags & elemental) || !TesseractGear::EquippedArtifact(fighter, TesseractGear::ArtifactEffect::FifthNote) ||
+        !receiver || (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) || !FieldActive(play) ||
+        Tesseract_TrialRunning()) return;
+    Actor* foe = receiver->actor;
+    if (!Tesseract_FieldCanTarget(play, foe) || foe->freezeTimer || !WindingUp(foe)) return;
+    if (foe->id == ACTOR_EN_ANUBICE) {
+        if (receiver != &reinterpret_cast<EnAnubice*>(foe)->collider.base) return;
+    } else if (foe->id == ACTOR_EN_TEST) {
+        if (receiver != &reinterpret_cast<EnTest*>(foe)->bodyCollider.base) return;
+    } else {
+        return;
+    }
+    // Observe the native hit response before granting the shorter cast.
+    elementalHits[fighter] = { foe, play->gameplayFrames };
 }
 
 bool GuardUp(const Actor* target) {
@@ -2966,6 +2991,9 @@ void Fight(PlayState* play, Fighter& f) {
         const bool rauruReaction = f.kit->id == TESS_RECRUIT_RAURU && !Tesseract_TrialRunning() &&
                                    (action == TESS_ACTION_L40 || action == TESS_ACTION_L55);
         f.windup = rauruReaction ? RauruReactionWindup : f.kit->windup - (f.cleanLanding ? 2 : 0);
+        if (f.kit->id == TESS_RECRUIT_RAURU && Tesseract_UseQuickCast(play, f.kit->id)) {
+            f.windup = std::max(1, f.windup / 2);
+        }
         if (f.windup > 1 && f.kit->id == TESS_RECRUIT_SHEIK && !Tesseract_TrialRunning() &&
             (action == TESS_ACTION_BASIC || IsSheikCasterNeedle(action) || action == TESS_ACTION_L100) &&
             EquippedBasicPrefix(f.kit->id, BasicPrefix::Quickdraw)) {
@@ -3348,6 +3376,9 @@ void FinishGuardSweep(Actor* target) {
 void Forget(void* ref) {
     FinishGuardSweep(static_cast<Actor*>(ref));
     FinishNabooruRiposte(static_cast<Actor*>(ref));
+    for (auto& hit : elementalHits) {
+        if (hit.foe == ref) hit = {};
+    }
     if (steadyAlly.source == ref || steadyAlly.recipient == ref) steadyAlly = {};
     for (Fighter* f : active) {
         if (!f) {
@@ -3461,6 +3492,21 @@ void Register() {
                 if (active[id]) CheckWoundedFeint(gPlayState, *active[id], target);
             }
         }
+        if (target->id != ACTOR_EN_TEST && target->id != ACTOR_EN_ANUBICE) return;
+        for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+            auto& hit = elementalHits[id];
+            if (hit.foe != target) continue;
+            const u32 age = gPlayState->gameplayFrames - hit.frame;
+            hit = {};
+            if (age > 2 || !FieldActive(gPlayState) || Tesseract_TrialRunning()) continue;
+            const bool attackContinued = target->id == ACTOR_EN_TEST ?
+                reinterpret_cast<EnTest*>(target)->actionFunc == EnTest_SlashDown :
+                reinterpret_cast<EnAnubice*>(target)->actionFunc == EnAnubice_ShootFireball;
+            if (!attackContinued) {
+                Tesseract_OpenQuickCast(gPlayState, id);
+                Spark(gPlayState, target->focus.pos, { 224, 209, 255, 255 });
+            }
+        }
     });
     gi->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if (!gPlayState) return;
@@ -3478,6 +3524,7 @@ void Register() {
     });
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
         steadyAlly = {};
+        elementalHits.fill({});
         std::fill_n(active, TESS_RECRUIT_COUNT, nullptr);
         marks.clear();
         warnedWindups.clear();
@@ -4076,6 +4123,9 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     }
     if (id == TESS_RECRUIT_NAVI && f.burst) {
         MarkTarget(const_cast<Actor*>(receiver), 75);
+    }
+    if (id == TESS_RECRUIT_RAURU && cleanHit && !f.burst && !f.credited && !(attack->atFlags & AT_BOUNCED)) {
+        ObserveFifthNoteHit(play, id, hurtbox, f.attack.info.toucher.dmgFlags);
     }
     if (sweepHit) ApplyGuardSweepPush(play, f.guardSweep, *sweepHit);
     else if (riposte) f.credited = true;

@@ -86,4 +86,6 @@ bool Tesseract_TrialAllowsReceiver(const Collider* attack, const Collider* recei
 bool Tesseract_TrialInput(PlayState* play, Input* input);
 void Tesseract_TrialHoverStrip(Actor* fighter, const Vec3f& landing);
 bool Tesseract_TrialOnStrip(const Actor* fighter, const Vec3f& position);
+void Tesseract_OpenQuickCast(PlayState* play, u8 fighter);
+bool Tesseract_UseQuickCast(PlayState* play, u8 fighter);
 #endif

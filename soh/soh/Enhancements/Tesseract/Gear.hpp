@@ -44,6 +44,7 @@ enum class UncommonSuffix : u8 {
 enum class PouchSuffix : u8 { RescueBow = 36, LastRemedy = 52 };
 constexpr int CommonPrefixDamage = 2;
 constexpr u8 TemperedStagger = 6;
+enum class ArtifactEffect : u8 { FifthNote = 100 };
 struct Item {
     const char* name;
     u8 slot;
@@ -91,6 +92,7 @@ s32 SummitResistance(PlayState* play, u8 fighter, const Actor& target);
 s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const ColliderInfo& hit, s32 damage);
 const char* ArtifactName(const TesseractGearCopy& copy);
 bool ValidArtifact(u8 base, u8 artifact);
+bool EquippedArtifact(u8 fighter, ArtifactEffect effect);
 std::string AffixValue(const TesseractGearCopy& copy, int index);
 std::string Detail(const TesseractGearCopy& copy);
 std::string Value(u32 value);
