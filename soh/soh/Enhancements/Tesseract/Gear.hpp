@@ -29,7 +29,7 @@ enum class UncommonPrefix : u8 {
     Needlewound = 21, Serrated, Longbite, Goblinwise, Rookguard, Sparkguard, Lowcenter, Fletched, Surechoke, Runners
 };
 enum class MagicPrefix : u8 {
-    Braidbound = 34, Brightchannel = 35, Riverchannel
+    Braidbound = 34, Brightchannel = 35, Riverchannel, Warmetal = 38
 };
 constexpr int MagicChannelDamage = 3;
 enum class CommonSuffix : u8 {
