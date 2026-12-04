@@ -1973,7 +1973,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
             Tesseract_TrialEvent(id, TESS_TRIAL_TETHER, hit);
         }
         if (!Tesseract_IsTrialTarget(hit)) {
-            hit->freezeTimer = f.action == TESS_ACTION_L40 || f.burst ? 12 : 6;
+            const bool longTether = f.action == TESS_ACTION_L40 && !f.burst && !Tesseract_TrialRunning();
             const Collider* hurtbox = f.attack.info.atHit;
             tetherLanded = !f.burst && !Tesseract_TrialRunning() &&
                            (f.action == TESS_ACTION_SIGNATURE || f.action == TESS_ACTION_L40 ||
@@ -1981,6 +1981,14 @@ void ResolveHit(PlayState* play, Fighter& f) {
                            hurtbox && hurtbox->actor == hit &&
                            !(hurtbox->acFlags & (AC_HARD | AC_NO_DAMAGE)) && f.attack.info.atHitInfo &&
                            !(f.attack.info.atHitInfo->bumperFlags & BUMP_NO_DAMAGE) && CanTakeRutoWater(play, hit);
+            if (longTether) {
+                tetherLanded = tetherLanded && hit == f.target && (hurtbox->acFlags & AC_HIT) &&
+                               f.attack.info.atHitInfo->acHit == &f.attack.base &&
+                               f.attack.info.atHitInfo->acHitInfo == &f.attack.info && !FieldBodyBlocked(hit);
+            }
+            if (!longTether || tetherLanded) {
+                hit->freezeTimer = f.action == TESS_ACTION_L40 || f.burst ? 12 : 6;
+            }
             if (tetherLanded) {
                 f.tethered = { hit, nullptr };
                 f.tetherFrame = play->gameplayFrames;
@@ -2988,6 +2996,10 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
             receiver != &reinterpret_cast<const EnBb*>(target)->collider.base ||
             !Tesseract_CanUseTechnique(f.kit->id, f.action)) return false;
         return IsDispelShot(f.action) ? FreshMagicGuard(target) : MagicGuardDown(target);
+    }
+    if (f.kit->id == TESS_RECRUIT_RUTO && f.action == TESS_ACTION_L40 && !f.burst && !Tesseract_TrialRunning()) {
+        return attacker == &f.attack.base && f.attack.info.toucher.dmgFlags == DMG_HOOKSHOT &&
+               receiver->actor == f.target && CanTakeRutoWater(play, f.target);
     }
     if (IsRutoFieldWater(f)) {
         if (attacker != &f.attack.base) return false;
