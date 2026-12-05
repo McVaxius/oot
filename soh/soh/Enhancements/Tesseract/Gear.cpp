@@ -90,7 +90,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Full-Power Poison tick resist", "Low-HP Rauru remedy", "Last Rauru remedy", "Fresh revival remedy",
                                   "Ground movement", "Targeted aim", "Spell damage", "Attack mana cost",
                                   "Slow recovery", "Support mana cost", "Basic cutting damage", "Shield stagger",
-                                  "Heavy windup pushback" };
+                                  "Heavy windup pushback", "Ward recipient Light resistance" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -106,7 +106,8 @@ enum class Stream : u32 {
     MinibossUncommonSuffix, BossUncommonSuffix,
     BossMagicPrefix,
     NamedPoisonSuffix = 38, QuestPoisonSuffix, MinibossPoisonSuffix, BossPoisonSuffix,
-    BossPouchSuffix = 42, BossFirstAidSuffix = 43, BossIronrootPrefix = 44, BossSpareStepSuffix = 45, BossThirdCupSuffix = 46
+    BossPouchSuffix = 42, BossFirstAidSuffix = 43, BossIronrootPrefix = 44, BossSpareStepSuffix = 45, BossThirdCupSuffix = 46,
+    BossWardingBellSuffix = 47
 };
 constexpr u32 GearRules = 2;
 constexpr u16 BasicSuffixRules = 4;
@@ -428,6 +429,8 @@ constexpr u8 SpareStepId = 43;
 constexpr u8 ThirdCupId = 45;
 constexpr u16 ThirdCupRules = 41;
 constexpr u8 LongVigilId = 47;
+constexpr u8 WardingBellId = 49;
+constexpr u16 WardingBellRules = 46;
 constexpr SuffixEntry ClearBlood = {
     "of Clear Blood", PoisonTickReduction, 30, 1u << Stamina, BodyGear | Accessories, Magic,
 };
@@ -440,6 +443,9 @@ constexpr SuffixEntry ThirdCup = {
 };
 constexpr SuffixEntry LongVigil = {
     "of the Long Vigil", FullPowerPoisonTickReduction, 30, 1u << Stamina, BodyGear | Accessories, Rare,
+};
+constexpr SuffixEntry WardingBell = {
+    "of the Warding Bell", WardingBellLightResistance, WardingBellResistance, 0, BaseBit(TESS_PRISM_FOCUS), Rare,
 };
 
 constexpr SuffixEntry RescueBow = {
@@ -460,6 +466,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == SpareStepId) return &SpareStep;
     if (suffix == ThirdCupId) return &ThirdCup;
     if (suffix == LongVigilId) return &LongVigil;
+    if (suffix == WardingBellId) return &WardingBell;
     if (!suffix || suffix > ARRAY_COUNT(Suffixes)) return nullptr;
     const auto& entry = Suffixes[suffix - 1];
     return entry.name ? &entry : nullptr;
@@ -474,6 +481,10 @@ const char* SuffixName(const TesseractGearCopy& copy) {
 std::string SuffixValue(const TesseractGearCopy& copy) {
     if (const auto* drawback = FindNamedDrawback(copy.suffix, false)) return drawback->value;
     if (copy.suffix == ThirdCupId) return "Pay full mana. Every 3rd successful support refunds " + std::to_string(ThirdCupManaRefund) + " MP";
+    if (copy.suffix == WardingBellId) {
+        return "After Spell Ward absorbs a hit, its recipient gains +" + std::to_string(WardingBellResistance) +
+               "% Light resistance for " + std::to_string(WardingBellTicks) + " field ticks";
+    }
     const auto* suffix = SuffixFor(copy.suffix);
     if (!suffix) return {};
     const bool percent = (suffix->tier == Common && suffix->effect != PhysicalArmor && suffix->effect != StillAim) ||
@@ -645,6 +656,7 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
         fighter != TESS_RECRUIT_NONE) return false;
     if ((copy.prefix == ChokedChannelPrefix || copy.suffix == ThirdCupId) &&
         fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_RUTO) return false;
+    if (copy.suffix == WardingBellId && fighter != TESS_RECRUIT_RAURU) return false;
     return Eligible(fighter, copy.base) &&
            (fighter == TESS_RECRUIT_NONE || fighter == TESS_RECRUIT_SARIA ||
             (copy.prefix != WarpedPrefix && copy.suffix != ColdFingersSuffix));
@@ -684,6 +696,12 @@ TesseractGearCopy* WornThirdCup(u8 fighter) {
     auto* focus = Worn(fighter, TESS_OFF_HAND);
     return focus && focus->suffix == ThirdCupId && Eligible(fighter, *focus) && ValidSuffix(*focus, ThirdCupId)
                ? focus : nullptr;
+}
+bool WornWardingBell(u8 fighter) {
+    if (fighter != TESS_RECRUIT_RAURU || !gSaveContext.ship.tesseractEnabled ||
+        gSaveContext.ship.tesseract.rulesVersion < WardingBellRules) return false;
+    const auto* focus = Worn(fighter, TESS_OFF_HAND);
+    return focus && focus->suffix == WardingBellId && ValidSuffix(*focus, WardingBellId);
 }
 static bool EquippedPrefix(u8 fighter, u8 prefix) {
     if (!gSaveContext.ship.tesseractEnabled) return false;
@@ -1398,6 +1416,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         if (gSaveContext.ship.tesseract.rulesVersion >= ThirdCupRules && !copy.suffix &&
             ValidSuffix(copy, ThirdCupId) && Dice(Stream::BossThirdCupSuffix, claim)() % 3 == 0) {
             copy.suffix = ThirdCupId;
+        }
+        if (gSaveContext.ship.tesseract.rulesVersion >= WardingBellRules && !copy.suffix &&
+            ValidSuffix(copy, WardingBellId) && Dice(Stream::BossWardingBellSuffix, claim)() % 3 == 0) {
+            copy.suffix = WardingBellId;
         }
     } else {
         NameRolledDrawback(copy, rng);

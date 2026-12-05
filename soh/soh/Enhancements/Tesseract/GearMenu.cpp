@@ -360,14 +360,13 @@ void Panel(Gfx*& g,int x1,int y1,int x2,int y2,u16 color) {
 }
 constexpr int CompareGlyphWidth = 8;
 constexpr int CompareColumnChars = 18;
-constexpr int CompareLineHeight = 9;
+constexpr int CompareLineHeight = 8;
 constexpr int CompareLeftX = 16;
 constexpr int CompareRightX = 164;
 constexpr int CompareHeadingY = 34;
 constexpr int CompareItemY = 44;
 
-void CompareAffix(GfxPrint& pr, int x, int& y, int tier, std::string_view value, const char* name = nullptr,
-                  bool wrapValue = false) {
+void CompareAffix(GfxPrint& pr, int x, int& y, int tier, std::string_view value, const char* name = nullptr) {
     const std::string_view tierName = Tiers[tier];
     if (!name && tierName.size() + 1 + value.size() <= CompareColumnChars) {
         Text(pr, x, y, tierName, Ink::Gold);
@@ -379,13 +378,26 @@ void CompareAffix(GfxPrint& pr, int x, int& y, int tier, std::string_view value,
             heading += name;
         }
         Lines(pr, x, y, heading, CompareColumnChars, Ink::Gold, CompareLineHeight);
-        if (wrapValue) {
+        if (value.size() >= CompareColumnChars) {
             Lines(pr, x, y, std::string(value), CompareColumnChars, Ink::Paper, CompareLineHeight);
             return;
         }
         Text(pr, x + CompareGlyphWidth, y, value);
     }
     y += CompareLineHeight;
+}
+
+std::string CompareSuffixValue(const TesseractGearCopy& copy) {
+    switch (SuffixStat(copy)) {
+        case WardingBellLightResistance:
+            return "Ward block: target +" + std::to_string(WardingBellResistance) + "% Light resist " +
+                   std::to_string(WardingBellTicks) + " ticks";
+        case SupportManaCost:
+            return "Pay full. Every " + std::to_string(ThirdCupCastCount) + "rd successful aid refunds " +
+                   std::to_string(ThirdCupManaRefund) + " MP";
+        default:
+            return SuffixValue(copy);
+    }
 }
 
 int CopyColumn(GfxPrint& pr, int x, const TesseractGearCopy* c) {
@@ -398,12 +410,10 @@ int CopyColumn(GfxPrint& pr, int x, const TesseractGearCopy* c) {
     Text(pr, x, CompareItemY + 2 * CompareLineHeight, Tiers[Tier(*c)], Ink::Green);
     int y = CompareItemY + 3 * CompareLineHeight;
     if (const char* name = PrefixName(*c)) {
-        CompareAffix(pr, x, y, PrefixTier(*c), PrefixValue(*c), name, PrefixStat(*c) == TargetedAim);
+        CompareAffix(pr, x, y, PrefixTier(*c), PrefixValue(*c), name);
     }
     if (const char* name = SuffixName(*c)) {
-        const auto effect = SuffixStat(*c);
-        CompareAffix(pr, x, y, SuffixTier(*c), SuffixValue(*c), name,
-                     effect == TargetedAim || effect == SupportManaCost);
+        CompareAffix(pr, x, y, SuffixTier(*c), CompareSuffixValue(*c), name);
     }
     for (int i = 0; i < 3 && c->affix[i]; ++i) {
         const bool last = i == 2 || !c->affix[i + 1];
@@ -508,8 +518,8 @@ void DrawContent(GfxPrint& pr) {
             const int priceY = std::max(133, columnsEnd);
             Text(pr, 20, priceY, "Base price " + Value(base));
             Text(pr, 164, priceY, "Total " + Value(price), Ink::Green);
-            Text(pr, 20, priceY + 11, "Affix premium " + Value(premium));
-            rowY = priceY + 23;
+            Text(pr, 20, priceY + CompareLineHeight, "Affix premium " + Value(premium));
+            rowY = priceY + 2 * CompareLineHeight;
         } else {
             rowY = std::max(149, columnsEnd + 6);
         }

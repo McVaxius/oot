@@ -10,11 +10,13 @@
 #include "Story.h"
 #include "soh/ActorDB.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Notification/Notification.h"
 #include "soh/ShipInit.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
+#include <string>
 #include <vector>
 
 extern "C" {
@@ -142,6 +144,7 @@ struct AllyWard {
     int ticks;
     bool aegis;
     u32 thirdCupCopy;
+    bool wardingBell;
 };
 
 constexpr int GuardSweepWindup = 3;
@@ -284,6 +287,14 @@ struct SteadyAlly {
     u32 frame;
     u8 id;
 } steadyAlly;
+struct WardingBellGrant {
+    Actor* recipient;
+    u32 frame;
+    s8 room;
+    u8 ticks;
+};
+std::array<WardingBellGrant, TESS_RECRUIT_COUNT> wardingBell{};
+u32 wardingBellTick{};
 
 struct PendingElementalHit {
     Actor* foe;
@@ -1152,6 +1163,12 @@ Actor* LivingWardAlly(PlayState* play, u8 id) {
                   Tesseract_IsInParty(id) ? Tesseract_ActiveCompanion(id) : nullptr;
     return ally && !ally->init && ally->update && (ally->room < 0 || ally->room == play->roomCtx.curRoom.num) &&
                    (id == TESS_RECRUIT_NONE ? gSaveContext.health > 0 : ally->colChkInfo.health > 0) ? ally : nullptr;
+}
+
+bool LiveWardingBell(PlayState* play, u8 id) {
+    const auto& grant = wardingBell[id];
+    return grant.recipient && grant.ticks && grant.room == play->roomCtx.curRoom.num &&
+           LivingWardAlly(play, id) == grant.recipient;
 }
 
 bool LiveSteadyAlly(PlayState* play) {
@@ -2209,6 +2226,8 @@ void Fire(PlayState* play, Fighter& f) {
     }
     if (ward.ticks) {
         ward.thirdCupCopy = thirdCupCopy;
+        ward.wardingBell = mana && id == TESS_RECRUIT_RAURU && f.action == TESS_ACTION_L40 &&
+                           TesseractGear::WornWardingBell(id);
         if (id == TESS_RECRUIT_RAURU) f.spellWard = ward;
         else f.naviWard = ward;
         for (const auto& charge : ward.charges) {
@@ -3252,6 +3271,15 @@ void Update(Actor* actor, PlayState* play) {
                 auto& fire = *reinterpret_cast<EnAnubiceFire*>(const_cast<Actor*>(charge.threat));
                 fire.unk_15A = 0;
                 fire.actor.velocity = {};
+                if (f.spellWard.wardingBell && charge.contactFrame == play->gameplayFrames &&
+                    !Tesseract_TrialRunning() && charge.ally && LivingWardAlly(play, charge.id) == charge.ally) {
+                    using namespace TesseractGear;
+                    wardingBell[charge.id] = { charge.ally, play->gameplayFrames, play->roomCtx.curRoom.num, WardingBellTicks };
+                    const auto message = "Warding Bell grants " + std::string(FighterName(charge.id)) + " +" +
+                                         std::to_string(WardingBellResistance) + "% Light resistance for " +
+                                         std::to_string(WardingBellTicks) + " field ticks.";
+                    Notification::Emit({ .message = message });
+                }
             }
             Spark(play, charge.hit, f.kit->color);
             Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
@@ -3550,6 +3578,9 @@ void Forget(void* ref) {
         if (hit.foe == ref) hit = {};
     }
     if (steadyAlly.source == ref || steadyAlly.recipient == ref) steadyAlly = {};
+    for (auto& grant : wardingBell) {
+        if (grant.recipient == ref) grant = {};
+    }
     for (Fighter* f : active) {
         if (!f) {
             continue;
@@ -3689,6 +3720,15 @@ void Register() {
         FinishForgedHorizon(gPlayState);
         const bool fieldActive = FieldActive(gPlayState);
         if (steadyAlly.source && (!fieldActive || !LiveSteadyAlly(gPlayState))) steadyAlly = {};
+        const u32 frame = gPlayState->gameplayFrames;
+        const bool bellTick = fieldActive && frame != wardingBellTick;
+        wardingBellTick = frame;
+        const bool bellField = gSaveContext.ship.tesseractEnabled && !Tesseract_TrialRunning();
+        for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+            auto& grant = wardingBell[id];
+            if (grant.recipient && (!bellField || !LiveWardingBell(gPlayState, id) ||
+                (bellTick && frame != grant.frame && --grant.ticks == 0))) grant = {};
+        }
         if (gSaveContext.ship.tesseractEnabled && !fieldActive) {
             for (Fighter* f : active) {
                 if (f) {
@@ -3701,6 +3741,8 @@ void Register() {
     });
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
         steadyAlly = {};
+        wardingBell.fill({});
+        wardingBellTick = 0;
         elementalHits.fill({});
         std::fill_n(active, TESS_RECRUIT_COUNT, nullptr);
         marks.clear();
@@ -3711,6 +3753,13 @@ void Register() {
 static RegisterShipInitFunc registerFieldCompanions(Register);
 } // namespace
 
+int Tesseract_WardingBellResistance(PlayState* play, u8 fighter, const Actor* target) {
+    if (!target || fighter >= TESS_RECRUIT_COUNT || wardingBell[fighter].recipient != target ||
+        !FieldActive(play) || Tesseract_TrialRunning() || play->gameplayFrames == wardingBell[fighter].frame ||
+        !LiveWardingBell(play, fighter)) return 0;
+    return TesseractGear::WardingBellResistance;
+}
+
 Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {
     if (fighter >= ARRAY_COUNT(active)) return nullptr;
     if (active[fighter] && (includeDowned || !active[fighter]->down)) return &active[fighter]->actor;
@@ -3719,6 +3768,7 @@ Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {
 
 void Tesseract_EndTrialTechniques(u8 fighter) {
     steadyAlly = {};
+    wardingBell.fill({});
     if (fighter < ARRAY_COUNT(active) && active[fighter]) {
         auto& f = *active[fighter];
         Cancel(f);

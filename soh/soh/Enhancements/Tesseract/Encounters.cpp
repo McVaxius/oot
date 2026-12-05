@@ -2078,7 +2078,9 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(fighter, &sheet);
     const int summit = type == TESS_AFFINITY_FIRE ? TesseractGear::SummitResistance(play, fighter, *target) : 0;
-    const int resistance = std::clamp(sheet.effective[type] + sheet.effective[TESS_AFFINITY_MAGIC] + summit, -50, 75);
+    const int bell = ring ? Tesseract_WardingBellResistance(play, fighter, target) : 0;
+    const int resistance = std::clamp(sheet.effective[type] + sheet.effective[TESS_AFFINITY_MAGIC] + summit + bell,
+                                      -50, 75);
     const float element = ring ? Tesseract_FieldGuardDamage(play, attack, target, damage) : 4.0f;
     const float adjusted = Tesseract_ResistDamageWithSteady(element, resistance, ring ? steadyDamage : nullptr);
     if (ring) return adjusted;
