@@ -2,17 +2,17 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 05:28 EST.** **218 of 400 affix IDs verified**, with **182 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 25 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 05:45 EST.** **219 of 400 affix IDs verified**, with **181 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 25 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 59 | 76/100 | 24 |
 | Creature suffixes | 29 | 34/100 | 66 |
 | Equipment prefixes | 47 | 50/100 | 50 |
-| Equipment suffixes | 49 | 58/100 | 42 |
-| **Total** | **184** | **218/400** | **182** |
+| Equipment suffixes | 49 | 59/100 | 41 |
+| **Total** | **184** | **219/400** | **181** |
 
-The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 53. Build 107 verified Rearing and Counterspell Bell. Build 108 passed on Windows. Marked Prey and Potion Watch are in field verification. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 53. Build 107 verified Rearing and Counterspell Bell. Build 108 passed the Marked Prey and Potion Watch field comparisons. Build 109 verified Open Palm. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 **First verified batch.** At `6ce704267`, December 5 has added **4 IDs** in **1 qualifying commit**. The committed totals are **CP 63, CS 29, EP 47 and ES 49**, or **188/400** with **212 remaining**. On build 93, Bellheaded interrupted Link's bow draw without spending his arrow. Gravelspitting's stone rose and fell before taking 3 HP. Shardcast fired three projectiles after its windup and a Deku Nut cancelled an earlier volley. Ricocheting bounced once, hit Link on one shot, and stopped at the second floor on a dodged shot. The four matched rules-38 controls kept their previous affixes. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -66,9 +66,11 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 
 **Counterspell Bell verified.** After Sheik interrupted an Anubis, its next fireball took 0 HP from her with the Bell and 12 HP in both controls. Bongo Bongo awarded the Legendary Needle Set and a separate game reopened the earned save. December 5 has added **34 verified IDs**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
+**Open Palm verified.** Morpha awarded the Legendary Prism Focus and a separate game reopened the earned copy. After an unused ward expired, wounded Link recovered 2 MP. Absorbing a fireball consumed the ward and left his mana unchanged. The suffix-clear and prior-rule controls also left him at 12 MP. December 5 has added **35 verified IDs**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 182 IDs would take 19, 13, and 10 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **13 to 25 active days**, with **16 to 19** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 181 IDs would take 19, 13, and 10 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **13 to 25 active days**, with **16 to 19** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
 
 ## 2026-12-04 · America/Toronto
 

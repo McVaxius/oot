@@ -146,6 +146,7 @@ struct AllyWard {
     u32 thirdCupCopy;
     bool wardingBell;
     u32 secondWatchCopy;
+    u32 openPalmCopy;
 };
 
 constexpr int GuardSweepWindup = 3;
@@ -2364,7 +2365,15 @@ void Fire(PlayState* play, Fighter& f) {
         ward.thirdCupCopy = thirdCupCopy;
         ward.wardingBell = mana && id == TESS_RECRUIT_RAURU && f.action == TESS_ACTION_L40 &&
                            TesseractGear::WornWardingBell(id);
-        if (mana && id == TESS_RECRUIT_RAURU) ward.secondWatchCopy = TesseractGear::WornSecondWatchCopy();
+        if (mana && id == TESS_RECRUIT_RAURU) {
+            ward.secondWatchCopy = TesseractGear::WornSecondWatchCopy();
+            const auto& charge = ward.charges[0];
+            TesseractFighterSheet sheet{};
+            if (const u32 copy = TesseractGear::WornOpenPalmCopy();
+                copy && NearbyWardAlly(play, f, charge.id, sheet) == charge.ally && sheet.currentHp <= sheet.hp / 2) {
+                ward.openPalmCopy = copy;
+            }
+        }
         if (id == TESS_RECRUIT_RAURU) f.spellWard = ward;
         else f.naviWard = ward;
         for (const auto& charge : ward.charges) {
@@ -3445,6 +3454,9 @@ void Update(Actor* actor, PlayState* play) {
         ResolveRutoWaterGuard(play, f);
     } else if (f.spellWard.ticks) {
         const auto& charge = f.spellWard.charges[0];
+        if (f.spellWard.openPalmCopy && TesseractGear::WornOpenPalmCopy() != f.spellWard.openPalmCopy) {
+            f.spellWard.openPalmCopy = 0;
+        }
         if (charge.pending) {
             // Let the native shield resolve first, then extinguish the absorbed fireball.
             if (charge.threat && charge.threat->update && charge.threat->params == 0) {
@@ -3473,7 +3485,17 @@ void Update(Actor* actor, PlayState* play) {
             if (IsRauruWard(id, f.action)) ProtectedAlly(f);
             RestoreReturningChime(id, charge.id);
             f.spellWard = {};
-        } else if (--f.spellWard.ticks == 0 || LivingWardAlly(play, charge.id) != charge.ally) {
+        } else if (LivingWardAlly(play, charge.id) != charge.ally) {
+            f.spellWard = {};
+        } else if (--f.spellWard.ticks == 0) {
+            TesseractFighterSheet recipient{};
+            if (f.spellWard.openPalmCopy && !charge.contact && !regrouping &&
+                !Tesseract_TrialRunning() &&
+                Tesseract_GetFighterSheet(charge.id, &recipient) &&
+                recipient.currentMana < recipient.mana) {
+                Tesseract_RestoreMana(charge.id, TesseractGear::OpenPalmManaRestore);
+                Spark(play, charge.ally->focus.pos, f.kit->color);
+            }
             f.spellWard = {};
         }
     }

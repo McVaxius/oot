@@ -15,7 +15,7 @@ enum Effect {
     RemedyReceived, RemedyDelivered, PoisonTickReduction, FullPowerPoisonTickReduction,
     LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, TargetedAim, SpellDamage, AttackManaCost, SlowRecovery,
     SupportManaCost = 54, BasicCutDamage, GuardHitStagger, HeavyWindupPushback, WardingBellLightResistance, SafePassageMovementResistance,
-    CarefulReviveDefense = 61, SecondWatchMana, CounterspellWardDefense, AllEffectCount
+    CarefulReviveDefense = 61, SecondWatchMana, CounterspellWardDefense, OpenPalmMana, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -37,6 +37,7 @@ constexpr u8 SafePassageTicks = 80;
 constexpr u16 LegendarySupportRules = 56;
 constexpr u8 CarefulReviveWardTicks = 80;
 constexpr u16 SecondWatchManaRestore = 2;
+constexpr u16 OpenPalmManaRestore = 2;
 constexpr u32 CounterspellWardFrames = 100;
 enum class BasicPrefix : u8 {
     Keen = 1, Heavy, Truepoint, Stalwart, Steadyhand, Quickdraw, Clearcast, Broadgrip, Taut, Balanced
@@ -153,6 +154,7 @@ bool WornWardingBell(u8 fighter);
 bool WornSafePassage();
 u32 WornCarefulReviverCopy();
 u32 WornSecondWatchCopy();
+u32 WornOpenPalmCopy();
 u32 WornCounterspellBellCopy();
 const char* LastReward();
 } // namespace TesseractGear

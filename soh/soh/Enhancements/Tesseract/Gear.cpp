@@ -93,7 +93,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Ground movement", "Targeted aim", "Spell damage", "Attack mana cost",
                                   "Slow recovery", "Support mana cost", "Basic cutting damage", "Shield stagger",
                                   "Heavy windup pushback", "Ward recipient Light resistance", "Safe Passage movement resistance",
-                                   "", "Revive ward", "Ward recipient mana", "Counterspell ward" };
+                                   "", "Revive ward", "Ward recipient mana", "Counterspell ward", "Ward expiry mana" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -112,7 +112,8 @@ enum class Stream : u32 {
     BossPouchSuffix = 42, BossFirstAidSuffix = 43, BossIronrootPrefix = 44, BossSpareStepSuffix = 45, BossThirdCupSuffix = 46,
     BossWardingBellSuffix = 47, BossSafePassageSuffix = 48,
     BossBorrowedCourageSuffix = 49, BossWoundKnotSuffix = 50,
-    BossCarefulReviverSuffix = 52, BossSecondWatchSuffix = 53, BossCounterspellBellSuffix = 55
+    BossCarefulReviverSuffix = 52, BossSecondWatchSuffix = 53, BossCounterspellBellSuffix = 55,
+    BossOpenPalmSuffix = 57
 };
 constexpr u32 GearRules = 2;
 constexpr u16 BasicSuffixRules = 4;
@@ -443,6 +444,8 @@ constexpr u8 SafePassageId = 46;
 constexpr u16 SafePassageRules = 49;
 constexpr u8 CarefulReviverId = 61;
 constexpr u8 SecondWatchId = 64;
+constexpr u8 OpenPalmId = 70;
+constexpr u16 RevealWardRules = 61;
 constexpr u8 CounterspellBellId = 69;
 constexpr u16 CounterspellBellRules = 59;
 constexpr SuffixEntry ClearBlood = {
@@ -480,6 +483,10 @@ constexpr SuffixEntry CounterspellBell = {
     "of the Counterspell Bell", CounterspellWardDefense, 0, 0, BaseBit(TESS_NEEDLE_SET), Legendary,
 };
 
+constexpr SuffixEntry OpenPalm = {
+    "of the Open Palm", OpenPalmMana, 0, 0, BaseBit(TESS_PRISM_FOCUS), Legendary,
+};
+
 constexpr SuffixEntry RescueBow = {
     "of the Rescue Bow", LowHealthRemedy, 10, 0, BaseBit(TESS_CHANNELING_ROD) | BaseBit(TESS_PRISM_FOCUS), Magic,
 };
@@ -504,6 +511,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == SafePassageId) return &SafePassage;
     if (suffix == CarefulReviverId) return &CarefulReviver;
     if (suffix == SecondWatchId) return &SecondWatch;
+    if (suffix == OpenPalmId) return &OpenPalm;
     if (suffix == CounterspellBellId) return &CounterspellBell;
     if (!suffix || suffix > ARRAY_COUNT(Suffixes)) return nullptr;
     const auto& entry = Suffixes[suffix - 1];
@@ -551,6 +559,12 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
         if (compact) return "Cast ward " + frames + "f";
         return "Interrupt an Anubis cast with a needle. For " + frames +
                " frames, its next fireball cannot hurt Sheik.";
+    }
+    if (copy.suffix == OpenPalmId) {
+        const auto mana = std::to_string(OpenPalmManaRestore);
+        if (compact) return "Ward expiry: +" + mana + " MP";
+        return "A paid Ward or Spell Ward cast at half HP or less restores up to " + mana +
+               " MP to its ally if the ward expires unused.";
     }
     if (copy.suffix == SecondWatchId) {
         const auto mana = std::to_string(SecondWatchManaRestore);
@@ -730,8 +744,8 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if ((copy.prefix == ChokedChannelPrefix || copy.suffix == ThirdCupId) &&
         fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_RUTO) return false;
     if (copy.suffix == BorrowedCourageId && fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_NAVI) return false;
-    if ((copy.suffix == WardingBellId || copy.suffix == CarefulReviverId || copy.suffix == SecondWatchId) &&
-        fighter != TESS_RECRUIT_RAURU) return false;
+    if ((copy.suffix == WardingBellId || copy.suffix == CarefulReviverId || copy.suffix == SecondWatchId ||
+         copy.suffix == OpenPalmId) && fighter != TESS_RECRUIT_RAURU) return false;
     return Eligible(fighter, copy.base) &&
            (fighter == TESS_RECRUIT_NONE || fighter == TESS_RECRUIT_SARIA ||
             (copy.prefix != WarpedPrefix && copy.suffix != ColdFingersSuffix));
@@ -805,6 +819,13 @@ static u32 WornLegendarySupportCopy(u8 suffix) {
 }
 u32 WornCarefulReviverCopy() { return WornLegendarySupportCopy(CarefulReviverId); }
 u32 WornSecondWatchCopy() { return WornLegendarySupportCopy(SecondWatchId); }
+static u32 WornRevealWardCopy(u8 fighter, u8 suffix) {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RevealWardRules) return 0;
+    const auto* focus = Worn(fighter, TESS_OFF_HAND);
+    return focus && focus->suffix == suffix && Eligible(fighter, *focus) && ValidSuffix(*focus, suffix)
+               ? focus->id : 0;
+}
+u32 WornOpenPalmCopy() { return WornRevealWardCopy(TESS_RECRUIT_RAURU, OpenPalmId); }
 u32 WornCounterspellBellCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < CounterspellBellRules) return 0;
     const auto* needles = Worn(TESS_RECRUIT_SHEIK, TESS_MAIN_HAND);
@@ -1563,6 +1584,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         if (gSaveContext.ship.tesseract.rulesVersion >= CounterspellBellRules && !copy.suffix &&
             ValidSuffix(copy, CounterspellBellId) && Dice(Stream::BossCounterspellBellSuffix, claim)() % 3 == 0) {
             copy.suffix = CounterspellBellId;
+        }
+        if (gSaveContext.ship.tesseract.rulesVersion >= RevealWardRules && !copy.suffix &&
+            ValidSuffix(copy, OpenPalmId) && Dice(Stream::BossOpenPalmSuffix, claim)() % 3 == 0) {
+            copy.suffix = OpenPalmId;
         }
     } else {
         NameRolledDrawback(copy, rng);
