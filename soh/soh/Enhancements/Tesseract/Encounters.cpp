@@ -56,6 +56,7 @@ constexpr u16 CreatureCastRules = 39;
 constexpr u16 CreatureFollowupCastRules = 42;
 constexpr u16 CreatureFieldCastRules = 45;
 constexpr u16 CreatureLowHealthRules = 47;
+constexpr u16 CreatureStingerRules = 48;
 constexpr u32 LowHealthWindow = 100;
 constexpr f32 PanickedRetreatDistance = 48.0f;
 constexpr Color_RGBA8 WrathfulTell{ 250, 99, 78, 255 };
@@ -246,6 +247,11 @@ constexpr CreatureAffix Affixes[] = {
       "Guard its claws until the red sparks fade!" },
     { TESS_CREATURE_PANICKED, Forest, "Panicked", "Tries to retreat when first wounded to low health",
       "It tries to back away when weakened!" },
+    { TESS_CREATURE_PATIENT_STINGER, Jabu, "of the Patient Stinger",
+      "Recovers longer after a missed dive and poisons on its next hit",
+      "Dodge the dive, then guard against its next sting!" },
+    { TESS_CREATURE_OVERREACH, Jabu, "of the Overreach",
+      "Recovers longer when its full dive is dodged", "Roll or hop out of its dive's path!" },
 };
 
 struct Member {
@@ -324,6 +330,17 @@ struct Rootcall {
     u8 dwell = 0;
 };
 
+struct StingerDive {
+    const Actor* stinger = nullptr;
+    Vec3f origin{};
+    f32 laneWidth = 0.0f;
+    f32 previousOffset = 0.0f;
+    u32 sampledFrame = 0;
+    s16 yaw = 0;
+    bool escaped = false;
+    bool contacted = false;
+};
+
 struct Encounter {
     const PackRoom* room = nullptr;
     Member members[3 * MaxNativePackSize]{};
@@ -341,6 +358,8 @@ struct Encounter {
     SpareStepRecovery spareStep[TESS_RECRUIT_COUNT]{};
     u8 poisonFrames[TESS_RECRUIT_COUNT]{};
     bool strongPoison[TESS_RECRUIT_COUNT]{};
+    StingerDive stingerDive{};
+    bool patientPoisonArmed = false;
     AshenMark ashenMarks[TESS_RECRUIT_COUNT]{};
     u32 borrowedBladeFrom = 0;
     u32 borrowedBladeUntil = 0;
@@ -494,6 +513,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureFieldCastRules && IsCreatureFieldCast(affix.id)) continue;
         if (save.rulesVersion < CreatureLowHealthRules &&
             (affix.id == TESS_CREATURE_WRATHFUL || affix.id == TESS_CREATURE_PANICKED)) continue;
+        if (save.rulesVersion < CreatureStingerRules &&
+            (affix.id == TESS_CREATURE_PATIENT_STINGER || affix.id == TESS_CREATURE_OVERREACH)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -832,6 +853,10 @@ void Defeat(void* ptr) {
     }
     if (member) {
         member->defeated = true;
+        if (namedLead) {
+            current.stingerDive = {};
+            current.patientPoisonArmed = false;
+        }
         if (current.splitMember && (namedLead || member == &current.members[current.splitMember])) {
             current.splitMember = 0;
         }
@@ -894,6 +919,10 @@ void Register() {
             if (m == &current.members[0] && current.affix && IsCreatureCast(current.affix->id)) {
                 for (auto& hazard : current.hazards) hazard = {};
             }
+            if (m == &current.members[0]) {
+                current.stingerDive = {};
+                current.patientPoisonArmed = false;
+            }
             m->actor = nullptr;
         }
     });
@@ -906,7 +935,8 @@ void Register() {
             return;
         }
         if (current.remaining && current.affix &&
-            (current.affix->id == TESS_CREATURE_VENOMOUS || current.affix->id == TESS_CREATURE_SECOND_VENOM)) {
+            (current.affix->id == TESS_CREATURE_VENOMOUS || current.affix->id == TESS_CREATURE_SECOND_VENOM ||
+             current.affix->id == TESS_CREATURE_PATIENT_STINGER)) {
             TickPoison(gPlayState);
         }
         if (current.suffixField.ticks) TickSuffixField(gPlayState);
@@ -1785,6 +1815,13 @@ extern "C" void Tesseract_CreatureElementTell(PlayState* play, Actor* actor) {
             Tesseract_CreatureTell(play, actor);
             DefenseSparks(play, actor, PoisonColor);
             break;
+        case TESS_CREATURE_PATIENT_STINGER:
+            Tesseract_CreatureTell(play, actor);
+            if (current.patientPoisonArmed) DefenseSparks(play, actor, PoisonColor);
+            break;
+        case TESS_CREATURE_OVERREACH:
+            Tesseract_CreatureTell(play, actor);
+            break;
         case TESS_CREATURE_DRY_WELLSPRING: DefenseSparks(play, actor, { 184, 199, 133, 255 }); break;
         case TESS_CREATURE_BITTER_WIND: DefenseSparks(play, actor, { 174, 222, 250, 255 }); break;
         case TESS_CREATURE_LUMINOUS: DefenseSparks(play, actor, { 255, 243, 148, 255 }); break;
@@ -1795,6 +1832,98 @@ extern "C" void Tesseract_CreatureElementTell(PlayState* play, Actor* actor) {
             break;
         default: break;
     }
+}
+
+static f32 StingerDiveOffset(const StingerDive& dive, const Vec3f& position) {
+    return (position.x - dive.origin.x) * Math_CosS(dive.yaw) -
+           (position.z - dive.origin.z) * Math_SinS(dive.yaw);
+}
+
+static bool StingerDiveCouldReach(const StingerDive& dive, const Actor& actor, const Player& player) {
+    const f32 horizontal = Math_CosS(actor.world.rot.x);
+    const f32 downward = -Math_SinS(actor.world.rot.x);
+    if (horizontal <= 0.0f || downward <= 0.0f || !actor.floorPoly) return false;
+
+    const auto& position = player.actor.world.pos;
+    const f32 forward = (position.x - actor.world.pos.x) * Math_SinS(dive.yaw) +
+                        (position.z - actor.world.pos.z) * Math_CosS(dive.yaw);
+    // Intersect the remaining descent to the floor with the receiver's horizontal contact interval.
+    const f32 slope = downward / horizontal;
+    const f32 remaining = std::max(0.0f, actor.world.pos.y - actor.floorHeight) / slope;
+    const f32 first = std::max(0.0f, forward - dive.laneWidth);
+    const f32 last = std::min(remaining, forward + dive.laneWidth);
+    if (first > last) return false;
+
+    const auto& attack = reinterpret_cast<const EnEiyer*>(&actor)->collider.dim;
+    const auto& body = player.cylinder.dim;
+    const f32 attackBottom = actor.world.pos.y + static_cast<f32>(attack.yShift);
+    const f32 bodyBottom = position.y + static_cast<f32>(body.yShift);
+    return attackBottom - first * slope + static_cast<f32>(attack.height) >= bodyBottom &&
+           attackBottom - last * slope <= bodyBottom + static_cast<f32>(body.height);
+}
+
+extern "C" void Tesseract_StartStingerDive(PlayState* play, const Actor* actor) {
+    const auto id = Tesseract_CreatureAffix(actor);
+    if (id != TESS_CREATURE_PATIENT_STINGER && id != TESS_CREATURE_OVERREACH) return;
+    if (!InRoom(play, *current.room) || !Tesseract_FieldActive(play)) return;
+
+    auto& dive = current.stingerDive;
+    dive = {};
+    dive.stinger = actor;
+    dive.sampledFrame = play->gameplayFrames;
+    if (id != TESS_CREATURE_OVERREACH) return;
+
+    const auto* player = GET_PLAYER(play);
+    const auto& position = player->actor.world.pos;
+    // Ambush has no AT registration. This dive is the Stinger's only damaging attack.
+    dive.origin = actor->world.pos;
+    dive.yaw = actor->world.rot.y;
+    dive.previousOffset = StingerDiveOffset(dive, position);
+    const auto& cylinder = reinterpret_cast<const EnEiyer*>(actor)->collider.dim;
+    const f32 laneWidth = static_cast<f32>(cylinder.radius + player->cylinder.dim.radius);
+    const f32 forward = (position.x - dive.origin.x) * Math_SinS(dive.yaw) +
+                        (position.z - dive.origin.z) * Math_CosS(dive.yaw);
+    if (forward >= 0.0f && std::fabs(dive.previousOffset) <= laneWidth && !Tesseract_PlayerDodging(player)) {
+        dive.laneWidth = laneWidth;
+    }
+}
+
+extern "C" void Tesseract_CancelStingerDive(const Actor* actor) {
+    if (current.stingerDive.stinger == actor) current.stingerDive = {};
+}
+
+extern "C" s16 Tesseract_ObserveStingerDive(PlayState* play, const Actor* actor, u8 attackFlags, bool landing) {
+    auto& dive = current.stingerDive;
+    if (dive.stinger != actor) return 0;
+    if ((attackFlags & (AT_ON | AT_HIT | AT_BOUNCED)) != AT_ON ||
+        play->gameplayFrames - dive.sampledFrame != 1 ||
+        !current.room || !InRoom(play, *current.room) || !Tesseract_FieldActive(play)) {
+        dive = {};
+        return 0;
+    }
+    dive.sampledFrame = play->gameplayFrames;
+    const auto id = Tesseract_CreatureAffix(actor);
+    if (id == TESS_CREATURE_OVERREACH && dive.laneWidth > 0.0f) {
+        const auto* player = GET_PLAYER(play);
+        const f32 offset = StingerDiveOffset(dive, player->actor.world.pos);
+        if (std::fabs(offset) <= dive.laneWidth) {
+            dive.escaped = false;
+        } else if (std::fabs(dive.previousOffset) <= dive.laneWidth && Tesseract_PlayerDodging(player) &&
+                   StingerDiveCouldReach(dive, *actor, *player)) {
+            dive.escaped = true;
+        }
+        dive.previousOffset = offset;
+    }
+    if (!landing) return 0;
+    const bool escaped = dive.escaped;
+    const bool missed = !dive.contacted && (actor->bgCheckFlags & BGCHECKFLAG_GROUND);
+    dive = {};
+    if (!missed) return 0;
+    if (id == TESS_CREATURE_PATIENT_STINGER) {
+        current.patientPoisonArmed = true;
+        return 12;
+    }
+    return id == TESS_CREATURE_OVERREACH && escaped ? 18 : 0;
 }
 
 extern "C" bool Tesseract_CreatureFlank(const Actor* attacker, const Actor* target) {
@@ -1818,9 +1947,29 @@ extern "C" bool Tesseract_CreatureIceBolt(const Collider* attack) {
            current.affix->id == TESS_CREATURE_ICE_LENS;
 }
 
+static void NoteStingerDiveContact(PlayState* play, const Collider* attack, const Collider* receiver) {
+    auto& dive = current.stingerDive;
+    if (!dive.stinger || dive.contacted || !attack || attack->actor != dive.stinger ||
+        (attack->atFlags & (AT_ON | AT_TYPE_ENEMY)) != (AT_ON | AT_TYPE_ENEMY) ||
+        attack != &reinterpret_cast<const EnEiyer*>(dive.stinger)->collider.base ||
+        !current.room || !InRoom(play, *current.room) || !Tesseract_FieldActive(play) ||
+        play->gameplayFrames - dive.sampledFrame != 1) return;
+
+    const auto* player = GET_PLAYER(play);
+    const auto* target = receiver->actor;
+    if (!target || RiphunterFighter(play, FighterId(play, target)) != target) return;
+    if (target == &player->actor) {
+        dive.contacted = receiver == &player->cylinder.base || receiver == &player->shieldQuad.base;
+    } else {
+        // Field companions and both pilot companions register only their body cylinder as enemy AC.
+        dive.contacted = receiver->shape == COLSHAPE_CYLINDER && !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE));
+    }
+}
+
 extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Collider* receiver) {
     const Actor* target = receiver->actor;
     // Observe real overlap before a ward, shield or later receiver can replace the native AT record.
+    NoteStingerDiveContact(gPlayState, attack, receiver);
     if (current.chaser.tracking && target == current.chaser.target && attack && (attack->atFlags & AT_TYPE_ENEMY) &&
         Tesseract_CreatureAffix(attack->actor) == TESS_CREATURE_CHASER) {
         const auto& wolf = *reinterpret_cast<const EnWf*>(attack->actor);
@@ -1962,8 +2111,35 @@ static void ApplyTimedSlow(PlayState* play, const Actor* wearer, u8 fighter, int
 
 extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
                                                 const ColliderInfo* info, bool leadWasGuarding) {
-    if (!current.affix || (current.affix->id != TESS_CREATURE_THREADCASTING &&
-                           current.affix->id != TESS_CREATURE_SIPHONING)) return;
+    if (!current.affix) return;
+    const auto id = current.affix->id;
+    if (id == TESS_CREATURE_PATIENT_STINGER) {
+        const auto* stinger = current.stingerDive.stinger;
+        if (!current.patientPoisonArmed || !stinger || !Tesseract_FieldActive(play) ||
+            play->gameplayFrames - current.stingerDive.sampledFrame != 1 ||
+            Tesseract_CreatureAffix(stinger) != id || !InRoom(play, *current.room)) return;
+        const auto& cylinder = reinterpret_cast<const EnEiyer*>(stinger)->collider;
+        const auto* attack = &cylinder.base;
+        const auto* target = receiver->actor;
+        // The HP callers can clear AC_HIT. The receiver element still identifies its own attack.
+        if (!target || receiver->ac != stinger || info->acHit != attack || info->acHitInfo != &cylinder.info ||
+            (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) ||
+            (info->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT) return;
+        const u8 fighter = FighterId(play, target);
+        if (fighter >= TESS_RECRUIT_COUNT) return;
+        if (fighter == TESS_RECRUIT_NONE) {
+            const auto& shield = GET_PLAYER(play)->shieldQuad;
+            if ((shield.base.acFlags & AC_BOUNCED) && shield.base.ac == stinger &&
+                shield.info.acHit == attack && shield.info.acHitInfo == &cylinder.info) return;
+        }
+
+        current.patientPoisonArmed = false;
+        current.strongPoison[fighter] = false;
+        current.poisonFrames[fighter] = PoisonDuration;
+        DefenseSparks(play, receiver->actor, PoisonColor);
+        return;
+    }
+    if (id != TESS_CREATURE_THREADCASTING && id != TESS_CREATURE_SIPHONING) return;
     auto& hazard = current.hazards[0];
     const auto* attack = &hazard.collider.base;
     const auto& attackInfo = hazard.collider.info;

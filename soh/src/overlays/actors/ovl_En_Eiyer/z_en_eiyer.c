@@ -480,8 +480,11 @@ void EnEiyer_DiveAttack(EnEiyer* this, PlayState* play) {
     SkelAnime_Update(&this->skelanime);
     this->actor.speedXZ *= 1.1f;
 
-    if (this->actor.bgCheckFlags & 8 || this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
+    const bool landing = this->actor.bgCheckFlags & (BGCHECKFLAG_WALL | BGCHECKFLAG_GROUND);
+    const s16 recovery = Tesseract_ObserveStingerDive(play, &this->actor, this->collider.base.atFlags, landing);
+    if (landing) {
         EnEiyer_SetupLand(this);
+        this->timer -= recovery;
     }
 
     if (this->collider.base.atFlags & AT_HIT) {
@@ -493,6 +496,11 @@ void EnEiyer_DiveAttack(EnEiyer* this, PlayState* play) {
 
 void EnEiyer_Land(EnEiyer* this, PlayState* play) {
     SkelAnime_Update(&this->skelanime);
+    // Values below -1 hold the landing pose before the native sink begins.
+    if (this->timer < -1) {
+        this->timer++;
+        return;
+    }
     Math_ScaledStepToS(&this->actor.world.rot.x, -0x4000, 0x450);
     Math_StepToF(&this->actor.speedXZ, 7.0f, 1.0f);
 
@@ -647,18 +655,25 @@ void EnEiyer_Update(Actor* thisx, PlayState* play) {
     EnEiyer* this = (EnEiyer*)thisx;
     s32 pad;
 
+    const bool wasDiving = this->actionFunc == EnEiyer_DiveAttack;
     EnEiyer_UpdateDamage(this, play);
+    if (wasDiving && this->actionFunc != EnEiyer_DiveAttack) {
+        Tesseract_CancelStingerDive(&this->actor);
+    }
+    const bool wasHolding = this->actionFunc == EnEiyer_Land && this->timer < -1;
     this->actionFunc(this, play);
 
-    if (this->actor.world.rot.x == 0 || this->actionFunc == EnEiyer_Stunned) {
-        Actor_MoveXZGravity(&this->actor);
-    } else {
-        Actor_MoveXYZ(&this->actor);
+    if (!wasHolding) {
+        if (this->actor.world.rot.x == 0 || this->actionFunc == EnEiyer_Stunned) {
+            Actor_MoveXZGravity(&this->actor);
+        } else {
+            Actor_MoveXYZ(&this->actor);
+        }
     }
 
     if (this->actionFunc == EnEiyer_Glide || this->actionFunc == EnEiyer_DiveAttack ||
         this->actionFunc == EnEiyer_Stunned || this->actionFunc == EnEiyer_Die || this->actionFunc == EnEiyer_Hurt ||
-        (this->actionFunc == EnEiyer_Land && this->timer == -1)) {
+        (this->actionFunc == EnEiyer_Land && !wasHolding && (wasDiving || this->timer == -1))) {
         Actor_UpdateBgCheckInfo(play, &this->actor, 5.0f, 27.0f, 30.0f, 7);
     }
 
@@ -671,7 +686,14 @@ void EnEiyer_Update(Actor* thisx, PlayState* play) {
     if (this->actor.params == 0 || this->actor.params == 0xA) {
         Collider_UpdateCylinder(&this->actor, &this->collider);
         if (this->collider.base.atFlags & AT_ON) {
-            CollisionCheck_SetAT(play, &play->colChkCtx, &this->collider.base);
+            const s32 registered = CollisionCheck_SetAT(play, &play->colChkCtx, &this->collider.base);
+            if (this->actionFunc == EnEiyer_DiveAttack) {
+                if (registered < 0) {
+                    Tesseract_CancelStingerDive(&this->actor);
+                } else if (!wasDiving) {
+                    Tesseract_StartStingerDive(play, &this->actor);
+                }
+            }
         }
         if (this->collider.base.acFlags & AC_ON) {
             CollisionCheck_SetAC(play, &play->colChkCtx, &this->collider.base);
