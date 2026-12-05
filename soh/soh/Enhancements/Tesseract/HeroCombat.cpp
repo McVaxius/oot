@@ -287,7 +287,7 @@ extern "C" f32 Tesseract_HeroCombatSpeed(Player* player) {
 
 extern "C" s32 Tesseract_HeroIceThreshold() {
     TesseractFighterSheet sheet{};
-    return Tesseract_GetFighterSheet(0, &sheet) ? 100 - std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], 0, 65)
+    return Tesseract_GetFighterSheet(0, &sheet) ? 100 - std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], -50, 65)
                                                 : 100;
 }
 

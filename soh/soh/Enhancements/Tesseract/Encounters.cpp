@@ -1409,7 +1409,7 @@ extern "C" void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* at
     }
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(fighter, &sheet);
-    const int resist = std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], 0, 65);
+    const int resist = std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], -50, 65);
     current.frostSlowUntil[fighter] = play->gameplayFrames + 44 * (100 - resist) / 100;
     DefenseSparks(play, target, { 132, 224, 255, 255 });
 }
@@ -1419,7 +1419,7 @@ extern "C" void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* 
         !InRoom(play, *current.room) || attack != &reinterpret_cast<const EnWf*>(attack->actor)->colliderSpheres.base) return;
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(0, &sheet);
-    const int resist = std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], 0, 65);
+    const int resist = std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], -50, 65);
     current.frostSlowUntil[0] = play->gameplayFrames + 70 * (100 - resist) / 100;
     DefenseSparks(play, target, { 132, 224, 255, 255 });
 }
