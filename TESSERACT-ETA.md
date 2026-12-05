@@ -2,9 +2,9 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 07:51 EST.** **226 of 400 affix IDs verified**, with **174 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 08:26 EST.** **226 of 400 affix IDs verified**, with **174 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
-Build 113 verified Gatewatching and Crowdshy in Forest Temple. Gatewatching held its sector until Link came within reach. Crowdshy reduced the number of nearby occupants at its new position, then attacked. Both earlier-rule controls kept their ordinary attacks. Small Mercy cleared Slow on Rauru's first emergency heal, while the matched plain item kept Slow active. Both gear suffixes still need boss awards and cold loads. Redoubt also needs its field comparison. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+Build 113 verified Gatewatching and Crowdshy in Forest Temple. Gatewatching held its sector until Link came within reach. Crowdshy reduced the number of nearby occupants at its new position, then attacked. Both earlier-rule controls kept their ordinary attacks. Small Mercy cleared Slow on Rauru's first emergency heal, while the matched plain item kept Slow active. Both gear suffixes still need boss awards and cold loads. Redoubt still needs two protections in one fight. Hauntbound and Power Drain passed build 115. Their defining combat effects remain unverified. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
