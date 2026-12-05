@@ -221,6 +221,7 @@ struct Fighter {
     Vec3f shot, velocity, shotOrigin;
     int windup, cooldown, flight, recovery, guarding, signatureCooldown, heroFrame;
     u8 hitProtection;
+    u8 thirdBeatStagger;
     int ward, recentBlock, recentFeint, evade, follow, recoverGuard;
     int temperedGuard, steadyCleave;
     bool down;
@@ -2845,6 +2846,7 @@ void Incapacitate(Fighter& f) {
     if (steadyAlly.recipient == &f.actor) steadyAlly = {};
     f.body.base.acFlags &= ~AC_HIT;
     f.recentBlock = f.recentFeint = f.recoverGuard = 0;
+    f.thirdBeatStagger = 0;
     f.baited = nullptr;
     if (f.kit->id == TESS_RECRUIT_NAVI) marks.clear();
     f.actor.draw = nullptr;
@@ -2873,15 +2875,16 @@ bool CanContinueTwinIntercept(PlayState* play, Fighter& f) {
 }
 
 void Fight(PlayState* play, Fighter& f) {
-    if (f.interceptHit.body) {
+    if (!f.thirdBeatStagger && f.interceptHit.body) {
         if (CanContinueTwinIntercept(play, f)) return;
         f.interceptHit = {};
     }
-    if (IsShadowPass(f)) {
+    if (!f.thirdBeatStagger && IsShadowPass(f)) {
         TickShadowPass(play, f);
         return;
     }
-    if (Tesseract_TrialNeeds(f.kit->id, TESS_TRIAL_RECOVERY) && Tesseract_IsTrialTarget(f.lastTarget)) {
+    if (!f.thirdBeatStagger && Tesseract_TrialNeeds(f.kit->id, TESS_TRIAL_RECOVERY) &&
+        Tesseract_IsTrialTarget(f.lastTarget)) {
         if (!f.recoverGuard && Actor_WorldDistXZToActor(&f.actor, f.lastTarget) < 104) {
             Vec3f goal = f.actor.world.pos;
             s16 away = Actor_WorldYawTowardPoint(f.lastTarget, &goal);
@@ -2943,6 +2946,7 @@ void Fight(PlayState* play, Fighter& f) {
         f.guarding = 0;
         f.mirrorProjectile = nullptr;
     }
+    if (f.thirdBeatStagger) return;
     if (f.windup) {
         if (f.action == TESS_ACTION_RED_POTION || f.action == TESS_ACTION_REVIVE) {
             const bool revive = f.action == TESS_ACTION_REVIVE;
@@ -3212,6 +3216,7 @@ void Update(Actor* actor, PlayState* play) {
         return;
     }
     if (!FieldActive(play)) {
+        f.thirdBeatStagger = 0;
         Cancel(f);
         f.opening = nullptr;
         f.temperedGuard = f.steadyCleave = 0;
@@ -3270,6 +3275,7 @@ void Update(Actor* actor, PlayState* play) {
         Tesseract_UpdateCompanionTalk(play, actor, id);
     }
     ResolveShieldStance(play, f);
+    u8 thirdBeatStagger = 0;
     if (f.body.base.acFlags & AC_HIT) {
         f.body.base.acFlags &= ~AC_HIT;
         s16 actionRecovery = 16;
@@ -3283,6 +3289,9 @@ void Update(Actor* actor, PlayState* play) {
             }
             if (hp > 0 && hp < sheet.currentHp && loss < sheet.currentHp) {
                 actionRecovery = Tesseract_PartyHitGearRecovery(play, id, f.body.base, f.body.info, sheet.currentHp - hp);
+                if (const u8 extra = Tesseract_ThirdBeatStagger(play, &f.body.base, &f.body.info)) {
+                    thirdBeatStagger = actionRecovery + extra;
+                }
             }
         }
         if (!actor->colChkInfo.health) {
@@ -3406,7 +3415,17 @@ void Update(Actor* actor, PlayState* play) {
             }
         }
     }
-    if (regrouping && !f.burst && !Tesseract_TrialRunning()) {
+    if (thirdBeatStagger) {
+        // Preserve the native damage and prior-hit reactions before canceling uncommitted actions.
+        f.thirdBeatStagger = thirdBeatStagger;
+        if (f.windup && !f.flight && f.burst) f.burst = f.signature = false;
+        f.windup = f.follow = 0;
+    }
+    if (f.thirdBeatStagger) {
+        f.moving = false;
+        if (f.flight) Fight(play, f); // A released shot still moves and resolves normally.
+        --f.thirdBeatStagger;
+    } else if (regrouping && !f.burst && !Tesseract_TrialRunning()) {
         Cancel(f);
         if (id != TESS_RECRUIT_NAVI) {
             Formation(play, f);
@@ -4226,7 +4245,8 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
     Fighter& f = *active[id];
     Actor* foe = GET_PLAYER(play)->focusActor;
     TesseractFighterSheet sheet{};
-    if (f.down || f.flight || f.actor.room != play->roomCtx.curRoom.num || !CanReach(play, f, foe, f.kit->range) ||
+    if (f.down || f.thirdBeatStagger || f.flight || f.actor.room != play->roomCtx.curRoom.num ||
+        !CanReach(play, f, foe, f.kit->range) ||
         !Tesseract_GetFighterSheet(id, &sheet) || sheet.currentHp == 0) {
         return false;
     }

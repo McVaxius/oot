@@ -58,6 +58,7 @@ constexpr u16 CreatureFieldCastRules = 45;
 constexpr u16 CreatureLowHealthRules = 47;
 constexpr u16 CreatureStingerRules = 48;
 constexpr u16 CreatureOpeningPressureRules = 50;
+constexpr u16 CreatureSplitTellRules = 53;
 constexpr u16 CreatureWaitingBladeRules = 52;
 constexpr u8 WaitingBladeMaximumTicks = 60;
 constexpr u32 LowHealthWindow = 100;
@@ -262,6 +263,10 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_WAITING_BLADE, Forest, "of the Waiting Blade",
       "Waiting before its first claw swing makes it push shields harder",
       "Its first claw swing pushes harder the longer it waits!" },
+    { TESS_CREATURE_SPLIT_TELL, Forest, "of the Split Tell", "Recovering feint breaks to a clean side hit",
+      "Circle to its side during the false opening!" },
+    { TESS_CREATURE_THIRD_BEAT, Forest, "of the Third Beat", "Every third slash warns longer and staggers harder",
+      "Count the slashes and guard on the third!" },
 };
 
 struct Member {
@@ -537,6 +542,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureOpeningPressureRules &&
             (affix.id == TESS_CREATURE_WOUNDTIGHT || affix.id == TESS_CREATURE_BLOODIED)) continue;
         if (save.rulesVersion < CreatureWaitingBladeRules && affix.id == TESS_CREATURE_WAITING_BLADE) continue;
+        if (save.rulesVersion < CreatureSplitTellRules &&
+            (affix.id == TESS_CREATURE_SPLIT_TELL || affix.id == TESS_CREATURE_THIRD_BEAT)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -2376,6 +2383,49 @@ static u8 NativeHitFighter(PlayState* play, const ColliderInfo* hit) {
     }
 }
 
+extern "C" bool Tesseract_SplitTellSideHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    if (!receiver || !receiver->actor || !current.room || !InRoom(play, *current.room) || !GET_PLAYER(play) ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT || !hit ||
+        !hit->acHit || !hit->acHitInfo || !receiver->ac || hit->acHit->actor != receiver->ac) return false;
+
+    auto* owner = RiphunterFighter(play, NativeHitFighter(play, hit));
+    if (!owner) return false;
+    auto* wolf = receiver->actor;
+    const auto* source = receiver->ac;
+    s16 bearing;
+    if (source->id == ACTOR_EN_ARROW) {
+        bearing = static_cast<s16>(source->world.rot.y + 0x8000);
+    } else {
+        Vec3f origin = source->world.pos;
+        if (source != owner) {
+            // Use the center of the registered hitbox, even if its actor moved after registration.
+            const Vec3s* center;
+            switch (source->id) {
+                case ACTOR_EN_BOM: {
+                    const auto& sphere = reinterpret_cast<const EnBom*>(source)->explosionColliderItems[0];
+                    if (hit->acHitInfo != &sphere.info) return false;
+                    center = &sphere.dim.worldSphere.center;
+                    break;
+                }
+                case ACTOR_EN_M_THUNDER:
+                case ACTOR_MAGIC_FIRE: {
+                    const auto* ring = reinterpret_cast<const ColliderCylinder*>(hit->acHit);
+                    if (hit->acHitInfo != &ring->info) return false;
+                    center = &ring->dim.pos;
+                    break;
+                }
+                default:
+                    return false;
+            }
+            origin = { static_cast<f32>(center->x), static_cast<f32>(center->y), static_cast<f32>(center->z) };
+        }
+        if (Math_Vec3f_DistXZ(&wolf->world.pos, &origin) <= 1.0f) return false;
+        bearing = Math_Vec3f_Yaw(&wolf->world.pos, &origin);
+    }
+    const int side = std::abs(static_cast<int>(static_cast<s16>(bearing - wolf->shape.rot.y)));
+    return side >= 0x2AAA && side <= 0x5555;
+}
+
 extern "C" void Tesseract_GrudgingStagger(PlayState* play, Actor* wolf, const ColliderInfo* hit,
                                           const ColliderInfo* other) {
     if (!current.room || Tesseract_CreatureAffix(wolf) != TESS_CREATURE_GRUDGING || !InRoom(play, *current.room) ||
@@ -2413,6 +2463,16 @@ static bool NativeWolfosClaw(const Collider* attack, const ColliderInfo* element
     const auto& wolf = *reinterpret_cast<const EnWf*>(attack->actor);
     return attack == &wolf.colliderSpheres.base &&
            (element == &wolf.colliderSpheresElements[0].info || element == &wolf.colliderSpheresElements[1].info);
+}
+
+extern "C" u8 Tesseract_ThirdBeatStagger(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    // The native HP caller has already consumed AC_HIT. Its local collider and element still identify this hit.
+    return receiver && hit && current.room && InRoom(play, *current.room) &&
+           !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) &&
+           (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
+           NativeWolfosClaw(hit->acHit, hit->acHitInfo) && receiver->ac == hit->acHit->actor &&
+           Tesseract_CreatureAffix(receiver->ac) == TESS_CREATURE_THIRD_BEAT &&
+           hit->acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_KNOCKBACK ? 8 : 0;
 }
 
 static bool BorrowedBladeActive(u32 frame) {

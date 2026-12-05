@@ -2,15 +2,15 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 03:50 EST.** **209 of 400 affix IDs verified**, with **191 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 26 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 03:50 EST.** **211 of 400 affix IDs verified**, with **189 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 25 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 59 | 72/100 | 28 |
-| Creature suffixes | 29 | 32/100 | 68 |
+| Creature suffixes | 29 | 34/100 | 66 |
 | Equipment prefixes | 47 | 50/100 | 50 |
 | Equipment suffixes | 49 | 55/100 | 45 |
-| **Total** | **184** | **209/400** | **191** |
+| **Total** | **184** | **211/400** | **189** |
 
 The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 50. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -50,9 +50,11 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 
 **Waiting Blade verified.** A longer wait before the opening claw pushed shielded Link back 40.05 units versus 24.75 after a shorter wait. Later claws and the prior-rule control gave the stock 18 units. The named enemy awarded the same boots and XP in both versions, and both earned saves reopened. December 5 has added 25 verified IDs. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
+**Split Tell and Third Beat verified.** Link's side hit broke Split Tell's feint. A frontal hit dealt the same damage and the Wolfos completed its attack. Third Beat's third slash gave Impa eight extra stagger ticks at the same 12 HP loss as the prior-rule control. December 5 has added 27 verified IDs. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 191 IDs would take 20, 13, and 10 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **13 to 26 active days**, with **16 to 19** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 189 IDs would take 19, 13, and 10 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **13 to 25 active days**, with **16 to 19** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
 
 ## 2026-12-04 · America/Toronto
 

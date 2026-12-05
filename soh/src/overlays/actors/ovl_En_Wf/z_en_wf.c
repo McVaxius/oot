@@ -231,6 +231,9 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->eyeIndex = 0;
     this->riphunterBurstFrame = play->gameplayFrames - 1u;
     this->woundtightCalled = false;
+    this->thirdBeatAttacks = 0;
+    this->thirdBeatStrong = false;
+    this->thirdBeatRegistered = false;
     this->unk_2F4 = 10.0f; // Set and not used
 
     Collider_InitJntSph(play, &this->colliderSpheres);
@@ -795,7 +798,8 @@ void EnWf_SetupSlash(EnWf* this) {
     this->actor.speedXZ = 0.0f;
     if (affix == TESS_CREATURE_FRONTBREAKER || affix == TESS_CREATURE_WARDSEEKER ||
         affix == TESS_CREATURE_BACKBITER) this->riphunterSlash = false;
-    if (affix == TESS_CREATURE_FEIGNING && this->action != WOLFOS_ACTION_FEIGN_SLASH) {
+    if ((affix == TESS_CREATURE_FEIGNING || affix == TESS_CREATURE_SPLIT_TELL) &&
+        this->action != WOLFOS_ACTION_FEIGN_SLASH) {
         this->action = WOLFOS_ACTION_FEIGN_SLASH;
         this->actionTimer = 0;
         this->slashStatus = 0;
@@ -808,6 +812,13 @@ void EnWf_SetupSlash(EnWf* this) {
     this->unk_2FA = 0; // Set and not used
     this->actionTimer = 7;
     this->skelAnime.endFrame = 20.0f;
+    if (affix == TESS_CREATURE_THIRD_BEAT) {
+        this->thirdBeatStrong = this->thirdBeatAttacks == 2;
+        this->thirdBeatRegistered = false;
+        const u8 effect = this->thirdBeatStrong ? HIT_SPECIAL_EFFECT_KNOCKBACK : HIT_SPECIAL_EFFECT_NONE;
+        this->colliderSpheresElements[0].info.toucher.effect = effect;
+        this->colliderSpheresElements[1].info.toucher.effect = effect;
+    }
 
     this->packQuickSlash = Tesseract_CreatureQuickSlash(&this->actor);
     if (this->packQuickSlash) {
@@ -866,6 +877,14 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
             this->skelAnime.playSpeed = 2.0f;
             EnWf_SlashTell(this, play);
         } else if (curFrame >= 7 && this->skelAnime.playSpeed > 1.0f) {
+            this->skelAnime.playSpeed = 1.0f;
+        }
+    }
+    if (affix == TESS_CREATURE_THIRD_BEAT && this->thirdBeatStrong) {
+        if (this->skelAnime.curFrame == 0.0f) {
+            this->skelAnime.playSpeed = 0.60f;
+            EnWf_SlashTell(this, play);
+        } else if (curFrame >= 8) {
             this->skelAnime.playSpeed = 1.0f;
         }
     }
@@ -1505,6 +1524,12 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
             const ColliderInfo* other = !tailOnly && (this->colliderCylinderTail.base.acFlags & AC_HIT)
                                                 ? &this->colliderCylinderTail.info : NULL;
 
+            const bool splitTell = affix == TESS_CREATURE_SPLIT_TELL && this->action == WOLFOS_ACTION_FEIGN_SLASH;
+            const Collider* receiver = tailOnly ? &this->colliderCylinderTail.base : &this->colliderCylinderBody.base;
+            const bool sideHit = splitTell && this->actor.colChkInfo.damage > 0 &&
+                                 (!other || (other->acHit == incoming->acHit && other->acHitInfo == incoming->acHitInfo)) &&
+                                 Tesseract_SplitTellSideHit(play, receiver, incoming);
+
             if (affix != TESS_CREATURE_GLASSBACK && (tailOnly || ABS(yawDiff) > 19000)) {
                 this->actor.colChkInfo.damage *= 4;
             }
@@ -1549,10 +1574,13 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                         this->fireTimer = 40;
                     }
 
-                    if (Actor_ApplyDamage(&this->actor) == 0) {
+                    const u8 healthBefore = this->actor.colChkInfo.health;
+                    const u8 health = Actor_ApplyDamage(&this->actor);
+                    const bool brokeFeint = sideHit && health < healthBefore;
+                    if (health == 0) {
                         EnWf_SetupDie(this);
                         Enemy_StartFinishingBlow(play, &this->actor);
-                    } else {
+                    } else if (!splitTell || brokeFeint) {
                         EnWf_SetupDamaged(this);
                         if (sharedFooting) this->actor.speedXZ *= 0.5f;
                         if (affix == TESS_CREATURE_GRUDGING && this->actor.colChkInfo.damage > 0) {
@@ -2301,6 +2329,12 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
     if (affix == TESS_CREATURE_WAITING_BLADE) {
         Tesseract_ObserveWaitingBlade(play, &this->actor, attackRegistered && this->action == WOLFOS_ACTION_SLASH);
+    }
+    if (attackRegistered && this->action == WOLFOS_ACTION_SLASH && affix == TESS_CREATURE_THIRD_BEAT &&
+        !this->thirdBeatRegistered) {
+        // A registered slash counts even on a miss. Both native claw windows share this ordinal.
+        this->thirdBeatRegistered = true;
+        this->thirdBeatAttacks = (this->thirdBeatAttacks + 1) % 3;
     }
     if (affix == TESS_CREATURE_SHIELD_LINE && this->action == WOLFOS_ACTION_SLASH &&
         (before != WOLFOS_ACTION_SLASH || this->skelAnime.curFrame < beforeSlashFrame)) {

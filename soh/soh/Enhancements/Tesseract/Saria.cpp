@@ -346,6 +346,7 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
         body.collider.base.acFlags &= ~AC_HIT;
         body.recovery = 25;
         body.stagger = body.recovery;
+        body.thirdBeatStagger = 0;
     }
     if (body.collider.base.acFlags & AC_HIT) {
         body.collider.base.acFlags &= ~AC_HIT;
@@ -367,6 +368,9 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
             if (hp > 0 && hp < sheet.currentHp && damage < sheet.currentHp) {
                 body.stagger = Tesseract_PartyHitGearRecovery(
                     play, fighter, body.collider.base, body.collider.info, sheet.currentHp - hp);
+                if (const u8 extra = Tesseract_ThirdBeatStagger(play, &body.collider.base, &body.collider.info)) {
+                    body.thirdBeatStagger = body.stagger + extra;
+                }
             }
             if (!hp) {
                 body.down = true;
@@ -513,6 +517,7 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (!saria.body.down) Tesseract_UpdateCompanionTalk(play, actor, TESS_RECRUIT_SARIA);
     if (!Tesseract_SariaCombatActive(play)) {
+        saria.body.thirdBeatStagger = 0;
         CancelShot(saria);
         saria.releaseTicks = 0;
         saria.canopyPin = {};
@@ -536,7 +541,9 @@ void Update(Actor* actor, PlayState* play) {
     Player* player = GET_PLAYER(play);
     if (saria.signatureCooldown > 0) --saria.signatureCooldown;
     u8 action = TESS_ACTION_BASIC;
-    Actor* chosen = order == Order::Regroup && !Tesseract_TrialRunning() ? nullptr :
+    const bool staggered = saria.body.thirdBeatStagger != 0;
+    if (staggered) --saria.body.thirdBeatStagger;
+    Actor* chosen = staggered || (order == Order::Regroup && !Tesseract_TrialRunning()) ? nullptr :
         Tesseract_SelectPartyTarget(play, *actor, TESS_RECRUIT_SARIA, action, !saria.signatureCooldown);
     if (chosen != saria.target || action != saria.action) {
         CancelShot(saria);
@@ -547,7 +554,7 @@ void Update(Actor* actor, PlayState* play) {
         --saria.cooldown;
     }
     bool walking = false;
-    if (saria.windup == 0) {
+    if (!staggered && saria.windup == 0) {
         walking = Follow(play, saria, player);
     }
     if (chosen && saria.cooldown == 0 &&
@@ -992,8 +999,8 @@ extern "C" bool Tesseract_StartPilotBurst(PlayState* play, u8 fighter) {
     if (!Tesseract_GetFighterSheet(fighter, &sheet) || sheet.currentHp == 0) return false;
     Actor* target = GET_PLAYER(play)->focusActor;
     if (fighter == TESS_RECRUIT_DARUNIA) return Tesseract_StartDaruniaBurst(play, target);
-    if (fighter != TESS_RECRUIT_SARIA || !companion || companion->body.down || companion->actor.room != play->roomCtx.curRoom.num ||
-        !CanShoot(play, *companion, target)) return false;
+    if (fighter != TESS_RECRUIT_SARIA || !companion || companion->body.down || companion->body.thirdBeatStagger ||
+        companion->actor.room != play->roomCtx.curRoom.num || !CanShoot(play, *companion, target)) return false;
     companion->actor.shape.rot.y = Actor_WorldYawTowardPoint(&companion->actor, &target->focus.pos);
     if (!FireVolley(play, *companion, target, TESS_ACTION_SIGNATURE, true)) return false;
     Tesseract_TrySpendPower(fighter);

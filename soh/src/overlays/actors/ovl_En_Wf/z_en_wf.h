@@ -108,6 +108,9 @@ typedef struct EnWf {
     u32 riphunterBurstFrame;
     bool riphunterSlash;
     bool woundtightCalled;
+    u8 thirdBeatAttacks;
+    bool thirdBeatStrong;
+    bool thirdBeatRegistered;
 } EnWf;
 
 typedef enum {

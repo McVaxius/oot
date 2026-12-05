@@ -144,6 +144,7 @@ u8 DirectStunTicks(u8 action) {
 }
 
 void Suspend(Darunia& darunia) {
+    darunia.body.thirdBeatStagger = 0;
     ClearTimedBrace(darunia);
     ClearCounter(darunia);
     StopSwing(darunia);
@@ -481,6 +482,21 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (darunia.signatureCooldown) --darunia.signatureCooldown;
     ResolveHit(play, darunia);
+    const bool staggered = darunia.body.thirdBeatStagger != 0;
+    if (staggered) {
+        --darunia.body.thirdBeatStagger;
+        if (darunia.braceTarget) {
+            ClearTimedBrace(darunia);
+        }
+        // A released wave continues; an unreleased hammer swing cannot resume afterward.
+        const bool released = darunia.wave || darunia.shockwave || darunia.shockwavePending || darunia.faultPending ||
+                              (darunia.swinging && darunia.skeleton.curFrame >= ImpactFrame);
+        if (!released) {
+            darunia.burst = false;
+            StopSwing(darunia);
+            darunia.target = nullptr;
+        }
+    }
     if (darunia.opening && !Tesseract_DaruniaOpenedGuard(darunia.opening)) {
         darunia.opening = nullptr;
     }
@@ -496,7 +512,8 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (darunia.swinging) {
         Swing(play, darunia);
-    } else if (!darunia.braceTarget && !Tesseract_TrialNeeds(TESS_RECRUIT_DARUNIA, TESS_TRIAL_RECOVERY)) {
+    } else if (!staggered && !darunia.braceTarget &&
+               !Tesseract_TrialNeeds(TESS_RECRUIT_DARUNIA, TESS_TRIAL_RECOVERY)) {
         darunia.target = regrouping && !Tesseract_TrialRunning() ? nullptr : Tesseract_SelectPartyTarget(play, *actor, TESS_RECRUIT_DARUNIA,
                                                                             darunia.action, !darunia.signatureCooldown);
         if (darunia.target) {
@@ -754,6 +771,7 @@ bool Tesseract_DaruniaTechniqueMatches(PlayState* play, Actor* target, u8 action
 }
 
 bool Tesseract_StartDaruniaBurst(PlayState* play, Actor* target) {
+    if (companion && companion->body.thirdBeatStagger) return false;
     if (!companion || companion->body.down || companion->swinging || companion->braceTarget ||
         companion->actor.room != play->roomCtx.curRoom.num ||
         !Tesseract_FieldCanTarget(play, target) || Actor_WorldDistXZToActor(&companion->actor, target) > 170.0f ||
