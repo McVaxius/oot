@@ -349,7 +349,7 @@ bool Casting(Actor* target) {
 
 bool WindingUp(Actor* target) {
     if (Tesseract_IsTrialTarget(target)) return Tesseract_TrialWindingUp(target);
-    if (Tesseract_EventWindingUp(target)) return true;
+    if (Tesseract_EventWindingUp(target) || Tesseract_CreatureCastWindingUp(target)) return true;
     if (target->id == ACTOR_EN_TEST) {
         auto* stalfos = reinterpret_cast<EnTest*>(target);
         return stalfos->actionFunc == EnTest_SlashDown && stalfos->skelAnime.curFrame < 7.0f;

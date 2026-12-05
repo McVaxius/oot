@@ -97,6 +97,10 @@ typedef enum {
     TESS_CREATURE_BORROWED_BLADE = 128,
     TESS_CREATURE_REAR_GUARD = 129,
     TESS_CREATURE_FALSE_RETREAT = 130,
+    TESS_CREATURE_BELLHEADED = 131,
+    TESS_CREATURE_GRAVELSPITTING = 132,
+    TESS_CREATURE_SHARDCAST = 133,
+    TESS_CREATURE_RICOCHETING = 134,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -170,6 +174,8 @@ bool Tesseract_CreatureFlightLane(PlayState* play, const Vec3f* origin, s16 yaw,
 bool Tesseract_CreatureSwingClear(PlayState* play, const Actor* actor, const Sphere16* sphere);
 void Tesseract_CreatureProjectileImpact(PlayState* play, const Vec3f* impact, const Actor* target);
 bool Tesseract_CreatureSkitter(PlayState* play, const Actor* actor, s16* yaw);
+bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw);
+bool Tesseract_CreatureCastWindingUp(const Actor* actor);
 void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw);
 void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor);
 f32 Tesseract_CreatureTerrainSpeed(PlayState* play, const Actor* fighter);

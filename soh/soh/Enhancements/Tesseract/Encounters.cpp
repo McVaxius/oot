@@ -52,6 +52,11 @@ constexpr u16 CreatureSupplyRules = 28;
 constexpr u16 CreatureDodgeFlankRules = 31;
 constexpr u16 CreatureWitnessRules = 35;
 constexpr u16 CreatureFormationRules = 37;
+constexpr u16 CreatureCastRules = 39;
+constexpr f32 CreatureStoneGravity = 0.34f;
+constexpr f32 GravelSpeed = 6.5f;
+constexpr f32 ShardSpeed = 9.0f;
+constexpr f32 RicochetSpeed = 7.5f;
 constexpr f32 SharedFootingRange = 64.0f;
 constexpr f32 ShieldLineRange = 95.0f;
 constexpr u32 ShieldLineTicks = 24;
@@ -202,6 +207,14 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_BORROWED_BLADE, Forest, "of the Borrowed Blade", "Briefly hits harder after a packmate is parried", "It hits harder after you parry a packmate!" },
     { TESS_CREATURE_SHARED_FOOTING, Forest, "of Shared Footing", "Its brace halves knockback for nearby grounded packmates", "Its brace steadies the pack beside it!" },
     { TESS_CREATURE_SHIELD_LINE, Forest, "of the Shield Line", "Nearby packmates raise their guard during its slash", "The pack guards while it swings!" },
+    { TESS_CREATURE_BELLHEADED, Forest, "Bellheaded", "Rings before a short interrupting pulse",
+      "Back away or guard when you hear the bell!" },
+    { TESS_CREATURE_GRAVELSPITTING, Forest, "Gravelspitting", "Throws one slow arcing stone",
+      "Move aside while its stone is in the air!" },
+    { TESS_CREATURE_SHARDCAST, Forest, "Shardcast", "Fires three shards after a stationary windup",
+      "Interrupt its crouch or dodge the spread!" },
+    { TESS_CREATURE_RICOCHETING, Forest, "Ricocheting", "Bounces one shot off a flat, clear floor",
+      "Watch for the shot to bounce once!" },
 };
 
 struct Member {
@@ -328,6 +341,10 @@ struct Encounter {
     FirstPackStrike firstStrike = FirstPackStrike::Pending;
 } current;
 
+bool IsCreatureCast(TesseractCreatureAffix id) {
+    return id >= TESS_CREATURE_BELLHEADED && id <= TESS_CREATURE_RICOCHETING;
+}
+
 // A distinct RNG stream from item placement and equipment rolls. Room keys stay fixed across visits.
 unsigned RoomRandom(u32 seed, u32 cycle, u16 version, unsigned slot, unsigned stream) {
     std::minstd_rand rng(seed + 4099u * cycle + 131u * version + 65537u * (slot + 1u) + 31337u * stream);
@@ -411,6 +428,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             (affix.id == TESS_CREATURE_SHARED_FOOTING || affix.id == TESS_CREATURE_SHIELD_LINE)) {
             continue;
         }
+        if (save.rulesVersion < CreatureCastRules && IsCreatureCast(affix.id)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -804,6 +822,9 @@ void Register() {
         if (auto* m = Find(static_cast<Actor*>(ptr))) {
             if (current.splitMember && (m == &current.members[0] || m == &current.members[current.splitMember])) {
                 current.splitMember = 0;
+            }
+            if (m == &current.members[0] && current.affix && IsCreatureCast(current.affix->id)) {
+                for (auto& hazard : current.hazards) hazard = {};
             }
             m->actor = nullptr;
         }
@@ -1338,15 +1359,81 @@ bool StartHazard(PlayState* play, Actor* actor, CreatureHazard& hazard, Vec3f po
     return true;
 }
 
-void Strike(PlayState* play, CreatureHazard& hazard, s16 radius, s16 height, u8 damage) {
+void Strike(PlayState* play, CreatureHazard& hazard, s16 radius, s16 height, u8 damage, bool requireRegistration = false) {
     auto& collider = hazard.collider;
     const auto& p = hazard.point;
     collider.dim.pos = { s16(p.x), s16(p.y), s16(p.z) };
     collider.dim.radius = radius;
     collider.dim.height = height;
     collider.info.toucher.damage = damage;
-    CollisionCheck_SetAT(play, &play->colChkCtx, &collider.base);
-    hazard.registered = true;
+    const bool entered = CollisionCheck_SetAT(play, &play->colChkCtx, &collider.base) >= 0;
+    hazard.registered = entered || !requireRegistration;
+}
+
+bool CastOwnerActive(PlayState* play, const Actor* actor) {
+    return actor && current.room && InRoom(play, *current.room) && actor == LivePackMember(current.members[0]) &&
+           Tesseract_FieldActive(play) && !Tesseract_TrialRunning();
+}
+
+Vec3f CastMuzzle(const Actor& actor) {
+    auto point = actor.world.pos;
+    point.y += 32.0f;
+    return point;
+}
+
+bool AdvanceCast(PlayState* play, CreatureHazard& hazard, f32 speed, bool bouncing, Actor* owner) {
+    auto from = hazard.point;
+    auto next = Along(from, hazard.yaw, speed);
+    next.y += hazard.rise;
+    Vec3f hit;
+    CollisionPoly* poly = nullptr;
+    s32 bg = BGCHECK_SCENE;
+    // Check both faces of entity-solid walls, floors and ceilings.
+    if (!BgCheck_EntityLineTest1(&play->colCtx, &from, &next, &hit, &poly, true, true, true, false, &bg)) {
+        hazard.point = next;
+        return true;
+    }
+    if (!bouncing || hazard.returning || hazard.rise >= 0.0f || !poly || bg != BGCHECK_SCENE ||
+        poly->normal.x || poly->normal.z || poly->normal.y != COLPOLY_SNORMAL(1.0f) ||
+        SurfaceType_GetFloorType(&play->colCtx, poly, bg) != FLOOR_TYPE_0 ||
+        func_80041EA4(&play->colCtx, poly, bg) != FLOOR_PROPERTY_0) return false;
+
+    hazard.returning = true;
+    hazard.rise = std::clamp(-hazard.rise * 0.68f, 3.0f, 6.5f);
+    // The center struck this exact floor point. Start the next step just above its plane.
+    hit.y += 2.0f;
+    hazard.point = hit;
+    Mark(play, hit, { 255, 206, 125, 255 });
+    Audio_PlayActorSound2(owner, NA_SE_EV_STONE_BOUND);
+    return true;
+}
+
+void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, CreatureHazard& hazard, int elapsed) {
+    if (id == TESS_CREATURE_BELLHEADED) {
+        const auto radius = static_cast<s16>(std::min(57, 30 + 9 * elapsed));
+        for (int i = 0; i < 8; ++i) {
+            auto mark = Along(hazard.point, static_cast<s16>(i * 0x2000), radius);
+            mark.y += 10.0f;
+            if (ClearLine(play, CastMuzzle(*owner), mark)) Mark(play, mark, { 255, 225, 145, 255 });
+        }
+        Strike(play, hazard, radius, 34, 2, true);
+        return;
+    }
+    const bool shard = id == TESS_CREATURE_SHARDCAST;
+    const bool ricochet = id == TESS_CREATURE_RICOCHETING;
+    const f32 speed = shard ? ShardSpeed : ricochet ? RicochetSpeed : GravelSpeed;
+    if (!AdvanceCast(play, hazard, speed, ricochet, owner)) {
+        hazard.ticks = 0;
+        return;
+    }
+    if (!shard) hazard.rise -= CreatureStoneGravity;
+    const auto color = shard ? Color_RGBA8{ 197, 220, 235, 255 } :
+        ricochet && hazard.returning ? Color_RGBA8{ 255, 214, 144, 255 } : Color_RGBA8{ 196, 155, 114, 255 };
+    Mark(play, hazard.point, color);
+    const s16 diameter = shard ? 12 : 16;
+    const auto radius = static_cast<s16>(diameter / 2);
+    hazard.collider.dim.yShift = static_cast<s16>(-radius);
+    Strike(play, hazard, radius, diameter, shard ? 2 : 4, true);
 }
 
 bool Advance(PlayState* play, CreatureHazard& hazard, float step) {
@@ -1536,6 +1623,19 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Ac
         Tesseract_CreatureAffix(attack->actor) == TESS_CREATURE_CHASER) {
         const auto& wolf = *reinterpret_cast<const EnWf*>(attack->actor);
         if (attack == &wolf.colliderSpheres.base && wolf.slashStatus > 0) current.chaser.tracking = false;
+    }
+    if (attack && current.affix && IsCreatureCast(current.affix->id)) {
+        for (const auto& hazard : current.hazards) {
+            if (attack != &hazard.collider.base) continue;
+            // Keep the stock shield/body arbitration for the same receiver; do not hit a second fighter.
+            auto* play = gPlayState;
+            if (!hazard.registered || !target || !CastOwnerActive(play, attack->actor) ||
+                RiphunterFighter(play, FighterId(play, target)) != target ||
+                ((attack->atFlags & (AT_HIT | AT_BOUNCED)) && attack->at != target)) return false;
+            const auto origin = current.affix->id == TESS_CREATURE_BELLHEADED ?
+                CastMuzzle(*attack->actor) : hazard.point;
+            return ClearLine(play, origin, target->focus.pos);
+        }
     }
     if (Tesseract_CreatureIceBolt(attack)) {
         return target && ClearLine(gPlayState, current.hazards[0].point, target->focus.pos);
@@ -2700,6 +2800,34 @@ extern "C" bool Tesseract_CreatureSkitter(PlayState* play, const Actor* actor, s
     return false;
 }
 
+extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw) {
+    const auto id = Tesseract_CreatureAffix(actor);
+    if (!IsCreatureCast(id) || !CastOwnerActive(play, actor) || actor->freezeTimer ||
+        !(actor->bgCheckFlags & BGCHECKFLAG_GROUND)) return false;
+    auto& lead = GET_PLAYER(play)->actor;
+    const auto distance = Math_Vec3f_DistXZ(&actor->world.pos, &lead.world.pos);
+    const auto start = CastMuzzle(*actor);
+    const auto aim = Vec3f{ lead.world.pos.x, lead.world.pos.y + 27.0f, lead.world.pos.z };
+    auto ground = actor->world.pos;
+    if (!actor->floorPoly || actor->floorPoly->normal.y < 0x4000 || !SafeFloor(play, ground)) return false;
+    const auto property = func_80041EA4(&play->colCtx, actor->floorPoly, actor->floorBgId);
+    if (property == FLOOR_PROPERTY_5 || property == FLOOR_PROPERTY_12) return false;
+    if (id == TESS_CREATURE_BELLHEADED) {
+        return distance >= 20.0f && distance <= 64.0f && ClearLine(play, start, aim);
+    }
+    const f32 minimum = id == TESS_CREATURE_SHARDCAST ? 76.0f : id == TESS_CREATURE_GRAVELSPITTING ? 100.0f : 90.0f;
+    const f32 maximum = id == TESS_CREATURE_SHARDCAST ? 157.0f : id == TESS_CREATURE_GRAVELSPITTING ? 202.0f : 143.0f;
+    return distance >= minimum && distance <= maximum && std::fabs(start.y - aim.y) <= 29.0f &&
+           ClearLine(play, start, aim) && ClearLine(play, start, Along(start, yaw, 14.0f));
+}
+
+extern "C" bool Tesseract_CreatureCastWindingUp(const Actor* actor) {
+    if (!actor || actor->id != ACTOR_EN_WF || !IsCreatureCast(Tesseract_CreatureAffix(actor)) ||
+        !CastOwnerActive(gPlayState, actor) || actor->freezeTimer) return false;
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    return wolf.action == WOLFOS_ACTION_AFFIX && wolf.affixTicks > wolf.affixActiveTicks;
+}
+
 extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
     if ((id < TESS_CREATURE_SECOND_BELL && id != TESS_CREATURE_BRISTLING && !HasElementHazard(id)) ||
@@ -2707,6 +2835,29 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
     auto point = actor->world.pos;
     if (!SafeFloor(play, point)) return;
     auto& hazards = current.hazards;
+    if (IsCreatureCast(id)) {
+        if (!Tesseract_CreatureCastReady(play, actor, yaw)) return;
+        if (id == TESS_CREATURE_BELLHEADED) {
+            StartHazard(play, actor, hazards[0], point, yaw, 4);
+            return;
+        }
+        auto origin = CastMuzzle(*actor);
+        auto& lead = GET_PLAYER(play)->actor;
+        if (id == TESS_CREATURE_SHARDCAST) {
+            for (int i = 0; i < 3; ++i) {
+                const s16 direction = static_cast<s16>(yaw + (i - 1) * 0x0D00);
+                StartHazard(play, actor, hazards[i], origin, direction, 22);
+            }
+        } else if (id == TESS_CREATURE_GRAVELSPITTING) {
+            const f32 flight = Math_Vec3f_DistXZ(&origin, &lead.world.pos) / GravelSpeed;
+            const f32 rise = (lead.world.pos.y + 27.0f - origin.y) / flight +
+                             0.5f * CreatureStoneGravity * (flight - 1.0f);
+            if (StartHazard(play, actor, hazards[0], origin, yaw, 44)) hazards[0].rise = rise;
+        } else if (StartHazard(play, actor, hazards[0], origin, yaw, 38)) {
+            hazards[0].rise = -4.2f;
+        }
+        return;
+    }
     switch (id) {
         case TESS_CREATURE_LUMINOUS: {
             const s16 radius = OpenRadius(play, point, 56);
@@ -2824,6 +2975,11 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
 }
 
 extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
+    if (current.affix && IsCreatureCast(current.affix->id) && actor == current.members[0].actor &&
+        !CastOwnerActive(play, actor)) {
+        for (auto& hazard : current.hazards) hazard = {};
+        return;
+    }
     auto id = Tesseract_CreatureAffix(actor);
     if (id == TESS_CREATURE_ORDINARY && actor == current.members[0].actor && current.affix &&
         HasElementHazard(current.affix->id)) {
@@ -2858,6 +3014,12 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         --hazard.ticks;
         auto point = hazard.point;
         switch (id) {
+            case TESS_CREATURE_BELLHEADED:
+            case TESS_CREATURE_GRAVELSPITTING:
+            case TESS_CREATURE_SHARDCAST:
+            case TESS_CREATURE_RICOCHETING:
+                TickCreatureCast(play, actor, id, hazard, elapsed);
+                break;
             case TESS_CREATURE_ICE_LENS:
                 if (elapsed >= 9 && !Advance(play, hazard, 7.0f)) {
                     hazard.ticks = 0;

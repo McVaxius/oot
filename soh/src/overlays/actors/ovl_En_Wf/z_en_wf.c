@@ -1671,7 +1671,8 @@ static void EnWf_StartAffix(EnWf* this, PlayState* play, EnWfAffixMotion motion,
         Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -3.0f);
     }
     if (tell > 1) {
-        Audio_PlayActorSound2(&this->actor, NA_SE_EN_WOLFOS_CRY);
+        const bool bell = Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_BELLHEADED;
+        Audio_PlayActorSound2(&this->actor, bell ? NA_SE_EV_SHIP_BELL : NA_SE_EN_WOLFOS_CRY);
         Actor_SpawnFloorDustRing(play, &this->actor, &this->actor.world.pos, 24, 4, 2.4f, 150, 15, false);
     }
     Tesseract_CreatureTell(play, &this->actor);
@@ -1821,6 +1822,15 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
                 this->affixCooldown = 85;
                 Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_CRY);
                 EnWf_SetupBlocking(this);
+            }
+            break;
+        case TESS_CREATURE_BELLHEADED:
+        case TESS_CREATURE_GRAVELSPITTING:
+        case TESS_CREATURE_SHARDCAST:
+        case TESS_CREATURE_RICOCHETING:
+            if (Tesseract_CreatureCastReady(play, actor, toward)) {
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward,
+                                affix == TESS_CREATURE_BELLHEADED ? 15 : 19, 13);
             }
             break;
         case TESS_CREATURE_BRISTLING:
