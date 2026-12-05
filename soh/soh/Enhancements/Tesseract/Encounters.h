@@ -123,6 +123,7 @@ typedef enum {
     TESS_CREATURE_POTION_WATCH = 155,
     TESS_CREATURE_LEDGEWISE = 156,
     TESS_CREATURE_WALLGUARD = 157,
+    TESS_CREATURE_DIMMING_WARDS = 158,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -171,6 +172,8 @@ bool Tesseract_CreatureMixedSlash(PlayState* play, const Collider* attack, const
 f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage,
                                     f32* steadyDamage);
 void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target);
+void Tesseract_DimmingWardStrike(PlayState* play, const Collider* attack, const Actor* target,
+                               const ColliderInfo* element);
 void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
                                        const ColliderInfo* info, bool leadWasGuarding);
 void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target, bool wasGuarding);

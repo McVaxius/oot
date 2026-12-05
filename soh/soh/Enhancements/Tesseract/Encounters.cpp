@@ -67,6 +67,7 @@ constexpr u16 CreatureSunderingRules = 57;
 constexpr u16 CreatureRearingRules = 58;
 constexpr u16 CreatureKeeseReactionRules = 60;
 constexpr u16 CreatureTerrainTacticsRules = 62;
+constexpr u16 CreatureDimmingWardsRules = 63;
 constexpr u32 PotionWatchWindow = 90;
 constexpr u8 PotionWatchTurnTicks = 14;
 constexpr f32 PotionWatchRange = 150.0f;
@@ -300,6 +301,8 @@ constexpr CreatureAffix Affixes[] = {
       "It backs away from ledges!" },
     { TESS_CREATURE_WALLGUARD, Forest, "Wallguard", "Turns to face you with a wall at its back",
       "It holds against the wall and turns to face you!" },
+    { TESS_CREATURE_DIMMING_WARDS, Forest, "of Dimming Wards", "Its claws shorten the target's Fairy Aegis or Shield Stance",
+      "Block with Link's shield to preserve ally wards!" },
 };
 
 struct Member {
@@ -593,6 +596,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             (affix.id == TESS_CREATURE_MARKED_PREY || affix.id == TESS_CREATURE_POTION_WATCH)) continue;
         if (save.rulesVersion < CreatureTerrainTacticsRules &&
             (affix.id == TESS_CREATURE_LEDGEWISE || affix.id == TESS_CREATURE_WALLGUARD)) continue;
+        if (save.rulesVersion < CreatureDimmingWardsRules && affix.id == TESS_CREATURE_DIMMING_WARDS) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -2424,6 +2428,15 @@ extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collide
         MarkKeesePrey(play, receiver, info);
         return;
     }
+    if (id == TESS_CREATURE_DIMMING_WARDS) {
+        if (receiver->shape == COLSHAPE_CYLINDER && info->acHit && info->acHitInfo &&
+            receiver->ac == info->acHit->actor &&
+            !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) &&
+            (info->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT) {
+            Tesseract_DimmingWardStrike(play, info->acHit, receiver->actor, info->acHitInfo);
+        }
+        return;
+    }
     if (id == TESS_CREATURE_PATIENT_STINGER) {
         const auto* stinger = current.stingerDive.stinger;
         if (!current.patientPoisonArmed || !stinger || !Tesseract_FieldActive(play) ||
@@ -2682,6 +2695,24 @@ static bool NativeWolfosClaw(const Collider* attack, const ColliderInfo* element
     const auto& wolf = *reinterpret_cast<const EnWf*>(attack->actor);
     return attack == &wolf.colliderSpheres.base &&
            (element == &wolf.colliderSpheresElements[0].info || element == &wolf.colliderSpheresElements[1].info);
+}
+
+extern "C" void Tesseract_DimmingWardStrike(PlayState* play, const Collider* attack, const Actor* target,
+                                          const ColliderInfo* element) {
+    if (!current.affix || current.affix->id != TESS_CREATURE_DIMMING_WARDS || !attack || !target) return;
+    auto* attacker = attack->actor;
+    if (!attacker || attacker->id != ACTOR_EN_WF || !CastOwnerActive(play, attacker)) return;
+    auto& wolf = *reinterpret_cast<EnWf*>(attacker);
+    // Absorbing wards retain the native registered collider, whose only attacking elements are its claws.
+    if (element && !NativeWolfosClaw(attack, element)) return;
+    // Both claw windows are part of the same committed native slash.
+    if (wolf.dimmingSlashSpent || wolf.action != WOLFOS_ACTION_SLASH || wolf.slashStatus <= 0 ||
+        attack != &wolf.colliderSpheres.base || !(attack->atFlags & AT_TYPE_ENEMY)) return;
+    const u8 fighter = FighterId(play, target);
+    if (fighter >= TESS_RECRUIT_COUNT || !Tesseract_FieldDimWard(play, fighter, target, attack, element == nullptr)) return;
+    wolf.dimmingSlashSpent = true;
+    Tesseract_CreatureTell(play, attacker);
+    DefenseSparks(play, const_cast<Actor*>(target), { 174, 143, 220, 255 });
 }
 
 extern "C" u8 Tesseract_ThirdBeatStagger(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {

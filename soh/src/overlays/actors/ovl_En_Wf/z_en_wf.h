@@ -115,6 +115,7 @@ typedef struct EnWf {
     bool breathlessOpening;
     bool breathlessSpent;
     bool rearingClawsRaised;
+    bool dimmingSlashSpent;
 } EnWf;
 
 typedef enum {

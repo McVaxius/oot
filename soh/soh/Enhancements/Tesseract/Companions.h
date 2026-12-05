@@ -13,6 +13,7 @@ f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target);
 int Tesseract_WardingBellResistance(PlayState* play, u8 fighter, const Actor* target);
 int Tesseract_SafePassageResistance(PlayState* play, u8 fighter, const Actor* target);
 void Tesseract_ObserveElementalHit(PlayState* play, u8 fighter, const Collider* receiver, u32 damageFlags);
+bool Tesseract_FieldDimWard(PlayState* play, u8 fighter, const Actor* target, const Collider* attack, bool absorbed);
 
 extern "C" {
 #endif

@@ -819,6 +819,7 @@ void EnWf_SetupSlash(EnWf* this) {
         return;
     }
     this->action = WOLFOS_ACTION_SLASH;
+    this->dimmingSlashSpent = false;
     this->unk_2FA = 0; // Set and not used
     this->actionTimer = 7;
     this->skelAnime.endFrame = 20.0f;
