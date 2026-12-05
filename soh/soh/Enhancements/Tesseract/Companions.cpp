@@ -175,6 +175,17 @@ struct ShadowPassRoute {
     ShadowPassPhase phase;
 };
 
+struct ForgedHorizonHit {
+    Actor* target;
+    Actor* sweepPeer;
+    Vec3f origin, contact;
+    float reach, impactY;
+    u32 frame;
+    s16 yaw;
+    u8 health;
+    bool confirmed;
+};
+
 struct Fighter {
     Actor actor;
     SkelAnime skel;
@@ -241,6 +252,8 @@ struct Fighter {
     Actor* heavyBlock{};
     AllyWard shieldStance{};
     AllyWard solarWard{};
+    bool forgedHorizonContact;
+    ForgedHorizonHit horizonHit{};
     decltype(counterpartStagger) riposteStagger{};
     struct {
         EnTestActionFunc action;
@@ -2209,6 +2222,8 @@ void Fire(PlayState* play, Fighter& f) {
         ImpaIntercept(play, f, first);
         return;
     }
+    f.forgedHorizonContact = false;
+    f.horizonHit = {};
     if (guardSweep) {
         const Vec3f peer = f.guardSweep.hits[1].foe->world.pos;
         const Vec3f primary = f.target->world.pos;
@@ -2715,6 +2730,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
         f.naviWard = {};
         f.spellWard = {};
         f.solarWard = {};
+        f.horizonHit = {};
         f.dispelled = nullptr;
         f.weakenedGuard = nullptr;
         f.tethered = {};
@@ -3443,6 +3459,41 @@ void FinishTwinIntercept(Actor* target) {
     ImpaIntercept(play, *impa, destination);
 }
 
+void ConfirmForgedHorizon(Actor* target) {
+    Fighter* biggoron = active[TESS_RECRUIT_BIGGORON];
+    if (!biggoron || biggoron->horizonHit.target != target || biggoron->horizonHit.confirmed) return;
+    auto& hit = biggoron->horizonHit;
+    if (!gPlayState || hit.frame != gPlayState->gameplayFrames || target->colChkInfo.health >= hit.health) {
+        hit = {};
+        return;
+    }
+    hit.confirmed = true;
+}
+
+void FinishForgedHorizon(PlayState* play) {
+    Fighter* biggoron = active[TESS_RECRUIT_BIGGORON];
+    if (!biggoron || !biggoron->horizonHit.health) return;
+    auto hit = biggoron->horizonHit;
+    biggoron->horizonHit = {};
+
+    if (!hit.confirmed || hit.frame != play->gameplayFrames || !FieldActive(play) || regrouping ||
+        Tesseract_TrialRunning() || LivingWardAlly(play, TESS_RECRUIT_BIGGORON) != &biggoron->actor ||
+        !EquippedArtifact(TESS_RECRUIT_BIGGORON, ArtifactEffect::ForgedHorizon)) return;
+
+    // Finish after all native enemy updates so later peers still process this pass's damage.
+    for (Actor* foe = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; foe; foe = foe->next) {
+        if (foe == hit.target || foe == hit.sweepPeer || (foe->id != ACTOR_EN_TEST && foe->id != ACTOR_EN_WF) ||
+            !Tesseract_FieldCanTarget(play, foe) || !VisibleInRoom(play, foe) ||
+            std::fabs(foe->world.pos.y - hit.impactY) > 24.0f) continue;
+        const s16 angle = static_cast<s16>(Math_Vec3f_Yaw(&hit.origin, &foe->world.pos) - hit.yaw);
+        const float distance = Math_Vec3f_DistXZ(&hit.origin, &foe->world.pos);
+        if (std::abs(static_cast<int>(angle)) > 0x1500 || distance < hit.reach || distance > hit.reach + 72.0f ||
+            !Clear(play, hit.origin, foe->focus.pos) || !Clear(play, hit.contact, foe->focus.pos)) continue;
+        foe->freezeTimer = std::max<u16>(foe->freezeTimer, 13);
+        Spark(play, foe->focus.pos, biggoron->kit->color);
+    }
+}
+
 void FinishGuardSweep(Actor* target) {
     Fighter* biggoron = active[TESS_RECRUIT_BIGGORON];
     if (!biggoron || !biggoron->guardSweep.ally) return;
@@ -3461,6 +3512,7 @@ void FinishGuardSweep(Actor* target) {
 }
 
 void Forget(void* ref) {
+    ConfirmForgedHorizon(static_cast<Actor*>(ref));
     FinishGuardSweep(static_cast<Actor*>(ref));
     FinishNabooruRiposte(static_cast<Actor*>(ref));
     for (auto& hit : elementalHits) {
@@ -3476,6 +3528,8 @@ void Forget(void* ref) {
         for (auto& hit : sweep.hits) {
             if (hit.foe == ref) hit = {};
         }
+        if (f->horizonHit.target == ref) f->horizonHit.target = nullptr;
+        if (f->horizonHit.sweepPeer == ref) f->horizonHit.sweepPeer = nullptr;
         if (f->counterpartStagger.target == ref) f->counterpartStagger = {};
         if (f->pivotHit.target == ref) f->pivotHit = {};
         if (f->feintAlly && (f->feintAlly == ref || f->baited == ref)) ClearWoundedFeint(*f);
@@ -3575,6 +3629,7 @@ void Register() {
         auto* target = static_cast<Actor*>(ref);
         FinishCounterpartStagger(target);
         FinishGuardSweep(target);
+        ConfirmForgedHorizon(target);
         FinishImpaFlank(target);
         FinishTwinIntercept(target);
         if (target->id == ACTOR_EN_TEST) {
@@ -3600,6 +3655,7 @@ void Register() {
     });
     gi->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if (!gPlayState) return;
+        FinishForgedHorizon(gPlayState);
         const bool fieldActive = FieldActive(gPlayState);
         if (steadyAlly.source && (!fieldActive || !LiveSteadyAlly(gPlayState))) steadyAlly = {};
         if (gSaveContext.ship.tesseractEnabled && !fieldActive) {
@@ -4289,6 +4345,16 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
                               (id == TESS_RECRUIT_SHEIK && f.action != TESS_ACTION_L40);
     if (canopyRanged && damage > 0 && !f.burst && !f.credited && cleanHit && hurtbox == target &&
         attack == &f.attack.base && Tesseract_UseCanopyPath(play, target, f.shotOrigin, f.attack.info.toucher.dmgFlags)) damage += 2.0f;
+    if (BiggoronField(f) && !f.forgedHorizonContact && damage > 0.0f && attack == &f.attack.base &&
+        receiver == f.target && f.forge.phase != ForgePhase::Swing && f.forge.phase != ForgePhase::Contact &&
+        (ForgeCleave(f.action) || sweepHit) && !Tesseract_IsEventTarget(receiver) &&
+        EquippedArtifact(id, ArtifactEffect::ForgedHorizon) && Tesseract_FieldCleaveBodyTakesDamage(target)) {
+        // Preserve the lane of the selected body contact across native actor updates.
+        f.forgedHorizonContact = true;
+        f.horizonHit = { f.target, sweepHit ? f.guardSweep.hits[1].foe : nullptr, Origin(f), f.target->focus.pos,
+                         Actor_WorldDistXZToActor(&f.actor, f.target), f.target->world.pos.y,
+                         play->gameplayFrames, f.actor.shape.rot.y, f.target->colChkInfo.health, false };
+    }
     if (sweepHit) ApplyGuardSweepPush(play, f.guardSweep, *sweepHit);
     else if (riposte) f.credited = true;
     else CreditHit(f);

@@ -46,7 +46,7 @@ enum class PouchSuffix : u8 { RescueBow = 36, FirstAid = 37, LastRemedy = 52 };
 constexpr int CommonPrefixDamage = 2;
 constexpr u8 TemperedStagger = 6;
 enum class ArtifactEffect : u8 {
-    CanopyPin = 96, MountainFault = 97, SolarAegis = 98, FifthNote = 100, CanopyPath = 196, MoltenStep = 197,
+    CanopyPin = 96, MountainFault = 97, SolarAegis = 98, ForgedHorizon = 99, FifthNote = 100, CanopyPath = 196, MoltenStep = 197,
     TwinReflection = 198, ReturningChime = 200
 };
 struct Item {
