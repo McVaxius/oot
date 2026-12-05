@@ -234,6 +234,8 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->thirdBeatAttacks = 0;
     this->thirdBeatStrong = false;
     this->thirdBeatRegistered = false;
+    this->breathlessOpening = false;
+    this->breathlessSpent = false;
     this->unk_2F4 = 10.0f; // Set and not used
 
     Collider_InitJntSph(play, &this->colliderSpheres);
@@ -790,6 +792,14 @@ static void EnWf_FeignSlash(EnWf* this, PlayState* play) {
     }
 }
 
+static void EnWf_BreathlessRecover(EnWf* this, PlayState* play) {
+    (void)play;
+    SkelAnime_Update(&this->skelAnime);
+    if (!(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) || --this->actionTimer == 0) {
+        EnWf_SetupWait(this);
+    }
+}
+
 void EnWf_SetupSlash(EnWf* this) {
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
     Animation_PlayOnce(&this->skelAnime, &gWolfosSlashingAnim);
@@ -812,6 +822,10 @@ void EnWf_SetupSlash(EnWf* this) {
     this->unk_2FA = 0; // Set and not used
     this->actionTimer = 7;
     this->skelAnime.endFrame = 20.0f;
+    if (affix == TESS_CREATURE_BREATHLESS) {
+        this->breathlessOpening = !this->breathlessSpent;
+        if (this->breathlessOpening) this->skelAnime.playSpeed = 1.8f;
+    }
     if (affix == TESS_CREATURE_THIRD_BEAT) {
         this->thirdBeatStrong = this->thirdBeatAttacks == 2;
         this->thirdBeatRegistered = false;
@@ -879,6 +893,10 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
         } else if (curFrame >= 7 && this->skelAnime.playSpeed > 1.0f) {
             this->skelAnime.playSpeed = 1.0f;
         }
+    }
+    if (affix == TESS_CREATURE_BREATHLESS && this->breathlessOpening) {
+        if (this->skelAnime.curFrame == 0.0f) EnWf_SlashTell(this, play);
+        if (curFrame >= 7) this->skelAnime.playSpeed = 1.0f;
     }
     if (affix == TESS_CREATURE_THIRD_BEAT && this->thirdBeatStrong) {
         if (this->skelAnime.curFrame == 0.0f) {
@@ -971,6 +989,13 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
             this->actor.shape.rot.y += (s16)(3276.0f * (1.5f + (this->actionTimer - 4) * 0.4f));
             Actor_SpawnFloorDustRing(play, &this->actor, &this->actor.world.pos, 15.0f, 1, 2.0f, 50, 50, true);
             this->actionTimer--;
+        } else if (affix == TESS_CREATURE_BREATHLESS && this->breathlessOpening && this->breathlessSpent &&
+                   curFrame >= 20 && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
+            Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -3.0f);
+            this->action = WOLFOS_ACTION_BREATHLESS_RECOVER;
+            this->actionTimer = 24;
+            this->breathlessOpening = false;
+            EnWf_SetupAction(this, EnWf_BreathlessRecover);
         } else if (!Actor_IsFacingPlayer(&this->actor, 0x1554) && (curFrame != 15)) {
             EnWf_SetupWait(this);
             this->actionTimer = (Rand_ZeroOne() * 5.0f) + 5.0f;
@@ -2346,6 +2371,9 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
     if (affix == TESS_CREATURE_WAITING_BLADE) {
         Tesseract_ObserveWaitingBlade(play, &this->actor, attackRegistered && this->action == WOLFOS_ACTION_SLASH);
+    }
+    if (attackRegistered && this->action == WOLFOS_ACTION_SLASH && affix == TESS_CREATURE_BREATHLESS) {
+        this->breathlessSpent = true;
     }
     if (attackRegistered && this->action == WOLFOS_ACTION_SLASH && affix == TESS_CREATURE_THIRD_BEAT &&
         !this->thirdBeatRegistered) {

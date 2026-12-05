@@ -53,7 +53,8 @@ typedef enum {
     /* 17 */ WOLFOS_ACTION_SHAPE_GUARD,
     /* 18 */ WOLFOS_ACTION_PACK_MOVE,
     /* 19 */ WOLFOS_ACTION_FEIGN_SLASH,
-    /* 20 */ WOLFOS_ACTION_RIPHUNT
+    /* 20 */ WOLFOS_ACTION_RIPHUNT,
+    /* 21 */ WOLFOS_ACTION_BREATHLESS_RECOVER
 } EnWfAction;
 
 typedef struct EnWf {
@@ -111,6 +112,8 @@ typedef struct EnWf {
     u8 thirdBeatAttacks;
     bool thirdBeatStrong;
     bool thirdBeatRegistered;
+    bool breathlessOpening;
+    bool breathlessSpent;
 } EnWf;
 
 typedef enum {

@@ -62,6 +62,7 @@ constexpr u16 CreatureSplitTellRules = 53;
 constexpr u16 CreatureWaitingBladeRules = 52;
 constexpr u8 WaitingBladeMaximumTicks = 60;
 constexpr u16 CreaturePressureArmorRules = 55;
+constexpr u16 CreatureSunderingRules = 57;
 constexpr u8 HardenedArmorThreshold = 4;
 constexpr u8 HardenedArmorStrength = 2;
 constexpr u32 HardenedArmorTicks = 120;
@@ -276,6 +277,8 @@ constexpr CreatureAffix Affixes[] = {
       "Wait for its armor to wear off before attacking again!" },
     { TESS_CREATURE_UNRAVELING, Forest, "Unraveling", "Loses an armor layer each time it survives a stagger",
       "Stagger it to strip its armor!" },
+    { TESS_CREATURE_BREATHLESS, Forest, "Breathless", "Recovers after a quick opening slash",
+      "Dodge its quick opening slash, then strike while it recovers!" },
 };
 
 struct Member {
@@ -558,6 +561,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             (affix.id == TESS_CREATURE_SPLIT_TELL || affix.id == TESS_CREATURE_THIRD_BEAT)) continue;
         if (save.rulesVersion < CreaturePressureArmorRules &&
             (affix.id == TESS_CREATURE_HARDENED || affix.id == TESS_CREATURE_UNRAVELING)) continue;
+        if (save.rulesVersion < CreatureSunderingRules &&
+            affix.id == TESS_CREATURE_BREATHLESS) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.

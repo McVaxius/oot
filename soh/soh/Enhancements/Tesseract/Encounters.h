@@ -117,6 +117,7 @@ typedef enum {
     TESS_CREATURE_THIRD_BEAT = 148,
     TESS_CREATURE_HARDENED = 149,
     TESS_CREATURE_UNRAVELING = 150,
+    TESS_CREATURE_BREATHLESS = 152,
 } TesseractCreatureAffix;
 
 typedef enum {
