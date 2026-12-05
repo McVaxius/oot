@@ -23,7 +23,7 @@ bool Tesseract_TektiteBodyTakesDamage(const Collider* receiver);
 void Tesseract_HeroDamageLanded(Actor* target);
 bool Tesseract_HeroQuickCast(PlayState* play, Player* player);
 void Tesseract_HeroUpdateHandling(PlayState* play, Player* player, Input* input);
-bool Tesseract_HeroGuarded(PlayState* play, Player* player);
+bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* recoilPlaySpeed);
 void Tesseract_HeroEvaded(PlayState* play, Player* player);
 f32 Tesseract_HeroCombatSpeed(Player* player);
 s32 Tesseract_HeroIceThreshold(void);

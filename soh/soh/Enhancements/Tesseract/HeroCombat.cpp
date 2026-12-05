@@ -335,8 +335,17 @@ extern "C" void Tesseract_HeroUpdateHandling(PlayState* play, Player* player, In
     bowGroundMoving = moving;
 }
 
-extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player) {
+extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* recoilPlaySpeed) {
     const auto& shield = player->shieldQuad.info;
+    if (recoilPlaySpeed && player->currentShield != PLAYER_SHIELD_NONE && !Tesseract_TrialRunning() &&
+        (player->shieldQuad.base.acFlags & (AC_HIT | AC_BOUNCED)) == (AC_HIT | AC_BOUNCED) &&
+        (shield.bumperFlags & BUMP_HIT) && shield.acHit && shield.acHitInfo &&
+        shield.acHit->actor && shield.acHit->actor == player->shieldQuad.base.ac &&
+        (shield.acHit->atFlags & (AT_TYPE_ENEMY | AT_BOUNCED)) == (AT_TYPE_ENEMY | AT_BOUNCED)) {
+        const f32 extra = TesseractGear::GuardHitStaggerPercent() * 0.01f;
+        if (player->linearVelocity < 0.0f) player->linearVelocity *= 1.0f + extra;
+        *recoilPlaySpeed *= 1.0f - extra;
+    }
     if (shield.acHit && (shield.acHit->atFlags & AT_TYPE_ENEMY) && shield.acHitInfo &&
         (shield.acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_NONE ||
          shield.acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_KNOCKBACK) &&
@@ -499,14 +508,21 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
             EquippedCommonPrefix(0, CommonPrefix::Whetstone)) {
             result += CommonPrefixDamage;
         }
-        if (clean && (touch.dmgFlags & DMG_SLASH)) {
+        if (touch.dmgFlags & DMG_SLASH) {
             const s32 motion = player->meleeWeaponAnimation;
             const bool thrust = motion >= PLAYER_MWA_STAB_1H && motion <= PLAYER_MWA_STAB_COMBO_2H;
             const bool slice = motion <= PLAYER_MWA_LEFT_COMBO_2H ||
                                motion == PLAYER_MWA_BACKSLASH_RIGHT || motion == PLAYER_MWA_BACKSLASH_LEFT;
-            if ((thrust && EquippedBasicPrefix(0, BasicPrefix::Truepoint)) ||
-                (slice && EquippedBasicPrefix(0, BasicPrefix::Keen))) {
+            if (clean && ((thrust && EquippedBasicPrefix(0, BasicPrefix::Truepoint)) ||
+                          (slice && EquippedBasicPrefix(0, BasicPrefix::Keen)))) {
                 result += 1.0f;
+            }
+            const bool softHit = (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE)) == AC_HIT &&
+                                 (info->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT;
+            if (softHit && slice && motion >= PLAYER_MWA_FORWARD_SLASH_1H &&
+                ((info->acHit == &player->meleeWeaponQuads[0].base && info->acHitInfo == &player->meleeWeaponQuads[0].info) ||
+                 (info->acHit == &player->meleeWeaponQuads[1].base && info->acHitInfo == &player->meleeWeaponQuads[1].info))) {
+                result -= TesseractGear::BasicCutPenalty();
             }
         }
         const u32 frame = play->gameplayFrames;

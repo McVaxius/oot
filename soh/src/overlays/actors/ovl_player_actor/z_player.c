@@ -4864,6 +4864,7 @@ s32 func_808382DC(Player* this, PlayState* play) {
             if (sp64 || ((this->invincibilityTimer < 0) && (this->cylinder.base.acFlags & AC_HIT) &&
                          (this->cylinder.info.atHit != NULL) && (this->cylinder.info.atHit->atFlags & 0x20000000))) {
 
+                f32* recoilPlaySpeed = NULL;
                 Player_RequestRumble(this, 180, 20, 100, 0);
 
                 if (!Player_IsChildWithHylianShield(this)) {
@@ -4888,11 +4889,13 @@ s32 func_808382DC(Player* this, PlayState* play) {
                                                     (this->heldItemAction != PLAYER_IA_DEKU_STICK))];
                             }
                             LinkAnimation_PlayOnce(play, &this->upperSkelAnime, anim);
+                            recoilPlaySpeed = &this->upperSkelAnime.playSpeed;
                         } else {
                             Player_AnimPlayOnce(play, this,
                                                 D_808543C4[Player_HoldsTwoHandedWeapon(this) &&
                                                            !(CVarGetInteger(CVAR_CHEAT("ShieldTwoHanded"), 0) &&
                                                              (this->heldItemAction != PLAYER_IA_DEKU_STICK))]);
+                            recoilPlaySpeed = &this->skelAnime.playSpeed;
                         }
                     }
 
@@ -4908,7 +4911,7 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 }
 
                 if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && sp64 &&
-                    Tesseract_HeroGuarded(play, this)) {
+                    Tesseract_HeroGuarded(play, this, recoilPlaySpeed)) {
                     this->linearVelocity *= 0.5f;
                     this->upperSkelAnime.playSpeed *= 1.3f;
                 }

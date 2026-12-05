@@ -14,7 +14,7 @@ enum Effect {
     WaterStagger, HazardFire, GuardChip, CastGuard, StepAim, SupportMovement, ProtectRecovery,
     RemedyReceived, RemedyDelivered, PoisonTickReduction, FullPowerPoisonTickReduction,
     LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, TargetedAim, SpellDamage, AttackManaCost,
-    SupportManaCost = 54, AllEffectCount
+    SupportManaCost = 54, BasicCutDamage, GuardHitStagger, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -97,6 +97,8 @@ s32 BonusMana(u8 fighter);
 s32 TargetedAimPenalty(u8 fighter);
 s32 SpellDamagePenalty(u8 fighter);
 s32 AttackManaSurcharge(u8 fighter);
+s32 BasicCutPenalty();
+s32 GuardHitStaggerPercent();
 s32 PoisonTickResistance(u8 fighter);
 u8 IncomingAffinity(const Actor& source, u8 hitEffect);
 s32 WaterContactResistance(u8 fighter, const Actor& source);
