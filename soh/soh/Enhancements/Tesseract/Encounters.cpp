@@ -73,6 +73,9 @@ constexpr u16 CreatureDimmingWardsRules = 63;
 constexpr u16 CreaturePositioningRules = 65;
 constexpr u16 CreatureHauntboundRules = 66;
 constexpr u16 CreatureLaneCastRules = 69;
+constexpr u16 CreaturePatternShellRules = 71;
+constexpr f32 BrokenPatternStep = 36.0f;
+constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 PotionWatchWindow = 90;
 constexpr u8 PotionWatchTurnTicks = 14;
 constexpr f32 PotionWatchRange = 150.0f;
@@ -325,6 +328,9 @@ constexpr CreatureAffix Affixes[] = {
       "Block or dodge the gold dive to keep your Power!" },
     { TESS_CREATURE_TWIN_LANES, Forest, "of the Twin Lanes", "Alternates its shots between two marked lanes",
       "Watch the sparks to see which lane it will fire down!" },
+    { TESS_CREATURE_BROKEN_PATTERN, Forest, "of the Broken Pattern",
+      "Sidesteps after two committed slashes at the same fighter",
+      "Expect a sidestep after its second slash at the same fighter!" },
 };
 
 struct Member {
@@ -422,6 +428,14 @@ struct WaitingBlade {
     WaitingBladePhase phase = WaitingBladePhase::Waiting;
 };
 
+struct BrokenPattern {
+    const Actor* target = nullptr;
+    Vec3f goal{};
+    u32 moveFrame = 0;
+    u8 attacks = 0;
+    bool moving = false;
+};
+
 struct Encounter {
     const PackRoom* room = nullptr;
     Member members[3 * MaxNativePackSize]{};
@@ -430,6 +444,7 @@ struct Encounter {
     const CreatureAffix* affix = nullptr;
     std::string label;
     float strength = 1.0f;
+    BrokenPattern brokenPattern{};
     CreatureHazard hazards[3]{};
     Rootcall rootcall{};
     u32 maskWardUntil = 0;
@@ -630,6 +645,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             (affix.id == TESS_CREATURE_GATEWATCHING || affix.id == TESS_CREATURE_CROWDSHY)) continue;
         if (save.rulesVersion < CreatureHauntboundRules && affix.id == TESS_CREATURE_HAUNTBOUND) continue;
         if (save.rulesVersion < CreatureLaneCastRules && IsLaneCast(affix.id)) continue;
+        if (save.rulesVersion < CreaturePatternShellRules && affix.id == TESS_CREATURE_BROKEN_PATTERN) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1011,6 +1027,7 @@ void Register() {
     gi->RegisterGameHookForFilter<GameInteractor::OnBossDefeat>([](void*) { return CanAwardGear(gPlayState); },
                                                                AwardBossGear);
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>([](void* ptr) {
+        if (ptr == current.brokenPattern.target) current.brokenPattern = {};
         if (current.absorbedFire == ptr) current.absorbedFire = nullptr;
         if (current.watchedShot == ptr) current.watchedShot = nullptr;
         if (ptr == current.ashFire) current.ashFire = nullptr;
@@ -1519,7 +1536,7 @@ TesseractPackOrder GatewatchingOrder(PlayState* play, Actor* wolf, Actor& target
     return TESS_PACK_HOLD;
 }
 
-bool CrowdshyLane(PlayState* play, const Vec3f& feet, s16 yaw, f32 distance) {
+bool StableWolfosLane(PlayState* play, const Vec3f& feet, s16 yaw, f32 distance) {
     if (!Tesseract_CreatureLane(play, &feet, yaw, distance)) return false;
     const s32 samples = std::max(1, static_cast<s32>(std::ceil(distance / 8.0f)));
     for (s32 i = 0; i <= samples; ++i) {
@@ -1531,6 +1548,49 @@ bool CrowdshyLane(PlayState* play, const Vec3f& feet, s16 yaw, f32 distance) {
         }
     }
     return true;
+}
+
+TesseractPackOrder BrokenPatternOrder(PlayState* play, Actor* wolf, Actor* target, bool ready,
+                                     Vec3f& destination) {
+    auto& pattern = current.brokenPattern;
+    if (!target || pattern.target != target || !FormationCombatLive(play) || !Tesseract_FieldActive(play) ||
+        Tesseract_TrialRunning()) {
+        pattern = {};
+        return TESS_PACK_NO_ORDER;
+    }
+    if (!ready || wolf->freezeTimer || (wolf->flags & ACTOR_FLAG_ATTACHED_TO_ARROW)) {
+        if (pattern.moving) pattern = {};
+        return TESS_PACK_NO_ORDER;
+    }
+
+    auto feet = wolf->world.pos;
+    const u32 frame = play->gameplayFrames;
+    if (pattern.moving) {
+        const f32 left = Math_Vec3f_DistXZ(&feet, &pattern.goal);
+        const s16 yaw = Actor_WorldYawTowardPoint(wolf, &pattern.goal);
+        if (left > 1.0f && frame - pattern.moveFrame < BrokenPatternMoveTicks &&
+            StableWolfosLane(play, feet, yaw, left)) {
+            destination = pattern.goal;
+            return TESS_PACK_RETREAT;
+        }
+        pattern = {};
+        return TESS_PACK_NO_ORDER;
+    }
+    if (pattern.attacks < 2) return TESS_PACK_NO_ORDER;
+
+    // Try both sides of the actual second target. An unsafe route leaves the stock recovery in charge.
+    pattern.attacks = 0;
+    const s16 toward = Actor_WorldYawTowardActor(wolf, target);
+    for (const s16 side : { 0x4000, -0x4000 }) {
+        const s16 yaw = static_cast<s16>(toward + side);
+        if (!StableWolfosLane(play, feet, yaw, BrokenPatternStep)) continue;
+        pattern.goal = destination = Along(feet, yaw, BrokenPatternStep);
+        pattern.moveFrame = frame;
+        pattern.moving = true;
+        Tesseract_CreatureTell(play, wolf);
+        return TESS_PACK_RETREAT;
+    }
+    return TESS_PACK_NO_ORDER;
 }
 
 TesseractPackOrder CrowdshyOrder(PlayState* play, Actor* wolf, Actor& target, Vec3f& destination) {
@@ -1591,7 +1651,7 @@ TesseractPackOrder CrowdshyOrder(PlayState* play, Actor* wolf, Actor& target, Ve
         // Check live spacing before handing control back, using the same actors at the start and the current position.
         if (initial.nearby >= 2 && !improves(densityAt(feet, CrowdRadius)) && remaining > 1.0f &&
             improves(densityAt(current.retreatGoal, CrowdRadius + 2.0f)) &&
-            CrowdshyLane(play, feet, Actor_WorldYawTowardPoint(wolf, &current.retreatGoal), remaining)) {
+            StableWolfosLane(play, feet, Actor_WorldYawTowardPoint(wolf, &current.retreatGoal), remaining)) {
             destination = current.retreatGoal;
             return TESS_PACK_RETREAT;
         }
@@ -1607,7 +1667,7 @@ TesseractPackOrder CrowdshyOrder(PlayState* play, Actor* wolf, Actor& target, Ve
         const Density candidate = densityAt(goal, CrowdRadius + 2.0f);
         if (!improves(candidate) || candidate.nearby > best.nearby ||
             (candidate.nearby == best.nearby && candidate.nearest <= best.nearest) ||
-            !CrowdshyLane(play, feet, yaw, RetreatDistance)) continue;
+            !StableWolfosLane(play, feet, yaw, RetreatDistance)) continue;
         best = candidate;
         destination = goal;
     }
@@ -3751,6 +3811,11 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
     const auto affix = PackAffix(play);
     Actor* named = current.members[0].actor;
     const auto terrainAffix = Tesseract_CreatureAffix(named);
+    if (actor && actor == named && actor->id == ACTOR_EN_WF && terrainAffix == TESS_CREATURE_BROKEN_PATTERN &&
+        current.room && InRoom(play, *current.room)) {
+        auto* player = GET_PLAYER(play);
+        return BrokenPatternOrder(play, actor, player ? &player->actor : nullptr, ready, *destination);
+    }
     if (actor && actor == named && actor->id == ACTOR_EN_WF &&
         (terrainAffix == TESS_CREATURE_LEDGEWISE || terrainAffix == TESS_CREATURE_WALLGUARD ||
          terrainAffix == TESS_CREATURE_GATEWATCHING || terrainAffix == TESS_CREATURE_CROWDSHY)) {
@@ -4026,6 +4091,18 @@ extern "C" bool Tesseract_CreatureSkitter(PlayState* play, const Actor* actor, s
         }
     }
     return false;
+}
+
+extern "C" void Tesseract_BrokenPatternSlash(PlayState* play, Actor* actor, const Actor* target) {
+    const auto* player = GET_PLAYER(play);
+    if (!target || !player || target != &player->actor || !FormationCombatLive(play) ||
+        Tesseract_CreatureAffix(actor) != TESS_CREATURE_BROKEN_PATTERN || !CastOwnerActive(play, actor)) return;
+    auto& pattern = current.brokenPattern;
+    if (pattern.target != target) {
+        pattern = {};
+        pattern.target = target;
+    }
+    pattern.attacks = std::min(2, pattern.attacks + 1);
 }
 
 extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw) {

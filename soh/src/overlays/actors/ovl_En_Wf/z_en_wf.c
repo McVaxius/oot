@@ -822,6 +822,10 @@ void EnWf_SetupSlash(EnWf* this) {
     }
     this->action = WOLFOS_ACTION_SLASH;
     this->dimmingSlashSpent = false;
+    if (affix == TESS_CREATURE_BROKEN_PATTERN) {
+        this->brokenPatternTarget = NULL;
+        this->brokenPatternRegistered = false;
+    }
     this->unk_2FA = 0; // Set and not used
     this->actionTimer = 7;
     this->skelAnime.endFrame = 20.0f;
@@ -878,6 +882,9 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
     s16 yawAngleDiff = this->actor.yawTowardsPlayer - this->actor.shape.rot.y;
     s32 curFrame = this->skelAnime.curFrame;
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
+    if (affix == TESS_CREATURE_BROKEN_PATTERN && !this->brokenPatternRegistered) {
+        this->brokenPatternTarget = &player->actor;
+    }
     bool heavy = affix == TESS_CREATURE_CRACKED_FLOOR;
 
     shapeAngleDiff = ABS(shapeAngleDiff);
@@ -2131,7 +2138,10 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
     Actor* actor = &this->actor;
     bool grounded = (actor->bgCheckFlags & BGCHECKFLAG_GROUND) && !(actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW);
     bool moving = this->action == WOLFOS_ACTION_PACK_MOVE;
-    bool ready = grounded && (moving || this->action == WOLFOS_ACTION_WAIT ||
+    const TesseractCreatureAffix affix = Tesseract_CreatureAffix(actor);
+    const bool nextPatternSlash = affix == TESS_CREATURE_BROKEN_PATTERN && this->action == WOLFOS_ACTION_SLASH &&
+                                  this->skelAnime.curFrame == 0.0f && !this->brokenPatternRegistered;
+    bool ready = grounded && (moving || nextPatternSlash || this->action == WOLFOS_ACTION_WAIT ||
                               this->action == WOLFOS_ACTION_RUN_AT_PLAYER ||
                               this->action == WOLFOS_ACTION_RUN_AROUND_PLAYER ||
                               this->action == WOLFOS_ACTION_SEARCH_FOR_PLAYER || this->action == WOLFOS_ACTION_SIDESTEP);
@@ -2177,10 +2187,10 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
     s16 yaw = actor->yawTowardsPlayer;
     if (order != TESS_PACK_HOLD && order != TESS_PACK_WALLGUARD) {
         const f32 distance = Math_Vec3f_DistXZ(&actor->world.pos, &destination);
-        const bool crowdshy = order == TESS_PACK_RETREAT &&
-                              Tesseract_CreatureAffix(actor) == TESS_CREATURE_CROWDSHY;
-        if (crowdshy) {
-            // Crowdshy validates the whole approach and only steers toward the scored point.
+        const bool straightRetreat = order == TESS_PACK_RETREAT &&
+                                      (affix == TESS_CREATURE_CROWDSHY || affix == TESS_CREATURE_BROKEN_PATTERN);
+        if (straightRetreat) {
+            // These validated routes steer straight and stop at the requested endpoint.
             const f32 speedRate = R_UPDATE_RATE * 0.5f;
             if (distance > 1.0f && speedRate > 0.0f) {
                 yaw = Actor_WorldYawTowardPoint(actor, &destination);
@@ -2455,6 +2465,12 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
     if (affix == TESS_CREATURE_WAITING_BLADE) {
         Tesseract_ObserveWaitingBlade(play, &this->actor, attackRegistered && this->action == WOLFOS_ACTION_SLASH);
+    }
+    if (attackRegistered && this->action == WOLFOS_ACTION_SLASH && affix == TESS_CREATURE_BROKEN_PATTERN &&
+        !this->brokenPatternRegistered) {
+        // Both native claw windows belong to this one committed slash, even when they miss or bounce.
+        this->brokenPatternRegistered = true;
+        Tesseract_BrokenPatternSlash(play, &this->actor, this->brokenPatternTarget);
     }
     if (attackRegistered && this->action == WOLFOS_ACTION_SLASH && affix == TESS_CREATURE_BREATHLESS) {
         this->breathlessSpent = true;

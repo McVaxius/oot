@@ -2,11 +2,11 @@
 
 ## 2026-12-05 · America/Toronto
 
-**231 of 400 affix IDs verified**, up **47** from today's opening 184. **169 remain**, and **4 of 7 stages have passed**. The Windows RC estimate is **12 to 23 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.
+**232 of 400 affix IDs verified**, up **48** from today's opening 184. **168 remain**, and **4 of 7 stages have passed**. The Windows RC estimate is **12 to 23 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.
 
 At the 11:52 a.m. EST pause, Twin Lanes, Sundering and Power Drain had passed their native Windows comparisons and landed locally.
 
-Stock Windows Release 118 built successfully. Its diagnostic build is ready for Quenched, Broken Pattern and Spent Shell. Their gameplay checks are pending. [Pause checkpoint](docs/tesseract-plan.md#december-5-pause-after-windows-build-118)
+Broken Pattern passed on Windows Release 118. After its second slash at Link, the named Wolfos took a 36-unit sidestep and resumed attacking. The earlier-rules encounter stayed on its normal attack pattern. Spent Shell exposed the Wolfos after a projectile hit. Its follow-up damage check and the Quenched comparison remain open. [Windows checkpoint](docs/tesseract-plan.md#december-5-resume-after-windows-build-118)
 
 | Affix | Observed on Windows | Still to verify |
 | --- | --- | --- |
@@ -24,10 +24,10 @@ Stock Windows Release 118 built successfully. Its diagnostic build is ready for 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 59 | 82/100 | 18 |
-| Creature suffixes | 29 | 39/100 | 61 |
+| Creature suffixes | 29 | 40/100 | 60 |
 | Equipment prefixes | 47 | 50/100 | 50 |
 | Equipment suffixes | 49 | 60/100 | 40 |
-| **Total** | **184** | **231/400** | **169** |
+| **Total** | **184** | **232/400** | **168** |
 
 The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 56. Both new saves reopened on Windows, and the completed rules-13 source still loaded with its original bytes. Build 107 verified Rearing and Counterspell Bell. Build 108 passed the Marked Prey and Potion Watch field comparisons. Build 109 verified Open Palm and Wallguard. Build 110 verified the Ledgewise correction. Build 111 verified Dimming Wards. Build 113 verified Gatewatching and Crowdshy. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -95,7 +95,7 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 169 IDs would take 17, 12, and 9 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **12 to 23 active days**, with **15 to 18** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 168 IDs would take 17, 12, and 9 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **12 to 23 active days**, with **15 to 18** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
 
 ## 2026-12-04 · America/Toronto
 

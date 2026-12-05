@@ -122,6 +122,8 @@ typedef struct EnWf {
     s16 hauntboundYaw;
     u8 hauntboundTicks;
     bool hauntboundPending;
+    const Actor* brokenPatternTarget;
+    bool brokenPatternRegistered;
 } EnWf;
 
 typedef enum {
