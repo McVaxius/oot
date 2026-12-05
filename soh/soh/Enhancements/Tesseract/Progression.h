@@ -78,6 +78,7 @@ bool Tesseract_SetNaviLook(u8 look);
 }
 
 Actor* Tesseract_TrialTarget(PlayState* play, u8 fighter, u8& action);
+bool Tesseract_UseEncounterArtifact(u8 fighter);
 void Tesseract_TrialLeadStrike(const Actor* opponent);
 constexpr u16 TesseractReviveManaCost = 3;
 Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned = false);

@@ -133,6 +133,7 @@ struct AllyWard {
         Vec3f hit;
         u8 id;
         bool pending;
+        bool spell;
     };
     std::array<Charge, 3> charges;
     const Collider* shieldContact;
@@ -1283,6 +1284,7 @@ bool AbsorbNaviWard(PlayState* play, Fighter& navi, const Collider* attack, cons
     charge->contactFrame = frame;
     charge->hit = hit;
     charge->pending = true;
+    charge->spell = attack->actor->id == ACTOR_EN_ANUBICE_FIRE && attack->actor->params == 0;
     return true;
 }
 
@@ -1327,6 +1329,12 @@ void NoteWardShieldContact(PlayState* play, AllyWard& ward, const Collider* atta
         lead.contact = nullptr;
         lead.threat = nullptr;
         lead.pending = false;
+    }
+}
+
+void RestoreReturningChime(u8 wearer, u8 ally) {
+    if (EquippedArtifact(wearer, ArtifactEffect::ReturningChime) && Tesseract_UseEncounterArtifact(wearer)) {
+        Tesseract_RestoreMana(ally, 3);
     }
 }
 
@@ -3111,6 +3119,7 @@ void Update(Actor* actor, PlayState* play) {
                     Spark(play, charge.hit, f.kit->color);
                     Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
                     if (IsNaviAllyWard(id, f.action)) ProtectedAlly(f);
+                    if (charge.spell) RestoreReturningChime(id, charge.id);
                     charge.pending = false;
                 }
                 if (charge.contact && (!charge.threat || charge.contactFrame != play->gameplayFrames)) charge = {};
@@ -3195,6 +3204,7 @@ void Update(Actor* actor, PlayState* play) {
             Spark(play, charge.hit, f.kit->color);
             Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
             if (IsRauruWard(id, f.action)) ProtectedAlly(f);
+            RestoreReturningChime(id, charge.id);
             f.spellWard = {};
         } else if (--f.spellWard.ticks == 0 || LivingWardAlly(play, charge.id) != charge.ally) {
             f.spellWard = {};

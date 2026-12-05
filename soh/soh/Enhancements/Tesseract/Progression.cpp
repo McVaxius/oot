@@ -171,6 +171,7 @@ void TrackLeadRevival(PlayState* play) {
         RememberRevival(play, 0);
     }
 }
+u16 encounterArtifactUsers;
 struct QuickCast {
     u32 frame;
     s16 room;
@@ -571,6 +572,7 @@ void Tick() {
         ordinaryParticipants = 0;
         trackedEncounter = 0;
         quietFrames = 0;
+        encounterArtifactUsers = 0;
         std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
     }
     TrackLeadRevival(play);
@@ -588,6 +590,7 @@ void Tick() {
             RecoverDowned();
             ordinaryParticipants = 0;
             quietFrames = 0;
+            encounterArtifactUsers = 0;
         }
     }
 }
@@ -646,6 +649,7 @@ void ResetRuntime() {
     combatScene = combatRoom = -1;
     trial = {};
     std::fill_n(contributionFrame, TESS_RECRUIT_COUNT, UINT32_MAX);
+    encounterArtifactUsers = 0;
     std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
 }
 void RegisterProgression() {
@@ -683,6 +687,7 @@ void Tesseract_AwardQuestXP(void) {
 }
 void Tesseract_BeginEncounter(u16 participants) {
     if (!gSaveContext.ship.tesseractEnabled) return;
+    encounterArtifactUsers = 0;
     auto& campaign = gSaveContext.ship.tesseract;
     campaign.encounterParticipants = (participants | 1u) & ActiveMask();
     campaign.encounterLevels = campaign.encounterFighters = 0;
@@ -808,6 +813,11 @@ bool Tesseract_TrySpendMana(u8 id, u16 amount) {
         amount -= native;
     }
     gSaveContext.ship.tesseract.fighters[id].manaSpent += amount;
+    return true;
+}
+bool Tesseract_UseEncounterArtifact(u8 id) {
+    if (id >= TESS_RECRUIT_COUNT || !Active(id) || trial.active || (encounterArtifactUsers & (1u << id))) return false;
+    encounterArtifactUsers |= static_cast<u16>(1u << id);
     return true;
 }
 void Tesseract_OpenQuickCast(PlayState* play, u8 id) {
