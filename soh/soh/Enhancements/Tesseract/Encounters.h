@@ -127,6 +127,7 @@ typedef enum {
     TESS_CREATURE_GATEWATCHING = 159,
     TESS_CREATURE_CROWDSHY = 160,
     TESS_CREATURE_HAUNTBOUND = 161,
+    TESS_CREATURE_TWIN_LANES = 165,
 } TesseractCreatureAffix;
 
 typedef enum {

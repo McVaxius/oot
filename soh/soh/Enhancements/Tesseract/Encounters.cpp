@@ -70,6 +70,7 @@ constexpr u16 CreatureTerrainTacticsRules = 62;
 constexpr u16 CreatureDimmingWardsRules = 63;
 constexpr u16 CreaturePositioningRules = 65;
 constexpr u16 CreatureHauntboundRules = 66;
+constexpr u16 CreatureLaneCastRules = 69;
 constexpr u32 PotionWatchWindow = 90;
 constexpr u8 PotionWatchTurnTicks = 14;
 constexpr f32 PotionWatchRange = 150.0f;
@@ -94,6 +95,9 @@ constexpr Color_RGBA8 MaskWardColor{ 156, 191, 255, 255 };
 constexpr f32 CreatureStoneGravity = 0.34f;
 constexpr f32 GravelSpeed = 6.5f;
 constexpr f32 ShardSpeed = 9.0f;
+constexpr f32 LaneCastRange = 144.0f;
+constexpr s16 LaneCastFlightTicks = 16;
+constexpr s16 TwinLaneOffset = 0x0900;
 constexpr f32 RicochetSpeed = 7.5f;
 constexpr f32 ThreadSpeed = 8.0f;
 constexpr f32 SiphonSpeed = 10.0f;
@@ -311,6 +315,8 @@ constexpr CreatureAffix Affixes[] = {
       "Watch for its retreat when the pack closes in!" },
     { TESS_CREATURE_HAUNTBOUND, Forest, "Hauntbound", "Drifts away from direct Light damage before attacking again",
       "Strike it with Light to make it retreat!" },
+    { TESS_CREATURE_TWIN_LANES, Forest, "of the Twin Lanes", "Alternates its shots between two marked lanes",
+      "Watch the sparks to see which lane it will fire down!" },
 };
 
 struct Member {
@@ -419,6 +425,7 @@ struct Encounter {
     CreatureHazard hazards[3]{};
     Rootcall rootcall{};
     u32 maskWardUntil = 0;
+    bool twinLaneRight = false;
     u32 lowHealthUntil = 0;
     u32 hardenedFrom = 0;
     bool hasHardened = false;
@@ -495,9 +502,13 @@ bool IsCreatureFieldCast(TesseractCreatureAffix id) {
     return id == TESS_CREATURE_ROOTCALLING || id == TESS_CREATURE_MASKWEAVING;
 }
 
+bool IsLaneCast(TesseractCreatureAffix id) {
+    return id == TESS_CREATURE_TWIN_LANES;
+}
+
 bool IsCreatureCast(TesseractCreatureAffix id) {
     return (id >= TESS_CREATURE_BELLHEADED && id <= TESS_CREATURE_RICOCHETING) || IsFollowupCast(id) ||
-           IsCreatureFieldCast(id);
+           IsCreatureFieldCast(id) || IsLaneCast(id);
 }
 
 // A distinct RNG stream from item placement and equipment rolls. Room keys stay fixed across visits.
@@ -608,6 +619,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreaturePositioningRules &&
             (affix.id == TESS_CREATURE_GATEWATCHING || affix.id == TESS_CREATURE_CROWDSHY)) continue;
         if (save.rulesVersion < CreatureHauntboundRules && affix.id == TESS_CREATURE_HAUNTBOUND) continue;
+        if (save.rulesVersion < CreatureLaneCastRules && IsLaneCast(affix.id)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1914,6 +1926,15 @@ Vec3f CastMuzzle(const Actor& actor) {
     return point;
 }
 
+s16 TwinLaneYaw(s16 facing) {
+    return static_cast<s16>(facing + (current.twinLaneRight ? TwinLaneOffset : -TwinLaneOffset));
+}
+
+bool LaneCastClear(PlayState* play, const Actor& actor, const Vec3f& start, s16 yaw) {
+    return Tesseract_CreatureLane(play, &actor.world.pos, yaw, LaneCastRange) &&
+           ClearLine(play, start, Along(start, yaw, LaneCastRange));
+}
+
 bool AdvanceCast(PlayState* play, CreatureHazard& hazard, f32 speed, bool bouncing, Actor* owner) {
     auto from = hazard.point;
     auto next = Along(from, hazard.yaw, speed);
@@ -1977,6 +1998,21 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
         }
         hazard.collider.dim.yShift = -8;
         Strike(play, hazard, thread || siphon ? 8 : 10, 16, thread ? 2 : siphon ? 3 : 5, true);
+        return;
+    }
+    if (IsLaneCast(id)) {
+        if (!AdvanceCast(play, hazard, ShardSpeed, false, owner)) {
+            hazard.ticks = 0;
+            return;
+        }
+        hazard.collider.dim.yShift = -8;
+        Strike(play, hazard, 8, 16, 4, true);
+        if (!hazard.registered) {
+            hazard.ticks = 0;
+            return;
+        }
+        Mark(play, hazard.point, { 197, 220, 235, 255 });
+        if (elapsed == 0) current.twinLaneRight = !current.twinLaneRight;
         return;
     }
     const bool shard = id == TESS_CREATURE_SHARDCAST;
@@ -3973,6 +4009,11 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
         return distance >= min && distance <= max && std::fabs(start.y - aim.y) <= 20.0f &&
             ClearLine(play, start, aim) && ClearLine(play, start, Along(start, yaw, 18.0f));
     }
+    if (IsLaneCast(id)) {
+        const s16 lane = TwinLaneYaw(yaw);
+        return distance >= 76.0f && distance <= 142.0f && std::fabs(start.y - aim.y) <= 20.0f &&
+               ClearLine(play, start, aim) && LaneCastClear(play, *actor, start, lane);
+    }
     const f32 minimum = id == TESS_CREATURE_SHARDCAST ? 76.0f : id == TESS_CREATURE_GRAVELSPITTING ? 100.0f : 90.0f;
     const f32 maximum = id == TESS_CREATURE_SHARDCAST ? 157.0f : id == TESS_CREATURE_GRAVELSPITTING ? 202.0f : 143.0f;
     return distance >= minimum && distance <= maximum && std::fabs(start.y - aim.y) <= 29.0f &&
@@ -4039,7 +4080,10 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
         }
         auto origin = CastMuzzle(*actor);
         auto& lead = GET_PLAYER(play)->actor;
-        if (IsFollowupCast(id)) {
+        if (IsLaneCast(id)) {
+            const s16 lane = TwinLaneYaw(yaw);
+            StartHazard(play, actor, hazards[0], origin, lane, LaneCastFlightTicks);
+        } else if (IsFollowupCast(id)) {
             const bool thread = id == TESS_CREATURE_THREADCASTING;
             StartHazard(play, actor, hazards[0], origin, yaw, thread ? 12 : 14);
         } else if (id == TESS_CREATURE_SHARDCAST) {
@@ -4208,6 +4252,18 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         current.hazards[0] = {};
         return;
     }
+    if (id == TESS_CREATURE_TWIN_LANES && Tesseract_CreatureCastWindingUp(actor)) {
+        const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+        if (wolf.affixTicks % 4 == 0 && Tesseract_CreatureCastReady(play, actor, wolf.affixYaw)) {
+            const s16 lane = TwinLaneYaw(wolf.affixYaw);
+            const auto start = CastMuzzle(*actor);
+            const auto color = current.twinLaneRight ? Color_RGBA8{ 255, 210, 111, 255 } :
+                                                      Color_RGBA8{ 133, 209, 255, 255 };
+            for (const f32 distance : { 28.0f, 60.0f, 92.0f, 124.0f }) {
+                Mark(play, Along(start, lane, distance), color);
+            }
+        }
+    }
     for (auto& hazard : current.hazards) {
         if (!hazard.ticks && !hazard.registered) continue;
         const auto flags = hazard.registered ? hazard.collider.base.atFlags : 0;
@@ -4231,6 +4287,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         --hazard.ticks;
         auto point = hazard.point;
         switch (id) {
+            case TESS_CREATURE_TWIN_LANES:
             case TESS_CREATURE_BELLHEADED:
             case TESS_CREATURE_GRAVELSPITTING:
             case TESS_CREATURE_SHARDCAST:
