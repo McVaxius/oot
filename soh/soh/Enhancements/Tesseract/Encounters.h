@@ -92,6 +92,8 @@ typedef enum {
     TESS_CREATURE_RALLYING_CRY = 123,
     TESS_CREATURE_SPLIT_PACK = 124,
     TESS_CREATURE_ASHEN_WITNESSES = 125,
+    TESS_CREATURE_SHARED_FOOTING = 126,
+    TESS_CREATURE_SHIELD_LINE = 127,
     TESS_CREATURE_BORROWED_BLADE = 128,
     TESS_CREATURE_REAR_GUARD = 129,
     TESS_CREATURE_FALSE_RETREAT = 130,
@@ -107,6 +109,7 @@ typedef enum {
     TESS_PACK_BLOCK,
     TESS_PACK_PRESS,
     TESS_PACK_HURRIED_RETREAT,
+    TESS_PACK_SHIELD_LINE,
 } TesseractPackOrder;
 
 #define TESS_CREATURE_DIMINUTIVE_SCALE 0.80f
@@ -157,6 +160,9 @@ bool Tesseract_CreatureDominant(PlayState* play, Actor* actor);
 bool Tesseract_CreaturePackCharge(PlayState* play, Actor* actor, s16 yaw);
 bool Tesseract_CreaturePackChargeUsed(PlayState* play, Actor* actor);
 bool Tesseract_CreatureQuickSlash(Actor* actor);
+void Tesseract_RecordFootingBrace(PlayState* play, Actor* actor);
+bool Tesseract_HasSharedFooting(PlayState* play, Actor* actor);
+void Tesseract_SignalShieldLine(PlayState* play, Actor* actor);
 TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor* actor, bool ready, bool recovering,
                                              Vec3f* destination);
 bool Tesseract_CreatureLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance);

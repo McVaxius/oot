@@ -51,6 +51,10 @@ constexpr u16 CreatureFocusRules = 25;
 constexpr u16 CreatureSupplyRules = 28;
 constexpr u16 CreatureDodgeFlankRules = 31;
 constexpr u16 CreatureWitnessRules = 35;
+constexpr u16 CreatureFormationRules = 37;
+constexpr f32 SharedFootingRange = 64.0f;
+constexpr f32 ShieldLineRange = 95.0f;
+constexpr u32 ShieldLineTicks = 24;
 constexpr u32 AshenWitnessTicks = 90;
 constexpr u32 BorrowedBladeTicks = 72;
 constexpr u16 CreatureRetreatRules = 32;
@@ -196,6 +200,8 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_FALSE_RETREAT, Forest, "of the False Retreat", "Withdraws before calling the pack back", "It calls the pack back after retreating!" },
     { TESS_CREATURE_ASHEN_WITNESSES, Fire, "of Ashen Witnesses", "Marks the fighter who defeats a nearby packmate with elemental weakness", "Keep the marked fighter away from elemental attacks!" },
     { TESS_CREATURE_BORROWED_BLADE, Forest, "of the Borrowed Blade", "Briefly hits harder after a packmate is parried", "It hits harder after you parry a packmate!" },
+    { TESS_CREATURE_SHARED_FOOTING, Forest, "of Shared Footing", "Its brace halves knockback for nearby grounded packmates", "Its brace steadies the pack beside it!" },
+    { TESS_CREATURE_SHIELD_LINE, Forest, "of the Shield Line", "Nearby packmates raise their guard during its slash", "The pack guards while it swings!" },
 };
 
 struct Member {
@@ -253,6 +259,11 @@ struct AshenMark {
     u32 frame = 0;
 };
 
+struct FootingBrace {
+    u32 frame = 0;
+    u16 peers = 0;
+};
+
 struct Encounter {
     const PackRoom* room = nullptr;
     Member members[3 * MaxNativePackSize]{};
@@ -269,6 +280,7 @@ struct Encounter {
     AshenMark ashenMarks[TESS_RECRUIT_COUNT]{};
     u32 borrowedBladeFrom = 0;
     u32 borrowedBladeUntil = 0;
+    FootingBrace footingBrace[2]{};
     SuffixField suffixField{};
     u32 recentCastUntil[TESS_RECRUIT_COUNT]{};
     bool leadCastPending = false;
@@ -393,6 +405,10 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         }
         if (save.rulesVersion < CreatureWitnessRules &&
             (affix.id == TESS_CREATURE_ASHEN_WITNESSES || affix.id == TESS_CREATURE_BORROWED_BLADE)) {
+            continue;
+        }
+        if (save.rulesVersion < CreatureFormationRules &&
+            (affix.id == TESS_CREATURE_SHARED_FOOTING || affix.id == TESS_CREATURE_SHIELD_LINE)) {
             continue;
         }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -930,7 +946,8 @@ TesseractCreatureAffix PackAffix(PlayState* play) {
                       affix == TESS_CREATURE_DUELIST || affix == TESS_CREATURE_STRAGGLEHOUND ||
                       affix == TESS_CREATURE_FRONTBREAKER || affix == TESS_CREATURE_WARDSEEKER ||
                       affix == TESS_CREATURE_CHASER || affix == TESS_CREATURE_BACKBITER ||
-                      affix == TESS_CREATURE_REAR_GUARD || affix == TESS_CREATURE_FALSE_RETREAT;
+                      affix == TESS_CREATURE_REAR_GUARD || affix == TESS_CREATURE_FALSE_RETREAT ||
+                      affix == TESS_CREATURE_SHIELD_LINE;
     return pack && InRoom(play, *current.room) ? affix : TESS_CREATURE_ORDINARY;
 }
 
@@ -995,6 +1012,22 @@ bool PackMovementReady(const Actor* actor) {
     return action == WOLFOS_ACTION_WAIT || action == WOLFOS_ACTION_RUN_AT_PLAYER ||
            action == WOLFOS_ACTION_RUN_AROUND_PLAYER || action == WOLFOS_ACTION_SEARCH_FOR_PLAYER ||
            action == WOLFOS_ACTION_SIDESTEP || action == WOLFOS_ACTION_PACK_MOVE;
+}
+
+bool FormationCombatLive(PlayState* play) {
+    auto* player = GET_PLAYER(play);
+    return player && player->actor.update && gSaveContext.health > 0 && !Player_InCsMode(play) &&
+           play->transitionTrigger == TRANS_TRIGGER_OFF && play->transitionMode == TRANS_MODE_OFF;
+}
+
+bool FormationPeer(PlayState* play, Actor* lead, Actor* peer, f32 range) {
+    return peer->id == ACTOR_EN_WF && !peer->freezeTimer && PackLeadStanding(peer) &&
+           std::fabs(lead->world.pos.y - peer->world.pos.y) < 22.0f && PackmatesClose(play, lead, peer, range);
+}
+
+bool ShieldLineReady(const Actor* peer) {
+    const auto* wolf = reinterpret_cast<const EnWf*>(peer);
+    return wolf->action == WOLFOS_ACTION_BLOCKING ? wolf->actionTimer > 0 : PackMovementReady(peer);
 }
 
 bool SplitPackWaypoint(PlayState* play, Actor* peer, Actor& target, s8 direction, Vec3f& goal) {
@@ -2371,6 +2404,62 @@ static TesseractPackOrder FocusPackOrder(PlayState* play, Actor* wolf, Player* p
     return TESS_PACK_ADVANCE;
 }
 
+extern "C" void Tesseract_RecordFootingBrace(PlayState* play, Actor* actor) {
+    if (!current.room || !InRoom(play, *current.room) || !FormationCombatLive(play) ||
+        actor != LivePackMember(current.members[0]) || actor->freezeTimer || !PackLeadStanding(actor)) return;
+
+    u16 peers = 0;
+    for (u8 i = 1; i < current.count; ++i) {
+        auto* peer = LivePackMember(current.members[i]);
+        if (peer && FormationPeer(play, actor, peer, SharedFootingRange)) peers |= 1u << i;
+    }
+
+    const u32 frame = play->gameplayFrames;
+    const auto& last = current.footingBrace[(frame - 1) % 2];
+    if (peers && (last.frame != frame - 1 || !last.peers)) {
+        Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_CRY);
+        Tesseract_CreatureTell(play, actor);
+        Mark(play, actor->focus.pos, { 180, 220, 135, 255 });
+    }
+    current.footingBrace[frame % 2] = { frame, peers };
+}
+
+extern "C" bool Tesseract_HasSharedFooting(PlayState* play, Actor* actor) {
+    if (!gSaveContext.ship.tesseractEnabled || !current.affix ||
+        current.affix->id != TESS_CREATURE_SHARED_FOOTING || !InRoom(play, *current.room) ||
+        !FormationCombatLive(play) || actor->freezeTimer || !(actor->bgCheckFlags & BGCHECKFLAG_GROUND) ||
+        (actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW)) return false;
+
+    // Native collision consumes the preceding frame's registered colliders. Its brace survives
+    // either Wolfos update order when the same collision pass also hits the lead.
+    const u32 collisionFrame = play->gameplayFrames - 1;
+    const auto& brace = current.footingBrace[collisionFrame % 2];
+    if (brace.frame != collisionFrame || !brace.peers) return false;
+    auto* member = Find(actor);
+    return member && LivePackMember(*member) && (brace.peers & (1u << (member - current.members)));
+}
+
+extern "C" void Tesseract_SignalShieldLine(PlayState* play, Actor* actor) {
+    if (!current.room || !InRoom(play, *current.room) || !FormationCombatLive(play) ||
+        actor != LivePackMember(current.members[0]) || actor->freezeTimer || !PackLeadStanding(actor)) return;
+
+    bool signaled = false;
+    for (u8 i = 1; i < current.count; ++i) {
+        auto& member = current.members[i];
+        auto* peer = LivePackMember(member);
+        const bool eligible = peer && FormationPeer(play, actor, peer, ShieldLineRange) && ShieldLineReady(peer);
+        member.packOrderUntil = eligible ? play->gameplayFrames + ShieldLineTicks : 0;
+        if (eligible) {
+            Mark(play, peer->focus.pos, { 155, 205, 255, 255 });
+            signaled = true;
+        }
+    }
+    if (signaled) {
+        Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_CRY);
+        Tesseract_CreatureTell(play, actor);
+    }
+}
+
 extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor* actor, bool ready, bool recovering,
                                                          Vec3f* destination) {
     const auto affix = PackAffix(play);
@@ -2380,6 +2469,7 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
     auto* player = GET_PLAYER(play);
     if (!member || !LivePackMember(*member) || !lead || !player || Player_InCsMode(play)) {
         if (member == &current.members[0] && affix == TESS_CREATURE_SIGNALBRIGHT) current.callUntil = 0;
+        if (member && affix == TESS_CREATURE_SHIELD_LINE) member->packOrderUntil = 0;
         if (affix == TESS_CREATURE_SPLIT_PACK && (!lead || !player || Player_InCsMode(play))) current.splitMember = 0;
         if (member && affix == TESS_CREATURE_FALSE_RETREAT && current.retreatPhase != RetreatPhase::Ready &&
             (!lead || !player || Player_InCsMode(play))) current.retreatPhase = RetreatPhase::Spent;
@@ -2409,6 +2499,15 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
                    RetreatLane(play, actor, target, *destination, 28.0f)) {
             return TESS_PACK_HURRIED_RETREAT;
         }
+        return TESS_PACK_NO_ORDER;
+    }
+    if (affix == TESS_CREATURE_SHIELD_LINE) {
+        if (actor == lead || !member->packOrderUntil) return TESS_PACK_NO_ORDER;
+        const auto* wolf = reinterpret_cast<const EnWf*>(lead);
+        if (frame < member->packOrderUntil && FormationCombatLive(play) && !lead->freezeTimer &&
+            PackLeadStanding(lead) && wolf->action == WOLFOS_ACTION_SLASH && wolf->skelAnime.curFrame < 20.0f &&
+            FormationPeer(play, lead, actor, ShieldLineRange) && ShieldLineReady(actor)) return TESS_PACK_SHIELD_LINE;
+        member->packOrderUntil = 0;
         return TESS_PACK_NO_ORDER;
     }
     if (affix == TESS_CREATURE_DUELIST) {

@@ -1492,6 +1492,8 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
             }
 
             if (this->actor.colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC) {
+                const bool sharedFooting = affix == TESS_CREATURE_ORDINARY && this->actor.colChkInfo.damage > 0 &&
+                                           Tesseract_HasSharedFooting(play, &this->actor);
                 this->damageEffect = this->actor.colChkInfo.damageEffect;
                 Actor_SetDropFlag(&this->actor, &this->colliderCylinderBody.info, 1);
                 this->slashStatus = 0;
@@ -1527,6 +1529,7 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                         Enemy_StartFinishingBlow(play, &this->actor);
                     } else {
                         EnWf_SetupDamaged(this);
+                        if (sharedFooting) this->actor.speedXZ *= 0.5f;
                         if (affix == TESS_CREATURE_GRUDGING && this->actor.colChkInfo.damage > 0) {
                             Tesseract_GrudgingStagger(play, &this->actor, incoming, other);
                         }
@@ -1949,9 +1952,13 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
         if (moving) EnWf_SetupWait(this);
         return;
     }
-    if (order == TESS_PACK_BLOCK) {
-        actor->shape.rot.y = actor->world.rot.y = actor->yawTowardsPlayer;
-        EnWf_SetupBlocking(this);
+    if (order == TESS_PACK_BLOCK || order == TESS_PACK_SHIELD_LINE) {
+        if (order == TESS_PACK_BLOCK || this->action != WOLFOS_ACTION_BLOCKING) {
+            actor->shape.rot.y = actor->world.rot.y = actor->yawTowardsPlayer;
+            EnWf_SetupBlocking(this);
+        }
+        // Let the native block animation finish once the named Wolfos stops swinging.
+        if (order == TESS_PACK_SHIELD_LINE) this->actionTimer = 2;
         return;
     }
     if (order == TESS_PACK_PRESS) {
@@ -2206,7 +2213,10 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
                 this->colliderSpheresElements[i].info.bumper.dmgFlags &= ~(DMG_HAMMER | DMG_EXPLOSIVE);
             }
         }
-        CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderSpheres.base);
+        const s32 guardSlot = CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderSpheres.base);
+        if (affix == TESS_CREATURE_SHARED_FOOTING && this->actionTimer > 0 && guardSlot >= 0) {
+            Tesseract_RecordFootingBrace(play, &this->actor);
+        }
     }
 
     if (this->slashStatus > 0) {
@@ -2218,6 +2228,10 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         } else {
             EnWf_SetupRecoilFromBlockedSlash(this);
         }
+    }
+    if (affix == TESS_CREATURE_SHIELD_LINE && this->action == WOLFOS_ACTION_SLASH &&
+        (before != WOLFOS_ACTION_SLASH || this->skelAnime.curFrame < beforeSlashFrame)) {
+        Tesseract_SignalShieldLine(play, &this->actor);
     }
     if (affix == TESS_CREATURE_BACKBITER && this->action != WOLFOS_ACTION_SLASH) this->riphunterSlash = false;
 
