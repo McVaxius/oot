@@ -38,6 +38,9 @@ extern PlayState* gPlayState;
 
 namespace {
 
+using TesseractGear::ArtifactEffect;
+using TesseractGear::EquippedArtifact;
+
 constexpr float BowRange = 450.0f;
 constexpr int ArrowCooldown = 28;
 constexpr int BowReleaseTicks = 12;
@@ -48,6 +51,11 @@ constexpr f32 SlowedAdvanceSpeed = 3.0f;
 enum class Order { Auto, Focus, Regroup };
 enum class Pose { Wait, Run };
 enum class Control { Pin, Slow };
+
+struct BowOpening {
+    Actor* target;
+    u32 frame;
+};
 
 struct Saria {
     Actor actor;
@@ -68,6 +76,7 @@ struct Saria {
     u8 action;
     int signatureCooldown;
     TesseractPartyBody body;
+    BowOpening canopyPin;
 };
 
 Saria* companion = nullptr;
@@ -83,6 +92,8 @@ struct Shot {
     u8 action;
     bool burst;
     bool credited;
+    Vec3f origin;
+    bool cover, canopyPin, artifactImpact;
 };
 struct ArrowControl { Actor* enemy; Control effect; s16 ticks; };
 std::vector<Shot> shots;
@@ -398,7 +409,13 @@ bool Shoot(PlayState* play, Saria& saria, Actor* foe, u8 action, bool burst, uns
                                Math_Vec3f_Pitch(&start, &foe->focus.pos), Math_Vec3f_Yaw(&start, &foe->focus.pos),
                                0, ARROW_SARIA);
     if (arrow) {
-        shots.push_back({ arrow, foe, group, action, burst, false });
+        const bool canopyPin = !burst && !Tesseract_TrialRunning() && saria.canopyPin.target == foe &&
+            play->gameplayFrames - saria.canopyPin.frame <= 85 &&
+            EquippedArtifact(TESS_RECRUIT_SARIA, ArtifactEffect::CanopyPin);
+        const bool cover = action == TESS_ACTION_SIGNATURE ||
+                           (action == TESS_ACTION_BASIC && Tesseract_DaruniaOpenedGuard(foe));
+        shots.push_back({ arrow, foe, group, action, burst, false, start, cover, canopyPin, false });
+        if (canopyPin) saria.canopyPin = {};
     }
     return arrow != nullptr;
 }
@@ -459,12 +476,14 @@ void Update(Actor* actor, PlayState* play) {
     if (!Tesseract_SariaCombatActive(play)) {
         CancelShot(saria);
         saria.releaseTicks = 0;
+        saria.canopyPin = {};
         saria.label = nullptr;
         return;
     }
     if (!Tesseract_UpdatePartyBody(play, *actor, saria.body, TESS_RECRUIT_SARIA, false)) {
         CancelShot(saria);
         saria.releaseTicks = 0;
+        saria.canopyPin = {};
         saria.commandTicks = 0;
         saria.label = "Saria: Downed";
         actor->draw = nullptr;
@@ -793,6 +812,7 @@ void ForgetActor(void* ref) {
     if (companion && companion->target == ref) {
         CancelShot(*companion);
     }
+    if (companion && companion->canopyPin.target == ref) companion->canopyPin = {};
     if (companion && &companion->actor == ref) {
         companion = nullptr;
     }
@@ -1000,6 +1020,22 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
             }
             case TESS_ACTION_L70: ticks = 0; break;
             case TESS_ACTION_MASTERY: ticks = interrupt ? 10 : 0; break;
+        }
+    }
+    if (!shot->artifactImpact && !shot->burst && (shot->canopyPin || shot->cover) && shot->target == target &&
+        companion && !companion->body.down && companion->actor.room == play->roomCtx.curRoom.num &&
+        !Tesseract_TrialRunning() &&
+        (target->id == ACTOR_EN_WF ||
+         (target->id == ACTOR_EN_TEST && receiver == &reinterpret_cast<const EnTest*>(target)->bodyCollider.base)) &&
+        Tesseract_FieldCleaveBodyTakesDamage(receiver) && ClearLine(play, shot->origin, target->focus.pos) &&
+        EquippedArtifact(TESS_RECRUIT_SARIA, ArtifactEffect::CanopyPin)) {
+        shot->artifactImpact = true;
+        if (shot->canopyPin) {
+            ticks = std::max<s16>(ticks, 18);
+            companion->commandLabel = "Saria: Canopy Pin";
+            companion->commandTicks = 20;
+        } else {
+            companion->canopyPin = { target, play->gameplayFrames };
         }
     }
     if (ticks > 0) {
