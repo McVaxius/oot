@@ -2,19 +2,19 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 07:18 EST.** **224 of 400 affix IDs verified**, with **176 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 07:51 EST.** **226 of 400 affix IDs verified**, with **174 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
-On Windows build 113, Gatewatching held its sector, released when Link approached and registered a claw. The same seed used stock Drenched behavior on rules 64. The committed count below awaits integration of the rules-65 encounter pool. Crowdshy still needs its spacing comparison. Small Mercy and Redoubt still need their boss awards, cold loads and field checks. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+Build 113 verified Gatewatching and Crowdshy in Forest Temple. Gatewatching held its sector until Link came within reach. Crowdshy reduced the number of nearby occupants at its new position, then attacked. Both earlier-rule controls kept their ordinary attacks. Small Mercy cleared Slow on Rauru's first emergency heal, while the matched plain item kept Slow active. Both gear suffixes still need boss awards and cold loads. Redoubt also needs its field comparison. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
-| Creature prefixes | 59 | 78/100 | 22 |
+| Creature prefixes | 59 | 80/100 | 20 |
 | Creature suffixes | 29 | 37/100 | 63 |
 | Equipment prefixes | 47 | 50/100 | 50 |
 | Equipment suffixes | 49 | 59/100 | 41 |
-| **Total** | **184** | **224/400** | **176** |
+| **Total** | **184** | **226/400** | **174** |
 
-The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 53. Build 107 verified Rearing and Counterspell Bell. Build 108 passed the Marked Prey and Potion Watch field comparisons. Build 109 verified Open Palm and Wallguard. Build 110 verified the Ledgewise correction. Build 111 verified Dimming Wards. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 53. Build 107 verified Rearing and Counterspell Bell. Build 108 passed the Marked Prey and Potion Watch field comparisons. Build 109 verified Open Palm and Wallguard. Build 110 verified the Ledgewise correction. Build 111 verified Dimming Wards. Build 113 verified Gatewatching and Crowdshy. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 **First verified batch.** At `6ce704267`, December 5 has added **4 IDs** in **1 qualifying commit**. The committed totals are **CP 63, CS 29, EP 47 and ES 49**, or **188/400** with **212 remaining**. On build 93, Bellheaded interrupted Link's bow draw without spending his arrow. Gravelspitting's stone rose and fell before taking 3 HP. Shardcast fired three projectiles after its windup and a Deku Nut cancelled an earlier volley. Ricocheting bounced once, hit Link on one shot, and stopped at the second floor on a dodged shot. The four matched rules-38 controls kept their previous affixes. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -76,9 +76,11 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 
 **Dimming Wards verified.** A named Wolfos claw shortened Link's Fairy Aegis by 16 ticks. Impa kept her remaining protection, and the prior-rules control kept the full 110 ticks after a hit. December 5 has added **40 verified IDs**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
+**Gatewatching and Crowdshy verified.** The two Forest Temple prefixes bring December 5 to **42 verified IDs**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 176 IDs would take 18, 12, and 9 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **12 to 24 active days**, with **15 to 18** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 174 IDs would take 18, 12, and 9 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **12 to 24 active days**, with **15 to 18** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
 
 ## 2026-12-04 · America/Toronto
 
