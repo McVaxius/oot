@@ -2,18 +2,20 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 08:38 EST.** **226 of 400 affix IDs verified** (up **42** from today's opening 184), **174 remaining**, and **4 of 7 stages passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.
+**Paused at 09:05 EST.** **226 of 400 affix IDs verified** (up **42** from today's opening 184), **174 remaining**, and **4 of 7 stages passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.
 
 Gatewatching and Crowdshy are the latest verified additions (`1527d535e`). On Windows build 113, Gatewatching held its sector until Link came within reach. Crowdshy moved from two nearby occupants to one, then attacked. Both earlier-rule controls kept their ordinary attacks.
 
-The four affixes below still need gameplay evidence before they count toward the 400. The corrected Windows Release build 115 compiled and deployed with Hauntbound and Power Drain. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+The latest Windows checks produced two new field results. Hauntbound retreated after a Light Arrow, and Returning Guard reduced shield recoil after blocks from two different enemies. Each still needs a prior-rules comparison before it counts. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 | Affix | Observed on Windows | Still to verify |
 | --- | --- | --- |
-| Small Mercy | Rauru's first emergency potion healed Link from 136 to 320 HP and cleared Slow. With the suffix cleared, the same heal left Slow active. | Morpha must award the item and a fresh game must reopen the earned copy. The rules-63 field attempt stopped during setup. |
-| Redoubt | After Shield Stance protected Rauru, a Hulking Wolfos claw cost Nabooru 12 HP. Both controls also cost 12 HP. | Protect two distinct allies in one fight, then measure the armor benefit on Nabooru. King Dodongo's award and a cold reopen are also pending. |
-| Hauntbound | The run reached the Forest Temple HUD. Arrows stayed at 30 and magic stayed full through the attempted shot. | Land a Light Arrow, observe the Wolfos retreat and attack again, and compare with a normal arrow and the prior rules. |
-| Power Drain | Jabu room 9 displayed the named Stinger and its gold-dive hint. The rules-65 control stayed in Link's House. | Record a marked dive that damages a fighter and reduces Power, then compare with an accepted dive under the prior rules. |
+| Hauntbound | The named Forest Wolfos lost 8 HP to a Light Arrow, moved 26.14 units along the shot's direction after its hurt animation, then attacked again. A normal arrow dealt the same damage with no retreat. | Run the prior-rules Light Arrow control and confirm the post-hit attack with a normal arrow. |
+| Returning Guard | After Link blocked two different Wolfos, the next shield block reduced recoil from 18 to 13.5. Recoil returned to 18 after expiry and stayed at 18 with the suffix cleared. The King Dodongo award and cold reload passed earlier. | Repeat the rules-53 comparison with two different attackers. All four blocks in that run came from one Wolfos. |
+| Small Mercy | Rauru's first emergency potion healed Link from 136 to 320 HP and cleared Slow. With the suffix cleared, the same heal left Slow active. | Earn the item from Morpha and reopen the earned save. The latest Hookshot attempt ended before a confirmed sword hit. |
+| Redoubt | After Shield Stance protected Rauru, a Hulking Wolfos claw cost Nabooru 12 HP. Both controls also cost 12 HP. | Protect two different allies in one fight, then verify the armor benefit. King Dodongo's award and a cold reopen are also pending. |
+| Power Drain | Farore's Wind took Link into Jabu room 9. The named Stinger and its gold-dive hint appeared. | Record a marked dive that damages a fighter and reduces Power, then compare with an accepted dive under the prior rules. |
+| Sundering | Earlier Spike hits cost Impa 24 HP before Wound Knot and 18 with full armor. The build-115 diagnostic compiled and linked. | Land the named dive, then measure another Spike hit while armor is weakened. |
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
