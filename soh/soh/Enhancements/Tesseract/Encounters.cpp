@@ -61,6 +61,11 @@ constexpr u16 CreatureOpeningPressureRules = 50;
 constexpr u16 CreatureSplitTellRules = 53;
 constexpr u16 CreatureWaitingBladeRules = 52;
 constexpr u8 WaitingBladeMaximumTicks = 60;
+constexpr u16 CreaturePressureArmorRules = 55;
+constexpr u8 HardenedArmorThreshold = 4;
+constexpr u8 HardenedArmorStrength = 2;
+constexpr u32 HardenedArmorTicks = 120;
+constexpr u8 UnravelingArmorLayers = 2;
 constexpr u32 LowHealthWindow = 100;
 constexpr f32 PanickedRetreatDistance = 48.0f;
 constexpr Color_RGBA8 WrathfulTell{ 250, 99, 78, 255 };
@@ -267,6 +272,10 @@ constexpr CreatureAffix Affixes[] = {
       "Circle to its side during the false opening!" },
     { TESS_CREATURE_THIRD_BEAT, Forest, "of the Third Beat", "Every third slash warns longer and staggers harder",
       "Count the slashes and guard on the third!" },
+    { TESS_CREATURE_HARDENED, Forest, "Hardened", "Gains temporary armor after surviving a heavy hit",
+      "Wait for its armor to wear off before attacking again!" },
+    { TESS_CREATURE_UNRAVELING, Forest, "Unraveling", "Loses an armor layer each time it survives a stagger",
+      "Stagger it to strip its armor!" },
 };
 
 struct Member {
@@ -376,6 +385,9 @@ struct Encounter {
     Rootcall rootcall{};
     u32 maskWardUntil = 0;
     u32 lowHealthUntil = 0;
+    u32 hardenedFrom = 0;
+    bool hasHardened = false;
+    u8 unravelingLayersLost = 0;
     Vec3f dashOrigin{};
     u32 frostSlowUntil[TESS_RECRUIT_COUNT]{};
     SpareStepRecovery spareStep[TESS_RECRUIT_COUNT]{};
@@ -544,6 +556,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureWaitingBladeRules && affix.id == TESS_CREATURE_WAITING_BLADE) continue;
         if (save.rulesVersion < CreatureSplitTellRules &&
             (affix.id == TESS_CREATURE_SPLIT_TELL || affix.id == TESS_CREATURE_THIRD_BEAT)) continue;
+        if (save.rulesVersion < CreaturePressureArmorRules &&
+            (affix.id == TESS_CREATURE_HARDENED || affix.id == TESS_CREATURE_UNRAVELING)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -2105,6 +2119,37 @@ extern "C" void Tesseract_CreatureLowHealthHit(PlayState* play, Actor* actor, u8
     Tesseract_CreatureTell(play, actor);
     DefenseSparks(play, actor, affix == TESS_CREATURE_WRATHFUL ? WrathfulTell : PanickedTell);
     if (affix == TESS_CREATURE_WRATHFUL) Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_CRY);
+}
+
+extern "C" void Tesseract_ApplyCreaturePressureArmor(PlayState* play, Actor* actor) {
+    const auto affix = Tesseract_CreatureAffix(actor);
+    if (!current.room || !InRoom(play, *current.room) || actor->colChkInfo.damage <= 1) return;
+
+    const u32 age = play->gameplayFrames - current.hardenedFrom;
+    int armor = 0;
+    if (affix == TESS_CREATURE_HARDENED && current.hasHardened && age > 0 && age <= HardenedArmorTicks) {
+        armor = HardenedArmorStrength;
+    } else if (affix == TESS_CREATURE_UNRAVELING) {
+        armor = UnravelingArmorLayers - current.unravelingLayersLost;
+    }
+    actor->colChkInfo.damage = static_cast<u8>(std::max(1, actor->colChkInfo.damage - armor));
+}
+
+extern "C" void Tesseract_RecordCreatureArmorStagger(PlayState* play, Actor* actor, u8 previousHealth, bool singleHit) {
+    const auto affix = Tesseract_CreatureAffix(actor);
+    if (!current.room || !InRoom(play, *current.room)) return;
+
+    if (affix == TESS_CREATURE_HARDENED && singleHit &&
+        previousHealth - actor->colChkInfo.health >= HardenedArmorThreshold) {
+        current.hasHardened = true;
+        current.hardenedFrom = play->gameplayFrames;
+        Tesseract_CreatureTell(play, actor);
+        DefenseSparks(play, actor, { 215, 189, 124, 255 });
+    } else if (affix == TESS_CREATURE_UNRAVELING && current.unravelingLayersLost < UnravelingArmorLayers) {
+        ++current.unravelingLayersLost;
+        Tesseract_CreatureTell(play, actor);
+        DefenseSparks(play, actor, { 204, 157, 113, 255 });
+    }
 }
 
 static bool MixedCreatureSlash(PlayState* play, const Collider* attack, const Actor* target,

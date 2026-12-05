@@ -1542,6 +1542,16 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
             }
 
             if (this->actor.colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC) {
+                const bool stunningHit = this->actor.colChkInfo.damageEffect == ENWF_DMGEFF_STUN ||
+                                         this->actor.colChkInfo.damageEffect == ENWF_DMGEFF_UNDEF;
+                const bool pressureArmor = (affix == TESS_CREATURE_HARDENED || affix == TESS_CREATURE_UNRAVELING) &&
+                                           incoming->acHit && incoming->acHitInfo &&
+                                           (incoming->bumperFlags & BUMP_HIT) &&
+                                           !(incoming->bumperFlags & BUMP_NO_DAMAGE) &&
+                                           (!stunningHit || this->action != WOLFOS_ACTION_STUNNED);
+                const u8 pressureHealth = this->actor.colChkInfo.health;
+                if (pressureArmor) Tesseract_ApplyCreaturePressureArmor(play, &this->actor);
+
                 const bool sharedFooting = affix == TESS_CREATURE_ORDINARY && this->actor.colChkInfo.damage > 0 &&
                                            Tesseract_HasSharedFooting(play, &this->actor);
                 this->damageEffect = this->actor.colChkInfo.damageEffect;
@@ -1554,8 +1564,7 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                 }
                 bool steadfast = affix == TESS_CREATURE_STEADFAST && Tesseract_CreaturePackNearby(play, &this->actor);
 
-                if ((this->actor.colChkInfo.damageEffect == ENWF_DMGEFF_STUN) ||
-                    (this->actor.colChkInfo.damageEffect == ENWF_DMGEFF_UNDEF)) {
+                if (stunningHit) {
                     if (this->action != WOLFOS_ACTION_STUNNED) {
                         s16 stun = 80;
                         if (steadfast) stun = 40;
@@ -1589,6 +1598,14 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                         if (steadfast) this->skelAnime.playSpeed *= 1.65f;
                         else if (affix == TESS_CREATURE_GROUNDED) this->skelAnime.playSpeed *= 0.75f;
                     }
+                }
+                if (pressureArmor &&
+                    (this->action == WOLFOS_ACTION_STUNNED ||
+                     (this->action == WOLFOS_ACTION_DAMAGED && this->actor.colChkInfo.health < pressureHealth))) {
+                    // Both hurtboxes can report one attack. Distinct contacts cannot prove a single heavy hit.
+                    const bool singleHit = !other ||
+                                           (other->acHit == incoming->acHit && other->acHitInfo == incoming->acHitInfo);
+                    Tesseract_RecordCreatureArmorStagger(play, &this->actor, pressureHealth, singleHit);
                 }
             }
         }
