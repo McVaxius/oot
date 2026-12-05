@@ -30,6 +30,7 @@ extern "C" {
 #include "overlays/actors/ovl_En_Firefly/z_en_firefly.h"
 #include "overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "overlays/actors/ovl_En_Wf/z_en_wf.h"
+void EnFirefly_DiveAttack(EnFirefly* thisx, PlayState* play);
 extern PlayState* gPlayState;
 }
 
@@ -64,6 +65,13 @@ constexpr u8 WaitingBladeMaximumTicks = 60;
 constexpr u16 CreaturePressureArmorRules = 55;
 constexpr u16 CreatureSunderingRules = 57;
 constexpr u16 CreatureRearingRules = 58;
+constexpr u16 CreatureKeeseReactionRules = 60;
+constexpr u32 PotionWatchWindow = 90;
+constexpr u8 PotionWatchTurnTicks = 14;
+constexpr f32 PotionWatchRange = 150.0f;
+constexpr f32 PotionWatchHeight = 90.0f;
+constexpr Color_RGBA8 MarkedPreyColor{ 255, 109, 119, 255 };
+constexpr Color_RGBA8 PotionWatchColor{ 255, 184, 93, 255 };
 constexpr u8 HardenedArmorThreshold = 4;
 constexpr u8 HardenedArmorStrength = 2;
 constexpr u32 HardenedArmorTicks = 120;
@@ -282,6 +290,11 @@ constexpr CreatureAffix Affixes[] = {
       "Dodge its quick opening slash, then strike while it recovers!" },
     { TESS_CREATURE_REARING, Forest, "Rearing", "Raises its first claw sweep late in the windup",
       "Dodge when it raises its claws!" },
+    { TESS_CREATURE_MARKED_PREY, Fire, "of the Marked Prey",
+      "Marks the first fighter it hits and dives at them sooner",
+      "Guard the first dive or move away when it marks you!" },
+    { TESS_CREATURE_POTION_WATCH, Fire, "of the Potion Watch", "Turns toward a nearby fighter who uses a potion",
+      "It turns to watch whoever uses a potion nearby!" },
 };
 
 struct Member {
@@ -413,6 +426,10 @@ struct Encounter {
     decltype(riphunterBurst) grudgingStagger{};
     ChaserDodge chaser{};
     decltype(riphunterBurst) pouchSupply{};
+    RecentBurst markedPrey{};
+    RecentBurst potionWatch{};
+    bool markedPreySeen = false;
+    u8 potionWatchTicks = 0;
     StolenLight stolenLight[TESS_RECRUIT_COUNT]{};
     const Actor* ashFire = nullptr;
     bool temperedAsh = false;
@@ -567,6 +584,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureSunderingRules &&
             affix.id == TESS_CREATURE_BREATHLESS) continue;
         if (save.rulesVersion < CreatureRearingRules && affix.id == TESS_CREATURE_REARING) continue;
+        if (save.rulesVersion < CreatureKeeseReactionRules &&
+            (affix.id == TESS_CREATURE_MARKED_PREY || affix.id == TESS_CREATURE_POTION_WATCH)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -925,6 +944,9 @@ void Defeat(void* ptr) {
     if (!namedLead) AwardEnemyGear(actor, member);
 }
 
+Actor* RiphunterFighter(PlayState* play, u8 fighter);
+void DefenseSparks(PlayState* play, Actor* actor, Color_RGBA8 color);
+
 void Register() {
     auto* gi = GameInteractor::Instance;
     gi->RegisterGameHook<GameInteractor::AfterSceneCommands>([](s16) {
@@ -952,6 +974,11 @@ void Register() {
         if (ptr == current.grudgingStagger.actor) current.grudgingStagger = {};
         if (ptr == current.chaser.target) current.chaser = {};
         if (ptr == current.pouchSupply.actor) current.pouchSupply = {};
+        if (ptr == current.markedPrey.actor) current.markedPrey = {};
+        if (ptr == current.potionWatch.actor) {
+            current.potionWatch = {};
+            current.potionWatchTicks = 0;
+        }
         for (auto& recovery : current.spareStep) {
             if (recovery.wearer == ptr) recovery = {};
         }
@@ -976,6 +1003,9 @@ void Register() {
                 current.stingerDive = {};
                 current.patientPoisonArmed = false;
                 current.waitingBlade = {};
+                current.markedPrey = {};
+                current.potionWatch = {};
+                current.potionWatchTicks = 0;
             }
             m->actor = nullptr;
         }
@@ -987,6 +1017,20 @@ void Register() {
             ClearSnapshot();
             current = {};
             return;
+        }
+        if (auto& mark = current.markedPrey; mark.actor) {
+            const u32 age = gPlayState->gameplayFrames - mark.frame;
+            if (RiphunterFighter(gPlayState, mark.fighter) != mark.actor) {
+                mark = {};
+            } else if (age && age <= 30 && age % 10 == 0) {
+                DefenseSparks(gPlayState, mark.actor, MarkedPreyColor);
+            }
+        }
+        if (current.potionWatch.actor &&
+            (gPlayState->gameplayFrames - current.potionWatch.frame >= PotionWatchWindow ||
+             RiphunterFighter(gPlayState, current.potionWatch.fighter) != current.potionWatch.actor)) {
+            current.potionWatch = {};
+            current.potionWatchTicks = 0;
         }
         if (current.remaining && current.affix &&
             (current.affix->id == TESS_CREATURE_VENOMOUS || current.affix->id == TESS_CREATURE_SECOND_VENOM ||
@@ -2262,10 +2306,37 @@ static void ApplyTimedSlow(PlayState* play, const Actor* wearer, u8 fighter, int
     if (accepted) recovery = copy ? SpareStepRecovery{ wearer, copy, until } : SpareStepRecovery{};
 }
 
+static void MarkKeesePrey(PlayState* play, const Collider* receiver, const ColliderInfo* info) {
+    if (current.markedPreySeen || !current.room || !InRoom(play, *current.room) || play->roomCtx.status ||
+        play->transitionTrigger != TRANS_TRIGGER_OFF || play->transitionMode != TRANS_MODE_OFF ||
+        Tesseract_TrialRunning()) return;
+    auto* keese = LivePackMember(current.members[0]);
+    auto* target = receiver->actor;
+    if (!keese || keese->id != ACTOR_EN_FIREFLY || !target || receiver->shape != COLSHAPE_CYLINDER ||
+        receiver->ac != keese || (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) ||
+        (info->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT) return;
+    const auto* native = reinterpret_cast<const EnFirefly*>(keese);
+    // The post-damage caller proves HP loss; the receiver proves the source even if another body last touched AT.
+    if (native->actionFunc != EnFirefly_DiveAttack || native->affixDiveTell || info->acHit != &native->collider.base ||
+        info->acHitInfo != &native->collider.elements[0].info) return;
+    const u8 fighter = FighterId(play, target);
+    if (fighter >= TESS_RECRUIT_COUNT) return;
+    current.markedPreySeen = true;
+    Tesseract_CreatureTell(play, keese);
+    if (RiphunterFighter(play, fighter) == target) {
+        current.markedPrey = { target, play->gameplayFrames, fighter };
+        DefenseSparks(play, target, MarkedPreyColor);
+    }
+}
+
 extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
                                                 const ColliderInfo* info, bool leadWasGuarding) {
     if (!current.affix) return;
     const auto id = current.affix->id;
+    if (id == TESS_CREATURE_MARKED_PREY) {
+        MarkKeesePrey(play, receiver, info);
+        return;
+    }
     if (id == TESS_CREATURE_PATIENT_STINGER) {
         const auto* stinger = current.stingerDive.stinger;
         if (!current.patientPoisonArmed || !stinger || !Tesseract_FieldActive(play) ||
@@ -2568,15 +2639,64 @@ extern "C" Actor* Tesseract_GrudgingTarget(PlayState* play, const Actor* hunter,
     return target;
 }
 
-extern "C" void Tesseract_CreatureSupplyCommitted(PlayState* play, u8 fighter) {
+extern "C" Actor* Tesseract_KeeseMarkedTarget(PlayState* play, const Actor* keese) {
+    auto& mark = current.markedPrey;
+    if (!mark.actor || Tesseract_CreatureAffix(keese) != TESS_CREATURE_MARKED_PREY || !CastOwnerActive(play, keese)) {
+        return nullptr;
+    }
+    if (RiphunterFighter(play, mark.fighter) != mark.actor) mark = {};
+    return mark.actor;
+}
+
+extern "C" void Tesseract_KeeseEndMarkedApproach(const Actor* keese) {
+    if (keese == current.members[0].actor) current.markedPrey = {};
+}
+
+static bool NearPotionUser(Actor* keese, Actor* user) {
+    return Actor_WorldDistXZToActor(keese, user) < PotionWatchRange &&
+           std::fabs(keese->world.pos.y - user->world.pos.y) < PotionWatchHeight;
+}
+
+extern "C" void Tesseract_CreatureSupplyCommitted(PlayState* play, u8 fighter, bool potion) {
     if (!play || !gSaveContext.ship.tesseractEnabled || !current.room || !InRoom(play, *current.room) ||
-        Tesseract_CreatureAffix(current.members[0].actor) != TESS_CREATURE_POUCHSNIFF ||
         play->roomCtx.status || play->transitionTrigger != TRANS_TRIGGER_OFF || play->transitionMode != TRANS_MODE_OFF ||
         fighter >= TESS_RECRUIT_COUNT) return;
-    auto* hero = GET_PLAYER(play);
-    Actor* actor = fighter == 0 ? (hero ? &hero->actor : nullptr) :
-                   Tesseract_IsInParty(fighter) ? Tesseract_ActiveCompanion(fighter, true) : nullptr;
-    if (actor && actor->update) current.pouchSupply = { actor, play->gameplayFrames, fighter };
+    const auto affix = Tesseract_CreatureAffix(current.members[0].actor);
+    if (affix == TESS_CREATURE_POUCHSNIFF) {
+        auto* hero = GET_PLAYER(play);
+        Actor* actor = fighter == 0 ? (hero ? &hero->actor : nullptr) :
+                       Tesseract_IsInParty(fighter) ? Tesseract_ActiveCompanion(fighter, true) : nullptr;
+        if (actor && actor->update) current.pouchSupply = { actor, play->gameplayFrames, fighter };
+    } else if (potion && affix == TESS_CREATURE_POTION_WATCH && !Tesseract_TrialRunning()) {
+        auto* keese = LivePackMember(current.members[0]);
+        auto* user = RiphunterFighter(play, fighter);
+        // A manual drink commits before the stock end animation releases player control.
+        if (keese && user && NearPotionUser(keese, user)) {
+            current.potionWatch = { user, play->gameplayFrames, fighter };
+            current.potionWatchTicks = PotionWatchTurnTicks;
+        }
+    }
+}
+
+extern "C" bool Tesseract_KeeseTurnToRemedy(PlayState* play, Actor* keese) {
+    auto& watch = current.potionWatch;
+    if (!watch.actor || Tesseract_CreatureAffix(keese) != TESS_CREATURE_POTION_WATCH ||
+        (keese->flags & ACTOR_FLAG_ATTACHED_TO_ARROW) || (keese->bgCheckFlags & BGCHECKFLAG_WALL) ||
+        !CastOwnerActive(play, keese)) return false;
+    auto* user = RiphunterFighter(play, watch.fighter);
+    if (play->gameplayFrames - watch.frame >= PotionWatchWindow || user != watch.actor || !NearPotionUser(keese, user)) {
+        watch = {};
+        current.potionWatchTicks = 0;
+        return false;
+    }
+    if (current.potionWatchTicks == PotionWatchTurnTicks) {
+        DefenseSparks(play, keese, PotionWatchColor);
+        Audio_PlayActorSound2(keese, NA_SE_EN_FFLY_FLY);
+        Tesseract_CreatureTell(play, keese);
+    }
+    Math_ScaledStepToS(&keese->shape.rot.y, Actor_WorldYawTowardActor(keese, user), 0xA00);
+    if (--current.potionWatchTicks == 0) watch = {};
+    return true;
 }
 
 extern "C" Actor* Tesseract_PouchsniffTarget(PlayState* play, const Actor* hunter, u32* useFrame) {

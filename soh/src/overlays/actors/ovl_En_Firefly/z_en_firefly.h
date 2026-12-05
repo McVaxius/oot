@@ -26,6 +26,8 @@ typedef struct EnFirefly {
     s16 affixDriftTicks;
     s16 affixDriftYaw;
     bool affixDriftSpent;
+    bool affixMarkedDive;
+    u8 affixMarkedApproachTicks;
 } EnFirefly;
 
 typedef enum {

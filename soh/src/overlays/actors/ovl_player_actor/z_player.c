@@ -14556,7 +14556,7 @@ static void Player_ConsumeCombatBottle(PlayState* play, Player* this) {
         const bool potion = before >= ITEM_POTION_RED && before <= ITEM_POTION_BLUE;
         if ((after == ITEM_BOTTLE && (potion || before == ITEM_FAIRY || before == ITEM_MILK_HALF)) ||
             (before == ITEM_MILK_BOTTLE && after == ITEM_MILK_HALF)) {
-            Tesseract_CreatureSupplyCommitted(play, 0);
+            Tesseract_CreatureSupplyCommitted(play, 0, potion);
         }
     }
 }

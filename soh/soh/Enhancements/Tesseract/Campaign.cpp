@@ -289,7 +289,7 @@ bool Tesseract_UseRedPotion(PlayState* play, u8 provider, u8 recipient) {
 
     Tesseract_ClearRecentRevival(recipient);
     EmptyBottle(play, static_cast<u8>(potion - items));
-    Tesseract_CreatureSupplyCommitted(play, provider);
+    Tesseract_CreatureSupplyCommitted(play, provider, true);
     return true;
 }
 
@@ -335,7 +335,7 @@ bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
         const u8 owner = Tesseract_BottleFairyOwner(slot);
         if (owner == fighter + 1) {
             EmptyBottle(play, slot);
-            Tesseract_CreatureSupplyCommitted(play, fighter);
+            Tesseract_CreatureSupplyCommitted(play, fighter, false);
             return true;
         }
         if (!fighter && !owner && available == SLOT_NONE) available = slot;
@@ -351,6 +351,6 @@ bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
         }
     }
     EmptyBottle(play, available);
-    Tesseract_CreatureSupplyCommitted(play, fighter);
+    Tesseract_CreatureSupplyCommitted(play, fighter, false);
     return true;
 }

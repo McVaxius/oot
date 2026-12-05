@@ -119,6 +119,8 @@ typedef enum {
     TESS_CREATURE_UNRAVELING = 150,
     TESS_CREATURE_BREATHLESS = 152,
     TESS_CREATURE_REARING = 153,
+    TESS_CREATURE_MARKED_PREY = 154,
+    TESS_CREATURE_POTION_WATCH = 155,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -174,7 +176,10 @@ Actor* Tesseract_RiphunterTarget(PlayState* play, const Actor* hunter, u32* burs
 void Tesseract_GrudgingStagger(PlayState* play, Actor* wolf, const ColliderInfo* hit,
                              const ColliderInfo* other);
 Actor* Tesseract_GrudgingTarget(PlayState* play, const Actor* hunter, u32* staggerFrame);
-void Tesseract_CreatureSupplyCommitted(PlayState* play, u8 fighter);
+void Tesseract_CreatureSupplyCommitted(PlayState* play, u8 fighter, bool potion);
+Actor* Tesseract_KeeseMarkedTarget(PlayState* play, const Actor* keese);
+void Tesseract_KeeseEndMarkedApproach(const Actor* keese);
+bool Tesseract_KeeseTurnToRemedy(PlayState* play, Actor* keese);
 Actor* Tesseract_PouchsniffTarget(PlayState* play, const Actor* hunter, u32* useFrame);
 void Tesseract_CreatureCastCommitted(PlayState* play, u8 fighter);
 void Tesseract_CreatureLeadCastEnded(PlayState* play, bool recovered);

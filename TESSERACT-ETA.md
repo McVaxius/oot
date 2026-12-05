@@ -2,15 +2,15 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 05:45 EST.** **219 of 400 affix IDs verified**, with **181 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 25 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 05:49 EST.** **221 of 400 affix IDs verified**, with **179 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 59 | 76/100 | 24 |
-| Creature suffixes | 29 | 34/100 | 66 |
+| Creature suffixes | 29 | 36/100 | 64 |
 | Equipment prefixes | 47 | 50/100 | 50 |
 | Equipment suffixes | 49 | 59/100 | 41 |
-| **Total** | **184** | **219/400** | **181** |
+| **Total** | **184** | **221/400** | **179** |
 
 The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 53. Build 107 verified Rearing and Counterspell Bell. Build 108 passed the Marked Prey and Potion Watch field comparisons. Build 109 verified Open Palm. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -68,9 +68,11 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 
 **Open Palm verified.** Morpha awarded the Legendary Prism Focus and a separate game reopened the earned copy. After an unused ward expired, wounded Link recovered 2 MP. Absorbing a fireball consumed the ward and left his mana unchanged. The suffix-clear and prior-rule controls also left him at 12 MP. December 5 has added **35 verified IDs**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
+**Two Fire Temple Keese suffixes verified.** Marked Prey made the next dive start early and raised its speed from 4 to 6 after a body hit. A shield block left the mark clear. Potion Watch turned the Keese toward Rauru when he used a red potion on Link. The previous rules produced the same heal without the turn. December 5 has added **37 verified IDs**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 181 IDs would take 19, 13, and 10 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **13 to 25 active days**, with **16 to 19** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 179 IDs would take 18, 12, and 9 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **12 to 24 active days**, with **15 to 18** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
 
 ## 2026-12-04 · America/Toronto
 

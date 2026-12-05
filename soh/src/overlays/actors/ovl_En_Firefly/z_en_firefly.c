@@ -210,6 +210,7 @@ void EnFirefly_SetupFlyIdle(EnFirefly* this) {
     this->targetPitch = ((this->maxAltitude < this->actor.world.pos.y) ? 0xC00 : -0xC00) + 0x1554;
     this->skelAnime.playSpeed = 1.0f;
     this->actionFunc = EnFirefly_FlyIdle;
+    this->affixMarkedApproachTicks = 0;
 }
 
 void EnFirefly_SetupFall(EnFirefly* this) {
@@ -422,9 +423,22 @@ void EnFirefly_FlyIdle(EnFirefly* this, PlayState* play) {
     if (this->actor.bgCheckFlags & BGCHECKFLAG_WALL) {
         Math_SmoothStepToS(&this->actor.shape.rot.y, this->actor.wallYaw, 2, 0xC00, 0x300);
     }
-    if ((this->timer == 0) && (this->actor.xzDistToPlayer < 200.0f) && (Player_GetMask(play) != PLAYER_MASK_SKULL) &&
+    if (Tesseract_KeeseTurnToRemedy(play, &this->actor)) return;
+    Actor* marked = Tesseract_KeeseMarkedTarget(play, &this->actor);
+    const bool maskAllowsDive = Player_GetMask(play) != PLAYER_MASK_SKULL;
+    const bool markedInRange = marked && maskAllowsDive && Actor_WorldDistXZToActor(&this->actor, marked) < 200.0f;
+    if (!markedInRange) {
+        this->affixMarkedApproachTicks = 0;
+    } else if (this->affixMarkedApproachTicks < 24) {
+        ++this->affixMarkedApproachTicks;
+    }
+    const bool ready = (this->timer == 0) || (this->affixMarkedApproachTicks == 24);
+    if (ready && (markedInRange || this->actor.xzDistToPlayer < 200.0f) && maskAllowsDive &&
         GameInteractor_Should(VB_KEESE_DO_DIVE_ATTACK, true, this)) {
         EnFirefly_SetupDiveAttack(this);
+        this->affixMarkedDive = markedInRange;
+        // A marked fighter outside native reach can escape the bonus when an ordinary dive triggers instead.
+        if (marked && !markedInRange) Tesseract_KeeseEndMarkedApproach(&this->actor);
     }
 }
 
@@ -467,6 +481,13 @@ void EnFirefly_DiveAttack(EnFirefly* this, PlayState* play) {
     Player* player = GET_PLAYER(play);
     Vec3f preyPos;
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
+    Actor* marked = this->affixMarkedDive ? Tesseract_KeeseMarkedTarget(play, &this->actor) : NULL;
+    if (this->affixMarkedDive && !marked) {
+        EnFirefly_SetupFlyAway(this);
+        return;
+    }
+    const s16 preyYaw = marked ? Actor_WorldYawTowardActor(&this->actor, marked) : this->actor.yawTowardsPlayer;
+    const bool facingPrey = ABS((s16)(preyYaw - this->actor.shape.rot.y)) < 0x2800;
 
     SkelAnime_Update(&this->skelAnime);
     if ((affix == TESS_CREATURE_FLEET || affix == TESS_CREATURE_FROSTBITTEN) && this->affixDiveTell > 0) {
@@ -480,25 +501,26 @@ void EnFirefly_DiveAttack(EnFirefly* this, PlayState* play) {
     if (this->timer != 0) {
         this->timer--;
     }
-    Math_StepToF(&this->actor.speedXZ, 4.0f, 0.5f);
+    const bool faster = marked && facingPrey && !(this->actor.bgCheckFlags & BGCHECKFLAG_WALL);
+    Math_StepToF(&this->actor.speedXZ, faster ? 6.0f : 4.0f, faster ? 0.75f : 0.5f);
     if (this->actor.bgCheckFlags & BGCHECKFLAG_WALL) {
         Math_SmoothStepToS(&this->actor.shape.rot.y, this->actor.wallYaw, 2, 0xC00, 0x300);
         Math_ScaledStepToS(&this->actor.shape.rot.x, this->targetPitch, 0x100);
-    } else if (Actor_IsFacingPlayer(&this->actor, 0x2800)) {
+    } else if (facingPrey) {
         if (Animation_OnFrame(&this->skelAnime, 4.0f)) {
             this->skelAnime.playSpeed = 0.0f;
             this->skelAnime.curFrame = 4.0f;
         }
-        Math_SmoothStepToS(&this->actor.shape.rot.y, this->actor.yawTowardsPlayer, 2, 0xC00, 0x300);
-        preyPos.x = player->actor.world.pos.x;
-        preyPos.y = player->actor.world.pos.y + 20.0f;
-        preyPos.z = player->actor.world.pos.z;
+        Math_SmoothStepToS(&this->actor.shape.rot.y, preyYaw, 2, 0xC00, 0x300);
+        preyPos = marked ? marked->world.pos : player->actor.world.pos;
+        preyPos.y += 20.0f;
         Math_SmoothStepToS(&this->actor.shape.rot.x, Actor_WorldPitchTowardPoint(&this->actor, &preyPos) + 0x1554, 2,
                            0x400, 0x100);
     } else {
         this->skelAnime.playSpeed = 1.5f;
-        if (this->actor.xzDistToPlayer > 80.0f) {
-            Math_SmoothStepToS(&this->actor.shape.rot.y, this->actor.yawTowardsPlayer, 2, 0xC00, 0x300);
+        const f32 distance = marked ? Actor_WorldDistXZToActor(&this->actor, marked) : this->actor.xzDistToPlayer;
+        if (marked || distance > 80.0f) {
+            Math_SmoothStepToS(&this->actor.shape.rot.y, preyYaw, 2, 0xC00, 0x300);
         }
         if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
             this->targetPitch = 0x954;
@@ -623,7 +645,7 @@ void EnFirefly_Perch(EnFirefly* this, PlayState* play) {
         this->timer = 1;
     }
 
-    if (this->actor.xzDistToPlayer < 120.0f) {
+    if (!Tesseract_KeeseTurnToRemedy(play, &this->actor) && this->actor.xzDistToPlayer < 120.0f) {
         EnFirefly_SetupDisturbDiveAttack(this);
     }
 }
@@ -739,8 +761,13 @@ void EnFirefly_Update(Actor* thisx, PlayState* play2) {
     EnFirefly_UpdateDamage(this, play);
 
     this->actionFunc(this, play);
+    if (this->affixMarkedDive && this->actionFunc != EnFirefly_DiveAttack) {
+        Tesseract_KeeseEndMarkedApproach(&this->actor);
+        this->affixMarkedDive = false;
+    }
 
     if (!(this->actor.flags & ACTOR_FLAG_ATTACHED_TO_ARROW)) {
+        if (this->actionFunc == EnFirefly_FlyAway) Tesseract_KeeseTurnToRemedy(play, &this->actor);
         if ((this->actor.colChkInfo.health == 0) || (this->actionFunc == EnFirefly_Stunned)) {
             Actor_MoveXZGravity(&this->actor);
         } else {
