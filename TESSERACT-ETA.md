@@ -2,30 +2,32 @@
 
 ## 2026-12-05 · America/Toronto
 
-**230 of 400 affix IDs verified**, up **46** from today's opening 184. **170 remain**, and **4 of 7 stages have passed**. The Windows RC estimate is **12 to 23 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.
+**231 of 400 affix IDs verified**, up **47** from today's opening 184. **169 remain**, and **4 of 7 stages have passed**. The Windows RC estimate is **12 to 23 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.
 
-On Windows build 113, Gatewatching held its sector until Link came within reach and Crowdshy moved out of a group before attacking. Both earlier-rule controls kept their ordinary attacks (`1527d535e`).
+At the 11:52 a.m. EST pause, Twin Lanes, Sundering and Power Drain had passed their native Windows comparisons and landed locally.
 
-The Forest Temple comparisons also verified Hauntbound’s Light Arrow retreat and Returning Guard’s reduction in shield recoil. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+Stock Windows Release 118 built successfully. Its diagnostic build is ready for Quenched, Broken Pattern and Spent Shell. Their gameplay checks are pending. [Pause checkpoint](docs/tesseract-plan.md#december-5-pause-after-windows-build-118)
 
 | Affix | Observed on Windows | Still to verify |
 | --- | --- | --- |
+| Sounding and Stagger Debt | Sounding's frontal arrow used the stock turn. Two weak sword hits advanced Stagger Debt to 2. | Land an unseen-side shot. For Stagger Debt, reach 3 and land a separate hit in the extra opening. |
+| Unspent Wrath | A Deku Nut interrupted the brace. The Wolfos's next claw dealt 4 HP with one banked point. | Verify a damaging follow-up under earlier rules, the uninterrupted comparison and the two-point cap. |
 | Twin Lanes | The original Wolfos marked and fired left, right and left. The first shot took 3 HP. The earlier rules produced a Drenched claw hit for 3 HP. | Complete. |
 | Hauntbound | After a Light Arrow the named Wolfos retreated 26.14 units along the shot’s direction, then attacked. Both the normal arrow and prior-rules Light Arrow produced a hit and a later claw without a retreat. | Complete. |
 | Returning Guard | After two distinct Wolfos blocks the next shield recoil fell from 18 to 13.5. After expiry, with the suffix cleared, and with two attackers on rules 53, recoil stayed at 18. King Dodongo’s award and separate cold reload also passed. | Complete. |
-| Small Mercy | Rauru's first emergency potion healed Link from 136 to 320 HP and cleared Slow. With the suffix cleared, the same heal left Slow active. | Earn the item from Morpha and reopen the earned save. The latest Hookshot attempt ended before a confirmed sword hit. |
+| Small Mercy | Rauru's first emergency potion healed Link from 136 to 320 HP and cleared Slow. With the suffix cleared, the same heal left Slow active. | Earn the item from Morpha and reopen it, then compare the prior rules. The earlier test looked for sword contact too early in the frame. The corrected diagnostic is ready. |
 | Redoubt | After Shield Stance protected Rauru, a Hulking Wolfos claw cost Nabooru 12 HP. Both controls also cost 12 HP. | Protect two different allies in one fight, then verify the armor benefit. King Dodongo's award and a cold reopen are also pending. |
-| Late Relief | On build 117, the native Red and Blue Potion saves both showed 96 HP fitted and 112 HP under the previous rules. Blue refilled magic to 48. | Earn the Field Coat from Gohma and check the same copy in a separate cold load, including the prior-rule comparison. |
-| Power Drain | On rules 66 the named Stinger twice took Link from 320 to 313 HP and from 7 to 4 Power. Its later dive had no mark. | Land a second damaging dive in the same encounter and one under rules 65. The observed comparison dives missed. |
+| Late Relief | Red and Blue Potions took Link from 48 to 96 HP fitted and from 48 to 112 under earlier rules. Blue refilled magic to 48. | Earn the Field Coat from Gohma and reopen the earned copy on both rules. The interrupted reward session closed without a boss claim. |
+| Power Drain | The first damaging Stinger dive drained Power from 7 to 4. A second damaging dive left it at 4. The earlier-rules dive dealt the same 7 HP damage and left Power at 7. | Complete. |
 | Sundering | A Spike dealt 24 HP and activated Wound Knot. The named dive weakened Impa's armor, so the next Spike dealt 22 HP. The same sequence under earlier rules dealt 18 HP on the last hit. | Complete. |
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 59 | 82/100 | 18 |
-| Creature suffixes | 29 | 38/100 | 62 |
+| Creature suffixes | 29 | 39/100 | 61 |
 | Equipment prefixes | 47 | 50/100 | 50 |
 | Equipment suffixes | 49 | 60/100 | 40 |
-| **Total** | **184** | **230/400** | **170** |
+| **Total** | **184** | **231/400** | **169** |
 
 The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 56. Both new saves reopened on Windows, and the completed rules-13 source still loaded with its original bytes. Build 107 verified Rearing and Counterspell Bell. Build 108 passed the Marked Prey and Potion Watch field comparisons. Build 109 verified Open Palm and Wallguard. Build 110 verified the Ledgewise correction. Build 111 verified Dimming Wards. Build 113 verified Gatewatching and Crowdshy. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -93,7 +95,7 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 170 IDs would take 17, 12, and 9 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **12 to 23 active days**, with **15 to 18** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 169 IDs would take 17, 12, and 9 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **12 to 23 active days**, with **15 to 18** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
 
 ## 2026-12-04 · America/Toronto
 
