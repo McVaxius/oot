@@ -2109,15 +2109,18 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
 
     f32 speed = 0.0f;
     s16 yaw = actor->yawTowardsPlayer;
-    if (order != TESS_PACK_HOLD) {
+    if (order != TESS_PACK_HOLD && order != TESS_PACK_WALLGUARD) {
         const f32 distance = Math_Vec3f_DistXZ(&actor->world.pos, &destination);
         if (distance > 13.0f) {
             yaw = Actor_WorldYawTowardPoint(actor, &destination);
-            if (order == TESS_PACK_RETREAT && !Tesseract_CreatureLane(play, &actor->world.pos, yaw, 22.0f)) {
+            const bool ledgewise = order == TESS_PACK_RETREAT &&
+                                   Tesseract_CreatureAffix(actor) == TESS_CREATURE_LEDGEWISE;
+            if (order == TESS_PACK_RETREAT && !ledgewise &&
+                !Tesseract_CreatureLane(play, &actor->world.pos, yaw, 22.0f)) {
                 yaw += 0x2000;
                 if (!Tesseract_CreatureLane(play, &actor->world.pos, yaw, 22.0f)) yaw -= 0x4000;
             }
-            if (Tesseract_CreatureLane(play, &actor->world.pos, yaw, 13.0f)) {
+            if (ledgewise || Tesseract_CreatureLane(play, &actor->world.pos, yaw, 13.0f)) {
                 if (order == TESS_PACK_HURRIED_RETREAT) {
                     speed = 8.0f;
                 } else {
@@ -2134,6 +2137,11 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
         Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_CRY);
     }
 
+    if ((!moving || this->packOrder != order) &&
+        (order == TESS_PACK_WALLGUARD ||
+         (order == TESS_PACK_RETREAT && Tesseract_CreatureAffix(actor) == TESS_CREATURE_LEDGEWISE))) {
+        Tesseract_CreatureTell(play, actor);
+    }
     this->packOrder = order;
     this->action = WOLFOS_ACTION_PACK_MOVE;
     this->slashStatus = 0;

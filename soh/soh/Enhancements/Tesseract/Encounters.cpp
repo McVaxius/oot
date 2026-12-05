@@ -66,6 +66,7 @@ constexpr u16 CreaturePressureArmorRules = 55;
 constexpr u16 CreatureSunderingRules = 57;
 constexpr u16 CreatureRearingRules = 58;
 constexpr u16 CreatureKeeseReactionRules = 60;
+constexpr u16 CreatureTerrainTacticsRules = 62;
 constexpr u32 PotionWatchWindow = 90;
 constexpr u8 PotionWatchTurnTicks = 14;
 constexpr f32 PotionWatchRange = 150.0f;
@@ -295,6 +296,10 @@ constexpr CreatureAffix Affixes[] = {
       "Guard the first dive or move away when it marks you!" },
     { TESS_CREATURE_POTION_WATCH, Fire, "of the Potion Watch", "Turns toward a nearby fighter who uses a potion",
       "It turns to watch whoever uses a potion nearby!" },
+    { TESS_CREATURE_LEDGEWISE, Forest, "Ledgewise", "Moves onto stable ground near a drop",
+      "It backs away from ledges!" },
+    { TESS_CREATURE_WALLGUARD, Forest, "Wallguard", "Turns to face you with a wall at its back",
+      "It holds against the wall and turns to face you!" },
 };
 
 struct Member {
@@ -586,6 +591,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureRearingRules && affix.id == TESS_CREATURE_REARING) continue;
         if (save.rulesVersion < CreatureKeeseReactionRules &&
             (affix.id == TESS_CREATURE_MARKED_PREY || affix.id == TESS_CREATURE_POTION_WATCH)) continue;
+        if (save.rulesVersion < CreatureTerrainTacticsRules &&
+            (affix.id == TESS_CREATURE_LEDGEWISE || affix.id == TESS_CREATURE_WALLGUARD)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1108,13 +1115,19 @@ bool ClearLine(PlayState* play, Vec3f from, Vec3f to) {
     return !BgCheck_EntityLineTest1(&play->colCtx, &from, &to, &hit, &poly, true, true, true, true, &bg);
 }
 
-bool SafeFloor(PlayState* play, Vec3f& point) {
+bool SafeFloor(PlayState* play, Vec3f& point, bool stableTerrain = false) {
     Vec3f above = point;
     above.y += 22.0f;
     CollisionPoly* poly = nullptr;
     s32 bg;
     const auto floor = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bg, &above);
-    if (!poly || std::fabs(floor - point.y) > 20.0f) return false;
+    if (!poly || std::fabs(floor - point.y) > (stableTerrain ? 10.0f : 20.0f)) return false;
+    if (stableTerrain) {
+        if (bg != BGCHECK_SCENE || poly->normal.y < 0x6000 ||
+            SurfaceType_GetSceneExitIndex(&play->colCtx, poly, bg)) return false;
+        const auto property = func_80041EA4(&play->colCtx, poly, bg);
+        if (property == FLOOR_PROPERTY_5 || property == FLOOR_PROPERTY_12) return false;
+    }
     const auto type = SurfaceType_GetFloorType(&play->colCtx, poly, bg);
     if (type == FLOOR_TYPE_2 || type == FLOOR_TYPE_3 || type == FLOOR_TYPE_9) return false;
     point.y = floor;
@@ -1366,6 +1379,80 @@ TesseractPackOrder PanickedOrder(PlayState* play, Actor* wolf, Actor& target, bo
         return TESS_PACK_NO_ORDER;
     }
     return TESS_PACK_RETREAT;
+}
+
+TesseractPackOrder TerrainWolfosOrder(PlayState* play, Actor* actor, Actor& target, TesseractCreatureAffix affix,
+                                      Vec3f& destination) {
+    if (!FormationCombatLive(play) || actor->freezeTimer || actor->xzDistToPlayer > 145.0f ||
+        std::fabs(actor->yDistToPlayer) > (affix == TESS_CREATURE_WALLGUARD ? 32.0f : 60.0f)) {
+        return TESS_PACK_NO_ORDER;
+    }
+
+    Vec3f feet = actor->world.pos;
+    if (!SafeFloor(play, feet, true)) return TESS_PACK_NO_ORDER;
+    Vec3f chest = feet;
+    chest.y += 24.0f;
+    Vec3f targetChest = target.world.pos;
+    targetChest.y += 24.0f;
+    if (!ClearLine(play, chest, targetChest)) return TESS_PACK_NO_ORDER;
+    Vec3f hit;
+    CollisionPoly* poly = nullptr;
+    s32 bg;
+    if (affix == TESS_CREATURE_WALLGUARD) {
+        // A solid room wall must actually be behind the direction the Wolfos will face.
+        const s16 facing = Actor_WorldYawTowardActor(actor, &target);
+        Vec3f rear = Along(chest, facing + 0x8000, 60.0f);
+        if (!BgCheck_EntityLineTest1(&play->colCtx, &chest, &rear, &hit, &poly, true, false, false, false, &bg) ||
+            !poly || bg != BGCHECK_SCENE || std::abs(poly->normal.y) > COLPOLY_SNORMAL(0.2f) ||
+            COLPOLY_GET_NORMAL(poly->normal.x) * Math_SinS(facing) +
+                    COLPOLY_GET_NORMAL(poly->normal.z) * Math_CosS(facing) < 0.65f) {
+            return TESS_PACK_NO_ORDER;
+        }
+        // Once lined up in close range, let the stock attack and defense decisions run.
+        if (actor->xzDistToPlayer < 76.0f && Actor_IsFacingPlayer(actor, 0x0C00)) return TESS_PACK_NO_ORDER;
+        return TESS_PACK_WALLGUARD;
+    }
+
+    const auto* wolf = reinterpret_cast<const EnWf*>(actor);
+    const bool terrainOrder = wolf->action == WOLFOS_ACTION_PACK_MOVE &&
+                              (wolf->packOrder == TESS_PACK_RETREAT || wolf->packOrder == TESS_PACK_HOLD);
+    const bool withdrawing = terrainOrder && wolf->packOrder == TESS_PACK_RETREAT;
+    const f32 lookAhead = withdrawing ? 54.0f : 32.0f;
+    bool nearDrop = false;
+    for (s32 i = 0; i < 8; ++i) {
+        const s16 outward = static_cast<s16>(i * 0x2000);
+        Vec3f end = Along(chest, outward, lookAhead);
+        if (BgCheck_EntityLineTest1(&play->colCtx, &chest, &end, &hit, &poly, true, false, false, false, &bg)) continue;
+        Vec3f above = end;
+        const f32 lower = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bg, &above);
+        if (poly && lower >= feet.y - 22.0f) continue;
+        nearDrop = true;
+
+        const s16 inward = static_cast<s16>(outward + 0x8000);
+        for (const s16 yaw : { inward, static_cast<s16>(inward - 0x2000), static_cast<s16>(inward + 0x2000) }) {
+            if (!Tesseract_CreatureLane(play, &feet, yaw, 38.0f)) continue;
+            bool supported = true;
+            for (const f32 step : { 10.0f, 20.0f, 30.0f, 38.0f }) {
+                Vec3f center = Along(feet, yaw, step);
+                Vec3f left = Along(center, yaw - 0x4000, 12.0f);
+                Vec3f right = Along(center, yaw + 0x4000, 12.0f);
+                if (!SafeFloor(play, center, true) || !SafeFloor(play, left, true) || !SafeFloor(play, right, true)) {
+                    supported = false;
+                    break;
+                }
+            }
+            if (!supported) continue;
+            destination = Along(feet, yaw, 38.0f);
+            return TESS_PACK_RETREAT;
+        }
+    }
+    // Hold the buffer only while the direct approach remains unsafe.
+    const bool checkApproach = nearDrop || (terrainOrder && feet.y - target.world.pos.y > 22.0f);
+    if (checkApproach &&
+        !Tesseract_CreatureLane(play, &feet, Actor_WorldYawTowardActor(actor, &target), actor->xzDistToPlayer)) {
+        return TESS_PACK_HOLD;
+    }
+    return TESS_PACK_NO_ORDER;
 }
 
 bool ReturnLane(PlayState* play, Actor* actor, Actor& target, Vec3f& destination) {
@@ -3360,6 +3447,17 @@ extern "C" void Tesseract_SignalShieldLine(PlayState* play, Actor* actor) {
 extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor* actor, bool ready, bool recovering,
                                                          Vec3f* destination) {
     const auto affix = PackAffix(play);
+    Actor* named = current.members[0].actor;
+    const auto terrainAffix = Tesseract_CreatureAffix(named);
+    if (actor && actor == named && actor->id == ACTOR_EN_WF &&
+        (terrainAffix == TESS_CREATURE_LEDGEWISE || terrainAffix == TESS_CREATURE_WALLGUARD)) {
+        if (!ready || !current.room || !InRoom(play, *current.room) || Tesseract_TrialRunning()) {
+            return TESS_PACK_NO_ORDER;
+        }
+        auto* target = GET_PLAYER(play);
+        return target ? TerrainWolfosOrder(play, actor, target->actor, terrainAffix, *destination)
+                      : TESS_PACK_NO_ORDER;
+    }
     if (affix == TESS_CREATURE_ORDINARY) return TESS_PACK_NO_ORDER;
     auto* member = Find(actor);
     auto* lead = LivePackMember(current.members[0]);
