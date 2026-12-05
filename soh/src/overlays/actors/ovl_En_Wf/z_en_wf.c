@@ -1982,7 +1982,11 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
                 if (!Tesseract_CreatureLane(play, &actor->world.pos, yaw, 22.0f)) yaw -= 0x4000;
             }
             if (Tesseract_CreatureLane(play, &actor->world.pos, yaw, 13.0f)) {
-                speed = order == TESS_PACK_INTERCEPT || order == TESS_PACK_RETREAT ? 6.0f : 5.0f;
+                if (order == TESS_PACK_HURRIED_RETREAT) {
+                    speed = 8.0f;
+                } else {
+                    speed = order == TESS_PACK_INTERCEPT || order == TESS_PACK_RETREAT ? 6.0f : 5.0f;
+                }
             }
         }
     }
@@ -1999,7 +2003,8 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
     this->slashStatus = 0;
     actor->speedXZ = speed;
     actor->world.rot.y = yaw;
-    const s16 facing = speed == 0.0f || order == TESS_PACK_COVER || order == TESS_PACK_RETREAT
+    const s16 facing = speed == 0.0f || order == TESS_PACK_COVER || order == TESS_PACK_RETREAT ||
+                               order == TESS_PACK_HURRIED_RETREAT
                            ? actor->yawTowardsPlayer : yaw;
     Math_ScaledStepToS(&actor->shape.rot.y, facing, 0x1800);
     EnWf_SetupAction(this, EnWf_PackMove);
