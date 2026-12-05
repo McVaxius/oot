@@ -672,7 +672,9 @@ void EnFirefly_UpdateDamage(EnFirefly* this, PlayState* play) {
         Actor_SetDropFlag(&this->actor, &this->collider.elements[0].info, 1);
 
         if ((this->actor.colChkInfo.damageEffect != 0) || (this->actor.colChkInfo.damage != 0)) {
+            const bool alive = this->actor.colChkInfo.health != 0;
             if (Actor_ApplyDamage(&this->actor) == 0) {
+                if (alive) Tesseract_AshenPackmateDefeated(play, &this->actor, &this->collider.elements[0].info);
                 Enemy_StartFinishingBlow(play, &this->actor);
                 this->actor.flags &= ~ACTOR_FLAG_ATTENTION_ENABLED;
             }
@@ -681,7 +683,10 @@ void EnFirefly_UpdateDamage(EnFirefly* this, PlayState* play) {
 
             if (damageEffect == 2) { // Din's Fire
                 if (this->actor.params == KEESE_ICE_FLY) {
+                    const bool wasStillAlive = this->actor.colChkInfo.health != 0;
                     this->actor.colChkInfo.health = 0;
+                    if (wasStillAlive)
+                        Tesseract_AshenPackmateDefeated(play, &this->actor, &this->collider.elements[0].info);
                     Enemy_StartFinishingBlow(play, &this->actor);
                     EnFirefly_Combust(this, play);
                     EnFirefly_SetupFall(this);

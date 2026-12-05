@@ -50,6 +50,8 @@ constexpr u16 CreatureDuelRules = 22;
 constexpr u16 CreatureFocusRules = 25;
 constexpr u16 CreatureSupplyRules = 28;
 constexpr u16 CreatureDodgeFlankRules = 31;
+constexpr u16 CreatureWitnessRules = 35;
+constexpr u32 AshenWitnessTicks = 90;
 constexpr u16 CreatureRetreatRules = 32;
 constexpr u32 ChaserRepeatWindow = 220;
 constexpr u32 ChaserPursuitWindow = 100;
@@ -191,6 +193,7 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_BACKBITER, Forest, "Backbiter", "Closes on an exposed flank and turns slowly into its slash", "Watch your flank as it turns to strike!" },
     { TESS_CREATURE_REAR_GUARD, Forest, "of the Rear Guard", "Speeds nearby packmates' retreat with a warning cry", "Its warning makes the pack retreat faster!" },
     { TESS_CREATURE_FALSE_RETREAT, Forest, "of the False Retreat", "Withdraws before calling the pack back", "It calls the pack back after retreating!" },
+    { TESS_CREATURE_ASHEN_WITNESSES, Fire, "of Ashen Witnesses", "Marks the fighter who defeats a nearby packmate with elemental weakness", "Keep the marked fighter away from elemental attacks!" },
 };
 
 struct Member {
@@ -243,6 +246,11 @@ struct RecentBurst {
 enum class FirstPackStrike { Pending, Packmate, Resolved };
 enum class RetreatPhase { Ready, Withdrawing, Returning, Spent };
 
+struct AshenMark {
+    Actor* recipient = nullptr;
+    u32 frame = 0;
+};
+
 struct Encounter {
     const PackRoom* room = nullptr;
     Member members[3 * MaxNativePackSize]{};
@@ -256,6 +264,7 @@ struct Encounter {
     u32 frostSlowUntil[TESS_RECRUIT_COUNT]{};
     u8 poisonFrames[TESS_RECRUIT_COUNT]{};
     bool strongPoison[TESS_RECRUIT_COUNT]{};
+    AshenMark ashenMarks[TESS_RECRUIT_COUNT]{};
     SuffixField suffixField{};
     u32 recentCastUntil[TESS_RECRUIT_COUNT]{};
     bool leadCastPending = false;
@@ -376,6 +385,9 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         }
         if (save.rulesVersion < CreatureRetreatRules &&
             (affix.id == TESS_CREATURE_REAR_GUARD || affix.id == TESS_CREATURE_FALSE_RETREAT)) {
+            continue;
+        }
+        if (save.rulesVersion < CreatureWitnessRules && affix.id == TESS_CREATURE_ASHEN_WITNESSES) {
             continue;
         }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -758,6 +770,11 @@ void Register() {
         if (ptr == current.grudgingStagger.actor) current.grudgingStagger = {};
         if (ptr == current.chaser.target) current.chaser = {};
         if (ptr == current.pouchSupply.actor) current.pouchSupply = {};
+        if (current.affix && current.affix->id == TESS_CREATURE_ASHEN_WITNESSES) {
+            for (auto& mark : current.ashenMarks) {
+                if (mark.recipient == ptr) mark = {};
+            }
+        }
         if (current.affix && current.affix->id == TESS_CREATURE_STOLEN_LIGHT) {
             for (auto& light : current.stolenLight) {
                 if (light.attack == ptr) light.attack = nullptr;
@@ -1634,7 +1651,7 @@ extern "C" Actor* Tesseract_RiphunterTarget(PlayState* play, const Actor* hunter
     return target;
 }
 
-static u8 GrudgingHitFighter(PlayState* play, const ColliderInfo* hit) {
+static u8 NativeHitFighter(PlayState* play, const ColliderInfo* hit) {
     if (!hit || !hit->acHit || !hit->acHitInfo || !(hit->bumperFlags & BUMP_HIT) ||
         (hit->bumperFlags & BUMP_NO_DAMAGE) || !(hit->acHit->atFlags & AT_TYPE_PLAYER) || !hit->acHit->actor) {
         return TESS_RECRUIT_COUNT;
@@ -1686,10 +1703,28 @@ extern "C" void Tesseract_GrudgingStagger(PlayState* play, Actor* wolf, const Co
         !LivePackMember(current.members[0]) || !GET_PLAYER(play)) return;
 
     // Native damage is shared by both cylinders. Credit a fighter only if all contacts agree on the owner.
-    const u8 fighter = GrudgingHitFighter(play, hit);
-    if (fighter >= TESS_RECRUIT_COUNT || (other && GrudgingHitFighter(play, other) != fighter)) return;
+    const u8 fighter = NativeHitFighter(play, hit);
+    if (fighter >= TESS_RECRUIT_COUNT || (other && NativeHitFighter(play, other) != fighter)) return;
     if (auto* owner = RiphunterFighter(play, fighter)) {
         current.grudgingStagger = { owner, play->gameplayFrames, fighter };
+    }
+}
+
+extern "C" void Tesseract_AshenPackmateDefeated(PlayState* play, Actor* keese, const ColliderInfo* hit) {
+    if (!current.room || !InRoom(play, *current.room) || !GET_PLAYER(play) ||
+        Tesseract_CreatureAffix(current.members[0].actor) != TESS_CREATURE_ASHEN_WITNESSES) return;
+    Actor* lead = LivePackMember(current.members[0]);
+    const Member* peer = Find(keese);
+    if (!lead || !peer || peer == &current.members[0] || !peer->prepared || peer->defeated ||
+        keese->id != ACTOR_EN_FIREFLY || keese->room != current.room->room || keese->colChkInfo.health ||
+        Actor_WorldDistXYZToActor(lead, keese) > 130.0f ||
+        hit != &reinterpret_cast<EnFirefly*>(keese)->collider.elements[0].info) return;
+
+    const u8 fighter = NativeHitFighter(play, hit);
+    if (auto* recipient = RiphunterFighter(play, fighter)) {
+        current.ashenMarks[fighter] = { recipient, play->gameplayFrames };
+        Tesseract_CreatureTell(play, lead);
+        DefenseSparks(play, recipient, { 255, 137, 84, 255 });
     }
 }
 
@@ -1881,6 +1916,32 @@ f32 EmptyBannerDamage(const Collider* attack, const Collider* target, const Coll
 
 extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                               const ColliderInfo* hit, f32 damage, f32* steadyDamage) {
+    if (current.affix && current.affix->id == TESS_CREATURE_ASHEN_WITNESSES &&
+        InRoom(play, *current.room) && attack->actor && hit->acHitInfo &&
+        (attack->atFlags & AT_TYPE_ENEMY) && target->actor &&
+        !(target->acFlags & (AC_HARD | AC_NO_DAMAGE)) && !(hit->bumperFlags & BUMP_NO_DAMAGE)) {
+        const auto* player = GET_PLAYER(play);
+        // A native shield bounce only takes priority over Link's own body damage.
+        if (player && target == &player->cylinder.base && (player->shieldQuad.base.acFlags & AC_BOUNCED)) {
+            return damage;
+        }
+
+        const auto addDamage = [steadyDamage, damage](f32 bonus) {
+            if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += bonus;
+            return damage + bonus;
+        };
+        const u8 affinity = TesseractGear::IncomingAffinity(*attack->actor, hit->acHitInfo->toucher.effect);
+        if (affinity == TESS_AFFINITY_FIRE || affinity == TESS_AFFINITY_ICE || affinity == TESS_AFFINITY_MAGIC) {
+            const u8 fighter = FighterId(play, target->actor);
+            if (fighter < TESS_RECRUIT_COUNT) {
+                const auto& mark = current.ashenMarks[fighter];
+                if (mark.recipient == target->actor && RiphunterFighter(play, fighter) == mark.recipient &&
+                    play->gameplayFrames - mark.frame < AshenWitnessTicks) {
+                    return addDamage(std::max(1.0f, std::floor(damage * 0.25f)));
+                }
+            }
+        }
+    }
     if (current.affix && current.affix->id == TESS_CREATURE_RALLYING_CRY && InRoom(play, *current.room)) {
         return RallyingCryDamage(play, attack, target, hit, damage);
     }

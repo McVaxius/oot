@@ -91,6 +91,7 @@ typedef enum {
     TESS_CREATURE_EMPTY_BANNER = 122,
     TESS_CREATURE_RALLYING_CRY = 123,
     TESS_CREATURE_SPLIT_PACK = 124,
+    TESS_CREATURE_ASHEN_WITNESSES = 125,
     TESS_CREATURE_REAR_GUARD = 129,
     TESS_CREATURE_FALSE_RETREAT = 130,
 } TesseractCreatureAffix;
@@ -141,6 +142,7 @@ void Tesseract_CreatureLeadCastEnded(PlayState* play, bool recovered);
 void Tesseract_CreatureLightAttack(PlayState* play, u8 fighter, const Actor* attack);
 void Tesseract_CreatureWaterHit(PlayState* play, Actor* target);
 void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor);
+void Tesseract_AshenPackmateDefeated(PlayState* play, Actor* keese, const ColliderInfo* hit);
 f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                    const ColliderInfo* hit, f32 damage, f32* steadyDamage);
 void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, const ColliderInfo* hit, bool tailOnly);
