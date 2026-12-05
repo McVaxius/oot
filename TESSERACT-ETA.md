@@ -2,15 +2,15 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 02:53 EST.** **203 of 400 affix IDs verified**, with **197 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 26 active development days**, or **17 to 20 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 02:54 EST.** **204 of 400 affix IDs verified**, with **196 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 26 active development days**, or **17 to 20 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 59 | 70/100 | 30 |
 | Creature suffixes | 29 | 31/100 | 69 |
 | Equipment prefixes | 47 | 50/100 | 50 |
-| Equipment suffixes | 49 | 52/100 | 48 |
-| **Total** | **184** | **203/400** | **197** |
+| Equipment suffixes | 49 | 53/100 | 47 |
+| **Total** | **184** | **204/400** | **196** |
 
 The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 47. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -38,9 +38,11 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 
 **New campaign default verified.** Five Windows game processes covered fresh and New Game+ creation, both independent cold loads, and reopening the original rules-13 source. New campaigns now select verified cohorts through rules 47. Existing saves keep their recorded rules. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
+**Safe Passage verified.** Morpha awarded the Water Tether. With its suffix equipped, the rescued ally moved 2.56 units per tick through Long Shadow, compared with 2.08 for the same rescue with the suffix cleared. The effect lasted 80 ticks. The native comparison screen showed the full effect on both copies. December 5 has added 20 affixes since the opening count of 184. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 197 IDs would take 20, 14, and 10 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **13 to 26 active days**, with **17 to 20** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 196 IDs would take 20, 14, and 10 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **13 to 26 active days**, with **17 to 20** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
 
 ## 2026-12-04 · America/Toronto
 

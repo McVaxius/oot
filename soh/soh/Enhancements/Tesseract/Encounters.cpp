@@ -3730,13 +3730,19 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
     }
 }
 
+static f32 ResistMovementSlow(PlayState* play, const Actor* fighter, f32 speed) {
+    const int resistance = Tesseract_SafePassageResistance(play, FighterId(play, fighter), fighter);
+    return speed + (1.0f - speed) * (resistance * 0.01f);
+}
+
 extern "C" f32 Tesseract_CreatureElementSpeed(PlayState* play, const Actor* fighter) {
     if (!current.affix || !InRoom(play, *current.room)) return 1.0f;
     const auto id = current.affix->id;
     if (id == TESS_CREATURE_FROSTBITTEN || id == TESS_CREATURE_BITTER_WIND ||
         id == TESS_CREATURE_THREADCASTING) {
         const u8 recipient = FighterId(play, fighter);
-        return recipient < TESS_RECRUIT_COUNT && play->gameplayFrames < current.frostSlowUntil[recipient] ? 0.55f : 1.0f;
+        return recipient < TESS_RECRUIT_COUNT && play->gameplayFrames < current.frostSlowUntil[recipient]
+                   ? ResistMovementSlow(play, fighter, 0.55f) : 1.0f;
     }
     if ((id != TESS_CREATURE_STEAMING && id != TESS_CREATURE_RIMECLAD) || !current.members[0].actor) return 1.0f;
     if (fighter == &GET_PLAYER(play)->actor && !(fighter->bgCheckFlags & BGCHECKFLAG_GROUND)) return 1.0f;
@@ -3744,7 +3750,9 @@ extern "C" f32 Tesseract_CreatureElementSpeed(PlayState* play, const Actor* figh
         if (hazard.ticks <= 0 || hazard.elapsed < 4 || std::fabs(fighter->world.pos.y - hazard.point.y) > 12.0f) continue;
         const float x = fighter->world.pos.x - hazard.point.x;
         const float z = fighter->world.pos.z - hazard.point.z;
-        if (x * x + z * z < hazard.radiusLimit * hazard.radiusLimit) return id == TESS_CREATURE_RIMECLAD ? 0.48f : 0.59f;
+        if (x * x + z * z < hazard.radiusLimit * hazard.radiusLimit) {
+            return ResistMovementSlow(play, fighter, id == TESS_CREATURE_RIMECLAD ? 0.48f : 0.59f);
+        }
     }
     return 1.0f;
 }
@@ -3760,11 +3768,13 @@ extern "C" f32 Tesseract_CreatureTerrainSpeed(PlayState* play, const Actor* figh
     const float x = fighter->world.pos.x - hazard.point.x;
     const float z = fighter->world.pos.z - hazard.point.z;
     if (id == TESS_CREATURE_BRIAR_PATCH) {
-        return x * x + z * z < hazard.radiusLimit * hazard.radiusLimit ? 0.20f : 1.0f;
+        return x * x + z * z < hazard.radiusLimit * hazard.radiusLimit
+                   ? ResistMovementSlow(play, fighter, 0.20f) : 1.0f;
     }
     const float sinYaw = Math_SinS(hazard.yaw);
     const float cosYaw = Math_CosS(hazard.yaw);
     const float forward = x * sinYaw + z * cosYaw;
     const float across = x * cosYaw - z * sinYaw;
-    return forward > 0 && forward < 110 && std::fabs(across) < 16 ? 0.52f : 1.0f;
+    return forward > 0 && forward < 110 && std::fabs(across) < 16
+               ? ResistMovementSlow(play, fighter, 0.52f) : 1.0f;
 }

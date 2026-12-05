@@ -90,7 +90,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Full-Power Poison tick resist", "Low-HP Rauru remedy", "Last Rauru remedy", "Fresh revival remedy",
                                   "Ground movement", "Targeted aim", "Spell damage", "Attack mana cost",
                                   "Slow recovery", "Support mana cost", "Basic cutting damage", "Shield stagger",
-                                  "Heavy windup pushback", "Ward recipient Light resistance" };
+                                  "Heavy windup pushback", "Ward recipient Light resistance", "Safe Passage movement resistance" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -107,7 +107,7 @@ enum class Stream : u32 {
     BossMagicPrefix,
     NamedPoisonSuffix = 38, QuestPoisonSuffix, MinibossPoisonSuffix, BossPoisonSuffix,
     BossPouchSuffix = 42, BossFirstAidSuffix = 43, BossIronrootPrefix = 44, BossSpareStepSuffix = 45, BossThirdCupSuffix = 46,
-    BossWardingBellSuffix = 47
+    BossWardingBellSuffix = 47, BossSafePassageSuffix = 48
 };
 constexpr u32 GearRules = 2;
 constexpr u16 BasicSuffixRules = 4;
@@ -431,6 +431,8 @@ constexpr u16 ThirdCupRules = 41;
 constexpr u8 LongVigilId = 47;
 constexpr u8 WardingBellId = 49;
 constexpr u16 WardingBellRules = 46;
+constexpr u8 SafePassageId = 46;
+constexpr u16 SafePassageRules = 49;
 constexpr SuffixEntry ClearBlood = {
     "of Clear Blood", PoisonTickReduction, 30, 1u << Stamina, BodyGear | Accessories, Magic,
 };
@@ -446,6 +448,9 @@ constexpr SuffixEntry LongVigil = {
 };
 constexpr SuffixEntry WardingBell = {
     "of the Warding Bell", WardingBellLightResistance, WardingBellResistance, 0, BaseBit(TESS_PRISM_FOCUS), Rare,
+};
+constexpr SuffixEntry SafePassage = {
+    "of Safe Passage", SafePassageMovementResistance, SafePassageResistance, 0, BaseBit(TESS_WATER_TETHER), Rare,
 };
 
 constexpr SuffixEntry RescueBow = {
@@ -467,6 +472,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == ThirdCupId) return &ThirdCup;
     if (suffix == LongVigilId) return &LongVigil;
     if (suffix == WardingBellId) return &WardingBell;
+    if (suffix == SafePassageId) return &SafePassage;
     if (!suffix || suffix > ARRAY_COUNT(Suffixes)) return nullptr;
     const auto& entry = Suffixes[suffix - 1];
     return entry.name ? &entry : nullptr;
@@ -484,6 +490,10 @@ std::string SuffixValue(const TesseractGearCopy& copy) {
     if (copy.suffix == WardingBellId) {
         return "After Spell Ward absorbs a hit, its recipient gains +" + std::to_string(WardingBellResistance) +
                "% Light resistance for " + std::to_string(WardingBellTicks) + " field ticks";
+    }
+    if (copy.suffix == SafePassageId) {
+        return "Rescue Line reduces the rescued ally's movement slowdowns by " +
+               std::to_string(SafePassageResistance) + "% for " + std::to_string(SafePassageTicks) + " field ticks";
     }
     const auto* suffix = SuffixFor(copy.suffix);
     if (!suffix) return {};
@@ -702,6 +712,11 @@ bool WornWardingBell(u8 fighter) {
         gSaveContext.ship.tesseract.rulesVersion < WardingBellRules) return false;
     const auto* focus = Worn(fighter, TESS_OFF_HAND);
     return focus && focus->suffix == WardingBellId && ValidSuffix(*focus, WardingBellId);
+}
+bool WornSafePassage() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < SafePassageRules) return false;
+    const auto* tether = Worn(TESS_RECRUIT_RUTO, TESS_MAIN_HAND);
+    return tether && tether->suffix == SafePassageId && ValidSuffix(*tether, SafePassageId);
 }
 static bool EquippedPrefix(u8 fighter, u8 prefix) {
     if (!gSaveContext.ship.tesseractEnabled) return false;
@@ -1420,6 +1435,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         if (gSaveContext.ship.tesseract.rulesVersion >= WardingBellRules && !copy.suffix &&
             ValidSuffix(copy, WardingBellId) && Dice(Stream::BossWardingBellSuffix, claim)() % 3 == 0) {
             copy.suffix = WardingBellId;
+        }
+        if (gSaveContext.ship.tesseract.rulesVersion >= SafePassageRules && !copy.suffix &&
+            ValidSuffix(copy, SafePassageId) && Dice(Stream::BossSafePassageSuffix, claim)() % 3 == 0) {
+            copy.suffix = SafePassageId;
         }
     } else {
         NameRolledDrawback(copy, rng);

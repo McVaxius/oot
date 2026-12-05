@@ -392,6 +392,9 @@ std::string CompareSuffixValue(const TesseractGearCopy& copy) {
         case WardingBellLightResistance:
             return "Ward block: target +" + std::to_string(WardingBellResistance) + "% Light resist " +
                    std::to_string(WardingBellTicks) + " ticks";
+        case SafePassageMovementResistance:
+            return "Rescue Line ally: " + std::to_string(SafePassageResistance) + "% less slow for " +
+                   std::to_string(SafePassageTicks) + " ticks";
         case SupportManaCost:
             return "Pay full. Every " + std::to_string(ThirdCupCastCount) + "rd successful aid refunds " +
                    std::to_string(ThirdCupManaRefund) + " MP";
