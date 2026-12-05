@@ -777,7 +777,7 @@ void EnWf_SetupSlash(EnWf* this) {
     this->colliderSpheres.base.atFlags &= ~AT_BOUNCED;
     this->actor.shape.rot.y = this->actor.yawTowardsPlayer;
     this->actor.speedXZ = 0.0f;
-    if (affix == TESS_CREATURE_FRONTBREAKER) this->riphunterSlash = false;
+    if (affix == TESS_CREATURE_FRONTBREAKER || affix == TESS_CREATURE_WARDSEEKER) this->riphunterSlash = false;
     if (affix == TESS_CREATURE_FEIGNING && this->action != WOLFOS_ACTION_FEIGN_SLASH) {
         this->action = WOLFOS_ACTION_FEIGN_SLASH;
         this->actionTimer = 0;
@@ -2007,8 +2007,14 @@ static void EnWf_UpdateDirectedHunt(EnWf* this, PlayState* play, TesseractCreatu
     if (!ready && !pursuing && !winding) return;
 
     u32 targetFrame = 0;
-    Actor* target = affix == TESS_CREATURE_GRUDGING ? Tesseract_GrudgingTarget(play, actor, &targetFrame)
-                                                     : Tesseract_RiphunterTarget(play, actor, &targetFrame);
+    Actor* target;
+    if (affix == TESS_CREATURE_POUCHSNIFF) {
+        target = Tesseract_PouchsniffTarget(play, actor, &targetFrame);
+    } else if (affix == TESS_CREATURE_GRUDGING) {
+        target = Tesseract_GrudgingTarget(play, actor, &targetFrame);
+    } else {
+        target = Tesseract_RiphunterTarget(play, actor, &targetFrame);
+    }
     bool grounded = (actor->bgCheckFlags & BGCHECKFLAG_GROUND) && !(actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW);
     if (pursuing || winding) {
         if (!target || !grounded || targetFrame != this->riphunterBurstFrame) {
@@ -2095,7 +2101,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
 
     if (this->actor.colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC) {
         EnWf_TryPackOrder(this, play);
-        if (affix == TESS_CREATURE_RIPHUNTER || affix == TESS_CREATURE_GRUDGING) {
+        if (affix == TESS_CREATURE_RIPHUNTER || affix == TESS_CREATURE_GRUDGING || affix == TESS_CREATURE_POUCHSNIFF) {
             EnWf_UpdateDirectedHunt(this, play, affix);
         }
         f32 speed = this->actor.speedXZ;

@@ -48,6 +48,8 @@ constexpr u16 CreaturePackSuffixRules = 17;
 constexpr u16 CreatureRallySplitRules = 19;
 constexpr u16 CreatureDuelRules = 22;
 constexpr u16 CreatureFocusRules = 25;
+constexpr u16 CreatureSupplyRules = 28;
+constexpr u32 PouchsniffWindow = 160;
 constexpr u32 GrudgingWindow = 128;
 constexpr u32 RiphunterWindow = 48;
 constexpr u8 PoisonTickInterval = 20;
@@ -179,6 +181,8 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_DUELIST, Forest, "Duelist", "Controls distance against the fighter targeting it", "Watch its spacing when you lock on!" },
     { TESS_CREATURE_STRAGGLEHOUND, Forest, "Stragglehound", "Closes on isolated fighters", "Stay near your allies to avoid its pursuit!" },
     { TESS_CREATURE_FRONTBREAKER, Forest, "Frontbreaker", "Closes on guarding fighters to slash at their guard", "Expect pressure when you raise your guard!" },
+    { TESS_CREATURE_POUCHSNIFF, Forest, "Pouchsniff", "Pursues the fighter who just used a combat supply", "It goes after the fighter who used the supply!" },
+    { TESS_CREATURE_WARDSEEKER, Forest, "Wardseeker", "Closes on fighters with a live ward", "It goes after allies with a ward!" },
 };
 
 struct Member {
@@ -240,6 +244,7 @@ struct Encounter {
     bool leadCastPending = false;
     RecentBurst riphunterBurst{};
     decltype(riphunterBurst) grudgingStagger{};
+    decltype(riphunterBurst) pouchSupply{};
     StolenLight stolenLight[TESS_RECRUIT_COUNT]{};
     const Actor* ashFire = nullptr;
     bool temperedAsh = false;
@@ -339,6 +344,10 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         }
         if (save.rulesVersion < CreatureFocusRules &&
             (affix.id == TESS_CREATURE_STRAGGLEHOUND || affix.id == TESS_CREATURE_FRONTBREAKER)) {
+            continue;
+        }
+        if (save.rulesVersion < CreatureSupplyRules &&
+            (affix.id == TESS_CREATURE_POUCHSNIFF || affix.id == TESS_CREATURE_WARDSEEKER)) {
             continue;
         }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -719,6 +728,7 @@ void Register() {
         if (ptr == current.ashFire) current.ashFire = nullptr;
         if (ptr == current.riphunterBurst.actor) current.riphunterBurst = {};
         if (ptr == current.grudgingStagger.actor) current.grudgingStagger = {};
+        if (ptr == current.pouchSupply.actor) current.pouchSupply = {};
         if (current.affix && current.affix->id == TESS_CREATURE_STOLEN_LIGHT) {
             for (auto& light : current.stolenLight) {
                 if (light.attack == ptr) light.attack = nullptr;
@@ -867,7 +877,7 @@ TesseractCreatureAffix PackAffix(PlayState* play) {
     const bool pack = (affix >= TESS_CREATURE_DOMINANT && affix <= TESS_CREATURE_TRUCEBOUND) ||
                       affix == TESS_CREATURE_RALLYING_CRY || affix == TESS_CREATURE_SPLIT_PACK ||
                       affix == TESS_CREATURE_DUELIST || affix == TESS_CREATURE_STRAGGLEHOUND ||
-                      affix == TESS_CREATURE_FRONTBREAKER;
+                      affix == TESS_CREATURE_FRONTBREAKER || affix == TESS_CREATURE_WARDSEEKER;
     return pack && InRoom(play, *current.room) ? affix : TESS_CREATURE_ORDINARY;
 }
 
@@ -1519,6 +1529,29 @@ extern "C" Actor* Tesseract_GrudgingTarget(PlayState* play, const Actor* hunter,
     return target;
 }
 
+extern "C" void Tesseract_CreatureSupplyCommitted(PlayState* play, u8 fighter) {
+    if (!play || !gSaveContext.ship.tesseractEnabled || !current.room || !InRoom(play, *current.room) ||
+        Tesseract_CreatureAffix(current.members[0].actor) != TESS_CREATURE_POUCHSNIFF ||
+        play->roomCtx.status || play->transitionTrigger != TRANS_TRIGGER_OFF || play->transitionMode != TRANS_MODE_OFF ||
+        fighter >= TESS_RECRUIT_COUNT) return;
+    auto* hero = GET_PLAYER(play);
+    Actor* actor = fighter == 0 ? (hero ? &hero->actor : nullptr) :
+                   Tesseract_IsInParty(fighter) ? Tesseract_ActiveCompanion(fighter, true) : nullptr;
+    if (actor && actor->update) current.pouchSupply = { actor, play->gameplayFrames, fighter };
+}
+
+extern "C" Actor* Tesseract_PouchsniffTarget(PlayState* play, const Actor* hunter, u32* useFrame) {
+    const auto& use = current.pouchSupply;
+    if (!use.actor || !current.room || !InRoom(play, *current.room) ||
+        Tesseract_CreatureAffix(hunter) != TESS_CREATURE_POUCHSNIFF || hunter != LivePackMember(current.members[0]) ||
+        play->gameplayFrames - use.frame >= PouchsniffWindow || Player_InCsMode(play) || play->roomCtx.status ||
+        play->transitionTrigger != TRANS_TRIGGER_OFF || play->transitionMode != TRANS_MODE_OFF) return nullptr;
+    auto* target = RiphunterFighter(play, use.fighter);
+    if (target != use.actor || !PackmatesClose(play, current.members[0].actor, target, 160.0f)) return nullptr;
+    *useFrame = use.frame;
+    return target;
+}
+
 extern "C" void Tesseract_CreatureCastCommitted(PlayState* play, u8 fighter) {
     if (fighter >= TESS_RECRUIT_COUNT || !current.affix || current.affix->id != TESS_CREATURE_DRY_WELLSPRING ||
         !InRoom(play, *current.room)) return;
@@ -1929,7 +1962,8 @@ static TesseractPackOrder FocusPackOrder(PlayState* play, Actor* wolf, Player* p
     if (!ready || play->roomCtx.status || play->transitionTrigger != TRANS_TRIGGER_OFF ||
         play->transitionMode != TRANS_MODE_OFF) return TESS_PACK_NO_ORDER;
     const auto* native = reinterpret_cast<const EnWf*>(wolf);
-    const bool pressure = affix == TESS_CREATURE_FRONTBREAKER;
+    const bool seekingWard = affix == TESS_CREATURE_WARDSEEKER;
+    const bool pressure = seekingWard || affix == TESS_CREATURE_FRONTBREAKER;
     if (pressure && native->affixCooldown) return TESS_PACK_NO_ORDER;
 
     Actor* fighters[TESS_RECRUIT_COUNT]{};
@@ -1949,7 +1983,9 @@ static TesseractPackOrder FocusPackOrder(PlayState* play, Actor* wolf, Player* p
         if (!fighter) continue;
         const f32 distance = Actor_WorldDistXZToActor(wolf, fighter);
         if (distance >= nearest || !PackmatesClose(play, wolf, fighter, reach)) continue;
-        if (pressure) {
+        if (seekingWard) {
+            if (!Tesseract_FieldHasWard(play, id)) continue;
+        } else if (pressure) {
             const bool guarding = id == 0
                 ? player->currentShield != PLAYER_SHIELD_NONE && (player->stateFlags1 & PLAYER_STATE1_SHIELDING)
                 : Tesseract_FieldIsGuarding(play, id);
@@ -2002,7 +2038,8 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
     if (affix == TESS_CREATURE_DUELIST) {
         return actor == lead ? DuelistOrder(play, actor, player, ready, destination) : TESS_PACK_NO_ORDER;
     }
-    if (affix == TESS_CREATURE_STRAGGLEHOUND || affix == TESS_CREATURE_FRONTBREAKER) {
+    if (affix == TESS_CREATURE_STRAGGLEHOUND || affix == TESS_CREATURE_FRONTBREAKER ||
+        affix == TESS_CREATURE_WARDSEEKER) {
         return actor == lead ? FocusPackOrder(play, actor, player, affix, ready, destination) : TESS_PACK_NO_ORDER;
     }
     if (actor != lead) {

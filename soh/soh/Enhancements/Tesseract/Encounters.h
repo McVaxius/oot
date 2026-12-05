@@ -62,6 +62,8 @@ typedef enum {
     TESS_CREATURE_RIPHUNTER = 52,
     TESS_CREATURE_GRUDGING = 53,
     TESS_CREATURE_DUELIST = 54,
+    TESS_CREATURE_POUCHSNIFF = 55,
+    TESS_CREATURE_WARDSEEKER = 56,
     TESS_CREATURE_STRAGGLEHOUND = 57,
     TESS_CREATURE_FRONTBREAKER = 58,
     TESS_CREATURE_SECOND_BELL = 101,
@@ -125,6 +127,8 @@ Actor* Tesseract_RiphunterTarget(PlayState* play, const Actor* hunter, u32* burs
 void Tesseract_GrudgingStagger(PlayState* play, Actor* wolf, const ColliderInfo* hit,
                              const ColliderInfo* other);
 Actor* Tesseract_GrudgingTarget(PlayState* play, const Actor* hunter, u32* staggerFrame);
+void Tesseract_CreatureSupplyCommitted(PlayState* play, u8 fighter);
+Actor* Tesseract_PouchsniffTarget(PlayState* play, const Actor* hunter, u32* useFrame);
 void Tesseract_CreatureCastCommitted(PlayState* play, u8 fighter);
 void Tesseract_CreatureLeadCastEnded(PlayState* play, bool recovered);
 void Tesseract_CreatureLightAttack(PlayState* play, u8 fighter, const Actor* attack);

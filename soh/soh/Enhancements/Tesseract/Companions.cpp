@@ -3694,6 +3694,48 @@ f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target) {
     return opened ? 2.0f : 0.0f;
 }
 
+extern "C" bool Tesseract_FieldHasWard(PlayState* play, u8 id) {
+    if (!FieldActive(play) || regrouping || Tesseract_TrialRunning()) return false;
+    auto* target = LivingAlly(play, id);
+    if (!target) return false;
+    if (id == TESS_RECRUIT_NONE && gSaveContext.nayrusLoveTimer > 0 && gSaveContext.nayrusLoveTimer < 1200) {
+        for (const Actor* spell = play->actorCtx.actorLists[ACTORCAT_ITEMACTION].head; spell; spell = spell->next) {
+            if (spell->id == ACTOR_MAGIC_DARK && !spell->init && spell->update) return true;
+        }
+    }
+
+    auto hasCharge = [target, id](const AllyWard& ward) {
+        return ward.ticks && std::any_of(ward.charges.begin(), ward.charges.end(), [target, id](const auto& charge) {
+            return charge.ally == target && charge.id == id && !charge.pending && !charge.contact;
+        });
+    };
+    for (u8 caster : { TESS_RECRUIT_NAVI, TESS_RECRUIT_RAURU, TESS_RECRUIT_RUTO, TESS_RECRUIT_NABOORU }) {
+        auto* owner = active[caster];
+        if (!owner || LivingAlly(play, caster) != &owner->actor) continue;
+        if (caster == TESS_RECRUIT_NABOORU) {
+            if (EquippedArtifact(caster, ArtifactEffect::SolarAegis) && hasCharge(owner->solarWard)) return true;
+            TesseractFighterSheet sheet{};
+            if (owner->action == TESS_ACTION_L70 && owner->guarding && !owner->burst &&
+                Tesseract_CanUseTechnique(caster, TESS_ACTION_L70) && hasCharge(owner->shieldStance) &&
+                NearbyWardAlly(play, *owner, id, sheet) == target) return true;
+            continue;
+        }
+        if (owner->ward && Actor_WorldDistXZToActor(&owner->actor, target) <= 83.0f &&
+            std::fabs(owner->actor.world.pos.y - target->world.pos.y) <= 60.0f) return true;
+
+        const bool navi = caster == TESS_RECRUIT_NAVI;
+        const bool water = caster == TESS_RECRUIT_RUTO;
+        if (navi && !VisibleInRoom(play, GET_PLAYER(play)->naviActor)) continue;
+        if (water && (id == caster || id == TESS_RECRUIT_NAVI || owner->burst ||
+                      !Tesseract_CanUseTechnique(caster, TESS_ACTION_L55))) continue;
+        const auto& ward = navi ? owner->naviWard : owner->spellWard;
+        if (!ward.ticks || (water ? ward.charges[0].pending : !hasCharge(ward))) continue;
+        TesseractFighterSheet sheet{};
+        if (NearbyWardAlly(play, *owner, id, sheet) == target) return true;
+    }
+    return false;
+}
+
 extern "C" bool Tesseract_FieldIsGuarding(PlayState* play, u8 fighter) {
     if (fighter >= TESS_RECRUIT_COUNT || !FieldActive(play) || regrouping) return false;
     const auto* ally = active[fighter];

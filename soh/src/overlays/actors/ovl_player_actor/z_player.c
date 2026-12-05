@@ -14496,6 +14496,23 @@ void Player_Action_8084E9AC(Player* this, PlayState* play) {
     }
 }
 
+static void Player_ConsumeCombatBottle(PlayState* play, Player* this) {
+    const u8 button = this->heldItemButton;
+    const u8 slot = button > 0 && button <= ARRAY_COUNT(gSaveContext.equips.cButtonSlots)
+                        ? gSaveContext.equips.cButtonSlots[button - 1] : SLOT_NONE;
+    const bool leadBottle = this == GET_PLAYER(play) && slot >= SLOT_BOTTLE_1 && slot <= SLOT_BOTTLE_4;
+    const u8 before = leadBottle ? gSaveContext.inventory.items[slot] : ITEM_NONE;
+    Player_UpdateBottleHeld(play, this, ITEM_BOTTLE, PLAYER_IA_BOTTLE);
+    if (leadBottle) {
+        const u8 after = gSaveContext.inventory.items[slot];
+        const bool potion = before >= ITEM_POTION_RED && before <= ITEM_POTION_BLUE;
+        if ((after == ITEM_BOTTLE && (potion || before == ITEM_FAIRY || before == ITEM_MILK_HALF)) ||
+            (before == ITEM_MILK_BOTTLE && after == ITEM_MILK_HALF)) {
+            Tesseract_CreatureSupplyCommitted(play, 0);
+        }
+    }
+}
+
 void Player_Action_8084EAC0(Player* this, PlayState* play) {
     if (LinkAnimation_Update(play, &this->skelAnime)) {
         if (this->av2.actionVar2 == 0) {
@@ -14547,7 +14564,7 @@ void Player_Action_8084EAC0(Player* this, PlayState* play) {
         if ((gSaveContext.healthAccumulator == 0) && (gSaveContext.magicState != MAGIC_STATE_FILL)) {
             Player_AnimChangeOnceMorphAdjusted(play, this, &gPlayerAnim_link_bottle_drink_demo_end);
             this->av2.actionVar2 = 2;
-            Player_UpdateBottleHeld(play, this, ITEM_BOTTLE, PLAYER_IA_BOTTLE);
+            Player_ConsumeCombatBottle(play, this);
         }
         Player_PlayVoiceSfx(this, NA_SE_VO_LI_DRINK - SFX_FLAG);
     } else if ((this->av2.actionVar2 == 2) && LinkAnimation_OnFrame(&this->skelAnime, 29.0f)) {
@@ -14665,7 +14682,7 @@ void Player_Action_8084EED8(Player* this, PlayState* play) {
 
     if (LinkAnimation_OnFrame(&this->skelAnime, 37.0f)) {
         Player_SpawnFairy(play, this, &this->leftHandPos, &D_80854A1C, FAIRY_REVIVE_BOTTLE);
-        Player_UpdateBottleHeld(play, this, ITEM_BOTTLE, PLAYER_IA_BOTTLE);
+        Player_ConsumeCombatBottle(play, this);
         Player_PlaySfx(this, NA_SE_EV_BOTTLE_CAP_OPEN);
         Player_PlaySfx(this, NA_SE_EV_FIATY_HEAL - SFX_FLAG);
     } else if (LinkAnimation_OnFrame(&this->skelAnime, 47.0f)) {

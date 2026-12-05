@@ -15,6 +15,7 @@ extern "C" {
 const Actor* Tesseract_PeekLeadSteady(PlayState* play, u32* grantFrame);
 void Tesseract_ConsumeLeadSteady(PlayState* play, const Actor* source, u32 grantFrame);
 bool Tesseract_FieldCanTarget(PlayState* play, const Actor* target);
+bool Tesseract_FieldHasWard(PlayState* play, u8 fighter);
 bool Tesseract_FieldIsGuarding(PlayState* play, u8 fighter);
 bool Tesseract_FieldActive(PlayState* play);
 bool Tesseract_FieldWindingUp(Actor* target);

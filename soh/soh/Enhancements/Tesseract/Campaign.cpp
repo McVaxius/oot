@@ -1,4 +1,5 @@
 #include "Campaign.h"
+#include "Encounters.h"
 #include "Gear.hpp"
 #include "GearSave.h"
 #include "soh/util.h"
@@ -288,6 +289,7 @@ bool Tesseract_UseRedPotion(PlayState* play, u8 provider, u8 recipient) {
 
     Tesseract_ClearRecentRevival(recipient);
     EmptyBottle(play, static_cast<u8>(potion - items));
+    Tesseract_CreatureSupplyCommitted(play, provider);
     return true;
 }
 
@@ -333,6 +335,7 @@ bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
         const u8 owner = Tesseract_BottleFairyOwner(slot);
         if (owner == fighter + 1) {
             EmptyBottle(play, slot);
+            Tesseract_CreatureSupplyCommitted(play, fighter);
             return true;
         }
         if (!fighter && !owner && available == SLOT_NONE) available = slot;
@@ -348,5 +351,6 @@ bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
         }
     }
     EmptyBottle(play, available);
+    Tesseract_CreatureSupplyCommitted(play, fighter);
     return true;
 }
