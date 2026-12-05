@@ -4985,6 +4985,12 @@ s32 func_808382DC(Player* this, PlayState* play) {
                     if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && canTakeHit) {
                         Tesseract_CreatureCastAcceptedHit(play, &this->cylinder.base,
                                                          &this->cylinder.info, wasGuarding);
+                        if (gSaveContext.health > 0) {
+                            const s32 loss = healthBefore - gSaveContext.health +
+                                             (s32)gSaveContext.ship.tesseract.fighters[0].hpSpent - (s32)hpSpentBefore;
+                            Tesseract_RecordWoundKnot(play, TESS_RECRUIT_NONE, &this->cylinder.base,
+                                                    &this->cylinder.info, loss);
+                        }
                     }
                 }
                 if (combatKnockup && this->actionFunc == Player_Action_8084377C &&

@@ -4,6 +4,8 @@
 
 #ifdef __cplusplus
 void Tesseract_SteadyDaruniaAlly(PlayState* play, Actor& darunia);
+s32 Tesseract_WoundKnotArmor(PlayState* play, u8 fighter, const Actor* target);
+void Tesseract_ClearGearDefense(u8 fighter);
 f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* target, f32 damage);
 bool Tesseract_FieldCleaveBodyTakesDamage(const Collider* receiver);
 f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target);
@@ -16,6 +18,7 @@ extern "C" {
 
 const Actor* Tesseract_PeekLeadSteady(PlayState* play, u32* grantFrame);
 void Tesseract_ConsumeLeadSteady(PlayState* play, const Actor* source, u32 grantFrame);
+void Tesseract_RecordWoundKnot(PlayState* play, u8 fighter, const Collider* body, const ColliderInfo* hit, s32 loss);
 bool Tesseract_FieldCanTarget(PlayState* play, const Actor* target);
 bool Tesseract_FieldHasWard(PlayState* play, u8 fighter);
 bool Tesseract_FieldIsGuarding(PlayState* play, u8 fighter);

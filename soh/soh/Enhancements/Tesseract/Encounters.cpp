@@ -2032,6 +2032,22 @@ extern "C" void Tesseract_CreatureLowHealthHit(PlayState* play, Actor* actor, u8
     if (affix == TESS_CREATURE_WRATHFUL) Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_CRY);
 }
 
+static bool MixedCreatureSlash(PlayState* play, const Collider* attack, const Actor* target,
+                               TesseractCreatureAffix id) {
+    if ((id != TESS_CREATURE_CINDERING && id != TESS_CREATURE_PENUMBRA) ||
+        !(attack->atFlags & AT_TYPE_ENEMY) || (attack->atFlags & AT_BOUNCED) ||
+        !current.room || !InRoom(play, *current.room) || FighterId(play, target) >= TESS_RECRUIT_COUNT) return false;
+    const auto* wolf = reinterpret_cast<const EnWf*>(attack->actor);
+    if (attack != &wolf->colliderSpheres.base || wolf->action != WOLFOS_ACTION_SLASH) return false;
+    return id == TESS_CREATURE_CINDERING ||
+           (wolf->affixFlankSlash && Tesseract_CreatureFlank(attack->actor, target));
+}
+
+extern "C" bool Tesseract_CreatureMixedSlash(PlayState* play, const Collider* attack, const Actor* target) {
+    return attack && attack->actor && target &&
+           MixedCreatureSlash(play, attack, target, Tesseract_CreatureAffix(attack->actor));
+}
+
 extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage,
                                                f32* steadyDamage) {
     if (!(attack->atFlags & AT_TYPE_ENEMY) || (attack->atFlags & AT_BOUNCED)) return damage;
@@ -2070,15 +2086,7 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
         const float element = Tesseract_FieldGuardDamage(play, attack, target, 5.0f);
         return Tesseract_ResistDamageWithSteady(element, resist, steadyDamage);
     }
-    if ((!ring && id != TESS_CREATURE_CINDERING && id != TESS_CREATURE_PENUMBRA) ||
-        !InRoom(play, *current.room)) return damage;
-    if (!ring) {
-        const auto* wolf = reinterpret_cast<const EnWf*>(attack->actor);
-        if (attack != &wolf->colliderSpheres.base || wolf->action != WOLFOS_ACTION_SLASH) return damage;
-        if (id == TESS_CREATURE_PENUMBRA && (!wolf->affixFlankSlash || !Tesseract_CreatureFlank(attack->actor, target))) {
-            return damage;
-        }
-    }
+    if (ring ? !InRoom(play, *current.room) : !MixedCreatureSlash(play, attack, target, id)) return damage;
     const u8 fighter = FighterId(play, target);
     if (fighter >= TESS_RECRUIT_COUNT) return damage;
     const u8 type = ring ? TESS_AFFINITY_LIGHT : id == TESS_CREATURE_CINDERING ? TESS_AFFINITY_FIRE : TESS_AFFINITY_SHADOW;

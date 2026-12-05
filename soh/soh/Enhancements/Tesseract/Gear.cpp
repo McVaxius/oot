@@ -1,5 +1,7 @@
 #include "Gear.hpp"
 #include "Campaign.h"
+#include "Companions.h"
+#include "Encounters.h"
 #include "GearSave.h"
 #include "Progression.h"
 #include "Wallet.h"
@@ -107,7 +109,8 @@ enum class Stream : u32 {
     BossMagicPrefix,
     NamedPoisonSuffix = 38, QuestPoisonSuffix, MinibossPoisonSuffix, BossPoisonSuffix,
     BossPouchSuffix = 42, BossFirstAidSuffix = 43, BossIronrootPrefix = 44, BossSpareStepSuffix = 45, BossThirdCupSuffix = 46,
-    BossWardingBellSuffix = 47, BossSafePassageSuffix = 48
+    BossWardingBellSuffix = 47, BossSafePassageSuffix = 48,
+    BossWoundKnotSuffix = 50
 };
 constexpr u32 GearRules = 2;
 constexpr u16 BasicSuffixRules = 4;
@@ -429,6 +432,8 @@ constexpr u8 SpareStepId = 43;
 constexpr u8 ThirdCupId = 45;
 constexpr u16 ThirdCupRules = 41;
 constexpr u8 LongVigilId = 47;
+constexpr u16 RevivalArmorRules = 51;
+constexpr u8 WoundKnotId = 55;
 constexpr u8 WardingBellId = 49;
 constexpr u16 WardingBellRules = 46;
 constexpr u8 SafePassageId = 46;
@@ -445,6 +450,9 @@ constexpr SuffixEntry ThirdCup = {
 };
 constexpr SuffixEntry LongVigil = {
     "of the Long Vigil", FullPowerPoisonTickReduction, 30, 1u << Stamina, BodyGear | Accessories, Rare,
+};
+constexpr SuffixEntry WoundKnot = {
+    "of the Wound Knot", PhysicalArmor, 0, 0, BodyGear, Rare,
 };
 constexpr SuffixEntry WardingBell = {
     "of the Warding Bell", WardingBellLightResistance, WardingBellResistance, 0, BaseBit(TESS_PRISM_FOCUS), Rare,
@@ -471,6 +479,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == SpareStepId) return &SpareStep;
     if (suffix == ThirdCupId) return &ThirdCup;
     if (suffix == LongVigilId) return &LongVigil;
+    if (suffix == WoundKnotId) return &WoundKnot;
     if (suffix == WardingBellId) return &WardingBell;
     if (suffix == SafePassageId) return &SafePassage;
     if (!suffix || suffix > ARRAY_COUNT(Suffixes)) return nullptr;
@@ -484,9 +493,17 @@ const char* SuffixName(const TesseractGearCopy& copy) {
     return suffix ? suffix->name : nullptr;
 }
 
-std::string SuffixValue(const TesseractGearCopy& copy) {
+std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
     if (const auto* drawback = FindNamedDrawback(copy.suffix, false)) return drawback->value;
     if (copy.suffix == ThirdCupId) return "Pay full mana. Every 3rd successful support refunds " + std::to_string(ThirdCupManaRefund) + " MP";
+    if (copy.suffix == WoundKnotId) {
+        if (compact) {
+            return std::to_string(WoundKnotThreshold) + "+ HP hit: +" +
+                   std::to_string(WoundKnotResistance) + "% armor";
+        }
+        return "Survive a hit for " + std::to_string(WoundKnotThreshold) + "+ HP: +" +
+               std::to_string(WoundKnotResistance) + "% pure physical resist for " + std::to_string(WoundKnotTicks) + " ticks";
+    }
     if (copy.suffix == WardingBellId) {
         return "After Spell Ward absorbs a hit, its recipient gains +" + std::to_string(WardingBellResistance) +
                "% Light resistance for " + std::to_string(WardingBellTicks) + " field ticks";
@@ -707,6 +724,12 @@ TesseractGearCopy* WornThirdCup(u8 fighter) {
     return focus && focus->suffix == ThirdCupId && Eligible(fighter, *focus) && ValidSuffix(*focus, ThirdCupId)
                ? focus : nullptr;
 }
+u32 WornWoundKnotCopy(u8 fighter) {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RevivalArmorRules) return 0;
+    const auto* armor = Worn(fighter, TESS_BODY);
+    return armor && armor->suffix == WoundKnotId && Eligible(fighter, *armor) &&
+                   ValidSuffix(*armor, WoundKnotId) ? armor->id : 0;
+}
 bool WornWardingBell(u8 fighter) {
     if (fighter != TESS_RECRUIT_RAURU || !gSaveContext.ship.tesseractEnabled ||
         gSaveContext.ship.tesseract.rulesVersion < WardingBellRules) return false;
@@ -900,6 +923,13 @@ s32 ImpactArmorBonus(u8 fighter, u8 hitEffect) {
     return hitEffect == HIT_SPECIAL_EFFECT_KNOCKBACK && EquippedCommonPrefix(fighter, CommonPrefix::Padded) ? 20 : 0;
 }
 
+bool PurePhysicalContact(PlayState* play, const Collider& attack, const Actor& target, u8 hitEffect) {
+    if (!attack.actor || IncomingAffinity(*attack.actor, hitEffect) != TESS_AFFINITY_PHYSICAL ||
+        attack.actor->id == ACTOR_BOSS_MO || Tesseract_CreatureLightRing(&attack) ||
+        Tesseract_CreatureIceBolt(&attack)) return false;
+    return !Tesseract_CreatureMixedSlash(play, &attack, &target);
+}
+
 s32 SummitResistance(PlayState* play, u8 fighter, const Actor& target) {
     if (!play || play->roomCtx.curRoom.behaviorType2 != ROOM_BEHAVIOR_TYPE2_3) return 0;
     const int bonus = SuffixBonus(fighter, UncommonSuffix::Summit);
@@ -923,7 +953,11 @@ s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const Col
     const u8 hitEffect = hit.acHitInfo->toucher.effect;
     const u8 affinity = IncomingAffinity(*hit.acHit->actor, hitEffect);
     int resistance = SuffixResistance(fighter, affinity) + WaterContactResistance(fighter, *hit.acHit->actor);
-    if (affinity == TESS_AFFINITY_PHYSICAL) resistance += ImpactArmorBonus(fighter, hitEffect);
+    if (affinity == TESS_AFFINITY_PHYSICAL) {
+        resistance += ImpactArmorBonus(fighter, hitEffect);
+        if (const s32 armor = Tesseract_WoundKnotArmor(play, fighter, &target);
+            armor && PurePhysicalContact(play, *hit.acHit, target, hitEffect)) resistance += armor;
+    }
     if (affinity == TESS_AFFINITY_FIRE) resistance += SummitResistance(play, fighter, target);
     if (affinity == TESS_AFFINITY_FIRE || affinity == TESS_AFFINITY_ICE || affinity == TESS_AFFINITY_MAGIC) {
         if (affinity != TESS_AFFINITY_MAGIC) resistance += SuffixResistance(fighter, TESS_AFFINITY_MAGIC);
@@ -1439,6 +1473,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         if (gSaveContext.ship.tesseract.rulesVersion >= SafePassageRules && !copy.suffix &&
             ValidSuffix(copy, SafePassageId) && Dice(Stream::BossSafePassageSuffix, claim)() % 3 == 0) {
             copy.suffix = SafePassageId;
+        }
+        if (gSaveContext.ship.tesseract.rulesVersion >= RevivalArmorRules && !copy.suffix &&
+            ValidSuffix(copy, WoundKnotId) && Dice(Stream::BossWoundKnotSuffix, claim)() % 3 == 0) {
+            copy.suffix = WoundKnotId;
         }
     } else {
         NameRolledDrawback(copy, rng);

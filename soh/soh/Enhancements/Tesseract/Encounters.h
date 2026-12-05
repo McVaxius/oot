@@ -149,6 +149,7 @@ void Tesseract_CreatureDashStarted(Actor* actor);
 bool Tesseract_CreatureHazardReaches(const Collider* attack, const Collider* receiver);
 bool Tesseract_CreatureLightRing(const Collider* attack);
 bool Tesseract_CreatureIceBolt(const Collider* attack);
+bool Tesseract_CreatureMixedSlash(PlayState* play, const Collider* attack, const Actor* target);
 f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage,
                                     f32* steadyDamage);
 void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target);

@@ -851,6 +851,7 @@ s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 id, s32 amount) {
     auto& fighter = gSaveContext.ship.tesseract.fighters[id];
     int next = std::clamp(sheet.currentHp + amount, 0, sheet.hp);
     if (!next) {
+        Tesseract_ClearGearDefense(id);
         if (Tesseract_ConsumeFighterFairy(play, id)) {
             next = std::max(1, sheet.hp / 2);
             RememberRevival(play, id);

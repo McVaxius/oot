@@ -414,7 +414,7 @@ extern "C" f32 Tesseract_ResistDamageWithSteady(f32 damage, s32 resistance, f32*
     return resist(damage);
 }
 
-static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* steadyDamage) {
+static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* steadyDamage, s32 woundKnotArmor = 0) {
     TesseractFighterSheet sheet{};
     if (!Tesseract_GetFighterSheet(0, &sheet)) {
         if (steadyDamage) *steadyDamage = LeadSteadyRawDamage(damage);
@@ -426,8 +426,9 @@ static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* 
         resistance += sheet.effective[TESS_AFFINITY_MAGIC];
     if (type == TESS_AFFINITY_FIRE && gPlayState)
         resistance += TesseractGear::SummitResistance(gPlayState, 0, GET_PLAYER(gPlayState)->actor);
-    if (type == TESS_AFFINITY_PHYSICAL)
-        resistance += sheet.armor + TesseractGear::ImpactArmorBonus(0, hitEffect);
+    if (type == TESS_AFFINITY_PHYSICAL) {
+        resistance += sheet.armor + TesseractGear::ImpactArmorBonus(0, hitEffect) + woundKnotArmor;
+    }
     return Tesseract_ResistDamageWithSteady(damage, std::clamp(resistance, -50, 75), steadyDamage);
 }
 
@@ -459,7 +460,9 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
             Tesseract_UseCanopyPath(play, receiver, shot->second.origin, touch.dmgFlags)) damage += 2.0f;
     }
     if (target == &player->actor && (info->acHit->atFlags & AT_TYPE_ENEMY)) {
-        return HeroResistDamage(source, touch.effect, damage, steadyDamage);
+        const s32 armor = Tesseract_WoundKnotArmor(play, TESS_RECRUIT_NONE, target);
+        return HeroResistDamage(source, touch.effect, damage, steadyDamage,
+                                armor && TesseractGear::PurePhysicalContact(play, *info->acHit, *target, touch.effect) ? armor : 0);
     }
     if (!Hostile(target) || !(info->acHit->atFlags & AT_TYPE_PLAYER))
         return damage;

@@ -399,7 +399,7 @@ std::string CompareSuffixValue(const TesseractGearCopy& copy) {
             return "Pay full. Every " + std::to_string(ThirdCupCastCount) + "rd successful aid refunds " +
                    std::to_string(ThirdCupManaRefund) + " MP";
         default:
-            return SuffixValue(copy);
+            return SuffixValue(copy, true);
     }
 }
 

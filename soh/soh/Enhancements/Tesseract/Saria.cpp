@@ -362,6 +362,9 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
                 Tesseract_CreatureCastAcceptedHit(play, &body.collider.base, &body.collider.info, false);
             }
             body.recovery = 16;
+            if (hp > 0 && hp < sheet.currentHp && damage < sheet.currentHp) {
+                Tesseract_RecordWoundKnot(play, fighter, &body.collider.base, &body.collider.info, sheet.currentHp - hp);
+            }
             if (!hp) {
                 body.down = true;
                 return false;
