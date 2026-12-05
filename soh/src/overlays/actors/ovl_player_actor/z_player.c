@@ -4973,6 +4973,8 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 }
                 const s16 healthBefore = gSaveContext.health;
                 const u32 hpSpentBefore = gSaveContext.ship.tesseract.fighters[0].hpSpent;
+                const bool wasGuarding = combatKnockup && this->currentShield != PLAYER_SHIELD_NONE &&
+                                         (this->stateFlags1 & PLAYER_STATE1_SHIELDING);
                 func_80837C0C(play, this, sp4C, knockbackSpeed, 5.0f, Actor_WorldYawTowardActor(ac, &this->actor), 20);
                 if (steadySource != NULL &&
                     (gSaveContext.health < healthBefore ||
@@ -4985,7 +4987,7 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 }
                 if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && canTakeHit &&
                     sp4C == PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE && (this->stateFlags1 & PLAYER_STATE1_DAMAGED)) {
-                    Tesseract_CreatureKnockbackHit(play, this->cylinder.info.acHit, &this->actor);
+                    Tesseract_CreatureKnockbackHit(play, this->cylinder.info.acHit, &this->actor, wasGuarding);
                 }
             } else if (this->invincibilityTimer != 0) {
                 return 0;

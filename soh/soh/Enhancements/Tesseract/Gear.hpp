@@ -32,7 +32,7 @@ enum class UncommonPrefix : u8 {
 enum class MagicPrefix : u8 {
     Guardbreakers = 31,
     Groundsplit = 33,
-    Braidbound = 34, Brightchannel = 35, Riverchannel, Warmetal = 38
+    Braidbound = 34, Brightchannel = 35, Riverchannel, Warmetal = 38, Ironroot
 };
 constexpr int MagicChannelDamage = 3;
 enum class CommonSuffix : u8 {

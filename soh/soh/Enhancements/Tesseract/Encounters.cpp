@@ -1547,6 +1547,16 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
     return damage + adjusted;
 }
 
+static int TimedSlowResistance(u8 fighter, bool guarding) {
+    TesseractFighterSheet sheet{};
+    Tesseract_GetFighterSheet(fighter, &sheet);
+    int resistance = sheet.effective[TESS_AFFINITY_SLOW];
+    if (guarding && TesseractGear::EquippedMagicPrefix(fighter, TesseractGear::MagicPrefix::Ironroot)) {
+        resistance += 25;
+    }
+    return std::clamp(resistance, -50, 65);
+}
+
 extern "C" void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target) {
     if (!attack || !(attack->atFlags & AT_TYPE_ENEMY) || (attack->atFlags & AT_BOUNCED)) return;
     const auto id = Tesseract_CreatureAffix(attack->actor);
@@ -1582,19 +1592,20 @@ extern "C" void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* at
         }
         return;
     }
-    TesseractFighterSheet sheet{};
-    Tesseract_GetFighterSheet(fighter, &sheet);
-    const int resist = std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], -50, 65);
+    const auto* player = GET_PLAYER(play);
+    const bool guarding = fighter == TESS_RECRUIT_NONE
+        ? player->currentShield != PLAYER_SHIELD_NONE && (player->stateFlags1 & PLAYER_STATE1_SHIELDING)
+        : Tesseract_FieldIsGuarding(play, fighter);
+    const int resist = TimedSlowResistance(fighter, guarding);
     current.frostSlowUntil[fighter] = play->gameplayFrames + 44 * (100 - resist) / 100;
     DefenseSparks(play, target, { 132, 224, 255, 255 });
 }
 
-extern "C" void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target) {
+extern "C" void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target,
+                                               bool wasGuarding) {
     if (!attack || (attack->atFlags & AT_BOUNCED) || Tesseract_CreatureAffix(attack->actor) != TESS_CREATURE_BITTER_WIND ||
         !InRoom(play, *current.room) || attack != &reinterpret_cast<const EnWf*>(attack->actor)->colliderSpheres.base) return;
-    TesseractFighterSheet sheet{};
-    Tesseract_GetFighterSheet(0, &sheet);
-    const int resist = std::clamp<int>(sheet.effective[TESS_AFFINITY_SLOW], -50, 65);
+    const int resist = TimedSlowResistance(TESS_RECRUIT_NONE, wasGuarding);
     current.frostSlowUntil[0] = play->gameplayFrames + 70 * (100 - resist) / 100;
     DefenseSparks(play, target, { 132, 224, 255, 255 });
 }

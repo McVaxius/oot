@@ -128,7 +128,7 @@ bool Tesseract_CreatureIceBolt(const Collider* attack);
 f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage,
                                     f32* steadyDamage);
 void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target);
-void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target);
+void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target, bool wasGuarding);
 void Tesseract_CreatureBurstCommitted(PlayState* play, u8 fighter);
 Actor* Tesseract_RiphunterTarget(PlayState* play, const Actor* hunter, u32* burstFrame);
 void Tesseract_GrudgingStagger(PlayState* play, Actor* wolf, const ColliderInfo* hit,
