@@ -299,6 +299,16 @@ struct CarefulReviveWard {
     u32 contactFrame;
     u8 recipient;
 } carefulReviveWard{};
+struct CounterspellWard {
+    const Actor* caster;
+    const Actor* fireball;
+    const Actor* wearer;
+    u32 frame;
+    u32 copy;
+    s8 room;
+    bool absorbed = false;
+};
+std::vector<CounterspellWard> counterspellWards;
 struct SteadyAlly {
     Actor* source;
     Actor* recipient;
@@ -1231,6 +1241,49 @@ bool AbsorbCarefulReviveWard(PlayState* play, const Collider* attack, const Coll
         if (const auto* rauru = active[TESS_RECRUIT_RAURU]) Spark(play, hit, rauru->kit->color);
     }
     ward.contactFrame = play->gameplayFrames;
+    return true;
+}
+
+bool LiveCounterspellWard(PlayState* play, const CounterspellWard& ward, u32 copy) {
+    return ward.copy == copy && !Tesseract_TrialRunning() &&
+           ward.room == play->roomCtx.curRoom.num &&
+           play->gameplayFrames - ward.frame <= TesseractGear::CounterspellWardFrames &&
+           LivingWardAlly(play, TESS_RECRUIT_SHEIK) == ward.wearer &&
+           Tesseract_FieldCanTarget(play, ward.caster);
+}
+
+void ArmCounterspellWard(PlayState* play, const Fighter& sheik, const EnAnubice& caster) {
+    if (!FieldActive(play) || Tesseract_TrialRunning() || sheik.burst ||
+        LivingWardAlly(play, TESS_RECRUIT_SHEIK) != &sheik.actor ||
+        sheik.attack.info.toucher.dmgFlags != DMG_SLINGSHOT ||
+        sheik.attack.info.atHitInfo != &caster.collider.info ||
+        caster.collider.base.ac != &sheik.actor || caster.collider.info.acHitInfo != &sheik.attack.info) return;
+    if (const u32 copy = TesseractGear::WornCounterspellBellCopy()) {
+        std::erase_if(counterspellWards, [&](const CounterspellWard& ward) { return ward.caster == &caster.actor; });
+        counterspellWards.push_back({ &caster.actor, nullptr, &sheik.actor, play->gameplayFrames, copy,
+                                      play->roomCtx.curRoom.num });
+    }
+}
+
+bool AbsorbCounterspellWard(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
+                           const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit) {
+    auto* sheik = active[TESS_RECRUIT_SHEIK];
+    if (counterspellWards.empty() || !sheik || receiver != &sheik->body.base ||
+        receiverInfo != &sheik->body.info || (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) ||
+        (receiverInfo->bumperFlags & BUMP_NO_DAMAGE) || attackInfo->toucher.damage <= receiverInfo->bumper.defense) {
+        return false;
+    }
+    const auto found = std::find_if(counterspellWards.begin(), counterspellWards.end(),
+                                    [attack](const CounterspellWard& ward) { return ward.fireball == attack->actor; });
+    if (found == counterspellWards.end() || !LiveCounterspellWard(play, *found, TesseractGear::WornCounterspellBellCopy()) ||
+        !attack->actor->update || attack->actor->id != ACTOR_EN_ANUBICE_FIRE ||
+        attack->actor->params != 0 || (attack->actor->room >= 0 && attack->actor->room != found->room)) return false;
+    const auto& fire = *reinterpret_cast<const EnAnubiceFire*>(attack->actor);
+    if (attack != &fire.cylinder.base || attackInfo != &fire.cylinder.info || !fire.unk_15A) return false;
+    if (!found->absorbed) {
+        found->absorbed = true;
+        Spark(play, hit, sheik->kit->color);
+    }
     return true;
 }
 
@@ -2681,7 +2734,11 @@ void ResolveHit(PlayState* play, Fighter& f) {
     if (IsSheikFieldCasterNeedle(f)) {
         // Anubis is immune to needle damage. Its native body still registers the contact.
         if (hit == f.target && needleContact) {
-            if (f.action == TESS_ACTION_L55) EnAnubice_SetupIdle(reinterpret_cast<EnAnubice*>(hit), play);
+            if (f.action == TESS_ACTION_L55) {
+                auto& caster = *reinterpret_cast<EnAnubice*>(hit);
+                EnAnubice_SetupIdle(&caster, play);
+                ArmCounterspellWard(play, f, caster);
+            }
             hit->freezeTimer = (f.action == TESS_ACTION_L25 ? 10 : 7) + (needleWound ? NeedlewoundStagger : 0);
             Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
             Spark(play, hit->focus.pos, f.kit->color);
@@ -2777,7 +2834,9 @@ void ResolveHit(PlayState* play, Fighter& f) {
         if (Tesseract_IsTrialTarget(hit)) {
             Tesseract_TrialEvent(id, TESS_TRIAL_CASTER_INTERRUPT, hit);
         } else {
-            EnAnubice_SetupIdle(reinterpret_cast<EnAnubice*>(hit), play);
+            auto& caster = *reinterpret_cast<EnAnubice*>(hit);
+            EnAnubice_SetupIdle(&caster, play);
+            if (needleContact) ArmCounterspellWard(play, f, caster);
             if (needleWound) hit->freezeTimer = NeedlewoundStagger;
         }
         Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
@@ -3716,6 +3775,9 @@ void Forget(void* ref) {
     }
     if (steadyAlly.source == ref || steadyAlly.recipient == ref) steadyAlly = {};
     if (carefulReviveWard.grant.recipient == ref || carefulReviveWard.threat == ref) carefulReviveWard = {};
+    std::erase_if(counterspellWards, [ref](const CounterspellWard& ward) {
+        return ward.caster == ref || ward.fireball == ref || ward.wearer == ref;
+    });
     for (auto* grants : { &borrowedCourage, &woundKnot }) {
         for (auto& grant : *grants) {
             if (grant.recipient == ref) grant = {};
@@ -3868,6 +3930,12 @@ void Register() {
         if (steadyAlly.source && (!fieldActive || !LiveSteadyAlly(gPlayState))) steadyAlly = {};
         const bool defenseEnabled = gSaveContext.ship.tesseractEnabled && !Tesseract_TrialRunning();
         if (!LiveCarefulReviveWard(gPlayState)) carefulReviveWard = {};
+        if (!counterspellWards.empty()) {
+            const u32 copy = TesseractGear::WornCounterspellBellCopy();
+            std::erase_if(counterspellWards, [copy](const CounterspellWard& ward) {
+                return !LiveCounterspellWard(gPlayState, ward, copy);
+            });
+        }
         for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
             auto& courage = borrowedCourage[id];
             auto& armor = woundKnot[id];
@@ -3903,6 +3971,7 @@ void Register() {
         steadyAlly = {};
         borrowedCourage.fill({});
         carefulReviveWard = {};
+        counterspellWards.clear();
         woundKnot.fill({});
         wardingBell.fill({});
         safePassage.fill({});
@@ -3956,6 +4025,7 @@ s16 Tesseract_PartyHitGearRecovery(PlayState* play, u8 fighter, const Collider& 
 
 void Tesseract_ClearGearDefense(u8 fighter) {
     if (carefulReviveWard.recipient == fighter) carefulReviveWard = {};
+    if (fighter == TESS_RECRUIT_SHEIK) counterspellWards.clear();
     borrowedCourage[fighter] = {};
     woundKnot[fighter] = {};
 }
@@ -3969,6 +4039,7 @@ Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {
 void Tesseract_EndTrialTechniques(u8 fighter) {
     steadyAlly = {};
     carefulReviveWard = {};
+    counterspellWards.clear();
     borrowedCourage.fill({});
     woundKnot.fill({});
     wardingBell.fill({});
@@ -4709,6 +4780,16 @@ bool AbsorbShieldStance(PlayState* play, Fighter& f, const Collider* attack, con
     return true;
 }
 
+extern "C" void Tesseract_AnubisFireballSpawned(PlayState* play, const Actor* caster, const Actor* fireball) {
+    if (!fireball || counterspellWards.empty()) return;
+    const auto found = std::find_if(counterspellWards.begin(), counterspellWards.end(),
+                                    [caster](const CounterspellWard& ward) { return ward.caster == caster; });
+    if (found != counterspellWards.end() && !found->fireball && found->frame != play->gameplayFrames &&
+        LiveCounterspellWard(play, *found, TesseractGear::WornCounterspellBellCopy())) {
+        found->fireball = fireball;
+    }
+}
+
 extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
                                       const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f* hit) {
     if (!Tesseract_TrialAllowsReceiver(attack, receiver)) return true;
@@ -4931,6 +5012,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
            (navi && AbsorbNaviWard(play, *navi, attack, attackInfo, receiver, receiverInfo, *hit)) ||
            (nabooru && AbsorbSolarWard(play, *nabooru, attack, attackInfo, receiver, receiverInfo, *hit)) ||
            AbsorbCarefulReviveWard(play, attack, attackInfo, receiver, receiverInfo, *hit) ||
+           AbsorbCounterspellWard(play, attack, attackInfo, receiver, receiverInfo, *hit) ||
            Tesseract_TrialAttackMissed(attack, receiver);
 }
 

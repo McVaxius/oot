@@ -93,7 +93,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Ground movement", "Targeted aim", "Spell damage", "Attack mana cost",
                                   "Slow recovery", "Support mana cost", "Basic cutting damage", "Shield stagger",
                                   "Heavy windup pushback", "Ward recipient Light resistance", "Safe Passage movement resistance",
-                                   "", "Revive ward", "Ward recipient mana" };
+                                   "", "Revive ward", "Ward recipient mana", "Counterspell ward" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -112,7 +112,7 @@ enum class Stream : u32 {
     BossPouchSuffix = 42, BossFirstAidSuffix = 43, BossIronrootPrefix = 44, BossSpareStepSuffix = 45, BossThirdCupSuffix = 46,
     BossWardingBellSuffix = 47, BossSafePassageSuffix = 48,
     BossBorrowedCourageSuffix = 49, BossWoundKnotSuffix = 50,
-    BossCarefulReviverSuffix = 52, BossSecondWatchSuffix = 53
+    BossCarefulReviverSuffix = 52, BossSecondWatchSuffix = 53, BossCounterspellBellSuffix = 55
 };
 constexpr u32 GearRules = 2;
 constexpr u16 BasicSuffixRules = 4;
@@ -443,6 +443,8 @@ constexpr u8 SafePassageId = 46;
 constexpr u16 SafePassageRules = 49;
 constexpr u8 CarefulReviverId = 61;
 constexpr u8 SecondWatchId = 64;
+constexpr u8 CounterspellBellId = 69;
+constexpr u16 CounterspellBellRules = 59;
 constexpr SuffixEntry ClearBlood = {
     "of Clear Blood", PoisonTickReduction, 30, 1u << Stamina, BodyGear | Accessories, Magic,
 };
@@ -474,6 +476,9 @@ constexpr SuffixEntry CarefulReviver = {
 constexpr SuffixEntry SecondWatch = {
     "of Second Watch", SecondWatchMana, 0, 0, BaseBit(TESS_PRISM_FOCUS), Legendary,
 };
+constexpr SuffixEntry CounterspellBell = {
+    "of the Counterspell Bell", CounterspellWardDefense, 0, 0, BaseBit(TESS_NEEDLE_SET), Legendary,
+};
 
 constexpr SuffixEntry RescueBow = {
     "of the Rescue Bow", LowHealthRemedy, 10, 0, BaseBit(TESS_CHANNELING_ROD) | BaseBit(TESS_PRISM_FOCUS), Magic,
@@ -499,6 +504,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == SafePassageId) return &SafePassage;
     if (suffix == CarefulReviverId) return &CarefulReviver;
     if (suffix == SecondWatchId) return &SecondWatch;
+    if (suffix == CounterspellBellId) return &CounterspellBell;
     if (!suffix || suffix > ARRAY_COUNT(Suffixes)) return nullptr;
     const auto& entry = Suffixes[suffix - 1];
     return entry.name ? &entry : nullptr;
@@ -539,6 +545,12 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
         if (compact) return "Revive ward " + ticks + "f";
         return "The first paid combat Revive each fight gives its ally an " + ticks +
                "-frame ward against one enemy attack";
+    }
+    if (copy.suffix == CounterspellBellId) {
+        const auto frames = std::to_string(CounterspellWardFrames);
+        if (compact) return "Cast ward " + frames + "f";
+        return "Interrupt an Anubis cast with a needle. For " + frames +
+               " frames, its next fireball cannot hurt Sheik.";
     }
     if (copy.suffix == SecondWatchId) {
         const auto mana = std::to_string(SecondWatchManaRestore);
@@ -793,6 +805,12 @@ static u32 WornLegendarySupportCopy(u8 suffix) {
 }
 u32 WornCarefulReviverCopy() { return WornLegendarySupportCopy(CarefulReviverId); }
 u32 WornSecondWatchCopy() { return WornLegendarySupportCopy(SecondWatchId); }
+u32 WornCounterspellBellCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < CounterspellBellRules) return 0;
+    const auto* needles = Worn(TESS_RECRUIT_SHEIK, TESS_MAIN_HAND);
+    return needles && needles->suffix == CounterspellBellId && Eligible(TESS_RECRUIT_SHEIK, *needles) &&
+                   ValidSuffix(*needles, CounterspellBellId) ? needles->id : 0;
+}
 
 static bool EquippedPrefix(u8 fighter, u8 prefix) {
     if (!gSaveContext.ship.tesseractEnabled) return false;
@@ -1541,6 +1559,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
             } else if (ValidSuffix(copy, SecondWatchId) && Dice(Stream::BossSecondWatchSuffix, claim)() % 3 == 0) {
                 copy.suffix = SecondWatchId;
             }
+        }
+        if (gSaveContext.ship.tesseract.rulesVersion >= CounterspellBellRules && !copy.suffix &&
+            ValidSuffix(copy, CounterspellBellId) && Dice(Stream::BossCounterspellBellSuffix, claim)() % 3 == 0) {
+            copy.suffix = CounterspellBellId;
         }
     } else {
         NameRolledDrawback(copy, rng);

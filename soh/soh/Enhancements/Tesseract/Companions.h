@@ -20,6 +20,7 @@ extern "C" {
 const Actor* Tesseract_PeekLeadSteady(PlayState* play, u32* grantFrame);
 void Tesseract_ConsumeLeadSteady(PlayState* play, const Actor* source, u32 grantFrame);
 void Tesseract_RecordWoundKnot(PlayState* play, u8 fighter, const Collider* body, const ColliderInfo* hit, s32 loss);
+void Tesseract_AnubisFireballSpawned(PlayState* play, const Actor* caster, const Actor* fireball);
 bool Tesseract_FieldCanTarget(PlayState* play, const Actor* target);
 bool Tesseract_FieldHasWard(PlayState* play, u8 fighter);
 bool Tesseract_FieldIsGuarding(PlayState* play, u8 fighter);

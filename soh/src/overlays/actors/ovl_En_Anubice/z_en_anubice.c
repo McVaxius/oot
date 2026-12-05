@@ -10,6 +10,7 @@
 #include "overlays/actors/ovl_Bg_Hidan_Curtain/z_bg_hidan_curtain.h"
 #include "vt.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/Tesseract/Companions.h"
 
 #define FLAGS (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED)
 
@@ -286,8 +287,10 @@ void EnAnubice_ShootFireball(EnAnubice* this, PlayState* play) {
     EnAnubice_SetFireballRot(this, play);
 
     if (curFrame == 12.0f) {
-        Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ANUBICE_FIRE, this->fireballPos.x, this->fireballPos.y + 15.0f,
-                    this->fireballPos.z, this->fireballRot.x, this->fireballRot.y, 0, 0);
+        Actor* fireball = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ANUBICE_FIRE, this->fireballPos.x,
+                                    this->fireballPos.y + 15.0f, this->fireballPos.z,
+                                    this->fireballRot.x, this->fireballRot.y, 0, 0);
+        Tesseract_AnubisFireballSpawned(play, &this->actor, fireball);
     }
 
     if (this->animLastFrame <= curFrame) {
