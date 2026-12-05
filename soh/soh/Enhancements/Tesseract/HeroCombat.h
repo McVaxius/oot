@@ -21,6 +21,7 @@ f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver, ColliderI
 const Actor* Tesseract_ApplyLeadSteadyHit(PlayState* play, Player* player, u32* grantFrame);
 bool Tesseract_TektiteBodyTakesDamage(const Collider* receiver);
 void Tesseract_HeroDamageLanded(Actor* target);
+bool Tesseract_HeroQuickCast(PlayState* play, Player* player);
 void Tesseract_HeroUpdateHandling(PlayState* play, Player* player, Input* input);
 bool Tesseract_HeroGuarded(PlayState* play, Player* player);
 void Tesseract_HeroEvaded(PlayState* play, Player* player);

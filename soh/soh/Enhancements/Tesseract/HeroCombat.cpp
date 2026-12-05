@@ -427,13 +427,20 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
     }
     auto& touch = info->acHitInfo->toucher;
     TesseractFighterSheet sheet{};
+    const auto shot = projectiles.find(source);
+    const bool arrow = shot != projectiles.end();
+    bool magic = source->id == ACTOR_MAGIC_FIRE;
+    const bool clean = !(info->acHit->atFlags & AT_BOUNCED) && !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) &&
+                       !(info->bumperFlags & BUMP_NO_DAMAGE);
+    if (clean && (info->acHit->atFlags & AT_TYPE_PLAYER) &&
+        ((arrow && source->id == ACTOR_EN_ARROW) || magic)) {
+        Tesseract_ObserveElementalHit(play, 0, receiver, touch.dmgFlags);
+    }
     if (target == &player->actor && (info->acHit->atFlags & AT_TYPE_ENEMY)) {
         return HeroResistDamage(source, touch.effect, damage, steadyDamage);
     }
     if (!Hostile(target) || !(info->acHit->atFlags & AT_TYPE_PLAYER))
         return damage;
-    const bool clean = !(info->acHit->atFlags & AT_BOUNCED) && !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) &&
-                       !(info->bumperFlags & BUMP_NO_DAMAGE);
     if (clean && source == &player->actor && (touch.dmgFlags & DMG_HAMMER)) {
         if ((touch.dmgFlags & DMG_HAMMER_JUMP) && !Tesseract_TrialRunning() &&
             EquippedCommonPrefix(0, CommonPrefix::Tempered)) {
@@ -449,9 +456,6 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
         return std::min(250.0f, damage + CommonPrefixDamage);
     }
     bool sword = source == &player->actor && (touch.dmgFlags & DMG_SWORD);
-    const auto shot = projectiles.find(source);
-    const bool arrow = shot != projectiles.end();
-    bool magic = source->id == ACTOR_MAGIC_FIRE;
     if ((!sword && !arrow && !magic) || !Tesseract_GetFighterSheet(0, &sheet))
         return damage;
     bool spell = magic || (touch.dmgFlags & (DMG_ARROW_FIRE | DMG_ARROW_ICE | DMG_ARROW_LIGHT));
@@ -544,6 +548,10 @@ extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
     if (impact.staggerTicks && target->category == ACTORCAT_ENEMY && target->colChkInfo.health > 0) {
         target->freezeTimer = std::max<u16>(target->freezeTimer, impact.staggerTicks);
     }
+}
+
+extern "C" bool Tesseract_HeroQuickCast(PlayState* play, Player* player) {
+    return player == GET_PLAYER(play) && Tesseract_UseQuickCast(play, 0);
 }
 
 extern "C" void Tesseract_HeroShieldHit(PlayState* play, Collider* attacker, Collider* shield) {

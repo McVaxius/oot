@@ -342,25 +342,6 @@ bool WindingUp(Actor* target) {
     return Casting(target);
 }
 
-void ObserveFifthNoteHit(PlayState* play, u8 fighter, const Collider* receiver, u32 damageFlags) {
-    constexpr u32 elemental = DMG_ARROW_FIRE | DMG_ARROW_ICE | DMG_ARROW_LIGHT |
-                              DMG_MAGIC_FIRE | DMG_MAGIC_ICE | DMG_MAGIC_LIGHT;
-    if (!(damageFlags & elemental) || !TesseractGear::EquippedArtifact(fighter, TesseractGear::ArtifactEffect::FifthNote) ||
-        !receiver || (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) || !FieldActive(play) ||
-        Tesseract_TrialRunning()) return;
-    Actor* foe = receiver->actor;
-    if (!Tesseract_FieldCanTarget(play, foe) || foe->freezeTimer || !WindingUp(foe)) return;
-    if (foe->id == ACTOR_EN_ANUBICE) {
-        if (receiver != &reinterpret_cast<EnAnubice*>(foe)->collider.base) return;
-    } else if (foe->id == ACTOR_EN_TEST) {
-        if (receiver != &reinterpret_cast<EnTest*>(foe)->bodyCollider.base) return;
-    } else {
-        return;
-    }
-    // Observe the native hit response before granting the shorter cast.
-    elementalHits[fighter] = { foe, play->gameplayFrames };
-}
-
 bool GuardUp(const Actor* target) {
     switch (target->id) {
         case ACTOR_EN_TEST:
@@ -3744,6 +3725,25 @@ extern "C" bool Tesseract_FieldWindingUp(Actor* target) {
     return target && WindingUp(target);
 }
 
+void Tesseract_ObserveElementalHit(PlayState* play, u8 fighter, const Collider* receiver, u32 damageFlags) {
+    constexpr u32 elemental = DMG_ARROW_FIRE | DMG_ARROW_ICE | DMG_ARROW_LIGHT |
+                              DMG_MAGIC_FIRE | DMG_MAGIC_ICE | DMG_MAGIC_LIGHT;
+    if (!(damageFlags & elemental) || !TesseractGear::EquippedArtifact(fighter, TesseractGear::ArtifactEffect::FifthNote) ||
+        !receiver || (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) || !FieldActive(play) ||
+        Tesseract_TrialRunning()) return;
+    Actor* foe = receiver->actor;
+    if (!Tesseract_FieldCanTarget(play, foe) || foe->freezeTimer || !WindingUp(foe)) return;
+    if (foe->id == ACTOR_EN_ANUBICE) {
+        if (receiver != &reinterpret_cast<EnAnubice*>(foe)->collider.base) return;
+    } else if (foe->id == ACTOR_EN_TEST) {
+        if (receiver != &reinterpret_cast<EnTest*>(foe)->bodyCollider.base) return;
+    } else {
+        return;
+    }
+    // Observe the native hit response before granting the shorter cast.
+    elementalHits[fighter] = { foe, play->gameplayFrames };
+}
+
 extern "C" bool Tesseract_FieldTacticMatches(PlayState* play, Actor* target, u8 tactic, u32 attackDamageFlags) {
     if (!Tesseract_FieldCanTarget(play, target)) return false;
     switch (tactic) {
@@ -4224,7 +4224,7 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
         MarkTarget(const_cast<Actor*>(receiver), 75);
     }
     if (id == TESS_RECRUIT_RAURU && cleanHit && !f.burst && !f.credited && !(attack->atFlags & AT_BOUNCED)) {
-        ObserveFifthNoteHit(play, id, hurtbox, f.attack.info.toucher.dmgFlags);
+        Tesseract_ObserveElementalHit(play, id, hurtbox, f.attack.info.toucher.dmgFlags);
     }
     if (sweepHit) ApplyGuardSweepPush(play, f.guardSweep, *sweepHit);
     else if (riposte) f.credited = true;
