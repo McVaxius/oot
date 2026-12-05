@@ -2,9 +2,18 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 08:26 EST.** **226 of 400 affix IDs verified**, with **174 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 08:38 EST.** **226 of 400 affix IDs verified** (up **42** from today's opening 184), **174 remaining**, and **4 of 7 stages passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.
 
-Build 113 verified Gatewatching and Crowdshy in Forest Temple. Gatewatching held its sector until Link came within reach. Crowdshy reduced the number of nearby occupants at its new position, then attacked. Both earlier-rule controls kept their ordinary attacks. Small Mercy cleared Slow on Rauru's first emergency heal, while the matched plain item kept Slow active. Both gear suffixes still need boss awards and cold loads. Redoubt still needs two protections in one fight. Hauntbound and Power Drain passed build 115. Their defining combat effects remain unverified. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+Gatewatching and Crowdshy are the latest verified additions (`1527d535e`). On Windows build 113, Gatewatching held its sector until Link came within reach. Crowdshy moved from two nearby occupants to one, then attacked. Both earlier-rule controls kept their ordinary attacks.
+
+The four affixes below still need gameplay evidence before they count toward the 400. The corrected Windows Release build 115 compiled and deployed with Hauntbound and Power Drain. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+
+| Affix | Observed on Windows | Still to verify |
+| --- | --- | --- |
+| Small Mercy | Rauru's first emergency potion healed Link from 136 to 320 HP and cleared Slow. With the suffix cleared, the same heal left Slow active. | Morpha must award the item and a fresh game must reopen the earned copy. The rules-63 field attempt stopped during setup. |
+| Redoubt | After Shield Stance protected Rauru, a Hulking Wolfos claw cost Nabooru 12 HP. Both controls also cost 12 HP. | Protect two distinct allies in one fight, then measure the armor benefit on Nabooru. King Dodongo's award and a cold reopen are also pending. |
+| Hauntbound | The run reached the Forest Temple HUD. Arrows stayed at 30 and magic stayed full through the attempted shot. | Land a Light Arrow, observe the Wolfos retreat and attack again, and compare with a normal arrow and the prior rules. |
+| Power Drain | Jabu room 9 displayed the named Stinger and its gold-dive hint. The rules-65 control stayed in Link's House. | Record a marked dive that damages a fighter and reduces Power, then compare with an accepted dive under the prior rules. |
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
