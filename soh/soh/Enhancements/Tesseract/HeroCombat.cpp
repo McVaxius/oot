@@ -77,9 +77,65 @@ u32 evadeFrame;
 u32 comboFrame;
 int comboHits = 0;
 
+struct ReturningGuardState {
+    const Actor* first = nullptr;
+    u32 firstFrame = 0;
+    u32 boostFrame = 0;
+    u32 shieldCopy = 0;
+    s8 nativeShield = PLAYER_SHIELD_NONE;
+    int room = -1;
+    bool boosted = false;
+};
+ReturningGuardState returningGuard;
+
 bool Hostile(const Actor* actor) {
     return actor && actor->update && actor->colChkInfo.health && (actor->flags & ACTOR_FLAG_HOSTILE) &&
            (actor->category == ACTORCAT_ENEMY || actor->category == ACTORCAT_BOSS);
+}
+
+void PruneReturningGuard(PlayState* play) {
+    if (!returningGuard.shieldCopy) return;
+    const auto* player = play ? GET_PLAYER(play) : nullptr;
+    if (!player || gSaveContext.health <= 0 || (player->stateFlags1 & PLAYER_STATE1_DEAD) ||
+        player->currentShield != returningGuard.nativeShield || play->roomCtx.curRoom.num != returningGuard.room ||
+        play->roomCtx.status || play->transitionTrigger || play->transitionMode || Play_InCsMode(play) ||
+        Tesseract_TrialRunning() || TesseractGear::WornReturningGuardCopy() != returningGuard.shieldCopy) {
+        returningGuard = {};
+        return;
+    }
+    const u32 frame = play->gameplayFrames;
+    if (returningGuard.boosted) {
+        if (frame - returningGuard.boostFrame > TesseractGear::ReturningGuardBoostTicks) returningGuard = {};
+    } else if (frame - returningGuard.firstFrame > TesseractGear::ReturningGuardPairTicks) {
+        returningGuard = {};
+    }
+}
+
+void ApplyReturningGuard(PlayState* play, Player& player, const Actor& source) {
+    PruneReturningGuard(play);
+    if (!Tesseract_FieldActive(play)) return;
+    const u32 frame = play->gameplayFrames;
+    if (returningGuard.boosted) {
+        if (frame != returningGuard.boostFrame && !Player_IsChildWithHylianShield(&player) &&
+            player.linearVelocity < 0.0f) {
+            player.linearVelocity *= 1.0f - 0.01f * TesseractGear::ReturningGuardRecoilReduction;
+        }
+        return;
+    }
+    if (!Hostile(&source) || (source.room >= 0 && source.room != play->roomCtx.curRoom.num)) return;
+    if (returningGuard.shieldCopy) {
+        if (&source == returningGuard.first) {
+            returningGuard.firstFrame = frame;
+            return;
+        }
+        returningGuard.first = nullptr;
+        returningGuard.boostFrame = frame;
+        returningGuard.boosted = true;
+        return;
+    }
+    if (const u32 copy = TesseractGear::WornReturningGuardCopy(); copy) {
+        returningGuard = { &source, frame, 0, copy, player.currentShield, play->roomCtx.curRoom.num };
+    }
 }
 
 bool OpeningHitDealsDamage(const Collider& receiver, const ColliderInfo& hit, bool clean) {
@@ -143,6 +199,8 @@ void Forget(void* ptr) {
     }
     if (guarded == actor)
         guarded = nullptr;
+    // Preserve the recent block even if its owner dies. A reused address is a new enemy.
+    if (returningGuard.first == actor) returningGuard.first = nullptr;
     if (evaded == actor)
         evaded = nullptr;
     if (comboTarget == actor)
@@ -159,6 +217,7 @@ void Reset() {
     swingCredited = chargedSwing = guardArmed = false;
     guardMagicSpent = bowGroundMoving = bowStopPending = false;
     comboHits = 0;
+    returningGuard = {};
 }
 
 void RegisterHero() {
@@ -166,6 +225,7 @@ void RegisterHero() {
     hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>(Reset);
     hooks->RegisterGameHook<GameInteractor::OnSceneInit>([](s16) { Reset(); });
     hooks->RegisterGameHook<GameInteractor::OnActorDestroy>(Forget);
+    hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] { PruneReturningGuard(gPlayState); });
 }
 static RegisterShipInitFunc registerHero(RegisterHero);
 } // namespace
@@ -338,11 +398,12 @@ extern "C" void Tesseract_HeroUpdateHandling(PlayState* play, Player* player, In
 
 extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* recoilPlaySpeed) {
     const auto& shield = player->shieldQuad.info;
-    if (recoilPlaySpeed && player->currentShield != PLAYER_SHIELD_NONE && !Tesseract_TrialRunning() &&
+    const bool shieldBlock = player->currentShield != PLAYER_SHIELD_NONE && !Tesseract_TrialRunning() &&
         (player->shieldQuad.base.acFlags & (AC_HIT | AC_BOUNCED)) == (AC_HIT | AC_BOUNCED) &&
         (shield.bumperFlags & BUMP_HIT) && shield.acHit && shield.acHitInfo &&
         shield.acHit->actor && shield.acHit->actor == player->shieldQuad.base.ac &&
-        (shield.acHit->atFlags & (AT_TYPE_ENEMY | AT_BOUNCED)) == (AT_TYPE_ENEMY | AT_BOUNCED)) {
+        (shield.acHit->atFlags & (AT_TYPE_ENEMY | AT_BOUNCED)) == (AT_TYPE_ENEMY | AT_BOUNCED);
+    if (recoilPlaySpeed && shieldBlock) {
         const f32 extra = TesseractGear::GuardHitStaggerPercent() * 0.01f;
         if (player->linearVelocity < 0.0f) {
             const f32 pressure = Tesseract_WaitingBladeGuardScale(play, shield.acHit, shield.acHitInfo);
@@ -350,6 +411,7 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
         }
         *recoilPlaySpeed *= 1.0f - extra;
     }
+    if (shieldBlock) ApplyReturningGuard(play, *player, *shield.acHit->actor);
     if (shield.acHit && (shield.acHit->atFlags & AT_TYPE_ENEMY) && shield.acHitInfo &&
         (shield.acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_NONE ||
          shield.acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_KNOCKBACK) &&

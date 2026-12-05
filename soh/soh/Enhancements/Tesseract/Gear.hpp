@@ -15,7 +15,7 @@ enum Effect {
     RemedyReceived, RemedyDelivered, PoisonTickReduction, FullPowerPoisonTickReduction,
     LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, TargetedAim, SpellDamage, AttackManaCost, SlowRecovery,
     SupportManaCost = 54, BasicCutDamage, GuardHitStagger, HeavyWindupPushback, WardingBellLightResistance, SafePassageMovementResistance,
-    CarefulReviveDefense = 61, SecondWatchMana, CounterspellWardDefense, OpenPalmMana, AllEffectCount
+    ReturningGuardStrength, CarefulReviveDefense, SecondWatchMana, CounterspellWardDefense, OpenPalmMana, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -34,6 +34,9 @@ constexpr int WardingBellResistance = 30;
 constexpr u8 WardingBellTicks = 90;
 constexpr int SafePassageResistance = 25;
 constexpr u8 SafePassageTicks = 80;
+constexpr u32 ReturningGuardPairTicks = 90;
+constexpr u32 ReturningGuardBoostTicks = 100;
+constexpr int ReturningGuardRecoilReduction = 25;
 constexpr u16 LegendarySupportRules = 56;
 constexpr u8 CarefulReviveWardTicks = 80;
 constexpr u16 SecondWatchManaRestore = 2;
@@ -152,6 +155,7 @@ u32 WornBorrowedCourageCopy(u8 fighter);
 u32 WornWoundKnotCopy(u8 fighter);
 bool WornWardingBell(u8 fighter);
 bool WornSafePassage();
+u32 WornReturningGuardCopy();
 u32 WornCarefulReviverCopy();
 u32 WornSecondWatchCopy();
 u32 WornOpenPalmCopy();
