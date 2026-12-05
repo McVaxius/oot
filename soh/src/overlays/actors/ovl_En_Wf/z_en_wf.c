@@ -2399,6 +2399,21 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
 }
 
+static f32 EnWf_RearingClawBlend(const EnWf* this) {
+    const f32 frame = this->skelAnime.curFrame;
+    if (this->action != WOLFOS_ACTION_SLASH || frame <= 6.0f || frame >= 16.0f) return 0.0f;
+
+    // Draw advances past the frame tested by Slash. Hold the lift through the first AT sweep only.
+    const f32 rise = CLAMP_MAX((frame - 6.0f) / 3.0f, 1.0f);
+    return CLAMP_MAX(rise, (16.0f - frame) * 0.5f);
+}
+
+bool EnWf_RearingClawsFresh(const EnWf* this, u32 frame) {
+    // Reject a culled pose only if either the drawn or scheduled claws are raised.
+    return (!this->rearingClawsRaised && EnWf_RearingClawBlend(this) == 0.0f) ||
+           frame - this->affixClawFrame == 1;
+}
+
 static void EnWf_PositionClaw(EnWf* this, TesseractCreatureAffix affix, f32 blend, Vec3f* pos) {
     Actor* actor = &this->actor;
     Vec3f claw;
@@ -2413,7 +2428,9 @@ static void EnWf_PositionClaw(EnWf* this, TesseractCreatureAffix affix, f32 blen
     f32 sideOffset = 0.0f;
     f32 heightOffset = 0.0f;
 
-    if (affix == TESS_CREATURE_LONGARMED) {
+    if (affix == TESS_CREATURE_REARING) {
+        heightOffset = 18.0f;
+    } else if (affix == TESS_CREATURE_LONGARMED) {
         forwardOffset = CLAMP(59.0f - forward, 0.0f, 18.0f);
     } else if (affix == TESS_CREATURE_BROADSIDE) {
         sideOffset = CLAMP(side * 0.65f, -20.0f, 20.0f);
@@ -2450,7 +2467,10 @@ s32 EnWf_OverrideLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* po
         (limbIndex == WOLFOS_LIMB_FRONT_RIGHT_CLAW || limbIndex == WOLFOS_LIMB_FRONT_LEFT_CLAW)) {
         TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
         f32 frame = this->skelAnime.curFrame;
-        if (affix == TESS_CREATURE_HIGHGUARD && this->action == WOLFOS_ACTION_SHAPE_GUARD) {
+        if (affix == TESS_CREATURE_REARING) {
+            const f32 blend = EnWf_RearingClawBlend(this);
+            if (blend > 0.0f) EnWf_PositionClaw(this, affix, blend, pos);
+        } else if (affix == TESS_CREATURE_HIGHGUARD && this->action == WOLFOS_ACTION_SHAPE_GUARD) {
             f32 blend = CLAMP((13.0f - this->affixTicks) * 0.5f, 0.0f, 1.0f);
             EnWf_PositionClaw(this, affix, blend, pos);
         } else if (EnWf_UsesReachAttack(affix) &&
@@ -2476,10 +2496,14 @@ void EnWf_PostLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, 
 
     Collider_UpdateSpheres(limbIndex, &this->colliderSpheres);
 
-    if ((this->action == WOLFOS_ACTION_SLASH || this->action == WOLFOS_ACTION_SHAPE_GUARD) &&
+    if ((this->action == WOLFOS_ACTION_SLASH || this->action == WOLFOS_ACTION_SHAPE_GUARD ||
+         this->rearingClawsRaised) &&
         (limbIndex == WOLFOS_LIMB_FRONT_RIGHT_CLAW || limbIndex == WOLFOS_LIMB_FRONT_LEFT_CLAW)) {
         TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
-        if (EnWf_UsesReachAttack(affix) || affix == TESS_CREATURE_HIGHGUARD) {
+        if (affix == TESS_CREATURE_REARING) {
+            this->rearingClawsRaised = EnWf_RearingClawBlend(this) > 0.0f;
+            this->affixClawFrame = play->gameplayFrames;
+        } else if (EnWf_UsesReachAttack(affix) || affix == TESS_CREATURE_HIGHGUARD) {
             ColliderJntSphElement* claw = &this->colliderSpheresElements[limbIndex == WOLFOS_LIMB_FRONT_LEFT_CLAW];
             if (affix == TESS_CREATURE_BROADSIDE || affix == TESS_CREATURE_HIGHGUARD) claw->dim.worldSphere.radius = 19;
             if (affix == TESS_CREATURE_NEEDLEPOINT) claw->dim.worldSphere.radius = 9;

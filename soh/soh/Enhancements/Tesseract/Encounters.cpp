@@ -63,6 +63,7 @@ constexpr u16 CreatureWaitingBladeRules = 52;
 constexpr u8 WaitingBladeMaximumTicks = 60;
 constexpr u16 CreaturePressureArmorRules = 55;
 constexpr u16 CreatureSunderingRules = 57;
+constexpr u16 CreatureRearingRules = 58;
 constexpr u8 HardenedArmorThreshold = 4;
 constexpr u8 HardenedArmorStrength = 2;
 constexpr u32 HardenedArmorTicks = 120;
@@ -279,6 +280,8 @@ constexpr CreatureAffix Affixes[] = {
       "Stagger it to strip its armor!" },
     { TESS_CREATURE_BREATHLESS, Forest, "Breathless", "Recovers after a quick opening slash",
       "Dodge its quick opening slash, then strike while it recovers!" },
+    { TESS_CREATURE_REARING, Forest, "Rearing", "Raises its first claw sweep late in the windup",
+      "Dodge when it raises its claws!" },
 };
 
 struct Member {
@@ -563,6 +566,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             (affix.id == TESS_CREATURE_HARDENED || affix.id == TESS_CREATURE_UNRAVELING)) continue;
         if (save.rulesVersion < CreatureSunderingRules &&
             affix.id == TESS_CREATURE_BREATHLESS) continue;
+        if (save.rulesVersion < CreatureRearingRules && affix.id == TESS_CREATURE_REARING) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -2071,6 +2075,13 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
     const Actor* target = receiver->actor;
     // Observe real overlap before a ward, shield or later receiver can replace the native AT record.
     NoteStingerDiveContact(gPlayState, attack, receiver);
+    if (gPlayState && attack && attack->actor && attack->actor->id == ACTOR_EN_WF &&
+        Tesseract_CreatureAffix(attack->actor) == TESS_CREATURE_REARING) {
+        const auto* wolf = reinterpret_cast<const EnWf*>(attack->actor);
+        if (attack == &wolf->colliderSpheres.base && !EnWf_RearingClawsFresh(wolf, gPlayState->gameplayFrames)) {
+            return false;
+        }
+    }
     if (current.chaser.tracking && target == current.chaser.target && attack && (attack->atFlags & AT_TYPE_ENEMY) &&
         Tesseract_CreatureAffix(attack->actor) == TESS_CREATURE_CHASER) {
         const auto& wolf = *reinterpret_cast<const EnWf*>(attack->actor);

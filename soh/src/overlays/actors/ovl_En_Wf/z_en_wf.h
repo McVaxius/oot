@@ -114,6 +114,7 @@ typedef struct EnWf {
     bool thirdBeatRegistered;
     bool breathlessOpening;
     bool breathlessSpent;
+    bool rearingClawsRaised;
 } EnWf;
 
 typedef enum {
@@ -126,6 +127,7 @@ extern "C" {
 #endif
 
 bool EnWf_IsEscaping(const EnWf* wolfos);
+bool EnWf_RearingClawsFresh(const EnWf* wolfos, u32 frame);
 
 #ifdef __cplusplus
 }
