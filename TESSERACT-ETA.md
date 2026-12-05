@@ -2,7 +2,7 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 03:00 EST.** **206 of 400 affix IDs verified**, with **194 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 26 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 03:17 EST.** **206 of 400 affix IDs verified**, with **194 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 26 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
@@ -12,7 +12,7 @@
 | Equipment suffixes | 49 | 53/100 | 47 |
 | **Total** | **184** | **206/400** | **194** |
 
-The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 47. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 50. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 **First verified batch.** At `6ce704267`, December 5 has added **4 IDs** in **1 qualifying commit**. The committed totals are **CP 63, CS 29, EP 47 and ES 49**, or **188/400** with **212 remaining**. On build 93, Bellheaded interrupted Link's bow draw without spending his arrow. Gravelspitting's stone rose and fell before taking 3 HP. Shardcast fired three projectiles after its windup and a Deku Nut cancelled an earlier volley. Ricocheting bounced once, hit Link on one shot, and stopped at the second floor on a dodged shot. The four matched rules-38 controls kept their previous affixes. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -41,6 +41,8 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 **Safe Passage verified.** Morpha awarded the Water Tether. With its suffix equipped, the rescued ally moved 2.56 units per tick through Long Shadow, compared with 2.08 for the same rescue with the suffix cleared. The effect lasted 80 ticks. The native comparison screen showed the full effect on both copies. December 5 has added 20 affixes since the opening count of 184. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
 **Two Forest Wolfos prefixes verified.** Woundtight visibly called before its first claw and shortened that windup from nine frames to five. Bloodied pursued a healthy Lead at 7.5 units per update and a half-health Lead at 15. The earlier-rule Wolfos moved 12 units per update. December 5 has added 22 verified IDs. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
+**Build 103 campaign default verified.** New campaigns and New Game+ now include the five previously verified affixes from rules 48 through 50. Both new slots reopened in gameplay, and the original rules-13 slot retained its progress. This advances the default and keeps the total at 206. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
