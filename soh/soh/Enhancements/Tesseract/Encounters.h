@@ -128,6 +128,7 @@ typedef enum {
     TESS_CREATURE_GATEWATCHING = 159,
     TESS_CREATURE_CROWDSHY = 160,
     TESS_CREATURE_HAUNTBOUND = 161,
+    TESS_CREATURE_POWER_DRAIN = 162,
     TESS_CREATURE_TWIN_LANES = 165,
 } TesseractCreatureAffix;
 
@@ -234,4 +235,6 @@ f32 Tesseract_CreatureElementSpeed(PlayState* play, const Actor* fighter);
 
 #ifdef __cplusplus
 }
+
+void Tesseract_CreatureFairySavedHit(PlayState* play, const Collider* receiver, const ColliderInfo* info);
 #endif

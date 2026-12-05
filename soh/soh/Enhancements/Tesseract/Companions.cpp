@@ -3419,10 +3419,13 @@ void Update(Actor* actor, PlayState* play) {
         if (actor->colChkInfo.damage) {
             const int loss = TesseractGear::ResistGearDamage(
                 play, id, *actor, f.body.info, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12));
-            const int hp = Tesseract_ChangeFighterHealth(play, id, -loss);
+            bool fairyConsumed;
+            const int hp = Tesseract_ChangeFighterHealth(play, id, -loss, fairyConsumed);
             actor->colChkInfo.health = std::clamp(hp, 0, 255);
             if (hp >= 0 && hp < sheet.currentHp) {
                 Tesseract_CreatureCastAcceptedHit(play, &f.body.base, &f.body.info, false);
+            } else if (fairyConsumed) {
+                Tesseract_CreatureFairySavedHit(play, &f.body.base, &f.body.info);
             }
             if (hp > 0 && hp < sheet.currentHp && loss < sheet.currentHp) {
                 actionRecovery = Tesseract_PartyHitGearRecovery(play, id, f.body.base, f.body.info, sheet.currentHp - hp);

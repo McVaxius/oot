@@ -50,6 +50,7 @@ const char* Tesseract_BurstName(u8 fighter);
 void Tesseract_RecordContribution(u8 fighter, u8 outcome);
 bool Tesseract_FullPower(u8 fighter);
 bool Tesseract_TrySpendPower(u8 fighter);
+bool Tesseract_DrainPower(u8 fighter, u8 amount);
 bool Tesseract_TrySpendMana(u8 fighter, u16 amount);
 void Tesseract_RestoreMana(u8 fighter, u16 amount);
 s32 Tesseract_ChangeFighterHealth(struct PlayState* play, u8 fighter, s32 amount);
@@ -78,6 +79,7 @@ bool Tesseract_SetNaviLook(u8 look);
 #ifdef __cplusplus
 }
 
+s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 fighter, s32 amount, bool& fairyConsumed);
 Actor* Tesseract_TrialTarget(PlayState* play, u8 fighter, u8& action);
 bool Tesseract_UseEncounterArtifact(u8 fighter);
 void Tesseract_TrialLeadStrike(const Actor* opponent);

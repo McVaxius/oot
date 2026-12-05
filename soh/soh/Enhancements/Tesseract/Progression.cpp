@@ -804,6 +804,13 @@ bool Tesseract_TrySpendPower(u8 id) {
     gSaveContext.ship.tesseract.fighters[id].power = 0;
     return true;
 }
+bool Tesseract_DrainPower(u8 id, u8 amount) {
+    if (id >= TESS_RECRUIT_COUNT || !Active(id) || trial.active) return false;
+    auto& power = gSaveContext.ship.tesseract.fighters[id].power;
+    const u8 drained = std::min(power, amount);
+    power -= drained;
+    return drained != 0;
+}
 bool Tesseract_TrySpendMana(u8 id, u16 amount) {
     TesseractFighterSheet sheet;
     if (!Active(id) || !Tesseract_GetFighterSheet(id, &sheet) || sheet.currentMana < amount) return false;
@@ -847,6 +854,12 @@ void Tesseract_RestoreMana(u8 id, u16 amount) {
     spent -= std::min<u32>(spent, amount);
 }
 s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 id, s32 amount) {
+    bool fairyConsumed;
+    return Tesseract_ChangeFighterHealth(play, id, amount, fairyConsumed);
+}
+
+s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 id, s32 amount, bool& fairyConsumed) {
+    fairyConsumed = false;
     TesseractFighterSheet sheet;
     if (!id || !Tesseract_GetFighterSheet(id, &sheet) || !sheet.currentHp) return -1;
     auto& fighter = gSaveContext.ship.tesseract.fighters[id];
@@ -854,6 +867,7 @@ s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 id, s32 amount) {
     if (!next) {
         Tesseract_ClearGearDefense(id);
         if (Tesseract_ConsumeFighterFairy(play, id)) {
+            fairyConsumed = true;
             next = std::max(1, sheet.hp / 2);
             RememberRevival(play, id);
             Sfx_PlaySfxCentered(NA_SE_EV_FIATY_HEAL);

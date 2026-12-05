@@ -59,6 +59,7 @@ constexpr u16 CreatureFollowupCastRules = 42;
 constexpr u16 CreatureFieldCastRules = 45;
 constexpr u16 CreatureLowHealthRules = 47;
 constexpr u16 CreatureStingerRules = 48;
+constexpr u16 CreaturePowerDrainRules = 66;
 constexpr u16 CreatureOpeningPressureRules = 50;
 constexpr u16 CreatureSplitTellRules = 53;
 constexpr u16 CreatureWaitingBladeRules = 52;
@@ -118,6 +119,7 @@ constexpr u8 PoisonTickInterval = 20;
 constexpr u8 PoisonDuration = 3 * PoisonTickInterval;
 constexpr u8 MildPoisonTickInterval = 60;
 constexpr u8 MildPoisonDuration = 4 * MildPoisonTickInterval;
+constexpr Color_RGBA8 PowerDrainColor{ 255, 196, 71, 255 };
 constexpr Color_RGBA8 PoisonColor{ 130, 255, 80, 255 };
 constexpr Color_RGBA8 StrongPoisonColor{ 210, 129, 255, 255 };
 enum CreatureRoom : u8 { Forest = 1, Fire = 2, Jabu = 4 };
@@ -318,6 +320,9 @@ constexpr CreatureAffix Affixes[] = {
       "Watch for its retreat when the pack closes in!" },
     { TESS_CREATURE_HAUNTBOUND, Forest, "Hauntbound", "Drifts away from direct Light damage before attacking again",
       "Strike it with Light to make it retreat!" },
+    { TESS_CREATURE_POWER_DRAIN, Jabu, "of the Power Drain",
+      "The first gold dive that hurts a fighter drains up to 3 Power",
+      "Block or dodge the gold dive to keep your Power!" },
     { TESS_CREATURE_TWIN_LANES, Forest, "of the Twin Lanes", "Alternates its shots between two marked lanes",
       "Watch the sparks to see which lane it will fire down!" },
 };
@@ -440,6 +445,7 @@ struct Encounter {
     bool strongPoison[TESS_RECRUIT_COUNT]{};
     StingerDive stingerDive{};
     bool patientPoisonArmed = false;
+    bool powerDrainSpent = false;
     WaitingBlade waitingBlade{};
     AshenMark ashenMarks[TESS_RECRUIT_COUNT]{};
     u32 borrowedBladeFrom = 0;
@@ -604,6 +610,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             (affix.id == TESS_CREATURE_WRATHFUL || affix.id == TESS_CREATURE_PANICKED)) continue;
         if (save.rulesVersion < CreatureStingerRules &&
             (affix.id == TESS_CREATURE_PATIENT_STINGER || affix.id == TESS_CREATURE_OVERREACH)) continue;
+        if (save.rulesVersion < CreaturePowerDrainRules && affix.id == TESS_CREATURE_POWER_DRAIN) continue;
         if (save.rulesVersion < CreatureOpeningPressureRules &&
             (affix.id == TESS_CREATURE_WOUNDTIGHT || affix.id == TESS_CREATURE_BLOODIED)) continue;
         if (save.rulesVersion < CreatureWaitingBladeRules && affix.id == TESS_CREATURE_WAITING_BLADE) continue;
@@ -2241,6 +2248,12 @@ extern "C" void Tesseract_CreatureElementTell(PlayState* play, Actor* actor) {
         case TESS_CREATURE_OVERREACH:
             Tesseract_CreatureTell(play, actor);
             break;
+        case TESS_CREATURE_POWER_DRAIN:
+            if (!current.powerDrainSpent) {
+                Tesseract_CreatureTell(play, actor);
+                DefenseSparks(play, actor, PowerDrainColor);
+            }
+            break;
         case TESS_CREATURE_DRY_WELLSPRING: DefenseSparks(play, actor, { 184, 199, 133, 255 }); break;
         case TESS_CREATURE_BITTER_WIND: DefenseSparks(play, actor, { 174, 222, 250, 255 }); break;
         case TESS_CREATURE_LUMINOUS: DefenseSparks(play, actor, { 255, 243, 148, 255 }); break;
@@ -2283,7 +2296,11 @@ static bool StingerDiveCouldReach(const StingerDive& dive, const Actor& actor, c
 
 extern "C" void Tesseract_StartStingerDive(PlayState* play, const Actor* actor) {
     const auto id = Tesseract_CreatureAffix(actor);
-    if (id != TESS_CREATURE_PATIENT_STINGER && id != TESS_CREATURE_OVERREACH) return;
+    if (id == TESS_CREATURE_POWER_DRAIN) {
+        if (current.powerDrainSpent) return;
+    } else if (id != TESS_CREATURE_PATIENT_STINGER && id != TESS_CREATURE_OVERREACH) {
+        return;
+    }
     if (!InRoom(play, *current.room) || !Tesseract_FieldActive(play)) return;
 
     auto& dive = current.stingerDive;
@@ -2599,10 +2616,11 @@ static void MarkKeesePrey(PlayState* play, const Collider* receiver, const Colli
     }
 }
 
-extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
-                                                const ColliderInfo* info, bool leadWasGuarding) {
+static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, const ColliderInfo* info,
+                                    bool leadWasGuarding, bool fairyConsumed) {
     if (!current.affix) return;
     const auto id = current.affix->id;
+    if (fairyConsumed && id != TESS_CREATURE_POWER_DRAIN) return;
     if (id == TESS_CREATURE_MARKED_PREY) {
         MarkKeesePrey(play, receiver, info);
         return;
@@ -2616,9 +2634,11 @@ extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collide
         }
         return;
     }
-    if (id == TESS_CREATURE_PATIENT_STINGER) {
+    const bool powerDrain = id == TESS_CREATURE_POWER_DRAIN;
+    if (id == TESS_CREATURE_PATIENT_STINGER || powerDrain) {
+        if (powerDrain ? current.powerDrainSpent : !current.patientPoisonArmed) return;
         const auto* stinger = current.stingerDive.stinger;
-        if (!current.patientPoisonArmed || !stinger || !Tesseract_FieldActive(play) ||
+        if (!stinger || !Tesseract_FieldActive(play) ||
             play->gameplayFrames - current.stingerDive.sampledFrame != 1 ||
             Tesseract_CreatureAffix(stinger) != id || !InRoom(play, *current.room)) return;
         const auto& cylinder = reinterpret_cast<const EnEiyer*>(stinger)->collider;
@@ -2636,6 +2656,14 @@ extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collide
                 shield.info.acHit == attack && shield.info.acHitInfo == &cylinder.info) return;
         }
 
+        if (powerDrain) {
+            if (fighter != TESS_RECRUIT_NONE &&
+                (Tesseract_ActiveCompanion(fighter, true) != target || target->room != play->roomCtx.curRoom.num ||
+                 !Tesseract_IsInParty(fighter))) return;
+            current.powerDrainSpent = true;
+            if (Tesseract_DrainPower(fighter, 3)) DefenseSparks(play, receiver->actor, PowerDrainColor);
+            return;
+        }
         current.patientPoisonArmed = false;
         current.strongPoison[fighter] = false;
         current.poisonFrames[fighter] = PoisonDuration;
@@ -2670,6 +2698,15 @@ extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collide
     caster->colChkInfo.health = std::min<int>(cap, caster->colChkInfo.health + 3);
     DefenseSparks(play, target, { 114, 235, 133, 255 });
     DefenseSparks(play, caster, { 114, 235, 133, 255 });
+}
+
+extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
+                                                const ColliderInfo* info, bool leadWasGuarding) {
+    CreatureCastAcceptedHit(play, receiver, info, leadWasGuarding, false);
+}
+
+void Tesseract_CreatureFairySavedHit(PlayState* play, const Collider* receiver, const ColliderInfo* info) {
+    CreatureCastAcceptedHit(play, receiver, info, false, true);
 }
 
 extern "C" void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target) {
