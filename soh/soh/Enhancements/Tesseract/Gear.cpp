@@ -117,6 +117,7 @@ constexpr u16 PouchSuffixRules = 20;
 constexpr u16 NamedDrawbackRules = 26;
 constexpr u16 UncommonDrawbackRules = 27;
 constexpr u16 FootwearDrawbackRules = 30;
+constexpr u16 PittedRules = 33;
 constexpr u16 FirstAidRules = 24;
 constexpr int FacetsetResistance = 15;
 constexpr int FirstNamedClaim = 64;
@@ -139,6 +140,9 @@ static_assert(TESS_GEAR_BASE_COUNT <= 64);
 constexpr u64 BaseBit(u8 base) { return u64{1} << base; }
 
 constexpr u64 BodyGear = BaseBit(TESS_FIELD_COAT) | BaseBit(TESS_FORGE_PLATE) | BaseBit(TESS_WARD_MANTLE);
+
+constexpr u64 HeadGear =
+    BaseBit(TESS_TRAVELER_HOOD) | BaseBit(TESS_FORGE_HELM) | BaseBit(TESS_SPIRIT_CIRCLET);
 
 constexpr u64 Accessories =
     BaseBit(TESS_THORN_GUARD) | BaseBit(TESS_QUICKSILVER_WRAP) | BaseBit(TESS_STILLWATER_BAND) |
@@ -185,6 +189,7 @@ constexpr NamedDrawback NamedDrawbacks[] = {
     { 82, "of the Thin Coat", "Max HP -4", MaxHealth, Basic, 4, BodyGear | Accessories, ResourceDrawbackRules },
     { 84, "of the Sore Heel", "Ground movement -5%", GroundMovement, Basic, 5,
       GroundFootGear | BaseBit(TESS_SHADOW_TREADS), FootwearDrawbackRules },
+    { 88, "Pitted", "Armor -15", PhysicalArmor, Uncommon, 15, HeadGear | BodyGear, PittedRules, true },
 };
 
 static const NamedDrawback* FindNamedDrawback(u8 id, bool prefix) {
@@ -482,6 +487,7 @@ static std::array<int, 5> CompensationPool(u8 base) {
 static bool CompensatesPenalty(Effect penalty, int benefit) {
     if (benefit == penalty || (penalty == MaxHealth && benefit == Stamina) ||
         (penalty == MaxMana && benefit == Wisdom)) return true;
+    if (penalty == PhysicalArmor && (benefit == Armor || benefit == ImpactArmor)) return true;
     if (penalty == FireResistance && (benefit == FireWard || benefit == HazardFire)) return true;
     if ((penalty == FireResistance || penalty == IceResistance || penalty == LightResistance ||
          penalty == SpellMitigation) && (benefit == SpellWard || benefit == SpellMitigation)) return true;
@@ -493,8 +499,11 @@ static bool CompensatesPenalty(Effect penalty, int benefit) {
 static bool ValidNamedDrawback(const TesseractGearCopy& copy, const NamedDrawback& drawback) {
     if (!copy.id || !copy.base || copy.base >= TESS_GEAR_BASE_COUNT || copy.artifact ||
         !(drawback.bases & BaseBit(copy.base)) || copy.tier[0] > drawback.tier ||
-        (copy.affix[2] && (drawback.prefix ? copy.suffix != 0 : copy.prefix != 0)) ||
-        CompensatesPenalty(drawback.effect, Catalog[copy.base].effect)) return false;
+        (copy.affix[2] && (drawback.prefix ? copy.suffix != 0 : copy.prefix != 0))) return false;
+    const auto innate = Catalog[copy.base].effect;
+    // A Forge base's two innate Armor points cannot offset Pitted. Rolled Armor still disqualifies it.
+    if (CompensatesPenalty(drawback.effect, innate) &&
+        !(drawback.effect == PhysicalArmor && innate == Armor)) return false;
 
     // Positive name rolls keep their original results, even if that leaves no legal drawback on this copy.
     const auto* prefix = PrefixFor(copy.prefix);
@@ -508,7 +517,7 @@ static bool ValidNamedDrawback(const TesseractGearCopy& copy, const NamedDrawbac
     if (final == 0 || std::find(pool.begin(), pool.end(), benefit) == pool.end() ||
         CompensatesPenalty(drawback.effect, benefit)) return false;
     bool matched = false;
-    int originalPenalty = Catalog[copy.base].effect;
+    int originalPenalty = innate;
     for (int i = 0; i < final; ++i) {
         if (copy.tier[i + 1] != copy.tier[i] + 1 || benefit == originalPenalty) return false;
         if (copy.tier[i] == drawback.tier && copy.affix[i] == -drawback.effect) {
@@ -525,6 +534,7 @@ bool ValidSignedAffix(s64 effect) {
     return (effect != 0 && effect > -EffectCount && effect < EffectCount) ||
            effect == -MaxHealth || effect == -MaxMana ||
            (effect >= -PoisonResistance && effect <= -FireResistance) ||
+           effect == -PhysicalArmor ||
            effect == -LightResistance || effect == -SpellMitigation || effect == -SlowResistance ||
            effect == -GroundMovement;
 }
