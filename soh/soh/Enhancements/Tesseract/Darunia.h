@@ -4,6 +4,7 @@
 
 #ifdef __cplusplus
 bool Tesseract_PilotStep(PlayState* play, Actor& actor, Vec3f point);
+bool Tesseract_MoltenFoothold(PlayState* play, const Actor& ally, Vec3f point, CollisionPoly* poly, s32 bg);
 bool Tesseract_SafePartyAnchor(PlayState* play, const Player& player);
 Actor* Tesseract_SelectPartyTarget(PlayState* play, Actor& actor, u8 fighter, u8& action, bool signatureReady);
 bool Tesseract_DaruniaTechniqueMatches(PlayState* play, Actor* target, u8 action);

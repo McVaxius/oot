@@ -384,10 +384,12 @@ bool Tesseract_PilotStep(PlayState* play, Actor& actor, Vec3f point) {
         return false;
     }
     float floor = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bgId, &point);
-    if (std::fabs(floor - actor.world.pos.y) > 18.0f || !SafeFloor(play, poly, bgId)) {
+    point.y = floor;
+    if (std::fabs(floor - actor.world.pos.y) > 18.0f || !poly || (!SafeFloor(play, poly, bgId) &&
+        (poly->normal.y < 0x4000 || SurfaceType_GetFloorType(&play->colCtx, poly, bgId) != FLOOR_TYPE_9 ||
+         !Tesseract_MoltenFoothold(play, actor, point, poly, bgId)))) {
         return false;
     }
-    point.y = floor;
     actor.world.pos = point;
     return true;
 }

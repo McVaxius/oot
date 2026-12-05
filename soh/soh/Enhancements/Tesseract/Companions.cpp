@@ -1,5 +1,6 @@
 #include "Companions.h"
 #include "Campaign.h"
+#include "Darunia.h"
 #include "DungeonEvents.h"
 #include "Encounters.h"
 #include "Gear.hpp"
@@ -1780,7 +1781,9 @@ bool Step(PlayState* play, Actor& actor, Vec3f goal, float speed, bool hover = f
     CollisionPoly* poly;
     s32 bg;
     float floor = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bg, &next);
-    if (!poly || std::fabs(floor-actor.world.pos.y) > 21.0f || HazardousFloor(play, poly, bg) ||
+    const Vec3f ground{ next.x, floor, next.z };
+    if (!poly || std::fabs(floor-actor.world.pos.y) > 21.0f ||
+        (HazardousFloor(play, poly, bg) && !Tesseract_MoltenFoothold(play, actor, ground, poly, bg)) ||
         Tesseract_TrialOnStrip(&actor, next)) {
         return false;
     }
@@ -1789,7 +1792,10 @@ bool Step(PlayState* play, Actor& actor, Vec3f goal, float speed, bool hover = f
     s32 midBg;
     float midFloor = BgCheck_EntityRaycastFloor3(&play->colCtx, &midPoly, &midBg, &midpoint);
     const bool strip = Tesseract_TrialOnStrip(&actor, midpoint);
-    if ((!midPoly || midFloor < floor - 21 || HazardousFloor(play, midPoly, midBg) || strip) && !hover) return false;
+    midpoint.y = midFloor;
+    if ((!midPoly || midFloor < floor - 21 || strip ||
+        (HazardousFloor(play, midPoly, midBg) && !Tesseract_MoltenFoothold(play, actor, midpoint, midPoly, midBg))) &&
+        !hover) return false;
     next.y = floor;
     Math_SmoothStepToS(&actor.shape.rot.y, Actor_WorldYawTowardPoint(&actor, &next), 2, 0x2500, 0x40);
     actor.world.pos = next;
