@@ -172,6 +172,7 @@ void TrackLeadRevival(PlayState* play) {
     }
 }
 u16 encounterArtifactUsers;
+u16 encounterPaidRevivers;
 struct QuickCast {
     u32 frame;
     s16 room;
@@ -572,7 +573,7 @@ void Tick() {
         ordinaryParticipants = 0;
         trackedEncounter = 0;
         quietFrames = 0;
-        encounterArtifactUsers = 0;
+        encounterArtifactUsers = encounterPaidRevivers = 0;
         std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
     }
     TrackLeadRevival(play);
@@ -590,7 +591,7 @@ void Tick() {
             RecoverDowned();
             ordinaryParticipants = 0;
             quietFrames = 0;
-            encounterArtifactUsers = 0;
+            encounterArtifactUsers = encounterPaidRevivers = 0;
         }
     }
 }
@@ -649,7 +650,7 @@ void ResetRuntime() {
     combatScene = combatRoom = -1;
     trial = {};
     std::fill_n(contributionFrame, TESS_RECRUIT_COUNT, UINT32_MAX);
-    encounterArtifactUsers = 0;
+    encounterArtifactUsers = encounterPaidRevivers = 0;
     std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
 }
 void RegisterProgression() {
@@ -687,7 +688,7 @@ void Tesseract_AwardQuestXP(void) {
 }
 void Tesseract_BeginEncounter(u16 participants) {
     if (!gSaveContext.ship.tesseractEnabled) return;
-    encounterArtifactUsers = 0;
+    encounterArtifactUsers = encounterPaidRevivers = 0;
     auto& campaign = gSaveContext.ship.tesseract;
     campaign.encounterParticipants = (participants | 1u) & ActiveMask();
     campaign.encounterLevels = campaign.encounterFighters = 0;
@@ -877,6 +878,15 @@ bool Tesseract_ReviveAlly(u8 caster, u8 recipient) {
     fighters[recipient].hpSpent = sheet.hp - std::max(1, sheet.hp / 4);
     fighters[recipient].downed = false;
     RememberRevival(gPlayState, recipient);
+    return true;
+}
+
+bool Tesseract_RecordFirstPaidCombatRevive(u8 caster) {
+    if (caster >= TESS_RECRUIT_COUNT ||
+        gSaveContext.ship.tesseract.rulesVersion < TesseractGear::LegendarySupportRules) return false;
+    const u16 bit = static_cast<u16>(1u << caster);
+    if (encounterPaidRevivers & bit) return false;
+    encounterPaidRevivers |= bit;
     return true;
 }
 

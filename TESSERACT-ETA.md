@@ -2,15 +2,15 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 04:30 EST.** **214 of 400 affix IDs verified**, with **186 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 25 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 04:36 EST.** **216 of 400 affix IDs verified**, with **184 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 25 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 59 | 75/100 | 25 |
 | Creature suffixes | 29 | 34/100 | 66 |
 | Equipment prefixes | 47 | 50/100 | 50 |
-| Equipment suffixes | 49 | 55/100 | 45 |
-| **Total** | **184** | **214/400** | **186** |
+| Equipment suffixes | 49 | 57/100 | 43 |
+| **Total** | **184** | **216/400** | **184** |
 
 The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 53. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -60,9 +60,11 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 
 **Breathless verified.** The named Wolfos opened with a six-frame windup, stood still for 24 frames, then registered a stock nine-frame slash. The earlier-rules Wolfos had no recovery pause. December 5 has added **30 verified IDs**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
+**Two Legendary support suffixes verified.** Careful Reviver let Nabooru survive the next Stalfos sword attack at full revived health. Second Watch returned 2 MP to the ally protected by each of two paid wards. Both Morpha rewards survived separate cold loads. December 5 has added **32 verified IDs**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 186 IDs would take 19, 13, and 10 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **13 to 25 active days**, with **16 to 19** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 184 IDs would take 19, 13, and 10 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **13 to 25 active days**, with **16 to 19** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
 
 ## 2026-12-04 · America/Toronto
 

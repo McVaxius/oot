@@ -145,6 +145,7 @@ struct AllyWard {
     bool aegis;
     u32 thirdCupCopy;
     bool wardingBell;
+    u32 secondWatchCopy;
 };
 
 constexpr int GuardSweepWindup = 3;
@@ -291,6 +292,13 @@ struct GearDefenseGrant {
     u8 wearer;
 };
 std::array<GearDefenseGrant, TESS_RECRUIT_COUNT> borrowedCourage{}, woundKnot{};
+struct CarefulReviveWard {
+    GearDefenseGrant grant;
+    const Collider* contact;
+    const Actor* threat;
+    u32 contactFrame;
+    u8 recipient;
+} carefulReviveWard{};
 struct SteadyAlly {
     Actor* source;
     Actor* recipient;
@@ -1197,6 +1205,33 @@ bool LiveGearDefense(PlayState* play, u8 id, const GearDefenseGrant& grant, u32 
 bool GearDefenseActive(PlayState* play, u8 id, const Actor* recipient, const GearDefenseGrant& grant, u32 ticks) {
     return recipient && grant.recipient == recipient && FieldActive(play) && !Tesseract_TrialRunning() &&
            play->gameplayFrames != grant.frame && LiveGearDefense(play, id, grant, ticks);
+}
+
+bool LiveCarefulReviveWard(PlayState* play) {
+    const auto& ward = carefulReviveWard;
+    return ward.grant.recipient && !Tesseract_TrialRunning() &&
+           Tesseract_IsInParty(ward.grant.wearer) && TesseractGear::WornCarefulReviverCopy() == ward.grant.copy &&
+           LiveGearDefense(play, ward.recipient, ward.grant, TesseractGear::CarefulReviveWardTicks) &&
+           (!ward.contact || play->gameplayFrames - ward.contactFrame <= 1);
+}
+
+bool AbsorbCarefulReviveWard(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
+                             const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit) {
+    auto& ward = carefulReviveWard;
+    if (ward.grant.recipient != receiver->actor || !LiveCarefulReviveWard(play) ||
+        ward.grant.frame == play->gameplayFrames || receiver->shape != COLSHAPE_CYLINDER ||
+        (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) || (receiverInfo->bumperFlags & BUMP_NO_DAMAGE) ||
+        attackInfo->toucher.damage <= receiverInfo->bumper.defense ||
+        !attack->actor->update || (attack->actor->room >= 0 && attack->actor->room != ward.grant.room)) return false;
+    if (ward.contact) {
+        if (ward.contact != attack || ward.threat != attack->actor) return false;
+    } else {
+        ward.contact = attack;
+        ward.threat = attack->actor;
+        if (const auto* rauru = active[TESS_RECRUIT_RAURU]) Spark(play, hit, rauru->kit->color);
+    }
+    ward.contactFrame = play->gameplayFrames;
+    return true;
 }
 
 bool CanReceiveBorrowedCourage(u8 fighter) {
@@ -2276,6 +2311,7 @@ void Fire(PlayState* play, Fighter& f) {
         ward.thirdCupCopy = thirdCupCopy;
         ward.wardingBell = mana && id == TESS_RECRUIT_RAURU && f.action == TESS_ACTION_L40 &&
                            TesseractGear::WornWardingBell(id);
+        if (mana && id == TESS_RECRUIT_RAURU) ward.secondWatchCopy = TesseractGear::WornSecondWatchCopy();
         if (id == TESS_RECRUIT_RAURU) f.spellWard = ward;
         else f.naviWard = ward;
         for (const auto& charge : ward.charges) {
@@ -2968,6 +3004,15 @@ void Fight(PlayState* play, Fighter& f) {
                     if (f.remedyRecipient) Sfx_PlaySfxCentered(NA_SE_SY_HP_RECOVER);
                     Tesseract_RecordContribution(f.kit->id, TESS_OUTCOME_SUPPORT);
                     CreditThirdCup(f.kit->id, thirdCupCopy);
+                    if (revive && f.kit->id == TESS_RECRUIT_RAURU &&
+                        Tesseract_RecordFirstPaidCombatRevive(f.kit->id)) {
+                        if (const u32 copy = TesseractGear::WornCarefulReviverCopy()) {
+                            carefulReviveWard = {};
+                            carefulReviveWard.recipient = f.remedyRecipient;
+                            carefulReviveWard.grant = { f.target, play->gameplayFrames, copy,
+                                                        play->roomCtx.curRoom.num, f.kit->id };
+                        }
+                    }
                     if (revive && CanReceiveBorrowedCourage(f.remedyRecipient)) {
                         if (const u32 copy = TesseractGear::WornBorrowedCourageCopy(f.kit->id)) {
                             borrowedCourage[f.remedyRecipient] = {
@@ -3347,6 +3392,12 @@ void Update(Actor* actor, PlayState* play) {
                 auto& fire = *reinterpret_cast<EnAnubiceFire*>(const_cast<Actor*>(charge.threat));
                 fire.unk_15A = 0;
                 fire.actor.velocity = {};
+                if (f.spellWard.secondWatchCopy && charge.contact == &fire.cylinder.base &&
+                    charge.contactFrame == play->gameplayFrames && charge.id != id &&
+                    LivingWardAlly(play, charge.id) == charge.ally && !Tesseract_TrialRunning() &&
+                    TesseractGear::WornSecondWatchCopy() == f.spellWard.secondWatchCopy) {
+                    Tesseract_RestoreMana(charge.id, TesseractGear::SecondWatchManaRestore);
+                }
                 if (f.spellWard.wardingBell && charge.contactFrame == play->gameplayFrames &&
                     !Tesseract_TrialRunning() && charge.ally && LivingWardAlly(play, charge.id) == charge.ally) {
                     using namespace TesseractGear;
@@ -3664,6 +3715,7 @@ void Forget(void* ref) {
         if (hit.foe == ref) hit = {};
     }
     if (steadyAlly.source == ref || steadyAlly.recipient == ref) steadyAlly = {};
+    if (carefulReviveWard.grant.recipient == ref || carefulReviveWard.threat == ref) carefulReviveWard = {};
     for (auto* grants : { &borrowedCourage, &woundKnot }) {
         for (auto& grant : *grants) {
             if (grant.recipient == ref) grant = {};
@@ -3815,6 +3867,7 @@ void Register() {
         const bool fieldActive = FieldActive(gPlayState);
         if (steadyAlly.source && (!fieldActive || !LiveSteadyAlly(gPlayState))) steadyAlly = {};
         const bool defenseEnabled = gSaveContext.ship.tesseractEnabled && !Tesseract_TrialRunning();
+        if (!LiveCarefulReviveWard(gPlayState)) carefulReviveWard = {};
         for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
             auto& courage = borrowedCourage[id];
             auto& armor = woundKnot[id];
@@ -3849,6 +3902,7 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
         steadyAlly = {};
         borrowedCourage.fill({});
+        carefulReviveWard = {};
         woundKnot.fill({});
         wardingBell.fill({});
         safePassage.fill({});
@@ -3901,6 +3955,7 @@ s16 Tesseract_PartyHitGearRecovery(PlayState* play, u8 fighter, const Collider& 
 }
 
 void Tesseract_ClearGearDefense(u8 fighter) {
+    if (carefulReviveWard.recipient == fighter) carefulReviveWard = {};
     borrowedCourage[fighter] = {};
     woundKnot[fighter] = {};
 }
@@ -3913,6 +3968,7 @@ Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {
 
 void Tesseract_EndTrialTechniques(u8 fighter) {
     steadyAlly = {};
+    carefulReviveWard = {};
     borrowedCourage.fill({});
     woundKnot.fill({});
     wardingBell.fill({});
@@ -4874,6 +4930,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
     return (rauru && AbsorbRauruWard(play, *rauru, attack, attackInfo, receiver, receiverInfo, *hit)) ||
            (navi && AbsorbNaviWard(play, *navi, attack, attackInfo, receiver, receiverInfo, *hit)) ||
            (nabooru && AbsorbSolarWard(play, *nabooru, attack, attackInfo, receiver, receiverInfo, *hit)) ||
+           AbsorbCarefulReviveWard(play, attack, attackInfo, receiver, receiverInfo, *hit) ||
            Tesseract_TrialAttackMissed(attack, receiver);
 }
 
