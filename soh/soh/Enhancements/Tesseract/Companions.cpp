@@ -1805,7 +1805,8 @@ void Formation(PlayState* play, Fighter& f) {
     if (f.actor.xzDistToPlayer > 260.0f && (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
         f.actor.world.pos = link->actor.world.pos;
     }
-    f.moving = Step(play, f.actor, goal, f.actor.xzDistToPlayer > 90 ? 7.0f : 4.0f);
+    const float speed = (f.actor.xzDistToPlayer > 90 ? 7.0f : 4.0f) * Tesseract_GearFootSpeed(f.kit->id);
+    f.moving = Step(play, f.actor, goal, speed);
 }
 
 void MoveDuringSupport(PlayState* play, Fighter& f) {
@@ -1813,7 +1814,7 @@ void MoveDuringSupport(PlayState* play, Fighter& f) {
         !PreparingSupport(f.kit->id, f.action)) return;
     const int speed = std::min(2, SuffixBonus(f.kit->id, UncommonSuffix::LightMantle));
     if (!speed) return;
-    f.moving = Step(play, f.actor, FormationPoint(play, f), static_cast<float>(speed));
+    f.moving = Step(play, f.actor, FormationPoint(play, f), speed * Tesseract_GearFootSpeed(f.kit->id));
     if (f.moving) Collider_UpdateCylinder(&f.actor, &f.body);
 }
 
@@ -2996,7 +2997,7 @@ void Fight(PlayState* play, Fighter& f) {
     }
     const float range = BasicScoutSpear(f.kit->id, action) ? ScoutSpearRange : f.kit->range;
     if (f.kit->id != TESS_RECRUIT_NAVI && !CanReach(play, f, f.target, range)) {
-        f.moving = Step(play, f.actor, f.target->world.pos, 5);
+        f.moving = Step(play, f.actor, f.target->world.pos, 5.0f * Tesseract_GearFootSpeed(f.kit->id));
         return;
     }
     const int basicRecovery = f.protectRecovery && action == TESS_ACTION_BASIC ?

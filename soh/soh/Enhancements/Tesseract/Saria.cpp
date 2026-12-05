@@ -379,7 +379,8 @@ bool Follow(PlayState* play, Saria& saria, Player* player) {
     if (separation < 9.0f) {
         return false;
     }
-    float step = (separation > 90.0f ? 6.0f : 3.5f) * Tesseract_CreatureElementSpeed(play, &saria.actor);
+    float step = (separation > 90.0f ? 6.0f : 3.5f) * Tesseract_CreatureElementSpeed(play, &saria.actor) *
+                 Tesseract_GearFootSpeed(TESS_RECRUIT_SARIA);
     Vec3f next = { pos.x + (anchor.x - pos.x) * step / separation, pos.y,
                    pos.z + (anchor.z - pos.z) * step / separation };
     s16 yaw = Math_Vec3f_Yaw(&saria.actor.world.pos, &anchor);

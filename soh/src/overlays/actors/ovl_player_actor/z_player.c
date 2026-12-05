@@ -35,6 +35,7 @@
 #include "soh/Enhancements/Tesseract/Campaign.h"
 #include "soh/Enhancements/Tesseract/Companions.h"
 #include "soh/Enhancements/Tesseract/PartyMenu.h"
+#include "soh/Enhancements/Tesseract/Gear.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/frame_interpolation.h"
@@ -4093,6 +4094,16 @@ s32 Player_GetMovementSpeedAndYaw(Player* this, f32* outSpeedTarget, s16* outYaw
         }
         return true;
     }
+}
+
+static f32 Player_GetFootwearSpeed(PlayState* play, Player* this) {
+    if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) &&
+        (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+        !(this->stateFlags1 & (PLAYER_STATE1_ON_HORSE | PLAYER_STATE1_IN_WATER | PLAYER_STATE1_DAMAGED)) &&
+        !Player_InBlockingCsMode(play, this)) {
+        return Tesseract_GearFootSpeed(0);
+    }
+    return 1.0f;
 }
 
 typedef enum ActionHandlerIndex {
@@ -8297,7 +8308,9 @@ void Player_Action_80840450(Player* this, PlayState* play) {
             return;
         }
 
-        Math_AsymStepToF(&this->linearVelocity, speedTarget * 0.3f, 2.0f, 1.5f);
+        const bool recovering = this->av2.actionVar2 != 0 || (this->stateFlags3 & PLAYER_STATE3_FINISHED_ATTACKING);
+        const f32 footwear = recovering ? 1.0f : Player_GetFootwearSpeed(play, this);
+        Math_AsymStepToF(&this->linearVelocity, speedTarget * 0.3f * footwear, 2.0f, 1.5f);
 
         if (!(this->stateFlags3 & PLAYER_STATE3_FINISHED_ATTACKING)) {
             Math_ScaledStepToS(&this->yaw, yawTarget, temp4 * 0.1f);
@@ -8606,7 +8619,8 @@ void Player_Action_80840DE4(Player* this, PlayState* play) {
             return;
         }
 
-        Math_AsymStepToF(&this->linearVelocity, speedTarget * 0.4f, 1.5f, 1.5f);
+        Math_AsymStepToF(&this->linearVelocity, speedTarget * 0.4f * Player_GetFootwearSpeed(play, this),
+                         1.5f, 1.5f);
         Math_ScaledStepToS(&this->yaw, yawTarget, temp3 * 0.1f);
     }
 }
@@ -8706,7 +8720,8 @@ void Player_Action_808414F8(Player* this, PlayState* play) {
         } else {
             s16 sp2A = yawTarget - this->yaw;
 
-            Math_AsymStepToF(&this->linearVelocity, speedTarget * 1.5f, 1.5f, 2.0f);
+            Math_AsymStepToF(&this->linearVelocity, speedTarget * 1.5f * Player_GetFootwearSpeed(play, this),
+                             1.5f, 2.0f);
             Math_ScaledStepToS(&this->yaw, yawTarget, sp2A * 0.1f);
 
             if ((speedTarget == 0.0f) && (this->linearVelocity == 0.0f)) {
@@ -8831,7 +8846,7 @@ void Player_Action_8084193C(Player* this, PlayState* play) {
         }
 
         speedTarget *= 0.9f;
-        Math_AsymStepToF(&this->linearVelocity, speedTarget, 2.0f, 3.0f);
+        Math_AsymStepToF(&this->linearVelocity, speedTarget * Player_GetFootwearSpeed(play, this), 2.0f, 3.0f);
         Math_ScaledStepToS(&this->yaw, yawTarget, temp3 * 0.1f);
     }
 }
@@ -8992,7 +9007,7 @@ void Player_Action_80842180(Player* this, PlayState* play) {
 
         if (!func_8083C484(this, &speedTarget, &yawTarget)) {
             if (GameInteractor_Should(VB_PLAYER_MODIFY_RUN_SPEED, true, this, &speedTarget, &yawTarget)) {
-                func_8083DF68(this, speedTarget, yawTarget);
+                func_8083DF68(this, speedTarget * Player_GetFootwearSpeed(play, this), yawTarget);
                 func_8083DDC8(this, play);
             };
 
@@ -9026,7 +9041,7 @@ void Player_Action_8084227C(Player* this, PlayState* play) {
                 return;
             }
 
-            func_8083DF68(this, sp2C, sp2A);
+            func_8083DF68(this, sp2C * Player_GetFootwearSpeed(play, this), sp2A);
             func_8083DDC8(this, play);
 
             if ((this->linearVelocity == 0) && (sp2C == 0)) {

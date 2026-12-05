@@ -87,7 +87,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                 "Bow recovery", "Still aim", "Water push resist", "Hot-room Fire resist",
                                 "Guard chip resist", "Cast guard", "Step aim", "Support movement", "Protect recovery",
                                 "Lead remedy", "Rauru remedy", "Poison tick resist",
-                                  "Full-Power Poison tick resist", "Low-HP Rauru remedy", "Last Rauru remedy", "Fresh revival remedy" };
+                                  "Full-Power Poison tick resist", "Low-HP Rauru remedy", "Last Rauru remedy", "Fresh revival remedy",
+                                  "Ground movement" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -115,6 +116,7 @@ constexpr u16 PoisonSuffixRules = 18;
 constexpr u16 PouchSuffixRules = 20;
 constexpr u16 NamedDrawbackRules = 26;
 constexpr u16 UncommonDrawbackRules = 27;
+constexpr u16 FootwearDrawbackRules = 30;
 constexpr u16 FirstAidRules = 24;
 constexpr int FacetsetResistance = 15;
 constexpr int FirstNamedClaim = 64;
@@ -152,6 +154,9 @@ constexpr u64 SlowDrawbackBases = BodyGear | BaseBit(TESS_TRAVELER_HOOD) | BaseB
                                   BaseBit(TESS_SURESTEP_GREAVES) | BaseBit(TESS_REED_SANDALS) |
                                   BaseBit(TESS_SHADOW_TREADS) | BaseBit(TESS_FAIRY_ANKLETS);
 
+constexpr u64 GroundFootGear =
+    BaseBit(TESS_TRAIL_BOOTS) | BaseBit(TESS_SURESTEP_GREAVES) | BaseBit(TESS_REED_SANDALS);
+
 struct NamedDrawback {
     u8 id;
     const char* name;
@@ -178,6 +183,8 @@ constexpr NamedDrawback NamedDrawbacks[] = {
       UncommonDrawbackRules },
     { 81, "of the Leaking Flask", "Max mana -4", MaxMana, Basic, 4, ManaGear, ResourceDrawbackRules },
     { 82, "of the Thin Coat", "Max HP -4", MaxHealth, Basic, 4, BodyGear | Accessories, ResourceDrawbackRules },
+    { 84, "of the Sore Heel", "Ground movement -5%", GroundMovement, Basic, 5,
+      GroundFootGear | BaseBit(TESS_SHADOW_TREADS), FootwearDrawbackRules },
 };
 
 static const NamedDrawback* FindNamedDrawback(u8 id, bool prefix) {
@@ -310,7 +317,7 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
         return false;
     }
     return std::none_of(std::begin(copy.affix), std::end(copy.affix), [&](s8 effect) {
-        return effect < 0 && (entry->drawbacks & (1u << -effect));
+        return effect < 0 && effect > -16 && (entry->drawbacks & (1u << -effect));
     });
 }
 
@@ -323,8 +330,6 @@ struct SuffixEntry {
     AffixTier tier = Basic;
 };
 
-constexpr u64 GroundFootGear =
-    BaseBit(TESS_TRAIL_BOOTS) | BaseBit(TESS_SURESTEP_GREAVES) | BaseBit(TESS_REED_SANDALS);
 constexpr u64 HandGear =
     BaseBit(TESS_LEATHER_WRAPS) | BaseBit(TESS_FOCUS_BANDS) | BaseBit(TESS_FORGE_GAUNTLETS);
 
@@ -466,7 +471,7 @@ bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
         entry->tier == Common ? !CommonBand(copy) :
         entry->tier == Uncommon ? !UncommonBand(copy) : !HigherSuffixBand(copy, entry->tier)) return false;
     return std::none_of(std::begin(copy.affix), std::end(copy.affix), [&](s8 effect) {
-        return effect < 0 && (entry->drawbacks & (1u << -effect));
+        return effect < 0 && effect > -16 && (entry->drawbacks & (1u << -effect));
     });
 }
 
@@ -520,7 +525,8 @@ bool ValidSignedAffix(s64 effect) {
     return (effect != 0 && effect > -EffectCount && effect < EffectCount) ||
            effect == -MaxHealth || effect == -MaxMana ||
            (effect >= -PoisonResistance && effect <= -FireResistance) ||
-           effect == -LightResistance || effect == -SpellMitigation || effect == -SlowResistance;
+           effect == -LightResistance || effect == -SpellMitigation || effect == -SlowResistance ||
+           effect == -GroundMovement;
 }
 
 bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete) {
@@ -1282,6 +1288,15 @@ bool AwardFinale() {
     return true;
 }
 } // namespace TesseractGear
+
+extern "C" f32 Tesseract_GearFootSpeed(u8 fighter) {
+    using namespace TesseractGear;
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < FootwearDrawbackRules) {
+        return 1.0f;
+    }
+    const auto* footwear = Worn(fighter, TESS_FEET);
+    return footwear ? 1.0f + Modifier(*footwear, GroundMovement) * 0.01f : 1.0f;
+}
 
 extern "C" s32 Tesseract_GearBonus(u8 fighter, u8 stat) {
     return stat < TESS_STAT_COUNT ? TesseractGear::TotalModifier(fighter, TesseractGear::Strength + stat) : 0;

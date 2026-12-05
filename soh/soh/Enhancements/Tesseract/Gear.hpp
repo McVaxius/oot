@@ -13,7 +13,7 @@ enum Effect {
     SlowResistance, KnockbackResistance, LandingRecovery, BowRecovery, StillAim,
     WaterStagger, HazardFire, GuardChip, CastGuard, StepAim, SupportMovement, ProtectRecovery,
     RemedyReceived, RemedyDelivered, PoisonTickReduction, FullPowerPoisonTickReduction,
-    LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, AllEffectCount
+    LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
