@@ -84,7 +84,7 @@ int FilterEffect(int effect) {
 bool Match(const TesseractGearCopy& c) {
     auto& f=ui.filters;
     if (!c.id || (f.slot && Catalog[c.base].slot!=f.slot-1 && !(IsAccessory(Catalog[c.base].slot)&&IsAccessory(f.slot-1)))) return false;
-    if (f.fighter && !Eligible(f.fighter-1,c.base)) return false;
+    if (f.fighter && !Eligible(f.fighter-1,c)) return false;
     if (f.tier || f.effect) {
         const auto matches = [&](int tier, int effect) {
             return (!f.tier || f.tier - 1 == tier) && (!f.effect || f.effect == FilterEffect(effect));
@@ -148,8 +148,10 @@ Rows Choices() {
         }
         case Page::Wearers: {
             auto* c=Incoming();if (!c || !c->id) break;
-            for (int f=0;f<TESS_RECRUIT_COUNT;++f) if (Recruited(f)) add(std::string(FighterName(f))+
-                (Eligible(f,c->base)?"":" - incompatible"),f,Eligible(f,c->base));
+            for (int f = 0; f < TESS_RECRUIT_COUNT; ++f) if (Recruited(f)) {
+                const bool fits = Eligible(f, *c);
+                add(std::string(FighterName(f)) + (fits ? "" : " - incompatible"), f, fits);
+            }
             break;
         }
         case Page::Filters: {
@@ -183,7 +185,7 @@ Rows Choices() {
         case Page::Compare: {
             auto* c=Incoming();if (!c || !c->id) break;
             if (ui.pending<0 && ui.offer<0) {
-                add("Equip to "+std::string(FighterName(ui.fighter)),0,Eligible(ui.fighter,c->base));
+                add("Equip to "+std::string(FighterName(ui.fighter)),0,Eligible(ui.fighter,*c));
                 break;
             }
             if (Count(c->base)<TESS_GEAR_CAP) add("Keep incoming copy",0);
@@ -363,7 +365,8 @@ constexpr int CompareRightX = 164;
 constexpr int CompareHeadingY = 34;
 constexpr int CompareItemY = 44;
 
-void CompareAffix(GfxPrint& pr, int x, int& y, int tier, std::string_view value, const char* name = nullptr) {
+void CompareAffix(GfxPrint& pr, int x, int& y, int tier, std::string_view value, const char* name = nullptr,
+                  bool wrapValue = false) {
     const std::string_view tierName = Tiers[tier];
     if (!name && tierName.size() + 1 + value.size() <= CompareColumnChars) {
         Text(pr, x, y, tierName, Ink::Gold);
@@ -375,6 +378,10 @@ void CompareAffix(GfxPrint& pr, int x, int& y, int tier, std::string_view value,
             heading += name;
         }
         Lines(pr, x, y, heading, CompareColumnChars, Ink::Gold, CompareLineHeight);
+        if (wrapValue) {
+            Lines(pr, x, y, std::string(value), CompareColumnChars, Ink::Paper, CompareLineHeight);
+            return;
+        }
         Text(pr, x + CompareGlyphWidth, y, value);
     }
     y += CompareLineHeight;
@@ -390,10 +397,10 @@ int CopyColumn(GfxPrint& pr, int x, const TesseractGearCopy* c) {
     Text(pr, x, CompareItemY + 2 * CompareLineHeight, Tiers[Tier(*c)], Ink::Green);
     int y = CompareItemY + 3 * CompareLineHeight;
     if (const char* name = PrefixName(*c)) {
-        CompareAffix(pr, x, y, PrefixTier(*c), PrefixValue(*c), name);
+        CompareAffix(pr, x, y, PrefixTier(*c), PrefixValue(*c), name, PrefixStat(*c) == TargetedAim);
     }
     if (const char* name = SuffixName(*c)) {
-        CompareAffix(pr, x, y, SuffixTier(*c), SuffixValue(*c), name);
+        CompareAffix(pr, x, y, SuffixTier(*c), SuffixValue(*c), name, SuffixStat(*c) == TargetedAim);
     }
     for (int i = 0; i < 3 && c->affix[i]; ++i) {
         const bool last = i == 2 || !c->affix[i + 1];
@@ -404,9 +411,9 @@ int CopyColumn(GfxPrint& pr, int x, const TesseractGearCopy* c) {
     Text(pr, x, y, std::string(c->locked ? "Locked " : "") + Who(*c), Ink::Green);
     return y + CompareLineHeight;
 }
-std::string PrintableWearers(u8 base) {
+std::string PrintableWearers(const TesseractGearCopy& copy) {
     std::string names;
-    for (int f=0;f<TESS_RECRUIT_COUNT;++f) if (Recruited(f) && Eligible(f,base)) {
+    for (int f=0;f<TESS_RECRUIT_COUNT;++f) if (Recruited(f) && Eligible(f,copy)) {
         if (!names.empty()) names+=", ";names+=FighterName(f);
     }
     return names.empty()?"None recruited":names;
@@ -482,7 +489,7 @@ void DrawContent(GfxPrint& pr) {
                 replacement = rows[ui.cursor].id > 0 ? static_cast<u32>(rows[ui.cursor].id) : 0;
             }
             if (replacement) other = Find(replacement);
-        } else if (Eligible(ui.fighter, copy->base)) {
+        } else if (Eligible(ui.fighter, *copy)) {
             other = Worn(ui.fighter, EquipSlot(copy->base));
         }
         Text(pr, CompareLeftX, CompareHeadingY, offer || ui.pending >= 0 ? "Incoming" : "Selected", Ink::Gold);
@@ -508,7 +515,7 @@ void DrawContent(GfxPrint& pr) {
         Text(pr, 20, 62, CopyLabel(*copy), Ink::Green);
         int detailY = 76;
         Lines(pr, 20, detailY, Detail(*copy), 34);
-        Lines(pr, 20, detailY, "Wearers " + PrintableWearers(copy->base), 34, Ink::Green);
+        Lines(pr, 20, detailY, "Wearers " + PrintableWearers(*copy), 34, Ink::Green);
         if (Data().questBase[copy->base]) Text(pr, 20, detailY, "Quest sale minimum 1", Ink::Muted);
         rowY = std::max(121, detailY + 12);
     } else if (ui.page == Page::Loadout) {

@@ -424,16 +424,23 @@ bool Follow(PlayState* play, Saria& saria, Player* player) {
     return true;
 }
 
-bool Shoot(PlayState* play, Saria& saria, Actor* foe, u8 action, bool burst, unsigned group) {
+bool Shoot(PlayState* play, Saria& saria, Actor* foe, u8 action, bool burst, unsigned group, bool primary = false) {
     if (!CanShoot(play, saria, foe)) return false;
     Vec3f start = Muzzle(saria);
+    const bool trial = Tesseract_TrialRunning();
+    const bool canopyPin = !burst && !trial && saria.canopyPin.target == foe &&
+        play->gameplayFrames - saria.canopyPin.frame <= 85 &&
+        EquippedArtifact(TESS_RECRUIT_SARIA, ArtifactEffect::CanopyPin);
+    s16 yaw = Math_Vec3f_Yaw(&start, &foe->focus.pos);
+    Player* player = GET_PLAYER(play);
+    if (primary && order == Order::Focus && !burst && !trial && !canopyPin && player && player->focusActor == foe &&
+        Player_CheckHostileLockOn(player) && player->zTargetActiveTimer >= 5 && player->autoLockOnActor != foe) {
+        constexpr int AimYawPerPercent = 8;
+        yaw = static_cast<s16>(yaw + AimYawPerPercent * TesseractGear::TargetedAimPenalty(TESS_RECRUIT_SARIA));
+    }
     Actor* arrow = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, start.x, start.y, start.z,
-                               Math_Vec3f_Pitch(&start, &foe->focus.pos), Math_Vec3f_Yaw(&start, &foe->focus.pos),
-                               0, ARROW_SARIA);
+                               Math_Vec3f_Pitch(&start, &foe->focus.pos), yaw, 0, ARROW_SARIA);
     if (arrow) {
-        const bool canopyPin = !burst && !Tesseract_TrialRunning() && saria.canopyPin.target == foe &&
-            play->gameplayFrames - saria.canopyPin.frame <= 85 &&
-            EquippedArtifact(TESS_RECRUIT_SARIA, ArtifactEffect::CanopyPin);
         const bool cover = action == TESS_ACTION_SIGNATURE ||
                            (action == TESS_ACTION_BASIC && Tesseract_DaruniaOpenedGuard(foe));
         shots.push_back({ arrow, foe, group, action, burst, false, start, cover, canopyPin, false });
@@ -444,7 +451,7 @@ bool Shoot(PlayState* play, Saria& saria, Actor* foe, u8 action, bool burst, uns
 
 bool FireVolley(PlayState* play, Saria& saria, Actor* target, u8 action, bool burst) {
     unsigned group = ++volley;
-    if (!Shoot(play, saria, target, action, burst, group)) return false;
+    if (!Shoot(play, saria, target, action, burst, group, true)) return false;
     int extra = burst || action == TESS_ACTION_L100 ? 2 :
                 action == TESS_ACTION_PERSONAL ||
                     ((action == TESS_ACTION_BASIC || (action == TESS_ACTION_SIGNATURE && !Tesseract_TrialRunning())) &&

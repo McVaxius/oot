@@ -88,7 +88,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                 "Guard chip resist", "Cast guard", "Step aim", "Support movement", "Protect recovery",
                                 "Lead remedy", "Rauru remedy", "Poison tick resist",
                                   "Full-Power Poison tick resist", "Low-HP Rauru remedy", "Last Rauru remedy", "Fresh revival remedy",
-                                  "Ground movement" };
+                                  "Ground movement", "Targeted aim" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -118,6 +118,9 @@ constexpr u16 NamedDrawbackRules = 26;
 constexpr u16 UncommonDrawbackRules = 27;
 constexpr u16 FootwearDrawbackRules = 30;
 constexpr u16 PittedRules = 33;
+constexpr u16 AimDrawbackRules = 36;
+constexpr u8 WarpedPrefix = 82;
+constexpr u8 ColdFingersSuffix = 83;
 constexpr u16 FirstAidRules = 24;
 constexpr int FacetsetResistance = 15;
 constexpr int FirstNamedClaim = 64;
@@ -191,6 +194,10 @@ constexpr NamedDrawback NamedDrawbacks[] = {
     { 84, "of the Sore Heel", "Ground movement -5%", GroundMovement, Basic, 5,
       GroundFootGear | BaseBit(TESS_SHADOW_TREADS), FootwearDrawbackRules },
     { 88, "Pitted", "Armor -15", PhysicalArmor, Uncommon, 15, HeadGear | BodyGear, PittedRules, true },
+    { WarpedPrefix, "Warped", "Lead base aim -25%  Saria Focus yaw +200", TargetedAim, Basic, 25,
+      BaseBit(TESS_SCOUT_BOW) | BaseBit(TESS_FAIRY_BOW), AimDrawbackRules, true },
+    { ColdFingersSuffix, "of Cold Fingers", "Lead base aim -25%  Saria Focus yaw +200", TargetedAim, Basic, 25,
+      BaseBit(TESS_LEATHER_WRAPS) | BaseBit(TESS_FOCUS_BANDS), AimDrawbackRules },
 };
 
 static const NamedDrawback* FindNamedDrawback(u8 id, bool prefix) {
@@ -494,6 +501,7 @@ static bool CompensatesPenalty(Effect penalty, int benefit) {
     if ((penalty == FireResistance || penalty == IceResistance || penalty == LightResistance ||
          penalty == SpellMitigation) && (benefit == SpellWard || benefit == SpellMitigation)) return true;
     if (penalty == SlowResistance && benefit == Strength) return true;
+    if (penalty == TargetedAim && (benefit == StillAim || benefit == StepAim)) return true;
     return penalty == PoisonResistance &&
            (benefit == Stamina || benefit == PoisonTickReduction || benefit == FullPowerPoisonTickReduction);
 }
@@ -538,7 +546,7 @@ bool ValidSignedAffix(s64 effect) {
            (effect >= -PoisonResistance && effect <= -FireResistance) ||
            effect == -PhysicalArmor ||
            effect == -LightResistance || effect == -SpellMitigation || effect == -SlowResistance ||
-           effect == -GroundMovement;
+           effect == -GroundMovement || effect == -TargetedAim;
 }
 
 bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete) {
@@ -595,6 +603,11 @@ const char* LastReward() { return lastReward.c_str(); }
 bool Eligible(u8 fighter, u8 base) {
     if (fighter >= TESS_RECRUIT_COUNT || base == 0 || base >= TESS_GEAR_BASE_COUNT) return false;
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
+}
+bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
+    return Eligible(fighter, copy.base) &&
+           (fighter == TESS_RECRUIT_NONE || fighter == TESS_RECRUIT_SARIA ||
+            (copy.prefix != WarpedPrefix && copy.suffix != ColdFingersSuffix));
 }
 bool Recruited(u8 fighter) { return fighter == 0 || Tesseract_HasRecruit(fighter); }
 const char* FighterName(u8 fighter) {
@@ -670,7 +683,7 @@ bool EquippedArtifact(u8 fighter, ArtifactEffect effect) {
 }
 bool Equip(u32 id, u8 fighter, u8 slot) {
     auto* c = Find(id);
-    if (!c || !Recruited(fighter) || !Eligible(fighter, c->base) || slot >= TESS_GEAR_SLOT_COUNT) return false;
+    if (!c || !Recruited(fighter) || !Eligible(fighter, *c) || slot >= TESS_GEAR_SLOT_COUNT) return false;
     auto& base = Catalog[c->base];
     if (base.slot != slot && !(base.slot == TESS_ACCESSORY_ONE && slot == TESS_ACCESSORY_TWO)) return false;
     if (auto* prior = Worn(fighter, slot)) prior->wearer = 0;
@@ -713,6 +726,11 @@ static int TotalModifier(u8 fighter, int effect) {
 }
 s32 BonusHealth(u8 fighter) { return TotalModifier(fighter, MaxHealth); }
 s32 BonusMana(u8 fighter) { return TotalModifier(fighter, MaxMana); }
+
+s32 TargetedAimPenalty(u8 fighter) {
+    if (gSaveContext.ship.tesseract.rulesVersion < AimDrawbackRules) return 0;
+    return std::clamp(-TotalModifier(fighter, TargetedAim), 0, 50);
+}
 
 s32 PoisonTickResistance(u8 fighter) {
     if (gSaveContext.ship.tesseract.rulesVersion < PoisonSuffixRules) return 0;
@@ -1028,7 +1046,7 @@ static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng) {
     u16 selectedRules = 0;
     for (const auto& drawback : NamedDrawbacks) {
         if (rules < drawback.rules || (count && drawback.rules != selectedRules)) break;
-        if (drawback.prefix ? copy.prefix != 0 : copy.suffix != 0) continue;
+        if (drawback.prefix ? copy.prefix && drawback.id != WarpedPrefix : copy.suffix != 0) continue;
         for (int i = 0; i < 2 && copy.affix[i] < 0; ++i) {
             if (copy.tier[i] != drawback.tier) continue;
             auto candidate = copy;
@@ -1040,7 +1058,13 @@ static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng) {
             }
         }
     }
-    if (count) copy = legal[rng() % count];
+    if (count) {
+        const auto choice = rng();
+        // Basic bows already roll a positive prefix. A legal Warped roll competes for that same slot.
+        if (legal[0].prefix != WarpedPrefix || !copy.prefix || choice % 3 == 0) {
+            copy = legal[choice % count];
+        }
+    }
 }
 
 static TesseractGearCopy* AcquisitionCell(u8 base, u32 discard) {

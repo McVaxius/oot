@@ -40,9 +40,6 @@ static TesseractGearCopy Decode(const Json& obj) {
     c.wearer = Number(obj,"wearer",TESS_RECRUIT_COUNT);
     c.slot = Number(obj,"slot",TESS_GEAR_SLOT_COUNT-1);
     c.locked = Flag(obj,"locked");
-    const auto slot = TesseractGear::Catalog[c.base].slot;
-    if (c.wearer && (!TesseractGear::Eligible(c.wearer-1,c.base) ||
-        (c.slot != slot && !(slot==TESS_ACCESSORY_ONE && c.slot==TESS_ACCESSORY_TWO)))) c.wearer = 0;
     const auto affixes = obj.find("affixes");
     const bool hasAffixes = affixes != obj.end() && affixes->is_array();
     int i = 0;
@@ -65,6 +62,9 @@ static TesseractGearCopy Decode(const Json& obj) {
     if (!TesseractGear::ValidNamedDrawbackRoll(c, hasAffixes && size_t(i) == affixes->size())) return {};
     if (!TesseractGear::ValidPrefix(c, c.prefix)) c.prefix = 0;
     if (!TesseractGear::ValidSuffix(c, c.suffix)) c.suffix = 0;
+    const auto slot = TesseractGear::Catalog[c.base].slot;
+    if (c.wearer && (!TesseractGear::Eligible(c.wearer - 1, c) ||
+        (c.slot != slot && !(slot == TESS_ACCESSORY_ONE && c.slot == TESS_ACCESSORY_TWO)))) c.wearer = 0;
     return c;
 }
 } // namespace

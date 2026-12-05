@@ -13,7 +13,7 @@ enum Effect {
     SlowResistance, KnockbackResistance, LandingRecovery, BowRecovery, StillAim,
     WaterStagger, HazardFire, GuardChip, CastGuard, StepAim, SupportMovement, ProtectRecovery,
     RemedyReceived, RemedyDelivered, PoisonTickReduction, FullPowerPoisonTickReduction,
-    LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, AllEffectCount
+    LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, TargetedAim, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -65,6 +65,7 @@ extern const char* const Tiers[7];
 extern const char* const Effects[AllEffectCount];
 extern const char* const Slots[TESS_GEAR_SLOT_COUNT];
 bool Eligible(u8 fighter, u8 base);
+bool Eligible(u8 fighter, const TesseractGearCopy& copy);
 bool Recruited(u8 fighter);
 const char* FighterName(u8 fighter);
 int Count(u8 base);
@@ -90,6 +91,7 @@ s32 SuffixBonus(u8 fighter, UncommonSuffix suffix);
 s32 SuffixBonus(u8 fighter, PouchSuffix suffix);
 s32 BonusHealth(u8 fighter);
 s32 BonusMana(u8 fighter);
+s32 TargetedAimPenalty(u8 fighter);
 s32 PoisonTickResistance(u8 fighter);
 u8 IncomingAffinity(const Actor& source, u8 hitEffect);
 s32 WaterContactResistance(u8 fighter, const Actor& source);
