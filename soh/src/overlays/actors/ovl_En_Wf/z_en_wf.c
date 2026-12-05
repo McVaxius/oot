@@ -6,6 +6,7 @@
 
 #include "z_en_wf.h"
 #include "soh/Enhancements/Tesseract/Encounters.h"
+#include "soh/Enhancements/Tesseract/Progression.h"
 #include "soh/Enhancements/Tesseract/Saria.h"
 #include "vt.h"
 #include "overlays/actors/ovl_En_Encount1/z_en_encount1.h"
@@ -229,6 +230,7 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     thisx->params &= 0xFF;
     this->eyeIndex = 0;
     this->riphunterBurstFrame = play->gameplayFrames - 1u;
+    this->woundtightCalled = false;
     this->unk_2F4 = 10.0f; // Set and not used
 
     Collider_InitJntSph(play, &this->colliderSpheres);
@@ -514,8 +516,12 @@ void EnWf_RunAtPlayer(EnWf* this, PlayState* play) {
     s16 playerFacingAngleDiff;
     Player* player = GET_PLAYER(play);
     s32 playSpeed;
+    f32 approachSpeed = 8.0f;
+    f32 approachStep = 1.5f;
+    f32 slashRange = 90.0f;
+    const TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
 
-    if (Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_FLEET && this->affixTicks > 0) {
+    if (affix == TESS_CREATURE_FLEET && this->affixTicks > 0) {
         SkelAnime_Update(&this->skelAnime);
         if (--this->affixTicks == 0) {
             Tesseract_CreatureTell(play, &this->actor);
@@ -529,12 +535,22 @@ void EnWf_RunAtPlayer(EnWf* this, PlayState* play) {
 
         if (Actor_OtherIsTargeted(play, &this->actor)) {
             baseRange = 150.0f;
+        } else if (affix == TESS_CREATURE_BLOODIED && !Player_InCsMode(play)) {
+            // The native pursuit and slash both target the lead. Use the full live HP pool, including reserve.
+            TesseractFighterSheet target;
+            if (Tesseract_GetFighterSheet(0, &target) && target.currentHp > 0) {
+                const bool wounded = target.currentHp <= target.hp / 2;
+                approachSpeed = wounded ? 10.0f : 5.0f;
+                approachStep = wounded ? 2.0f : 1.0f;
+                slashRange = wounded ? 90.0f : 70.0f;
+                Tesseract_CreatureTell(play, &this->actor);
+            }
         }
 
         if (this->actor.xzDistToPlayer <= (50.0f + baseRange)) {
             Math_SmoothStepToF(&this->actor.speedXZ, -8.0f, 1.0f, 1.5f, 0.0f);
         } else if ((65.0f + baseRange) < this->actor.xzDistToPlayer) {
-            Math_SmoothStepToF(&this->actor.speedXZ, 8.0f, 1.0f, 1.5f, 0.0f);
+            Math_SmoothStepToF(&this->actor.speedXZ, approachSpeed, 1.0f, approachStep, 0.0f);
         } else {
             Math_SmoothStepToF(&this->actor.speedXZ, 0.0f, 1.0f, 6.65f, 0.0f);
         }
@@ -564,7 +580,7 @@ void EnWf_RunAtPlayer(EnWf* this, PlayState* play) {
             } else {
                 EnWf_SetupWait(this);
             }
-        } else if (this->actor.xzDistToPlayer < (90.0f + baseRange)) {
+        } else if (this->actor.xzDistToPlayer < (slashRange + baseRange)) {
             s16 temp_v1 = player->actor.shape.rot.y - this->actor.shape.rot.y;
 
             if (!Actor_OtherIsTargeted(play, &this->actor) &&
@@ -747,7 +763,7 @@ static bool EnWf_SlashActive(TesseractCreatureAffix affix, s32 frame) {
     return (frame >= 9 && frame <= 12) || (affix != TESS_CREATURE_NEEDLEPOINT && frame >= 17 && frame <= 19);
 }
 
-static void EnWf_FeigningTell(EnWf* this, PlayState* play) {
+static void EnWf_SlashTell(EnWf* this, PlayState* play) {
     Audio_PlayActorSound2(&this->actor, NA_SE_EN_WOLFOS_CRY);
     Actor_SpawnFloorDustRing(play, &this->actor, &this->actor.world.pos, 24, 4, 2.4f, 150, 15, false);
     Tesseract_CreatureTell(play, &this->actor);
@@ -757,14 +773,14 @@ static void EnWf_FeignSlash(EnWf* this, PlayState* play) {
     if (this->actionTimer > 0) {
         if (--this->actionTimer == 0) {
             EnWf_SetupSlash(this);
-            EnWf_FeigningTell(this, play);
+            EnWf_SlashTell(this, play);
         } else {
             SkelAnime_Update(&this->skelAnime);
         }
         return;
     }
 
-    if (this->skelAnime.curFrame == 0.0f) EnWf_FeigningTell(this, play);
+    if (this->skelAnime.curFrame == 0.0f) EnWf_SlashTell(this, play);
     if (SkelAnime_Update(&this->skelAnime)) {
         Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -2.0f);
         this->actionTimer = 12;
@@ -843,6 +859,15 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
     if (this->packQuickSlash && curFrame >= 7) {
         this->packQuickSlash = false;
         this->skelAnime.playSpeed = 1.0f;
+    }
+    if (affix == TESS_CREATURE_WOUNDTIGHT) {
+        if (!this->woundtightCalled && curFrame == 0) {
+            this->woundtightCalled = true;
+            this->skelAnime.playSpeed = 2.0f;
+            EnWf_SlashTell(this, play);
+        } else if (curFrame >= 7 && this->skelAnime.playSpeed > 1.0f) {
+            this->skelAnime.playSpeed = 1.0f;
+        }
     }
     if (affix == TESS_CREATURE_PENUMBRA && curFrame == 0) {
         this->affixFlankSlash = Tesseract_CreatureFlank(&this->actor, &player->actor);

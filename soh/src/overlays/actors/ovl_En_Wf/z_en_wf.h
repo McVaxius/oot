@@ -107,6 +107,7 @@ typedef struct EnWf {
     bool packQuickSlash;
     u32 riphunterBurstFrame;
     bool riphunterSlash;
+    bool woundtightCalled;
 } EnWf;
 
 typedef enum {

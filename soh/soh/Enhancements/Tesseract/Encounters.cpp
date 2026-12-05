@@ -57,6 +57,7 @@ constexpr u16 CreatureFollowupCastRules = 42;
 constexpr u16 CreatureFieldCastRules = 45;
 constexpr u16 CreatureLowHealthRules = 47;
 constexpr u16 CreatureStingerRules = 48;
+constexpr u16 CreatureOpeningPressureRules = 50;
 constexpr u32 LowHealthWindow = 100;
 constexpr f32 PanickedRetreatDistance = 48.0f;
 constexpr Color_RGBA8 WrathfulTell{ 250, 99, 78, 255 };
@@ -252,6 +253,10 @@ constexpr CreatureAffix Affixes[] = {
       "Dodge the dive, then guard against its next sting!" },
     { TESS_CREATURE_OVERREACH, Jabu, "of the Overreach",
       "Recovers longer when its full dive is dodged", "Roll or hop out of its dive's path!" },
+    { TESS_CREATURE_WOUNDTIGHT, Forest, "Woundtight", "Its first slash winds up faster after a visible call",
+      "Watch for its first call and guard early!" },
+    { TESS_CREATURE_BLOODIED, Forest, "Bloodied", "Closes faster on a wounded lead but eases off a healthy one",
+      "Keep the lead above half health to slow its pursuit!" },
 };
 
 struct Member {
@@ -515,6 +520,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             (affix.id == TESS_CREATURE_WRATHFUL || affix.id == TESS_CREATURE_PANICKED)) continue;
         if (save.rulesVersion < CreatureStingerRules &&
             (affix.id == TESS_CREATURE_PATIENT_STINGER || affix.id == TESS_CREATURE_OVERREACH)) continue;
+        if (save.rulesVersion < CreatureOpeningPressureRules &&
+            (affix.id == TESS_CREATURE_WOUNDTIGHT || affix.id == TESS_CREATURE_BLOODIED)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
