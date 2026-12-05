@@ -6,13 +6,17 @@
 
 using Json = nlohmann::json;
 namespace {
-static Json Encode(const TesseractGearCopy& c) {
+static Json Encode(const TesseractGearCopy& c, bool owned = false) {
     Json roll = Json::array();
     for (int i = 0; i < 3 && c.affix[i]; ++i) roll.push_back({c.affix[i], c.tier[i]});
     Json data = {{"id",c.id},{"base",c.base},{"affixes",roll},{"wearer",c.wearer},{"slot",c.slot},{"locked",bool(c.locked)}};
     if (c.artifact) data["artifact"] = c.artifact;
     if (c.prefix) data["prefix"] = c.prefix;
     if (c.suffix) data["suffix"] = c.suffix;
+    if (owned && c.thirdCupSuccesses && c.thirdCupSuccesses < TesseractGear::ThirdCupCastCount &&
+        TesseractGear::SuffixStat(c) == TesseractGear::SupportManaCost && TesseractGear::ValidSuffix(c, c.suffix)) {
+        data["thirdCupSuccesses"] = c.thirdCupSuccesses;
+    }
     return data;
 }
 
@@ -82,7 +86,7 @@ void Tesseract_SaveGear(Json& data,const TesseractGearState& state) {
     for (const auto sequence : state.namedDefeats) data["namedDefeats"].push_back(sequence);
     for (int b=1;b<TESS_GEAR_BASE_COUNT;++b) {
         if (state.questBase[b]) data["questBases"].push_back(b);
-        for (const auto& c : state.owned[b]) if (c.id) data["owned"].push_back(Encode(c));
+        for (const auto& c : state.owned[b]) if (c.id) data["owned"].push_back(Encode(c, true));
     }
     for (int j=0;j<TESS_GEAR_CLAIMS;++j) {
         if (state.claims[j]) data["claims"].push_back(j);
@@ -140,6 +144,9 @@ void Tesseract_LoadGear(const Json& data, TesseractGearState& state, TesseractRe
             bool both=TesseractGear::Catalog[c.base].twoHanded;
             if (seats[c.slot] || (both && seats[TESS_OFF_HAND])) c.wearer=0;
             else {seats[c.slot]=true; if (both) seats[TESS_OFF_HAND]=true;}
+        }
+        if (TesseractGear::SuffixStat(c) == TesseractGear::SupportManaCost) {
+            c.thirdCupSuccesses = Number(a, "thirdCupSuccesses", TesseractGear::ThirdCupCastCount - 1);
         }
         *at=c;
     }

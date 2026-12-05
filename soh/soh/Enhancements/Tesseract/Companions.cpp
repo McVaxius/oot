@@ -141,6 +141,7 @@ struct AllyWard {
     u32 shieldFrame;
     int ticks;
     bool aegis;
+    u32 thirdCupCopy;
 };
 
 constexpr int GuardSweepWindup = 3;
@@ -1447,6 +1448,16 @@ bool ResolveWaterGuardPeerHit(PlayState* play, Fighter& ruto, const Collider* at
     return false;
 }
 
+void CreditThirdCup(u8 caster, u32 paidCopy) {
+    if (!paidCopy || Tesseract_TrialRunning()) return;
+    auto* cup = TesseractGear::WornThirdCup(caster);
+    if (!cup || cup->id != paidCopy) return;
+    if (++cup->thirdCupSuccesses == TesseractGear::ThirdCupCastCount) {
+        cup->thirdCupSuccesses = 0;
+        Tesseract_RestoreMana(caster, TesseractGear::ThirdCupManaRefund);
+    }
+}
+
 void ResolveRutoWaterGuard(PlayState* play, Fighter& ruto) {
     auto& ward = ruto.spellWard;
     if (!ward.ticks) return;
@@ -1470,6 +1481,7 @@ void ResolveRutoWaterGuard(PlayState* play, Fighter& ruto) {
         }
         Spark(play, charge.hit, ruto.kit->color);
         Tesseract_RecordContribution(TESS_RECRUIT_RUTO, TESS_OUTCOME_SUPPORT);
+        CreditThirdCup(TESS_RECRUIT_RUTO, ward.thirdCupCopy);
         if (IsWardTechnique(TESS_RECRUIT_RUTO, ruto.action, ruto.burst)) ProtectedAlly(ruto);
         ward = {};
         return;
@@ -2173,8 +2185,14 @@ void Fire(PlayState* play, Fighter& f) {
         (f.focusedMarkLocked && f.target != GET_PLAYER(play)->focusActor) ||
         !CanReach(play, f, f.target, f.kit->range) || !FocusedMarkThreat(play, f.target, true))) return;
     const int mana = f.burst ? 0 : ManaCost(id, f.action);
+    u32 thirdCupCopy = 0;
     if (mana) {
         if (!Tesseract_TrySpendMana(id, mana)) return;
+        const bool support = IsRauruWard(id, f.action) ||
+                             (id == TESS_RECRUIT_RUTO && (f.action == TESS_ACTION_L10 || f.action == TESS_ACTION_L55));
+        if (support && mana > TesseractGear::ThirdCupManaRefund && !Tesseract_TrialRunning()) {
+            if (const auto* cup = TesseractGear::WornThirdCup(id)) thirdCupCopy = cup->id;
+        }
         if (IsCaster(id)) Tesseract_CreatureCastCommitted(play, id);
     }
     f.credited = false;
@@ -2190,6 +2208,7 @@ void Fire(PlayState* play, Fighter& f) {
         f.signatureCooldown = f.cooldown + 20;
     }
     if (ward.ticks) {
+        ward.thirdCupCopy = thirdCupCopy;
         if (id == TESS_RECRUIT_RAURU) f.spellWard = ward;
         else f.naviWard = ward;
         for (const auto& charge : ward.charges) {
@@ -2290,6 +2309,7 @@ void Fire(PlayState* play, Fighter& f) {
         if (id == TESS_RECRUIT_RUTO && !f.burst && !Tesseract_TrialRunning()) {
             f.spellWard = {};
             f.spellWard.ticks = 65;
+            f.spellWard.thirdCupCopy = thirdCupCopy;
         } else if (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_NAVI || id == TESS_RECRUIT_RUTO) {
             f.ward = f.action == TESS_ACTION_L100 ? 110 : 65;
         } else {
@@ -2322,6 +2342,7 @@ void Fire(PlayState* play, Fighter& f) {
             if (prior < 75 && Math_Vec3f_DistXZ(&goal,&f.target->world.pos) > prior + 12 &&
                 Step(play, *ally, goal, 50)) {
                 Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+                CreditThirdCup(id, thirdCupCopy);
                 ProtectedAlly(f);
                 break;
             }
@@ -2860,12 +2881,15 @@ void Fight(PlayState* play, Fighter& f) {
             }
             if (revive) MoveDuringSupport(play, f);
             if (--f.windup == 0) {
+                const auto* cup = revive ? TesseractGear::WornThirdCup(f.kit->id) : nullptr;
+                const u32 thirdCupCopy = cup ? cup->id : 0;
                 if (CombatNearby(play, f, revive) &&
                     (revive ? Tesseract_ReviveAlly(f.kit->id, f.remedyRecipient)
                             : Tesseract_UseRedPotion(play, f.kit->id, f.remedyRecipient))) {
                     Spark(play, f.target->focus.pos, revive ? f.kit->color : Color_RGBA8{ 255, 100, 130, 255 });
                     if (f.remedyRecipient) Sfx_PlaySfxCentered(NA_SE_SY_HP_RECOVER);
                     Tesseract_RecordContribution(f.kit->id, TESS_OUTCOME_SUPPORT);
+                    CreditThirdCup(f.kit->id, thirdCupCopy);
                     f.inspectionRecovery = false;
                     f.cooldown = f.kit->cooldown;
                     f.protectRecovery = false;
@@ -3228,6 +3252,7 @@ void Update(Actor* actor, PlayState* play) {
             }
             Spark(play, charge.hit, f.kit->color);
             Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+            CreditThirdCup(id, f.spellWard.thirdCupCopy);
             if (IsRauruWard(id, f.action)) ProtectedAlly(f);
             RestoreReturningChime(id, charge.id);
             f.spellWard = {};

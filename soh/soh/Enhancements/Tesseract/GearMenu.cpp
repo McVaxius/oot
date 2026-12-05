@@ -228,8 +228,9 @@ void AdjustFilter(int row,int dir) {
         case 1:f.slot=Wrap(f.slot+dir,TESS_GEAR_SLOT_COUNT+1);break;
         case 2:do { f.fighter=Wrap(f.fighter+dir,TESS_RECRUIT_COUNT+1); } while(f.fighter && !Recruited(f.fighter-1));break;
         case 3:
-            // Effects with the same displayed name share one filter choice.
-            do { f.effect = Wrap(f.effect + dir, AllEffectCount); } while (FilterEffect(f.effect) != f.effect);
+            // Skip reserved effects and aliases.
+            do { f.effect = Wrap(f.effect + dir, AllEffectCount); }
+            while (f.effect && (!Effects[f.effect][0] || FilterEffect(f.effect) != f.effect));
             break;
         case 4:f.tier=Wrap(f.tier+dir,8);break;
         case 5:f.protection=Wrap(f.protection+dir,4);break;
@@ -400,7 +401,9 @@ int CopyColumn(GfxPrint& pr, int x, const TesseractGearCopy* c) {
         CompareAffix(pr, x, y, PrefixTier(*c), PrefixValue(*c), name, PrefixStat(*c) == TargetedAim);
     }
     if (const char* name = SuffixName(*c)) {
-        CompareAffix(pr, x, y, SuffixTier(*c), SuffixValue(*c), name, SuffixStat(*c) == TargetedAim);
+        const auto effect = SuffixStat(*c);
+        CompareAffix(pr, x, y, SuffixTier(*c), SuffixValue(*c), name,
+                     effect == TargetedAim || effect == SupportManaCost);
     }
     for (int i = 0; i < 3 && c->affix[i]; ++i) {
         const bool last = i == 2 || !c->affix[i + 1];

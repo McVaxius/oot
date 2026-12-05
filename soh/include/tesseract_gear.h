@@ -32,6 +32,7 @@ typedef struct {
     u8 artifact;
     u8 prefix; // Named Basic prefix; zero for legacy copies and other tiers.
     u8 suffix; // Saved equipment suffix ID; zero when the copy has none.
+    u8 thirdCupSuccesses; // Confirmed paid support casts on this copy, modulo three.
 } TesseractGearCopy;
 typedef struct {
     TesseractGearCopy copy;

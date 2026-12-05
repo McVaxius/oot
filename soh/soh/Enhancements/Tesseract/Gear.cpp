@@ -88,7 +88,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                 "Guard chip resist", "Cast guard", "Step aim", "Support movement", "Protect recovery",
                                 "Lead remedy", "Rauru remedy", "Poison tick resist",
                                   "Full-Power Poison tick resist", "Low-HP Rauru remedy", "Last Rauru remedy", "Fresh revival remedy",
-                                  "Ground movement", "Targeted aim", "Spell damage", "Attack mana cost" };
+                                  "Ground movement", "Targeted aim", "Spell damage", "Attack mana cost", "", "Support mana cost" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -104,7 +104,7 @@ enum class Stream : u32 {
     MinibossUncommonSuffix, BossUncommonSuffix,
     BossMagicPrefix,
     NamedPoisonSuffix = 38, QuestPoisonSuffix, MinibossPoisonSuffix, BossPoisonSuffix,
-    BossPouchSuffix = 42, BossFirstAidSuffix = 43, BossIronrootPrefix = 44
+    BossPouchSuffix = 42, BossFirstAidSuffix = 43, BossIronrootPrefix = 44, BossThirdCupSuffix = 46
 };
 constexpr u32 GearRules = 2;
 constexpr u16 BasicSuffixRules = 4;
@@ -411,9 +411,14 @@ constexpr SuffixEntry Suffixes[] = {
 static_assert(ARRAY_COUNT(Suffixes) == static_cast<u8>(UncommonSuffix::RestedHand));
 
 constexpr u8 ClearBloodId = 31;
+constexpr u8 ThirdCupId = 45;
+constexpr u16 ThirdCupRules = 41;
 constexpr u8 LongVigilId = 47;
 constexpr SuffixEntry ClearBlood = {
     "of Clear Blood", PoisonTickReduction, 30, 1u << Stamina, BodyGear | Accessories, Magic,
+};
+constexpr SuffixEntry ThirdCup = {
+    "of the Third Cup", SupportManaCost, ThirdCupManaRefund, 0, BaseBit(TESS_PRISM_FOCUS), Rare,
 };
 constexpr SuffixEntry LongVigil = {
     "of the Long Vigil", FullPowerPoisonTickReduction, 30, 1u << Stamina, BodyGear | Accessories, Rare,
@@ -434,6 +439,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == static_cast<u8>(PouchSuffix::FirstAid)) return &FirstAid;
     if (suffix == static_cast<u8>(PouchSuffix::LastRemedy)) return &LastRemedy;
     if (suffix == ClearBloodId) return &ClearBlood;
+    if (suffix == ThirdCupId) return &ThirdCup;
     if (suffix == LongVigilId) return &LongVigil;
     if (!suffix || suffix > ARRAY_COUNT(Suffixes)) return nullptr;
     const auto& entry = Suffixes[suffix - 1];
@@ -448,6 +454,7 @@ const char* SuffixName(const TesseractGearCopy& copy) {
 
 std::string SuffixValue(const TesseractGearCopy& copy) {
     if (const auto* drawback = FindNamedDrawback(copy.suffix, false)) return drawback->value;
+    if (copy.suffix == ThirdCupId) return "Pay full mana. Every 3rd successful support refunds " + std::to_string(ThirdCupManaRefund) + " MP";
     const auto* suffix = SuffixFor(copy.suffix);
     if (!suffix) return {};
     const bool percent = (suffix->tier == Common && suffix->effect != PhysicalArmor && suffix->effect != StillAim) ||
@@ -613,7 +620,8 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
-    if (copy.prefix == ChokedChannelPrefix && fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_RUTO) return false;
+    if ((copy.prefix == ChokedChannelPrefix || copy.suffix == ThirdCupId) &&
+        fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_RUTO) return false;
     return Eligible(fighter, copy.base) &&
            (fighter == TESS_RECRUIT_NONE || fighter == TESS_RECRUIT_SARIA ||
             (copy.prefix != WarpedPrefix && copy.suffix != ColdFingersSuffix));
@@ -642,6 +650,12 @@ TesseractGearCopy* Worn(u8 fighter, u8 slot) {
             (c.slot == slot || (slot == TESS_OFF_HAND && Catalog[c.base].twoHanded))) return &c;
     }
     return nullptr;
+}
+TesseractGearCopy* WornThirdCup(u8 fighter) {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ThirdCupRules) return nullptr;
+    auto* focus = Worn(fighter, TESS_OFF_HAND);
+    return focus && focus->suffix == ThirdCupId && Eligible(fighter, *focus) && ValidSuffix(*focus, ThirdCupId)
+               ? focus : nullptr;
 }
 static bool EquippedPrefix(u8 fighter, u8 prefix) {
     if (!gSaveContext.ship.tesseractEnabled) return false;
@@ -1329,6 +1343,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         if (gSaveContext.ship.tesseract.rulesVersion >= FirstAidRules && !copy.suffix &&
             ValidSuffix(copy, firstAid) && Dice(Stream::BossFirstAidSuffix, claim)() % 3 == 0) {
             copy.suffix = firstAid;
+        }
+        if (gSaveContext.ship.tesseract.rulesVersion >= ThirdCupRules && !copy.suffix &&
+            ValidSuffix(copy, ThirdCupId) && Dice(Stream::BossThirdCupSuffix, claim)() % 3 == 0) {
+            copy.suffix = ThirdCupId;
         }
     } else {
         NameRolledDrawback(copy, rng);
