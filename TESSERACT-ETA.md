@@ -4,20 +4,23 @@
 
 **232 of 400 affix IDs verified**, up **48** from today's opening 184. **168 remain**, and **4 of 7 stages have passed**. The Windows RC estimate is **12 to 23 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.
 
-At the 11:52 a.m. EST pause, Twin Lanes, Sundering and Power Drain had passed their native Windows comparisons and landed locally.
+Paused at 1:49 p.m. EST on December 5. Broken Pattern shipped in `628f76e3f`, and `3775df96c` advanced fresh campaigns and New Game+ to rules 60. Five stock Windows processes verified creation, inheritance, cold loads and continued play from the completed rules-13 source. All workers have stopped. [Pause checkpoint](docs/tesseract-plan.md#december-5-pause-after-windows-build-119)
 
-Broken Pattern passed on Windows Release 118. After its second slash at Link, the named Wolfos took a 36-unit sidestep and resumed attacking. The earlier-rules encounter stayed on its normal attack pattern. Spent Shell exposed the Wolfos after a projectile hit. Its follow-up damage check and the Quenched comparison remain open. [Windows checkpoint](docs/tesseract-plan.md#december-5-resume-after-windows-build-118)
+Build 119 passed. Timeworn and Last Step are in the working tree and await their diagnostic build and gameplay checks. Their IDs and Late Relief remain outside the verified totals below.
 
 | Affix | Observed on Windows | Still to verify |
 | --- | --- | --- |
-| Sounding and Stagger Debt | Sounding's frontal arrow used the stock turn. Two weak sword hits advanced Stagger Debt to 2. | Land an unseen-side shot. For Stagger Debt, reach 3 and land a separate hit in the extra opening. |
+| Sounding and Stagger Debt | A real arrow at about 66 degrees dealt 2 HP and gave the ordinary turn. Two weak hits advanced Stagger Debt to 2. | Land an unseen-side shot. Reach Stagger Debt 3 and land a separate hit during the extra opening. |
 | Unspent Wrath | A Deku Nut interrupted the brace. The Wolfos's next claw dealt 4 HP with one banked point. | Verify a damaging follow-up under earlier rules, the uninterrupted comparison and the two-point cap. |
 | Twin Lanes | The original Wolfos marked and fired left, right and left. The first shot took 3 HP. The earlier rules produced a Drenched claw hit for 3 HP. | Complete. |
 | Hauntbound | After a Light Arrow the named Wolfos retreated 26.14 units along the shot’s direction, then attacked. Both the normal arrow and prior-rules Light Arrow produced a hit and a later claw without a retreat. | Complete. |
 | Returning Guard | After two distinct Wolfos blocks the next shield recoil fell from 18 to 13.5. After expiry, with the suffix cleared, and with two attackers on rules 53, recoil stayed at 18. King Dodongo’s award and separate cold reload also passed. | Complete. |
-| Small Mercy | Rauru's first emergency potion healed Link from 136 to 320 HP and cleared Slow. With the suffix cleared, the same heal left Slow active. | Earn the item from Morpha and reopen it, then compare the prior rules. The earlier test looked for sword contact too early in the frame. The corrected diagnostic is ready. |
+| Small Mercy | Rauru's emergency potion healed Link from 136 to 320 HP and cleared Slow. With the suffix cleared, Slow remained. | Earn the item from Morpha and reopen it under both rules. The latest dry-platform run reached combat without a qualifying sword hit. |
 | Redoubt | After Shield Stance protected Rauru, a Hulking Wolfos claw cost Nabooru 12 HP. Both controls also cost 12 HP. | Protect two different allies in one fight, then verify the armor benefit. King Dodongo's award and a cold reopen are also pending. |
-| Late Relief | Red and Blue Potions took Link from 48 to 96 HP fitted and from 48 to 112 under earlier rules. Blue refilled magic to 48. | Earn the Field Coat from Gohma and reopen the earned copy on both rules. The interrupted reward session closed without a boss claim. |
+| Late Relief | Red and Blue Potions healed 48 to 96 HP fitted and 48 to 112 under earlier rules. Blue restored 48 magic. Gohma awarded the Field Coat with the suffix on rules 70 and without it on rules 69. Both earned saves reopened byte-for-byte. | Verify the earlier-rules Details view and the standalone Windows compilation before the local feature commit. |
+| Broken Pattern | After two native slashes at Link, the Wolfos sidestepped 36 units and resumed attacking. The earlier-rules Wolfos made nine ordinary attacks. | Complete. |
+| Spent Shell | A damaging stone opened the Wolfos for 56 frames. A second damaging stone did not reopen it. | Land an attack during the opening and compare the earlier-rules encounter. |
+| Quenched | Four runs reached the authored Stalfos room. The attempted orders produced no paid Water cast. | Use Attack/Nearest for Ruto, verify the paid hit and HP loss, then compare cleared and earlier rules. |
 | Power Drain | The first damaging Stinger dive drained Power from 7 to 4. A second damaging dive left it at 4. The earlier-rules dive dealt the same 7 HP damage and left Power at 7. | Complete. |
 | Sundering | A Spike dealt 24 HP and activated Wound Knot. The named dive weakened Impa's armor, so the next Spike dealt 22 HP. The same sequence under earlier rules dealt 18 HP on the last hit. | Complete. |
 
