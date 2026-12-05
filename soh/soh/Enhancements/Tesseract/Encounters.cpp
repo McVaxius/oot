@@ -68,6 +68,7 @@ constexpr u16 CreatureRearingRules = 58;
 constexpr u16 CreatureKeeseReactionRules = 60;
 constexpr u16 CreatureTerrainTacticsRules = 62;
 constexpr u16 CreatureDimmingWardsRules = 63;
+constexpr u16 CreaturePositioningRules = 65;
 constexpr u32 PotionWatchWindow = 90;
 constexpr u8 PotionWatchTurnTicks = 14;
 constexpr f32 PotionWatchRange = 150.0f;
@@ -303,6 +304,10 @@ constexpr CreatureAffix Affixes[] = {
       "It holds against the wall and turns to face you!" },
     { TESS_CREATURE_DIMMING_WARDS, Forest, "of Dimming Wards", "Its claws shorten the target's Fairy Aegis or Shield Stance",
       "Block with Link's shield to preserve ally wards!" },
+    { TESS_CREATURE_GATEWATCHING, Forest, "Gatewatching", "Holds near its starting position until you are within reach",
+      "It holds its ground until you move in close!" },
+    { TESS_CREATURE_CROWDSHY, Forest, "Crowdshy", "Steps out of crowded ground before attacking",
+      "Watch for its retreat when the pack closes in!" },
 };
 
 struct Member {
@@ -597,6 +602,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureTerrainTacticsRules &&
             (affix.id == TESS_CREATURE_LEDGEWISE || affix.id == TESS_CREATURE_WALLGUARD)) continue;
         if (save.rulesVersion < CreatureDimmingWardsRules && affix.id == TESS_CREATURE_DIMMING_WARDS) continue;
+        if (save.rulesVersion < CreaturePositioningRules &&
+            (affix.id == TESS_CREATURE_GATEWATCHING || affix.id == TESS_CREATURE_CROWDSHY)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1457,6 +1464,135 @@ TesseractPackOrder TerrainWolfosOrder(PlayState* play, Actor* actor, Actor& targ
         return TESS_PACK_HOLD;
     }
     return TESS_PACK_NO_ORDER;
+}
+
+TesseractPackOrder GatewatchingOrder(PlayState* play, Actor* wolf, Actor& target, Vec3f& destination) {
+    constexpr f32 EnterReach = 78.0f;
+    constexpr f32 HomeSectorRadius = 44.0f;
+    const Vec3f feet = wolf->world.pos;
+    const s16 toTarget = Actor_WorldYawTowardActor(wolf, &target);
+    if (wolf->xzDistToPlayer <= EnterReach && std::fabs(wolf->yDistToPlayer) <= 24.0f &&
+        Tesseract_CreatureLane(play, &feet, toTarget, wolf->xzDistToPlayer)) {
+        return TESS_PACK_NO_ORDER;
+    }
+
+    const auto* native = reinterpret_cast<const EnWf*>(wolf);
+    if (native->action != WOLFOS_ACTION_PACK_MOVE) Tesseract_CreatureTell(play, wolf);
+
+    Vec3f home = wolf->home.pos;
+    const f32 fromHome = Actor_WorldDistXZToPoint(wolf, &home);
+    if (fromHome > HomeSectorRadius && SafeFloor(play, home, true)) {
+        const s16 toHome = Actor_WorldYawTowardPoint(wolf, &home);
+        const f32 step = std::min(fromHome, 42.0f);
+        Vec3f goal = Along(feet, toHome, step);
+        if (SafeFloor(play, goal, true) && Tesseract_CreatureLane(play, &feet, toHome, step)) {
+            destination = goal;
+            return TESS_PACK_ADVANCE;
+        }
+    }
+    return TESS_PACK_HOLD;
+}
+
+bool CrowdshyLane(PlayState* play, const Vec3f& feet, s16 yaw, f32 distance) {
+    if (!Tesseract_CreatureLane(play, &feet, yaw, distance)) return false;
+    const s32 samples = std::max(1, static_cast<s32>(std::ceil(distance / 8.0f)));
+    for (s32 i = 0; i <= samples; ++i) {
+        Vec3f center = Along(feet, yaw, distance * i / samples);
+        Vec3f left = Along(center, yaw - 0x4000, 10.0f);
+        Vec3f right = Along(center, yaw + 0x4000, 10.0f);
+        if (!SafeFloor(play, center, true) || !SafeFloor(play, left, true) || !SafeFloor(play, right, true)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+TesseractPackOrder CrowdshyOrder(PlayState* play, Actor* wolf, Actor& target, Vec3f& destination) {
+    constexpr f32 CrowdRadius = 72.0f;
+    constexpr f32 RetreatDistance = 42.0f;
+    constexpr f32 SeparationGain = 8.0f;
+    const Vec3f feet = wolf->world.pos;
+    const u32 frame = play->gameplayFrames;
+    const auto* native = reinterpret_cast<const EnWf*>(wolf);
+    const bool withdrawing = current.retreatUntil && frame < current.retreatUntil &&
+        native->action == WOLFOS_ACTION_PACK_MOVE && native->packOrder == TESS_PACK_RETREAT;
+    if (!withdrawing) {
+        current.retreatUntil = 0;
+        if (frame < current.members[0].packOrderUntil || wolf->xzDistToPlayer > 130.0f ||
+            std::fabs(wolf->yDistToPlayer) > 32.0f) return TESS_PACK_NO_ORDER;
+    }
+
+    const Vec3f origin = withdrawing ? current.retreatOrigin : feet;
+    const auto& party = gSaveContext.ship.tesseract.activeParty;
+    std::array<Actor*, ARRAY_COUNT(current.members) + ARRAY_COUNT(party) + 1> occupants{};
+    size_t count = 0;
+    auto addOccupant = [&](Actor* actor) {
+        if (!actor || !actor->update || (actor->room >= 0 && actor->room != wolf->room) ||
+            !(actor->bgCheckFlags & BGCHECKFLAG_GROUND) || std::fabs(actor->world.pos.y - feet.y) > 24.0f ||
+            !ClearLine(play, wolf->focus.pos, actor->focus.pos)) return;
+        const auto& pos = actor->world.pos;
+        const f32 radius = CrowdRadius + RetreatDistance + 2.0f;
+        if (std::hypot(pos.x - origin.x, pos.z - origin.z) > radius &&
+            std::hypot(pos.x - feet.x, pos.z - feet.z) > radius) return;
+        if (std::find(occupants.begin(), occupants.begin() + count, actor) == occupants.begin() + count) {
+            occupants[count++] = actor;
+        }
+    };
+    addOccupant(&target);
+    for (u8 i = 1; i < current.count; ++i) addOccupant(LivePackMember(current.members[i]));
+    for (u8 fighter : party) {
+        if (fighter && Tesseract_IsInParty(fighter)) addOccupant(Tesseract_ActiveCompanion(fighter));
+    }
+
+    struct Density { unsigned nearby = 0; f32 nearest = CrowdRadius + RetreatDistance + 2.0f; };
+    auto densityAt = [&](const Vec3f& point, f32 radius) {
+        Density result;
+        for (size_t i = 0; i < count; ++i) {
+            const auto& other = occupants[i]->world.pos;
+            const f32 distance = std::hypot(other.x - point.x, other.z - point.z);
+            result.nearby += distance <= radius;
+            result.nearest = std::min(result.nearest, distance);
+        }
+        return result;
+    };
+    const Density initial = densityAt(origin, CrowdRadius);
+    auto improves = [&](Density candidate) {
+        return candidate.nearby < initial.nearby && candidate.nearest >= initial.nearest + SeparationGain;
+    };
+
+    if (withdrawing) {
+        const f32 remaining = Actor_WorldDistXZToPoint(wolf, &current.retreatGoal);
+        // Check live spacing before handing control back, using the same actors at the start and the current position.
+        if (initial.nearby >= 2 && !improves(densityAt(feet, CrowdRadius)) && remaining > 1.0f &&
+            improves(densityAt(current.retreatGoal, CrowdRadius + 2.0f)) &&
+            CrowdshyLane(play, feet, Actor_WorldYawTowardPoint(wolf, &current.retreatGoal), remaining)) {
+            destination = current.retreatGoal;
+            return TESS_PACK_RETREAT;
+        }
+        current.retreatUntil = 0;
+        return TESS_PACK_NO_ORDER;
+    }
+    if (initial.nearby < 2) return TESS_PACK_NO_ORDER;
+
+    Density best = initial;
+    for (s32 i = 0; i < 8; ++i) {
+        const s16 yaw = static_cast<s16>(i * 0x2000);
+        const Vec3f goal = Along(feet, yaw, RetreatDistance);
+        const Density candidate = densityAt(goal, CrowdRadius + 2.0f);
+        if (!improves(candidate) || candidate.nearby > best.nearby ||
+            (candidate.nearby == best.nearby && candidate.nearest <= best.nearest) ||
+            !CrowdshyLane(play, feet, yaw, RetreatDistance)) continue;
+        best = candidate;
+        destination = goal;
+    }
+    if (best.nearby == initial.nearby) return TESS_PACK_NO_ORDER;
+
+    current.retreatOrigin = feet;
+    current.retreatGoal = destination;
+    current.retreatUntil = frame + 10;
+    current.members[0].packOrderUntil = frame + 60;
+    Tesseract_CreatureTell(play, wolf);
+    return TESS_PACK_RETREAT;
 }
 
 bool ReturnLane(PlayState* play, Actor* actor, Actor& target, Vec3f& destination) {
@@ -3481,13 +3617,21 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
     Actor* named = current.members[0].actor;
     const auto terrainAffix = Tesseract_CreatureAffix(named);
     if (actor && actor == named && actor->id == ACTOR_EN_WF &&
-        (terrainAffix == TESS_CREATURE_LEDGEWISE || terrainAffix == TESS_CREATURE_WALLGUARD)) {
+        (terrainAffix == TESS_CREATURE_LEDGEWISE || terrainAffix == TESS_CREATURE_WALLGUARD ||
+         terrainAffix == TESS_CREATURE_GATEWATCHING || terrainAffix == TESS_CREATURE_CROWDSHY)) {
         if (!ready || !current.room || !InRoom(play, *current.room) || Tesseract_TrialRunning()) {
             return TESS_PACK_NO_ORDER;
         }
         auto* target = GET_PLAYER(play);
-        return target ? TerrainWolfosOrder(play, actor, target->actor, terrainAffix, *destination)
-                      : TESS_PACK_NO_ORDER;
+        if (!target) return TESS_PACK_NO_ORDER;
+        if (terrainAffix == TESS_CREATURE_GATEWATCHING || terrainAffix == TESS_CREATURE_CROWDSHY) {
+            if (!FormationCombatLive(play) || actor->freezeTimer) return TESS_PACK_NO_ORDER;
+            Vec3f feet = actor->world.pos;
+            if (!SafeFloor(play, feet, true)) return TESS_PACK_NO_ORDER;
+            return terrainAffix == TESS_CREATURE_GATEWATCHING ? GatewatchingOrder(play, actor, target->actor, *destination)
+                                                             : CrowdshyOrder(play, actor, target->actor, *destination);
+        }
+        return TerrainWolfosOrder(play, actor, target->actor, terrainAffix, *destination);
     }
     if (affix == TESS_CREATURE_ORDINARY) return TESS_PACK_NO_ORDER;
     auto* member = Find(actor);

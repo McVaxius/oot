@@ -2112,7 +2112,16 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
     s16 yaw = actor->yawTowardsPlayer;
     if (order != TESS_PACK_HOLD && order != TESS_PACK_WALLGUARD) {
         const f32 distance = Math_Vec3f_DistXZ(&actor->world.pos, &destination);
-        if (distance > 13.0f) {
+        const bool crowdshy = order == TESS_PACK_RETREAT &&
+                              Tesseract_CreatureAffix(actor) == TESS_CREATURE_CROWDSHY;
+        if (crowdshy) {
+            // Crowdshy validates the whole approach and only steers toward the scored point.
+            const f32 speedRate = R_UPDATE_RATE * 0.5f;
+            if (distance > 1.0f && speedRate > 0.0f) {
+                yaw = Actor_WorldYawTowardPoint(actor, &destination);
+                speed = CLAMP_MAX(distance / speedRate, 6.0f);
+            }
+        } else if (distance > 13.0f) {
             yaw = Actor_WorldYawTowardPoint(actor, &destination);
             const bool ledgewise = order == TESS_PACK_RETREAT &&
                                    Tesseract_CreatureAffix(actor) == TESS_CREATURE_LEDGEWISE;
