@@ -13,7 +13,7 @@ enum Effect {
     SlowResistance, KnockbackResistance, LandingRecovery, BowRecovery, StillAim,
     WaterStagger, HazardFire, GuardChip, CastGuard, StepAim, SupportMovement, ProtectRecovery,
     RemedyReceived, RemedyDelivered, PoisonTickReduction, FullPowerPoisonTickReduction,
-    LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, TargetedAim, AllEffectCount
+    LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, TargetedAim, SpellDamage, AttackManaCost, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -92,6 +92,8 @@ s32 SuffixBonus(u8 fighter, PouchSuffix suffix);
 s32 BonusHealth(u8 fighter);
 s32 BonusMana(u8 fighter);
 s32 TargetedAimPenalty(u8 fighter);
+s32 SpellDamagePenalty(u8 fighter);
+s32 AttackManaSurcharge(u8 fighter);
 s32 PoisonTickResistance(u8 fighter);
 u8 IncomingAffinity(const Actor& source, u8 hitEffect);
 s32 WaterContactResistance(u8 fighter, const Actor& source);

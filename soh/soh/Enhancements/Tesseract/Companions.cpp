@@ -494,7 +494,10 @@ u16 ManaCost(int id, u8 action) {
     if (!IsCaster(id) || action == TESS_ACTION_BASIC || action == TESS_ACTION_SIGNATURE) {
         return 0;
     }
-    return action == TESS_ACTION_L100 ? 8 : 3;
+    const u16 base = action == TESS_ACTION_L100 ? 8 : 3;
+    const bool damaging = (id == TESS_RECRUIT_RAURU && (action == TESS_ACTION_PERSONAL || action == TESS_ACTION_L55)) ||
+                          (id == TESS_RECRUIT_RUTO && (action == TESS_ACTION_L70 || action == TESS_ACTION_L100));
+    return base + (damaging && !Tesseract_TrialRunning() ? TesseractGear::AttackManaSurcharge(id) : 0);
 }
 
 bool PreparingSupport(u8 id, u8 action) {
@@ -660,7 +663,7 @@ bool RutoWaterBlocked(const PlayState* play, const Actor* receiver) {
 }
 
 // The damage callback has already admitted a positive soft collider element.
-bool BrightchannelHitDealsDamage(const PlayState* play, const Actor* foe) {
+bool LightHitDealsDamage(const PlayState* play, const Actor* foe) {
     if (foe->freezeTimer > 1 || RutoWaterBlocked(play, foe)) return false;
     const u8 effect = foe->colChkInfo.damageEffect;
     switch (foe->id) {
@@ -4248,7 +4251,7 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
         Tesseract_CreatureWaterHit(play, const_cast<Actor*>(receiver));
     }
     if (f.brightchannelTarget == receiver && !f.burst && !Tesseract_TrialRunning() && attack == &f.attack.base &&
-        BrightchannelHitDealsDamage(play, receiver)) {
+        LightHitDealsDamage(play, receiver)) {
         f.brightchannelTarget = nullptr;
         damage += TesseractGear::MagicChannelDamage;
     }
@@ -4355,6 +4358,15 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
                          Actor_WorldDistXZToActor(&f.actor, f.target), f.target->world.pos.y,
                          play->gameplayFrames, f.actor.shape.rot.y, f.target->colChkInfo.health, false };
     }
+
+    const bool lightCast = (id == TESS_RECRUIT_RAURU || id == TESS_RECRUIT_NAVI) &&
+                           (f.attack.info.toucher.dmgFlags & (DMG_ARROW_LIGHT | DMG_MAGIC_LIGHT));
+    if (lightCast && attack == &f.attack.base && damage > 1.0f &&
+        !(target->acFlags & (AC_HARD | AC_NO_DAMAGE)) && !Tesseract_IsTrialTarget(receiver)) {
+        const s32 penalty = TesseractGear::SpellDamagePenalty(id);
+        if (penalty && LightHitDealsDamage(play, receiver)) damage = std::max(1.0f, damage - penalty);
+    }
+
     if (sweepHit) ApplyGuardSweepPush(play, f.guardSweep, *sweepHit);
     else if (riposte) f.credited = true;
     else CreditHit(f);
