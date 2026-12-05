@@ -58,6 +58,8 @@ constexpr u16 CreatureFieldCastRules = 45;
 constexpr u16 CreatureLowHealthRules = 47;
 constexpr u16 CreatureStingerRules = 48;
 constexpr u16 CreatureOpeningPressureRules = 50;
+constexpr u16 CreatureWaitingBladeRules = 52;
+constexpr u8 WaitingBladeMaximumTicks = 60;
 constexpr u32 LowHealthWindow = 100;
 constexpr f32 PanickedRetreatDistance = 48.0f;
 constexpr Color_RGBA8 WrathfulTell{ 250, 99, 78, 255 };
@@ -257,6 +259,9 @@ constexpr CreatureAffix Affixes[] = {
       "Watch for its first call and guard early!" },
     { TESS_CREATURE_BLOODIED, Forest, "Bloodied", "Closes faster on a wounded lead but eases off a healthy one",
       "Keep the lead above half health to slow its pursuit!" },
+    { TESS_CREATURE_WAITING_BLADE, Forest, "of the Waiting Blade",
+      "Waiting before its first claw swing makes it push shields harder",
+      "Its first claw swing pushes harder the longer it waits!" },
 };
 
 struct Member {
@@ -346,6 +351,14 @@ struct StingerDive {
     bool contacted = false;
 };
 
+enum class WaitingBladePhase : u8 { Waiting, FirstSwing, Spent };
+
+struct WaitingBlade {
+    u32 registeredFrame = 0;
+    u8 waitTicks = 0;
+    WaitingBladePhase phase = WaitingBladePhase::Waiting;
+};
+
 struct Encounter {
     const PackRoom* room = nullptr;
     Member members[3 * MaxNativePackSize]{};
@@ -365,6 +378,7 @@ struct Encounter {
     bool strongPoison[TESS_RECRUIT_COUNT]{};
     StingerDive stingerDive{};
     bool patientPoisonArmed = false;
+    WaitingBlade waitingBlade{};
     AshenMark ashenMarks[TESS_RECRUIT_COUNT]{};
     u32 borrowedBladeFrom = 0;
     u32 borrowedBladeUntil = 0;
@@ -522,6 +536,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             (affix.id == TESS_CREATURE_PATIENT_STINGER || affix.id == TESS_CREATURE_OVERREACH)) continue;
         if (save.rulesVersion < CreatureOpeningPressureRules &&
             (affix.id == TESS_CREATURE_WOUNDTIGHT || affix.id == TESS_CREATURE_BLOODIED)) continue;
+        if (save.rulesVersion < CreatureWaitingBladeRules && affix.id == TESS_CREATURE_WAITING_BLADE) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -863,6 +878,7 @@ void Defeat(void* ptr) {
         if (namedLead) {
             current.stingerDive = {};
             current.patientPoisonArmed = false;
+            current.waitingBlade = {};
         }
         if (current.splitMember && (namedLead || member == &current.members[current.splitMember])) {
             current.splitMember = 0;
@@ -929,6 +945,7 @@ void Register() {
             if (m == &current.members[0]) {
                 current.stingerDive = {};
                 current.patientPoisonArmed = false;
+                current.waitingBlade = {};
             }
             m->actor = nullptr;
         }
@@ -1801,6 +1818,57 @@ void TickPoison(PlayState* play) {
 
 extern "C" bool Tesseract_CreatureFlightLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance) {
     return current.room && InRoom(play, *current.room) && ClearLine(play, *origin, Along(*origin, yaw, distance));
+}
+
+extern "C" void Tesseract_ObserveWaitingBlade(PlayState* play, Actor* actor, bool registered) {
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_WAITING_BLADE || !InRoom(play, *current.room)) return;
+    auto& waiting = current.waitingBlade;
+    const u32 frame = play->gameplayFrames;
+    if (waiting.phase == WaitingBladePhase::Spent) return;
+    if (waiting.phase == WaitingBladePhase::FirstSwing) {
+        if (!registered || frame - waiting.registeredFrame > 1) {
+            waiting.phase = WaitingBladePhase::Spent;
+            return;
+        }
+        waiting.registeredFrame = frame;
+        return;
+    }
+    if (registered) {
+        waiting.phase = WaitingBladePhase::FirstSwing;
+        waiting.registeredFrame = frame;
+        Tesseract_CreatureTell(play, actor);
+        return;
+    }
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    const bool approach = wolf.action == WOLFOS_ACTION_WAIT || wolf.action == WOLFOS_ACTION_RUN_AT_PLAYER ||
+                          wolf.action == WOLFOS_ACTION_RUN_AROUND_PLAYER || wolf.action == WOLFOS_ACTION_SIDESTEP ||
+                          wolf.action == WOLFOS_ACTION_BLOCKING;
+    auto* player = GET_PLAYER(play);
+    if ((!approach && wolf.action != WOLFOS_ACTION_SLASH) || !player || !gSaveContext.health ||
+        Player_InCsMode(play) || Tesseract_TrialRunning() || !(actor->bgCheckFlags & BGCHECKFLAG_GROUND) ||
+        actor->freezeTimer || actor->colorFilterTimer || waiting.waitTicks >= WaitingBladeMaximumTicks ||
+        Actor_WorldDistXZToActor(actor, &player->actor) > 160.0f ||
+        std::fabs(actor->world.pos.y - player->actor.world.pos.y) > 20.0f ||
+        !ClearLine(play, actor->focus.pos, player->actor.focus.pos)) return;
+
+    ++waiting.waitTicks;
+    if (waiting.waitTicks % 15 == 0) {
+        DefenseSparks(play, actor, { 255, 196, 98, 255 });
+        Tesseract_CreatureTell(play, actor);
+    }
+}
+
+extern "C" f32 Tesseract_WaitingBladeGuardScale(PlayState* play, const Collider* attack, const ColliderInfo* info) {
+    auto& waiting = current.waitingBlade;
+    if (waiting.phase != WaitingBladePhase::FirstSwing ||
+        play->gameplayFrames - waiting.registeredFrame != 1 || !attack ||
+        Tesseract_CreatureAffix(attack->actor) != TESS_CREATURE_WAITING_BLADE || !InRoom(play, *current.room)) return 1.0f;
+    const auto& wolf = *reinterpret_cast<const EnWf*>(attack->actor);
+    if (attack != &wolf.colliderSpheres.base ||
+        (info != &wolf.colliderSpheresElements[0].info && info != &wolf.colliderSpheresElements[1].info)) return 1.0f;
+    waiting.phase = WaitingBladePhase::Spent;
+    return 1.0f + 0.5f * waiting.waitTicks / WaitingBladeMaximumTicks;
 }
 
 extern "C" void Tesseract_CreatureElementTell(PlayState* play, Actor* actor) {

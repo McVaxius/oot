@@ -2288,15 +2288,19 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         }
     }
 
+    bool attackRegistered = false;
     if (this->slashStatus > 0) {
         if (!(this->colliderSpheres.base.atFlags & AT_BOUNCED)) {
             if (!EnWf_UsesReachAttack(affix) ||
                 (this->action == WOLFOS_ACTION_SLASH && EnWf_ReachContact(this, play, affix))) {
-                CollisionCheck_SetAT(play, &play->colChkCtx, &this->colliderSpheres.base);
+                attackRegistered = CollisionCheck_SetAT(play, &play->colChkCtx, &this->colliderSpheres.base) >= 0;
             }
         } else {
             EnWf_SetupRecoilFromBlockedSlash(this);
         }
+    }
+    if (affix == TESS_CREATURE_WAITING_BLADE) {
+        Tesseract_ObserveWaitingBlade(play, &this->actor, attackRegistered && this->action == WOLFOS_ACTION_SLASH);
     }
     if (affix == TESS_CREATURE_SHIELD_LINE && this->action == WOLFOS_ACTION_SLASH &&
         (before != WOLFOS_ACTION_SLASH || this->skelAnime.curFrame < beforeSlashFrame)) {

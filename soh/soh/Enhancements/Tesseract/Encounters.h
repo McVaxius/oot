@@ -112,6 +112,7 @@ typedef enum {
     TESS_CREATURE_OVERREACH = 143,
     TESS_CREATURE_WOUNDTIGHT = 144,
     TESS_CREATURE_BLOODIED = 145,
+    TESS_CREATURE_WAITING_BLADE = 146,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -139,6 +140,8 @@ bool Tesseract_CreatureLegacy(const Actor* actor);
 void Tesseract_CreatureTell(PlayState* play, Actor* actor);
 void Tesseract_CreatureLowHealthHit(PlayState* play, Actor* actor, u8 previousHealth);
 void Tesseract_CreatureElementTell(PlayState* play, Actor* actor);
+void Tesseract_ObserveWaitingBlade(PlayState* play, Actor* actor, bool registered);
+f32 Tesseract_WaitingBladeGuardScale(PlayState* play, const Collider* attack, const ColliderInfo* info);
 bool Tesseract_CreatureFlank(const Actor* attacker, const Actor* target);
 bool Tesseract_PlayerDodging(const Player* player);
 void Tesseract_StartStingerDive(PlayState* play, const Actor* actor);

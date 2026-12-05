@@ -344,7 +344,10 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
         shield.acHit->actor && shield.acHit->actor == player->shieldQuad.base.ac &&
         (shield.acHit->atFlags & (AT_TYPE_ENEMY | AT_BOUNCED)) == (AT_TYPE_ENEMY | AT_BOUNCED)) {
         const f32 extra = TesseractGear::GuardHitStaggerPercent() * 0.01f;
-        if (player->linearVelocity < 0.0f) player->linearVelocity *= 1.0f + extra;
+        if (player->linearVelocity < 0.0f) {
+            const f32 pressure = Tesseract_WaitingBladeGuardScale(play, shield.acHit, shield.acHitInfo);
+            player->linearVelocity *= (1.0f + extra) * pressure;
+        }
         *recoilPlaySpeed *= 1.0f - extra;
     }
     if (shield.acHit && (shield.acHit->atFlags & AT_TYPE_ENEMY) && shield.acHitInfo &&
