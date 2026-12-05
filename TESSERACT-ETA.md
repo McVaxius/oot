@@ -2,7 +2,7 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 01:27 EST.** **194 of 400 affix IDs verified**, with **206 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **14 to 27 active development days**, or **17 to 20 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 01:36 EST.** **194 of 400 affix IDs verified**, with **206 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **14 to 27 active development days**, or **17 to 20 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
@@ -12,7 +12,7 @@
 | Equipment suffixes | 49 | 50/100 | 50 |
 | **Total** | **184** | **194/400** | **206** |
 
-The opening baseline was `71ed73ba2`. The latest counted commit is `423478a5f`. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+The opening baseline was `71ed73ba2`. The latest affix commit is `423478a5f`. Fresh campaigns and New Game+ now use rules 39. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 **First verified batch.** At `6ce704267`, December 5 has added **4 IDs** in **1 qualifying commit**. The committed totals are **CP 63, CS 29, EP 47 and ES 49**, or **188/400** with **212 remaining**. On build 93, Bellheaded interrupted Link's bow draw without spending his arrow. Gravelspitting's stone rose and fell before taking 3 HP. Shardcast fired three projectiles after its windup and a Deku Nut cancelled an earlier volley. Ricocheting bounced once, hit Link on one shot, and stopped at the second floor on a dodged shot. The four matched rules-38 controls kept their previous affixes. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -21,6 +21,8 @@ The opening baseline was `71ed73ba2`. The latest counted commit is `423478a5f`. 
 **Forest Temple casts verified.** On build 95, Threadcasting slowed Link to 55% of his normal travel speed. Siphoning healed the attacking Wolfos only after the marked shot damaged Link. Sparkthrowing charged and fired a fast bolt that Link could block. The matching earlier rules produced none of those casts. December 5 has added **8 verified IDs in 3 feature commits**. The committed total is **192/400** (CP 66, CS 29, EP 47, ES 50), with **208 remaining**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
 **Blunt and Flimsy verified.** On build 95, Blunt reduced a Master Sword cut from 2 HP to 1 and left the thrust at 2. Flimsy increased shield recoil from 18 to 22.5 and slowed the recoil animation by 25%. Both affixes came from native rewards and survived separate cold loads. December 5 has added **10 verified IDs in 4 feature commits**. The committed total is **194/400** (CP 66, CS 29, EP 49, ES 50), with **206 remaining**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
+**Campaign default.** Five Windows game processes verified new rules-39 campaigns, New Game+, both cold loads, and continued play from the original rules-13 save. This adds a fifth qualifying commit for December 5. The affix count stays at 194. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
