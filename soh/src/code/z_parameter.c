@@ -2934,10 +2934,14 @@ s32 Health_ChangeBy(PlayState* play, s16 healthChange) {
         }
     }
 
+    s16 healthLimit = Tesseract_LeadHealthLimit();
+    if (healthLimit < gSaveContext.healthCapacity && gSaveContext.health > healthLimit) {
+        gSaveContext.health = healthLimit;
+    }
     gSaveContext.health += Tesseract_LeadHealthChange(healthChange);
 
-    if (gSaveContext.health > gSaveContext.healthCapacity) {
-        gSaveContext.health = gSaveContext.healthCapacity;
+    if (gSaveContext.health > healthLimit) {
+        gSaveContext.health = healthLimit;
     }
 
     heartCount = gSaveContext.health % FULL_HEART_HEALTH;
@@ -3107,6 +3111,7 @@ s32 Magic_RequestChange(PlayState* play, s16 amount, s16 type) {
         return false;
     }
 
+    Tesseract_ClampLeadMagic();
     if ((type != 5) && (gSaveContext.magic - amount) < 0) {
         if (gSaveContext.magicCapacity != 0) {
             Audio_PlaySfxGeneral(NA_SE_SY_ERROR, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
@@ -3175,19 +3180,21 @@ s32 Magic_RequestChange(PlayState* play, s16 amount, s16 type) {
                                      &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
                 return false;
             }
-        case MAGIC_ADD:
-            if (gSaveContext.magicCapacity >= gSaveContext.magic) {
+        case MAGIC_ADD: {
+            s16 magicLimit = Tesseract_LeadMagicLimit(gSaveContext.magicCapacity);
+            if (magicLimit >= gSaveContext.magic) {
                 Tesseract_RestoreLeadMagicOverflow(amount);
                 gSaveContext.magicTarget = gSaveContext.magic + amount;
 
-                if (gSaveContext.magicTarget >= gSaveContext.magicCapacity) {
-                    gSaveContext.magicTarget = gSaveContext.magicCapacity;
+                if (gSaveContext.magicTarget >= magicLimit) {
+                    gSaveContext.magicTarget = magicLimit;
                 }
 
                 gSaveContext.magicState = MAGIC_STATE_ADD;
                 return true;
             }
             break;
+        }
     }
 
     return 0;
@@ -3264,6 +3271,7 @@ void Interface_UpdateMagicBar(PlayState* play) {
             break;
 
         case MAGIC_STATE_FILL:
+            temp = Tesseract_LeadMagicLimit(gSaveContext.magicFillTarget);
             gSaveContext.magic += 4;
 
             if (gSaveContext.gameMode == GAMEMODE_NORMAL && gSaveContext.sceneLayer < 4) {
@@ -3273,8 +3281,8 @@ void Interface_UpdateMagicBar(PlayState* play) {
 
             // "Storage  MAGIC_NOW=%d (%d)"
             osSyncPrintf("蓄電  MAGIC_NOW=%d (%d)\n", gSaveContext.magic, gSaveContext.magicFillTarget);
-            if (gSaveContext.magic >= gSaveContext.magicFillTarget) {
-                gSaveContext.magic = gSaveContext.magicFillTarget;
+            if (gSaveContext.magic >= temp) {
+                gSaveContext.magic = temp;
                 gSaveContext.magicState = gSaveContext.prevMagicState;
                 gSaveContext.prevMagicState = 0;
             }
@@ -3426,11 +3434,12 @@ void Interface_UpdateMagicBar(PlayState* play) {
             break;
 
         case MAGIC_STATE_ADD:
+            temp = Tesseract_LeadMagicLimit(gSaveContext.magicTarget);
             gSaveContext.magic += 4;
             Audio_PlaySfxGeneral(NA_SE_SY_GAUGE_UP - SFX_FLAG, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
                                  &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
-            if (gSaveContext.magic >= gSaveContext.magicTarget) {
-                gSaveContext.magic = gSaveContext.magicTarget;
+            if (gSaveContext.magic >= temp) {
+                gSaveContext.magic = temp;
                 gSaveContext.magicState = gSaveContext.prevMagicState;
                 gSaveContext.prevMagicState = 0;
             }
@@ -5186,7 +5195,7 @@ void Interface_Draw(PlayState* play) {
     if (pauseCtx->debugState == 0 && !Tesseract_ShouldDrawPartyMenu(play)) {
         Interface_InitVertices(play);
         func_8008A994(interfaceCtx);
-        if (fullUi || gSaveContext.health != gSaveContext.healthCapacity) {
+        if (fullUi || gSaveContext.health != Tesseract_LeadHealthLimit()) {
             HealthMeter_Draw(play);
         }
 
@@ -6692,11 +6701,12 @@ void Interface_Update(PlayState* play) {
 
         osSyncPrintf("now_life=%d  max_life=%d\n", gSaveContext.health, gSaveContext.healthCapacity);
 
-        if (gSaveContext.health >= gSaveContext.healthCapacity) {
+        s16 healthLimit = Tesseract_LeadHealthLimit();
+        if (gSaveContext.health >= healthLimit) {
             if (gSaveContext.ship.tesseractEnabled) {
                 Tesseract_LeadHealthChange(gSaveContext.healthAccumulator);
             }
-            gSaveContext.health = gSaveContext.healthCapacity;
+            gSaveContext.health = healthLimit;
             osSyncPrintf("S_Private.now_life=%d  S_Private.max_life=%d\n", gSaveContext.health,
                          gSaveContext.healthCapacity);
             gSaveContext.healthAccumulator = 0;

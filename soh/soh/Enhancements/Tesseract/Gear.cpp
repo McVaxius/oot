@@ -141,6 +141,9 @@ constexpr u64 BodyGear = BaseBit(TESS_FIELD_COAT) | BaseBit(TESS_FORGE_PLATE) | 
 constexpr u64 Accessories =
     BaseBit(TESS_THORN_GUARD) | BaseBit(TESS_QUICKSILVER_WRAP) | BaseBit(TESS_STILLWATER_BAND) |
     BaseBit(TESS_ECHO_PENDANT) | BaseBit(TESS_RANCH_BELL) | BaseBit(TESS_IRON_KNOT) | BaseBit(TESS_FIELD_BEAD);
+constexpr u64 ManaGear = BaseBit(TESS_PRISM_FOCUS) | BaseBit(TESS_STAR_LENS) |
+                          BaseBit(TESS_SPIRIT_CIRCLET) | BaseBit(TESS_WARD_MANTLE) |
+                          BaseBit(TESS_STILLWATER_BAND) | BaseBit(TESS_ECHO_PENDANT) | BaseBit(TESS_FIELD_BEAD);
 constexpr u64 ResistanceBases = BodyGear | Accessories | BaseBit(TESS_TRAILKEEPER_SHIELD) |
                                 BaseBit(TESS_KITE_SHIELD) | BaseBit(TESS_REED_BUCKLER);
 
@@ -158,10 +161,12 @@ struct NamedDrawback {
     int points;
     u64 bases;
     u16 rules = NamedDrawbackRules;
+    bool prefix = false;
 };
 
 constexpr NamedDrawback NamedDrawbacks[] = {
-    { 83, "Leadbound", "Dexterity -1", Dexterity, Basic, 1, BaseBit(TESS_QUICKSILVER_WRAP) },
+    { 83, "Leadbound", "Dexterity -1", Dexterity, Basic, 1, BaseBit(TESS_QUICKSILVER_WRAP),
+      NamedDrawbackRules, true },
     { 85, "of the Poor Seal", "Poison resist -15%", PoisonResistance, Common, 15, ResistanceBases },
     { 86, "of the Broken Hearth", "Fire resist -15%", FireResistance, Common, 15, ResistanceBases },
     { 87, "of the Frost Crack", "Ice resist -15%", IceResistance, Common, 15, ResistanceBases },
@@ -171,11 +176,13 @@ constexpr NamedDrawback NamedDrawbacks[] = {
       UncommonDrawbackRules },
     { 90, "of Heavy Stitches", "Slow resist -20%", SlowResistance, Uncommon, 20, SlowDrawbackBases,
       UncommonDrawbackRules },
+    { 81, "of the Leaking Flask", "Max mana -4", MaxMana, Basic, 4, ManaGear, ResourceDrawbackRules },
+    { 82, "of the Thin Coat", "Max HP -4", MaxHealth, Basic, 4, BodyGear | Accessories, ResourceDrawbackRules },
 };
 
 static const NamedDrawback* FindNamedDrawback(u8 id, bool prefix) {
     for (const auto& drawback : NamedDrawbacks) {
-        if (drawback.id == id && (drawback.tier == Basic) == prefix) return &drawback;
+        if (drawback.id == id && drawback.prefix == prefix) return &drawback;
     }
     return nullptr;
 }
@@ -324,9 +331,7 @@ constexpr u64 HandGear =
 // The table index plus one is the saved suffix identity.
 constexpr SuffixEntry Suffixes[] = {
     { "of the Long Road", MaxHealth, 4, 1u << Stamina, BodyGear | Accessories },
-    { "of the Deep Cup", MaxMana, 4, 1u << Wisdom,
-      BaseBit(TESS_PRISM_FOCUS) | BaseBit(TESS_STAR_LENS) | BaseBit(TESS_SPIRIT_CIRCLET) | BaseBit(TESS_WARD_MANTLE) |
-          BaseBit(TESS_STILLWATER_BAND) | BaseBit(TESS_ECHO_PENDANT) | BaseBit(TESS_FIELD_BEAD) },
+    { "of the Deep Cup", MaxMana, 4, 1u << Wisdom, ManaGear },
     { "of Strong Hands", Strength, 1, 1u << Strength,
       BaseBit(TESS_LEATHER_WRAPS) | BaseBit(TESS_FORGE_GAUNTLETS) },
     { "of Sure Feet", Dexterity, 1, 1u << Dexterity,
@@ -470,7 +475,8 @@ static std::array<int, 5> CompensationPool(u8 base) {
 }
 
 static bool CompensatesPenalty(Effect penalty, int benefit) {
-    if (benefit == penalty) return true;
+    if (benefit == penalty || (penalty == MaxHealth && benefit == Stamina) ||
+        (penalty == MaxMana && benefit == Wisdom)) return true;
     if (penalty == FireResistance && (benefit == FireWard || benefit == HazardFire)) return true;
     if ((penalty == FireResistance || penalty == IceResistance || penalty == LightResistance ||
          penalty == SpellMitigation) && (benefit == SpellWard || benefit == SpellMitigation)) return true;
@@ -482,7 +488,7 @@ static bool CompensatesPenalty(Effect penalty, int benefit) {
 static bool ValidNamedDrawback(const TesseractGearCopy& copy, const NamedDrawback& drawback) {
     if (!copy.id || !copy.base || copy.base >= TESS_GEAR_BASE_COUNT || copy.artifact ||
         !(drawback.bases & BaseBit(copy.base)) || copy.tier[0] > drawback.tier ||
-        (copy.affix[2] && (drawback.tier == Basic ? copy.suffix != 0 : copy.prefix != 0)) ||
+        (copy.affix[2] && (drawback.prefix ? copy.suffix != 0 : copy.prefix != 0)) ||
         CompensatesPenalty(drawback.effect, Catalog[copy.base].effect)) return false;
 
     // Positive name rolls keep their original results, even if that leaves no legal drawback on this copy.
@@ -512,6 +518,7 @@ static bool ValidNamedDrawback(const TesseractGearCopy& copy, const NamedDrawbac
 
 bool ValidSignedAffix(s64 effect) {
     return (effect != 0 && effect > -EffectCount && effect < EffectCount) ||
+           effect == -MaxHealth || effect == -MaxMana ||
            (effect >= -PoisonResistance && effect <= -FireResistance) ||
            effect == -LightResistance || effect == -SpellMitigation || effect == -SlowResistance;
 }
@@ -525,9 +532,9 @@ bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete) {
 }
 
 static const NamedDrawback* NamedDrawbackAt(const TesseractGearCopy& copy, int index) {
-    const auto tier = copy.tier[index];
-    const auto* drawback = tier == Basic ? FindNamedDrawback(copy.prefix, true) : FindNamedDrawback(copy.suffix, false);
-    return drawback && drawback->tier == tier && copy.affix[index] == -drawback->effect ? drawback : nullptr;
+    const auto* drawback = FindNamedDrawback(copy.prefix, true);
+    if (!drawback) drawback = FindNamedDrawback(copy.suffix, false);
+    return drawback && drawback->tier == copy.tier[index] && copy.affix[index] == -drawback->effect ? drawback : nullptr;
 }
 
 struct ArtifactPair {
@@ -998,12 +1005,12 @@ static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng) {
     u16 selectedRules = 0;
     for (const auto& drawback : NamedDrawbacks) {
         if (rules < drawback.rules || (count && drawback.rules != selectedRules)) break;
-        if (drawback.tier == Basic ? copy.prefix != 0 : copy.suffix != 0) continue;
+        if (drawback.prefix ? copy.prefix != 0 : copy.suffix != 0) continue;
         for (int i = 0; i < 2 && copy.affix[i] < 0; ++i) {
             if (copy.tier[i] != drawback.tier) continue;
             auto candidate = copy;
             candidate.affix[i] = -drawback.effect;
-            (drawback.tier == Basic ? candidate.prefix : candidate.suffix) = drawback.id;
+            (drawback.prefix ? candidate.prefix : candidate.suffix) = drawback.id;
             if (ValidNamedDrawbackRoll(candidate, true)) {
                 selectedRules = drawback.rules;
                 legal[count++] = candidate;

@@ -13,6 +13,7 @@
 #include "scenes/indoors/daiyousei_izumi/daiyousei_izumi_scene.h"
 #include "soh/frame_interpolation.h"
 #include "soh/Enhancements/Tesseract/PartyMenu.h"
+#include "soh/Enhancements/Tesseract/Progression.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED | ACTOR_FLAG_UPDATE_DURING_OCARINA)
@@ -478,8 +479,8 @@ void BgDyYoseizo_HealPlayer_NoReward(BgDyYoseizo* this, PlayState* play) {
         this->refillTimer = 200;
     }
 
-    if (((gSaveContext.healthCapacity == gSaveContext.health) && (gSaveContext.magic == gSaveContext.magicCapacity)) ||
-        (this->refillTimer == 1)) {
+    if ((gSaveContext.health == Tesseract_LeadHealthLimit() &&
+         gSaveContext.magic == Tesseract_LeadMagicLimit(gSaveContext.magicCapacity)) || this->refillTimer == 1) {
         this->healingTimer--;
         if (this->healingTimer == 90) {
             if (!this->givingSpell) {

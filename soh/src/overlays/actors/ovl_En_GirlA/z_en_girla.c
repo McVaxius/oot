@@ -8,6 +8,7 @@
 #include "vt.h"
 
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/Tesseract/Progression.h"
 #include "soh/OTRGlobals.h"
 #include <assert.h>
 #include <libultraship/bridge/consolevariablebridge.h>
@@ -739,7 +740,7 @@ s32 EnGirlA_CanBuy_ZoraTunic(PlayState* play, EnGirlA* this) {
 }
 
 s32 EnGirlA_CanBuy_Health(PlayState* play, EnGirlA* this) {
-    if (gSaveContext.healthCapacity == gSaveContext.health) {
+    if (gSaveContext.health == Tesseract_LeadHealthLimit()) {
         return CANBUY_RESULT_CANT_GET_NOW;
     }
     if (gSaveContext.rupees < this->basePrice) {

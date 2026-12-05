@@ -4,6 +4,7 @@
 #include "overlays/effects/ovl_Effect_Ss_Dead_Sound/z_eff_ss_dead_sound.h"
 #include "textures/icon_item_static/icon_item_static.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/Tesseract/Progression.h"
 #include "soh/OTRGlobals.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 
@@ -1556,7 +1557,7 @@ s16 func_8001F404(s16 dropId) {
     }
     // clang-format on
 
-    if (dropId == ITEM00_HEART && gSaveContext.healthCapacity == gSaveContext.health) {
+    if (dropId == ITEM00_HEART && gSaveContext.health == Tesseract_LeadHealthLimit()) {
         return ITEM00_RUPEE_GREEN;
     }
 

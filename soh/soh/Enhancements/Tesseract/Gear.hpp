@@ -19,6 +19,7 @@ enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
 constexpr u16 UncommonPrefixRules = 11;
 constexpr u16 MagicPrefixRules = 17;
+constexpr u16 ResourceDrawbackRules = 29;
 enum class BasicPrefix : u8 {
     Keen = 1, Heavy, Truepoint, Stalwart, Steadyhand, Quickdraw, Clearcast, Broadgrip, Taut, Balanced
 };
