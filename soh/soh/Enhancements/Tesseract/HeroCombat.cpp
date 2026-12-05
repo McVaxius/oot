@@ -368,6 +368,10 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player) {
     counterFrame = play->gameplayFrames;
     Tesseract_RecordContribution(0, TESS_OUTCOME_GUARD);
     Tesseract_TrialEvent(0, TESS_TRIAL_BLOCK, guarded);
+    if ((player->shieldQuad.base.acFlags & AC_BOUNCED) && shield.acHit->actor == guarded &&
+        (shield.acHit->atFlags & AT_BOUNCED)) {
+        Tesseract_CreaturePackmateParried(play, shield.acHit, shield.acHitInfo);
+    }
     return Tesseract_CanUseTechnique(0, TESS_ACTION_MASTERY);
 }
 

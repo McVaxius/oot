@@ -4547,6 +4547,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                 f.follow = cleanBlock || stalwart ? 1 : 2;
                 f.quickCounter = cleanBlock;
                 if (cleanBlock) {
+                    Tesseract_CreaturePackmateParried(play, attack, attackInfo);
                     f.cooldown = std::min(f.cooldown, 14);
                     f.signatureCooldown = std::min(f.signatureCooldown, 32);
                 }

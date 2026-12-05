@@ -52,6 +52,7 @@ constexpr u16 CreatureSupplyRules = 28;
 constexpr u16 CreatureDodgeFlankRules = 31;
 constexpr u16 CreatureWitnessRules = 35;
 constexpr u32 AshenWitnessTicks = 90;
+constexpr u32 BorrowedBladeTicks = 72;
 constexpr u16 CreatureRetreatRules = 32;
 constexpr u32 ChaserRepeatWindow = 220;
 constexpr u32 ChaserPursuitWindow = 100;
@@ -194,6 +195,7 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_REAR_GUARD, Forest, "of the Rear Guard", "Speeds nearby packmates' retreat with a warning cry", "Its warning makes the pack retreat faster!" },
     { TESS_CREATURE_FALSE_RETREAT, Forest, "of the False Retreat", "Withdraws before calling the pack back", "It calls the pack back after retreating!" },
     { TESS_CREATURE_ASHEN_WITNESSES, Fire, "of Ashen Witnesses", "Marks the fighter who defeats a nearby packmate with elemental weakness", "Keep the marked fighter away from elemental attacks!" },
+    { TESS_CREATURE_BORROWED_BLADE, Forest, "of the Borrowed Blade", "Briefly hits harder after a packmate is parried", "It hits harder after you parry a packmate!" },
 };
 
 struct Member {
@@ -265,6 +267,8 @@ struct Encounter {
     u8 poisonFrames[TESS_RECRUIT_COUNT]{};
     bool strongPoison[TESS_RECRUIT_COUNT]{};
     AshenMark ashenMarks[TESS_RECRUIT_COUNT]{};
+    u32 borrowedBladeFrom = 0;
+    u32 borrowedBladeUntil = 0;
     SuffixField suffixField{};
     u32 recentCastUntil[TESS_RECRUIT_COUNT]{};
     bool leadCastPending = false;
@@ -387,7 +391,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             (affix.id == TESS_CREATURE_REAR_GUARD || affix.id == TESS_CREATURE_FALSE_RETREAT)) {
             continue;
         }
-        if (save.rulesVersion < CreatureWitnessRules && affix.id == TESS_CREATURE_ASHEN_WITNESSES) {
+        if (save.rulesVersion < CreatureWitnessRules &&
+            (affix.id == TESS_CREATURE_ASHEN_WITNESSES || affix.id == TESS_CREATURE_BORROWED_BLADE)) {
             continue;
         }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -1728,6 +1733,34 @@ extern "C" void Tesseract_AshenPackmateDefeated(PlayState* play, Actor* keese, c
     }
 }
 
+static bool NativeWolfosClaw(const Collider* attack, const ColliderInfo* element) {
+    if (!attack || !attack->actor || attack->actor->id != ACTOR_EN_WF || !element ||
+        !(attack->atFlags & AT_TYPE_ENEMY)) return false;
+    const auto& wolf = *reinterpret_cast<const EnWf*>(attack->actor);
+    return attack == &wolf.colliderSpheres.base &&
+           (element == &wolf.colliderSpheresElements[0].info || element == &wolf.colliderSpheresElements[1].info);
+}
+
+static bool BorrowedBladeActive(u32 frame) {
+    return frame - current.borrowedBladeFrom < current.borrowedBladeUntil - current.borrowedBladeFrom;
+}
+
+extern "C" void Tesseract_CreaturePackmateParried(PlayState* play, const Collider* attack,
+                                                const ColliderInfo* element) {
+    if (!current.room || !InRoom(play, *current.room) || Tesseract_TrialRunning() ||
+        Tesseract_CreatureAffix(current.members[0].actor) != TESS_CREATURE_BORROWED_BLADE ||
+        !NativeWolfosClaw(attack, element)) return;
+    const Member* peer = Find(attack->actor);
+    Actor* lead = LivePackMember(current.members[0]);
+    if (!lead || !peer || peer == &current.members[0] || !LivePackMember(*peer)) return;
+    const u32 frame = play->gameplayFrames;
+    // Both native guard paths activate on the next collision pass.
+    if (!BorrowedBladeActive(frame)) current.borrowedBladeFrom = frame + 1;
+    current.borrowedBladeUntil = frame + 1 + BorrowedBladeTicks;
+    Tesseract_CreatureTell(play, lead);
+    DefenseSparks(play, lead, { 255, 200, 112, 255 });
+}
+
 extern "C" Actor* Tesseract_GrudgingTarget(PlayState* play, const Actor* hunter, u32* staggerFrame) {
     const auto& stagger = current.grudgingStagger;
     if (!stagger.actor || !current.room || Tesseract_CreatureAffix(hunter) != TESS_CREATURE_GRUDGING || !InRoom(play, *current.room) ||
@@ -1916,7 +1949,8 @@ f32 EmptyBannerDamage(const Collider* attack, const Collider* target, const Coll
 
 extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                               const ColliderInfo* hit, f32 damage, f32* steadyDamage) {
-    if (current.affix && current.affix->id == TESS_CREATURE_ASHEN_WITNESSES &&
+    if (current.affix && (current.affix->id == TESS_CREATURE_ASHEN_WITNESSES ||
+                          current.affix->id == TESS_CREATURE_BORROWED_BLADE) &&
         InRoom(play, *current.room) && attack->actor && hit->acHitInfo &&
         (attack->atFlags & AT_TYPE_ENEMY) && target->actor &&
         !(target->acFlags & (AC_HARD | AC_NO_DAMAGE)) && !(hit->bumperFlags & BUMP_NO_DAMAGE)) {
@@ -1930,16 +1964,24 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
             if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += bonus;
             return damage + bonus;
         };
-        const u8 affinity = TesseractGear::IncomingAffinity(*attack->actor, hit->acHitInfo->toucher.effect);
-        if (affinity == TESS_AFFINITY_FIRE || affinity == TESS_AFFINITY_ICE || affinity == TESS_AFFINITY_MAGIC) {
-            const u8 fighter = FighterId(play, target->actor);
-            if (fighter < TESS_RECRUIT_COUNT) {
-                const auto& mark = current.ashenMarks[fighter];
-                if (mark.recipient == target->actor && RiphunterFighter(play, fighter) == mark.recipient &&
-                    play->gameplayFrames - mark.frame < AshenWitnessTicks) {
-                    return addDamage(std::max(1.0f, std::floor(damage * 0.25f)));
+        if (current.affix->id == TESS_CREATURE_ASHEN_WITNESSES) {
+            const u8 affinity = TesseractGear::IncomingAffinity(*attack->actor, hit->acHitInfo->toucher.effect);
+            if (affinity == TESS_AFFINITY_FIRE || affinity == TESS_AFFINITY_ICE || affinity == TESS_AFFINITY_MAGIC) {
+                const u8 fighter = FighterId(play, target->actor);
+                if (fighter < TESS_RECRUIT_COUNT) {
+                    const auto& mark = current.ashenMarks[fighter];
+                    if (mark.recipient == target->actor && RiphunterFighter(play, fighter) == mark.recipient &&
+                        play->gameplayFrames - mark.frame < AshenWitnessTicks) {
+                        return addDamage(std::max(1.0f, std::floor(damage * 0.25f)));
+                    }
                 }
             }
+        } else if (current.affix->id == TESS_CREATURE_BORROWED_BLADE &&
+                   BorrowedBladeActive(play->gameplayFrames) &&
+                   attack->actor == LivePackMember(current.members[0]) &&
+                   NativeWolfosClaw(attack, hit->acHitInfo) &&
+                   RiphunterFighter(play, FighterId(play, target->actor)) == target->actor) {
+            return addDamage(2.0f);
         }
     }
     if (current.affix && current.affix->id == TESS_CREATURE_RALLYING_CRY && InRoom(play, *current.room)) {
