@@ -101,6 +101,9 @@ typedef enum {
     TESS_CREATURE_GRAVELSPITTING = 132,
     TESS_CREATURE_SHARDCAST = 133,
     TESS_CREATURE_RICOCHETING = 134,
+    TESS_CREATURE_THREADCASTING = 135,
+    TESS_CREATURE_SIPHONING = 136,
+    TESS_CREATURE_SPARKTHROWING = 139,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -131,12 +134,14 @@ bool Tesseract_CreatureFlank(const Actor* attacker, const Actor* target);
 bool Tesseract_PlayerDodging(const Player* player);
 bool Tesseract_ObserveChaserDodge(PlayState* play, Actor* wolf, bool started, f32 slashFrame);
 void Tesseract_CreatureDashStarted(Actor* actor);
-bool Tesseract_CreatureHazardReaches(const Collider* attack, const Actor* target);
+bool Tesseract_CreatureHazardReaches(const Collider* attack, const Collider* receiver);
 bool Tesseract_CreatureLightRing(const Collider* attack);
 bool Tesseract_CreatureIceBolt(const Collider* attack);
 f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage,
                                     f32* steadyDamage);
 void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target);
+void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
+                                       const ColliderInfo* info, bool leadWasGuarding);
 void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target, bool wasGuarding);
 void Tesseract_CreatureBurstCommitted(PlayState* play, u8 fighter);
 Actor* Tesseract_RiphunterTarget(PlayState* play, const Actor* hunter, u32* burstFrame);

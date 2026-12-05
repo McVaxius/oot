@@ -1730,7 +1730,7 @@ void CollisionCheck_SetBounce(Collider* at, Collider* ac) {
  */
 s32 CollisionCheck_SetATvsAC(PlayState* play, Collider* at, ColliderInfo* atInfo, Vec3f* atPos, Collider* ac,
                              ColliderInfo* acInfo, Vec3f* acPos, Vec3f* hitPos) {
-    if (!Tesseract_CreatureHazardReaches(at, ac->actor)) {
+    if (!Tesseract_CreatureHazardReaches(at, ac)) {
         return 0;
     }
     if (gSaveContext.ship.tesseractEnabled && (at->atFlags & AT_TYPE_ENEMY) &&

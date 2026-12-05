@@ -53,10 +53,14 @@ constexpr u16 CreatureDodgeFlankRules = 31;
 constexpr u16 CreatureWitnessRules = 35;
 constexpr u16 CreatureFormationRules = 37;
 constexpr u16 CreatureCastRules = 39;
+constexpr u16 CreatureFollowupCastRules = 42;
 constexpr f32 CreatureStoneGravity = 0.34f;
 constexpr f32 GravelSpeed = 6.5f;
 constexpr f32 ShardSpeed = 9.0f;
 constexpr f32 RicochetSpeed = 7.5f;
+constexpr f32 ThreadSpeed = 8.0f;
+constexpr f32 SiphonSpeed = 10.0f;
+constexpr f32 SparkSpeed = 17.0f;
 constexpr f32 SharedFootingRange = 64.0f;
 constexpr f32 ShieldLineRange = 95.0f;
 constexpr u32 ShieldLineTicks = 24;
@@ -215,6 +219,12 @@ constexpr CreatureAffix Affixes[] = {
       "Interrupt its crouch or dodge the spread!" },
     { TESS_CREATURE_RICOCHETING, Forest, "Ricocheting", "Bounces one shot off a flat, clear floor",
       "Watch for the shot to bounce once!" },
+    { TESS_CREATURE_THREADCASTING, Forest, "Threadcasting", "A short tether slows the first fighter it hits",
+      "Block the tether or move out of its short reach!" },
+    { TESS_CREATURE_SIPHONING, Forest, "Siphoning", "Recovers health when its marked shot deals damage",
+      "Block the green shot to stop it healing!" },
+    { TESS_CREATURE_SPARKTHROWING, Forest, "Sparkthrowing", "Charges visibly before firing a fast bolt",
+      "Dodge when the bright charge reaches its peak!" },
 };
 
 struct Member {
@@ -234,6 +244,7 @@ struct CreatureHazard {
     s16 contactCooldown = 0;
     bool returning = false;
     bool registered = false;
+    bool accepted = false;
     f32 rise = 0.0f;
 };
 
@@ -341,8 +352,13 @@ struct Encounter {
     FirstPackStrike firstStrike = FirstPackStrike::Pending;
 } current;
 
+bool IsFollowupCast(TesseractCreatureAffix id) {
+    return id == TESS_CREATURE_THREADCASTING || id == TESS_CREATURE_SIPHONING ||
+           id == TESS_CREATURE_SPARKTHROWING;
+}
+
 bool IsCreatureCast(TesseractCreatureAffix id) {
-    return id >= TESS_CREATURE_BELLHEADED && id <= TESS_CREATURE_RICOCHETING;
+    return (id >= TESS_CREATURE_BELLHEADED && id <= TESS_CREATURE_RICOCHETING) || IsFollowupCast(id);
 }
 
 // A distinct RNG stream from item placement and equipment rolls. Room keys stay fixed across visits.
@@ -429,6 +445,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             continue;
         }
         if (save.rulesVersion < CreatureCastRules && IsCreatureCast(affix.id)) continue;
+        if (save.rulesVersion < CreatureFollowupCastRules && IsFollowupCast(affix.id)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1419,6 +1436,33 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
         Strike(play, hazard, radius, 34, 2, true);
         return;
     }
+    if (IsFollowupCast(id)) {
+        const bool thread = id == TESS_CREATURE_THREADCASTING;
+        const bool siphon = id == TESS_CREATURE_SIPHONING;
+        const f32 speed = thread ? ThreadSpeed : siphon ? SiphonSpeed : SparkSpeed;
+        if (!AdvanceCast(play, hazard, speed, false, owner)) {
+            hazard.ticks = 0;
+            return;
+        }
+        const auto color = thread ? Color_RGBA8{ 150, 205, 255, 255 } :
+            siphon ? Color_RGBA8{ 114, 235, 133, 255 } : Color_RGBA8{ 255, 245, 108, 255 };
+        Mark(play, hazard.point, color);
+        if (thread) {
+            const auto muzzle = CastMuzzle(*owner);
+            if (ClearLine(play, muzzle, hazard.point)) {
+                for (f32 part : { 0.25f, 0.5f, 0.75f }) {
+                    Mark(play, { muzzle.x + part * (hazard.point.x - muzzle.x),
+                                 muzzle.y + part * (hazard.point.y - muzzle.y),
+                                 muzzle.z + part * (hazard.point.z - muzzle.z) }, color);
+                }
+            }
+        } else if (!siphon) {
+            Mark(play, Along(hazard.point, hazard.yaw, -7.0f), color);
+        }
+        hazard.collider.dim.yShift = -8;
+        Strike(play, hazard, thread || siphon ? 8 : 10, 16, thread ? 2 : siphon ? 3 : 5, true);
+        return;
+    }
     const bool shard = id == TESS_CREATURE_SHARDCAST;
     const bool ricochet = id == TESS_CREATURE_RICOCHETING;
     const f32 speed = shard ? ShardSpeed : ricochet ? RicochetSpeed : GravelSpeed;
@@ -1617,7 +1661,8 @@ extern "C" bool Tesseract_CreatureIceBolt(const Collider* attack) {
            current.affix->id == TESS_CREATURE_ICE_LENS;
 }
 
-extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Actor* target) {
+extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Collider* receiver) {
+    const Actor* target = receiver->actor;
     // Observe real overlap before a ward, shield or later receiver can replace the native AT record.
     if (current.chaser.tracking && target == current.chaser.target && attack && (attack->atFlags & AT_TYPE_ENEMY) &&
         Tesseract_CreatureAffix(attack->actor) == TESS_CREATURE_CHASER) {
@@ -1632,6 +1677,16 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Ac
             if (!hazard.registered || !target || !CastOwnerActive(play, attack->actor) ||
                 RiphunterFighter(play, FighterId(play, target)) != target ||
                 ((attack->atFlags & (AT_HIT | AT_BOUNCED)) && attack->at != target)) return false;
+            if (current.affix->id == TESS_CREATURE_THREADCASTING && !(receiver->acFlags & AC_HARD)) {
+                if (receiver->acFlags & AC_NO_DAMAGE) return false;
+                // Link's shield can still stop the tether while his body cannot take a native hit.
+                const auto* player = GET_PLAYER(play);
+                if (target == &player->actor &&
+                    (player->unk_A87 || player->invincibilityTimer || player->csAction ||
+                     (player->stateFlags1 & PLAYER_STATE1_DAMAGED) ||
+                     (player->meleeWeaponQuads[0].base.atFlags & AT_HIT) ||
+                     (player->meleeWeaponQuads[1].base.atFlags & AT_HIT))) return false;
+            }
             const auto origin = current.affix->id == TESS_CREATURE_BELLHEADED ?
                 CastMuzzle(*attack->actor) : hazard.point;
             return ClearLine(play, origin, target->focus.pos);
@@ -1710,6 +1765,40 @@ static int TimedSlowResistance(u8 fighter, bool guarding) {
         resistance += 25;
     }
     return std::clamp(resistance, -50, 65);
+}
+
+extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
+                                                const ColliderInfo* info, bool leadWasGuarding) {
+    if (!current.affix || (current.affix->id != TESS_CREATURE_THREADCASTING &&
+                           current.affix->id != TESS_CREATURE_SIPHONING)) return;
+    auto& hazard = current.hazards[0];
+    const auto* attack = &hazard.collider.base;
+    const auto& attackInfo = hazard.collider.info;
+    auto* target = receiver->actor;
+    if (!hazard.registered || hazard.accepted || !target ||
+        receiver->ac != attack->actor || info->acHit != attack || info->acHitInfo != &attackInfo ||
+        attack->at != target || attackInfo.atHit != receiver || attackInfo.atHitInfo != info ||
+        !(info->bumperFlags & BUMP_HIT) || (info->bumperFlags & BUMP_NO_DAMAGE) ||
+        !(attack->atFlags & AT_HIT) || (attack->atFlags & AT_BOUNCED) ||
+        (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) || !CastOwnerActive(play, attack->actor)) return;
+    hazard.accepted = true;
+    if (current.affix->id == TESS_CREATURE_THREADCASTING) {
+        const u8 fighter = FighterId(play, target);
+        if (RiphunterFighter(play, fighter) != target) return;
+        const bool guarding = fighter == TESS_RECRUIT_NONE ? leadWasGuarding :
+            Tesseract_FieldIsGuarding(play, fighter);
+        const int resist = TimedSlowResistance(fighter, guarding);
+        current.frostSlowUntil[fighter] = play->gameplayFrames + 40 * (100 - resist) / 100;
+        DefenseSparks(play, target, { 150, 205, 255, 255 });
+        return;
+    }
+
+    auto* caster = attack->actor;
+    const auto cap = current.members[0].maxHealth;
+    if (caster->colChkInfo.health >= cap) return;
+    caster->colChkInfo.health = std::min<int>(cap, caster->colChkInfo.health + 3);
+    DefenseSparks(play, target, { 114, 235, 133, 255 });
+    DefenseSparks(play, caster, { 114, 235, 133, 255 });
 }
 
 extern "C" void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target) {
@@ -2815,6 +2904,14 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
     if (id == TESS_CREATURE_BELLHEADED) {
         return distance >= 20.0f && distance <= 64.0f && ClearLine(play, start, aim);
     }
+    if (IsFollowupCast(id)) {
+        const bool thread = id == TESS_CREATURE_THREADCASTING;
+        const bool siphon = id == TESS_CREATURE_SIPHONING;
+        const f32 min = thread ? 42.0f : siphon ? 55.0f : 100.0f;
+        const f32 max = thread ? 92.0f : siphon ? 116.0f : 194.0f;
+        return distance >= min && distance <= max && std::fabs(start.y - aim.y) <= 20.0f &&
+            ClearLine(play, start, aim) && ClearLine(play, start, Along(start, yaw, 18.0f));
+    }
     const f32 minimum = id == TESS_CREATURE_SHARDCAST ? 76.0f : id == TESS_CREATURE_GRAVELSPITTING ? 100.0f : 90.0f;
     const f32 maximum = id == TESS_CREATURE_SHARDCAST ? 157.0f : id == TESS_CREATURE_GRAVELSPITTING ? 202.0f : 143.0f;
     return distance >= minimum && distance <= maximum && std::fabs(start.y - aim.y) <= 29.0f &&
@@ -2843,7 +2940,10 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
         }
         auto origin = CastMuzzle(*actor);
         auto& lead = GET_PLAYER(play)->actor;
-        if (id == TESS_CREATURE_SHARDCAST) {
+        if (IsFollowupCast(id)) {
+            const bool thread = id == TESS_CREATURE_THREADCASTING;
+            StartHazard(play, actor, hazards[0], origin, yaw, thread ? 12 : 14);
+        } else if (id == TESS_CREATURE_SHARDCAST) {
             for (int i = 0; i < 3; ++i) {
                 const s16 direction = static_cast<s16>(yaw + (i - 1) * 0x0D00);
                 StartHazard(play, actor, hazards[i], origin, direction, 22);
@@ -3018,6 +3118,9 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             case TESS_CREATURE_GRAVELSPITTING:
             case TESS_CREATURE_SHARDCAST:
             case TESS_CREATURE_RICOCHETING:
+            case TESS_CREATURE_THREADCASTING:
+            case TESS_CREATURE_SIPHONING:
+            case TESS_CREATURE_SPARKTHROWING:
                 TickCreatureCast(play, actor, id, hazard, elapsed);
                 break;
             case TESS_CREATURE_ICE_LENS:
@@ -3180,7 +3283,8 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
 extern "C" f32 Tesseract_CreatureElementSpeed(PlayState* play, const Actor* fighter) {
     if (!current.affix || !InRoom(play, *current.room)) return 1.0f;
     const auto id = current.affix->id;
-    if (id == TESS_CREATURE_FROSTBITTEN || id == TESS_CREATURE_BITTER_WIND) {
+    if (id == TESS_CREATURE_FROSTBITTEN || id == TESS_CREATURE_BITTER_WIND ||
+        id == TESS_CREATURE_THREADCASTING) {
         const u8 recipient = FighterId(play, fighter);
         return recipient < TESS_RECRUIT_COUNT && play->gameplayFrames < current.frostSlowUntil[recipient] ? 0.55f : 1.0f;
     }

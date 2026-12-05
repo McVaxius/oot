@@ -358,6 +358,9 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
             damage = TesseractGear::ResistGearDamage(play, fighter, actor, body.collider.info, damage);
             const int hp = Tesseract_ChangeFighterHealth(play, fighter, -damage);
             actor.colChkInfo.health = std::clamp(hp, 0, 255);
+            if (hp >= 0 && hp < sheet.currentHp) {
+                Tesseract_CreatureCastAcceptedHit(play, &body.collider.base, &body.collider.info, false);
+            }
             body.recovery = 16;
             if (!hp) {
                 body.down = true;

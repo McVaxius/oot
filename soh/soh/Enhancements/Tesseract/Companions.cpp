@@ -3196,6 +3196,9 @@ void Update(Actor* actor, PlayState* play) {
                 play, id, *actor, f.body.info, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12));
             const int hp = Tesseract_ChangeFighterHealth(play, id, -loss);
             actor->colChkInfo.health = std::clamp(hp, 0, 255);
+            if (hp >= 0 && hp < sheet.currentHp) {
+                Tesseract_CreatureCastAcceptedHit(play, &f.body.base, &f.body.info, false);
+            }
         }
         if (!actor->colChkInfo.health) {
             f.down = true;

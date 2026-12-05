@@ -4973,13 +4973,16 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 }
                 const s16 healthBefore = gSaveContext.health;
                 const u32 hpSpentBefore = gSaveContext.ship.tesseract.fighters[0].hpSpent;
-                const bool wasGuarding = combatKnockup && this->currentShield != PLAYER_SHIELD_NONE &&
+                const bool wasGuarding = this->currentShield != PLAYER_SHIELD_NONE &&
                                          (this->stateFlags1 & PLAYER_STATE1_SHIELDING);
                 func_80837C0C(play, this, sp4C, knockbackSpeed, 5.0f, Actor_WorldYawTowardActor(ac, &this->actor), 20);
-                if (steadySource != NULL &&
-                    (gSaveContext.health < healthBefore ||
-                     gSaveContext.ship.tesseract.fighters[0].hpSpent > hpSpentBefore)) {
-                    Tesseract_ConsumeLeadSteady(play, steadySource, steadyGrantFrame);
+                if (gSaveContext.health < healthBefore ||
+                    gSaveContext.ship.tesseract.fighters[0].hpSpent > hpSpentBefore) {
+                    if (steadySource != NULL) Tesseract_ConsumeLeadSteady(play, steadySource, steadyGrantFrame);
+                    if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && canTakeHit) {
+                        Tesseract_CreatureCastAcceptedHit(play, &this->cylinder.base,
+                                                         &this->cylinder.info, wasGuarding);
+                    }
                 }
                 if (combatKnockup && this->actionFunc == Player_Action_8084377C &&
                     (this->stateFlags1 & PLAYER_STATE1_DAMAGED)) {

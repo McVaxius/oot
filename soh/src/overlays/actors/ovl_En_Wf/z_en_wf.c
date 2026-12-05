@@ -1568,6 +1568,11 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
 
     SkelAnime_Update(&this->skelAnime);
     if (left > this->affixActiveTicks) {
+        if (affix == TESS_CREATURE_SPARKTHROWING && left % 4 == 0) {
+            const f32 radius = 16.0f + (this->affixActiveTicks + 34 - left) * 1.5f;
+            Actor_SpawnFloorDustRing(play, actor, &actor->world.pos, radius, 8, 3.5f, 210, 14, false);
+            if (left == this->affixActiveTicks + 15) Audio_PlayActorSound2(actor, NA_SE_IT_SWORD_CHARGE);
+        }
         if ((affix == TESS_CREATURE_STEAMING || affix == TESS_CREATURE_RIMECLAD || affix == TESS_CREATURE_PENUMBRA) &&
             left % 4 == 0) {
             Tesseract_CreatureElementTell(play, actor);
@@ -1597,7 +1602,8 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
             Audio_PlayActorSound2(actor, NA_SE_EN_STAL_JUMP);
         } else if (motion == WOLFOS_AFFIX_CAST || motion == WOLFOS_AFFIX_BRACE) {
             Tesseract_CreatureHazard(play, actor, this->affixYaw);
-            Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_ATTACK);
+            Audio_PlayActorSound2(actor, affix == TESS_CREATURE_SPARKTHROWING ?
+                                 NA_SE_EN_FANTOM_THUNDER : NA_SE_EN_WOLFOS_ATTACK);
         } else {
             Animation_MorphToLoop(&this->skelAnime, &gWolfosRunningAnim, -3.0f);
         }
@@ -1672,7 +1678,9 @@ static void EnWf_StartAffix(EnWf* this, PlayState* play, EnWfAffixMotion motion,
     }
     if (tell > 1) {
         const bool bell = Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_BELLHEADED;
-        Audio_PlayActorSound2(&this->actor, bell ? NA_SE_EV_SHIP_BELL : NA_SE_EN_WOLFOS_CRY);
+        const bool spark = Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_SPARKTHROWING;
+        Audio_PlayActorSound2(&this->actor, bell ? NA_SE_EV_SHIP_BELL :
+                             spark ? NA_SE_EN_GANON_CHARGE_MASIC : NA_SE_EN_WOLFOS_CRY);
         Actor_SpawnFloorDustRing(play, &this->actor, &this->actor.world.pos, 24, 4, 2.4f, 150, 15, false);
     }
     Tesseract_CreatureTell(play, &this->actor);
@@ -1831,6 +1839,14 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
             if (Tesseract_CreatureCastReady(play, actor, toward)) {
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward,
                                 affix == TESS_CREATURE_BELLHEADED ? 15 : 19, 13);
+            }
+            break;
+        case TESS_CREATURE_THREADCASTING:
+        case TESS_CREATURE_SIPHONING:
+        case TESS_CREATURE_SPARKTHROWING:
+            if (Tesseract_CreatureCastReady(play, actor, toward)) {
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward,
+                                affix == TESS_CREATURE_SPARKTHROWING ? 34 : 20, 13);
             }
             break;
         case TESS_CREATURE_BRISTLING:
