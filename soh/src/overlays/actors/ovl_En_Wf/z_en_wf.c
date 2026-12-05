@@ -777,6 +777,7 @@ void EnWf_SetupSlash(EnWf* this) {
     this->colliderSpheres.base.atFlags &= ~AT_BOUNCED;
     this->actor.shape.rot.y = this->actor.yawTowardsPlayer;
     this->actor.speedXZ = 0.0f;
+    if (affix == TESS_CREATURE_FRONTBREAKER) this->riphunterSlash = false;
     if (affix == TESS_CREATURE_FEIGNING && this->action != WOLFOS_ACTION_FEIGN_SLASH) {
         this->action = WOLFOS_ACTION_FEIGN_SLASH;
         this->actionTimer = 0;
@@ -1939,6 +1940,14 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
     if (order == TESS_PACK_BLOCK) {
         actor->shape.rot.y = actor->world.rot.y = actor->yawTowardsPlayer;
         EnWf_SetupBlocking(this);
+        return;
+    }
+    if (order == TESS_PACK_PRESS) {
+        const s16 yaw = Actor_WorldYawTowardPoint(actor, &destination);
+        EnWf_SetupSlash(this);
+        actor->shape.rot.y = actor->world.rot.y = yaw;
+        this->riphunterSlash = true;
+        this->affixCooldown = 32;
         return;
     }
     if (order == TESS_PACK_INTERCEPT && actor->xzDistToPlayer < 76.0f &&

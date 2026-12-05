@@ -47,6 +47,7 @@ constexpr u16 CreatureRiphunterRules = 16;
 constexpr u16 CreaturePackSuffixRules = 17;
 constexpr u16 CreatureRallySplitRules = 19;
 constexpr u16 CreatureDuelRules = 22;
+constexpr u16 CreatureFocusRules = 25;
 constexpr u32 GrudgingWindow = 128;
 constexpr u32 RiphunterWindow = 48;
 constexpr u8 PoisonTickInterval = 20;
@@ -176,6 +177,8 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_SPLIT_PACK, Forest, "of the Split Pack", "Sends its nearest available packmate around its target", "Watch for a packmate circling around you!" },
     { TESS_CREATURE_GRUDGING, Forest, "Grudging", "Pursues the fighter who last staggered it", "It goes after the fighter who staggered it!" },
     { TESS_CREATURE_DUELIST, Forest, "Duelist", "Controls distance against the fighter targeting it", "Watch its spacing when you lock on!" },
+    { TESS_CREATURE_STRAGGLEHOUND, Forest, "Stragglehound", "Closes on isolated fighters", "Stay near your allies to avoid its pursuit!" },
+    { TESS_CREATURE_FRONTBREAKER, Forest, "Frontbreaker", "Closes on guarding fighters to slash at their guard", "Expect pressure when you raise your guard!" },
 };
 
 struct Member {
@@ -332,6 +335,10 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         }
         if (save.rulesVersion < CreatureDuelRules &&
             (affix.id == TESS_CREATURE_GRUDGING || affix.id == TESS_CREATURE_DUELIST)) {
+            continue;
+        }
+        if (save.rulesVersion < CreatureFocusRules &&
+            (affix.id == TESS_CREATURE_STRAGGLEHOUND || affix.id == TESS_CREATURE_FRONTBREAKER)) {
             continue;
         }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -859,7 +866,8 @@ TesseractCreatureAffix PackAffix(PlayState* play) {
     const auto affix = Tesseract_CreatureAffix(current.members[0].actor);
     const bool pack = (affix >= TESS_CREATURE_DOMINANT && affix <= TESS_CREATURE_TRUCEBOUND) ||
                       affix == TESS_CREATURE_RALLYING_CRY || affix == TESS_CREATURE_SPLIT_PACK ||
-                      affix == TESS_CREATURE_DUELIST;
+                      affix == TESS_CREATURE_DUELIST || affix == TESS_CREATURE_STRAGGLEHOUND ||
+                      affix == TESS_CREATURE_FRONTBREAKER;
     return pack && InRoom(play, *current.room) ? affix : TESS_CREATURE_ORDINARY;
 }
 
@@ -1916,6 +1924,60 @@ static TesseractPackOrder DuelistOrder(PlayState* play, Actor* wolf, Player* pla
     return distance < close ? TESS_PACK_RETREAT : TESS_PACK_ADVANCE;
 }
 
+static TesseractPackOrder FocusPackOrder(PlayState* play, Actor* wolf, Player* player, TesseractCreatureAffix affix,
+                                        bool ready, Vec3f* destination) {
+    if (!ready || play->roomCtx.status || play->transitionTrigger != TRANS_TRIGGER_OFF ||
+        play->transitionMode != TRANS_MODE_OFF) return TESS_PACK_NO_ORDER;
+    const auto* native = reinterpret_cast<const EnWf*>(wolf);
+    const bool pressure = affix == TESS_CREATURE_FRONTBREAKER;
+    if (pressure && native->affixCooldown) return TESS_PACK_NO_ORDER;
+
+    Actor* fighters[TESS_RECRUIT_COUNT]{};
+    int count = 0;
+    for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+        fighters[id] = RiphunterFighter(play, id);
+        if (fighters[id]) ++count;
+    }
+    if (!pressure && count < 2) return TESS_PACK_NO_ORDER;
+
+    constexpr f32 reach = 168.0f;
+    constexpr f32 clawRange = 43.0f;
+    f32 nearest = reach;
+    Actor* selected = nullptr;
+    for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+        auto* fighter = fighters[id];
+        if (!fighter) continue;
+        const f32 distance = Actor_WorldDistXZToActor(wolf, fighter);
+        if (distance >= nearest || !PackmatesClose(play, wolf, fighter, reach)) continue;
+        if (pressure) {
+            const bool guarding = id == 0
+                ? player->currentShield != PLAYER_SHIELD_NONE && (player->stateFlags1 & PLAYER_STATE1_SHIELDING)
+                : Tesseract_FieldIsGuarding(play, id);
+            const auto facing = static_cast<s16>(Actor_WorldYawTowardActor(fighter, wolf) - fighter->shape.rot.y);
+            if (!guarding || std::abs(static_cast<int>(facing)) > 0x4000) continue;
+        } else if (std::any_of(std::begin(fighters), std::end(fighters), [&](Actor* other) {
+                       return other && other != fighter && PackmatesClose(play, fighter, other, 88.0f);
+                   })) continue;
+
+        const f32 lane = distance > clawRange ? distance - 25.0f : distance;
+        if ((pressure || distance > clawRange) &&
+            !Tesseract_CreatureLane(play, &wolf->world.pos, Actor_WorldYawTowardActor(wolf, fighter), lane)) continue;
+        selected = fighter;
+        nearest = distance;
+    }
+    if (!selected) return TESS_PACK_NO_ORDER;
+    if (nearest <= clawRange) {
+        if (!pressure) return TESS_PACK_NO_ORDER;
+        *destination = selected->world.pos;
+        Tesseract_CreatureTell(play, wolf);
+        return TESS_PACK_PRESS;
+    }
+
+    *destination = Along(wolf->world.pos, Actor_WorldYawTowardActor(wolf, selected), nearest - 25.0f);
+    if (native->action != WOLFOS_ACTION_PACK_MOVE) Tesseract_CreatureTell(play, wolf);
+    return TESS_PACK_ADVANCE;
+}
+
 extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor* actor, bool ready, bool recovering,
                                                          Vec3f* destination) {
     const auto affix = PackAffix(play);
@@ -1939,6 +2001,9 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
     if (affix == TESS_CREATURE_SPLIT_PACK) return SplitPackOrder(play, actor, lead, target, ready, destination);
     if (affix == TESS_CREATURE_DUELIST) {
         return actor == lead ? DuelistOrder(play, actor, player, ready, destination) : TESS_PACK_NO_ORDER;
+    }
+    if (affix == TESS_CREATURE_STRAGGLEHOUND || affix == TESS_CREATURE_FRONTBREAKER) {
+        return actor == lead ? FocusPackOrder(play, actor, player, affix, ready, destination) : TESS_PACK_NO_ORDER;
     }
     if (actor != lead) {
         if (!ready || frame >= member->packOrderUntil) return TESS_PACK_NO_ORDER;

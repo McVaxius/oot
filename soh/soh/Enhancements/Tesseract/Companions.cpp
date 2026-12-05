@@ -3713,6 +3713,12 @@ f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target) {
     return opened ? 2.0f : 0.0f;
 }
 
+extern "C" bool Tesseract_FieldIsGuarding(PlayState* play, u8 fighter) {
+    if (fighter >= TESS_RECRUIT_COUNT || !FieldActive(play) || regrouping) return false;
+    const auto* ally = active[fighter];
+    return ally && !ally->down && !ally->recovery && ally->guarding;
+}
+
 extern "C" bool Tesseract_FieldCanTarget(PlayState* play, const Actor* target) {
     if (!play || !gSaveContext.ship.tesseractEnabled || !target || target->init || !target->update ||
         (target->room >= 0 && target->room != play->roomCtx.curRoom.num)) {
