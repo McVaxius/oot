@@ -110,7 +110,7 @@ enum class Stream : u32 {
     NamedPoisonSuffix = 38, QuestPoisonSuffix, MinibossPoisonSuffix, BossPoisonSuffix,
     BossPouchSuffix = 42, BossFirstAidSuffix = 43, BossIronrootPrefix = 44, BossSpareStepSuffix = 45, BossThirdCupSuffix = 46,
     BossWardingBellSuffix = 47, BossSafePassageSuffix = 48,
-    BossWoundKnotSuffix = 50
+    BossBorrowedCourageSuffix = 49, BossWoundKnotSuffix = 50
 };
 constexpr u32 GearRules = 2;
 constexpr u16 BasicSuffixRules = 4;
@@ -433,6 +433,7 @@ constexpr u8 ThirdCupId = 45;
 constexpr u16 ThirdCupRules = 41;
 constexpr u8 LongVigilId = 47;
 constexpr u16 RevivalArmorRules = 51;
+constexpr u8 BorrowedCourageId = 53;
 constexpr u8 WoundKnotId = 55;
 constexpr u8 WardingBellId = 49;
 constexpr u16 WardingBellRules = 46;
@@ -450,6 +451,9 @@ constexpr SuffixEntry ThirdCup = {
 };
 constexpr SuffixEntry LongVigil = {
     "of the Long Vigil", FullPowerPoisonTickReduction, 30, 1u << Stamina, BodyGear | Accessories, Rare,
+};
+constexpr SuffixEntry BorrowedCourage = {
+    "of Borrowed Courage", ProtectRecovery, 0, 0, BaseBit(TESS_PRISM_FOCUS) | BaseBit(TESS_STAR_LENS), Rare,
 };
 constexpr SuffixEntry WoundKnot = {
     "of the Wound Knot", PhysicalArmor, 0, 0, BodyGear, Rare,
@@ -479,6 +483,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == SpareStepId) return &SpareStep;
     if (suffix == ThirdCupId) return &ThirdCup;
     if (suffix == LongVigilId) return &LongVigil;
+    if (suffix == BorrowedCourageId) return &BorrowedCourage;
     if (suffix == WoundKnotId) return &WoundKnot;
     if (suffix == WardingBellId) return &WardingBell;
     if (suffix == SafePassageId) return &SafePassage;
@@ -496,6 +501,11 @@ const char* SuffixName(const TesseractGearCopy& copy) {
 std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
     if (const auto* drawback = FindNamedDrawback(copy.suffix, false)) return drawback->value;
     if (copy.suffix == ThirdCupId) return "Pay full mana. Every 3rd successful support refunds " + std::to_string(ThirdCupManaRefund) + " MP";
+    if (copy.suffix == BorrowedCourageId) {
+        if (compact) return "Revive: half stagger time";
+        return "For " + std::to_string(BorrowedCourageTicks) +
+               " ticks after revival, Darunia, Impa, Nabooru, Sheik, Biggoron and the counterpart recover from stagger faster";
+    }
     if (copy.suffix == WoundKnotId) {
         if (compact) {
             return std::to_string(WoundKnotThreshold) + "+ HP hit: +" +
@@ -683,6 +693,7 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
         fighter != TESS_RECRUIT_NONE) return false;
     if ((copy.prefix == ChokedChannelPrefix || copy.suffix == ThirdCupId) &&
         fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_RUTO) return false;
+    if (copy.suffix == BorrowedCourageId && fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_NAVI) return false;
     if (copy.suffix == WardingBellId && fighter != TESS_RECRUIT_RAURU) return false;
     return Eligible(fighter, copy.base) &&
            (fighter == TESS_RECRUIT_NONE || fighter == TESS_RECRUIT_SARIA ||
@@ -723,6 +734,12 @@ TesseractGearCopy* WornThirdCup(u8 fighter) {
     auto* focus = Worn(fighter, TESS_OFF_HAND);
     return focus && focus->suffix == ThirdCupId && Eligible(fighter, *focus) && ValidSuffix(*focus, ThirdCupId)
                ? focus : nullptr;
+}
+u32 WornBorrowedCourageCopy(u8 fighter) {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RevivalArmorRules) return 0;
+    const auto* focus = Worn(fighter, TESS_OFF_HAND);
+    return focus && focus->suffix == BorrowedCourageId && Eligible(fighter, *focus) &&
+                   ValidSuffix(*focus, BorrowedCourageId) ? focus->id : 0;
 }
 u32 WornWoundKnotCopy(u8 fighter) {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RevivalArmorRules) return 0;
@@ -1473,6 +1490,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         if (gSaveContext.ship.tesseract.rulesVersion >= SafePassageRules && !copy.suffix &&
             ValidSuffix(copy, SafePassageId) && Dice(Stream::BossSafePassageSuffix, claim)() % 3 == 0) {
             copy.suffix = SafePassageId;
+        }
+        if (gSaveContext.ship.tesseract.rulesVersion >= RevivalArmorRules && !copy.suffix &&
+            ValidSuffix(copy, BorrowedCourageId) && Dice(Stream::BossBorrowedCourageSuffix, claim)() % 3 == 0) {
+            copy.suffix = BorrowedCourageId;
         }
         if (gSaveContext.ship.tesseract.rulesVersion >= RevivalArmorRules && !copy.suffix &&
             ValidSuffix(copy, WoundKnotId) && Dice(Stream::BossWoundKnotSuffix, claim)() % 3 == 0) {

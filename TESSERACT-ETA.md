@@ -2,15 +2,15 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 03:18 EST.** **207 of 400 affix IDs verified**, with **193 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 26 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 03:28 EST.** **208 of 400 affix IDs verified**, with **192 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 26 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 59 | 72/100 | 28 |
 | Creature suffixes | 29 | 31/100 | 69 |
 | Equipment prefixes | 47 | 50/100 | 50 |
-| Equipment suffixes | 49 | 54/100 | 46 |
-| **Total** | **184** | **207/400** | **193** |
+| Equipment suffixes | 49 | 55/100 | 45 |
+| **Total** | **184** | **208/400** | **192** |
 
 The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 50. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -46,9 +46,11 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 
 **Wound Knot verified.** Gohma awarded a Rare Field Coat that retained its suffix after a cold load. After a 28-HP hit activated the coat, a Stalfos sword hit took 12 HP. The same hit took 16 HP after expiry, with the suffix cleared, and under the previous rules. December 5 has added 23 verified IDs. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
+**Borrowed Courage verified.** Morpha awarded a Rare Prism Focus that survived a cold load. Rauru revived Nabooru, who took the same 48-HP sword hit in both comparisons. She entered Shield Stance seven ticks after the hit with Borrowed Courage and fifteen ticks after it with the suffix cleared. Her hurtbox reopened at tick 16 in both. December 5 has added 24 verified IDs. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 193 IDs would take 20, 13, and 10 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **13 to 26 active days**, with **16 to 19** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 192 IDs would take 20, 13, and 10 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **13 to 26 active days**, with **16 to 19** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
 
 ## 2026-12-04 · America/Toronto
 

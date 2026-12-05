@@ -345,6 +345,7 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
     if (wasDown) {
         body.collider.base.acFlags &= ~AC_HIT;
         body.recovery = 25;
+        body.stagger = body.recovery;
     }
     if (body.collider.base.acFlags & AC_HIT) {
         body.collider.base.acFlags &= ~AC_HIT;
@@ -362,8 +363,10 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
                 Tesseract_CreatureCastAcceptedHit(play, &body.collider.base, &body.collider.info, false);
             }
             body.recovery = 16;
+            body.stagger = body.recovery;
             if (hp > 0 && hp < sheet.currentHp && damage < sheet.currentHp) {
-                Tesseract_RecordWoundKnot(play, fighter, &body.collider.base, &body.collider.info, sheet.currentHp - hp);
+                body.stagger = Tesseract_PartyHitGearRecovery(
+                    play, fighter, body.collider.base, body.collider.info, sheet.currentHp - hp);
             }
             if (!hp) {
                 body.down = true;
@@ -376,6 +379,7 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
         Collider_UpdateCylinder(&actor, &body.collider);
         CollisionCheck_SetAC(play, &play->colChkCtx, &body.collider.base);
     }
+    if (body.stagger) --body.stagger;
     return true;
 }
 

@@ -4,6 +4,7 @@
 
 #ifdef __cplusplus
 void Tesseract_SteadyDaruniaAlly(PlayState* play, Actor& darunia);
+s16 Tesseract_PartyHitGearRecovery(PlayState* play, u8 fighter, const Collider& body, const ColliderInfo& hit, s32 loss);
 s32 Tesseract_WoundKnotArmor(PlayState* play, u8 fighter, const Actor* target);
 void Tesseract_ClearGearDefense(u8 fighter);
 f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* target, f32 damage);

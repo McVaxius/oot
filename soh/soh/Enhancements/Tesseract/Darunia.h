@@ -17,6 +17,7 @@ Actor* Tesseract_DaruniaActor(bool includeDowned = false);
 struct TesseractPartyBody {
     ColliderCylinder collider;
     s16 recovery;
+    s16 stagger;
     bool down;
 };
 void Tesseract_InitPartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, s16 radius, s16 height);

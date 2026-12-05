@@ -504,7 +504,7 @@ void Update(Actor* actor, PlayState* play) {
             if (darunia.cooldown == 0 && ClearSwing(play, darunia, darunia.target)) {
                 if (darunia.action == TESS_ACTION_L25 && darunia.target->id == ACTOR_EN_TEST &&
                     gSaveContext.ship.tesseract.rulesVersion >= TimedBraceRules && !Tesseract_TrialRunning()) {
-                    if (!darunia.body.recovery &&
+                    if (!darunia.body.stagger &&
                         ThreateningSlash(darunia, *reinterpret_cast<EnTest*>(darunia.target))) {
                         darunia.actor.shape.rot.y = Actor_WorldYawTowardActor(actor, darunia.target);
                         darunia.walking = false;

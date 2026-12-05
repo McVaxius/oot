@@ -220,6 +220,7 @@ struct Fighter {
     const char* pose;
     Vec3f shot, velocity, shotOrigin;
     int windup, cooldown, flight, recovery, guarding, signatureCooldown, heroFrame;
+    u8 hitProtection;
     int ward, recentBlock, recentFeint, evade, follow, recoverGuard;
     int temperedGuard, steadyCleave;
     bool down;
@@ -286,8 +287,9 @@ struct GearDefenseGrant {
     u32 frame;
     u32 copy;
     s8 room;
+    u8 wearer;
 };
-std::array<GearDefenseGrant, TESS_RECRUIT_COUNT> woundKnot{};
+std::array<GearDefenseGrant, TESS_RECRUIT_COUNT> borrowedCourage{}, woundKnot{};
 struct SteadyAlly {
     Actor* source;
     Actor* recipient;
@@ -1194,6 +1196,18 @@ bool LiveGearDefense(PlayState* play, u8 id, const GearDefenseGrant& grant, u32 
 bool GearDefenseActive(PlayState* play, u8 id, const Actor* recipient, const GearDefenseGrant& grant, u32 ticks) {
     return recipient && grant.recipient == recipient && FieldActive(play) && !Tesseract_TrialRunning() &&
            play->gameplayFrames != grant.frame && LiveGearDefense(play, id, grant, ticks);
+}
+
+bool CanReceiveBorrowedCourage(u8 fighter) {
+    switch (fighter) {
+        case TESS_RECRUIT_DARUNIA:
+        case TESS_RECRUIT_IMPA:
+        case TESS_RECRUIT_NABOORU:
+        case TESS_RECRUIT_SHEIK:
+        case TESS_RECRUIT_BIGGORON:
+        case TESS_RECRUIT_COUNTERPART: return true;
+        default: return false;
+    }
 }
 
 bool AcceptedGearBodyHit(const Collider& body, const ColliderInfo& hit) {
@@ -2950,6 +2964,13 @@ void Fight(PlayState* play, Fighter& f) {
                     if (f.remedyRecipient) Sfx_PlaySfxCentered(NA_SE_SY_HP_RECOVER);
                     Tesseract_RecordContribution(f.kit->id, TESS_OUTCOME_SUPPORT);
                     CreditThirdCup(f.kit->id, thirdCupCopy);
+                    if (revive && CanReceiveBorrowedCourage(f.remedyRecipient)) {
+                        if (const u32 copy = TesseractGear::WornBorrowedCourageCopy(f.kit->id)) {
+                            borrowedCourage[f.remedyRecipient] = {
+                                f.target, play->gameplayFrames, copy, play->roomCtx.curRoom.num, f.kit->id
+                            };
+                        }
+                    }
                     f.inspectionRecovery = false;
                     f.cooldown = f.kit->cooldown;
                     f.protectRecovery = false;
@@ -3251,6 +3272,7 @@ void Update(Actor* actor, PlayState* play) {
     ResolveShieldStance(play, f);
     if (f.body.base.acFlags & AC_HIT) {
         f.body.base.acFlags &= ~AC_HIT;
+        s16 actionRecovery = 16;
         if (actor->colChkInfo.damage) {
             const int loss = TesseractGear::ResistGearDamage(
                 play, id, *actor, f.body.info, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12));
@@ -3260,7 +3282,7 @@ void Update(Actor* actor, PlayState* play) {
                 Tesseract_CreatureCastAcceptedHit(play, &f.body.base, &f.body.info, false);
             }
             if (hp > 0 && hp < sheet.currentHp && loss < sheet.currentHp) {
-                Tesseract_RecordWoundKnot(play, id, &f.body.base, &f.body.info, sheet.currentHp - hp);
+                actionRecovery = Tesseract_PartyHitGearRecovery(play, id, f.body.base, f.body.info, sheet.currentHp - hp);
             }
         }
         if (!actor->colChkInfo.health) {
@@ -3278,15 +3300,16 @@ void Update(Actor* actor, PlayState* play) {
             IsGuardSweep(f) ||
             f.action == TESS_ACTION_L100 || f.action == TESS_ACTION_L10)) Cancel(f, true);
         f.recoverGuard = 0;
-        f.recovery = 16;
+        f.recovery = actionRecovery;
+        if (actionRecovery < 16) f.hitProtection = 16;
         f.cleanLanding = false;
     }
-    if (f.recovery) {
-        --f.recovery;
-    } else {
+    if (!f.recovery && !f.hitProtection) {
         Collider_UpdateCylinder(actor, &f.body);
         CollisionCheck_SetAC(play, &play->colChkCtx, &f.body.base);
     }
+    if (f.recovery) --f.recovery;
+    if (f.hitProtection) --f.hitProtection;
     ResolveMirrorReturn(play, f);
     if (f.guarding && --f.guarding == 0) {
         f.mirrorProjectile = nullptr;
@@ -3622,8 +3645,10 @@ void Forget(void* ref) {
         if (hit.foe == ref) hit = {};
     }
     if (steadyAlly.source == ref || steadyAlly.recipient == ref) steadyAlly = {};
-    for (auto& grant : woundKnot) {
-        if (grant.recipient == ref) grant = {};
+    for (auto* grants : { &borrowedCourage, &woundKnot }) {
+        for (auto& grant : *grants) {
+            if (grant.recipient == ref) grant = {};
+        }
     }
     for (auto& grant : wardingBell) {
         if (grant.recipient == ref) grant = {};
@@ -3772,7 +3797,11 @@ void Register() {
         if (steadyAlly.source && (!fieldActive || !LiveSteadyAlly(gPlayState))) steadyAlly = {};
         const bool defenseEnabled = gSaveContext.ship.tesseractEnabled && !Tesseract_TrialRunning();
         for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+            auto& courage = borrowedCourage[id];
             auto& armor = woundKnot[id];
+            if (courage.recipient &&
+                (!defenseEnabled || !LiveGearDefense(gPlayState, id, courage, TesseractGear::BorrowedCourageTicks) ||
+                 TesseractGear::WornBorrowedCourageCopy(courage.wearer) != courage.copy)) courage = {};
             if (armor.recipient &&
                 (!defenseEnabled || !LiveGearDefense(gPlayState, id, armor, TesseractGear::WoundKnotTicks) ||
                  TesseractGear::WornWoundKnotCopy(id) != armor.copy)) armor = {};
@@ -3800,6 +3829,7 @@ void Register() {
     });
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
         steadyAlly = {};
+        borrowedCourage.fill({});
         woundKnot.fill({});
         wardingBell.fill({});
         safePassage.fill({});
@@ -3830,7 +3860,7 @@ extern "C" void Tesseract_RecordWoundKnot(PlayState* play, u8 fighter, const Col
         !FieldActive(play) || Tesseract_TrialRunning() || !body || !hit || !AcceptedGearBodyHit(*body, *hit)) return;
     if (const u32 copy = TesseractGear::WornWoundKnotCopy(fighter)) {
         auto& grant = woundKnot[fighter];
-        grant = { body->actor, play->gameplayFrames, copy, play->roomCtx.curRoom.num };
+        grant = { body->actor, play->gameplayFrames, copy, play->roomCtx.curRoom.num, fighter };
         if (!LiveGearDefense(play, fighter, grant, TesseractGear::WoundKnotTicks)) grant = {};
     }
 }
@@ -3842,7 +3872,17 @@ s32 Tesseract_WoundKnotArmor(PlayState* play, u8 fighter, const Actor* target) {
                    TesseractGear::WornWoundKnotCopy(fighter) == grant.copy ? TesseractGear::WoundKnotResistance : 0;
 }
 
+s16 Tesseract_PartyHitGearRecovery(PlayState* play, u8 fighter, const Collider& body, const ColliderInfo& hit, s32 loss) {
+    Tesseract_RecordWoundKnot(play, fighter, &body, &hit, loss);
+    if (!CanReceiveBorrowedCourage(fighter)) return 16;
+    const auto& courage = borrowedCourage[fighter];
+    return GearDefenseActive(play, fighter, body.actor, courage, TesseractGear::BorrowedCourageTicks) &&
+                   TesseractGear::WornBorrowedCourageCopy(courage.wearer) == courage.copy &&
+                   AcceptedGearBodyHit(body, hit) ? 8 : 16;
+}
+
 void Tesseract_ClearGearDefense(u8 fighter) {
+    borrowedCourage[fighter] = {};
     woundKnot[fighter] = {};
 }
 
@@ -3854,6 +3894,7 @@ Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {
 
 void Tesseract_EndTrialTechniques(u8 fighter) {
     steadyAlly = {};
+    borrowedCourage.fill({});
     woundKnot.fill({});
     wardingBell.fill({});
     safePassage.fill({});
