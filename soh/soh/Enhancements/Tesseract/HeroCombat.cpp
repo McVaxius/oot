@@ -297,10 +297,11 @@ extern "C" s32 Tesseract_HeroIceThreshold() {
                                                 : 100;
 }
 
-extern "C" f32 Tesseract_HeroKnockbackScale(bool hammerWindup) {
+extern "C" f32 Tesseract_HeroKnockbackScale(bool hammerWindup, bool acceptedHit) {
     const f32 footing = 1.0f - SuffixBonus(0, CommonSuffix::FirmGround) * 0.01f;
-    return hammerWindup && !Tesseract_TrialRunning() && EquippedUncommonPrefix(0, UncommonPrefix::Lowcenter) ?
-           footing * 0.6f : footing;
+    if (!hammerWindup || Tesseract_TrialRunning()) return footing;
+    const f32 heavy = acceptedHit ? TesseractGear::HeavyWindupPushbackPercent() * 0.01f : 0.0f;
+    return footing * (EquippedUncommonPrefix(0, UncommonPrefix::Lowcenter) ? 0.6f : 1.0f) * (1.0f + heavy);
 }
 
 extern "C" s32 Tesseract_HeroLandingPace() {

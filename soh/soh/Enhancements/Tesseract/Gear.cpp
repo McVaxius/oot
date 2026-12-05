@@ -89,7 +89,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                 "Lead remedy", "Rauru remedy", "Poison tick resist",
                                   "Full-Power Poison tick resist", "Low-HP Rauru remedy", "Last Rauru remedy", "Fresh revival remedy",
                                   "Ground movement", "Targeted aim", "Spell damage", "Attack mana cost",
-                                  "Slow recovery", "Support mana cost", "Basic cutting damage", "Shield stagger" };
+                                  "Slow recovery", "Support mana cost", "Basic cutting damage", "Shield stagger",
+                                  "Heavy windup pushback" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -128,6 +129,8 @@ constexpr u8 ChokedChannelPrefix = 89;
 constexpr u16 WeaponDrawbackRules = 43;
 constexpr u8 BluntPrefix = 81;
 constexpr u8 FlimsyPrefix = 85;
+constexpr u16 HeavyDrawbackRules = 44;
+constexpr u8 UnbracedPrefix = 86;
 constexpr u16 FirstAidRules = 24;
 constexpr int FacetsetResistance = 15;
 constexpr int FirstNamedClaim = 64;
@@ -213,6 +216,8 @@ constexpr NamedDrawback NamedDrawbacks[] = {
       BaseBit(TESS_FIELD_SWORD) | BaseBit(TESS_SCOUT_BLADE), WeaponDrawbackRules, true },
     { FlimsyPrefix, "Flimsy", "Guard recoil +25%  recovery speed -25%", GuardHitStagger, Common, 25,
       BaseBit(TESS_TRAILKEEPER_SHIELD) | BaseBit(TESS_KITE_SHIELD) | BaseBit(TESS_REED_BUCKLER), WeaponDrawbackRules, true },
+    { UnbracedPrefix, "Unbraced", "Windup push +25%", HeavyWindupPushback, Common, 25,
+      BaseBit(TESS_GUARD_HAMMER), HeavyDrawbackRules, true },
 };
 
 static const NamedDrawback* FindNamedDrawback(u8 id, bool prefix) {
@@ -577,7 +582,7 @@ bool ValidSignedAffix(s64 effect) {
            effect == -PhysicalArmor ||
            effect == -LightResistance || effect == -SpellMitigation || effect == -SlowResistance ||
            effect == -GroundMovement || effect == -TargetedAim || effect == -SpellDamage || effect == -AttackManaCost ||
-           effect == -BasicCutDamage || effect == -GuardHitStagger;
+           effect == -BasicCutDamage || effect == -GuardHitStagger || effect == -HeavyWindupPushback;
 }
 
 bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete) {
@@ -636,7 +641,8 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
-    if ((copy.prefix == BluntPrefix || copy.prefix == FlimsyPrefix) && fighter != TESS_RECRUIT_NONE) return false;
+    if ((copy.prefix == BluntPrefix || copy.prefix == FlimsyPrefix || copy.prefix == UnbracedPrefix) &&
+        fighter != TESS_RECRUIT_NONE) return false;
     if ((copy.prefix == ChokedChannelPrefix || copy.suffix == ThirdCupId) &&
         fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_RUTO) return false;
     return Eligible(fighter, copy.base) &&
@@ -795,6 +801,13 @@ s32 BasicCutPenalty() {
 s32 GuardHitStaggerPercent() {
     if (gSaveContext.ship.tesseract.rulesVersion < WeaponDrawbackRules) return 0;
     return std::max(0, -TotalModifier(TESS_RECRUIT_NONE, GuardHitStagger));
+}
+
+s32 HeavyWindupPushbackPercent() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < HeavyDrawbackRules) return 0;
+    const auto* hammer = Worn(TESS_RECRUIT_NONE, TESS_MAIN_HAND);
+    return hammer && hammer->prefix == UnbracedPrefix && ValidPrefix(*hammer, UnbracedPrefix)
+               ? -Modifier(*hammer, HeavyWindupPushback) : 0;
 }
 
 s32 PoisonTickResistance(u8 fighter) {
@@ -1110,7 +1123,8 @@ static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng) {
     size_t count = 0;
     u16 selectedRules = 0;
     const auto competesWithPrefix = [](u8 id) {
-        return id == WarpedPrefix || id == DullcorePrefix || id == BluntPrefix || id == FlimsyPrefix;
+        return id == WarpedPrefix || id == DullcorePrefix || id == BluntPrefix || id == FlimsyPrefix ||
+               id == UnbracedPrefix;
     };
     for (const auto& drawback : NamedDrawbacks) {
         if (rules < drawback.rules || (count && drawback.rules != selectedRules)) break;

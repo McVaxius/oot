@@ -2,15 +2,15 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 02:11 EST.** **197 of 400 affix IDs verified**, with **203 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **14 to 27 active development days**, or **17 to 20 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 02:18 EST.** **198 of 400 affix IDs verified**, with **202 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **14 to 27 active development days**, or **17 to 20 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 59 | 68/100 | 32 |
 | Creature suffixes | 29 | 29/100 | 71 |
-| Equipment prefixes | 47 | 49/100 | 51 |
+| Equipment prefixes | 47 | 50/100 | 50 |
 | Equipment suffixes | 49 | 51/100 | 49 |
-| **Total** | **184** | **197/400** | **203** |
+| **Total** | **184** | **198/400** | **202** |
 
 The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 39. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -28,9 +28,11 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 
 **Rootcalling and Maskweaving verified.** On build 97, leaving the mark in time avoided Rootcalling. Staying on it held Link for 18 ticks through a roll, and he moved again on expiry. Maskweaving stopped a Fire Arrow, then a Deku Nut interrupted the ward and a subsequent arrow dealt 4 HP. With these two Forest Temple prefixes, December 5 has added 13 IDs in six affix commits. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
+**Unbraced verified.** The Goron shop sold the new hammer on rules 44 and Lowcenter on rules 43. Both earned purchases reopened correctly. The fitted hammer increased horizontal recoil from 4 to 5 during the windup. Damage and vertical recoil stayed the same. The earlier plain-hammer windup comparison supplies the baseline. December 5 has added 14 IDs in seven affix commits. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 203 IDs would take 21, 14, and 11 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **14 to 27 active days**, with **17 to 20** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 202 IDs would take 21, 14, and 11 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **14 to 27 active days**, with **17 to 20** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
 
 ## 2026-12-04 · America/Toronto
 

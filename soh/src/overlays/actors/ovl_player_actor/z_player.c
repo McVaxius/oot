@@ -4959,15 +4959,15 @@ s32 func_808382DC(Player* this, PlayState* play) {
                     sp4C == PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE && !Player_InCsMode(play) &&
                     this->cylinder.info.acHit != NULL && (this->cylinder.info.acHit->atFlags & AT_TYPE_ENEMY);
                 f32 knockbackSpeed = 4.0f;
+                const bool canTakeHit = !this->invincibilityTimer && this->actor.colChkInfo.damage != 0;
                 if (combatKnockup) {
                     const s32 motion = this->meleeWeaponAnimation;
                     const bool hammerWindup = this->heldItemAction == PLAYER_IA_HAMMER &&
                         this->actionFunc == Player_Action_808502D0 &&
                         (motion == PLAYER_MWA_HAMMER_FORWARD || motion == PLAYER_MWA_HAMMER_SIDE) &&
                         this->skelAnime.curFrame < D_80854190[motion].unk_0C;
-                    knockbackSpeed *= Tesseract_HeroKnockbackScale(hammerWindup);
+                    knockbackSpeed *= Tesseract_HeroKnockbackScale(hammerWindup, canTakeHit);
                 }
-                const bool canTakeHit = !this->invincibilityTimer && this->actor.colChkInfo.damage != 0;
                 u32 steadyGrantFrame = 0;
                 const Actor* steadySource = NULL;
                 if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && canTakeHit &&
