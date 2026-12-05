@@ -14,7 +14,8 @@ The Forest Temple comparisons also verified Hauntbound’s Light Arrow retreat a
 | Returning Guard | After two distinct Wolfos blocks the next shield recoil fell from 18 to 13.5. After expiry, with the suffix cleared, and with two attackers on rules 53, recoil stayed at 18. King Dodongo’s award and separate cold reload also passed. | Complete. |
 | Small Mercy | Rauru's first emergency potion healed Link from 136 to 320 HP and cleared Slow. With the suffix cleared, the same heal left Slow active. | Earn the item from Morpha and reopen the earned save. The latest Hookshot attempt ended before a confirmed sword hit. |
 | Redoubt | After Shield Stance protected Rauru, a Hulking Wolfos claw cost Nabooru 12 HP. Both controls also cost 12 HP. | Protect two different allies in one fight, then verify the armor benefit. King Dodongo's award and a cold reopen are also pending. |
-| Power Drain | Farore's Wind took Link into Jabu room 9. The named Stinger and its gold-dive hint appeared. | Record a marked dive that damages a fighter and reduces Power, then compare with an accepted dive under the prior rules. |
+| Late Relief | On build 117, the native Red and Blue Potion saves both showed 96 HP fitted and 112 HP under the previous rules. Blue refilled magic to 48. | Earn the Field Coat from Gohma and check the same copy in a separate cold load, including the prior-rule comparison. |
+| Power Drain | On rules 66 the named Stinger twice took Link from 320 to 313 HP and from 7 to 4 Power. Its later dive had no mark. | Land a second damaging dive in the same encounter and one under rules 65. The observed comparison dives missed. |
 | Sundering | Earlier Spike hits cost Impa 24 HP before Wound Knot and 18 with full armor. The build-115 diagnostic compiled and linked. | Land the named dive, then measure another Spike hit while armor is weakened. |
 
 | Launch affix pool | At opening | Verified now | Remaining |
