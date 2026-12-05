@@ -2,9 +2,9 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 06:58 EST.** **224 of 400 affix IDs verified**, with **176 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 07:18 EST.** **224 of 400 affix IDs verified**, with **176 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
-Sundering's full-armor control passed. Its weakened-armor comparison remains open. Small Mercy and Redoubt passed the Windows build and still need native acquisition, cold-load and field evidence. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+On Windows build 113, Gatewatching held its sector, released when Link approached and registered a claw. The same seed used stock Drenched behavior on rules 64. The committed count below awaits integration of the rules-65 encounter pool. Crowdshy still needs its spacing comparison. Small Mercy and Redoubt still need their boss awards, cold loads and field checks. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
