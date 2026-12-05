@@ -30,6 +30,7 @@ extern "C" {
 #include "overlays/actors/ovl_En_Firefly/z_en_firefly.h"
 #include "overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "overlays/actors/ovl_En_Wf/z_en_wf.h"
+void EnEiyer_DiveAttack(EnEiyer* thisx, PlayState* play);
 void EnFirefly_DiveAttack(EnFirefly* thisx, PlayState* play);
 extern PlayState* gPlayState;
 }
@@ -294,6 +295,8 @@ constexpr CreatureAffix Affixes[] = {
       "Wait for its armor to wear off before attacking again!" },
     { TESS_CREATURE_UNRAVELING, Forest, "Unraveling", "Loses an armor layer each time it survives a stagger",
       "Stagger it to strip its armor!" },
+    { TESS_CREATURE_SUNDERING, Jabu, "Sundering", "A landed dive weakens the target's active Wound Knot armor",
+      "Its dive weakens Wound Knot armor after it hits!" },
     { TESS_CREATURE_BREATHLESS, Forest, "Breathless", "Recovers after a quick opening slash",
       "Dodge its quick opening slash, then strike while it recovers!" },
     { TESS_CREATURE_REARING, Forest, "Rearing", "Raises its first claw sweep late in the windup",
@@ -609,7 +612,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreaturePressureArmorRules &&
             (affix.id == TESS_CREATURE_HARDENED || affix.id == TESS_CREATURE_UNRAVELING)) continue;
         if (save.rulesVersion < CreatureSunderingRules &&
-            affix.id == TESS_CREATURE_BREATHLESS) continue;
+            (affix.id == TESS_CREATURE_SUNDERING || affix.id == TESS_CREATURE_BREATHLESS)) continue;
         if (save.rulesVersion < CreatureRearingRules && affix.id == TESS_CREATURE_REARING) continue;
         if (save.rulesVersion < CreatureKeeseReactionRules &&
             (affix.id == TESS_CREATURE_MARKED_PREY || affix.id == TESS_CREATURE_POTION_WATCH)) continue;
@@ -2914,6 +2917,15 @@ static bool NativeWolfosClaw(const Collider* attack, const ColliderInfo* element
     const auto& wolf = *reinterpret_cast<const EnWf*>(attack->actor);
     return attack == &wolf.colliderSpheres.base &&
            (element == &wolf.colliderSpheresElements[0].info || element == &wolf.colliderSpheresElements[1].info);
+}
+
+extern "C" bool Tesseract_IsSunderingDive(PlayState* play, const Collider* attack, const ColliderInfo* element) {
+    if (!attack || !attack->actor || attack->actor->id != ACTOR_EN_EIYER || !current.room ||
+        !InRoom(play, *current.room) || Tesseract_CreatureAffix(attack->actor) != TESS_CREATURE_SUNDERING ||
+        (attack->atFlags & (AT_ON | AT_TYPE_ENEMY)) != (AT_ON | AT_TYPE_ENEMY)) return false;
+    const auto& stinger = *reinterpret_cast<const EnEiyer*>(attack->actor);
+    return stinger.actionFunc == EnEiyer_DiveAttack && attack == &stinger.collider.base &&
+           element == &stinger.collider.info;
 }
 
 extern "C" void Tesseract_DimmingWardStrike(PlayState* play, const Collider* attack, const Actor* target,

@@ -2,7 +2,7 @@
 
 ## 2026-12-05 · America/Toronto
 
-**229 of 400 affix IDs verified**, up **45** from today's opening 184. **171 remain**, and **4 of 7 stages have passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.
+**230 of 400 affix IDs verified**, up **46** from today's opening 184. **170 remain**, and **4 of 7 stages have passed**. The Windows RC estimate is **12 to 23 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.
 
 On Windows build 113, Gatewatching held its sector until Link came within reach and Crowdshy moved out of a group before attacking. Both earlier-rule controls kept their ordinary attacks (`1527d535e`).
 
@@ -17,15 +17,15 @@ The Forest Temple comparisons also verified Hauntbound’s Light Arrow retreat a
 | Redoubt | After Shield Stance protected Rauru, a Hulking Wolfos claw cost Nabooru 12 HP. Both controls also cost 12 HP. | Protect two different allies in one fight, then verify the armor benefit. King Dodongo's award and a cold reopen are also pending. |
 | Late Relief | On build 117, the native Red and Blue Potion saves both showed 96 HP fitted and 112 HP under the previous rules. Blue refilled magic to 48. | Earn the Field Coat from Gohma and check the same copy in a separate cold load, including the prior-rule comparison. |
 | Power Drain | On rules 66 the named Stinger twice took Link from 320 to 313 HP and from 7 to 4 Power. Its later dive had no mark. | Land a second damaging dive in the same encounter and one under rules 65. The observed comparison dives missed. |
-| Sundering | Earlier Spike hits cost Impa 24 HP before Wound Knot and 18 with full armor. The build-115 diagnostic compiled and linked. | Land the named dive, then measure another Spike hit while armor is weakened. |
+| Sundering | A Spike dealt 24 HP and activated Wound Knot. The named dive weakened Impa's armor, so the next Spike dealt 22 HP. The same sequence under earlier rules dealt 18 HP on the last hit. | Complete. |
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
-| Creature prefixes | 59 | 81/100 | 19 |
+| Creature prefixes | 59 | 82/100 | 18 |
 | Creature suffixes | 29 | 38/100 | 62 |
 | Equipment prefixes | 47 | 50/100 | 50 |
 | Equipment suffixes | 49 | 60/100 | 40 |
-| **Total** | **184** | **229/400** | **171** |
+| **Total** | **184** | **230/400** | **170** |
 
 The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 56. Both new saves reopened on Windows, and the completed rules-13 source still loaded with its original bytes. Build 107 verified Rearing and Counterspell Bell. Build 108 passed the Marked Prey and Potion Watch field comparisons. Build 109 verified Open Palm and Wallguard. Build 110 verified the Ledgewise correction. Build 111 verified Dimming Wards. Build 113 verified Gatewatching and Crowdshy. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -93,7 +93,7 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 171 IDs would take 18, 12, and 9 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **12 to 24 active days**, with **15 to 18** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 170 IDs would take 17, 12, and 9 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **12 to 23 active days**, with **15 to 18** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
 
 ## 2026-12-04 · America/Toronto
 

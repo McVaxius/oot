@@ -117,6 +117,7 @@ typedef enum {
     TESS_CREATURE_THIRD_BEAT = 148,
     TESS_CREATURE_HARDENED = 149,
     TESS_CREATURE_UNRAVELING = 150,
+    TESS_CREATURE_SUNDERING = 151,
     TESS_CREATURE_BREATHLESS = 152,
     TESS_CREATURE_REARING = 153,
     TESS_CREATURE_MARKED_PREY = 154,
@@ -163,6 +164,7 @@ f32 Tesseract_WaitingBladeGuardScale(PlayState* play, const Collider* attack, co
 bool Tesseract_CreatureFlank(const Actor* attacker, const Actor* target);
 bool Tesseract_SplitTellSideHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 bool Tesseract_HauntboundLane(PlayState* play, const Actor* actor, s16 yaw, f32 distance);
+bool Tesseract_IsSunderingDive(PlayState* play, const Collider* attack, const ColliderInfo* element);
 u8 Tesseract_ThirdBeatStagger(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 bool Tesseract_PlayerDodging(const Player* player);
 void Tesseract_StartStingerDive(PlayState* play, const Actor* actor);

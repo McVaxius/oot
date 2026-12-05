@@ -297,6 +297,7 @@ struct GearDefenseGrant {
     u32 copy;
     s8 room;
     u8 wearer;
+    bool sundered = false;
 };
 std::array<GearDefenseGrant, TESS_RECRUIT_COUNT> borrowedCourage{}, woundKnot{};
 struct CarefulReviveWard {
@@ -4043,10 +4044,23 @@ int Tesseract_SafePassageResistance(PlayState* play, u8 fighter, const Actor* ta
 
 extern "C" void Tesseract_RecordWoundKnot(PlayState* play, u8 fighter, const Collider* body,
                                          const ColliderInfo* hit, s32 loss) {
-    if (loss < TesseractGear::WoundKnotThreshold || fighter >= TESS_RECRUIT_COUNT ||
-        !FieldActive(play) || Tesseract_TrialRunning() || !body || !hit || !AcceptedGearBodyHit(*body, *hit)) return;
+    if (loss <= 0 || fighter >= TESS_RECRUIT_COUNT || !FieldActive(play) || Tesseract_TrialRunning() ||
+        !body || !hit || !AcceptedGearBodyHit(*body, *hit)) return;
+    const bool sundering = Tesseract_IsSunderingDive(play, hit->acHit, hit->acHitInfo);
+    if (loss < TesseractGear::WoundKnotThreshold && !sundering) return;
     if (const u32 copy = TesseractGear::WornWoundKnotCopy(fighter)) {
         auto& grant = woundKnot[fighter];
+        if (sundering && grant.copy == copy &&
+            GearDefenseActive(play, fighter, body->actor, grant, TesseractGear::WoundKnotTicks)) {
+            if (!grant.sundered) {
+                grant.sundered = true;
+                Tesseract_CreatureTell(play, hit->acHit->actor);
+                Spark(play, body->actor->focus.pos, { 215, 144, 93, 255 });
+            }
+            // Keep the original deadline even when this hit meets the normal renewal threshold.
+            return;
+        }
+        if (loss < TesseractGear::WoundKnotThreshold) return;
         grant = { body->actor, play->gameplayFrames, copy, play->roomCtx.curRoom.num, fighter };
         if (!LiveGearDefense(play, fighter, grant, TesseractGear::WoundKnotTicks)) grant = {};
     }
@@ -4055,8 +4069,9 @@ extern "C" void Tesseract_RecordWoundKnot(PlayState* play, u8 fighter, const Col
 s32 Tesseract_WoundKnotArmor(PlayState* play, u8 fighter, const Actor* target) {
     if (fighter >= TESS_RECRUIT_COUNT) return 0;
     const auto& grant = woundKnot[fighter];
-    return GearDefenseActive(play, fighter, target, grant, TesseractGear::WoundKnotTicks) &&
-                   TesseractGear::WornWoundKnotCopy(fighter) == grant.copy ? TesseractGear::WoundKnotResistance : 0;
+    if (!GearDefenseActive(play, fighter, target, grant, TesseractGear::WoundKnotTicks) ||
+        TesseractGear::WornWoundKnotCopy(fighter) != grant.copy) return 0;
+    return grant.sundered ? 10 : TesseractGear::WoundKnotResistance;
 }
 
 s16 Tesseract_PartyHitGearRecovery(PlayState* play, u8 fighter, const Collider& body, const ColliderInfo& hit, s32 loss) {
