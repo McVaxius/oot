@@ -54,7 +54,8 @@ typedef enum {
     /* 18 */ WOLFOS_ACTION_PACK_MOVE,
     /* 19 */ WOLFOS_ACTION_FEIGN_SLASH,
     /* 20 */ WOLFOS_ACTION_RIPHUNT,
-    /* 21 */ WOLFOS_ACTION_BREATHLESS_RECOVER
+    /* 21 */ WOLFOS_ACTION_BREATHLESS_RECOVER,
+    /* 22 */ WOLFOS_ACTION_HAUNTBOUND_DRIFT
 } EnWfAction;
 
 typedef struct EnWf {
@@ -116,6 +117,11 @@ typedef struct EnWf {
     bool breathlessSpent;
     bool rearingClawsRaised;
     bool dimmingSlashSpent;
+    Vec3f hauntboundGoal;
+    u32 hauntboundHitFrame;
+    s16 hauntboundYaw;
+    u8 hauntboundTicks;
+    bool hauntboundPending;
 } EnWf;
 
 typedef enum {

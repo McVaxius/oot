@@ -126,6 +126,7 @@ typedef enum {
     TESS_CREATURE_DIMMING_WARDS = 158,
     TESS_CREATURE_GATEWATCHING = 159,
     TESS_CREATURE_CROWDSHY = 160,
+    TESS_CREATURE_HAUNTBOUND = 161,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -160,6 +161,7 @@ void Tesseract_ObserveWaitingBlade(PlayState* play, Actor* actor, bool registere
 f32 Tesseract_WaitingBladeGuardScale(PlayState* play, const Collider* attack, const ColliderInfo* info);
 bool Tesseract_CreatureFlank(const Actor* attacker, const Actor* target);
 bool Tesseract_SplitTellSideHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
+bool Tesseract_HauntboundLane(PlayState* play, const Actor* actor, s16 yaw, f32 distance);
 u8 Tesseract_ThirdBeatStagger(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 bool Tesseract_PlayerDodging(const Player* player);
 void Tesseract_StartStingerDive(PlayState* play, const Actor* actor);

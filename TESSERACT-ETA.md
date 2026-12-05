@@ -2,16 +2,16 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Paused at 09:05 EST.** **226 of 400 affix IDs verified** (up **42** from today's opening 184), **174 remaining**, and **4 of 7 stages passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.
+**228 of 400 affix IDs verified**, up **44** from today's opening 184. **172 remain**, and **4 of 7 stages have passed**. The Windows RC estimate is **12 to 24 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.
 
-Gatewatching and Crowdshy are the latest verified additions (`1527d535e`). On Windows build 113, Gatewatching held its sector until Link came within reach. Crowdshy moved from two nearby occupants to one, then attacked. Both earlier-rule controls kept their ordinary attacks.
+On Windows build 113, Gatewatching held its sector until Link came within reach and Crowdshy moved out of a group before attacking. Both earlier-rule controls kept their ordinary attacks (`1527d535e`).
 
-The latest Windows checks produced two new field results. Hauntbound retreated after a Light Arrow, and Returning Guard reduced shield recoil after blocks from two different enemies. Each still needs a prior-rules comparison before it counts. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+The Forest Temple comparisons also verified Hauntbound’s Light Arrow retreat and Returning Guard’s reduction in shield recoil. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 | Affix | Observed on Windows | Still to verify |
 | --- | --- | --- |
-| Hauntbound | The named Forest Wolfos lost 8 HP to a Light Arrow, moved 26.14 units along the shot's direction after its hurt animation, then attacked again. A normal arrow dealt the same damage with no retreat. | Run the prior-rules Light Arrow control and confirm the post-hit attack with a normal arrow. |
-| Returning Guard | After Link blocked two different Wolfos, the next shield block reduced recoil from 18 to 13.5. Recoil returned to 18 after expiry and stayed at 18 with the suffix cleared. The King Dodongo award and cold reload passed earlier. | Repeat the rules-53 comparison with two different attackers. All four blocks in that run came from one Wolfos. |
+| Hauntbound | After a Light Arrow the named Wolfos retreated 26.14 units along the shot’s direction, then attacked. Both the normal arrow and prior-rules Light Arrow produced a hit and a later claw without a retreat. | Complete. |
+| Returning Guard | After two distinct Wolfos blocks the next shield recoil fell from 18 to 13.5. After expiry, with the suffix cleared, and with two attackers on rules 53, recoil stayed at 18. King Dodongo’s award and separate cold reload also passed. | Complete. |
 | Small Mercy | Rauru's first emergency potion healed Link from 136 to 320 HP and cleared Slow. With the suffix cleared, the same heal left Slow active. | Earn the item from Morpha and reopen the earned save. The latest Hookshot attempt ended before a confirmed sword hit. |
 | Redoubt | After Shield Stance protected Rauru, a Hulking Wolfos claw cost Nabooru 12 HP. Both controls also cost 12 HP. | Protect two different allies in one fight, then verify the armor benefit. King Dodongo's award and a cold reopen are also pending. |
 | Power Drain | Farore's Wind took Link into Jabu room 9. The named Stinger and its gold-dive hint appeared. | Record a marked dive that damages a fighter and reduces Power, then compare with an accepted dive under the prior rules. |
@@ -19,11 +19,11 @@ The latest Windows checks produced two new field results. Hauntbound retreated a
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
-| Creature prefixes | 59 | 80/100 | 20 |
+| Creature prefixes | 59 | 81/100 | 19 |
 | Creature suffixes | 29 | 37/100 | 63 |
 | Equipment prefixes | 47 | 50/100 | 50 |
-| Equipment suffixes | 49 | 59/100 | 41 |
-| **Total** | **184** | **226/400** | **174** |
+| Equipment suffixes | 49 | 60/100 | 40 |
+| **Total** | **184** | **228/400** | **172** |
 
 The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 53. Build 107 verified Rearing and Counterspell Bell. Build 108 passed the Marked Prey and Potion Watch field comparisons. Build 109 verified Open Palm and Wallguard. Build 110 verified the Ledgewise correction. Build 111 verified Dimming Wards. Build 113 verified Gatewatching and Crowdshy. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -91,7 +91,7 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 174 IDs would take 18, 12, and 9 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **12 to 24 active days**, with **15 to 18** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 172 IDs would take 18, 12, and 9 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **12 to 24 active days**, with **15 to 18** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
 
 ## 2026-12-04 · America/Toronto
 

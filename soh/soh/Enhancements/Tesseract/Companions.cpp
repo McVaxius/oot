@@ -226,6 +226,7 @@ struct Fighter {
     u16 tetherWindow;
     const char* pose;
     Vec3f shot, velocity, shotOrigin;
+    u32 lightShotContactFrame;
     int windup, cooldown, flight, recovery, guarding, signatureCooldown, heroFrame;
     u8 hitProtection;
     u8 thirdBeatStagger;
@@ -2026,13 +2027,16 @@ void Spark(PlayState* play, Vec3f point, Color_RGBA8 color) {
     EffectSsKiraKira_SpawnFocused(play, &point, &vel, &accel, &white, &color, 900, 8);
 }
 
-void SubmitHit(PlayState* play, Fighter& f, Vec3f pos, int radius) {
+void SubmitHit(PlayState* play, Fighter& f, Vec3f pos, int radius, bool fromFlight = false) {
     auto& dim = f.attack.dim;
     dim.radius = radius;
     dim.height = radius * 2;
     dim.pos = { static_cast<s16>(pos.x), static_cast<s16>(pos.y - radius), static_cast<s16>(pos.z) };
     f.attack.base.atFlags |= AT_ON;
-    CollisionCheck_SetAT(play, &play->colChkCtx, &f.attack.base);
+    const s32 slot = CollisionCheck_SetAT(play, &play->colChkCtx, &f.attack.base);
+    if (f.kit->id == TESS_RECRUIT_RAURU || f.kit->id == TESS_RECRUIT_NAVI) {
+        f.lightShotContactFrame = fromFlight && slot >= 0 ? play->gameplayFrames + 1 : 0;
+    }
 }
 
 void MoveImpa(Fighter& impa, Vec3f at) {
@@ -2602,7 +2606,7 @@ void TickShot(PlayState* play, Fighter& f) {
     --f.flight;
     f.shot = next;
     Spark(play, next, f.kit->color);
-    SubmitHit(play, f, next, IsNabooruMirror(f) && f.action == TESS_ACTION_L100 ? 8 : 14);
+    SubmitHit(play, f, next, IsNabooruMirror(f) && f.action == TESS_ACTION_L100 ? 8 : 14, true);
 }
 
 void CreditHit(Fighter& f) {
@@ -4069,6 +4073,21 @@ void Tesseract_ClearGearDefense(u8 fighter) {
     if (fighter == TESS_RECRUIT_SHEIK) counterspellWards.clear();
     borrowedCourage[fighter] = {};
     woundKnot[fighter] = {};
+}
+
+bool Tesseract_FieldLightShotYaw(PlayState* play, const Collider* attack, const ColliderInfo* element, s16* yaw) {
+    // This is read during native AC damage, before ResolveHit or another cast updates the shot.
+    for (const u8 id : { TESS_RECRUIT_RAURU, TESS_RECRUIT_NAVI }) {
+        const Fighter* caster = active[id];
+        if (!caster || attack != &caster->attack.base || element != &caster->attack.info) continue;
+
+        const Vec3f& velocity = caster->velocity;
+        if (!caster->lightShotContactFrame || caster->lightShotContactFrame != play->gameplayFrames ||
+            std::hypot(velocity.x, velocity.z) <= 0.01f) return false;
+        *yaw = Math_Atan2S(velocity.z, velocity.x);
+        return true;
+    }
+    return false;
 }
 
 Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {

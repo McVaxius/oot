@@ -5,6 +5,7 @@
  */
 
 #include "z_en_wf.h"
+#include "soh/Enhancements/Tesseract/Companions.h"
 #include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/Enhancements/Tesseract/Progression.h"
 #include "soh/Enhancements/Tesseract/Saria.h"
@@ -38,6 +39,7 @@ void EnWf_SetupBackflipAway(EnWf* this);
 void EnWf_BackflipAway(EnWf* this, PlayState* play);
 void EnWf_Stunned(EnWf* this, PlayState* play);
 void EnWf_Damaged(EnWf* this, PlayState* play);
+static bool EnWf_StartHauntboundDrift(EnWf* this, PlayState* play);
 void EnWf_SetupSomersaultAndAttack(EnWf* this);
 void EnWf_SomersaultAndAttack(EnWf* this, PlayState* play);
 void EnWf_SetupBlocking(EnWf* this);
@@ -1181,7 +1183,19 @@ void EnWf_Damaged(EnWf* this, PlayState* play) {
     if (affix == TESS_CREATURE_ORDINARY) {
         this->skelAnime.playSpeed = Tesseract_CreatureDominant(play, &this->actor) ? 1.5f : 1.0f;
     }
-    if (!EnWf_ChangeAction(play, this, false) && SkelAnime_Update(&this->skelAnime)) {
+    bool finished = false;
+    if (this->hauntboundPending) {
+        if (affix != TESS_CREATURE_HAUNTBOUND || !Tesseract_FieldActive(play) || Tesseract_TrialRunning()) {
+            this->hauntboundPending = false;
+        } else {
+            if (!SkelAnime_Update(&this->skelAnime)) return;
+            this->hauntboundPending = false;
+            finished = true;
+            if (EnWf_StartHauntboundDrift(this, play)) return;
+        }
+    }
+
+    if (!EnWf_ChangeAction(play, this, false) && (finished || SkelAnime_Update(&this->skelAnime))) {
         if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
             angleToWall = this->actor.wallYaw - this->actor.shape.rot.y;
             angleToWall = ABS(angleToWall);
@@ -1598,6 +1612,7 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                         Actor_SetColorFilter(&this->actor, 0, 120, 0, stun);
                         Actor_ApplyDamage(&this->actor);
                         EnWf_SetupStunned(this);
+                        this->hauntboundPending = false;
                         if (affix == TESS_CREATURE_GRUDGING) {
                             Tesseract_GrudgingStagger(play, &this->actor, incoming, other);
                         }
@@ -1611,6 +1626,9 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
 
                     const u8 healthBefore = this->actor.colChkInfo.health;
                     const u8 health = Actor_ApplyDamage(&this->actor);
+                    this->hauntboundPending = affix == TESS_CREATURE_HAUNTBOUND &&
+                                              this->hauntboundHitFrame == play->gameplayFrames &&
+                                              health > 0 && health < healthBefore;
                     const bool brokeFeint = sideHit && health < healthBefore;
                     if (health == 0) {
                         EnWf_SetupDie(this);
@@ -2057,6 +2075,52 @@ static bool EnWf_ReachContact(EnWf* this, PlayState* play, TesseractCreatureAffi
     return clear;
 }
 
+static void EnWf_HauntboundDrift(EnWf* this, PlayState* play) {
+    SkelAnime_Update(&this->skelAnime);
+}
+
+static bool EnWf_StartHauntboundDrift(EnWf* this, PlayState* play) {
+    Actor* actor = &this->actor;
+    static const s16 offsets[] = { 0, -0x2000, 0x2000 };
+    const f32 distance = 36.0f;
+    for (s32 i = 0; i < ARRAY_COUNT(offsets); ++i) {
+        const s16 yaw = this->hauntboundYaw + offsets[i];
+        if (!Tesseract_HauntboundLane(play, actor, yaw, distance)) continue;
+
+        this->hauntboundGoal = actor->world.pos;
+        this->hauntboundGoal.x += Math_SinS(yaw) * distance;
+        this->hauntboundGoal.z += Math_CosS(yaw) * distance;
+        this->hauntboundTicks = 18;
+        this->action = WOLFOS_ACTION_HAUNTBOUND_DRIFT;
+        this->slashStatus = 0;
+        actor->speedXZ = 0.0f;
+        Animation_MorphToLoop(&this->skelAnime, &gWolfosRunningAnim, -3.0f);
+        this->skelAnime.playSpeed = 0.65f;
+        EnWf_SetupAction(this, EnWf_HauntboundDrift);
+        Tesseract_CreatureTell(play, actor);
+        return true;
+    }
+    return false;
+}
+
+static void EnWf_SteerHauntbound(EnWf* this, PlayState* play, TesseractCreatureAffix affix) {
+    Actor* actor = &this->actor;
+    const f32 remaining = Math_Vec3f_DistXZ(&actor->world.pos, &this->hauntboundGoal);
+    const s16 yaw = Actor_WorldYawTowardPoint(actor, &this->hauntboundGoal);
+    const f32 speedRate = R_UPDATE_RATE * 0.5f;
+    const f32 step = CLAMP_MAX(remaining, 2.5f * speedRate);
+    const s16 turnFromLight = yaw - this->hauntboundYaw;
+    if (affix != TESS_CREATURE_HAUNTBOUND || !this->hauntboundTicks || remaining <= 1.0f || speedRate <= 0.0f ||
+        ABS(turnFromLight) >= 0x4000 || !Tesseract_HauntboundLane(play, actor, yaw, step)) {
+        EnWf_SetupWait(this);
+        return;
+    }
+    --this->hauntboundTicks;
+    actor->world.rot.y = yaw;
+    actor->speedXZ = step / speedRate;
+    Math_ScaledStepToS(&actor->shape.rot.y, yaw, 0x1800);
+}
+
 static void EnWf_PackMove(EnWf* this, PlayState* play) {
     SkelAnime_Update(&this->skelAnime);
     if (this->packOrder == TESS_PACK_COVER && this->packCoverTicks > 0) --this->packCoverTicks;
@@ -2286,6 +2350,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
 
     if (this->actor.colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC) {
         EnWf_TryPackOrder(this, play);
+        if (this->action == WOLFOS_ACTION_HAUNTBOUND_DRIFT) EnWf_SteerHauntbound(this, play, affix);
         if (affix == TESS_CREATURE_RIPHUNTER || affix == TESS_CREATURE_GRUDGING || affix == TESS_CREATURE_POUCHSNIFF) {
             EnWf_UpdateDirectedHunt(this, play, affix);
         }

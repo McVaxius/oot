@@ -69,6 +69,7 @@ constexpr u16 CreatureKeeseReactionRules = 60;
 constexpr u16 CreatureTerrainTacticsRules = 62;
 constexpr u16 CreatureDimmingWardsRules = 63;
 constexpr u16 CreaturePositioningRules = 65;
+constexpr u16 CreatureHauntboundRules = 66;
 constexpr u32 PotionWatchWindow = 90;
 constexpr u8 PotionWatchTurnTicks = 14;
 constexpr f32 PotionWatchRange = 150.0f;
@@ -308,6 +309,8 @@ constexpr CreatureAffix Affixes[] = {
       "It holds its ground until you move in close!" },
     { TESS_CREATURE_CROWDSHY, Forest, "Crowdshy", "Steps out of crowded ground before attacking",
       "Watch for its retreat when the pack closes in!" },
+    { TESS_CREATURE_HAUNTBOUND, Forest, "Hauntbound", "Drifts away from direct Light damage before attacking again",
+      "Strike it with Light to make it retreat!" },
 };
 
 struct Member {
@@ -604,6 +607,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureDimmingWardsRules && affix.id == TESS_CREATURE_DIMMING_WARDS) continue;
         if (save.rulesVersion < CreaturePositioningRules &&
             (affix.id == TESS_CREATURE_GATEWATCHING || affix.id == TESS_CREATURE_CROWDSHY)) continue;
+        if (save.rulesVersion < CreatureHauntboundRules && affix.id == TESS_CREATURE_HAUNTBOUND) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -2751,6 +2755,49 @@ static u8 NativeHitFighter(PlayState* play, const ColliderInfo* hit) {
     }
 }
 
+static bool HauntboundDirection(PlayState* play, const Collider* receiver, const ColliderInfo* hit, s16* away) {
+    if (!Tesseract_FieldActive(play) || Tesseract_TrialRunning() || !current.room || !InRoom(play, *current.room) ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT || !hit->acHit || !hit->acHitInfo) return false;
+
+    const auto* attack = hit->acHit;
+    const auto* source = attack->actor;
+    const auto* element = hit->acHitInfo;
+    const u32 flags = element->toucher.dmgFlags;
+    if (!source || !source->update || receiver->ac != source || !(attack->atFlags & AT_TYPE_PLAYER) ||
+        (flags != DMG_ARROW_LIGHT && flags != DMG_MAGIC_LIGHT)) return false;
+
+    if (source->id == ACTOR_EN_ARROW) {
+        const auto& arrow = *reinterpret_cast<const EnArrow*>(source);
+        if (flags != DMG_ARROW_LIGHT || arrow.actor.params != ARROW_LIGHT || arrow.actor.parent ||
+            attack != &arrow.collider.base || element != &arrow.collider.info) return false;
+        // The detached arrow's flight yaw identifies the incoming direction for Link and co-op alike.
+        *away = arrow.actor.world.rot.y;
+        return true;
+    }
+
+    return Tesseract_FieldLightShotYaw(play, attack, element, away);
+}
+
+static void ObserveHauntboundLight(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    auto& wolf = *reinterpret_cast<EnWf*>(receiver->actor);
+    const auto& body = wolf.colliderCylinderBody;
+    const auto& tail = wolf.colliderCylinderTail;
+    // Match the hurtbox Wolfos will consume. Ambiguous body/tail sources do not qualify.
+    if (body.base.acFlags & AC_HIT) {
+        if (receiver != &body.base || ((tail.base.acFlags & AC_HIT) &&
+            (tail.info.acHit != hit->acHit || tail.info.acHitInfo != hit->acHitInfo))) return;
+    } else if (receiver != &tail.base) {
+        return;
+    }
+
+    s16 away;
+    if (HauntboundDirection(play, receiver, hit, &away)) {
+        wolf.hauntboundHitFrame = play->gameplayFrames;
+        wolf.hauntboundYaw = away;
+    }
+}
+
 extern "C" bool Tesseract_SplitTellSideHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
     if (!receiver || !receiver->actor || !current.room || !InRoom(play, *current.room) || !GET_PLAYER(play) ||
         (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT || !hit ||
@@ -3127,6 +3174,9 @@ f32 EmptyBannerDamage(const Collider* attack, const Collider* target, const Coll
 
 extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                               const ColliderInfo* hit, f32 damage, f32* steadyDamage) {
+    if (damage > 0.0f && Tesseract_CreatureAffix(target->actor) == TESS_CREATURE_HAUNTBOUND) {
+        ObserveHauntboundLight(play, target, hit);
+    }
     if (current.affix && (current.affix->id == TESS_CREATURE_ASHEN_WITNESSES ||
                           current.affix->id == TESS_CREATURE_BORROWED_BLADE) &&
         InRoom(play, *current.room) && attack->actor && hit->acHitInfo &&
@@ -3822,6 +3872,26 @@ extern "C" bool Tesseract_CreatureLane(PlayState* play, const Vec3f* origin, s16
     }
     end.y -= 20;
     return SafeFloor(play, end);
+}
+
+extern "C" bool Tesseract_HauntboundLane(PlayState* play, const Actor* actor, s16 yaw, f32 distance) {
+    if (!Tesseract_FieldActive(play) || Tesseract_TrialRunning() || !current.room || !InRoom(play, *current.room) ||
+        actor->room != current.room->room || actor->freezeTimer || (actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW) ||
+        (actor->bgCheckFlags & (BGCHECKFLAG_GROUND | BGCHECKFLAG_WALL)) != BGCHECKFLAG_GROUND) return false;
+
+    constexpr f32 HalfWidth = 20.0f;
+    const s32 samples = std::max(1, static_cast<s32>(std::ceil(distance / 8.0f)));
+    for (f32 offset : { -HalfWidth, 0.0f, HalfWidth }) {
+        const Vec3f feet = Along(actor->world.pos, static_cast<s16>(yaw + 0x4000), offset);
+        Vec3f chest = feet;
+        chest.y += 20.0f;
+        if (!ClearLine(play, chest, Along(chest, yaw, distance))) return false;
+        for (s32 i = 0; i <= samples; ++i) {
+            auto floor = Along(feet, yaw, distance * i / samples);
+            if (!SafeFloor(play, floor, true)) return false;
+        }
+    }
+    return true;
 }
 
 extern "C" bool Tesseract_CreatureSwingClear(PlayState* play, const Actor* actor, const Sphere16* sphere) {
