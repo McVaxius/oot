@@ -11,7 +11,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <vector>
+#include "fast/resource/type/DisplayList.h"
 #include "soh/ActorDB.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ResourceManagerHelpers.h"
@@ -19,7 +21,9 @@
 
 extern "C" {
 #include "global.h"
+#include "objects/gameplay_keep/gameplay_keep.h"
 #include "objects/object_gi_bow/object_gi_bow.h"
+#include "objects/object_link_boy/object_link_boy.h"
 #include "objects/object_sa/object_sa.h"
 #include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
@@ -28,6 +32,7 @@ void EnTest_Jumpslash(EnTest* stalfos, PlayState* play);
 void EnTest_Recoil(EnTest* stalfos, PlayState* play);
 void EnTest_SlashDownEnd(EnTest* stalfos, PlayState* play);
 void EnTest_Stunned(EnTest* stalfos, PlayState* play);
+Gfx* func_80034B28(GraphicsContext* gfxCtx);
 extern PlayState* gPlayState;
 }
 
@@ -35,12 +40,13 @@ namespace {
 
 constexpr float BowRange = 450.0f;
 constexpr int ArrowCooldown = 28;
+constexpr int BowReleaseTicks = 12;
 constexpr s16 LongPinTicks = 28;
 constexpr s16 SlowTicks = 40;
 constexpr f32 SlowedAdvanceSpeed = 3.0f;
 
 enum class Order { Auto, Focus, Regroup };
-enum class Pose { Wait, Run, Aim };
+enum class Pose { Wait, Run };
 enum class Control { Pin, Slow };
 
 struct Saria {
@@ -53,6 +59,9 @@ struct Saria {
     const char* label;
     const char* commandLabel;
     int windup;
+    int drawTicks;
+    int releaseTicks;
+    s16 releaseYaw;
     int cooldown;
     int commandTicks;
     bool interrupt;
@@ -94,17 +103,14 @@ void SetPose(Saria& saria, Pose pose) {
         return;
     }
     saria.pose = pose;
-    if (pose == Pose::Aim) {
-        Animation_MorphToPlayOnce(&saria.skeleton, (AnimationHeader*)gSariaExtendRightArmAnim, -2.0f);
-    } else {
-        const char* anim = pose == Pose::Run ? gSariaRunAnim : gSariaWaitArmsToSideAnim;
-        Animation_MorphToLoop(&saria.skeleton, (AnimationHeader*)anim, -3.0f);
-    }
+    const char* anim = pose == Pose::Run ? gSariaRunAnim : gSariaWaitArmsToSideAnim;
+    Animation_MorphToLoop(&saria.skeleton, (AnimationHeader*)anim, -3.0f);
 }
 
 void CancelShot(Saria& saria) {
     saria.target = nullptr;
     saria.windup = 0;
+    saria.drawTicks = 0;
     saria.interrupt = false;
 }
 
@@ -434,6 +440,8 @@ bool FireVolley(PlayState* play, Saria& saria, Actor* target, u8 action, bool bu
         }
     }
     saria.cooldown = ArrowCooldown;
+    saria.releaseTicks = BowReleaseTicks;
+    saria.releaseYaw = saria.actor.shape.rot.y;
     if (action != TESS_ACTION_BASIC) saria.signatureCooldown = 46;
     return true;
 }
@@ -449,11 +457,13 @@ void Update(Actor* actor, PlayState* play) {
     if (!saria.body.down) Tesseract_UpdateCompanionTalk(play, actor, TESS_RECRUIT_SARIA);
     if (!Tesseract_SariaCombatActive(play)) {
         CancelShot(saria);
+        saria.releaseTicks = 0;
         saria.label = nullptr;
         return;
     }
     if (!Tesseract_UpdatePartyBody(play, *actor, saria.body, TESS_RECRUIT_SARIA, false)) {
         CancelShot(saria);
+        saria.releaseTicks = 0;
         saria.commandTicks = 0;
         saria.label = "Saria: Downed";
         actor->draw = nullptr;
@@ -461,6 +471,7 @@ void Update(Actor* actor, PlayState* play) {
         return;
     }
     actor->draw = Draw;
+    if (saria.releaseTicks > 0) --saria.releaseTicks;
     Player* player = GET_PLAYER(play);
     if (saria.signatureCooldown > 0) --saria.signatureCooldown;
     u8 action = TESS_ACTION_BASIC;
@@ -490,8 +501,9 @@ void Update(Actor* actor, PlayState* play) {
             saria.windup = action == TESS_ACTION_MASTERY || action == TESS_ACTION_L70 ? 2 :
                            (action == TESS_ACTION_L40 || action == TESS_ACTION_L55 || interrupt ||
                             Tesseract_DaruniaOpenedGuard(chosen)) ? 3 : 9;
+            saria.drawTicks = saria.windup;
         }
-        SetPose(saria, Pose::Aim);
+        SetPose(saria, Pose::Wait);
         if (--saria.windup == 0) {
             FireVolley(play, saria, chosen, saria.action, false);
             saria.interrupt = false;
@@ -552,15 +564,187 @@ void Destroy(Actor* actor, PlayState* play) {
     Collider_DestroyCylinder(play, &saria.body.collider);
 }
 
-void DrawBow(PlayState* play, s32 limb, Gfx**, Vec3s*, void*, Gfx** gfx) {
-    if (limb == 15) {
+constexpr s32 ChestLimb = 9;
+constexpr s32 LeftHandLimb = 12;
+constexpr s32 RightHandLimb = 15;
+constexpr s32 HeadLimb = 16;
+
+// Both rigs point the arm bones along local +X. Saria's limb offsets supply her
+// proportions. Link's root and upper rotations combine into her single chest joint.
+constexpr PlayerLimb LinkBowJoints[] = {
+    PLAYER_LIMB_UPPER,
+    PLAYER_LIMB_L_SHOULDER, PLAYER_LIMB_L_FOREARM, PLAYER_LIMB_L_HAND,
+    PLAYER_LIMB_R_SHOULDER, PLAYER_LIMB_R_FOREARM, PLAYER_LIMB_R_HAND,
+    PLAYER_LIMB_HEAD,
+};
+
+Vec3s BlendBowJoint(const Vec3s& from, const Vec3s& to, float weight) {
+    auto angle = [weight](s16 a, s16 b) {
+        return static_cast<s16>(a + static_cast<int>(static_cast<s16>(b - a) * weight));
+    };
+    return { angle(from.x, to.x), angle(from.y, to.y), angle(from.z, to.z) };
+}
+
+void SampleBowPose(Saria& saria, Vec3s (&frame)[PLAYER_LIMB_MAX], float& weight) {
+    weight = 0.0f;
+    const char* clip;
+    float progress;
+    if (saria.windup > 0) {
+        progress = static_cast<float>(saria.drawTicks - saria.windup) / (saria.drawTicks - 1);
+        clip = progress >= 1.0f ? gPlayerAnim_link_bow_bow_wait : gPlayerAnim_link_bow_bow_ready;
+        if (progress >= 1.0f) progress = 0.0f;
+        weight = std::min(1.0f, (saria.drawTicks - saria.windup) / 2.0f);
+    } else if (saria.releaseTicks > 0) {
+        const int elapsed = BowReleaseTicks - saria.releaseTicks;
+        clip = elapsed < 3 ? gPlayerAnim_link_bow_bow_shoot : gPlayerAnim_link_bow_bow_shoot_end;
+        progress = elapsed < 3 ? elapsed / 2.0f : (elapsed - 3) / (BowReleaseTicks - 4.0f);
+        weight = std::min(1.0f, saria.releaseTicks / 4.0f);
+    } else {
+        return;
+    }
+
+    auto* animation = reinterpret_cast<LinkAnimationHeader*>(ResourceMgr_LoadAnimByName(clip));
+    if (!animation || !animation->segment || animation->common.frameCount <= 0) {
+        weight = 0.0f;
+        return;
+    }
+
+    // Player frames store a translation, the joint rotations, and an extra s16.
+    constexpr size_t FrameStride = sizeof(frame) + sizeof(s16);
+    const auto* data = static_cast<const char*>(animation->segment);
+    const float sample = progress * (animation->common.frameCount - 1);
+    const int first = static_cast<int>(sample);
+    std::memcpy(frame, data + FrameStride * first, sizeof(frame));
+    if (first + 1 < animation->common.frameCount && sample > first) {
+        Vec3s next[PLAYER_LIMB_MAX];
+        std::memcpy(next, data + FrameStride * (first + 1), sizeof(next));
+        for (PlayerLimb limb : LinkBowJoints) {
+            frame[limb] = BlendBowJoint(frame[limb], next[limb], sample - first);
+        }
+        frame[PLAYER_LIMB_ROOT] = BlendBowJoint(frame[PLAYER_LIMB_ROOT], next[PLAYER_LIMB_ROOT], sample - first);
+    }
+}
+
+struct SariaBowDraw {
+    const Saria& saria;
+    Vec3s frame[PLAYER_LIMB_MAX];
+    float weight;
+    Vec3f nock;
+};
+
+s32 DrawBowPose(PlayState*, s32 limb, Gfx**, Vec3f*, Vec3s* rot, void* arg, Gfx**) {
+    const auto& bow = *static_cast<SariaBowDraw*>(arg);
+    if (bow.weight == 0.0f) return 0;
+    if (limb == 1 && bow.saria.releaseTicks > 0) {
+        const s16 turn = static_cast<s16>(bow.saria.releaseYaw - bow.saria.actor.shape.rot.y);
+        rot->y = static_cast<s16>(rot->y + static_cast<int>(turn * bow.weight));
+    }
+    if (limb < ChestLimb || limb >= ChestLimb + static_cast<s32>(std::size(LinkBowJoints))) return 0;
+    Vec3s pose = bow.frame[LinkBowJoints[limb - ChestLimb]];
+    if (limb == ChestLimb || limb == HeadLimb) {
         Matrix_Push();
-        Matrix_RotateZ(-M_PI / 2, MTXMODE_APPLY);
-        Matrix_Scale(35.0f, 35.0f, 35.0f, MTXMODE_APPLY);
-        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
-        gSPDisplayList((*gfx)++, (Gfx*)gGiBowDL);
+        if (limb == ChestLimb) {
+            const Vec3s& root = bow.frame[PLAYER_LIMB_ROOT];
+            Matrix_RotateZYX(root.x, root.y, root.z, MTXMODE_NEW);
+            Matrix_RotateZYX(pose.x, pose.y, pose.z, MTXMODE_APPLY);
+        } else {
+            Matrix_RotateZYX(pose.x, pose.y, pose.z, MTXMODE_NEW);
+            // Link's head faces along local +X. Saria's head faces along +Y.
+            Matrix_RotateZYX(0, 0, -0x4000, MTXMODE_APPLY);
+        }
+        MtxF joint;
+        Matrix_Get(&joint);
+        Matrix_MtxFToZYXRotS(&joint, &pose, false);
         Matrix_Pop();
     }
+    *rot = BlendBowJoint(*rot, pose, bow.weight);
+    return 0;
+}
+
+Gfx* LinkBowWithoutGlove(PlayState* play) {
+    // Link's stock near display list draws the bow before the glove. Stop at
+    // the final bow vertex batch so Saria keeps her own hand mesh.
+    const auto list = std::dynamic_pointer_cast<Fast::DisplayList>(
+        ResourceMgr_GetResourceByNameHandlingMQ(dgLinkAdultRightHandHoldingBowNearDL + 7));
+    if (!list) return nullptr;
+    const auto& commands = list->Instructions;
+    const auto lastBowVertices = std::find_if(commands.begin(), commands.end(), [](const Gfx& command) {
+        return command.words.w0 == 0x3200600C && command.words.w1 == 0x420;
+    });
+    if (lastBowVertices == commands.end() || commands.end() - lastBowVertices < 4) return nullptr;
+    if (lastBowVertices[2].words.w0 >> 24 != G_TRI2 || lastBowVertices[3].words.w0 >> 24 != G_RDPPIPESYNC) {
+        return nullptr;
+    }
+    const size_t count = lastBowVertices - commands.begin() + 3;
+    auto* body = static_cast<Gfx*>(Graph_Alloc(play->state.gfxCtx, (count + 1) * sizeof(Gfx)));
+    if (!body) return nullptr;
+    std::copy_n(commands.begin(), count, body);
+    gSPEndDisplayList(&body[count]);
+    return body;
+}
+
+void DrawNockedArrow(PlayState* play, Gfx*& gfx, Vec3f nock, Vec3f guide) {
+    if (Math_Vec3f_DistXYZ(&nock, &guide) < 1.0f) return;
+    Matrix_Push();
+    Matrix_Translate(nock.x, nock.y, nock.z, MTXMODE_NEW);
+    Matrix_RotateY(BINANG_TO_RAD(Math_Vec3f_Yaw(&nock, &guide)) + M_PI / 2, MTXMODE_APPLY);
+    Matrix_RotateZ(BINANG_TO_RAD(Math_Vec3f_Pitch(&nock, &guide)), MTXMODE_APPLY);
+    Matrix_Scale(0.009f, 0.009f, 0.009f, MTXMODE_APPLY);
+    Matrix_Translate(-1958.0f, 0.0f, 0.0f, MTXMODE_APPLY);
+    gSPMatrix(gfx++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+    gSPDisplayList(gfx++, (Gfx*)gArrowNearDL);
+    Matrix_Pop();
+}
+
+void DrawBow(PlayState* play, s32 limb, Gfx**, Vec3s*, void* arg, Gfx** gfx) {
+    auto& bow = *static_cast<SariaBowDraw*>(arg);
+    const bool drawn = bow.saria.windup > 0 && bow.weight == 1.0f;
+    if (limb == LeftHandLimb && drawn) {
+        Vec3f fingers{ 360.0f, 20.0f, 0.0f };
+        Matrix_MultVec3f(&fingers, &bow.nock);
+    }
+    if (limb != RightHandLimb) return;
+
+    Matrix_Push();
+    Matrix_Translate(260.0f, 0.0f, 0.0f, MTXMODE_APPLY);
+    if (Gfx* body = LinkBowWithoutGlove(play)) {
+        Matrix_RotateZ(-(1.0f - bow.weight) * M_PI / 3, MTXMODE_APPLY);
+        Matrix_Scale(0.66f, 0.66f, 0.66f, MTXMODE_APPLY);
+        Matrix_Translate(0.0f, -340.0f, 0.0f, MTXMODE_APPLY);
+        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPDisplayList((*gfx)++, body);
+
+        Vec3f arrowGuide{ 100.0f, 560.0f, 0.0f };
+        Vec3f guide;
+        Matrix_MultVec3f(&arrowGuide, &guide);
+        Matrix_Translate(0.0f, -360.4f, 0.0f, MTXMODE_APPLY);
+        Vec3f origin{};
+        Vec3f midpoint;
+        Matrix_MultVec3f(&origin, &midpoint);
+        MtxF string;
+        Matrix_Get(&string);
+        if (drawn) {
+            // Link's string mesh has fixed endpoints on X and its center at Y=-1160.
+            // Aim the Y axis back to Saria's left fingers while her right hand holds the endpoints.
+            string.xy = (midpoint.x - bow.nock.x) / 1160.0f;
+            string.yy = (midpoint.y - bow.nock.y) / 1160.0f;
+            string.zy = (midpoint.z - bow.nock.z) / 1160.0f;
+        } else {
+            string.xy = string.yy = string.zy = 0.0f;
+        }
+        Matrix_Put(&string);
+        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPDisplayList((*gfx)++, (Gfx*)gLinkAdultBowStringDL);
+        if (drawn) DrawNockedArrow(play, *gfx, bow.nock, guide);
+    } else {
+        Matrix_RotateZ(-M_PI / 2, MTXMODE_APPLY);
+        Matrix_RotateY(3 * M_PI / 4, MTXMODE_APPLY);
+        Matrix_Scale(26.0f, 26.0f, 26.0f, MTXMODE_APPLY);
+        Matrix_Translate(0.0f, -8.0f, 0.0f, MTXMODE_APPLY);
+        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPDisplayList((*gfx)++, (Gfx*)gGiBowDL);
+    }
+    Matrix_Pop();
 }
 
 void Draw(Actor* actor, PlayState* play) {
@@ -572,7 +756,15 @@ void Draw(Actor* actor, PlayState* play) {
     gSPSegment(opa++, 0x08, (uintptr_t)gSariaEyeOpenTex);
     gSPSegment(opa++, 0x09, (uintptr_t)gSariaEyeOpenTex);
     gSPSegment(opa++, 0x0A, (uintptr_t)gSariaMouthClosed2Tex);
-    func_80034BA0(play, &saria.skeleton, nullptr, DrawBow, actor, 255);
+    SariaBowDraw bow{ saria };
+    SampleBowPose(saria, bow.frame, bow.weight);
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
+    gDPPipeSync(opa++);
+    gDPSetEnvColor(opa++, 0, 0, 0, 255);
+    gDPPipeSync(opa++);
+    gSPSegment(opa++, 0x0C, reinterpret_cast<uintptr_t>(func_80034B28(play->state.gfxCtx)));
+    opa = SkelAnime_DrawFlex(play, saria.skeleton.skeleton, saria.skeleton.jointTable,
+                            saria.skeleton.dListCount, DrawBowPose, DrawBow, &bow, opa);
 }
 
 void EnsureSaria() {
@@ -724,7 +916,7 @@ extern "C" bool Tesseract_StartPilotBurst(PlayState* play, u8 fighter) {
     if (!FireVolley(play, *companion, target, TESS_ACTION_SIGNATURE, true)) return false;
     Tesseract_TrySpendPower(fighter);
     CancelShot(*companion);
-    SetPose(*companion, Pose::Aim);
+    SetPose(*companion, Pose::Wait);
     companion->commandLabel = "Saria: Canopy Volley";
     companion->commandTicks = 25;
     return true;
