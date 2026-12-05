@@ -3707,7 +3707,7 @@ f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target) {
 
 extern "C" bool Tesseract_FieldHasWard(PlayState* play, u8 id) {
     if (!FieldActive(play) || regrouping || Tesseract_TrialRunning()) return false;
-    auto* target = LivingAlly(play, id);
+    auto* target = LivingWardAlly(play, id);
     if (!target) return false;
     if (id == TESS_RECRUIT_NONE && gSaveContext.nayrusLoveTimer > 0 && gSaveContext.nayrusLoveTimer < 1200) {
         for (const Actor* spell = play->actorCtx.actorLists[ACTORCAT_ITEMACTION].head; spell; spell = spell->next) {
@@ -3722,7 +3722,7 @@ extern "C" bool Tesseract_FieldHasWard(PlayState* play, u8 id) {
     };
     for (u8 caster : { TESS_RECRUIT_NAVI, TESS_RECRUIT_RAURU, TESS_RECRUIT_RUTO, TESS_RECRUIT_NABOORU }) {
         auto* owner = active[caster];
-        if (!owner || LivingAlly(play, caster) != &owner->actor) continue;
+        if (!owner || LivingWardAlly(play, caster) != &owner->actor) continue;
         if (caster == TESS_RECRUIT_NABOORU) {
             if (EquippedArtifact(caster, ArtifactEffect::SolarAegis) && hasCharge(owner->solarWard)) return true;
             TesseractFighterSheet sheet{};
