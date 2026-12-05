@@ -288,6 +288,12 @@ struct FootingBrace {
     u16 peers = 0;
 };
 
+struct SpareStepRecovery {
+    const Actor* wearer = nullptr;
+    u32 copy = 0;
+    u32 until = 0;
+};
+
 struct Encounter {
     const PackRoom* room = nullptr;
     Member members[3 * MaxNativePackSize]{};
@@ -299,6 +305,7 @@ struct Encounter {
     CreatureHazard hazards[3]{};
     Vec3f dashOrigin{};
     u32 frostSlowUntil[TESS_RECRUIT_COUNT]{};
+    SpareStepRecovery spareStep[TESS_RECRUIT_COUNT]{};
     u8 poisonFrames[TESS_RECRUIT_COUNT]{};
     bool strongPoison[TESS_RECRUIT_COUNT]{};
     AshenMark ashenMarks[TESS_RECRUIT_COUNT]{};
@@ -826,6 +833,9 @@ void Register() {
         if (ptr == current.grudgingStagger.actor) current.grudgingStagger = {};
         if (ptr == current.chaser.target) current.chaser = {};
         if (ptr == current.pouchSupply.actor) current.pouchSupply = {};
+        for (auto& recovery : current.spareStep) {
+            if (recovery.wearer == ptr) recovery = {};
+        }
         if (current.affix && current.affix->id == TESS_CREATURE_ASHEN_WITNESSES) {
             for (auto& mark : current.ashenMarks) {
                 if (mark.recipient == ptr) mark = {};
@@ -1757,14 +1767,27 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
     return damage + adjusted;
 }
 
-static int TimedSlowResistance(u8 fighter, bool guarding) {
+static void ApplyTimedSlow(PlayState* play, const Actor* wearer, u8 fighter, int duration, bool guarding,
+                           bool accepted) {
+    constexpr u32 SpareStepWindow = 180;
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(fighter, &sheet);
     int resistance = sheet.effective[TESS_AFFINITY_SLOW];
     if (guarding && TesseractGear::EquippedMagicPrefix(fighter, TesseractGear::MagicPrefix::Ironroot)) {
         resistance += 25;
     }
-    return std::clamp(resistance, -50, 65);
+    const u32 frame = play->gameplayFrames;
+    auto& until = current.frostSlowUntil[fighter];
+    auto& recovery = current.spareStep[fighter];
+    const u32 copy = accepted ? TesseractGear::WornSpareStepCopy(fighter) : 0;
+    const bool stillSlowed = until && static_cast<s32>(until - frame) > 0;
+    if (copy && recovery.wearer == wearer && recovery.copy == copy &&
+        !stillSlowed && frame - recovery.until < SpareStepWindow) {
+        resistance += TesseractGear::SpareStepResistance;
+    }
+    until = frame + duration * (100 - std::clamp(resistance, -50, 65)) / 100;
+    // A roll contact keeps the native timer behavior without granting or consuming a recovery.
+    if (accepted) recovery = copy ? SpareStepRecovery{ wearer, copy, until } : SpareStepRecovery{};
 }
 
 extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
@@ -1787,8 +1810,7 @@ extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collide
         if (RiphunterFighter(play, fighter) != target) return;
         const bool guarding = fighter == TESS_RECRUIT_NONE ? leadWasGuarding :
             Tesseract_FieldIsGuarding(play, fighter);
-        const int resist = TimedSlowResistance(fighter, guarding);
-        current.frostSlowUntil[fighter] = play->gameplayFrames + 40 * (100 - resist) / 100;
+        ApplyTimedSlow(play, target, fighter, 40, guarding, true);
         DefenseSparks(play, target, { 150, 205, 255, 255 });
         return;
     }
@@ -1840,8 +1862,8 @@ extern "C" void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* at
     const bool guarding = fighter == TESS_RECRUIT_NONE
         ? player->currentShield != PLAYER_SHIELD_NONE && (player->stateFlags1 & PLAYER_STATE1_SHIELDING)
         : Tesseract_FieldIsGuarding(play, fighter);
-    const int resist = TimedSlowResistance(fighter, guarding);
-    current.frostSlowUntil[fighter] = play->gameplayFrames + 44 * (100 - resist) / 100;
+    const bool accepted = fighter != TESS_RECRUIT_NONE || player->invincibilityTimer == 0;
+    ApplyTimedSlow(play, target, fighter, 44, guarding, accepted);
     DefenseSparks(play, target, { 132, 224, 255, 255 });
 }
 
@@ -1849,8 +1871,7 @@ extern "C" void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* 
                                                bool wasGuarding) {
     if (!attack || (attack->atFlags & AT_BOUNCED) || Tesseract_CreatureAffix(attack->actor) != TESS_CREATURE_BITTER_WIND ||
         !InRoom(play, *current.room) || attack != &reinterpret_cast<const EnWf*>(attack->actor)->colliderSpheres.base) return;
-    const int resist = TimedSlowResistance(TESS_RECRUIT_NONE, wasGuarding);
-    current.frostSlowUntil[0] = play->gameplayFrames + 70 * (100 - resist) / 100;
+    ApplyTimedSlow(play, target, TESS_RECRUIT_NONE, 70, wasGuarding, true);
     DefenseSparks(play, target, { 132, 224, 255, 255 });
 }
 

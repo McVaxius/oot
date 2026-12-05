@@ -13,7 +13,7 @@ enum Effect {
     SlowResistance, KnockbackResistance, LandingRecovery, BowRecovery, StillAim,
     WaterStagger, HazardFire, GuardChip, CastGuard, StepAim, SupportMovement, ProtectRecovery,
     RemedyReceived, RemedyDelivered, PoisonTickReduction, FullPowerPoisonTickReduction,
-    LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, TargetedAim, SpellDamage, AttackManaCost,
+    LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, TargetedAim, SpellDamage, AttackManaCost, SlowRecovery,
     SupportManaCost = 54, BasicCutDamage, GuardHitStagger, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
@@ -21,6 +21,8 @@ constexpr u16 BasicPrefixRules = 3;
 constexpr u16 UncommonPrefixRules = 11;
 constexpr u16 MagicPrefixRules = 17;
 constexpr u16 ResourceDrawbackRules = 29;
+constexpr u16 SpareStepRules = 40;
+constexpr int SpareStepResistance = 30;
 constexpr u8 ThirdCupCastCount = 3;
 constexpr u16 ThirdCupManaRefund = 1;
 enum class BasicPrefix : u8 {
@@ -128,6 +130,7 @@ bool AwardFinale();
 void PrepareOffers(PlayState* play, int merchant);
 TesseractGearCopy* Find(u32 id);
 TesseractGearCopy* Worn(u8 fighter, u8 slot);
+u32 WornSpareStepCopy(u8 fighter);
 TesseractGearCopy* WornThirdCup(u8 fighter);
 const char* LastReward();
 } // namespace TesseractGear

@@ -88,7 +88,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                 "Guard chip resist", "Cast guard", "Step aim", "Support movement", "Protect recovery",
                                 "Lead remedy", "Rauru remedy", "Poison tick resist",
                                   "Full-Power Poison tick resist", "Low-HP Rauru remedy", "Last Rauru remedy", "Fresh revival remedy",
-                                  "Ground movement", "Targeted aim", "Spell damage", "Attack mana cost", "", "Support mana cost", "Basic cutting damage", "Shield stagger" };
+                                  "Ground movement", "Targeted aim", "Spell damage", "Attack mana cost",
+                                  "Slow recovery", "Support mana cost", "Basic cutting damage", "Shield stagger" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -104,7 +105,7 @@ enum class Stream : u32 {
     MinibossUncommonSuffix, BossUncommonSuffix,
     BossMagicPrefix,
     NamedPoisonSuffix = 38, QuestPoisonSuffix, MinibossPoisonSuffix, BossPoisonSuffix,
-    BossPouchSuffix = 42, BossFirstAidSuffix = 43, BossIronrootPrefix = 44, BossThirdCupSuffix = 46
+    BossPouchSuffix = 42, BossFirstAidSuffix = 43, BossIronrootPrefix = 44, BossSpareStepSuffix = 45, BossThirdCupSuffix = 46
 };
 constexpr u32 GearRules = 2;
 constexpr u16 BasicSuffixRules = 4;
@@ -418,11 +419,16 @@ constexpr SuffixEntry Suffixes[] = {
 static_assert(ARRAY_COUNT(Suffixes) == static_cast<u8>(UncommonSuffix::RestedHand));
 
 constexpr u8 ClearBloodId = 31;
+constexpr u8 SpareStepId = 43;
 constexpr u8 ThirdCupId = 45;
 constexpr u16 ThirdCupRules = 41;
 constexpr u8 LongVigilId = 47;
 constexpr SuffixEntry ClearBlood = {
     "of Clear Blood", PoisonTickReduction, 30, 1u << Stamina, BodyGear | Accessories, Magic,
+};
+constexpr SuffixEntry SpareStep = {
+    "of the Spare Step", SlowRecovery, SpareStepResistance, 0,
+    GroundFootGear | BaseBit(TESS_SHADOW_TREADS), Rare,
 };
 constexpr SuffixEntry ThirdCup = {
     "of the Third Cup", SupportManaCost, ThirdCupManaRefund, 0, BaseBit(TESS_PRISM_FOCUS), Rare,
@@ -446,6 +452,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == static_cast<u8>(PouchSuffix::FirstAid)) return &FirstAid;
     if (suffix == static_cast<u8>(PouchSuffix::LastRemedy)) return &LastRemedy;
     if (suffix == ClearBloodId) return &ClearBlood;
+    if (suffix == SpareStepId) return &SpareStep;
     if (suffix == ThirdCupId) return &ThirdCup;
     if (suffix == LongVigilId) return &LongVigil;
     if (!suffix || suffix > ARRAY_COUNT(Suffixes)) return nullptr;
@@ -469,7 +476,8 @@ std::string SuffixValue(const TesseractGearCopy& copy) {
                          suffix->effect == CastGuard || suffix->effect == RemedyReceived ||
                          suffix->effect == RemedyDelivered || suffix->effect == PoisonTickReduction ||
                          suffix->effect == FullPowerPoisonTickReduction || suffix->effect == LowHealthRemedy ||
-                         suffix->effect == LastAssignedRemedy || suffix->effect == RevivedRemedy;
+                         suffix->effect == LastAssignedRemedy || suffix->effect == RevivedRemedy ||
+                         suffix->effect == SlowRecovery;
     const char* sign = suffix->effect == ProtectRecovery ? " -" : " +";
     return std::string(Effects[suffix->effect]) + sign + std::to_string(suffix->points) + (percent ? "%" : "");
 }
@@ -659,6 +667,11 @@ TesseractGearCopy* Worn(u8 fighter, u8 slot) {
             (c.slot == slot || (slot == TESS_OFF_HAND && Catalog[c.base].twoHanded))) return &c;
     }
     return nullptr;
+}
+u32 WornSpareStepCopy(u8 fighter) {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < SpareStepRules) return 0;
+    const auto* footwear = Worn(fighter, TESS_FEET);
+    return footwear && footwear->suffix == SpareStepId && ValidSuffix(*footwear, SpareStepId) ? footwear->id : 0;
 }
 TesseractGearCopy* WornThirdCup(u8 fighter) {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ThirdCupRules) return nullptr;
@@ -1363,6 +1376,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         if (gSaveContext.ship.tesseract.rulesVersion >= FirstAidRules && !copy.suffix &&
             ValidSuffix(copy, firstAid) && Dice(Stream::BossFirstAidSuffix, claim)() % 3 == 0) {
             copy.suffix = firstAid;
+        }
+        if (gSaveContext.ship.tesseract.rulesVersion >= SpareStepRules && !copy.suffix &&
+            ValidSuffix(copy, SpareStepId) && Dice(Stream::BossSpareStepSuffix, claim)() % 3 == 0) {
+            copy.suffix = SpareStepId;
         }
         if (gSaveContext.ship.tesseract.rulesVersion >= ThirdCupRules && !copy.suffix &&
             ValidSuffix(copy, ThirdCupId) && Dice(Stream::BossThirdCupSuffix, claim)() % 3 == 0) {
