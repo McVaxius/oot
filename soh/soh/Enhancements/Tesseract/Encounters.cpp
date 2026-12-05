@@ -49,6 +49,9 @@ constexpr u16 CreatureRallySplitRules = 19;
 constexpr u16 CreatureDuelRules = 22;
 constexpr u16 CreatureFocusRules = 25;
 constexpr u16 CreatureSupplyRules = 28;
+constexpr u16 CreatureDodgeFlankRules = 31;
+constexpr u32 ChaserRepeatWindow = 220;
+constexpr u32 ChaserPursuitWindow = 100;
 constexpr u32 PouchsniffWindow = 160;
 constexpr u32 GrudgingWindow = 128;
 constexpr u32 RiphunterWindow = 48;
@@ -183,6 +186,8 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_FRONTBREAKER, Forest, "Frontbreaker", "Closes on guarding fighters to slash at their guard", "Expect pressure when you raise your guard!" },
     { TESS_CREATURE_POUCHSNIFF, Forest, "Pouchsniff", "Pursues the fighter who just used a combat supply", "It goes after the fighter who used the supply!" },
     { TESS_CREATURE_WARDSEEKER, Forest, "Wardseeker", "Closes on fighters with a live ward", "It goes after allies with a ward!" },
+    { TESS_CREATURE_CHASER, Forest, "Chaser", "Follows Link after repeated dodges away from its tell", "It follows when you dodge away twice!" },
+    { TESS_CREATURE_BACKBITER, Forest, "Backbiter", "Closes on an exposed flank and turns slowly into its slash", "Watch your flank as it turns to strike!" },
 };
 
 struct Member {
@@ -218,6 +223,14 @@ struct StolenLight {
     bool next = false;
 };
 
+struct ChaserDodge {
+    Actor* target = nullptr;
+    Vec3f tellOrigin{}, tellTarget{}, dodgeOrigin{};
+    u32 tellFrame = 0, sampleFrame = 0, lastDodge = 0;
+    u8 dodges = 0;
+    bool tracking = false, dodging = false, escaped = false;
+};
+
 struct RecentBurst {
     Actor* actor = nullptr;
     u32 frame = 0;
@@ -244,6 +257,7 @@ struct Encounter {
     bool leadCastPending = false;
     RecentBurst riphunterBurst{};
     decltype(riphunterBurst) grudgingStagger{};
+    ChaserDodge chaser{};
     decltype(riphunterBurst) pouchSupply{};
     StolenLight stolenLight[TESS_RECRUIT_COUNT]{};
     const Actor* ashFire = nullptr;
@@ -348,6 +362,10 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         }
         if (save.rulesVersion < CreatureSupplyRules &&
             (affix.id == TESS_CREATURE_POUCHSNIFF || affix.id == TESS_CREATURE_WARDSEEKER)) {
+            continue;
+        }
+        if (save.rulesVersion < CreatureDodgeFlankRules &&
+            (affix.id == TESS_CREATURE_CHASER || affix.id == TESS_CREATURE_BACKBITER)) {
             continue;
         }
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -728,6 +746,7 @@ void Register() {
         if (ptr == current.ashFire) current.ashFire = nullptr;
         if (ptr == current.riphunterBurst.actor) current.riphunterBurst = {};
         if (ptr == current.grudgingStagger.actor) current.grudgingStagger = {};
+        if (ptr == current.chaser.target) current.chaser = {};
         if (ptr == current.pouchSupply.actor) current.pouchSupply = {};
         if (current.affix && current.affix->id == TESS_CREATURE_STOLEN_LIGHT) {
             for (auto& light : current.stolenLight) {
@@ -877,7 +896,8 @@ TesseractCreatureAffix PackAffix(PlayState* play) {
     const bool pack = (affix >= TESS_CREATURE_DOMINANT && affix <= TESS_CREATURE_TRUCEBOUND) ||
                       affix == TESS_CREATURE_RALLYING_CRY || affix == TESS_CREATURE_SPLIT_PACK ||
                       affix == TESS_CREATURE_DUELIST || affix == TESS_CREATURE_STRAGGLEHOUND ||
-                      affix == TESS_CREATURE_FRONTBREAKER || affix == TESS_CREATURE_WARDSEEKER;
+                      affix == TESS_CREATURE_FRONTBREAKER || affix == TESS_CREATURE_WARDSEEKER ||
+                      affix == TESS_CREATURE_CHASER || affix == TESS_CREATURE_BACKBITER;
     return pack && InRoom(play, *current.room) ? affix : TESS_CREATURE_ORDINARY;
 }
 
@@ -1317,6 +1337,12 @@ extern "C" bool Tesseract_CreatureIceBolt(const Collider* attack) {
 }
 
 extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Actor* target) {
+    // Observe real overlap before a ward, shield or later receiver can replace the native AT record.
+    if (current.chaser.tracking && target == current.chaser.target && attack && (attack->atFlags & AT_TYPE_ENEMY) &&
+        Tesseract_CreatureAffix(attack->actor) == TESS_CREATURE_CHASER) {
+        const auto& wolf = *reinterpret_cast<const EnWf*>(attack->actor);
+        if (attack == &wolf.colliderSpheres.base && wolf.slashStatus > 0) current.chaser.tracking = false;
+    }
     if (Tesseract_CreatureIceBolt(attack)) {
         return target && ClearLine(gPlayState, current.hazards[0].point, target->focus.pos);
     }
@@ -1550,6 +1576,67 @@ extern "C" Actor* Tesseract_PouchsniffTarget(PlayState* play, const Actor* hunte
     if (target != use.actor || !PackmatesClose(play, current.members[0].actor, target, 160.0f)) return nullptr;
     *useFrame = use.frame;
     return target;
+}
+
+extern "C" bool Tesseract_ObserveChaserDodge(PlayState* play, Actor* wolf, bool started, f32 slashFrame) {
+    auto& chase = current.chaser;
+    auto* player = GET_PLAYER(play);
+    if (!current.room || !InRoom(play, *current.room) || wolf != LivePackMember(current.members[0]) ||
+        !player || Player_InCsMode(play) || play->roomCtx.status || play->transitionTrigger != TRANS_TRIGGER_OFF ||
+        play->transitionMode != TRANS_MODE_OFF) {
+        chase = {};
+        return false;
+    }
+    auto* target = RiphunterFighter(play, TESS_RECRUIT_NONE);
+    if (target != chase.target) chase = {};
+    if (!target) return false;
+
+    const u32 frame = play->gameplayFrames;
+    const bool dodging = Tesseract_PlayerDodging(player);
+    const auto& position = target->world.pos;
+    if (started) {
+        chase.target = target;
+        chase.dodging = chase.escaped = false;
+        const s16 angle = Actor_WorldYawTowardActor(wolf, target) - wolf->shape.rot.y;
+        chase.tracking = !dodging && (wolf->bgCheckFlags & BGCHECKFLAG_GROUND) &&
+                         (target->bgCheckFlags & BGCHECKFLAG_GROUND) && std::abs(static_cast<int>(angle)) <= 0x3000 &&
+                         PackmatesClose(play, wolf, target, 110.0f);
+        if (!chase.tracking) return false;
+        chase.tellFrame = chase.sampleFrame = frame;
+        chase.tellOrigin = wolf->world.pos;
+        chase.tellTarget = position;
+        Tesseract_CreatureTell(play, wolf);
+        return true;
+    }
+    if (!chase.tracking) return false;
+    if (slashFrame < 0.0f || wolf->freezeTimer || !(wolf->bgCheckFlags & BGCHECKFLAG_GROUND) ||
+        frame - chase.sampleFrame != 1 || frame - chase.tellFrame > 22) {
+        chase.tracking = false;
+        return false;
+    }
+    chase.sampleFrame = frame;
+    if (!chase.dodging && dodging && slashFrame < 9.0f) {
+        chase.dodging = true;
+        chase.dodgeOrigin = target->prevPos;
+    }
+    if (chase.dodging && dodging && !chase.escaped) {
+        const f32 x = chase.tellTarget.x - chase.tellOrigin.x;
+        const f32 z = chase.tellTarget.z - chase.tellOrigin.z;
+        const f32 length = std::hypot(x, z);
+        const f32 outward = (position.x - chase.dodgeOrigin.x) * x + (position.z - chase.dodgeOrigin.z) * z;
+        auto floor = Vec3f{ position.x, chase.tellTarget.y, position.z };
+        chase.escaped = length > 0.0f && outward >= 16.0f * length && SafeFloor(play, floor);
+    }
+    // The collision pass for the first claw interval has finished by this sample.
+    if (slashFrame >= 14.0f) {
+        if (chase.escaped) {
+            const bool repeat = chase.dodges && frame - chase.lastDodge < ChaserRepeatWindow;
+            chase.dodges = repeat ? 2 : 1;
+            chase.lastDodge = frame;
+        }
+        chase.tracking = false;
+    }
+    return false;
 }
 
 extern "C" void Tesseract_CreatureCastCommitted(PlayState* play, u8 fighter) {
@@ -1962,8 +2049,14 @@ static TesseractPackOrder FocusPackOrder(PlayState* play, Actor* wolf, Player* p
     if (!ready || play->roomCtx.status || play->transitionTrigger != TRANS_TRIGGER_OFF ||
         play->transitionMode != TRANS_MODE_OFF) return TESS_PACK_NO_ORDER;
     const auto* native = reinterpret_cast<const EnWf*>(wolf);
+    const bool chasing = affix == TESS_CREATURE_CHASER;
+    const bool flanking = affix == TESS_CREATURE_BACKBITER;
+    const auto& chase = current.chaser;
+    if (chasing && (chase.dodges < 2 || play->gameplayFrames - chase.lastDodge >= ChaserPursuitWindow)) {
+        return TESS_PACK_NO_ORDER;
+    }
     const bool seekingWard = affix == TESS_CREATURE_WARDSEEKER;
-    const bool pressure = seekingWard || affix == TESS_CREATURE_FRONTBREAKER;
+    const bool pressure = flanking || seekingWard || affix == TESS_CREATURE_FRONTBREAKER;
     if (pressure && native->affixCooldown) return TESS_PACK_NO_ORDER;
 
     Actor* fighters[TESS_RECRUIT_COUNT]{};
@@ -1972,7 +2065,7 @@ static TesseractPackOrder FocusPackOrder(PlayState* play, Actor* wolf, Player* p
         fighters[id] = RiphunterFighter(play, id);
         if (fighters[id]) ++count;
     }
-    if (!pressure && count < 2) return TESS_PACK_NO_ORDER;
+    if (!pressure && !chasing && count < 2) return TESS_PACK_NO_ORDER;
 
     constexpr f32 reach = 168.0f;
     constexpr f32 clawRange = 43.0f;
@@ -1983,7 +2076,18 @@ static TesseractPackOrder FocusPackOrder(PlayState* play, Actor* wolf, Player* p
         if (!fighter) continue;
         const f32 distance = Actor_WorldDistXZToActor(wolf, fighter);
         if (distance >= nearest || !PackmatesClose(play, wolf, fighter, reach)) continue;
-        if (seekingWard) {
+        if (chasing) {
+            if (fighter != chase.target || !(fighter->bgCheckFlags & BGCHECKFLAG_GROUND)) continue;
+        } else if (flanking) {
+            if (!fighter->draw || !Tesseract_CreatureFlank(wolf, fighter)) continue;
+            if (id == TESS_RECRUIT_NONE) {
+                if (!(fighter->bgCheckFlags & BGCHECKFLAG_GROUND)) continue;
+            } else {
+                // Field companions follow a floor ray without updating the native ground bit.
+                auto support = fighter->world.pos;
+                if (!SafeFloor(play, support) || std::fabs(support.y - fighter->world.pos.y) > 4.0f) continue;
+            }
+        } else if (seekingWard) {
             if (!Tesseract_FieldHasWard(play, id)) continue;
         } else if (pressure) {
             const bool guarding = id == 0
@@ -2039,7 +2143,8 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
         return actor == lead ? DuelistOrder(play, actor, player, ready, destination) : TESS_PACK_NO_ORDER;
     }
     if (affix == TESS_CREATURE_STRAGGLEHOUND || affix == TESS_CREATURE_FRONTBREAKER ||
-        affix == TESS_CREATURE_WARDSEEKER) {
+        affix == TESS_CREATURE_WARDSEEKER ||
+        affix == TESS_CREATURE_CHASER || affix == TESS_CREATURE_BACKBITER) {
         return actor == lead ? FocusPackOrder(play, actor, player, affix, ready, destination) : TESS_PACK_NO_ORDER;
     }
     if (actor != lead) {

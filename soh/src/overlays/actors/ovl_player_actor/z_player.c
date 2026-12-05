@@ -6415,6 +6415,11 @@ s32 func_8083BBA0(Player* this, PlayState* play) {
     return 0;
 }
 
+bool Tesseract_PlayerDodging(const Player* player) {
+    return (player->actionFunc == Player_Action_Roll && !player->av2.bonked) ||
+           (player->stateFlags2 & PLAYER_STATE2_HOPPING);
+}
+
 void Player_SetupRoll(Player* this, PlayState* play) {
     Player_SetupAction(play, this, Player_Action_Roll, 0);
     LinkAnimation_PlayOnceSetSpeed(play, &this->skelAnime,

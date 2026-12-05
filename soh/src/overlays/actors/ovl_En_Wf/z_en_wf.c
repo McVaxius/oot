@@ -777,7 +777,8 @@ void EnWf_SetupSlash(EnWf* this) {
     this->colliderSpheres.base.atFlags &= ~AT_BOUNCED;
     this->actor.shape.rot.y = this->actor.yawTowardsPlayer;
     this->actor.speedXZ = 0.0f;
-    if (affix == TESS_CREATURE_FRONTBREAKER || affix == TESS_CREATURE_WARDSEEKER) this->riphunterSlash = false;
+    if (affix == TESS_CREATURE_FRONTBREAKER || affix == TESS_CREATURE_WARDSEEKER ||
+        affix == TESS_CREATURE_BACKBITER) this->riphunterSlash = false;
     if (affix == TESS_CREATURE_FEIGNING && this->action != WOLFOS_ACTION_FEIGN_SLASH) {
         this->action = WOLFOS_ACTION_FEIGN_SLASH;
         this->actionTimer = 0;
@@ -877,6 +878,17 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
         Tesseract_CreatureHazard(play, &this->actor, this->actor.world.rot.y);
     }
 
+    if (affix == TESS_CREATURE_BACKBITER && this->riphunterSlash && curFrame < 9) {
+        if (!(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ||
+            (this->actor.flags & ACTOR_FLAG_ATTACHED_TO_ARROW) || Player_InCsMode(play)) {
+            this->riphunterSlash = false;
+            this->slashStatus = 0;
+            EnWf_SetupWait(this);
+            return;
+        }
+        Math_ScaledStepToS(&this->actor.shape.rot.y, this->affixYaw, 0x500);
+        this->actor.world.rot.y = this->actor.shape.rot.y;
+    }
     if (EnWf_SlashActive(affix, curFrame)) {
         if (this->slashStatus == 0) {
             Audio_PlayActorSound2(&this->actor, NA_SE_EN_WOLFOS_ATTACK);
@@ -1944,8 +1956,11 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
     }
     if (order == TESS_PACK_PRESS) {
         const s16 yaw = Actor_WorldYawTowardPoint(actor, &destination);
+        const s16 previousYaw = actor->shape.rot.y;
+        const bool backbiter = Tesseract_CreatureAffix(actor) == TESS_CREATURE_BACKBITER;
         EnWf_SetupSlash(this);
-        actor->shape.rot.y = actor->world.rot.y = yaw;
+        actor->shape.rot.y = actor->world.rot.y = backbiter ? previousYaw : yaw;
+        if (backbiter) this->affixYaw = yaw;
         this->riphunterSlash = true;
         this->affixCooldown = 32;
         return;
@@ -2053,6 +2068,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     EnWf* this = (EnWf*)thisx;
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
     s32 before = this->action;
+    const f32 beforeSlashFrame = this->skelAnime.curFrame;
     u8 health = this->actor.colChkInfo.health;
     if (affix == TESS_CREATURE_CRACKED_FLOOR && before == WOLFOS_ACTION_SLASH &&
         this->colliderSpheres.base.atFlags & (AT_HIT | AT_BOUNCED)) this->affixSlashContact = true;
@@ -2121,6 +2137,14 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         Actor_UpdateBgCheckInfo(play, &this->actor, 32.0f * size, 30.0f * size, 60.0f * size, 0x1D);
         if (affix != TESS_CREATURE_ORDINARY && this->actor.colChkInfo.health) EnWf_TryAffix(this, play, affix);
         this->actionFunc(this, play);
+        if (affix == TESS_CREATURE_CHASER) {
+            const bool slashing = this->action == WOLFOS_ACTION_SLASH;
+            const f32 slashFrame = slashing ? this->skelAnime.curFrame : -1.0f;
+            const bool started = slashing && (before != WOLFOS_ACTION_SLASH || slashFrame < beforeSlashFrame);
+            if (Tesseract_ObserveChaserDodge(play, &this->actor, started, slashFrame)) {
+                Audio_PlayActorSound2(&this->actor, NA_SE_EN_WOLFOS_CRY);
+            }
+        }
         func_80B36F40(this, play);
     }
 
@@ -2190,6 +2214,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
             EnWf_SetupRecoilFromBlockedSlash(this);
         }
     }
+    if (affix == TESS_CREATURE_BACKBITER && this->action != WOLFOS_ACTION_SLASH) this->riphunterSlash = false;
 
     this->actor.focus.pos = this->actor.world.pos;
     this->actor.focus.pos.y += affix == TESS_CREATURE_DIMINUTIVE ? 25.0f * TESS_CREATURE_DIMINUTIVE_SCALE : 25.0f;

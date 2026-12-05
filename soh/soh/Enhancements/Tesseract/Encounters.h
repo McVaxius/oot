@@ -66,6 +66,8 @@ typedef enum {
     TESS_CREATURE_WARDSEEKER = 56,
     TESS_CREATURE_STRAGGLEHOUND = 57,
     TESS_CREATURE_FRONTBREAKER = 58,
+    TESS_CREATURE_CHASER = 59,
+    TESS_CREATURE_BACKBITER = 60,
     TESS_CREATURE_SECOND_BELL = 101,
     TESS_CREATURE_BROKEN_TEETH = 102,
     TESS_CREATURE_FALLING_LEAF = 103,
@@ -114,6 +116,8 @@ bool Tesseract_CreatureLegacy(const Actor* actor);
 void Tesseract_CreatureTell(PlayState* play, Actor* actor);
 void Tesseract_CreatureElementTell(PlayState* play, Actor* actor);
 bool Tesseract_CreatureFlank(const Actor* attacker, const Actor* target);
+bool Tesseract_PlayerDodging(const Player* player);
+bool Tesseract_ObserveChaserDodge(PlayState* play, Actor* wolf, bool started, f32 slashFrame);
 void Tesseract_CreatureDashStarted(Actor* actor);
 bool Tesseract_CreatureHazardReaches(const Collider* attack, const Actor* target);
 bool Tesseract_CreatureLightRing(const Collider* attack);
