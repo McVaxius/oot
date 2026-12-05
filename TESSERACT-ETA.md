@@ -104,7 +104,7 @@ The Canopy Pin follow-up applied an 18-tick pin in ordinary combat. A staged sim
 - `7277d985a` landed Forged Horizon. Both cleaves dealt 4 HP to the primary. The third Stalfos stayed at 10 HP in both runs and staggered for 13 ticks with the Artifact fitted.
 
 - `2f8cb54cc` landed Shared Footing and Shield Line. The same 8-HP Fire hit pushed a braced packmate 3 units under rules 37 and 6 under rules 36. A nearby packmate held a hard block through both of the named Wolfos?s claw windows and returned to ordinary movement by frame 73.
-- `6a9b174d0` landed Dullcore and Choked Channel. Rauru?s Light hit an exposed Dinolfos for 1 HP with Dullcore and 2 with neutral gear. Choked Channel raised his damaging follow-up from 3 Mana to 5 while the dispel still cost 3. The Market ReDead and Water Temple Dark Link awarded the respective items, and both earned saves reopened in separate games.
+- `6a9b174d0` landed Dullcore and Choked Channel. Rauru's Light hit an exposed Dinolfos for 1 HP with Dullcore and 2 with neutral gear. Choked Channel raised his damaging follow-up from 3 Mana to 5 while the dispel still cost 3. The Market ReDead and Water Temple Dark Link awarded the respective items, and both earned saves reopened in separate games.
 
 - `60c3a8387` verified Ruto's Choked Channel. A native Water follow-up cost 5 Mana with the fitted focus and 3 with the neutral focus. Both took the same red Tektite's remaining 2 HP. With 4 Mana, Ruto could apply Long Tether, but the damaging follow-up did not start and all 4 Mana remained.
 - `71ed73ba2` enabled rules 38 for fresh campaigns and New Game+. Five private Windows processes verified creation and cold reopening of both destinations in scene 52, then reopened the unchanged rules-13 source in scene 3. New Game+ retained roster mask 640, 123,456,789 rupees, and Navi's learned progression while resetting levels, XP, and Power.
@@ -137,7 +137,7 @@ The age-86 build linked at 21:06:09 EST. Rear Guard, False Retreat and Pitted we
 | Equipment suffixes (ES) | 49/100 | 51 |
 | **Total** | **184/400** | **216** |
 
-**First verified batch.** At `6ce704267`, December 5 has added **4 IDs** in **1 qualifying commit**. The committed totals are **CP 63, CS 29, EP 47 and ES 49**, or **188/400** with **212 remaining**. On build 93, Bellheaded interrupted Link?s bow draw without spending his arrow. Gravelspitting?s stone rose and fell before taking 3 HP. Shardcast fired three projectiles after its windup and a Deku Nut cancelled an earlier volley. Ricocheting bounced once, hit Link on one shot, and stopped at the second floor on a dodged shot. The four matched rules-38 controls kept their previous affixes. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+**First verified batch.** At `6ce704267`, December 5 has added **4 IDs** in **1 qualifying commit**. The committed totals are **CP 63, CS 29, EP 47 and ES 49**, or **188/400** with **212 remaining**. On build 93, Bellheaded interrupted Link's bow draw without spending his arrow. Gravelspitting's stone rose and fell before taking 3 HP. Shardcast fired three projectiles after its windup and a Deku Nut cancelled an earlier volley. Ricocheting bounced once, hit Link on one shot, and stopped at the second floor on a dodged shot. The four matched rules-38 controls kept their previous affixes. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
