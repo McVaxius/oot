@@ -55,6 +55,11 @@ constexpr u16 CreatureFormationRules = 37;
 constexpr u16 CreatureCastRules = 39;
 constexpr u16 CreatureFollowupCastRules = 42;
 constexpr u16 CreatureFieldCastRules = 45;
+constexpr u16 CreatureLowHealthRules = 47;
+constexpr u32 LowHealthWindow = 100;
+constexpr f32 PanickedRetreatDistance = 48.0f;
+constexpr Color_RGBA8 WrathfulTell{ 250, 99, 78, 255 };
+constexpr Color_RGBA8 PanickedTell{ 236, 200, 115, 255 };
 constexpr s16 RootcallMarkTicks = 32;
 constexpr u8 RootcallDwellTicks = 15;
 constexpr u32 RootcallRootTicks = 18;
@@ -237,6 +242,10 @@ constexpr CreatureAffix Affixes[] = {
       "Leave the marked floor before its roots close!" },
     { TESS_CREATURE_MASKWEAVING, Forest, "Maskweaving", "Channels a ward against elemental attacks",
       "Interrupt the cast with a weapon or Hookshot!" },
+    { TESS_CREATURE_WRATHFUL, Forest, "Wrathful", "Hits harder for a short time after being wounded",
+      "Guard its claws until the red sparks fade!" },
+    { TESS_CREATURE_PANICKED, Forest, "Panicked", "Tries to retreat when first wounded to low health",
+      "It tries to back away when weakened!" },
 };
 
 struct Member {
@@ -326,6 +335,7 @@ struct Encounter {
     CreatureHazard hazards[3]{};
     Rootcall rootcall{};
     u32 maskWardUntil = 0;
+    u32 lowHealthUntil = 0;
     Vec3f dashOrigin{};
     u32 frostSlowUntil[TESS_RECRUIT_COUNT]{};
     SpareStepRecovery spareStep[TESS_RECRUIT_COUNT]{};
@@ -482,6 +492,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureCastRules && IsCreatureCast(affix.id)) continue;
         if (save.rulesVersion < CreatureFollowupCastRules && IsFollowupCast(affix.id)) continue;
         if (save.rulesVersion < CreatureFieldCastRules && IsCreatureFieldCast(affix.id)) continue;
+        if (save.rulesVersion < CreatureLowHealthRules &&
+            (affix.id == TESS_CREATURE_WRATHFUL || affix.id == TESS_CREATURE_PANICKED)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1024,7 +1036,7 @@ TesseractCreatureAffix PackAffix(PlayState* play) {
                       affix == TESS_CREATURE_FRONTBREAKER || affix == TESS_CREATURE_WARDSEEKER ||
                       affix == TESS_CREATURE_CHASER || affix == TESS_CREATURE_BACKBITER ||
                       affix == TESS_CREATURE_REAR_GUARD || affix == TESS_CREATURE_FALSE_RETREAT ||
-                      affix == TESS_CREATURE_SHIELD_LINE;
+                      affix == TESS_CREATURE_SHIELD_LINE || affix == TESS_CREATURE_PANICKED;
     return pack && InRoom(play, *current.room) ? affix : TESS_CREATURE_ORDINARY;
 }
 
@@ -1191,6 +1203,41 @@ bool RetreatLane(PlayState* play, Actor* actor, Actor& target, Vec3f& destinatio
     const s16 away = static_cast<s16>(Actor_WorldYawTowardActor(actor, &target) + 0x8000);
     destination = Along(actor->world.pos, away, length);
     return Tesseract_CreatureLane(play, &actor->world.pos, away, length);
+}
+
+bool LowHealthActive(PlayState* play) {
+    return current.lowHealthUntil && static_cast<s32>(current.lowHealthUntil - play->gameplayFrames) > 0;
+}
+
+TesseractPackOrder PanickedOrder(PlayState* play, Actor* wolf, Actor& target, bool ready, Vec3f& destination) {
+    auto& phase = current.retreatPhase;
+    if (!current.lowHealthUntil || phase == RetreatPhase::Spent) return TESS_PACK_NO_ORDER;
+    if (!LowHealthActive(play) || !FormationCombatLive(play)) {
+        phase = RetreatPhase::Spent;
+        return TESS_PACK_NO_ORDER;
+    }
+
+    if (phase == RetreatPhase::Ready) {
+        if (!ready || wolf->freezeTimer) return TESS_PACK_NO_ORDER;
+        if (!RetreatLane(play, wolf, target, destination, PanickedRetreatDistance)) {
+            phase = RetreatPhase::Spent;
+            return TESS_PACK_NO_ORDER;
+        }
+        phase = RetreatPhase::Withdrawing;
+        current.retreatGoal = destination;
+        return TESS_PACK_RETREAT;
+    }
+
+    const auto* native = reinterpret_cast<const EnWf*>(wolf);
+    destination = current.retreatGoal;
+    const f32 left = Actor_WorldDistXZToPoint(wolf, &destination);
+    if (!ready || wolf->freezeTimer || native->action != WOLFOS_ACTION_PACK_MOVE ||
+        native->packOrder != TESS_PACK_RETREAT || left <= 13.0f ||
+        !Tesseract_CreatureLane(play, &wolf->world.pos, Actor_WorldYawTowardPoint(wolf, &destination), left)) {
+        phase = RetreatPhase::Spent;
+        return TESS_PACK_NO_ORDER;
+    }
+    return TESS_PACK_RETREAT;
 }
 
 bool ReturnLane(PlayState* play, Actor* actor, Actor& target, Vec3f& destination) {
@@ -1815,6 +1862,20 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
     return x * x + z * z >= inner * inner && x * x + z * z <= outer * outer;
 }
 
+extern "C" void Tesseract_CreatureLowHealthHit(PlayState* play, Actor* actor, u8 previousHealth) {
+    const auto affix = Tesseract_CreatureAffix(actor);
+    if ((affix != TESS_CREATURE_WRATHFUL && affix != TESS_CREATURE_PANICKED) ||
+        !InRoom(play, *current.room)) return;
+
+    const u8 half = current.members[0].maxHealth / 2;
+    if (previousHealth <= half || actor->colChkInfo.health > half ||
+        (affix == TESS_CREATURE_PANICKED && current.lowHealthUntil)) return;
+    current.lowHealthUntil = play->gameplayFrames + LowHealthWindow;
+    Tesseract_CreatureTell(play, actor);
+    DefenseSparks(play, actor, affix == TESS_CREATURE_WRATHFUL ? WrathfulTell : PanickedTell);
+    if (affix == TESS_CREATURE_WRATHFUL) Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_CRY);
+}
+
 extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage,
                                                f32* steadyDamage) {
     if (!(attack->atFlags & AT_TYPE_ENEMY) || (attack->atFlags & AT_BOUNCED)) return damage;
@@ -1834,6 +1895,15 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
         }
     }
     const auto id = Tesseract_CreatureAffix(attack->actor);
+    if (id == TESS_CREATURE_WRATHFUL && damage > 0.0f && LowHealthActive(play) && InRoom(play, *current.room)) {
+        const auto* wolf = reinterpret_cast<const EnWf*>(attack->actor);
+        if (attack == &wolf->colliderSpheres.base && wolf->action == WOLFOS_ACTION_SLASH &&
+            FighterId(play, target) < TESS_RECRUIT_COUNT) {
+            constexpr f32 WrathfulDamage = 2.0f;
+            if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += WrathfulDamage;
+            return damage + WrathfulDamage;
+        }
+    }
     const bool ring = Tesseract_CreatureLightRing(attack);
     const bool bolt = id == TESS_CREATURE_ICE_LENS && Tesseract_CreatureIceBolt(attack);
     if (bolt && InRoom(play, *current.room)) {
@@ -2809,6 +2879,9 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
         return TESS_PACK_NO_ORDER;
     }
     if (affix == TESS_CREATURE_SPLIT_PACK) return SplitPackOrder(play, actor, lead, target, ready, destination);
+    if (affix == TESS_CREATURE_PANICKED) {
+        return actor == lead ? PanickedOrder(play, lead, target, ready, *destination) : TESS_PACK_NO_ORDER;
+    }
     if (affix == TESS_CREATURE_REAR_GUARD || affix == TESS_CREATURE_FALSE_RETREAT) {
         if (!target.update || gSaveContext.health <= 0 || play->transitionTrigger != TRANS_TRIGGER_OFF ||
             play->transitionMode != TRANS_MODE_OFF) {
@@ -3270,6 +3343,10 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
     }
     if ((id < TESS_CREATURE_SECOND_BELL && id != TESS_CREATURE_BRISTLING && !HasElementHazard(id)) ||
         !InRoom(play, *current.room)) return;
+    if (id == TESS_CREATURE_WRATHFUL) {
+        if (LowHealthActive(play) && play->gameplayFrames % 8 == 0) DefenseSparks(play, actor, WrathfulTell);
+        return;
+    }
     if (id == TESS_CREATURE_ROOTCALLING) {
         TickRootcall(play, actor);
         return;

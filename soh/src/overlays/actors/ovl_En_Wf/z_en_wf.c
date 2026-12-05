@@ -2128,6 +2128,10 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         Tesseract_CreatureElementTell(play, &this->actor);
     }
     EnWf_UpdateDamage(this, play, affix);
+    if ((affix == TESS_CREATURE_WRATHFUL || affix == TESS_CREATURE_PANICKED) &&
+        this->actor.colChkInfo.health < health) {
+        Tesseract_CreatureLowHealthHit(play, &this->actor, health);
+    }
     if (before == WOLFOS_ACTION_AFFIX &&
         (affix == TESS_CREATURE_ROOTCALLING || affix == TESS_CREATURE_MASKWEAVING) &&
         (this->action == WOLFOS_ACTION_STUNNED ||

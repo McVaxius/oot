@@ -106,6 +106,8 @@ typedef enum {
     TESS_CREATURE_ROOTCALLING = 137,
     TESS_CREATURE_MASKWEAVING = 138,
     TESS_CREATURE_SPARKTHROWING = 139,
+    TESS_CREATURE_WRATHFUL = 140,
+    TESS_CREATURE_PANICKED = 141,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -131,6 +133,7 @@ f32 Tesseract_EncounterTravelSpeed(const Actor* actor);
 TesseractCreatureAffix Tesseract_CreatureAffix(const Actor* actor);
 bool Tesseract_CreatureLegacy(const Actor* actor);
 void Tesseract_CreatureTell(PlayState* play, Actor* actor);
+void Tesseract_CreatureLowHealthHit(PlayState* play, Actor* actor, u8 previousHealth);
 void Tesseract_CreatureElementTell(PlayState* play, Actor* actor);
 bool Tesseract_CreatureFlank(const Actor* attacker, const Actor* target);
 bool Tesseract_PlayerDodging(const Player* player);
