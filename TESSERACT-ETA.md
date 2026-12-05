@@ -12,7 +12,7 @@
 | Equipment suffixes | 49 | 52/100 | 48 |
 | **Total** | **184** | **203/400** | **197** |
 
-The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 39. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rules 47. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 **First verified batch.** At `6ce704267`, December 5 has added **4 IDs** in **1 qualifying commit**. The committed totals are **CP 63, CS 29, EP 47 and ES 49**, or **188/400** with **212 remaining**. On build 93, Bellheaded interrupted Link's bow draw without spending his arrow. Gravelspitting's stone rose and fell before taking 3 HP. Shardcast fired three projectiles after its windup and a Deku Nut cancelled an earlier volley. Ricocheting bounced once, hit Link on one shot, and stopped at the second floor on a dodged shot. The four matched rules-38 controls kept their previous affixes. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
@@ -35,6 +35,8 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 **Two Jabu Stinger suffixes verified.** A missed dive armed Patient Stinger's next damaging sting, which applied Poison. Overreach recovered 18 ticks more slowly after a sidehop. Walking clear left its recovery at the stock duration. The Windows field checks bring creature suffixes to **31/100**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
 **Warding Bell verified.** Rauru's ward gave its recipient 90 ticks of Light resistance. The same Luminous ring took 3 HP with Warding Bell and 5 with the plain focus or previous rules. Morpha's earned focus survived a cold reload. Build 101 displayed the complete effect in both gear comparison columns. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
+**New campaign default verified.** Five Windows game processes covered fresh and New Game+ creation, both independent cold loads, and reopening the original rules-13 source. New campaigns now select verified cohorts through rules 47. Existing saves keep their recorded rules. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
