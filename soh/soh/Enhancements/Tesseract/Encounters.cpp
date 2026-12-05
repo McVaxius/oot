@@ -54,6 +54,14 @@ constexpr u16 CreatureWitnessRules = 35;
 constexpr u16 CreatureFormationRules = 37;
 constexpr u16 CreatureCastRules = 39;
 constexpr u16 CreatureFollowupCastRules = 42;
+constexpr u16 CreatureFieldCastRules = 45;
+constexpr s16 RootcallMarkTicks = 32;
+constexpr u8 RootcallDwellTicks = 15;
+constexpr u32 RootcallRootTicks = 18;
+constexpr f32 RootcallRadius = 32.0f;
+constexpr s16 MaskWardTicks = 42;
+constexpr Color_RGBA8 RootcallColor{ 162, 226, 110, 255 };
+constexpr Color_RGBA8 MaskWardColor{ 156, 191, 255, 255 };
 constexpr f32 CreatureStoneGravity = 0.34f;
 constexpr f32 GravelSpeed = 6.5f;
 constexpr f32 ShardSpeed = 9.0f;
@@ -225,6 +233,10 @@ constexpr CreatureAffix Affixes[] = {
       "Block the green shot to stop it healing!" },
     { TESS_CREATURE_SPARKTHROWING, Forest, "Sparkthrowing", "Charges visibly before firing a fast bolt",
       "Dodge when the bright charge reaches its peak!" },
+    { TESS_CREATURE_ROOTCALLING, Forest, "Rootcalling", "Roots a grounded fighter who stays on its mark",
+      "Leave the marked floor before its roots close!" },
+    { TESS_CREATURE_MASKWEAVING, Forest, "Maskweaving", "Channels a ward against elemental attacks",
+      "Interrupt the cast with a weapon or Hookshot!" },
 };
 
 struct Member {
@@ -294,6 +306,15 @@ struct SpareStepRecovery {
     u32 until = 0;
 };
 
+struct Rootcall {
+    Vec3f point{};
+    const Actor* target = nullptr;
+    u32 markUntil = 0;
+    u32 rootUntil = 0;
+    u32 lastInside = 0;
+    u8 dwell = 0;
+};
+
 struct Encounter {
     const PackRoom* room = nullptr;
     Member members[3 * MaxNativePackSize]{};
@@ -303,6 +324,8 @@ struct Encounter {
     std::string label;
     float strength = 1.0f;
     CreatureHazard hazards[3]{};
+    Rootcall rootcall{};
+    u32 maskWardUntil = 0;
     Vec3f dashOrigin{};
     u32 frostSlowUntil[TESS_RECRUIT_COUNT]{};
     SpareStepRecovery spareStep[TESS_RECRUIT_COUNT]{};
@@ -364,8 +387,13 @@ bool IsFollowupCast(TesseractCreatureAffix id) {
            id == TESS_CREATURE_SPARKTHROWING;
 }
 
+bool IsCreatureFieldCast(TesseractCreatureAffix id) {
+    return id == TESS_CREATURE_ROOTCALLING || id == TESS_CREATURE_MASKWEAVING;
+}
+
 bool IsCreatureCast(TesseractCreatureAffix id) {
-    return (id >= TESS_CREATURE_BELLHEADED && id <= TESS_CREATURE_RICOCHETING) || IsFollowupCast(id);
+    return (id >= TESS_CREATURE_BELLHEADED && id <= TESS_CREATURE_RICOCHETING) || IsFollowupCast(id) ||
+           IsCreatureFieldCast(id);
 }
 
 // A distinct RNG stream from item placement and equipment rolls. Room keys stay fixed across visits.
@@ -453,6 +481,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         }
         if (save.rulesVersion < CreatureCastRules && IsCreatureCast(affix.id)) continue;
         if (save.rulesVersion < CreatureFollowupCastRules && IsFollowupCast(affix.id)) continue;
+        if (save.rulesVersion < CreatureFieldCastRules && IsCreatureFieldCast(affix.id)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1402,6 +1431,77 @@ bool CastOwnerActive(PlayState* play, const Actor* actor) {
            Tesseract_FieldActive(play) && !Tesseract_TrialRunning();
 }
 
+bool MaskWardActive(PlayState* play, const Actor* actor) {
+    return current.maskWardUntil && CastOwnerActive(play, actor) &&
+           static_cast<s32>(current.maskWardUntil - play->gameplayFrames) > 0 &&
+           reinterpret_cast<const EnWf*>(actor)->action == WOLFOS_ACTION_AFFIX;
+}
+
+bool RootcallGrounded(PlayState* play, const Actor* target) {
+    const auto* player = GET_PLAYER(play);
+    return target == &player->actor && gSaveContext.health > 0 &&
+           !(player->stateFlags1 & PLAYER_STATE1_DAMAGED) &&
+           !(player->stateFlags3 & (PLAYER_STATE3_MIDAIR | PLAYER_STATE3_FLYING_WITH_HOOKSHOT)) &&
+           (target->bgCheckFlags & BGCHECKFLAG_GROUND) && target->velocity.y <= 0.0f &&
+           target->floorPoly && target->floorBgId == BGCHECK_SCENE &&
+           std::fabs(target->world.pos.y - target->floorHeight) <= 4.0f;
+}
+
+bool RootcallFloor(PlayState* play, Vec3f& point) {
+    auto above = point;
+    above.y += 10.0f;
+    CollisionPoly* poly = nullptr;
+    s32 bg;
+    const auto floor = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bg, &above);
+    if (!poly || bg != BGCHECK_SCENE || poly->normal.y < 0x6000 ||
+        std::fabs(floor - point.y) > 4.0f || SurfaceType_GetSceneExitIndex(&play->colCtx, poly, bg)) return false;
+    const auto type = SurfaceType_GetFloorType(&play->colCtx, poly, bg);
+    const auto property = func_80041EA4(&play->colCtx, poly, bg);
+    if (type == FLOOR_TYPE_2 || type == FLOOR_TYPE_3 || type == FLOOR_TYPE_9 ||
+        property == FLOOR_PROPERTY_5 || property == FLOOR_PROPERTY_12) return false;
+    point.y = floor;
+    return true;
+}
+
+void MarkRootcallSpot(PlayState* play, const Vec3f& point) {
+    for (int i = 0; i < 8; ++i) {
+        auto edge = Along(point, static_cast<s16>(i * 0x2000), RootcallRadius);
+        edge.y += 4.0f;
+        Mark(play, edge, RootcallColor);
+    }
+}
+
+void TickRootcall(PlayState* play, Actor* wolf) {
+    auto& root = current.rootcall;
+    const u32 frame = play->gameplayFrames;
+    if (!root.markUntil) {
+        if (root.rootUntil && static_cast<s32>(root.rootUntil - frame) <= 0) root = {};
+        return;
+    }
+    if (static_cast<s32>(root.markUntil - frame) <= 0) {
+        root = {};
+        return;
+    }
+    if ((root.markUntil - frame) % 4 == 0) MarkRootcallSpot(play, root.point);
+
+    auto* target = RiphunterFighter(play, TESS_RECRUIT_NONE);
+    if (!target || target != root.target || !RootcallGrounded(play, target) ||
+        Actor_WorldDistXZToPoint(target, &root.point) > RootcallRadius ||
+        std::fabs(target->world.pos.y - root.point.y) > 4.0f) {
+        root.dwell = 0;
+        return;
+    }
+    if (root.dwell && frame == root.lastInside) return;
+    if (frame - root.lastInside != 1) root.dwell = 0;
+    root.lastInside = frame;
+    if (++root.dwell == RootcallDwellTicks) {
+        root.markUntil = 0;
+        root.rootUntil = frame + RootcallRootTicks;
+        Mark(play, target->focus.pos, RootcallColor);
+        Audio_PlayActorSound2(wolf, NA_SE_EN_WOLFOS_ATTACK);
+    }
+}
+
 Vec3f CastMuzzle(const Actor& actor) {
     auto point = actor.world.pos;
     point.y += 32.0f;
@@ -2139,8 +2239,17 @@ extern "C" void Tesseract_CreatureWaterHit(PlayState* play, Actor* target) {
 }
 
 extern "C" void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor) {
-    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_SOOT_RING || !InRoom(play, *current.room) ||
-        current.smokeReleased) return;
+    const auto affix = Tesseract_CreatureAffix(actor);
+    if (affix == TESS_CREATURE_MASKWEAVING && current.maskWardUntil) {
+        current.maskWardUntil = 0;
+        DefenseSparks(play, actor, MaskWardColor);
+        return;
+    }
+    if (affix == TESS_CREATURE_ROOTCALLING && current.rootcall.markUntil) {
+        current.rootcall = {};
+        return;
+    }
+    if (affix != TESS_CREATURE_SOOT_RING || !InRoom(play, *current.room) || current.smokeReleased) return;
     current.smokeReleased = true;
     StartSuffixField(play, actor, 27, 24);
 }
@@ -2371,7 +2480,8 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
     auto* actor = receiver->actor;
     const auto affix = Tesseract_CreatureAffix(actor);
     const bool lens = affix == TESS_CREATURE_ICE_LENS;
-    if ((affix != TESS_CREATURE_PLATED && affix != TESS_CREATURE_WARDED && !lens &&
+    const bool mask = affix == TESS_CREATURE_MASKWEAVING;
+    if ((affix != TESS_CREATURE_PLATED && affix != TESS_CREATURE_WARDED && !lens && !mask &&
          affix != TESS_CREATURE_STOLEN_LIGHT) || !InRoom(play, *current.room)) return false;
     const u32 flags = attackInfo->toucher.dmgFlags;
     auto* source = attack->actor;
@@ -2412,11 +2522,16 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
     if (!(flags & (lens ? IceDamage : (FireDamage | IceDamage | LightDamage))) || !damaging) {
         return false;
     }
+    if (mask) {
+        const auto* wolf = reinterpret_cast<const EnWf*>(actor);
+        if (!MaskWardActive(play, actor) ||
+            (receiver != &wolf->colliderCylinderBody.base && receiver != &wolf->colliderCylinderTail.base)) return false;
+    }
     // A second hurtbox can report the same hit. Din's Fire can also overlap the ward over many ticks.
     if (sameContact || (source && source == current.absorbedFire)) {
         return true;
     }
-    if (lens ? current.iceAbsorbed : !current.wardReady) return false;
+    if (!mask && (lens ? current.iceAbsorbed : !current.wardReady)) return false;
     if (lens) {
         current.iceAbsorbed = true;
         auto& bolt = current.hazards[0];
@@ -2426,7 +2541,7 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
             bolt.rise = std::clamp((aim.y - origin.y) * 7.0f /
                                   std::max(1.0f, Math_Vec3f_DistXZ(&origin, &aim)), -3.5f, 3.5f);
         }
-    } else {
+    } else if (!mask) {
         current.wardReady = false;
         current.wardCooldown = 110;
     }
@@ -2925,6 +3040,13 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
     if (id == TESS_CREATURE_BELLHEADED) {
         return distance >= 20.0f && distance <= 64.0f && ClearLine(play, start, aim);
     }
+    if (id == TESS_CREATURE_ROOTCALLING) {
+        return distance >= 64.0f && distance <= 125.0f && RootcallGrounded(play, &lead) &&
+               ClearLine(play, start, aim);
+    }
+    if (id == TESS_CREATURE_MASKWEAVING) {
+        return distance >= 45.0f && distance <= 145.0f && ClearLine(play, start, aim);
+    }
     if (IsFollowupCast(id)) {
         const bool thread = id == TESS_CREATURE_THREADCASTING;
         const bool siphon = id == TESS_CREATURE_SIPHONING;
@@ -2937,6 +3059,44 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
     const f32 maximum = id == TESS_CREATURE_SHARDCAST ? 157.0f : id == TESS_CREATURE_GRAVELSPITTING ? 202.0f : 143.0f;
     return distance >= minimum && distance <= maximum && std::fabs(start.y - aim.y) <= 29.0f &&
            ClearLine(play, start, aim) && ClearLine(play, start, Along(start, yaw, 14.0f));
+}
+
+extern "C" s16 Tesseract_BeginCreatureFieldCast(PlayState* play, Actor* actor, s16 yaw) {
+    const auto id = Tesseract_CreatureAffix(actor);
+    if (!IsCreatureFieldCast(id) || !Tesseract_CreatureCastReady(play, actor, yaw)) return 0;
+    if (id == TESS_CREATURE_MASKWEAVING) {
+        current.maskWardUntil = play->gameplayFrames + MaskWardTicks;
+        current.absorbedFire = nullptr;
+        DefenseSparks(play, actor, MaskWardColor);
+        Audio_PlayActorSound2(actor, NA_SE_EN_LIGHT_ARROW_HIT);
+        return MaskWardTicks;
+    }
+
+    auto* target = RiphunterFighter(play, TESS_RECRUIT_NONE);
+    if (!target) return 0;
+    auto point = target->world.pos;
+    if (!RootcallFloor(play, point)) return 0;
+    auto center = point;
+    center.y += 15.0f;
+    for (int i = 0; i < 8; ++i) {
+        const s16 angle = static_cast<s16>(i * 0x2000);
+        for (const f32 radius : { RootcallRadius * 0.5f, RootcallRadius }) {
+            auto sample = Along(point, angle, radius);
+            if (!RootcallFloor(play, sample)) return 0;
+            sample.y += 15.0f;
+            if (!ClearLine(play, center, sample)) return 0;
+        }
+    }
+    current.rootcall = { point, target, play->gameplayFrames + RootcallMarkTicks };
+    MarkRootcallSpot(play, point);
+    return RootcallMarkTicks;
+}
+
+extern "C" bool Tesseract_CreatureGroundRooted(PlayState* play, const Actor* actor) {
+    const auto& root = current.rootcall;
+    return root.rootUntil && actor && actor == root.target &&
+           CastOwnerActive(play, current.members[0].actor) &&
+           static_cast<s32>(root.rootUntil - play->gameplayFrames) > 0 && RootcallGrounded(play, actor);
 }
 
 extern "C" bool Tesseract_CreatureCastWindingUp(const Actor* actor) {
@@ -2954,7 +3114,7 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
     if (!SafeFloor(play, point)) return;
     auto& hazards = current.hazards;
     if (IsCreatureCast(id)) {
-        if (!Tesseract_CreatureCastReady(play, actor, yaw)) return;
+        if (IsCreatureFieldCast(id) || !Tesseract_CreatureCastReady(play, actor, yaw)) return;
         if (id == TESS_CREATURE_BELLHEADED) {
             StartHazard(play, actor, hazards[0], point, yaw, 4);
             return;
@@ -3099,6 +3259,8 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
     if (current.affix && IsCreatureCast(current.affix->id) && actor == current.members[0].actor &&
         !CastOwnerActive(play, actor)) {
         for (auto& hazard : current.hazards) hazard = {};
+        current.rootcall = {};
+        current.maskWardUntil = 0;
         return;
     }
     auto id = Tesseract_CreatureAffix(actor);
@@ -3108,6 +3270,18 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
     }
     if ((id < TESS_CREATURE_SECOND_BELL && id != TESS_CREATURE_BRISTLING && !HasElementHazard(id)) ||
         !InRoom(play, *current.room)) return;
+    if (id == TESS_CREATURE_ROOTCALLING) {
+        TickRootcall(play, actor);
+        return;
+    }
+    if (id == TESS_CREATURE_MASKWEAVING) {
+        if (!MaskWardActive(play, actor)) {
+            current.maskWardUntil = 0;
+        } else if (play->gameplayFrames % 8 == 0) {
+            DefenseSparks(play, actor, MaskWardColor);
+        }
+        return;
+    }
     if (id == TESS_CREATURE_BRISTLING && reinterpret_cast<EnWf*>(actor)->action != WOLFOS_ACTION_AFFIX) {
         current.hazards[0] = {};
         return;

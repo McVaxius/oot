@@ -1601,9 +1601,11 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
             actor->velocity.y = 10.0f;
             Audio_PlayActorSound2(actor, NA_SE_EN_STAL_JUMP);
         } else if (motion == WOLFOS_AFFIX_CAST || motion == WOLFOS_AFFIX_BRACE) {
-            Tesseract_CreatureHazard(play, actor, this->affixYaw);
-            Audio_PlayActorSound2(actor, affix == TESS_CREATURE_SPARKTHROWING ?
-                                 NA_SE_EN_FANTOM_THUNDER : NA_SE_EN_WOLFOS_ATTACK);
+            if (affix != TESS_CREATURE_ROOTCALLING && affix != TESS_CREATURE_MASKWEAVING) {
+                Tesseract_CreatureHazard(play, actor, this->affixYaw);
+                Audio_PlayActorSound2(actor, affix == TESS_CREATURE_SPARKTHROWING ?
+                                     NA_SE_EN_FANTOM_THUNDER : NA_SE_EN_WOLFOS_ATTACK);
+            }
         } else {
             Animation_MorphToLoop(&this->skelAnime, &gWolfosRunningAnim, -3.0f);
         }
@@ -1841,6 +1843,12 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
                                 affix == TESS_CREATURE_BELLHEADED ? 15 : 19, 13);
             }
             break;
+        case TESS_CREATURE_ROOTCALLING:
+        case TESS_CREATURE_MASKWEAVING: {
+            const s16 duration = Tesseract_BeginCreatureFieldCast(play, actor, toward);
+            if (duration) EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, duration, 1);
+            break;
+        }
         case TESS_CREATURE_THREADCASTING:
         case TESS_CREATURE_SIPHONING:
         case TESS_CREATURE_SPARKTHROWING:
@@ -2120,6 +2128,12 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         Tesseract_CreatureElementTell(play, &this->actor);
     }
     EnWf_UpdateDamage(this, play, affix);
+    if (before == WOLFOS_ACTION_AFFIX &&
+        (affix == TESS_CREATURE_ROOTCALLING || affix == TESS_CREATURE_MASKWEAVING) &&
+        (this->action == WOLFOS_ACTION_STUNNED ||
+         (this->action == WOLFOS_ACTION_DAMAGED && this->actor.colChkInfo.health < health))) {
+        Tesseract_CreatureInterrupted(play, &this->actor);
+    }
     if (!this->actor.colChkInfo.health) Tesseract_UpdateCreatureHazards(play, &this->actor);
 
     if (affix != TESS_CREATURE_ORDINARY && this->actor.colChkInfo.health) {

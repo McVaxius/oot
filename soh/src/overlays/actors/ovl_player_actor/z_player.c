@@ -12099,6 +12099,20 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
                 this->actor.world.rot.y = this->yaw;
             }
 
+            // These actions use planar speed for voluntary ground movement.
+            // A negative speed is also used by native shield, weapon and bonk recoil.
+            const bool rootedLocomotion = this->actionFunc == Player_Action_Idle ||
+                this->actionFunc == Player_Action_80840450 || this->actionFunc == Player_Action_808407CC ||
+                this->actionFunc == Player_Action_80840DE4 || this->actionFunc == Player_Action_808414F8 ||
+                this->actionFunc == Player_Action_8084170C || this->actionFunc == Player_Action_8084193C ||
+                this->actionFunc == Player_Action_80842180 || this->actionFunc == Player_Action_8084227C ||
+                this->actionFunc == Player_Action_808423EC || this->actionFunc == Player_Action_8084251C ||
+                (this->actionFunc == Player_Action_Roll && !this->av2.bonked);
+            if (rootedLocomotion && this->linearVelocity >= 0.0f && this->actor.speedXZ >= 0.0f &&
+                !Player_InCsMode(play) && Tesseract_CreatureGroundRooted(play, &this->actor)) {
+                this->linearVelocity = 0.0f;
+                this->actor.speedXZ = 0.0f;
+            }
             Actor_UpdateVelocityXZGravity(&this->actor);
 
             if ((this->pushedSpeed != 0.0f) && !Player_InCsMode(play) &&
