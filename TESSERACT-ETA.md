@@ -2,7 +2,7 @@
 
 ## 2026-12-05 · America/Toronto
 
-**Current as of 03:50 EST.** **211 of 400 affix IDs verified**, with **189 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 25 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+**Current as of 04:14 EST.** **211 of 400 affix IDs verified**, with **189 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **13 to 25 active development days**, or **16 to 19 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
 
 | Launch affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
@@ -51,6 +51,8 @@ The opening baseline was `71ed73ba2`. Fresh campaigns and New Game+ now use rule
 **Waiting Blade verified.** A longer wait before the opening claw pushed shielded Link back 40.05 units versus 24.75 after a shorter wait. Later claws and the prior-rule control gave the stock 18 units. The named enemy awarded the same boots and XP in both versions, and both earned saves reopened. December 5 has added 25 verified IDs. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
 **Split Tell and Third Beat verified.** Link's side hit broke Split Tell's feint. A frontal hit dealt the same damage and the Wolfos completed its attack. Third Beat's third slash gave Impa eight extra stagger ticks at the same 12 HP loss as the prior-rule control. December 5 has added 27 verified IDs. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
+**Darunia's level-10 Ground Slam verified.** His hammer staggered both Stalfos inside its forward arc and spared a nearer target behind him. At level 9, the same tactic did not activate. This closes a Stage 3 technique check. The December 5 affix gain remains 27. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
 
 December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
 
