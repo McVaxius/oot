@@ -57,6 +57,12 @@ struct BowOpening {
     u32 frame;
 };
 
+struct CanopyPathOpening {
+    Actor* target;
+    Vec3f origin;
+    u32 frame;
+};
+
 struct Saria {
     Actor actor;
     SkelAnime skeleton;
@@ -77,6 +83,7 @@ struct Saria {
     int signatureCooldown;
     TesseractPartyBody body;
     BowOpening canopyPin;
+    CanopyPathOpening canopyPath;
 };
 
 Saria* companion = nullptr;
@@ -201,6 +208,19 @@ bool AdvancingFast(const Actor& foe, f32 speed) {
 bool ChargingWolfos(const Actor& foe) {
     return foe.id == ACTOR_EN_WF && reinterpret_cast<const EnWf&>(foe).action == WOLFOS_ACTION_RUN_AT_PLAYER &&
            AdvancingFast(foe, foe.speedXZ);
+}
+
+bool CanopyPathBody(const Collider* receiver, u32 damageFlags) {
+    const Actor* target = receiver->actor;
+    if (target->id == ACTOR_EN_TEST) {
+        const auto& stalfos = *reinterpret_cast<const EnTest*>(target);
+        if (receiver != &stalfos.bodyCollider.base || (damageFlags & DMG_SLINGSHOT) ||
+            (stalfos.unk_7C8 == 0xB && (damageFlags & (DMG_ARROW_ICE | DMG_ARROW_LIGHT | DMG_MAGIC_ICE)))) return false;
+    } else if (!Tesseract_IsEventTarget(target) || receiver->shape != COLSHAPE_CYLINDER || receiver->atFlags != AT_NONE) {
+        // The hostile dungeon event actors have one AC cylinder and no shield.
+        return false;
+    }
+    return Tesseract_FieldCleaveBodyTakesDamage(receiver);
 }
 
 bool SariaTechniqueMatches(PlayState* play, Actor* foe, u8 action) {
@@ -477,6 +497,7 @@ void Update(Actor* actor, PlayState* play) {
         CancelShot(saria);
         saria.releaseTicks = 0;
         saria.canopyPin = {};
+        saria.canopyPath = {};
         saria.label = nullptr;
         return;
     }
@@ -484,6 +505,7 @@ void Update(Actor* actor, PlayState* play) {
         CancelShot(saria);
         saria.releaseTicks = 0;
         saria.canopyPin = {};
+        saria.canopyPath = {};
         saria.commandTicks = 0;
         saria.label = "Saria: Downed";
         actor->draw = nullptr;
@@ -813,6 +835,7 @@ void ForgetActor(void* ref) {
         CancelShot(*companion);
     }
     if (companion && companion->canopyPin.target == ref) companion->canopyPin = {};
+    if (companion && companion->canopyPath.target == ref) companion->canopyPath = {};
     if (companion && &companion->actor == ref) {
         companion = nullptr;
     }
@@ -923,6 +946,25 @@ extern "C" f32 Tesseract_SariaCapStalfosJumpslash(PlayState* play, const Actor* 
 
 extern "C" bool Tesseract_SariaCanTarget(PlayState* play, const Actor* actor) {
     return Tesseract_FieldCanTarget(play, actor);
+}
+
+bool Tesseract_UseCanopyPath(PlayState* play, const Collider* receiver, Vec3f origin, u32 damageFlags) {
+    if (!receiver || !companion || companion->body.down || companion->actor.room != play->roomCtx.curRoom.num ||
+        !Tesseract_SariaCombatActive(play) || Tesseract_TrialRunning() ||
+        !EquippedArtifact(TESS_RECRUIT_SARIA, ArtifactEffect::CanopyPath)) return false;
+    auto& opening = companion->canopyPath;
+    const Actor* target = receiver->actor;
+    const u32 age = play->gameplayFrames - opening.frame;
+    if (!target || opening.target != target || age == 0 || age > 60 ||
+        !Tesseract_FieldCanTarget(play, target) || !CanopyPathBody(receiver, damageFlags)) return false;
+    Vec3f aim = target->focus.pos;
+    const s16 turn = static_cast<s16>(Math_Vec3f_Yaw(&opening.origin, &aim) - Math_Vec3f_Yaw(&origin, &aim));
+    if (std::abs(static_cast<int>(turn)) > 0x2000 ||
+        !ClearLine(play, opening.origin, aim) || !ClearLine(play, origin, aim)) return false;
+    opening = {};
+    companion->commandLabel = "Saria: Canopy Path";
+    companion->commandTicks = 20;
+    return true;
 }
 
 extern "C" bool Tesseract_StartPilotBurst(PlayState* play, u8 fighter) {
@@ -1037,6 +1079,14 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
         } else {
             companion->canopyPin = { target, play->gameplayFrames };
         }
+    }
+    if (!shot->artifactImpact && !shot->burst && interrupt && shot->target == target && companion &&
+        !companion->body.down && companion->actor.room == play->roomCtx.curRoom.num && !Tesseract_TrialRunning() &&
+        !target->freezeTimer && CanopyPathBody(receiver, DMG_ARROW_NORMAL) &&
+        ClearLine(play, shot->origin, target->focus.pos) &&
+        EquippedArtifact(TESS_RECRUIT_SARIA, ArtifactEffect::CanopyPath)) {
+        shot->artifactImpact = true;
+        companion->canopyPath = { target, shot->origin, play->gameplayFrames };
     }
     if (ticks > 0) {
         arrowControls.push_back({target, Control::Pin, static_cast<s16>(ticks + std::min(5, sheet.stagger / 5))});

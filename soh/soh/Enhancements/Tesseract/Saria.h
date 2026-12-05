@@ -8,6 +8,7 @@
 bool Tesseract_InitPartyHealth(Actor& actor, u8 fighter);
 bool Tesseract_UpdatePartyHealth(Actor& actor, u8 fighter, bool& down, TesseractFighterSheet& sheet);
 Actor* Tesseract_PilotAlly(u8 fighter, bool includeDowned = false);
+bool Tesseract_UseCanopyPath(PlayState* play, const Collider* receiver, Vec3f origin, u32 damageFlags);
 
 extern "C" {
 #endif

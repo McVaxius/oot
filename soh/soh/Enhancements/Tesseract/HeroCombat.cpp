@@ -7,6 +7,7 @@
 #include "Encounters.h"
 #include "Gear.hpp"
 #include "Progression.h"
+#include "Saria.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ShipInit.hpp"
 
@@ -45,6 +46,7 @@ struct Contact {
 };
 
 struct Projectile {
+    Vec3f origin{};
     bool credited = false;
     u8 stillAimTicks = 0;
     bool runnersDraw = false;
@@ -245,6 +247,7 @@ extern "C" void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow) {
     Actor* lock = player->focusActor;
     const auto shot = projectiles.find(arrow);
     if (shot == projectiles.end()) return;
+    shot->second.origin = arrow->world.pos;
     const bool fieldBow = FieldBow(play, player, arrow);
     shot->second.goblinwise = fieldBow && !Tesseract_TrialRunning() &&
                               EquippedUncommonPrefix(0, UncommonPrefix::Goblinwise);
@@ -435,6 +438,8 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
     if (clean && (info->acHit->atFlags & AT_TYPE_PLAYER) &&
         ((arrow && source->id == ACTOR_EN_ARROW) || magic)) {
         Tesseract_ObserveElementalHit(play, 0, receiver, touch.dmgFlags);
+        if (arrow && FieldBow(play, player, source) &&
+            Tesseract_UseCanopyPath(play, receiver, shot->second.origin, touch.dmgFlags)) damage += 2.0f;
     }
     if (target == &player->actor && (info->acHit->atFlags & AT_TYPE_ENEMY)) {
         return HeroResistDamage(source, touch.effect, damage, steadyDamage);

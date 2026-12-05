@@ -202,7 +202,7 @@ struct Fighter {
     u32 tetherFrame;
     u16 tetherWindow;
     const char* pose;
-    Vec3f shot, velocity;
+    Vec3f shot, velocity, shotOrigin;
     int windup, cooldown, flight, recovery, guarding, signatureCooldown, heroFrame;
     int ward, recentBlock, recentFeint, evade, follow, recoverGuard;
     int temperedGuard, steadyCleave;
@@ -1929,7 +1929,7 @@ void LaunchShot(Fighter& f, Vec3f from, Vec3f aim, float speed) {
                                (flags == DMG_ARROW_LIGHT || flags == DMG_MAGIC_LIGHT) &&
                                TesseractGear::EquippedMagicPrefix(id, TesseractGear::MagicPrefix::Brightchannel);
     f.brightchannelTarget = brightchannel ? f.target : nullptr;
-    f.shot = from;
+    f.shot = f.shotOrigin = from;
     const float ratio = speed / std::max(1.0f, Math_Vec3f_DistXYZ(&from, &aim));
     f.velocity = { (aim.x-from.x)*ratio, (aim.y-from.y)*ratio, (aim.z-from.z)*ratio };
     f.flight = static_cast<int>(std::ceil(f.kit->range / speed));
@@ -4279,6 +4279,10 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     if (id == TESS_RECRUIT_RAURU && cleanHit && !f.burst && !f.credited && !(attack->atFlags & AT_BOUNCED)) {
         Tesseract_ObserveElementalHit(play, id, hurtbox, f.attack.info.toucher.dmgFlags);
     }
+    const bool canopyRanged = (id == TESS_RECRUIT_RAURU && f.action != TESS_ACTION_L100) ||
+                              (id == TESS_RECRUIT_SHEIK && f.action != TESS_ACTION_L40);
+    if (canopyRanged && damage > 0 && !f.burst && !f.credited && cleanHit && hurtbox == target &&
+        attack == &f.attack.base && Tesseract_UseCanopyPath(play, target, f.shotOrigin, f.attack.info.toucher.dmgFlags)) damage += 2.0f;
     if (sweepHit) ApplyGuardSweepPush(play, f.guardSweep, *sweepHit);
     else if (riposte) f.credited = true;
     else CreditHit(f);
