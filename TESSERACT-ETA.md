@@ -1,5 +1,31 @@
 # Tesseract Windows RC progress and ETA
 
+## 2026-12-05 · America/Toronto
+
+**Current as of 01:27 EST.** **194 of 400 affix IDs verified**, with **206 remaining** and **4 of 7 stages passed**. The Windows RC estimate is **14 to 27 active development days**, or **17 to 20 days** at 15 verified IDs per day. Stage 6 has a separate, unmeasured review period.
+
+| Launch affix pool | At opening | Verified now | Remaining |
+| --- | ---: | ---: | ---: |
+| Creature prefixes | 59 | 66/100 | 34 |
+| Creature suffixes | 29 | 29/100 | 71 |
+| Equipment prefixes | 47 | 49/100 | 51 |
+| Equipment suffixes | 49 | 50/100 | 50 |
+| **Total** | **184** | **194/400** | **206** |
+
+The opening baseline was `71ed73ba2`. The latest counted commit is `423478a5f`. Progression and combat rewards, the integrated Windows RC check, and presentation remain open. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+
+**First verified batch.** At `6ce704267`, December 5 has added **4 IDs** in **1 qualifying commit**. The committed totals are **CP 63, CS 29, EP 47 and ES 49**, or **188/400** with **212 remaining**. On build 93, Bellheaded interrupted Link's bow draw without spending his arrow. Gravelspitting's stone rose and fell before taking 3 HP. Shardcast fired three projectiles after its windup and a Deku Nut cancelled an earlier volley. Ricocheting bounced once, hit Link on one shot, and stopped at the second floor on a dodged shot. The four matched rules-38 controls kept their previous affixes. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
+**Third Cup verified.** Build 94 awarded the Rare Prism Focus from Morpha and reopened the earned copy. Ruto saved two successful wards, reopened that same save and received the refund on the third. Rauru independently received the same refund. December 5 now has **5 verified IDs in 2 feature commits**. The committed total is **189/400** (CP 63, CS 29, EP 47, ES 50), with **211 remaining**. Four of seven stages have passed. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
+**Forest Temple casts verified.** On build 95, Threadcasting slowed Link to 55% of his normal travel speed. Siphoning healed the attacking Wolfos only after the marked shot damaged Link. Sparkthrowing charged and fired a fast bolt that Link could block. The matching earlier rules produced none of those casts. December 5 has added **8 verified IDs in 3 feature commits**. The committed total is **192/400** (CP 66, CS 29, EP 47, ES 50), with **208 remaining**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
+**Blunt and Flimsy verified.** On build 95, Blunt reduced a Master Sword cut from 2 HP to 1 and left the thrust at 2. Flimsy increased shield recoil from 18 to 22.5 and slowed the recoil animation by 25%. Both affixes came from native rewards and survived separate cold loads. December 5 has added **10 verified IDs in 4 feature commits**. The committed total is **194/400** (CP 66, CS 29, EP 49, ES 50), with **206 remaining**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
+
+December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
+
+**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 206 IDs would take 21, 14, and 11 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **14 to 27 active days**, with **17 to 20** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
+
 ## 2026-12-04 · America/Toronto
 
 **December 4 close at 23:57 EST.** **4 of 7 stages passed.** Build and regressions, the first playable fight, the campaign party, and seeded New Game+ passed on Windows. Progression and combat rewards (stage 3), the Windows release candidate (stage 5), and presentation and weapon handling (stage 6) remain open. Stage 6 was added to the revised working plan. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint) [Stage 6](docs/tesseract-plan.md#stage-6-presentation-and-weapon-handling)
@@ -124,27 +150,3 @@ The rules-26 Release linked at 18:32:15 EST. Its four new IDs landed at 18:46:05
 The age-83 Release linked at 20:06:53 EST. Saria's normal bow presentation landed at 20:22:08 EST, **15 minutes 15 seconds** after link. The age-84 Release linked at 20:20:32 EST. Leaking Flask and Thin Coat landed at 20:25:48 EST (**5 minutes 16 seconds**), the rules-27 default at 20:31:52 EST (**11 minutes 20 seconds**), and Pouchsniff and Wardseeker at 20:32:59 EST (**12 minutes 27 seconds**). The Saria and default commits added zero affix IDs. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 The age-86 build linked at 21:06:09 EST. Rear Guard, False Retreat and Pitted were committed by 21:32:03 EST, **25 minutes 54 seconds** later. The age-87 build linked at 21:37:50 EST. Ironroot landed at 21:53:56 EST, **16 minutes 6 seconds** later. These windows include the native comparisons and local commits. The fixtures and source were already prepared. The age-88 build linked at 21:58:15 EST. Ashen Witnesses landed at 22:31:06 EST, **32 minutes 51 seconds** later. Borrowed Blade landed at 22:40:38 EST, 42 minutes 23 seconds after the same link. Build 89 verified both rules-36 drawbacks. Link's measured aim correction fell from 372 to 331 with either drawback and to 291 with both. Saria's primary Focus shot shifted 200 units per drawback and her secondary kept its original aim. The Kokiri shop charged 2,552 rupees for Warped at OTESS 45, compared with 3,080 for the earlier-rule bow. Both sold listings and purse balances persisted in separate cold loads. At OTESS 69559, the Forest Wolfos dropped Cold Fingers under rules 36 and the earlier unnamed wraps under rules 35. Both earned items survived cold loads. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
-
-## 2026-12-05 · America/Toronto
-
-**Opening baseline.** At the Toronto date boundary, `71ed73ba2` held **184 of 400 verified IDs**, with **216 remaining** and **4 of 7 stages passed**. Fresh campaigns and New Game+ start at rules 38. Progression and combat rewards, final Windows RC acceptance, and presentation and weapon handling are open. Explicit rules 39 and 40 are still under native verification. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
-
-| Launch affix pool | Verified at opening | Remaining |
-| --- | ---: | ---: |
-| Creature prefixes (CP) | 59/100 | 41 |
-| Creature suffixes (CS) | 29/100 | 71 |
-| Equipment prefixes (EP) | 47/100 | 53 |
-| Equipment suffixes (ES) | 49/100 | 51 |
-| **Total** | **184/400** | **216** |
-
-**First verified batch.** At `6ce704267`, December 5 has added **4 IDs** in **1 qualifying commit**. The committed totals are **CP 63, CS 29, EP 47 and ES 49**, or **188/400** with **212 remaining**. On build 93, Bellheaded interrupted Link's bow draw without spending his arrow. Gravelspitting's stone rose and fell before taking 3 HP. Shardcast fired three projectiles after its windup and a Deku Nut cancelled an earlier volley. Ricocheting bounced once, hit Link on one shot, and stopped at the second floor on a dodged shot. The four matched rules-38 controls kept their previous affixes. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
-
-**Third Cup verified.** Build 94 awarded the Rare Prism Focus from Morpha and reopened the earned copy. Ruto saved two successful wards, reopened that same save and received the refund on the third. Rauru independently received the same refund. December 5 now has **5 verified IDs in 2 feature commits**. The committed total is **189/400** (CP 63, CS 29, EP 47, ES 50), with **211 remaining**. Four of seven stages have passed. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
-
-**Forest Temple casts verified.** On build 95, Threadcasting slowed Link to 55% of his normal travel speed. Siphoning healed the attacking Wolfos only after the marked shot damaged Link. Sparkthrowing charged and fired a fast bolt that Link could block. The matching earlier rules produced none of those casts. December 5 has added **8 verified IDs in 3 feature commits**. The committed total is **192/400** (CP 66, CS 29, EP 47, ES 50), with **208 remaining**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
-
-**Blunt and Flimsy verified.** On build 95, Blunt reduced a Master Sword cut from 2 HP to 1 and left the thrust at 2. Flimsy increased shield recoil from 18 to 22.5 and slowed the recoil animation by 25%. Both affixes came from native rewards and survived separate cold loads. December 5 has added **10 verified IDs in 4 feature commits**. The committed total is **194/400** (CP 66, CS 29, EP 49, ES 50), with **206 remaining**. [Windows receipts](docs/tesseract-plan.md#execution-checkpoint)
-
-December 4 delivered **44 verified IDs** and **68 qualifying first-parent commits**, including work prepared earlier. December 5 has only a partial day of observations.
-
-**Windows RC estimate.** At 10, 15, and 20 verified IDs per active day, the remaining 206 IDs would take 21, 14, and 11 active days, respectively. Allowing 3 to 6 additional active days for remaining field checks and the final Windows pass gives **14 to 27 active days**, with **17 to 20** at 15 IDs per day. These are planning rates carried forward from December 4. Stage 6 follows the Windows RC and has no measured duration. [Staged implementation and acceptance](docs/tesseract-plan.md#staged-implementation-and-acceptance)
