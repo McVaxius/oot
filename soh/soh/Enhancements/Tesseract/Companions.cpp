@@ -197,6 +197,8 @@ struct ForgedHorizonHit {
     bool confirmed;
 };
 
+enum class StrikeBearing : u8 { Unknown, Melee, Projectile };
+
 struct Fighter {
     Actor actor;
     SkelAnime skel;
@@ -227,6 +229,9 @@ struct Fighter {
     const char* pose;
     Vec3f shot, velocity, shotOrigin;
     u32 lightShotContactFrame;
+    u32 strikeBearingFrame;
+    Vec3f strikeBearingVector;
+    StrikeBearing strikeBearing;
     int windup, cooldown, flight, recovery, guarding, signatureCooldown, heroFrame;
     u8 hitProtection;
     u8 thirdBeatStagger;
@@ -2028,15 +2033,23 @@ void Spark(PlayState* play, Vec3f point, Color_RGBA8 color) {
     EffectSsKiraKira_SpawnFocused(play, &point, &vel, &accel, &white, &color, 900, 8);
 }
 
-void SubmitHit(PlayState* play, Fighter& f, Vec3f pos, int radius, bool fromFlight = false) {
+void SubmitHit(PlayState* play, Fighter& f, Vec3f pos, int radius,
+               StrikeBearing bearing = StrikeBearing::Unknown) {
     auto& dim = f.attack.dim;
     dim.radius = radius;
     dim.height = radius * 2;
     dim.pos = { static_cast<s16>(pos.x), static_cast<s16>(pos.y - radius), static_cast<s16>(pos.z) };
     f.attack.base.atFlags |= AT_ON;
     const s32 slot = CollisionCheck_SetAT(play, &play->colChkCtx, &f.attack.base);
+    f.strikeBearing = slot >= 0 ? bearing : StrikeBearing::Unknown;
+    f.strikeBearingFrame = play->gameplayFrames + 1;
+    if (f.strikeBearing == StrikeBearing::Melee) {
+        f.strikeBearingVector = f.actor.world.pos;
+    } else if (f.strikeBearing == StrikeBearing::Projectile) {
+        f.strikeBearingVector = f.velocity;
+    }
     if (f.kit->id == TESS_RECRUIT_RAURU || f.kit->id == TESS_RECRUIT_NAVI) {
-        f.lightShotContactFrame = fromFlight && slot >= 0 ? play->gameplayFrames + 1 : 0;
+        f.lightShotContactFrame = bearing == StrikeBearing::Projectile && slot >= 0 ? play->gameplayFrames + 1 : 0;
     }
 }
 
@@ -2051,7 +2064,7 @@ void ImpaIntercept(PlayState* play, Fighter& impa, Vec3f at) {
     impa.actor.shape.rot.y = Actor_WorldYawTowardActor(&impa.actor, impa.target);
     Vec3f strike = impa.target->world.pos;
     strike.y = at.y + 28.0f;
-    SubmitHit(play, impa, strike, 19);
+    SubmitHit(play, impa, strike, 19, StrikeBearing::Melee);
     Spark(play, Origin(impa), impa.kit->color);
     Spark(play, strike, impa.kit->color);
 }
@@ -2407,7 +2420,7 @@ void Fire(PlayState* play, Fighter& f) {
     // Hookshot establishes the tether. Water takes the native projectile damage response.
     f.attack.info.toucher.dmgFlags = waterAttack ? DMG_ARROW_NORMAL : f.kit->damage;
     if (IsThrustCounter(f)) {
-        SubmitHit(play, f, first, 16);
+        SubmitHit(play, f, first, 16, StrikeBearing::Melee);
         Spark(play, first, f.kit->color);
         return;
     }
@@ -2427,7 +2440,7 @@ void Fire(PlayState* play, Fighter& f) {
         const Vec3f primary = f.target->world.pos;
         aim = { (primary.x + peer.x) * 0.5f, (primary.y + peer.y) * 0.5f + 25.0f,
                 (primary.z + peer.z) * 0.5f };
-        SubmitHit(play, f, aim, GuardSweepRadius);
+        SubmitHit(play, f, aim, GuardSweepRadius, StrikeBearing::Melee);
         Spark(play, aim, f.kit->color);
         return;
     }
@@ -2443,14 +2456,14 @@ void Fire(PlayState* play, Fighter& f) {
             Spark(play, above, f.kit->color);
             aim.y += 8.0f;
         }
-        SubmitHit(play, f, aim, 18);
+        SubmitHit(play, f, aim, 18, StrikeBearing::Melee);
         Spark(play, aim, f.kit->color);
         return;
     }
     if (riposte) {
         f.heavyBlock = nullptr;
         aim.y = f.target->world.pos.y + 25.0f;
-        SubmitHit(play, f, aim, 19);
+        SubmitHit(play, f, aim, 19, StrikeBearing::Melee);
         Spark(play, aim, f.kit->color);
         return;
     }
@@ -2468,7 +2481,7 @@ void Fire(PlayState* play, Fighter& f) {
     if (feintFollowup) {
         if (f.action == TESS_ACTION_L40) {
             f.attack.info.toucher.dmgFlags = DMG_SLASH_MASTER;
-            SubmitHit(play, f, aim, 16);
+            SubmitHit(play, f, aim, 16, StrikeBearing::Melee);
             Spark(play, aim, f.kit->color);
         } else {
             // Stalfos use the native arrow damage entry for the needle follow-up.
@@ -2576,7 +2589,7 @@ void Fire(PlayState* play, Fighter& f) {
         const float reach = std::min(ScoutSpearRange - 16.0f, Actor_WorldDistXZToActor(&f.actor, f.target));
         from.x += Math_SinS(f.actor.shape.rot.y) * reach;
         from.z += Math_CosS(f.actor.shape.rot.y) * reach;
-        SubmitHit(play, f, from, 18);
+        SubmitHit(play, f, from, 18, StrikeBearing::Melee);
         Spark(play, from, f.kit->color);
         return;
     }
@@ -2590,7 +2603,8 @@ void Fire(PlayState* play, Fighter& f) {
         float reach = std::min(f.kit->range - 16, Actor_WorldDistXZToActor(&f.actor, f.target));
         from.x += Math_SinS(f.actor.shape.rot.y) * reach;
         from.z += Math_CosS(f.actor.shape.rot.y) * reach;
-        SubmitHit(play, f, from, f.burst || f.action == TESS_ACTION_L100 ? 62 : id == TESS_RECRUIT_BIGGORON ? 42 : 25);
+        const int radius = f.burst || f.action == TESS_ACTION_L100 ? 62 : id == TESS_RECRUIT_BIGGORON ? 42 : 25;
+        SubmitHit(play, f, from, radius, StrikeBearing::Melee);
         Spark(play, from, f.kit->color);
         return;
     }
@@ -2607,7 +2621,8 @@ void TickShot(PlayState* play, Fighter& f) {
     --f.flight;
     f.shot = next;
     Spark(play, next, f.kit->color);
-    SubmitHit(play, f, next, IsNabooruMirror(f) && f.action == TESS_ACTION_L100 ? 8 : 14, true);
+    const int radius = IsNabooruMirror(f) && f.action == TESS_ACTION_L100 ? 8 : 14;
+    SubmitHit(play, f, next, radius, StrikeBearing::Projectile);
 }
 
 void CreditHit(Fighter& f) {
@@ -4104,6 +4119,30 @@ bool Tesseract_FieldLightShotYaw(PlayState* play, const Collider* attack, const 
             std::hypot(velocity.x, velocity.z) <= 0.01f) return false;
         *yaw = Math_Atan2S(velocity.z, velocity.x);
         return true;
+    }
+    return false;
+}
+
+bool Tesseract_FieldAttackBearing(PlayState* play, const Collider* attack, const ColliderInfo* element,
+                                  const Actor* receiver, s16* bearing) {
+    for (const Fighter* fighter : active) {
+        if (!fighter || attack != &fighter->attack.base || element != &fighter->attack.info ||
+            fighter->strikeBearingFrame != play->gameplayFrames) continue;
+        Vec3f vector = fighter->strikeBearingVector;
+        switch (fighter->strikeBearing) {
+            case StrikeBearing::Melee: {
+                Vec3f target = receiver->world.pos;
+                if (Math_Vec3f_DistXZ(&target, &vector) <= 1.0f) return false;
+                *bearing = Math_Vec3f_Yaw(&target, &vector);
+                return true;
+            }
+            case StrikeBearing::Projectile:
+                if (std::hypot(vector.x, vector.z) <= 0.01f) return false;
+                *bearing = static_cast<s16>(Math_Atan2S(vector.z, vector.x) + 0x8000);
+                return true;
+            default:
+                return false;
+        }
     }
     return false;
 }

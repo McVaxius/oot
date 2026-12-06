@@ -2,17 +2,17 @@
 
 ## 2026-12-06 · America/Toronto
 
-**233 of 400 affix IDs verified**, up one from the December 6 opening. **167 remain** and **4 of 7 stages have passed**. The planning range remains **12 to 23 active development days** to the Windows RC, or **15 to 18** at 15 verified IDs per active day. December 5 added 48 IDs. Today's opening commit is `4c1244353`.
+**234 of 400 affix IDs verified**, up two from the December 6 opening. **166 remain** and **4 of 7 stages have passed**. The planning range remains **12 to 23 active development days** to the Windows RC, or **15 to 18** at 15 verified IDs per active day. December 5 added 48 IDs. Today's opening commit is `4c1244353`.
 
 | Affix pool | At opening | Verified now | Remaining |
 | --- | ---: | ---: | ---: |
-| Creature prefixes | 82 | 82/100 | 18 |
+| Creature prefixes | 82 | 83/100 | 17 |
 | Creature suffixes | 40 | 40/100 | 60 |
 | Equipment prefixes | 50 | 50/100 | 50 |
 | Equipment suffixes | 60 | 61/100 | 39 |
-| **Total** | **232** | **233/400** | **167** |
+| **Total** | **232** | **234/400** | **166** |
 
-Late Relief passed native potion, Gohma award, cold Gear Details and standalone Windows compilation checks. Quenched also passed its field comparison on the same Forest Temple Stalfos. Ruto dealt 1 damage fitted and 2 with the prefix cleared or under earlier rules. Its Morpha award and cold loads remain open. The approved child and adult Linkle Forest outfits are recorded in the review-host handoff. Stage 6 acceptance remains open. [Execution checkpoint](docs/tesseract-plan.md#december-6-resume-from-build-119) · [Linkle handoff](docs/tesseract-linkle-v4-handoff.md)
+Sounding turned toward a real unseen arrow in two updates. The earlier-rules Wolfos took four updates after the same hit. Late Relief passed native potion, Gohma award, cold Gear Details and standalone Windows compilation checks. Quenched also passed its field comparison on the same Forest Temple Stalfos. Ruto dealt 1 damage fitted and 2 with the prefix cleared or under earlier rules. Its Morpha award and cold loads remain open. The approved child and adult Linkle Forest outfits are recorded in the review-host handoff. Stage 6 acceptance remains open. [Execution checkpoint](docs/tesseract-plan.md#december-6-resume-from-build-119) · [Linkle handoff](docs/tesseract-linkle-v4-handoff.md)
 
 ## 2026-12-05 · America/Toronto
 

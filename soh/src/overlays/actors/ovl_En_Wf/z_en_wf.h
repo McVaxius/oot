@@ -122,6 +122,10 @@ typedef struct EnWf {
     s16 hauntboundYaw;
     u8 hauntboundTicks;
     bool hauntboundPending;
+    u32 soundingHitFrame;
+    s16 soundingHitYaw;
+    s16 soundingYaw;
+    bool soundingTurning;
     const Actor* brokenPatternTarget;
     bool brokenPatternRegistered;
 } EnWf;

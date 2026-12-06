@@ -1117,6 +1117,8 @@ void EnWf_BackflipAway(EnWf* this, PlayState* play) {
 }
 
 void EnWf_SetupStunned(EnWf* this) {
+    this->soundingTurning = false;
+
     if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
         this->actor.speedXZ = 0.0f;
     }
@@ -1153,6 +1155,8 @@ void EnWf_Stunned(EnWf* this, PlayState* play) {
 }
 
 void EnWf_SetupDamaged(EnWf* this) {
+    this->soundingTurning = false;
+
     Animation_MorphToPlayOnce(&this->skelAnime, &gWolfosDamagedAnim, -4.0f);
 
     if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
@@ -1184,9 +1188,12 @@ void EnWf_Damaged(EnWf* this, PlayState* play) {
         this->unk_300 = false;
     }
 
-    Math_SmoothStepToS(&this->actor.shape.rot.y, this->actor.yawTowardsPlayer, 1, 4500, 0);
-
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
+    const bool sounding = affix == TESS_CREATURE_SOUNDING && this->soundingTurning &&
+                          Tesseract_FieldActive(play) && !Tesseract_TrialRunning();
+    Math_SmoothStepToS(&this->actor.shape.rot.y, sounding ? this->soundingYaw : this->actor.yawTowardsPlayer, 1,
+                       sounding ? 9000 : 4500, 0);
+
     if (affix == TESS_CREATURE_ORDINARY) {
         this->skelAnime.playSpeed = Tesseract_CreatureDominant(play, &this->actor) ? 1.5f : 1.0f;
     }
@@ -1642,6 +1649,12 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                         Enemy_StartFinishingBlow(play, &this->actor);
                     } else if (!splitTell || brokeFeint) {
                         EnWf_SetupDamaged(this);
+                        if (affix == TESS_CREATURE_SOUNDING && health < healthBefore &&
+                            this->soundingHitFrame && this->soundingHitFrame == play->gameplayFrames) {
+                            this->soundingTurning = true;
+                            this->soundingYaw = this->soundingHitYaw;
+                            Tesseract_CreatureTell(play, &this->actor);
+                        }
                         if (sharedFooting) this->actor.speedXZ *= 0.5f;
                         if (affix == TESS_CREATURE_GRUDGING && this->actor.colChkInfo.damage > 0) {
                             Tesseract_GrudgingStagger(play, &this->actor, incoming, other);

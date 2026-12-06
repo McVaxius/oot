@@ -72,6 +72,7 @@ constexpr u16 CreatureTerrainTacticsRules = 62;
 constexpr u16 CreatureDimmingWardsRules = 63;
 constexpr u16 CreaturePositioningRules = 65;
 constexpr u16 CreatureHauntboundRules = 66;
+constexpr u16 CreatureWolfosReactionRules = 67;
 constexpr u16 CreatureLaneCastRules = 69;
 constexpr u16 CreaturePatternShellRules = 71;
 constexpr f32 BrokenPatternStep = 36.0f;
@@ -326,6 +327,8 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_POWER_DRAIN, Jabu, "of the Power Drain",
       "The first gold dive that hurts a fighter drains up to 3 Power",
       "Block or dodge the gold dive to keep your Power!" },
+    { TESS_CREATURE_SOUNDING, Forest, "Sounding", "Turns faster toward unseen weapon hits and tracked shots",
+      "It turns quickly toward hits from outside its view!" },
     { TESS_CREATURE_TWIN_LANES, Forest, "of the Twin Lanes", "Alternates its shots between two marked lanes",
       "Watch the sparks to see which lane it will fire down!" },
     { TESS_CREATURE_BROKEN_PATTERN, Forest, "of the Broken Pattern",
@@ -644,6 +647,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreaturePositioningRules &&
             (affix.id == TESS_CREATURE_GATEWATCHING || affix.id == TESS_CREATURE_CROWDSHY)) continue;
         if (save.rulesVersion < CreatureHauntboundRules && affix.id == TESS_CREATURE_HAUNTBOUND) continue;
+        if (save.rulesVersion < CreatureWolfosReactionRules && affix.id == TESS_CREATURE_SOUNDING) continue;
         if (save.rulesVersion < CreatureLaneCastRules && IsLaneCast(affix.id)) continue;
         if (save.rulesVersion < CreaturePatternShellRules && affix.id == TESS_CREATURE_BROKEN_PATTERN) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -2934,18 +2938,11 @@ static void ObserveHauntboundLight(PlayState* play, const Collider* receiver, co
     }
 }
 
-extern "C" bool Tesseract_SplitTellSideHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
-    if (!receiver || !receiver->actor || !current.room || !InRoom(play, *current.room) || !GET_PLAYER(play) ||
-        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT || !hit ||
-        !hit->acHit || !hit->acHitInfo || !receiver->ac || hit->acHit->actor != receiver->ac) return false;
-
-    auto* owner = RiphunterFighter(play, NativeHitFighter(play, hit));
-    if (!owner) return false;
+static bool CreatureHitBearing(const Collider* receiver, const ColliderInfo* hit, const Actor* owner, s16* bearing) {
     auto* wolf = receiver->actor;
     const auto* source = receiver->ac;
-    s16 bearing;
     if (source->id == ACTOR_EN_ARROW) {
-        bearing = static_cast<s16>(source->world.rot.y + 0x8000);
+        *bearing = static_cast<s16>(source->world.rot.y + 0x8000);
     } else {
         Vec3f origin = source->world.pos;
         if (source != owner) {
@@ -2971,10 +2968,70 @@ extern "C" bool Tesseract_SplitTellSideHit(PlayState* play, const Collider* rece
             origin = { static_cast<f32>(center->x), static_cast<f32>(center->y), static_cast<f32>(center->z) };
         }
         if (Math_Vec3f_DistXZ(&wolf->world.pos, &origin) <= 1.0f) return false;
-        bearing = Math_Vec3f_Yaw(&wolf->world.pos, &origin);
+        *bearing = Math_Vec3f_Yaw(&wolf->world.pos, &origin);
     }
-    const int side = std::abs(static_cast<int>(static_cast<s16>(bearing - wolf->shape.rot.y)));
+    return true;
+}
+
+extern "C" bool Tesseract_SplitTellSideHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    if (!receiver || !receiver->actor || !current.room || !InRoom(play, *current.room) || !GET_PLAYER(play) ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT || !hit ||
+        !hit->acHit || !hit->acHitInfo || !receiver->ac || hit->acHit->actor != receiver->ac) return false;
+
+    const Actor* owner = RiphunterFighter(play, NativeHitFighter(play, hit));
+    s16 bearing;
+    if (!owner || !CreatureHitBearing(receiver, hit, owner, &bearing)) return false;
+    const int side = std::abs(static_cast<int>(static_cast<s16>(bearing - receiver->actor->shape.rot.y)));
     return side >= 0x2AAA && side <= 0x5555;
+}
+
+static bool SoundingBearing(PlayState* play, const Collider* receiver, const ColliderInfo* hit, s16* bearing) {
+    if ((receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        !hit->acHit || !hit->acHitInfo || !receiver->ac || hit->acHit->actor != receiver->ac ||
+        !(hit->acHit->atFlags & AT_TYPE_PLAYER)) return false;
+
+    const Actor* source = receiver->ac;
+    if (source->id == ACTOR_EN_ARROW) {
+        const auto& arrow = *reinterpret_cast<const EnArrow*>(source);
+        if (arrow.actor.parent || arrow.isCsNut || hit->acHit != &arrow.collider.base ||
+            hit->acHitInfo != &arrow.collider.info) return false;
+        *bearing = static_cast<s16>(arrow.actor.world.rot.y + 0x8000);
+        return true;
+    }
+
+    const Actor* owner = RiphunterFighter(play, NativeHitFighter(play, hit));
+    if (!owner) return false;
+    const auto* player = GET_PLAYER(play);
+    if (source == &player->actor) {
+        const auto& left = player->meleeWeaponQuads[0];
+        const auto& right = player->meleeWeaponQuads[1];
+        if ((hit->acHit != &left.base || hit->acHitInfo != &left.info) &&
+            (hit->acHit != &right.base || hit->acHitInfo != &right.info)) return false;
+    } else if (source == owner) {
+        return Tesseract_FieldAttackBearing(play, hit->acHit, hit->acHitInfo, receiver->actor, bearing);
+    }
+    return CreatureHitBearing(receiver, hit, owner, bearing);
+}
+
+static void ObserveSounding(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    if (!Tesseract_FieldActive(play) || Tesseract_TrialRunning() || !current.room || !InRoom(play, *current.room)) return;
+    auto& wolf = *reinterpret_cast<EnWf*>(receiver->actor);
+    const auto& body = wolf.colliderCylinderBody;
+    const auto& tail = wolf.colliderCylinderTail;
+    if (body.base.acFlags & AC_HIT) {
+        if (receiver != &body.base || ((tail.base.acFlags & AC_HIT) &&
+            (tail.info.acHit != hit->acHit || tail.info.acHitInfo != hit->acHitInfo))) return;
+    } else if (receiver != &tail.base) {
+        return;
+    }
+
+    s16 bearing;
+    if (SoundingBearing(play, receiver, hit, &bearing) &&
+        std::abs(static_cast<int>(static_cast<s16>(bearing - wolf.actor.shape.rot.y))) > 0x4000) {
+        wolf.soundingHitFrame = play->gameplayFrames;
+        wolf.soundingHitYaw = bearing;
+    }
 }
 
 extern "C" void Tesseract_GrudgingStagger(PlayState* play, Actor* wolf, const ColliderInfo* hit,
@@ -3319,8 +3376,10 @@ f32 EmptyBannerDamage(const Collider* attack, const Collider* target, const Coll
 
 extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                               const ColliderInfo* hit, f32 damage, f32* steadyDamage) {
-    if (damage > 0.0f && Tesseract_CreatureAffix(target->actor) == TESS_CREATURE_HAUNTBOUND) {
-        ObserveHauntboundLight(play, target, hit);
+    if (damage > 0.0f) {
+        const auto affix = Tesseract_CreatureAffix(target->actor);
+        if (affix == TESS_CREATURE_HAUNTBOUND) ObserveHauntboundLight(play, target, hit);
+        if (affix == TESS_CREATURE_SOUNDING) ObserveSounding(play, target, hit);
     }
     if (current.affix && (current.affix->id == TESS_CREATURE_ASHEN_WITNESSES ||
                           current.affix->id == TESS_CREATURE_BORROWED_BLADE) &&
