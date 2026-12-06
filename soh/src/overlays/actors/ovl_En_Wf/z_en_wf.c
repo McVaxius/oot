@@ -1969,6 +1969,7 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
             }
             break;
         case TESS_CREATURE_TWIN_LANES:
+        case TESS_CREATURE_UNSPENT_WRATH:
         case TESS_CREATURE_BELLHEADED:
         case TESS_CREATURE_GRAVELSPITTING:
         case TESS_CREATURE_SHARDCAST:
@@ -2316,6 +2317,8 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
     s32 before = this->action;
     const f32 beforeSlashFrame = this->skelAnime.curFrame;
+    const bool unreleasedWrathCast = affix == TESS_CREATURE_UNSPENT_WRATH && before == WOLFOS_ACTION_AFFIX &&
+                                    this->affixMode == WOLFOS_AFFIX_BRACE && this->affixTicks > this->affixActiveTicks;
     u8 health = this->actor.colChkInfo.health;
     if (affix == TESS_CREATURE_CRACKED_FLOOR && before == WOLFOS_ACTION_SLASH &&
         this->colliderSpheres.base.atFlags & (AT_HIT | AT_BOUNCED)) this->affixSlashContact = true;
@@ -2334,7 +2337,8 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         Tesseract_CreatureLowHealthHit(play, &this->actor, health);
     }
     if (before == WOLFOS_ACTION_AFFIX &&
-        (affix == TESS_CREATURE_ROOTCALLING || affix == TESS_CREATURE_MASKWEAVING) &&
+        (affix == TESS_CREATURE_ROOTCALLING || affix == TESS_CREATURE_MASKWEAVING ||
+         (unreleasedWrathCast && this->actor.colChkInfo.health)) &&
         (this->action == WOLFOS_ACTION_STUNNED ||
          (this->action == WOLFOS_ACTION_DAMAGED && this->actor.colChkInfo.health < health))) {
         Tesseract_CreatureInterrupted(play, &this->actor);

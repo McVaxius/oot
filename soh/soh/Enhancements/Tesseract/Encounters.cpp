@@ -104,6 +104,9 @@ constexpr f32 ShardSpeed = 9.0f;
 constexpr f32 LaneCastRange = 144.0f;
 constexpr s16 LaneCastFlightTicks = 16;
 constexpr s16 TwinLaneOffset = 0x0900;
+constexpr u32 UnspentWrathTicks = 150;
+constexpr u8 UnspentWrathCap = 2;
+constexpr Color_RGBA8 UnspentWrathColor{ 255, 92, 73, 255 };
 constexpr f32 RicochetSpeed = 7.5f;
 constexpr f32 ThreadSpeed = 8.0f;
 constexpr f32 SiphonSpeed = 10.0f;
@@ -331,6 +334,9 @@ constexpr CreatureAffix Affixes[] = {
       "It turns quickly toward hits from outside its view!" },
     { TESS_CREATURE_TWIN_LANES, Forest, "of the Twin Lanes", "Alternates its shots between two marked lanes",
       "Watch the sparks to see which lane it will fire down!" },
+    { TESS_CREATURE_UNSPENT_WRATH, Forest, "of Unspent Wrath",
+      "An interrupted cast adds up to 2 claw damage for 150 ticks",
+      "Guard its claws while the red sparks last!" },
     { TESS_CREATURE_BROKEN_PATTERN, Forest, "of the Broken Pattern",
       "Sidesteps after two committed slashes at the same fighter",
       "Expect a sidestep after its second slash at the same fighter!" },
@@ -451,6 +457,8 @@ struct Encounter {
     CreatureHazard hazards[3]{};
     Rootcall rootcall{};
     u32 maskWardUntil = 0;
+    u32 unspentWrathFrame = 0;
+    u8 unspentWrath = 0;
     bool twinLaneRight = false;
     u32 lowHealthUntil = 0;
     u32 hardenedFrom = 0;
@@ -530,7 +538,7 @@ bool IsCreatureFieldCast(TesseractCreatureAffix id) {
 }
 
 bool IsLaneCast(TesseractCreatureAffix id) {
-    return id == TESS_CREATURE_TWIN_LANES;
+    return id == TESS_CREATURE_TWIN_LANES || id == TESS_CREATURE_UNSPENT_WRATH;
 }
 
 bool IsCreatureCast(TesseractCreatureAffix id) {
@@ -2009,6 +2017,10 @@ bool LaneCastClear(PlayState* play, const Actor& actor, const Vec3f& start, s16 
            ClearLine(play, start, Along(start, yaw, LaneCastRange));
 }
 
+u8 UnspentWrathBonus(PlayState* play) {
+    return play->gameplayFrames - current.unspentWrathFrame <= UnspentWrathTicks ? current.unspentWrath : 0;
+}
+
 bool AdvanceCast(PlayState* play, CreatureHazard& hazard, f32 speed, bool bouncing, Actor* owner) {
     auto from = hazard.point;
     auto next = Along(from, hazard.yaw, speed);
@@ -2086,7 +2098,7 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
             return;
         }
         Mark(play, hazard.point, { 197, 220, 235, 255 });
-        if (elapsed == 0) current.twinLaneRight = !current.twinLaneRight;
+        if (id == TESS_CREATURE_TWIN_LANES && elapsed == 0) current.twinLaneRight = !current.twinLaneRight;
         return;
     }
     const bool shard = id == TESS_CREATURE_SHARDCAST;
@@ -2605,6 +2617,15 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
             constexpr f32 WrathfulDamage = 2.0f;
             if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += WrathfulDamage;
             return damage + WrathfulDamage;
+        }
+    }
+    if (id == TESS_CREATURE_UNSPENT_WRATH && damage > 0.0f && CastOwnerActive(play, attack->actor)) {
+        const auto* wolf = reinterpret_cast<const EnWf*>(attack->actor);
+        const f32 bonus = UnspentWrathBonus(play);
+        if (bonus > 0.0f && attack == &wolf->colliderSpheres.base && wolf->action == WOLFOS_ACTION_SLASH &&
+            wolf->slashStatus > 0 && FighterId(play, target) < TESS_RECRUIT_COUNT) {
+            if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += bonus;
+            return damage + bonus;
         }
     }
     const bool ring = Tesseract_CreatureLightRing(attack);
@@ -3315,6 +3336,14 @@ extern "C" void Tesseract_CreatureWaterHit(PlayState* play, Actor* target) {
 
 extern "C" void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor) {
     const auto affix = Tesseract_CreatureAffix(actor);
+    if (affix == TESS_CREATURE_UNSPENT_WRATH && CastOwnerActive(play, actor)) {
+        const int stacks = UnspentWrathBonus(play) + 1;
+        current.unspentWrath = static_cast<u8>(std::min(stacks, int(UnspentWrathCap)));
+        current.unspentWrathFrame = play->gameplayFrames;
+        Tesseract_CreatureTell(play, actor);
+        DefenseSparks(play, actor, UnspentWrathColor);
+        return;
+    }
     if (affix == TESS_CREATURE_MASKWEAVING && current.maskWardUntil) {
         current.maskWardUntil = 0;
         DefenseSparks(play, actor, MaskWardColor);
@@ -4195,7 +4224,7 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
             ClearLine(play, start, aim) && ClearLine(play, start, Along(start, yaw, 18.0f));
     }
     if (IsLaneCast(id)) {
-        const s16 lane = TwinLaneYaw(yaw);
+        const s16 lane = id == TESS_CREATURE_TWIN_LANES ? TwinLaneYaw(yaw) : yaw;
         return distance >= 76.0f && distance <= 142.0f && std::fabs(start.y - aim.y) <= 20.0f &&
                ClearLine(play, start, aim) && LaneCastClear(play, *actor, start, lane);
     }
@@ -4266,7 +4295,7 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
         auto origin = CastMuzzle(*actor);
         auto& lead = GET_PLAYER(play)->actor;
         if (IsLaneCast(id)) {
-            const s16 lane = TwinLaneYaw(yaw);
+            const s16 lane = id == TESS_CREATURE_TWIN_LANES ? TwinLaneYaw(yaw) : yaw;
             StartHazard(play, actor, hazards[0], origin, lane, LaneCastFlightTicks);
         } else if (IsFollowupCast(id)) {
             const bool thread = id == TESS_CREATURE_THREADCASTING;
@@ -4448,6 +4477,8 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
                 Mark(play, Along(start, lane, distance), color);
             }
         }
+    } else if (id == TESS_CREATURE_UNSPENT_WRATH && UnspentWrathBonus(play) && play->gameplayFrames % 8 == 0) {
+        DefenseSparks(play, actor, UnspentWrathColor);
     }
     for (auto& hazard : current.hazards) {
         if (!hazard.ticks && !hazard.registered) continue;
@@ -4473,6 +4504,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         auto point = hazard.point;
         switch (id) {
             case TESS_CREATURE_TWIN_LANES:
+            case TESS_CREATURE_UNSPENT_WRATH:
             case TESS_CREATURE_BELLHEADED:
             case TESS_CREATURE_GRAVELSPITTING:
             case TESS_CREATURE_SHARDCAST:
