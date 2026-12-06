@@ -12,7 +12,22 @@
 | Equipment suffixes | 60 | 61/100 | 39 |
 | **Total** | **232** | **235/400** | **165** |
 
-Unspent Wrath raised claw damage from 3 HP to 4 after one interruption and to 5 after two. The claw returned to 3 when the bonus expired. A separate Windows component check verified the two-point cap on a third and fourth interruption. Sounding turned toward a real unseen arrow in two updates. The earlier-rules Wolfos took four updates after the same hit. Late Relief passed native potion, Gohma award, cold Gear Details and standalone Windows compilation checks. Quenched also passed its field comparison on the same Forest Temple Stalfos. Ruto dealt 1 damage fitted and 2 with the prefix cleared or under earlier rules. Its Morpha award and cold loads remain open. The approved child and adult Linkle Forest outfits are recorded in the review-host handoff. Stage 6 acceptance remains open. [Execution checkpoint](docs/tesseract-plan.md#december-6-resume-from-build-119) · [Linkle handoff](docs/tesseract-linkle-v4-handoff.md)
+Paused at 6:36 p.m. EST. Stock Windows build 120 passed. All local and C2 workers stopped, and the private test profiles were returned. Fresh campaigns and New Game+ still start on rules 60.
+
+| Verified December 6 | Windows result | Local commit |
+| --- | --- | --- |
+| Late Relief | Red and Blue Potions healed 48 to 96 HP fitted and 48 to 112 under earlier rules. Blue restored 48 magic. Both Gohma awards and cold Gear Details passed. | `91a63c372` |
+| Sounding | After the same unseen arrow, the Wolfos turned toward the shot in two updates. The earlier-rules Wolfos took four. | `b079820a8` |
+| Unspent Wrath | The claw dealt 3 HP normally, 4 after one interrupted cast, and 5 after two. It returned to 3 after expiry. A separate Windows component test confirmed the two-point cap on the third and fourth interruptions. | `b4798d74e` |
+
+| Open check | Verified so far | Remaining |
+| --- | --- | --- |
+| Narrow Ledge | Stock 120 rules 74 Gohma defeat, native Field Coat award, unchanged cold save and visible Legendary Armor +9. Standalone compilation passed. | Rules-73 award and cold Details, then fitted, clear and prior-rules stagger. |
+| Quenched | Ruto dealt 1 damage to the same Stalfos while fitted and 2 in both controls. Standalone compilation passed. | Morpha award and cold reload. |
+| Timeworn and Last Step | Timeworn hit from beyond the ordinary range. The game can report a flat landing as a wall; the correction passed source review. | Native longer recovery and Last Step snare on the corrected build. |
+| Stagger Debt and Spent Shell | Stagger Debt registered all 12 vulnerable frames. Spent Shell opened for 56 frames after the first damaging stone. | Land the follow-up hit during each opening and finish the outstanding controls. |
+
+The next build operation is the isolated QA120 link. All seven diagnostic objects and the linker response file are retained. The separate rules-73 Gohma check can run on stock 120. Stage 6 remains open; the child and adult Linkle Forest outfits have visual approval. [Execution checkpoint](docs/tesseract-plan.md#december-6-pause-after-windows-build-120) · [Linkle handoff](docs/tesseract-linkle-v4-handoff.md)
 
 ## 2026-12-05 · America/Toronto
 
