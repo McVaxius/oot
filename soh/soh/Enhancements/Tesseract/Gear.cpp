@@ -93,7 +93,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Ground movement", "Targeted aim", "Spell damage", "Attack mana cost",
                                   "Slow recovery", "Support mana cost", "Basic cutting damage", "Shield stagger",
                                   "Heavy windup pushback", "Ward recipient Light resistance", "Safe Passage movement resistance",
-                                   "Returning Guard recoil", "Revive ward", "Ward recipient mana", "Counterspell ward", "Ward expiry mana" };
+                                   "Returning Guard recoil", "Revive ward", "Ward recipient mana", "Counterspell ward", "Ward expiry mana",
+                                   "", "", "", "", "", "Own potion healing" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -138,6 +139,8 @@ constexpr u8 BluntPrefix = 81;
 constexpr u8 FlimsyPrefix = 85;
 constexpr u16 HeavyDrawbackRules = 44;
 constexpr u8 UnbracedPrefix = 86;
+constexpr u16 RemedyTechniqueDrawbackRules = 70;
+constexpr u8 LateReliefSuffix = 92;
 constexpr u16 FirstAidRules = 24;
 constexpr int FacetsetResistance = 15;
 constexpr int FirstNamedClaim = 64;
@@ -225,6 +228,8 @@ constexpr NamedDrawback NamedDrawbacks[] = {
       BaseBit(TESS_TRAILKEEPER_SHIELD) | BaseBit(TESS_KITE_SHIELD) | BaseBit(TESS_REED_BUCKLER), WeaponDrawbackRules, true },
     { UnbracedPrefix, "Unbraced", "Windup push +25%", HeavyWindupPushback, Common, 25,
       BaseBit(TESS_GUARD_HAMMER), HeavyDrawbackRules, true },
+    { LateReliefSuffix, "of Late Relief", "Own Red/Blue potion HP -25%", OwnPotionHealing, Magic, 25,
+      BaseBit(TESS_FIELD_COAT), RemedyTechniqueDrawbackRules },
 };
 
 static const NamedDrawback* FindNamedDrawback(u8 id, bool prefix) {
@@ -648,6 +653,7 @@ static bool CompensatesPenalty(Effect penalty, int benefit) {
     if (penalty == SlowResistance && benefit == Strength) return true;
     if (penalty == TargetedAim && (benefit == StillAim || benefit == StepAim)) return true;
     if (penalty == SpellDamage && benefit == LightDamage) return true;
+    if (penalty == OwnPotionHealing && benefit == RemedyReceived) return true;
     return penalty == PoisonResistance &&
            (benefit == Stamina || benefit == PoisonTickReduction || benefit == FullPowerPoisonTickReduction);
 }
@@ -693,7 +699,7 @@ bool ValidSignedAffix(s64 effect) {
            effect == -PhysicalArmor ||
            effect == -LightResistance || effect == -SpellMitigation || effect == -SlowResistance ||
            effect == -GroundMovement || effect == -TargetedAim || effect == -SpellDamage || effect == -AttackManaCost ||
-           effect == -BasicCutDamage || effect == -GuardHitStagger || effect == -HeavyWindupPushback;
+           effect == -BasicCutDamage || effect == -GuardHitStagger || effect == -HeavyWindupPushback || effect == -OwnPotionHealing;
 }
 
 bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete) {
@@ -752,6 +758,7 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
+    if (copy.suffix == LateReliefSuffix && fighter != TESS_RECRUIT_NONE) return false;
     if ((copy.prefix == BluntPrefix || copy.prefix == FlimsyPrefix || copy.prefix == UnbracedPrefix) &&
         fighter != TESS_RECRUIT_NONE) return false;
     if ((copy.prefix == ChokedChannelPrefix || copy.suffix == ThirdCupId) &&
@@ -1295,9 +1302,9 @@ static TesseractGearCopy Roll(u8 base, std::mt19937& rng, AffixTier startingTier
     }
     return copy;
 }
-static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng) {
+static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng, bool boss = false) {
     const auto rules = gSaveContext.ship.tesseract.rulesVersion;
-    if (rules < NamedDrawbackRules || copy.affix[0] >= 0 || copy.artifact) return;
+    if (rules < (boss ? RemedyTechniqueDrawbackRules : NamedDrawbackRules) || copy.affix[0] >= 0 || copy.artifact) return;
     std::array<TesseractGearCopy, ARRAY_COUNT(NamedDrawbacks)> legal{};
     size_t count = 0;
     u16 selectedRules = 0;
@@ -1307,6 +1314,7 @@ static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng) {
     };
     for (const auto& drawback : NamedDrawbacks) {
         if (rules < drawback.rules || (count && drawback.rules != selectedRules)) break;
+        if (boss != (drawback.rules == RemedyTechniqueDrawbackRules)) continue;
         if (drawback.prefix ? copy.prefix && !competesWithPrefix(drawback.id) : copy.suffix != 0) continue;
         for (int i = 0; i < 2 && copy.affix[i] < 0; ++i) {
             if (copy.tier[i] != drawback.tier) continue;
@@ -1613,9 +1621,8 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
             ValidSuffix(copy, OpenPalmId) && Dice(Stream::BossOpenPalmSuffix, claim)() % 3 == 0) {
             copy.suffix = OpenPalmId;
         }
-    } else {
-        NameRolledDrawback(copy, rng);
     }
+    NameRolledDrawback(copy, rng, source == FightReward::Boss);
     Grant(copy, claim);
     Play_PerformSave(play);
     return true;
@@ -1639,6 +1646,22 @@ extern "C" f32 Tesseract_GearFootSpeed(u8 fighter) {
     }
     const auto* footwear = Worn(fighter, TESS_FEET);
     return footwear ? 1.0f + Modifier(*footwear, GroundMovement) * 0.01f : 1.0f;
+}
+
+extern "C" s32 Tesseract_GearOwnPotionHeal(s32 amount) {
+    using namespace TesseractGear;
+    if (amount <= 0 || !gSaveContext.ship.tesseractEnabled ||
+        gSaveContext.ship.tesseract.rulesVersion < RemedyTechniqueDrawbackRules) return amount;
+    const auto* coat = Worn(TESS_RECRUIT_NONE, TESS_BODY);
+    if (!coat || coat->suffix != LateReliefSuffix || !ValidSuffix(*coat, LateReliefSuffix)) return amount;
+    TesseractFighterSheet lead{};
+    if (!Tesseract_GetFighterSheet(TESS_RECRUIT_NONE, &lead) || lead.currentHp >= lead.hp) return amount;
+    const s32 available = std::min(amount, lead.hp - lead.currentHp);
+    const s32 reduced = available * (100 + Modifier(*coat, OwnPotionHealing)) / 100;
+    // The native accumulator steps by four. Reserve-only healing needs positive overflow after its first step.
+    constexpr s32 healStep = 4;
+    const s32 minimum = gSaveContext.health >= Tesseract_LeadHealthLimit() ? 2 * healStep : healStep;
+    return std::min(amount, std::max(minimum, reduced / healStep * healStep));
 }
 
 extern "C" s32 Tesseract_GearBonus(u8 fighter, u8 stat) {

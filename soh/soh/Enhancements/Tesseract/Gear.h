@@ -14,6 +14,7 @@ s32 Tesseract_GearResistance(u8 fighter, u8 affinity);
 s32 Tesseract_GearArmor(u8 fighter);
 s32 Tesseract_GearStagger(u8 fighter);
 f32 Tesseract_GearFootSpeed(u8 fighter);
+s32 Tesseract_GearOwnPotionHeal(s32 amount);
 
 #ifdef __cplusplus
 }

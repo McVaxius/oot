@@ -1,5 +1,19 @@
 # Tesseract Windows RC progress and ETA
 
+## 2026-12-06 · America/Toronto
+
+**233 of 400 affix IDs verified**, up one from the December 6 opening. **167 remain** and **4 of 7 stages have passed**. The planning range remains **12 to 23 active development days** to the Windows RC, or **15 to 18** at 15 verified IDs per active day. December 5 added 48 IDs. Today's opening commit is `4c1244353`.
+
+| Affix pool | At opening | Verified now | Remaining |
+| --- | ---: | ---: | ---: |
+| Creature prefixes | 82 | 82/100 | 18 |
+| Creature suffixes | 40 | 40/100 | 60 |
+| Equipment prefixes | 50 | 50/100 | 50 |
+| Equipment suffixes | 60 | 61/100 | 39 |
+| **Total** | **232** | **233/400** | **167** |
+
+Late Relief passed native potion, Gohma award, cold Gear Details and standalone Windows compilation checks. Quenched also passed its field comparison on the same Forest Temple Stalfos. Ruto dealt 1 damage fitted and 2 with the prefix cleared or under earlier rules. Its Morpha award and cold loads remain open. The approved child and adult Linkle Forest outfits are recorded in the review-host handoff. Stage 6 acceptance remains open. [Execution checkpoint](docs/tesseract-plan.md#december-6-resume-from-build-119) · [Linkle handoff](docs/tesseract-linkle-v4-handoff.md)
+
 ## 2026-12-05 · America/Toronto
 
 **232 of 400 affix IDs verified**, up **48** from today's opening 184. **168 remain**, and **4 of 7 stages have passed**. The Windows RC estimate is **12 to 23 active development days**, or **15 to 18** at 15 verified IDs per day. Stage 6 presentation follows the RC and has no measured duration.

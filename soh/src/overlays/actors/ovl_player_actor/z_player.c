@@ -14589,7 +14589,8 @@ void Player_Action_8084EAC0(Player* this, PlayState* play) {
                     s32 sp28 = D_808549FC[this->itemAction - PLAYER_IA_BOTTLE_POTION_RED];
 
                     if (sp28 & 1) {
-                        gSaveContext.healthAccumulator = MAX_HEALTH;
+                        gSaveContext.healthAccumulator =
+                            this == GET_PLAYER(play) ? Tesseract_GearOwnPotionHeal(MAX_HEALTH) : MAX_HEALTH;
                     }
 
                     if (sp28 & 2) {
