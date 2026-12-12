@@ -1770,8 +1770,10 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
         } else if (motion == WOLFOS_AFFIX_CAST || motion == WOLFOS_AFFIX_BRACE) {
             if (affix != TESS_CREATURE_ROOTCALLING && affix != TESS_CREATURE_MASKWEAVING) {
                 Tesseract_CreatureHazard(play, actor, this->affixYaw);
-                const bool spark = affix == TESS_CREATURE_SPARKTHROWING || affix == TESS_CREATURE_SUDDEN_SILENCE;
-                Audio_PlayActorSound2(actor, spark ? NA_SE_EN_FANTOM_THUNDER : NA_SE_EN_WOLFOS_ATTACK);
+                if (affix != TESS_CREATURE_DRUM_NEEDLE) {
+                    const bool spark = affix == TESS_CREATURE_SPARKTHROWING || affix == TESS_CREATURE_SUDDEN_SILENCE;
+                    Audio_PlayActorSound2(actor, spark ? NA_SE_EN_FANTOM_THUNDER : NA_SE_EN_WOLFOS_ATTACK);
+                }
             }
         } else {
             Animation_MorphToLoop(&this->skelAnime, &gWolfosRunningAnim, -3.0f);
@@ -1992,6 +1994,12 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
          this->action != WOLFOS_ACTION_RUN_AROUND_PLAYER && this->action != WOLFOS_ACTION_SEARCH_FOR_PLAYER)) return;
 
     switch (affix) {
+        case TESS_CREATURE_DRUM_NEEDLE:
+            if (Tesseract_BeginDrumNeedle(play, actor, &angle)) {
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, angle, 20, 13);
+                actor->shape.rot.y = angle;
+            }
+            break;
         case TESS_CREATURE_PLATED:
             if (distance > 64 && distance < 175 && player->heldActor && player->heldActor->id == ACTOR_EN_ARROW &&
                 player->heldActor->parent == &player->actor && (player->stateFlags1 & PLAYER_STATE1_READY_TO_FIRE) &&

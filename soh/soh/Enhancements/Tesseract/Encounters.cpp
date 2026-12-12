@@ -81,6 +81,7 @@ constexpr u16 CreatureHarvestMoonRules = 75;
 constexpr u16 CreatureFadingCrestRules = 75;
 constexpr u16 CreatureMoonstruckRules = 76;
 constexpr u16 CreatureColdShoulderRules = 76;
+constexpr u16 CreatureDrumNeedleRules = 77;
 constexpr u16 CreatureSuddenSilenceRules = 77;
 constexpr u16 CreatureEchoChamberRules = 79;
 constexpr f32 BrokenPatternStep = 36.0f;
@@ -113,6 +114,13 @@ constexpr f32 GravelSpeed = 6.5f;
 constexpr f32 ShardSpeed = 9.0f;
 constexpr f32 LaneCastRange = 144.0f;
 constexpr s16 LaneCastFlightTicks = 16;
+constexpr s16 DrumPulseRadius = 58;
+constexpr s16 NeedleFlightTicks = 14;
+constexpr s16 NeedleRadius = 8;
+constexpr s16 NeedleHalfHeight = 8;
+constexpr f32 NeedleSpeed = 12.0f;
+constexpr Color_RGBA8 DrumPulseColor{ 255, 190, 81, 255 };
+constexpr Color_RGBA8 NeedleDartColor{ 119, 222, 255, 255 };
 constexpr s16 TwinLaneOffset = 0x0900;
 constexpr u32 UnspentWrathTicks = 150;
 constexpr u8 UnspentWrathCap = 2;
@@ -365,6 +373,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_COLD_SHOULDER, Forest, "of the Cold Shoulder",
       "Turns away and presents a resistant side to the first Ice hit",
       "Its first Ice hit deals less damage!" },
+    { TESS_CREATURE_DRUM_NEEDLE, Forest, "of Drum and Needle",
+      "Alternates a marked close pulse and a single aimed dart",
+      "Step beyond the ring or move sideways out of the dart's lane!" },
     { TESS_CREATURE_SUDDEN_SILENCE, Forest, "of the Sudden Silence",
       "A timed shield counter against its bolt seals casting for 150 frames",
       "Block its bolt just before impact, then strike!" },
@@ -502,6 +513,9 @@ struct Encounter {
     const ColliderInfo* suddenSilenceSwordElement = nullptr;
     bool suddenSilenceGuard = false;
     bool suddenSilenceActive = false;
+    Vec3f drumNeedleOrigin{};
+    f32 needleRise = 0.0f;
+    bool drumNeedleDart = false;
     bool harvestMoonUsed = false;
     u32 lowHealthUntil = 0;
     u32 hardenedFrom = 0;
@@ -594,6 +608,7 @@ bool IsSonicPulseCast(TesseractCreatureAffix id) {
 }
 
 bool IsCreatureCast(TesseractCreatureAffix id) {
+    if (id == TESS_CREATURE_DRUM_NEEDLE) return true;
     if (id == TESS_CREATURE_HARVEST_MOON) return true;
     return IsArcingStoneCast(id) ||
            IsSonicPulseCast(id) || (id >= TESS_CREATURE_GRAVELSPITTING && id <= TESS_CREATURE_RICOCHETING) ||
@@ -718,6 +733,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureFadingCrestRules && affix.id == TESS_CREATURE_FADING_CREST) continue;
         if (save.rulesVersion < CreatureMoonstruckRules && affix.id == TESS_CREATURE_MOONSTRUCK) continue;
         if (save.rulesVersion < CreatureColdShoulderRules && affix.id == TESS_CREATURE_COLD_SHOULDER) continue;
+        if (save.rulesVersion < CreatureDrumNeedleRules && affix.id == TESS_CREATURE_DRUM_NEEDLE) continue;
         if (save.rulesVersion < CreatureSuddenSilenceRules && affix.id == TESS_CREATURE_SUDDEN_SILENCE) continue;
         if (save.rulesVersion < CreatureEchoChamberRules && affix.id == TESS_CREATURE_ECHO_CHAMBER) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -2117,6 +2133,78 @@ Vec3f CastMuzzle(const Actor& actor) {
     return point;
 }
 
+bool DrumPulseClear(PlayState* play, const Vec3f& point) {
+    auto center = point;
+    center.y += 12.0f;
+    for (int i = 0; i < 8; ++i) {
+        for (const f32 radius : { DrumPulseRadius * 0.5f, static_cast<f32>(DrumPulseRadius) }) {
+            auto sample = Along(point, static_cast<s16>(i * 0x2000), radius);
+            if (!SafeFloor(play, sample, true) || std::fabs(sample.y - point.y) > 5.0f) return false;
+            sample.y += 12.0f;
+            if (!ClearLine(play, center, sample)) return false;
+        }
+    }
+    return true;
+}
+
+Vec3f NeedleNextPoint(Vec3f point, s16 yaw, f32 rise) {
+    point = Along(point, yaw, NeedleSpeed);
+    point.y += rise;
+    return point;
+}
+
+bool NeedleStepClear(PlayState* play, const Vec3f& from, const Vec3f& to) {
+    // Match Strike's integer collider centers. Two overlapping spheres cover the entire swept cylinder,
+    // including its upper and lower rims. Allow two units for the dynamic poly query's rounded center.
+    const Vec3f start{ f32(s16(from.x)), f32(s16(from.y)), f32(s16(from.z)) };
+    const Vec3f step{ f32(s16(to.x)) - start.x, f32(s16(to.y)) - start.y, f32(s16(to.z)) - start.z };
+    const f32 cylinderBound = std::sqrt(f32(NeedleRadius * NeedleRadius + NeedleHalfHeight * NeedleHalfHeight));
+    const f32 radius = std::ceil(cylinderBound + 0.25f * std::sqrt(SQ(step.x) + SQ(step.y) + SQ(step.z)) + 2.0f);
+    for (const f32 fraction : { 0.25f, 0.75f }) {
+        Vec3f center{ start.x + fraction * step.x, start.y + fraction * step.y, start.z + fraction * step.z };
+        if (!BgCheck_PosInStaticBoundingBox(&play->colCtx, &center) ||
+            BgCheck_SphVsFirstPoly(&play->colCtx, &center, radius)) return false;
+    }
+    return true;
+}
+
+void MarkDrumNeedle(PlayState* play, s16 yaw) {
+    auto origin = current.drumNeedleOrigin;
+    if (!current.drumNeedleDart) {
+        origin.y += 5.0f;
+        for (int i = 0; i < 8; ++i) {
+            Mark(play, Along(origin, static_cast<s16>(i * 0x2000), DrumPulseRadius), DrumPulseColor);
+        }
+        return;
+    }
+    origin.y += 32.0f;
+    Mark(play, origin, NeedleDartColor);
+    auto point = origin;
+    for (int step = 1; step <= NeedleFlightTicks; ++step) {
+        const auto next = NeedleNextPoint(point, yaw, current.needleRise);
+        if (!NeedleStepClear(play, point, next)) break;
+        point = next;
+        if (step % 3 == 2) Mark(play, point, NeedleDartColor);
+    }
+}
+
+void ReleaseDrumNeedle(PlayState* play, Actor* actor, s16 yaw, const Vec3f& ground) {
+    const auto& origin = current.drumNeedleOrigin;
+    if (!CastOwnerActive(play, actor) || actor->freezeTimer || !(actor->bgCheckFlags & BGCHECKFLAG_GROUND) ||
+        (actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW) || Play_InCsMode(play) ||
+        std::fabs(ground.y - origin.y) > 4.0f || std::hypot(ground.x - origin.x, ground.z - origin.z) > 6.0f) return;
+
+    auto point = origin;
+    if (!SafeFloor(play, point, true) || std::fabs(point.y - origin.y) > 2.0f) return;
+    auto& hazard = current.hazards[0];
+    if (current.drumNeedleDart) {
+        point.y = origin.y + 32.0f;
+        if (StartHazard(play, actor, hazard, point, yaw, NeedleFlightTicks)) hazard.rise = current.needleRise;
+    } else if (DrumPulseClear(play, point) && StartHazard(play, actor, hazard, point, yaw, 1)) {
+        hazard.radiusLimit = DrumPulseRadius;
+    }
+}
+
 s16 TwinLaneYaw(s16 facing) {
     return static_cast<s16>(facing + (current.twinLaneRight ? TwinLaneOffset : -TwinLaneOffset));
 }
@@ -2158,6 +2246,31 @@ bool AdvanceCast(PlayState* play, CreatureHazard& hazard, f32 speed, bool bounci
 }
 
 void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, CreatureHazard& hazard, int elapsed) {
+    if (id == TESS_CREATURE_DRUM_NEEDLE) {
+        const bool pulse = hazard.radiusLimit != 0;
+        if (!pulse) {
+            const auto next = NeedleNextPoint(hazard.point, hazard.yaw, hazard.rise);
+            if (!NeedleStepClear(play, hazard.point, next)) {
+                hazard.ticks = 0;
+                return;
+            }
+            hazard.point = next;
+            hazard.collider.dim.yShift = -NeedleHalfHeight;
+        }
+        Strike(play, hazard, pulse ? DrumPulseRadius : NeedleRadius, pulse ? 25 : 2 * NeedleHalfHeight,
+               pulse ? 4 : 3, true);
+        if (!hazard.registered) {
+            hazard.ticks = 0;
+            return;
+        }
+        if (elapsed == 0) {
+            MarkDrumNeedle(play, hazard.yaw);
+            Audio_PlayActorSound2(owner, pulse ? NA_SE_EV_STONE_BOUND : NA_SE_IT_ARROW_SHOT);
+            current.drumNeedleDart = pulse;
+        }
+        if (!pulse) Mark(play, hazard.point, NeedleDartColor);
+        return;
+    }
     if (IsSonicPulseCast(id)) {
         const auto radius = static_cast<s16>(std::min(57, 30 + 9 * elapsed));
         for (int i = 0; i < 8; ++i) {
@@ -2628,6 +2741,15 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
                      (player->stateFlags1 & PLAYER_STATE1_DAMAGED) ||
                      (player->meleeWeaponQuads[0].base.atFlags & AT_HIT) ||
                      (player->meleeWeaponQuads[1].base.atFlags & AT_HIT))) return false;
+            }
+            if (current.affix->id == TESS_CREATURE_DRUM_NEEDLE && hazard.radiusLimit) {
+                // The marked floor footprint is exact, even if a receiver's cylinder overhangs it.
+                auto origin = hazard.point;
+                origin.y += 12.0f;
+                auto floor = target->world.pos;
+                return std::hypot(floor.x - origin.x, floor.z - origin.z) <= DrumPulseRadius &&
+                       std::fabs(floor.y - hazard.point.y) <= 12.0f && SafeFloor(play, floor, true) &&
+                       std::fabs(floor.y - hazard.point.y) <= 5.0f && ClearLine(play, origin, target->focus.pos);
             }
             const auto origin = IsSonicPulseCast(current.affix->id) ?
                 CastMuzzle(*attack->actor) : hazard.point;
@@ -4528,6 +4650,35 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
            ClearLine(play, start, aim) && ClearLine(play, start, Along(start, yaw, 14.0f));
 }
 
+extern "C" bool Tesseract_BeginDrumNeedle(PlayState* play, Actor* actor, s16* yaw) {
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_DRUM_NEEDLE || !CastOwnerActive(play, actor) ||
+        !RiphunterFighter(play, 0) || Play_InCsMode(play) || actor->freezeTimer ||
+        !(actor->bgCheckFlags & BGCHECKFLAG_GROUND) || (actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW) ||
+        current.hazards[0].ticks || current.hazards[0].registered) return false;
+    const auto& lead = GET_PLAYER(play)->actor;
+    auto ground = actor->world.pos;
+    if (!SafeFloor(play, ground, true) || std::fabs(actor->world.pos.y - ground.y) > 4.0f) return false;
+    auto start = ground;
+    start.y += 32.0f;
+    Vec3f aim{ lead.world.pos.x, lead.world.pos.y + 27.0f, lead.world.pos.z };
+    const f32 distance = Math_Vec3f_DistXZ(&start, &aim);
+    // This caller has already moved and floor-corrected. The engine's actor yaw cache predates that step.
+    const s16 bearing = Math_Vec3f_Yaw(&start, &aim);
+    if (!ClearLine(play, start, aim)) return false;
+    if (current.drumNeedleDart) {
+        if (distance < 52.0f || distance > 153.0f || std::fabs(start.y - aim.y) > 20.0f) return false;
+        const f32 rise = (aim.y - start.y) * NeedleSpeed / distance;
+        if (!NeedleStepClear(play, start, NeedleNextPoint(start, bearing, rise))) return false;
+        current.needleRise = rise;
+    } else if (distance < 23.0f || distance > 57.0f || std::fabs(lead.world.pos.y - ground.y) > 12.0f ||
+               !DrumPulseClear(play, ground)) {
+        return false;
+    }
+    current.drumNeedleOrigin = ground;
+    *yaw = bearing;
+    return true;
+}
+
 extern "C" s16 Tesseract_BeginCreatureFieldCast(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
     if (!IsCreatureFieldCast(id) || !Tesseract_CreatureCastReady(play, actor, yaw)) return 0;
@@ -4586,6 +4737,10 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
     auto point = actor->world.pos;
     if (!SafeFloor(play, point)) return;
     auto& hazards = current.hazards;
+    if (id == TESS_CREATURE_DRUM_NEEDLE) {
+        ReleaseDrumNeedle(play, actor, yaw, point);
+        return;
+    }
     if (IsCreatureCast(id)) {
         if (IsCreatureFieldCast(id) || !Tesseract_CreatureCastReady(play, actor, yaw)) return;
         if (id == TESS_CREATURE_HARVEST_MOON) {
@@ -4771,7 +4926,10 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         current.hazards[0] = {};
         return;
     }
-    if (id == TESS_CREATURE_TWIN_LANES && Tesseract_CreatureCastWindingUp(actor)) {
+    if (id == TESS_CREATURE_DRUM_NEEDLE && Tesseract_CreatureCastWindingUp(actor)) {
+        const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+        if ((wolf.affixTicks - wolf.affixActiveTicks) % 5 == 4) MarkDrumNeedle(play, wolf.affixYaw);
+    } else if (id == TESS_CREATURE_TWIN_LANES && Tesseract_CreatureCastWindingUp(actor)) {
         const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
         if (wolf.affixTicks % 4 == 0 && Tesseract_CreatureCastReady(play, actor, wolf.affixYaw)) {
             const s16 lane = TwinLaneYaw(wolf.affixYaw);
@@ -4808,6 +4966,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         --hazard.ticks;
         auto point = hazard.point;
         switch (id) {
+            case TESS_CREATURE_DRUM_NEEDLE:
             case TESS_CREATURE_TWIN_LANES:
             case TESS_CREATURE_UNSPENT_WRATH:
             case TESS_CREATURE_BELLHEADED:

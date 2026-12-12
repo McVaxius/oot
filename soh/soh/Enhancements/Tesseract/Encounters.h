@@ -138,6 +138,7 @@ typedef enum {
     TESS_CREATURE_FADING_CREST = 172,
     TESS_CREATURE_MOONSTRUCK = 173,
     TESS_CREATURE_COLD_SHOULDER = 174,
+    TESS_CREATURE_DRUM_NEEDLE = 175,
     TESS_CREATURE_SUDDEN_SILENCE = 176,
     TESS_CREATURE_ECHO_CHAMBER = 178,
 } TesseractCreatureAffix;
@@ -241,6 +242,7 @@ void Tesseract_BrokenPatternSlash(PlayState* play, Actor* actor, const Actor* ta
 bool Tesseract_SpentShellOpening(PlayState* play, const Actor* actor);
 void Tesseract_SpentShellReceiverRegistered(PlayState* play, const Actor* actor);
 bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw);
+bool Tesseract_BeginDrumNeedle(PlayState* play, Actor* actor, s16* yaw);
 bool Tesseract_CreatureCastWindingUp(const Actor* actor);
 s16 Tesseract_BeginCreatureFieldCast(PlayState* play, Actor* actor, s16 yaw);
 bool Tesseract_CreatureGroundRooted(PlayState* play, const Actor* actor);
