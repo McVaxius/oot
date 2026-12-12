@@ -2,6 +2,7 @@
 #include "Notification.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <ship/Context.h>
+#include <algorithm>
 
 extern "C" {
 #include "functions.h"
@@ -48,10 +49,9 @@ void Window::Draw() {
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 4.0f);
 
-    for (size_t index = 0; index < notifications.size(); ++index) {
-        auto& notification = notifications[index];
-        int inverseIndex = ABS(static_cast<int>(index) - (static_cast<int>(notifications.size()) - 1));
-
+    float stackOffset = 0.0f;
+    for (auto it = notifications.rbegin(); it != notifications.rend(); ++it) {
+        const auto& notification = *it;
         ImGui::SetNextWindowViewport(vp->ID);
         if (notification.remainingTime < 4.0f) {
             ImGui::PushStyleVar(ImGuiStyleVar_Alpha, (notification.remainingTime - 1) / 3.0f);
@@ -65,29 +65,26 @@ void Window::Draw() {
                          ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoMove |
                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings);
 
-        ImGui::SetWindowFontScale(CVarGetFloat(CVAR_SETTING("Notifications.Size"), 1.8f)); // Make this adjustable
-
-        ImVec2 notificationPos;
-        switch (position) {
-            case 0: // Top Left
-                notificationPos =
-                    ImVec2(basePosition.x, basePosition.y + ((ImGui::GetWindowSize().y + padding) * inverseIndex));
-                break;
-            case 1: // Top Right
-                notificationPos = ImVec2(basePosition.x - ImGui::GetWindowSize().x,
-                                         basePosition.y + ((ImGui::GetWindowSize().y + padding) * inverseIndex));
-                break;
-            case 2: // Bottom Left
-                notificationPos = ImVec2(basePosition.x,
-                                         basePosition.y - ((ImGui::GetWindowSize().y + padding) * (inverseIndex + 1)));
-                break;
-            case 3: // Bottom Right
-                notificationPos = ImVec2(basePosition.x - ImGui::GetWindowSize().x,
-                                         basePosition.y - ((ImGui::GetWindowSize().y + padding) * (inverseIndex + 1)));
-                break;
+        const float fontScale = CVarGetFloat(CVAR_SETTING("Notifications.Size"), 1.8f);
+        ImGui::SetWindowFontScale(fontScale);
+        float wrapWidth = 0.0f;
+        if (notification.fitMessage) {
+            const auto windowPadding = ImGui::GetStyle().WindowPadding;
+            wrapWidth = std::max(1.0f, vp->Size.x - 2.0f * (margin + windowPadding.x));
+            const float maxHeight = std::max(1.0f, vp->Size.y - 2.0f * (margin + windowPadding.y));
+            const float textHeight = ImGui::CalcTextSize(notification.message.c_str(), nullptr, false, wrapWidth).y;
+            if (textHeight > maxHeight) {
+                ImGui::SetWindowFontScale(fontScale * maxHeight / textHeight);
+            }
         }
 
+        const auto size = ImGui::GetWindowSize();
+        ImVec2 notificationPos = basePosition;
+        if (position == 1 || position == 3) notificationPos.x -= size.x;
+        if (position == 2 || position == 3) notificationPos.y -= stackOffset + size.y + padding;
+        else notificationPos.y += stackOffset;
         ImGui::SetWindowPos(notificationPos);
+        stackOffset += size.y + padding;
 
         if (notification.itemIcon != nullptr) {
             ImGui::Image(
@@ -100,7 +97,9 @@ void Window::Draw() {
             ImGui::TextColored(notification.prefixColor, "%s", notification.prefix.c_str());
             ImGui::SameLine();
         }
+        if (notification.fitMessage) ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapWidth);
         ImGui::TextColored(notification.messageColor, "%s", notification.message.c_str());
+        if (notification.fitMessage) ImGui::PopTextWrapPos();
         if (!notification.suffix.empty()) {
             ImGui::SameLine();
             ImGui::TextColored(notification.suffixColor, "%s", notification.suffix.c_str());

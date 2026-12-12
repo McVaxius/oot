@@ -1002,7 +1002,7 @@ void Defeat(void* ptr) {
         Tesseract_AwardEncounterXP(bonus);
         std::string message = current.label + " defeated. ";
         if (!current.legacy) message += std::string(current.affix->effect) + ". ";
-        Notification::Emit({ .message = message + "Bonus XP +" + std::to_string(bonus) });
+        Notification::Emit({ .message = message + "Bonus XP +" + std::to_string(bonus), .fitMessage = true });
     }
     if (member) {
         member->defeated = true;
