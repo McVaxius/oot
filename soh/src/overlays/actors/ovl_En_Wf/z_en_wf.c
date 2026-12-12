@@ -238,6 +238,7 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->thirdBeatRegistered = false;
     this->breathlessOpening = false;
     this->breathlessSpent = false;
+    this->moonstruckNextLow = false;
     this->unk_2F4 = 10.0f; // Set and not used
 
     Collider_InitJntSph(play, &this->colliderSpheres);
@@ -822,6 +823,11 @@ void EnWf_SetupSlash(EnWf* this) {
     }
     this->action = WOLFOS_ACTION_SLASH;
     this->dimmingSlashSpent = false;
+    if (affix == TESS_CREATURE_MOONSTRUCK) {
+        this->moonstruckLow = this->moonstruckNextLow;
+        this->moonstruckRegistered = false;
+        this->slashStatus = 0;
+    }
     if (affix == TESS_CREATURE_BROKEN_PATTERN) {
         this->brokenPatternTarget = NULL;
         this->brokenPatternRegistered = false;
@@ -2525,6 +2531,10 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         this->brokenPatternRegistered = true;
         Tesseract_BrokenPatternSlash(play, &this->actor, this->brokenPatternTarget);
     }
+    if (affix == TESS_CREATURE_MOONSTRUCK) {
+        const u32 frame = play->gameplayFrames;
+        this->moonstruckATFrame = attackRegistered && this->action == WOLFOS_ACTION_SLASH ? frame : frame - 1u;
+    }
     if (attackRegistered && this->action == WOLFOS_ACTION_SLASH && affix == TESS_CREATURE_BREATHLESS) {
         this->breathlessSpent = true;
     }
@@ -2565,6 +2575,42 @@ bool EnWf_RearingClawsFresh(const EnWf* this, u32 frame) {
     // Reject a culled pose only if either the drawn or scheduled claws are raised.
     return (!this->rearingClawsRaised && EnWf_RearingClawBlend(this) == 0.0f) ||
            frame - this->affixClawFrame == 1;
+}
+
+static f32 EnWf_MoonstruckBlend(const EnWf* this) {
+    const f32 frame = this->skelAnime.curFrame;
+    // Slash tests the old frame. Draw must keep the pose through the active frame after that test.
+    if (frame >= this->skelAnime.endFrame && this->slashStatus == 0) return 0.0f;
+    return CLAMP((frame - 2.0f) * 0.25f, 0.0f, 1.0f);
+}
+
+static void EnWf_PoseMoonstruckClaw(EnWf* this, PlayState* play, s32 limbIndex, f32 blend, Vec3f* pos) {
+    const s32 index = limbIndex == WOLFOS_LIMB_FRONT_LEFT_CLAW;
+    const ColliderJntSphElementDim* dim = &this->colliderSpheresElements[index].dim;
+    const f32 radius = dim->modelSphere.radius * dim->scale;
+    Vec3f center;
+    Matrix_MultVec3f(pos, &center);
+    const f32 height = center.y - this->actor.world.pos.y;
+    const f32 target = this->moonstruckLow ? CLAMP(height, 17.0f, 27.0f) : CLAMP(height, 43.0f, 52.0f);
+    const f32 lift = blend * (target - height) / SQ(this->actor.scale.x);
+    MtxF parent;
+    Matrix_Get(&parent);
+    Vec3f posed = { pos->x + parent.yx * lift, pos->y + parent.yy * lift, pos->z + parent.yz * lift };
+
+    // These spheres have zero model-space centers. Predict the exact native post-limb transform and rounding.
+    Matrix_MultVec3f(&posed, &center);
+    center.x = (s16)center.x;
+    center.y = (s16)center.y;
+    center.z = (s16)center.z;
+    Vec3f above = { center.x, center.y + radius, center.z };
+    CollisionPoly* floor;
+    s32 bgId;
+    const f32 floorY = BgCheck_EntityRaycastFloor3(&play->colCtx, &floor, &bgId, &above);
+    if (!floor || (center.y - floorY) * COLPOLY_GET_NORMAL(floor->normal.y) <= radius ||
+        BgCheck_SphVsFirstPoly(&play->colCtx, &center, radius)) return;
+
+    *pos = posed;
+    this->moonstruckSafeClaws |= 1u << index;
 }
 
 static void EnWf_PositionClaw(EnWf* this, TesseractCreatureAffix affix, f32 blend, Vec3f* pos) {
@@ -2623,6 +2669,9 @@ s32 EnWf_OverrideLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* po
         if (affix == TESS_CREATURE_REARING) {
             const f32 blend = EnWf_RearingClawBlend(this);
             if (blend > 0.0f) EnWf_PositionClaw(this, affix, blend, pos);
+        } else if (affix == TESS_CREATURE_MOONSTRUCK) {
+            const f32 blend = EnWf_MoonstruckBlend(this);
+            if (blend > 0.0f) EnWf_PoseMoonstruckClaw(this, play, limbIndex, blend, pos);
         } else if (affix == TESS_CREATURE_HIGHGUARD && this->action == WOLFOS_ACTION_SHAPE_GUARD) {
             f32 blend = CLAMP((13.0f - this->affixTicks) * 0.5f, 0.0f, 1.0f);
             EnWf_PositionClaw(this, affix, blend, pos);
@@ -2742,7 +2791,21 @@ void EnWf_Draw(Actor* thisx, PlayState* play) {
             gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(sWolfosWhiteEyeTextures[this->eyeIndex]));
         }
 
+        const bool moonSlash = this->action == WOLFOS_ACTION_SLASH &&
+                               Tesseract_CreatureAffix(thisx) == TESS_CREATURE_MOONSTRUCK;
+        if (moonSlash) {
+            this->moonstruckSafeClaws = 0;
+            this->affixClawFrame = play->gameplayFrames - 1u;
+        }
         SkelAnime_DrawSkeletonOpa(play, &this->skelAnime, EnWf_OverrideLimbDraw, EnWf_PostLimbDraw, &this->actor);
+        if (moonSlash && this->moonstruckATFrame == play->gameplayFrames && this->moonstruckSafeClaws == 3) {
+            // Both posed spheres now belong to this native AT. Contact itself is optional.
+            this->affixClawFrame = play->gameplayFrames;
+            if (!this->moonstruckRegistered) {
+                this->moonstruckRegistered = true;
+                this->moonstruckNextLow = !this->moonstruckLow;
+            }
+        }
 
         if (this->fireTimer != 0) {
             this->actor.colorFilterTimer++;

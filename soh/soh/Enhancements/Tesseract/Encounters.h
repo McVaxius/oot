@@ -135,6 +135,7 @@ typedef enum {
     TESS_CREATURE_BROKEN_PATTERN = 167,
     TESS_CREATURE_SPENT_SHELL = 168,
     TESS_CREATURE_FADING_CREST = 172,
+    TESS_CREATURE_MOONSTRUCK = 173,
 } TesseractCreatureAffix;
 
 typedef enum {

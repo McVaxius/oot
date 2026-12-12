@@ -77,6 +77,7 @@ constexpr u16 CreatureWolfosReactionRules = 67;
 constexpr u16 CreatureLaneCastRules = 69;
 constexpr u16 CreaturePatternShellRules = 71;
 constexpr u16 CreatureFadingCrestRules = 75;
+constexpr u16 CreatureMoonstruckRules = 76;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -350,6 +351,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_FADING_CREST, Forest, "of the Fading Crest",
       "Loses ranged resistance after each stone until it pauses",
       "Shoot just after it throws a stone!" },
+    { TESS_CREATURE_MOONSTRUCK, Forest, "Moonstruck",
+      "Alternates high and low claw sweeps",
+      "Watch its forequarters to read the next sweep!" },
 };
 
 struct Member {
@@ -680,6 +684,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreaturePatternShellRules &&
             (affix.id == TESS_CREATURE_BROKEN_PATTERN || affix.id == TESS_CREATURE_SPENT_SHELL)) continue;
         if (save.rulesVersion < CreatureFadingCrestRules && affix.id == TESS_CREATURE_FADING_CREST) continue;
+        if (save.rulesVersion < CreatureMoonstruckRules && affix.id == TESS_CREATURE_MOONSTRUCK) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -2509,10 +2514,13 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
     const Actor* target = receiver->actor;
     // Observe real overlap before a ward, shield or later receiver can replace the native AT record.
     NoteStingerDiveContact(gPlayState, attack, receiver);
-    if (gPlayState && attack && attack->actor && attack->actor->id == ACTOR_EN_WF &&
-        Tesseract_CreatureAffix(attack->actor) == TESS_CREATURE_REARING) {
+    if (gPlayState && attack && attack->actor && attack->actor->id == ACTOR_EN_WF) {
         const auto* wolf = reinterpret_cast<const EnWf*>(attack->actor);
-        if (attack == &wolf->colliderSpheres.base && !EnWf_RearingClawsFresh(wolf, gPlayState->gameplayFrames)) {
+        const auto affix = Tesseract_CreatureAffix(attack->actor);
+        const u32 frame = gPlayState->gameplayFrames;
+        if (attack == &wolf->colliderSpheres.base &&
+            ((affix == TESS_CREATURE_REARING && !EnWf_RearingClawsFresh(wolf, frame)) ||
+             (affix == TESS_CREATURE_MOONSTRUCK && frame - wolf->affixClawFrame != 1u))) {
             return false;
         }
     }

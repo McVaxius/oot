@@ -129,6 +129,11 @@ typedef struct EnWf {
     bool soundingTurning;
     const Actor* brokenPatternTarget;
     bool brokenPatternRegistered;
+    u32 moonstruckATFrame;
+    u8 moonstruckSafeClaws;
+    bool moonstruckLow;
+    bool moonstruckNextLow;
+    bool moonstruckRegistered;
 } EnWf;
 
 typedef enum {
