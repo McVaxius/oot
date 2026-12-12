@@ -31,6 +31,7 @@ extern "C" {
 #include "overlays/actors/ovl_En_Firefly/z_en_firefly.h"
 #include "overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "overlays/actors/ovl_En_Wf/z_en_wf.h"
+s32 BgCheck_SphVsFirstWall(CollisionContext* colCtx, Vec3f* center, f32 radius);
 void EnEiyer_DiveAttack(EnEiyer* thisx, PlayState* play);
 void EnFirefly_DiveAttack(EnFirefly* thisx, PlayState* play);
 extern PlayState* gPlayState;
@@ -80,6 +81,7 @@ constexpr u16 CreatureHarvestMoonRules = 75;
 constexpr u16 CreatureFadingCrestRules = 75;
 constexpr u16 CreatureMoonstruckRules = 76;
 constexpr u16 CreatureColdShoulderRules = 76;
+constexpr u16 CreatureEchoChamberRules = 79;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -362,6 +364,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_COLD_SHOULDER, Forest, "of the Cold Shoulder",
       "Turns away and presents a resistant side to the first Ice hit",
       "Its first Ice hit deals less damage!" },
+    { TESS_CREATURE_ECHO_CHAMBER, Forest, "of the Echo Chamber",
+      "Its sonic pulse deals more damage when it hits near a wall.",
+      "Stay away from walls when it rings!" },
 };
 
 struct Member {
@@ -573,10 +578,15 @@ bool IsArcingStoneCast(TesseractCreatureAffix id) {
            id == TESS_CREATURE_FADING_CREST;
 }
 
+bool IsSonicPulseCast(TesseractCreatureAffix id) {
+    return id == TESS_CREATURE_BELLHEADED || id == TESS_CREATURE_ECHO_CHAMBER;
+}
+
 bool IsCreatureCast(TesseractCreatureAffix id) {
     if (id == TESS_CREATURE_HARVEST_MOON) return true;
     return IsArcingStoneCast(id) ||
-           (id >= TESS_CREATURE_BELLHEADED && id <= TESS_CREATURE_RICOCHETING) || IsFollowupCast(id) ||
+           IsSonicPulseCast(id) || (id >= TESS_CREATURE_GRAVELSPITTING && id <= TESS_CREATURE_RICOCHETING) ||
+           IsFollowupCast(id) ||
            IsCreatureFieldCast(id) || IsLaneCast(id);
 }
 
@@ -697,6 +707,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureFadingCrestRules && affix.id == TESS_CREATURE_FADING_CREST) continue;
         if (save.rulesVersion < CreatureMoonstruckRules && affix.id == TESS_CREATURE_MOONSTRUCK) continue;
         if (save.rulesVersion < CreatureColdShoulderRules && affix.id == TESS_CREATURE_COLD_SHOULDER) continue;
+        if (save.rulesVersion < CreatureEchoChamberRules && affix.id == TESS_CREATURE_ECHO_CHAMBER) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -2129,7 +2140,7 @@ bool AdvanceCast(PlayState* play, CreatureHazard& hazard, f32 speed, bool bounci
 }
 
 void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, CreatureHazard& hazard, int elapsed) {
-    if (id == TESS_CREATURE_BELLHEADED) {
+    if (IsSonicPulseCast(id)) {
         const auto radius = static_cast<s16>(std::min(57, 30 + 9 * elapsed));
         for (int i = 0; i < 8; ++i) {
             auto mark = Along(hazard.point, static_cast<s16>(i * 0x2000), radius);
@@ -2600,7 +2611,7 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
                      (player->meleeWeaponQuads[0].base.atFlags & AT_HIT) ||
                      (player->meleeWeaponQuads[1].base.atFlags & AT_HIT))) return false;
             }
-            const auto origin = current.affix->id == TESS_CREATURE_BELLHEADED ?
+            const auto origin = IsSonicPulseCast(current.affix->id) ?
                 CastMuzzle(*attack->actor) : hazard.point;
             return ClearLine(play, origin, target->focus.pos);
         }
@@ -3505,12 +3516,37 @@ f32 EmptyBannerDamage(const Collider* attack, const Collider* target, const Coll
 }
 }
 
+static bool EchoChamberWallHit(PlayState* play, const Collider* attack, const Collider* receiver,
+                               const ColliderInfo* hit) {
+    const auto& pulse = current.hazards[0];
+    const auto* target = receiver->actor;
+    if (!pulse.registered || attack != &pulse.collider.base || !(attack->atFlags & AT_TYPE_ENEMY) ||
+        !CastOwnerActive(play, attack->actor) || !target || receiver->ac != attack->actor ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT || hit->acHit != attack ||
+        hit->acHitInfo != &pulse.collider.info) return false;
+    const auto* player = GET_PLAYER(play);
+    if (receiver == &player->cylinder.base && (player->shieldQuad.base.acFlags & AC_BOUNCED)) return false;
+
+    // The collision pass supplies this receiver's hit point. The wall query excludes floors and ceilings.
+    const auto& pos = hit->bumper.hitPos;
+    Vec3f impact{ static_cast<f32>(pos.x), static_cast<f32>(pos.y), static_cast<f32>(pos.z) };
+    return BgCheck_PosInStaticBoundingBox(&play->colCtx, &impact) &&
+           BgCheck_SphVsFirstWall(&play->colCtx, &impact, 32.0f);
+}
+
 extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                               const ColliderInfo* hit, f32 damage, f32* steadyDamage) {
     if (damage > 0.0f) {
         const auto affix = Tesseract_CreatureAffix(target->actor);
         if (affix == TESS_CREATURE_HAUNTBOUND) ObserveHauntboundLight(play, target, hit);
         if (affix == TESS_CREATURE_SOUNDING) ObserveSounding(play, target, hit);
+    }
+    if (damage > 0.0f && current.affix && current.affix->id == TESS_CREATURE_ECHO_CHAMBER &&
+        EchoChamberWallHit(play, attack, target, hit)) {
+        constexpr f32 EchoDamage = 2.0f;
+        if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += EchoDamage;
+        return damage + EchoDamage;
     }
     if (current.affix && (current.affix->id == TESS_CREATURE_ASHEN_WITNESSES ||
                           current.affix->id == TESS_CREATURE_BORROWED_BLADE) &&
@@ -4375,7 +4411,7 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
     if (!actor->floorPoly || actor->floorPoly->normal.y < 0x4000 || !SafeFloor(play, ground)) return false;
     const auto property = func_80041EA4(&play->colCtx, actor->floorPoly, actor->floorBgId);
     if (property == FLOOR_PROPERTY_5 || property == FLOOR_PROPERTY_12) return false;
-    if (id == TESS_CREATURE_BELLHEADED) {
+    if (IsSonicPulseCast(id)) {
         return distance >= 20.0f && distance <= 64.0f && ClearLine(play, start, aim);
     }
     if (id == TESS_CREATURE_ROOTCALLING) {
@@ -4473,7 +4509,7 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
             ReleaseHarvestMoon(play, actor);
             return;
         }
-        if (id == TESS_CREATURE_BELLHEADED) {
+        if (IsSonicPulseCast(id)) {
             StartHazard(play, actor, hazards[0], point, yaw, 4);
             return;
         }
@@ -4692,6 +4728,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             case TESS_CREATURE_TWIN_LANES:
             case TESS_CREATURE_UNSPENT_WRATH:
             case TESS_CREATURE_BELLHEADED:
+            case TESS_CREATURE_ECHO_CHAMBER:
             case TESS_CREATURE_SPENT_SHELL:
             case TESS_CREATURE_FADING_CREST:
             case TESS_CREATURE_GRAVELSPITTING:

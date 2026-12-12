@@ -1843,7 +1843,8 @@ static void EnWf_StartAffix(EnWf* this, PlayState* play, EnWfAffixMotion motion,
         Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -3.0f);
     }
     if (tell > 1) {
-        const bool bell = Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_BELLHEADED;
+        const TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
+        const bool bell = affix == TESS_CREATURE_BELLHEADED || affix == TESS_CREATURE_ECHO_CHAMBER;
         const bool spark = Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_SPARKTHROWING;
         Audio_PlayActorSound2(&this->actor, bell ? NA_SE_EV_SHIP_BELL :
                              spark ? NA_SE_EN_GANON_CHARGE_MASIC : NA_SE_EN_WOLFOS_CRY);
@@ -2002,14 +2003,15 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
         case TESS_CREATURE_TWIN_LANES:
         case TESS_CREATURE_UNSPENT_WRATH:
         case TESS_CREATURE_BELLHEADED:
+        case TESS_CREATURE_ECHO_CHAMBER:
         case TESS_CREATURE_SPENT_SHELL:
         case TESS_CREATURE_FADING_CREST:
         case TESS_CREATURE_GRAVELSPITTING:
         case TESS_CREATURE_SHARDCAST:
         case TESS_CREATURE_RICOCHETING:
             if (Tesseract_CreatureCastReady(play, actor, toward)) {
-                EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward,
-                                affix == TESS_CREATURE_BELLHEADED ? 15 : 19, 13);
+                const bool bell = affix == TESS_CREATURE_BELLHEADED || affix == TESS_CREATURE_ECHO_CHAMBER;
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, bell ? 15 : 19, 13);
             }
             break;
         case TESS_CREATURE_ROOTCALLING:
