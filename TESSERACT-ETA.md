@@ -2,26 +2,30 @@
 
 ## 2026-12-12 · America/Toronto
 
-**237 of 400 affixes verified and committed**, up two from December 11. **163 remain**. Four of six Windows RC stages have passed, or four of seven including presentation. The QA120 batch has **2 of 9** affixes committed. Fresh files and New Game+ still start on rules 60.
+**240 of 400 affixes verified and committed**, up five from December 11. **160 remain**. Four of six Windows RC stages have passed, or four of seven including presentation. The QA120 batch has **2 of 9** affixes committed. Both QA121 affixes are now complete. One of the two new QA122 affixes is committed. Fresh files and New Game+ still start on rules 60.
 
 | Affix pool | Opening | Committed | Remaining |
 | --- | ---: | ---: | ---: |
-| Creature prefixes | 83 | 83/100 | 17 |
-| Creature suffixes | 41 | 42/100 | 58 |
+| Creature prefixes | 83 | 84/100 | 16 |
+| Creature suffixes | 41 | 44/100 | 56 |
 | Equipment prefixes | 50 | 50/100 | 50 |
 | Equipment suffixes | 61 | 62/100 | 38 |
-| **Total** | **235** | **237/400** | **163** |
+| **Total** | **235** | **240/400** | **160** |
 
 | Current batch | Native Windows result | Remaining |
 | --- | --- | --- |
 | Spent Shell | In QA120 the stone hit Link at frame 77 and an arrow hit the exposed Wolfos at 102. A shield block did not trigger the opening. A second damaging stone did not restart it. Earlier rules produced no opening. | Complete in `53bb8cbeb`. |
 | Narrow Ledge | Stock 120 gave the Legendary Field Coat with the suffix on rules 74 and without it on 73. Both earned saves reopened unchanged. Fitted grounded recovery took 11 ticks, compared with 7 in each control. | Complete in `1035744f5`. |
+| Fading Crest | QA121 verified 1 HP damage before release, 2 HP after release and 1 HP after the pause. Rules 74 took 2 HP before release. | Complete in `be970c546`. |
+| Moonstruck | Three attacks alternated high, low and high. The rendered claws and both collision spheres agreed. Rules 75 kept the regular pose. | Complete in `df1893a6c`. |
+| Cold Shoulder | The first frontal Ice hit dealt 1 HP, versus 2 under rules 75. The quarter-turn ended at tick 4. | Confirm a second hit does full damage in the same fight. |
+| Harvest Moon | QA122 verified a 3 HP transfer and two later chances with no repeat. The prior-rules control cast a bolt. | Complete in `1d3dffebb`. A separate interrupt attempt missed the caster. |
 | Stagger Debt | Three weak hits opened all 12 extra vulnerable frames in QA119. | Land the fourth hit inside them. |
 | Timeworn and Last Step | A Timeworn hit dealt 7 HP. Walking clear of Last Step caused no snare. | Confirm longer miss recovery and the snare after a dodge. |
-| Quenched and Small Mercy | Both field comparisons stand. The first QA120 sword swings missed Morpha's submerged core. | Morpha rewards and cold loads. |
-| Shared Torch and Rescue Line's Grip | Ice weakness was revealed and ammunition spent. The first rescue attempt gave no confirmed trigger. | Confirm the actual ward and rescue effects, plus earned items and cold loads. |
+| Quenched and Small Mercy | Both field comparisons stand. A Longshot and sword reached Morpha above water, but the boss survived. | Morpha rewards and cold loads. |
+| Shared Torch and Rescue Line's Grip | Shared Torch still lacks an accepted Ice hit. Ruto moved Impa away from the threat and prevented the next 40-tick Slow. | Confirm ward absorption and the rescue controls, then earned items and cold loads. |
 
-**Windows RC estimate** remains 12 to 23 active days. The 163 remaining affixes take 17, 11 or 9 days at 10, 15 or 20 per active day, rounded up. Adding 3 to 6 days for field checks and regression gives **14 to 17 days at 15 per day**. This corrects the earlier midpoint arithmetic. The short session before midnight is too little data to change the assumed rates. Stage 6 presentation follows the RC and has no measured duration. [Execution checkpoint](docs/tesseract-plan.md#december-11-restart-from-build-120)
+**Windows RC estimate** remains 11 to 22 active days. The 160 remaining affixes take 16, 11 or 8 days at 10, 15 or 20 per active day, rounded up. Adding 3 to 6 days for field checks and regression gives **14 to 17 days at 15 per day**. These are planning rates. The five completed affixes include testing from earlier sessions. Stage 6 presentation follows the RC and has no measured duration. [Execution checkpoint](docs/tesseract-plan.md#december-11-restart-from-build-120)
 
 ## 2026-12-11 · America/Toronto
 
