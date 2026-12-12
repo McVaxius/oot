@@ -75,6 +75,7 @@ constexpr u16 CreatureHauntboundRules = 66;
 constexpr u16 CreatureWolfosReactionRules = 67;
 constexpr u16 CreatureLaneCastRules = 69;
 constexpr u16 CreaturePatternShellRules = 71;
+constexpr u16 CreatureFadingCrestRules = 75;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -345,6 +346,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_SPENT_SHELL, Forest, "of the Spent Shell",
       "Leaves its guard open after its first stone deals damage",
       "Strike while it recovers from its first landed stone!" },
+    { TESS_CREATURE_FADING_CREST, Forest, "of the Fading Crest",
+      "Loses ranged resistance after each stone until it pauses",
+      "Shoot just after it throws a stone!" },
 };
 
 struct Member {
@@ -460,6 +464,7 @@ struct Encounter {
     float strength = 1.0f;
     BrokenPattern brokenPattern{};
     u32 spentShellStoneFrame = 0;
+    bool fadingCrestOpen = false;
     u8 spentShellOpeningTicks = 0;
     bool spentShellConnected = false;
     CreatureHazard hazards[3]{};
@@ -549,8 +554,13 @@ bool IsLaneCast(TesseractCreatureAffix id) {
     return id == TESS_CREATURE_TWIN_LANES || id == TESS_CREATURE_UNSPENT_WRATH;
 }
 
+bool IsArcingStoneCast(TesseractCreatureAffix id) {
+    return id == TESS_CREATURE_GRAVELSPITTING || id == TESS_CREATURE_SPENT_SHELL ||
+           id == TESS_CREATURE_FADING_CREST;
+}
+
 bool IsCreatureCast(TesseractCreatureAffix id) {
-    return id == TESS_CREATURE_SPENT_SHELL ||
+    return IsArcingStoneCast(id) ||
            (id >= TESS_CREATURE_BELLHEADED && id <= TESS_CREATURE_RICOCHETING) || IsFollowupCast(id) ||
            IsCreatureFieldCast(id) || IsLaneCast(id);
 }
@@ -668,6 +678,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureLaneCastRules && IsLaneCast(affix.id)) continue;
         if (save.rulesVersion < CreaturePatternShellRules &&
             (affix.id == TESS_CREATURE_BROKEN_PATTERN || affix.id == TESS_CREATURE_SPENT_SHELL)) continue;
+        if (save.rulesVersion < CreatureFadingCrestRules && affix.id == TESS_CREATURE_FADING_CREST) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -2127,6 +2138,10 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
     hazard.collider.dim.yShift = static_cast<s16>(-radius);
     Strike(play, hazard, radius, diameter, shard ? 2 : 4, true);
     if (id == TESS_CREATURE_SPENT_SHELL && hazard.registered) current.spentShellStoneFrame = play->gameplayFrames;
+    if (id == TESS_CREATURE_FADING_CREST && elapsed == 0) {
+        if (hazard.registered) current.fadingCrestOpen = true;
+        else hazard.ticks = 0;
+    }
 }
 
 bool Advance(PlayState* play, CreatureHazard& hazard, float step) {
@@ -3477,7 +3492,8 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
         return EmptyBannerDamage(attack, target, hit, damage);
     }
     if (!current.affix || current.affix->id < TESS_CREATURE_LAST_CINDER || !InRoom(play, *current.room) ||
-        !attack->actor || !hit->acHitInfo || !(attack->atFlags & AT_TYPE_PLAYER) || (attack->atFlags & AT_BOUNCED) ||
+        !attack->actor || !hit->acHitInfo || !(attack->atFlags & AT_TYPE_PLAYER) ||
+        ((attack->atFlags & AT_BOUNCED) && current.affix->id != TESS_CREATURE_FADING_CREST) ||
         (target->acFlags & (AC_HARD | AC_NO_DAMAGE))) return damage;
     const u32 flags = hit->acHitInfo->toucher.dmgFlags;
     const auto halveDamage = [steadyDamage, damage]() {
@@ -3486,6 +3502,30 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
         return halve(damage);
     };
     switch (current.affix->id) {
+        case TESS_CREATURE_FADING_CREST: {
+            const auto* actor = target->actor;
+            if (current.fadingCrestOpen || damage <= 1.0f || !(flags & DMG_RANGED) ||
+                !CastOwnerActive(play, actor) || actor->id != ACTOR_EN_WF ||
+                (target->acFlags & (AC_HIT | AC_BOUNCED)) != AC_HIT ||
+                (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+                target->ac != attack->actor || hit->acHit != attack) break;
+
+            const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+            const bool body = target == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info;
+            const bool tail = target == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info;
+            if ((!body && !tail) || (wolf.colliderSpheres.base.acFlags & AC_BOUNCED)) break;
+
+            const auto* source = attack->actor;
+            const ColliderQuad* projectile = nullptr;
+            if (source->id == ACTOR_EN_ARROW && !source->parent) {
+                projectile = &reinterpret_cast<const EnArrow*>(source)->collider;
+            } else if (source->id == ACTOR_ARMS_HOOK) {
+                projectile = &reinterpret_cast<const ArmsHook*>(source)->collider;
+            }
+            // Resist this attack before the engine pools damage across the Wolfos's receivers.
+            if (projectile && attack == &projectile->base && hit->acHitInfo == &projectile->info) return halveDamage();
+            break;
+        }
         case TESS_CREATURE_COLD_WAKE: {
             const auto& pos = hit->bumper.hitPos;
             if ((flags & FireDamage) && current.suffixField.ticks &&
@@ -4263,7 +4303,7 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
                ClearLine(play, start, aim) && LaneCastClear(play, *actor, start, lane);
     }
     if (id == TESS_CREATURE_SPENT_SHELL && current.spentShellOpeningTicks) return false;
-    const bool stone = id == TESS_CREATURE_GRAVELSPITTING || id == TESS_CREATURE_SPENT_SHELL;
+    const bool stone = IsArcingStoneCast(id);
     const f32 minimum = id == TESS_CREATURE_SHARDCAST ? 76.0f : stone ? 100.0f : 90.0f;
     const f32 maximum = id == TESS_CREATURE_SHARDCAST ? 157.0f : stone ? 202.0f : 143.0f;
     return distance >= minimum && distance <= maximum && std::fabs(start.y - aim.y) <= 29.0f &&
@@ -4315,6 +4355,12 @@ extern "C" bool Tesseract_CreatureCastWindingUp(const Actor* actor) {
     return wolf.action == WOLFOS_ACTION_AFFIX && wolf.affixTicks > wolf.affixActiveTicks;
 }
 
+extern "C" void Tesseract_FadingCrestPause(PlayState* play, const Actor* actor) {
+    if (Tesseract_CreatureAffix(actor) == TESS_CREATURE_FADING_CREST && CastOwnerActive(play, actor)) {
+        current.fadingCrestOpen = false;
+    }
+}
+
 extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
     if ((id < TESS_CREATURE_SECOND_BELL && id != TESS_CREATURE_BRISTLING && !HasElementHazard(id)) ||
@@ -4341,7 +4387,7 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
                 const s16 direction = static_cast<s16>(yaw + (i - 1) * 0x0D00);
                 StartHazard(play, actor, hazards[i], origin, direction, 22);
             }
-        } else if (id == TESS_CREATURE_GRAVELSPITTING || id == TESS_CREATURE_SPENT_SHELL) {
+        } else if (IsArcingStoneCast(id)) {
             const f32 flight = Math_Vec3f_DistXZ(&origin, &lead.world.pos) / GravelSpeed;
             const f32 rise = (lead.world.pos.y + 27.0f - origin.y) / flight +
                              0.5f * CreatureStoneGravity * (flight - 1.0f);
@@ -4473,6 +4519,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         for (auto& hazard : current.hazards) hazard = {};
         current.rootcall = {};
         current.maskWardUntil = 0;
+        current.fadingCrestOpen = false;
         return;
     }
     auto id = Tesseract_CreatureAffix(actor);
@@ -4543,6 +4590,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             case TESS_CREATURE_UNSPENT_WRATH:
             case TESS_CREATURE_BELLHEADED:
             case TESS_CREATURE_SPENT_SHELL:
+            case TESS_CREATURE_FADING_CREST:
             case TESS_CREATURE_GRAVELSPITTING:
             case TESS_CREATURE_SHARDCAST:
             case TESS_CREATURE_RICOCHETING:

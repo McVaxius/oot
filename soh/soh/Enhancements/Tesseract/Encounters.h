@@ -134,6 +134,7 @@ typedef enum {
     TESS_CREATURE_UNSPENT_WRATH = 166,
     TESS_CREATURE_BROKEN_PATTERN = 167,
     TESS_CREATURE_SPENT_SHELL = 168,
+    TESS_CREATURE_FADING_CREST = 172,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -236,6 +237,7 @@ bool Tesseract_CreatureCastWindingUp(const Actor* actor);
 s16 Tesseract_BeginCreatureFieldCast(PlayState* play, Actor* actor, s16 yaw);
 bool Tesseract_CreatureGroundRooted(PlayState* play, const Actor* actor);
 void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw);
+void Tesseract_FadingCrestPause(PlayState* play, const Actor* actor);
 void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor);
 f32 Tesseract_CreatureTerrainSpeed(PlayState* play, const Actor* fighter);
 f32 Tesseract_CreatureElementSpeed(PlayState* play, const Actor* fighter);

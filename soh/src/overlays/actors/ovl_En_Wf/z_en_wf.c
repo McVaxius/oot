@@ -1972,6 +1972,7 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
         case TESS_CREATURE_UNSPENT_WRATH:
         case TESS_CREATURE_BELLHEADED:
         case TESS_CREATURE_SPENT_SHELL:
+        case TESS_CREATURE_FADING_CREST:
         case TESS_CREATURE_GRAVELSPITTING:
         case TESS_CREATURE_SHARDCAST:
         case TESS_CREATURE_RICOCHETING:
@@ -2427,6 +2428,10 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         Actor_UpdateBgCheckInfo(play, &this->actor, 32.0f * size, 30.0f * size, 60.0f * size, 0x1D);
         if (affix != TESS_CREATURE_ORDINARY && this->actor.colChkInfo.health) EnWf_TryAffix(this, play, affix);
         this->actionFunc(this, play);
+        if (affix == TESS_CREATURE_FADING_CREST &&
+            (this->action == WOLFOS_ACTION_WAIT || Tesseract_CreatureCastWindingUp(&this->actor))) {
+            Tesseract_FadingCrestPause(play, &this->actor);
+        }
         if (affix == TESS_CREATURE_CHASER) {
             const bool slashing = this->action == WOLFOS_ACTION_SLASH;
             const f32 slashFrame = slashing ? this->skelAnime.curFrame : -1.0f;
