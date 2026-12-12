@@ -2,15 +2,15 @@
 
 ## 2026-12-12 · America/Toronto
 
-**246 of 400 affixes verified and committed**, up eleven from December 11. **154 remain**. Four of six Windows RC stages have passed, or four of seven including presentation. The QA120 batch has **3 of 9** affixes committed. Both QA121 affixes are now complete. Both QA122 affixes and three of six new affixes introduced in builds 123 and 124 are committed. Marked in QA126 brings the day to eleven completions. Fresh files and New Game+ still start on rules 60.
+**248 of 400 affixes verified and committed**, up thirteen from December 11. **152 remain**. Four of six Windows RC stages have passed, or four of seven including presentation. The QA120 batch has **3 of 9** affixes committed. Both QA121 affixes are now complete. Both QA122 affixes and three of six new affixes introduced in builds 123 and 124 are committed. QA129 verified both new Forest affixes. Fresh files and New Game+ still start on rules 60.
 
 | Affix pool | Opening | Committed | Remaining |
 | --- | ---: | ---: | ---: |
-| Creature prefixes | 83 | 86/100 | 14 |
-| Creature suffixes | 41 | 48/100 | 52 |
+| Creature prefixes | 83 | 87/100 | 13 |
+| Creature suffixes | 41 | 49/100 | 51 |
 | Equipment prefixes | 50 | 50/100 | 50 |
 | Equipment suffixes | 61 | 62/100 | 38 |
-| **Total** | **235** | **246/400** | **154** |
+| **Total** | **235** | **248/400** | **152** |
 
 | Current batch | Native Windows result | Remaining |
 | --- | --- | --- |
@@ -28,15 +28,17 @@
 | Marked | In QA126 a normal arrow left the faster slash intact. A Fire Arrow increased the windup from 6 to 9 frames. The earlier rules stayed at 9. | Complete in `580f16253`. |
 | Crossed Ward | QA128 confirmed frontal Ice damage of 2 during the 80-update opening and 1 after closure. Rules 79 took 2 both times. A sword stagger also opened the ward. | Verify Gauntlet Counter and Forged Horizon on the named target. |
 | Early Parry | A timely guard sped up the next ordinary strike and the crouch thrust. | Check the unequipped control, repeat and rearm, then earn and reload the item. |
-| Stingturn | The Anubis comparison passed. QA127 and QA128 each confirmed a 12-update delay on the named Wolfos, then a new cast and projectile. Clear gear added zero on QA127. | Complete the controls after the Release 128 correction. Earn and reload the Bongo reward. |
+| Stingturn | The Anubis comparison passed. QA127 and QA128 each confirmed a 12-update delay on the named Wolfos, then a new cast and projectile. With the prefix removed in QA128, the same caster fired again with no extra delay. | Verify an actual interrupt on rules 80. Earn and reload the Bongo reward. |
 | Redoubt | The first Shield Stance intercept is documented. | Verify two recipients and a follow-up hit, then earn and reload the shield. |
 | Stagger Debt | Three weak hits opened all 12 extra vulnerable frames in QA119. | Land the fourth hit inside them. |
 | Timeworn | The original Stinger recovered in 31 updates after a clean miss and 11 after a hit. Release 127 and both Jabu selector checks passed. | Complete in `7abbd11c9`. |
+| Openfield | QA129 confirmed a 44-unit move to clear space, a 13-update charge and a claw attack. A displaced charge was canceled. Earlier rules kept ordinary movement. | Complete on rules 82. |
+| Of the Beacon | A cyan cue drew an eligible packmate closer. A separate fight confirmed no repeat after a second surviving hit. The earlier rules produced no invitation. | Complete on rules 82. |
 | Last Step | Neither walking clear nor taking a hit triggered the snare. | Verify the close dodge, snare and return to movement. |
 | Quenched and Small Mercy | Both field comparisons stand. A Longshot and sword reached Morpha above water, but the boss survived. | Morpha rewards and cold loads. |
 | Shared Torch and Rescue Line's Grip | Shared Torch still lacks an accepted Ice hit. Ruto moved Impa away from the threat and prevented the next 40-tick Slow. | Confirm ward absorption and the rescue controls, then earned items and cold loads. |
 
-**Windows RC estimate** remains 11 to 22 active days. The 154 remaining affixes take 16, 11 or 8 days at 10, 15 or 20 per active day, rounded up. Adding 3 to 6 days for field checks and regression gives **14 to 17 days at 15 per day**. These are planning rates. The eleven completed affixes include testing from earlier sessions. Stage 6 presentation follows the RC and has no measured duration. [Execution checkpoint](docs/tesseract-plan.md#december-11-restart-from-build-120)
+**Windows RC estimate** remains 11 to 22 active days. The 152 remaining affixes take 16, 11 or 8 days at 10, 15 or 20 per active day, rounded up. Adding 3 to 6 days for field checks and regression gives **14 to 17 days at 15 per day**. These are planning rates. The thirteen completed affixes include testing from earlier sessions. Stage 6 presentation follows the RC and has no measured duration. [Execution checkpoint](docs/tesseract-plan.md#december-11-restart-from-build-120)
 
 ## 2026-12-11 · America/Toronto
 

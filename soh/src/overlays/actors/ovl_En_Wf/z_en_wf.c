@@ -1759,6 +1759,10 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
         return;
     }
     if (left == this->affixActiveTicks) {
+        if (affix == TESS_CREATURE_OPENFIELD && !Tesseract_OpenfieldChargeReady(play, actor, this->affixYaw)) {
+            EnWf_SetupWait(this);
+            return;
+        }
         if (affix == TESS_CREATURE_VANGUARD && !Tesseract_CreaturePackCharge(play, actor, this->affixYaw)) {
             EnWf_SetupWait(this);
             return;
@@ -1802,7 +1806,13 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
         this->affixYaw = actor->yawTowardsPlayer + this->affixSide;
     }
     actor->world.rot.y = this->affixYaw;
-    if (motion != WOLFOS_AFFIX_LEAP || (actor->bgCheckFlags & BGCHECKFLAG_GROUND)) {
+    if (affix == TESS_CREATURE_OPENFIELD) {
+        const f32 nextSpeed = CLAMP_MAX(actor->speedXZ + 1.35f, 9.0f);
+        if (left > 0 && !Tesseract_OpenfieldStepClear(play, actor, this->affixYaw, nextSpeed * R_UPDATE_RATE * 0.5f)) {
+            EnWf_SetupWait(this);
+            return;
+        }
+    } else if (motion != WOLFOS_AFFIX_LEAP || (actor->bgCheckFlags & BGCHECKFLAG_GROUND)) {
         if (!Tesseract_CreatureLane(play, &actor->world.pos, actor->world.rot.y, 12)) {
             this->affixTicks = left = 0;
         }
@@ -2078,6 +2088,13 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
             if (Tesseract_CreatureSkitter(play, actor, &angle))
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_SKITTER, angle, 1, 11);
             break;
+        case TESS_CREATURE_OPENFIELD:
+            angle = Actor_WorldYawTowardActor(actor, &player->actor);
+            if (Tesseract_OpenfieldChargeReady(play, actor, angle)) {
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_DASH, angle, 15, 13);
+                actor->shape.rot.y = angle;
+            }
+            break;
         case TESS_CREATURE_CHARGING:
         case TESS_CREATURE_RELENTLESS:
         case TESS_CREATURE_OPEN_GRATE:
@@ -2261,7 +2278,8 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
     if (order != TESS_PACK_HOLD && order != TESS_PACK_WALLGUARD) {
         const f32 distance = Math_Vec3f_DistXZ(&actor->world.pos, &destination);
         const bool straightRetreat = order == TESS_PACK_RETREAT &&
-                                      (affix == TESS_CREATURE_CROWDSHY || affix == TESS_CREATURE_BROKEN_PATTERN);
+            (affix == TESS_CREATURE_CROWDSHY || affix == TESS_CREATURE_BROKEN_PATTERN ||
+             affix == TESS_CREATURE_OPENFIELD);
         if (straightRetreat) {
             // These validated routes steer straight and stop at the requested endpoint.
             const f32 speedRate = R_UPDATE_RATE * 0.5f;
@@ -2411,7 +2429,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
     EnWf_UpdateDamage(this, play, affix);
     if (affix == TESS_CREATURE_COLD_SHOULDER) this->coldShoulderPending = false;
-    if ((affix == TESS_CREATURE_WRATHFUL || affix == TESS_CREATURE_PANICKED) &&
+    if ((affix == TESS_CREATURE_WRATHFUL || affix == TESS_CREATURE_PANICKED || affix == TESS_CREATURE_BEACON) &&
         this->actor.colChkInfo.health < health) {
         Tesseract_CreatureLowHealthHit(play, &this->actor, health);
     }

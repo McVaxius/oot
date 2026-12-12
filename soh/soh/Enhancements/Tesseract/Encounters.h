@@ -143,6 +143,8 @@ typedef enum {
     TESS_CREATURE_SUDDEN_SILENCE = 176,
     TESS_CREATURE_ECHO_CHAMBER = 178,
     TESS_CREATURE_MARKED = 179,
+    TESS_CREATURE_OPENFIELD = 181,
+    TESS_CREATURE_BEACON = 182,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -240,6 +242,8 @@ void Tesseract_SignalShieldLine(PlayState* play, Actor* actor);
 TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor* actor, bool ready, bool recovering,
                                              Vec3f* destination);
 bool Tesseract_CreatureLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance);
+bool Tesseract_OpenfieldChargeReady(PlayState* play, const Actor* wolf, s16 yaw);
+bool Tesseract_OpenfieldStepClear(PlayState* play, const Actor* wolf, s16 yaw, f32 distance);
 bool Tesseract_CreatureFlightLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance);
 bool Tesseract_CreatureSwingClear(PlayState* play, const Actor* actor, const Sphere16* sphere);
 void Tesseract_CreatureProjectileImpact(PlayState* play, const Vec3f* impact, const Actor* target);

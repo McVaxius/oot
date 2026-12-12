@@ -87,6 +87,8 @@ constexpr u16 CreatureDrumNeedleRules = 77;
 constexpr u16 CreatureSuddenSilenceRules = 77;
 constexpr u16 CreatureEchoChamberRules = 79;
 constexpr u16 CreatureMarkedRules = 80;
+constexpr u16 CreatureOpenfieldRules = 82;
+constexpr u16 CreatureBeaconRules = 82;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -392,6 +394,11 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_MARKED, Forest, "Marked",
       "Weak to Fire and Navi's Light magic\nFaster slashes until a weakness lands",
       "Use Fire or Navi's Light magic to slow its slashes!" },
+    { TESS_CREATURE_OPENFIELD, Forest, "Openfield", "Seeks clear space before attempting a charge",
+      "Watch where it moves before it charges!" },
+    { TESS_CREATURE_BEACON, Forest, "of the Beacon",
+      "Its first threshold hit sends a visible invitation for eligible packmates to approach.",
+      "Split it from its pack before dropping it to half health!" },
 };
 
 struct Member {
@@ -527,6 +534,7 @@ struct Encounter {
     f32 needleRise = 0.0f;
     bool drumNeedleDart = false;
     bool harvestMoonUsed = false;
+    bool beaconUsed = false;
     u32 lowHealthUntil = 0;
     u32 hardenedFrom = 0;
     bool hasHardened = false;
@@ -753,6 +761,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureSuddenSilenceRules && affix.id == TESS_CREATURE_SUDDEN_SILENCE) continue;
         if (save.rulesVersion < CreatureEchoChamberRules && affix.id == TESS_CREATURE_ECHO_CHAMBER) continue;
         if (save.rulesVersion < CreatureMarkedRules && affix.id == TESS_CREATURE_MARKED) continue;
+        if (save.rulesVersion < CreatureOpenfieldRules && affix.id == TESS_CREATURE_OPENFIELD) continue;
+        if (save.rulesVersion < CreatureBeaconRules && affix.id == TESS_CREATURE_BEACON) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1450,6 +1460,63 @@ bool FormationCombatLive(PlayState* play) {
     auto* player = GET_PLAYER(play);
     return player && player->actor.update && gSaveContext.health > 0 && !Player_InCsMode(play) &&
            play->transitionTrigger == TRANS_TRIGGER_OFF && play->transitionMode == TRANS_MODE_OFF;
+}
+
+constexpr f32 BeaconRange = 155.0f;
+constexpr f32 BeaconStandoff = 50.0f;
+constexpr u32 BeaconOrderTicks = 30;
+constexpr Color_RGBA8 BeaconColor{ 103, 224, 242, 255 };
+
+bool BeaconActive(PlayState* play, const Actor* lead) {
+    if (!current.room || !InRoom(play, *current.room) || play->roomCtx.status ||
+        !lead || lead != LivePackMember(current.members[0]) || lead->id != ACTOR_EN_WF ||
+        Tesseract_CreatureAffix(lead) != TESS_CREATURE_BEACON || Tesseract_TrialRunning()) return false;
+
+    const auto* player = GET_PLAYER(play);
+    // Player_InCsMode also treats Hookshot travel as a cutscene.
+    return player && player->actor.update && gSaveContext.health > 0 && !player->csAction &&
+           !(player->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_LOADING | PLAYER_STATE1_IN_CUTSCENE)) &&
+           play->csCtx.state == CS_STATE_IDLE &&
+           play->transitionTrigger == TRANS_TRIGGER_OFF && play->transitionMode == TRANS_MODE_OFF;
+}
+
+bool BeaconApproach(PlayState* play, Actor* lead, Actor* peer, Vec3f& goal) {
+    const f32 distance = Actor_WorldDistXZToActor(peer, lead);
+    if (distance <= BeaconStandoff + 13.0f || !PackMovementReady(peer) ||
+        !PackmatesClose(play, lead, peer, BeaconRange)) return false;
+
+    const auto yaw = Actor_WorldYawTowardActor(peer, lead);
+    const f32 travel = distance - BeaconStandoff;
+    auto start = peer->world.pos;
+    goal = Along(start, yaw, travel);
+    if (!SafeFloor(play, start, true) || !SafeFloor(play, goal, true)) return false;
+    for (const f32 offset : { -15.0f, 0.0f, 15.0f }) {
+        const auto edge = Along(start, static_cast<s16>(yaw + 0x4000), offset);
+        if (!Tesseract_CreatureLane(play, &edge, yaw, travel)) return false;
+    }
+    return true;
+}
+
+void SendBeacon(PlayState* play, Actor* lead) {
+    if (current.beaconUsed || !BeaconActive(play, lead)) return;
+    current.beaconUsed = true;
+    Tesseract_CreatureTell(play, lead);
+    DefenseSparks(play, lead, BeaconColor);
+
+    for (u8 i = 1; i < current.count; ++i) {
+        auto& member = current.members[i];
+        auto* peer = LivePackMember(member);
+        Vec3f goal{};
+        if (!peer || !BeaconApproach(play, lead, peer, goal)) continue;
+        member.packOrderUntil = play->gameplayFrames + BeaconOrderTicks;
+        Mark(play, peer->focus.pos, BeaconColor);
+        const auto& from = lead->focus.pos;
+        const auto& to = peer->focus.pos;
+        for (const f32 part : { 0.25f, 0.5f, 0.75f }) {
+            Mark(play, { from.x + (to.x - from.x) * part, from.y + (to.y - from.y) * part,
+                         from.z + (to.z - from.z) * part }, BeaconColor);
+        }
+    }
 }
 
 bool FormationPeer(PlayState* play, Actor* lead, Actor* peer, f32 range) {
@@ -2822,12 +2889,16 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
 
 extern "C" void Tesseract_CreatureLowHealthHit(PlayState* play, Actor* actor, u8 previousHealth) {
     const auto affix = Tesseract_CreatureAffix(actor);
-    if ((affix != TESS_CREATURE_WRATHFUL && affix != TESS_CREATURE_PANICKED) ||
+    if ((affix != TESS_CREATURE_WRATHFUL && affix != TESS_CREATURE_PANICKED && affix != TESS_CREATURE_BEACON) ||
         !InRoom(play, *current.room)) return;
 
     const u8 half = current.members[0].maxHealth / 2;
     if (previousHealth <= half || actor->colChkInfo.health > half ||
         (affix == TESS_CREATURE_PANICKED && current.lowHealthUntil)) return;
+    if (affix == TESS_CREATURE_BEACON) {
+        SendBeacon(play, actor);
+        return;
+    }
     current.lowHealthUntil = play->gameplayFrames + LowHealthWindow;
     Tesseract_CreatureTell(play, actor);
     DefenseSparks(play, actor, affix == TESS_CREATURE_WRATHFUL ? WrathfulTell : PanickedTell);
@@ -4389,11 +4460,117 @@ extern "C" void Tesseract_SignalShieldLine(PlayState* play, Actor* actor) {
     }
 }
 
+namespace {
+constexpr f32 OpenfieldMinRange = 100.0f;
+constexpr f32 OpenfieldMaxRange = 175.0f;
+constexpr f32 OpenfieldMaxHeight = 20.0f;
+constexpr f32 OpenfieldSeekDistance = 44.0f;
+// Thirteen dash updates travel 91.35 speed units before Actor_UpdatePos applies the update rate.
+constexpr f32 OpenfieldDashTravel = 92.0f;
+
+bool OpenfieldActive(PlayState* play, const Actor* wolf) {
+    return Tesseract_CreatureAffix(wolf) == TESS_CREATURE_OPENFIELD && CastOwnerActive(play, wolf) &&
+           FormationCombatLive(play) && !wolf->freezeTimer && !(wolf->flags & ACTOR_FLAG_ATTACHED_TO_ARROW) &&
+           (wolf->bgCheckFlags & BGCHECKFLAG_GROUND);
+}
+
+bool OpenfieldCorridor(PlayState* play, const Vec3f& feet, s16 yaw, f32 length) {
+    if (!(length > 0.0f) || !StableWolfosLane(play, feet, yaw, length)) return false;
+
+    // Match the native Wolfos wall-check height and radius along the supported ground route.
+    const s32 samples = std::max(1, static_cast<s32>(std::ceil(length / 8.0f)));
+    for (s32 i = 0; i <= samples; ++i) {
+        auto chest = Along(feet, yaw, length * i / samples);
+        chest.y += 32.0f;
+        if (BgCheck_SphVsFirstWall(&play->colCtx, &chest, 30.0f)) return false;
+    }
+    return true;
+}
+
+bool OpenfieldRange(Vec3f feet, const Actor& target) {
+    Vec3f aim = target.world.pos;
+    const f32 distance = Math_Vec3f_DistXZ(&feet, &aim);
+    return distance > OpenfieldMinRange && distance < OpenfieldMaxRange &&
+           std::fabs(feet.y - target.world.pos.y) <= OpenfieldMaxHeight;
+}
+
+bool OpenfieldChargeFrom(PlayState* play, Vec3f feet, const Actor& target, s16 yaw) {
+    Vec3f aim = target.world.pos;
+    const s16 error = Math_Vec3f_Yaw(&feet, &aim) - yaw;
+    return OpenfieldRange(feet, target) && std::abs(error) <= 0x0800 &&
+           OpenfieldCorridor(play, feet, yaw, OpenfieldDashTravel * (R_UPDATE_RATE * 0.5f));
+}
+
+TesseractPackOrder OpenfieldOrder(PlayState* play, Actor* actor, bool ready, Vec3f& destination) {
+    if (!ready || !OpenfieldActive(play, actor)) {
+        current.retreatUntil = 0;
+        return TESS_PACK_NO_ORDER;
+    }
+    const auto* wolf = reinterpret_cast<const EnWf*>(actor);
+    Vec3f feet = actor->world.pos;
+    const u32 frame = play->gameplayFrames;
+    if (current.retreatUntil) {
+        const f32 remaining = Math_Vec3f_DistXZ(&feet, &current.retreatGoal);
+        const s16 yaw = Math_Vec3f_Yaw(&feet, &current.retreatGoal);
+        if (wolf->action == WOLFOS_ACTION_PACK_MOVE && wolf->packOrder == TESS_PACK_RETREAT && remaining > 1.0f &&
+            static_cast<s32>(current.retreatUntil - frame) > 0 && OpenfieldCorridor(play, feet, yaw, remaining)) {
+            destination = current.retreatGoal;
+            return TESS_PACK_RETREAT;
+        }
+        current.retreatUntil = 0;
+        return TESS_PACK_NO_ORDER;
+    }
+
+    const Actor& target = GET_PLAYER(play)->actor;
+    Vec3f aim = target.world.pos;
+    const u32 seekAgain = current.members[0].packOrderUntil;
+    const bool canSeek = !seekAgain || static_cast<s32>(seekAgain - frame) <= 0;
+    if (wolf->affixCooldown || !canSeek || !OpenfieldRange(feet, target)) return TESS_PACK_NO_ORDER;
+    const s16 toward = Math_Vec3f_Yaw(&feet, &aim);
+    if (OpenfieldChargeFrom(play, feet, target, toward)) return TESS_PACK_NO_ORDER;
+
+    for (const s16 offset : { 0x4000, -0x4000, 0x6000, -0x6000 }) {
+        const s16 escape = static_cast<s16>(toward + offset);
+        Vec3f goal = Along(feet, escape, OpenfieldSeekDistance);
+        if (!OpenfieldChargeFrom(play, goal, target, Math_Vec3f_Yaw(&goal, &aim)) ||
+            !OpenfieldCorridor(play, feet, escape, OpenfieldSeekDistance)) continue;
+        current.retreatGoal = destination = goal;
+        current.retreatUntil = frame + 20;
+        current.members[0].packOrderUntil = frame + 40;
+        Tesseract_CreatureTell(play, actor);
+        return TESS_PACK_RETREAT;
+    }
+    return TESS_PACK_NO_ORDER;
+}
+} // namespace
+
+extern "C" bool Tesseract_OpenfieldChargeReady(PlayState* play, const Actor* wolf, s16 yaw) {
+    return OpenfieldActive(play, wolf) && OpenfieldChargeFrom(play, wolf->world.pos, GET_PLAYER(play)->actor, yaw);
+}
+
+extern "C" bool Tesseract_OpenfieldStepClear(PlayState* play, const Actor* wolf, s16 yaw, f32 distance) {
+    return OpenfieldActive(play, wolf) && OpenfieldCorridor(play, wolf->world.pos, yaw, distance);
+}
+
 extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor* actor, bool ready, bool recovering,
                                                          Vec3f* destination) {
     const auto affix = PackAffix(play);
     Actor* named = current.members[0].actor;
     const auto terrainAffix = Tesseract_CreatureAffix(named);
+    if (actor && actor == named && terrainAffix == TESS_CREATURE_OPENFIELD) {
+        return OpenfieldOrder(play, actor, ready, *destination);
+    }
+    if (terrainAffix == TESS_CREATURE_BEACON) {
+        if (!ready || actor == named || !BeaconActive(play, named)) {
+            return TESS_PACK_NO_ORDER;
+        }
+        auto* member = Find(actor);
+        if (!member || !LivePackMember(*member) || !member->packOrderUntil ||
+            static_cast<s32>(member->packOrderUntil - play->gameplayFrames) <= 0) return TESS_PACK_NO_ORDER;
+        if (BeaconApproach(play, named, actor, *destination)) return TESS_PACK_ADVANCE;
+        member->packOrderUntil = 0;
+        return TESS_PACK_NO_ORDER;
+    }
     if (actor && actor == named && actor->id == ACTOR_EN_WF && terrainAffix == TESS_CREATURE_BROKEN_PATTERN &&
         current.room && InRoom(play, *current.room)) {
         auto* player = GET_PLAYER(play);
