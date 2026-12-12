@@ -141,6 +141,7 @@ typedef enum {
     TESS_CREATURE_DRUM_NEEDLE = 175,
     TESS_CREATURE_SUDDEN_SILENCE = 176,
     TESS_CREATURE_ECHO_CHAMBER = 178,
+    TESS_CREATURE_MARKED = 179,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -167,6 +168,9 @@ f32 Tesseract_EncounterTravelSpeed(const Actor* actor);
 TesseractCreatureAffix Tesseract_CreatureAffix(const Actor* actor);
 bool Tesseract_CreatureLegacy(const Actor* actor);
 void Tesseract_CreatureTell(PlayState* play, Actor* actor);
+bool Tesseract_MarkedAttacksFast(PlayState* play, const Actor* actor);
+void Tesseract_ObserveMarkedWeakness(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
+void Tesseract_MarkedWeaknessLanded(PlayState* play, Actor* actor);
 void Tesseract_CreatureLowHealthHit(PlayState* play, Actor* actor, u8 previousHealth);
 void Tesseract_ApplyCreaturePressureArmor(PlayState* play, Actor* actor);
 void Tesseract_RecordCreatureArmorStagger(PlayState* play, Actor* actor, u8 previousHealth, bool singleHit);

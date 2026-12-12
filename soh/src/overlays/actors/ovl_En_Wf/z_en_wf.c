@@ -901,6 +901,15 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
         this->packQuickSlash = false;
         this->skelAnime.playSpeed = 1.0f;
     }
+    if (affix == TESS_CREATURE_MARKED) {
+        if (this->skelAnime.curFrame == 0.0f && Tesseract_MarkedAttacksFast(play, &this->actor)) {
+            this->skelAnime.playSpeed = 1.5f;
+            EnWf_SlashTell(this, play);
+        } else if (curFrame >= 8 && this->skelAnime.playSpeed > 1.0f) {
+            // Keep both native active windows and their claw sweeps at stock speed.
+            this->skelAnime.playSpeed = 1.0f;
+        }
+    }
     if (affix == TESS_CREATURE_WOUNDTIGHT) {
         if (!this->woundtightCalled && curFrame == 0) {
             this->woundtightCalled = true;
@@ -1558,6 +1567,9 @@ static bool EnWf_CanTakeHit(EnWf* this, TesseractCreatureAffix affix) {
 static u8 EnWf_ApplyHitDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix, bool redHurt) {
     const u8 healthBefore = this->actor.colChkInfo.health;
     const u8 health = Actor_ApplyDamage(&this->actor);
+    if (affix == TESS_CREATURE_MARKED && health && health < healthBefore) {
+        Tesseract_MarkedWeaknessLanded(play, &this->actor);
+    }
     if (affix == TESS_CREATURE_SUDDEN_SILENCE && health && health < healthBefore) {
         Tesseract_SuddenSilenceCounter(play, &this->actor);
     }

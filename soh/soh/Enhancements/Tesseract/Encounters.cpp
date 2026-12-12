@@ -13,6 +13,7 @@
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/ShipInit.hpp"
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <random>
 #include <string>
@@ -84,6 +85,7 @@ constexpr u16 CreatureColdShoulderRules = 76;
 constexpr u16 CreatureDrumNeedleRules = 77;
 constexpr u16 CreatureSuddenSilenceRules = 77;
 constexpr u16 CreatureEchoChamberRules = 79;
+constexpr u16 CreatureMarkedRules = 80;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -382,6 +384,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_ECHO_CHAMBER, Forest, "of the Echo Chamber",
       "Its sonic pulse deals more damage when it hits near a wall.",
       "Stay away from walls when it rings!" },
+    { TESS_CREATURE_MARKED, Forest, "Marked",
+      "Weak to Fire and Navi's Light magic\nFaster slashes until a weakness lands",
+      "Use Fire or Navi's Light magic to slow its slashes!" },
 };
 
 struct Member {
@@ -555,6 +560,10 @@ struct Encounter {
     u32 projectileFrame = 0;
     bool projectilePending = false;
     bool affixSeen = false;
+    bool markedWeaknessExploited = false;
+    u32 markedWeaknessHitFrame = 0;
+    const Collider* markedWeaknessReceiver = nullptr;
+    const ColliderInfo* markedWeaknessElement = nullptr;
     bool legacy = false;
     bool ironhideBroken = false;
     bool exposedArmored = false;
@@ -736,6 +745,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureDrumNeedleRules && affix.id == TESS_CREATURE_DRUM_NEEDLE) continue;
         if (save.rulesVersion < CreatureSuddenSilenceRules && affix.id == TESS_CREATURE_SUDDEN_SILENCE) continue;
         if (save.rulesVersion < CreatureEchoChamberRules && affix.id == TESS_CREATURE_ECHO_CHAMBER) continue;
+        if (save.rulesVersion < CreatureMarkedRules && affix.id == TESS_CREATURE_MARKED) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -3736,6 +3746,50 @@ static bool EchoChamberWallHit(PlayState* play, const Collider* attack, const Co
     Vec3f impact{ static_cast<f32>(pos.x), static_cast<f32>(pos.y), static_cast<f32>(pos.z) };
     return BgCheck_PosInStaticBoundingBox(&play->colCtx, &impact) &&
            BgCheck_SphVsFirstWall(&play->colCtx, &impact, 32.0f);
+}
+
+extern "C" bool Tesseract_MarkedAttacksFast(PlayState* play, const Actor* actor) {
+    return play && current.room && InRoom(play, *current.room) && !current.markedWeaknessExploited &&
+           Tesseract_CreatureAffix(actor) == TESS_CREATURE_MARKED && actor == LivePackMember(current.members[0]);
+}
+
+extern "C" void Tesseract_ObserveMarkedWeakness(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    auto* actor = receiver->actor;
+    if (!Tesseract_MarkedAttacksFast(play, actor) || actor->id != ACTOR_EN_WF ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        !hit->acHit || !hit->acHitInfo || !receiver->ac || receiver->ac != hit->acHit->actor ||
+        !(hit->acHit->atFlags & AT_TYPE_PLAYER)) return;
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    const bool body = receiver == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info;
+    const bool tail = receiver == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info;
+    if ((!body && !tail) || (wolf.colliderSpheres.base.acFlags & AC_BOUNCED)) return;
+
+    // Native damage-table selection uses the highest set bit of the attack's mask.
+    const u32 element = std::bit_floor(hit->acHitInfo->toucher.dmgFlags);
+    if (!Tesseract_FieldTacticMatches(play, actor, TESS_TACTIC_ELEMENTAL_WEAKNESS, element)) return;
+    current.markedWeaknessHitFrame = play->gameplayFrames;
+    current.markedWeaknessReceiver = receiver;
+    current.markedWeaknessElement = hit->acHitInfo;
+}
+
+extern "C" void Tesseract_MarkedWeaknessLanded(PlayState* play, Actor* actor) {
+    const auto* receiver = current.markedWeaknessReceiver;
+    if (!receiver || current.markedWeaknessHitFrame != play->gameplayFrames ||
+        !Tesseract_MarkedAttacksFast(play, actor) || receiver->actor != actor) return;
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    const auto& hit = receiver == &wolf.colliderCylinderBody.base ? wolf.colliderCylinderBody.info
+                                                                  : wolf.colliderCylinderTail.info;
+    // Native intake cleared AC_HIT. The contributing body or tail still has its own soft hit receipt.
+    if ((receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) ||
+        (hit.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT || !hit.acHit ||
+        receiver->ac != hit.acHit->actor || hit.acHitInfo != current.markedWeaknessElement) return;
+
+    current.markedWeaknessExploited = true;
+    current.markedWeaknessReceiver = nullptr;
+    DefenseSparks(play, actor, { 255, 213, 115, 255 });
 }
 
 extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
