@@ -473,6 +473,10 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
     guardArmed = false;
     guarded = player->shieldQuad.base.ac;
     counterFrame = play->gameplayFrames;
+    if (Tesseract_CanUseTechnique(TESS_RECRUIT_NONE, TESS_ACTION_L10)) {
+        Tesseract_SuddenSilenceGuard(play, shieldBlock ? shield.acHit : nullptr,
+                                   shieldBlock ? shield.acHitInfo : nullptr);
+    }
     Tesseract_RecordContribution(0, TESS_OUTCOME_GUARD);
     Tesseract_TrialEvent(0, TESS_TRIAL_BLOCK, guarded);
     if ((player->shieldQuad.base.acFlags & AC_BOUNCED) && shield.acHit->actor == guarded &&
@@ -480,6 +484,11 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
         Tesseract_CreaturePackmateParried(play, shield.acHit, shield.acHitInfo);
     }
     return Tesseract_CanUseTechnique(0, TESS_ACTION_MASTERY);
+}
+
+extern "C" bool Tesseract_HeroShieldCounterReady(const PlayState* play, const Actor* target) {
+    return target && target == guarded && play->gameplayFrames - counterFrame <= 30 &&
+           Tesseract_CanUseTechnique(TESS_RECRUIT_NONE, TESS_ACTION_L10);
 }
 
 extern "C" void Tesseract_HeroLandEvasion(PlayState* play, Player* player) {
@@ -638,7 +647,7 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
             }
         }
         const u32 frame = play->gameplayFrames;
-        timing = (target == guarded && frame - counterFrame <= 30 && Tesseract_CanUseTechnique(0, TESS_ACTION_L10)) ||
+        timing = Tesseract_HeroShieldCounterReady(play, target) ||
                  (target == evaded && frame - evadeFrame <= 30 && Tesseract_CanUseTechnique(0, TESS_ACTION_L40));
         if (timing)
             result += 1.0f;

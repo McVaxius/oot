@@ -3159,6 +3159,9 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
             const u8 accumulated = collider->actor->colChkInfo.damage;
             const u8 normal = CollisionCheck_AddTesseractDamage(accumulated, damage);
             collider->actor->colChkInfo.damage = normal;
+            if (info->acHit != NULL && normal > accumulated) {
+                Tesseract_ObserveSuddenSilenceDamage(play, collider, info);
+            }
             if (steadyDamage > 0.0f) {
                 sLeadSteadyHit = (LeadSteadyHit){
                     play, collider, info->acHit->actor, info->acHit, info->acHitInfo, steadySource,

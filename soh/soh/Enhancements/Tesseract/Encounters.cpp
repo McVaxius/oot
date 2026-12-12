@@ -81,6 +81,7 @@ constexpr u16 CreatureHarvestMoonRules = 75;
 constexpr u16 CreatureFadingCrestRules = 75;
 constexpr u16 CreatureMoonstruckRules = 76;
 constexpr u16 CreatureColdShoulderRules = 76;
+constexpr u16 CreatureSuddenSilenceRules = 77;
 constexpr u16 CreatureEchoChamberRules = 79;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
@@ -364,6 +365,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_COLD_SHOULDER, Forest, "of the Cold Shoulder",
       "Turns away and presents a resistant side to the first Ice hit",
       "Its first Ice hit deals less damage!" },
+    { TESS_CREATURE_SUDDEN_SILENCE, Forest, "of the Sudden Silence",
+      "A timed shield counter against its bolt seals casting for 150 frames",
+      "Block its bolt just before impact, then strike!" },
     { TESS_CREATURE_ECHO_CHAMBER, Forest, "of the Echo Chamber",
       "Its sonic pulse deals more damage when it hits near a wall.",
       "Stay away from walls when it rings!" },
@@ -491,6 +495,13 @@ struct Encounter {
     u32 unspentWrathFrame = 0;
     u8 unspentWrath = 0;
     bool twinLaneRight = false;
+    u32 suddenSilenceGuardFrame = 0;
+    u32 suddenSilenceHitFrame = 0;
+    u32 suddenSilenceFrame = 0;
+    const Collider* suddenSilenceSwordReceiver = nullptr;
+    const ColliderInfo* suddenSilenceSwordElement = nullptr;
+    bool suddenSilenceGuard = false;
+    bool suddenSilenceActive = false;
     bool harvestMoonUsed = false;
     u32 lowHealthUntil = 0;
     u32 hardenedFrom = 0;
@@ -562,7 +573,7 @@ struct Encounter {
 
 bool IsFollowupCast(TesseractCreatureAffix id) {
     return id == TESS_CREATURE_THREADCASTING || id == TESS_CREATURE_SIPHONING ||
-           id == TESS_CREATURE_SPARKTHROWING;
+           id == TESS_CREATURE_SPARKTHROWING || id == TESS_CREATURE_SUDDEN_SILENCE;
 }
 
 bool IsCreatureFieldCast(TesseractCreatureAffix id) {
@@ -707,6 +718,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureFadingCrestRules && affix.id == TESS_CREATURE_FADING_CREST) continue;
         if (save.rulesVersion < CreatureMoonstruckRules && affix.id == TESS_CREATURE_MOONSTRUCK) continue;
         if (save.rulesVersion < CreatureColdShoulderRules && affix.id == TESS_CREATURE_COLD_SHOULDER) continue;
+        if (save.rulesVersion < CreatureSuddenSilenceRules && affix.id == TESS_CREATURE_SUDDEN_SILENCE) continue;
         if (save.rulesVersion < CreatureEchoChamberRules && affix.id == TESS_CREATURE_ECHO_CHAMBER) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
@@ -2022,6 +2034,12 @@ bool CastOwnerActive(PlayState* play, const Actor* actor) {
            Tesseract_FieldActive(play) && !Tesseract_TrialRunning();
 }
 
+constexpr u32 SuddenSilenceFrames = 150;
+
+bool SuddenSilenceMuted(const PlayState* play) {
+    return current.suddenSilenceActive && play->gameplayFrames - current.suddenSilenceFrame < SuddenSilenceFrames;
+}
+
 bool MaskWardActive(PlayState* play, const Actor* actor) {
     return current.maskWardUntil && CastOwnerActive(play, actor) &&
            static_cast<s32>(current.maskWardUntil - play->gameplayFrames) > 0 &&
@@ -3264,6 +3282,69 @@ extern "C" void Tesseract_CreaturePackmateParried(PlayState* play, const Collide
     DefenseSparks(play, lead, { 255, 200, 112, 255 });
 }
 
+extern "C" void Tesseract_SuddenSilenceGuard(PlayState* play, const Collider* attack, const ColliderInfo* element) {
+    if (!current.affix || current.affix->id != TESS_CREATURE_SUDDEN_SILENCE) return;
+    // A later timed guard supersedes an earlier counter, even when it catches an ordinary claw.
+    current.suddenSilenceGuard = false;
+    current.suddenSilenceSwordReceiver = nullptr;
+    const auto& bolt = current.hazards[0];
+    if (!bolt.registered || attack != &bolt.collider.base || element != &bolt.collider.info ||
+        !CastOwnerActive(play, attack->actor)) return;
+
+    current.suddenSilenceGuardFrame = play->gameplayFrames;
+    current.suddenSilenceGuard = true;
+}
+
+extern "C" void Tesseract_ObserveSuddenSilenceDamage(PlayState* play, const Collider* receiver,
+                                                   const ColliderInfo* hit) {
+    if (!current.suddenSilenceGuard) return;
+    const u32 age = play->gameplayFrames - current.suddenSilenceGuardFrame;
+    const Actor* actor = receiver->actor;
+    if (age == 0 || age > 30 || !Tesseract_HeroShieldCounterReady(play, actor) ||
+        !CastOwnerActive(play, actor) || Tesseract_CreatureAffix(actor) != TESS_CREATURE_SUDDEN_SILENCE ||
+        actor->id != ACTOR_EN_WF || (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT) return;
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    const bool body = receiver == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info;
+    const bool tail = receiver == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info;
+    if ((!body && !tail) || (wolf.colliderSpheres.base.acFlags & AC_BOUNCED)) return;
+
+    const auto& lead = *GET_PLAYER(play);
+    const auto& first = lead.meleeWeaponQuads[0];
+    const auto& second = lead.meleeWeaponQuads[1];
+    const bool leadSword = (hit->acHit == &first.base && hit->acHitInfo == &first.info) ||
+                           (hit->acHit == &second.base && hit->acHitInfo == &second.info);
+    if (!leadSword || receiver->ac != &lead.actor || !(hit->acHit->atFlags & AT_TYPE_PLAYER) ||
+        !(hit->acHitInfo->toucher.dmgFlags & DMG_SWORD)) return;
+
+    // The damage pass pools both cylinders. Keep the exact sword contact even when the other adds damage.
+    current.suddenSilenceHitFrame = play->gameplayFrames;
+    current.suddenSilenceSwordReceiver = receiver;
+    current.suddenSilenceSwordElement = hit->acHitInfo;
+}
+
+extern "C" void Tesseract_SuddenSilenceCounter(PlayState* play, Actor* actor) {
+    const auto* receiver = current.suddenSilenceSwordReceiver;
+    if (!current.suddenSilenceGuard || !receiver || current.suddenSilenceHitFrame != play->gameplayFrames ||
+        !CastOwnerActive(play, actor) || receiver->actor != actor) return;
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    const auto& hit = (receiver == &wolf.colliderCylinderBody.base) ? wolf.colliderCylinderBody.info
+                                                                   : wolf.colliderCylinderTail.info;
+    // Native intake cleared AC_HIT, but the receiver's element still identifies the contributing contact.
+    if ((receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) ||
+        (hit.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        receiver->ac != &GET_PLAYER(play)->actor || hit.acHitInfo != current.suddenSilenceSwordElement) return;
+
+    current.suddenSilenceGuard = false;
+    current.suddenSilenceSwordReceiver = nullptr;
+    current.suddenSilenceFrame = play->gameplayFrames;
+    current.suddenSilenceActive = true;
+    Tesseract_CreatureTell(play, actor);
+    DefenseSparks(play, actor, { 172, 212, 255, 255 });
+}
+
 extern "C" Actor* Tesseract_GrudgingTarget(PlayState* play, const Actor* hunter, u32* staggerFrame) {
     const auto& stagger = current.grudgingStagger;
     if (!stagger.actor || !current.room || Tesseract_CreatureAffix(hunter) != TESS_CREATURE_GRUDGING || !InRoom(play, *current.room) ||
@@ -4427,8 +4508,10 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
     if (IsFollowupCast(id)) {
         const bool thread = id == TESS_CREATURE_THREADCASTING;
         const bool siphon = id == TESS_CREATURE_SIPHONING;
-        const f32 min = thread ? 42.0f : siphon ? 55.0f : 100.0f;
-        const f32 max = thread ? 92.0f : siphon ? 116.0f : 194.0f;
+        const bool silence = id == TESS_CREATURE_SUDDEN_SILENCE;
+        if (silence && SuddenSilenceMuted(play)) return false;
+        const f32 min = thread ? 42.0f : siphon ? 55.0f : silence ? 58.0f : 100.0f;
+        const f32 max = thread ? 92.0f : siphon ? 116.0f : silence ? 118.0f : 194.0f;
         return distance >= min && distance <= max && std::fabs(start.y - aim.y) <= 20.0f &&
             ClearLine(play, start, aim) && ClearLine(play, start, Along(start, yaw, 18.0f));
     }
@@ -4737,6 +4820,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             case TESS_CREATURE_THREADCASTING:
             case TESS_CREATURE_SIPHONING:
             case TESS_CREATURE_SPARKTHROWING:
+            case TESS_CREATURE_SUDDEN_SILENCE:
                 TickCreatureCast(play, actor, id, hazard, elapsed);
                 break;
             case TESS_CREATURE_ICE_LENS:

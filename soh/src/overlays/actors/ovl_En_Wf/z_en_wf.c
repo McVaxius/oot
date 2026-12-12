@@ -1555,9 +1555,12 @@ static bool EnWf_CanTakeHit(EnWf* this, TesseractCreatureAffix affix) {
             (this->action == WOLFOS_ACTION_BACKFLIP_AWAY || this->action == WOLFOS_ACTION_TURN_TOWARDS_PLAYER));
 }
 
-static u8 EnWf_ApplyColdShoulderDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix, bool redHurt) {
+static u8 EnWf_ApplyHitDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix, bool redHurt) {
     const u8 healthBefore = this->actor.colChkInfo.health;
     const u8 health = Actor_ApplyDamage(&this->actor);
+    if (affix == TESS_CREATURE_SUDDEN_SILENCE && health && health < healthBefore) {
+        Tesseract_SuddenSilenceCounter(play, &this->actor);
+    }
     if (affix != TESS_CREATURE_COLD_SHOULDER || !this->coldShoulderPending ||
         this->coldShoulderFrame != play->gameplayFrames || health >= healthBefore) {
         return health;
@@ -1654,7 +1657,7 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                         if (steadfast) stun = 40;
                         else if (affix == TESS_CREATURE_GROUNDED) stun = 105;
                         Actor_SetColorFilter(&this->actor, 0, 120, 0, stun);
-                        EnWf_ApplyColdShoulderDamage(this, play, affix, false);
+                        EnWf_ApplyHitDamage(this, play, affix, false);
                         EnWf_SetupStunned(this);
                         this->hauntboundPending = false;
                         if (affix == TESS_CREATURE_GRUDGING) {
@@ -1669,7 +1672,7 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                     }
 
                     const u8 healthBefore = this->actor.colChkInfo.health;
-                    const u8 health = EnWf_ApplyColdShoulderDamage(this, play, affix, true);
+                    const u8 health = EnWf_ApplyHitDamage(this, play, affix, true);
                     this->hauntboundPending = affix == TESS_CREATURE_HAUNTBOUND &&
                                               this->hauntboundHitFrame == play->gameplayFrames &&
                                               health > 0 && health < healthBefore;
@@ -1732,7 +1735,7 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
 
     SkelAnime_Update(&this->skelAnime);
     if (left > this->affixActiveTicks) {
-        if (affix == TESS_CREATURE_SPARKTHROWING && left % 4 == 0) {
+        if ((affix == TESS_CREATURE_SPARKTHROWING || affix == TESS_CREATURE_SUDDEN_SILENCE) && left % 4 == 0) {
             const f32 radius = 16.0f + (this->affixActiveTicks + 34 - left) * 1.5f;
             Actor_SpawnFloorDustRing(play, actor, &actor->world.pos, radius, 8, 3.5f, 210, 14, false);
             if (left == this->affixActiveTicks + 15) Audio_PlayActorSound2(actor, NA_SE_IT_SWORD_CHARGE);
@@ -1767,8 +1770,8 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
         } else if (motion == WOLFOS_AFFIX_CAST || motion == WOLFOS_AFFIX_BRACE) {
             if (affix != TESS_CREATURE_ROOTCALLING && affix != TESS_CREATURE_MASKWEAVING) {
                 Tesseract_CreatureHazard(play, actor, this->affixYaw);
-                Audio_PlayActorSound2(actor, affix == TESS_CREATURE_SPARKTHROWING ?
-                                     NA_SE_EN_FANTOM_THUNDER : NA_SE_EN_WOLFOS_ATTACK);
+                const bool spark = affix == TESS_CREATURE_SPARKTHROWING || affix == TESS_CREATURE_SUDDEN_SILENCE;
+                Audio_PlayActorSound2(actor, spark ? NA_SE_EN_FANTOM_THUNDER : NA_SE_EN_WOLFOS_ATTACK);
             }
         } else {
             Animation_MorphToLoop(&this->skelAnime, &gWolfosRunningAnim, -3.0f);
@@ -1845,7 +1848,7 @@ static void EnWf_StartAffix(EnWf* this, PlayState* play, EnWfAffixMotion motion,
     if (tell > 1) {
         const TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
         const bool bell = affix == TESS_CREATURE_BELLHEADED || affix == TESS_CREATURE_ECHO_CHAMBER;
-        const bool spark = Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_SPARKTHROWING;
+        const bool spark = affix == TESS_CREATURE_SPARKTHROWING || affix == TESS_CREATURE_SUDDEN_SILENCE;
         Audio_PlayActorSound2(&this->actor, bell ? NA_SE_EV_SHIP_BELL :
                              spark ? NA_SE_EN_GANON_CHARGE_MASIC : NA_SE_EN_WOLFOS_CRY);
         Actor_SpawnFloorDustRing(play, &this->actor, &this->actor.world.pos, 24, 4, 2.4f, 150, 15, false);
@@ -2023,9 +2026,10 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
         case TESS_CREATURE_THREADCASTING:
         case TESS_CREATURE_SIPHONING:
         case TESS_CREATURE_SPARKTHROWING:
+        case TESS_CREATURE_SUDDEN_SILENCE:
             if (Tesseract_CreatureCastReady(play, actor, toward)) {
-                EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward,
-                                affix == TESS_CREATURE_SPARKTHROWING ? 34 : 20, 13);
+                const bool spark = affix == TESS_CREATURE_SPARKTHROWING || affix == TESS_CREATURE_SUDDEN_SILENCE;
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, spark ? 34 : 20, 13);
             }
             break;
         case TESS_CREATURE_BRISTLING:

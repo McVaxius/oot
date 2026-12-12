@@ -138,6 +138,7 @@ typedef enum {
     TESS_CREATURE_FADING_CREST = 172,
     TESS_CREATURE_MOONSTRUCK = 173,
     TESS_CREATURE_COLD_SHOULDER = 174,
+    TESS_CREATURE_SUDDEN_SILENCE = 176,
     TESS_CREATURE_ECHO_CHAMBER = 178,
 } TesseractCreatureAffix;
 
@@ -211,6 +212,9 @@ void Tesseract_CreatureWaterHit(PlayState* play, Actor* target);
 void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor);
 void Tesseract_AshenPackmateDefeated(PlayState* play, Actor* keese, const ColliderInfo* hit);
 void Tesseract_CreaturePackmateParried(PlayState* play, const Collider* attack, const ColliderInfo* element);
+void Tesseract_SuddenSilenceGuard(PlayState* play, const Collider* attack, const ColliderInfo* element);
+void Tesseract_ObserveSuddenSilenceDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
+void Tesseract_SuddenSilenceCounter(PlayState* play, Actor* actor);
 f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                    const ColliderInfo* hit, f32 damage, f32* steadyDamage);
 void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, const ColliderInfo* hit, bool tailOnly);
