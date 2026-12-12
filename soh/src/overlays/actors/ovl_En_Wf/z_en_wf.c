@@ -1555,6 +1555,30 @@ static bool EnWf_CanTakeHit(EnWf* this, TesseractCreatureAffix affix) {
             (this->action == WOLFOS_ACTION_BACKFLIP_AWAY || this->action == WOLFOS_ACTION_TURN_TOWARDS_PLAYER));
 }
 
+static u8 EnWf_ApplyColdShoulderDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix, bool redHurt) {
+    const u8 healthBefore = this->actor.colChkInfo.health;
+    const u8 health = Actor_ApplyDamage(&this->actor);
+    if (affix != TESS_CREATURE_COLD_SHOULDER || !this->coldShoulderPending ||
+        this->coldShoulderFrame != play->gameplayFrames || health >= healthBefore) {
+        return health;
+    }
+
+    // CollisionCheck_Damage sums both cylinders. Native intake only prefers the body for its hit response.
+    const ColliderCylinder* cylinder = this->coldShoulderReceiver == &this->colliderCylinderBody.base
+                                           ? &this->colliderCylinderBody
+                                           : &this->colliderCylinderTail;
+    const ColliderInfo* hit = &cylinder->info;
+    if (&cylinder->base == this->coldShoulderReceiver && (hit->bumperFlags & BUMP_HIT) &&
+        hit->acHit == this->coldShoulderAttack && hit->acHitInfo == this->coldShoulderElement) {
+        this->coldShoulderUsed = true;
+        if (health && redHurt) {
+            this->coldShoulderTurning = true;
+            Tesseract_CreatureTell(play, &this->actor);
+        }
+    }
+    return health;
+}
+
 void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix) {
     if (this->colliderSpheres.base.acFlags & AC_BOUNCED) {
         this->colliderSpheres.base.acFlags &= ~(AC_HIT | AC_BOUNCED);
@@ -1630,7 +1654,7 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                         if (steadfast) stun = 40;
                         else if (affix == TESS_CREATURE_GROUNDED) stun = 105;
                         Actor_SetColorFilter(&this->actor, 0, 120, 0, stun);
-                        Actor_ApplyDamage(&this->actor);
+                        EnWf_ApplyColdShoulderDamage(this, play, affix, false);
                         EnWf_SetupStunned(this);
                         this->hauntboundPending = false;
                         if (affix == TESS_CREATURE_GRUDGING) {
@@ -1645,7 +1669,7 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                     }
 
                     const u8 healthBefore = this->actor.colChkInfo.health;
-                    const u8 health = Actor_ApplyDamage(&this->actor);
+                    const u8 health = EnWf_ApplyColdShoulderDamage(this, play, affix, true);
                     this->hauntboundPending = affix == TESS_CREATURE_HAUNTBOUND &&
                                               this->hauntboundHitFrame == play->gameplayFrames &&
                                               health > 0 && health < healthBefore;
@@ -2355,7 +2379,12 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     if (affix == TESS_CREATURE_EMBERCLAD && before != WOLFOS_ACTION_WAIT_TO_APPEAR && play->gameplayFrames % 18 == 0) {
         Tesseract_CreatureElementTell(play, &this->actor);
     }
+    if (affix == TESS_CREATURE_COLD_SHOULDER && this->coldShoulderTurning &&
+        (this->actor.colorFilterTimer <= 4 || this->action != WOLFOS_ACTION_DAMAGED)) {
+        this->coldShoulderTurning = false;
+    }
     EnWf_UpdateDamage(this, play, affix);
+    if (affix == TESS_CREATURE_COLD_SHOULDER) this->coldShoulderPending = false;
     if ((affix == TESS_CREATURE_WRATHFUL || affix == TESS_CREATURE_PANICKED) &&
         this->actor.colChkInfo.health < health) {
         Tesseract_CreatureLowHealthHit(play, &this->actor, health);
@@ -2798,7 +2827,21 @@ void EnWf_Draw(Actor* thisx, PlayState* play) {
             this->moonstruckSafeClaws = 0;
             this->affixClawFrame = play->gameplayFrames - 1u;
         }
+        const bool coldShoulder = this->coldShoulderTurning && this->action == WOLFOS_ACTION_DAMAGED &&
+                                  play->gameplayFrames - this->coldShoulderFrame < 4u &&
+                                  thisx->colorFilterTimer > 4 && (thisx->colorFilterParams & 0x4000) &&
+                                  Tesseract_CreatureAffix(thisx) == TESS_CREATURE_COLD_SHOULDER;
+        if (coldShoulder) {
+            // Both the rendered skeleton and its post-limb colliders use the same flank pose.
+            Vec3s flank = thisx->shape.rot;
+            flank.y = this->coldShoulderYaw;
+            Matrix_Push();
+            Matrix_SetTranslateRotateYXZ(thisx->world.pos.x, thisx->world.pos.y + thisx->shape.yOffset * thisx->scale.y,
+                                         thisx->world.pos.z, &flank);
+            Matrix_Scale(thisx->scale.x, thisx->scale.y, thisx->scale.z, MTXMODE_APPLY);
+        }
         SkelAnime_DrawSkeletonOpa(play, &this->skelAnime, EnWf_OverrideLimbDraw, EnWf_PostLimbDraw, &this->actor);
+        if (coldShoulder) Matrix_Pop();
         if (moonSlash && this->moonstruckATFrame == play->gameplayFrames && this->moonstruckSafeClaws == 3) {
             // Both posed spheres now belong to this native AT. Contact itself is optional.
             this->affixClawFrame = play->gameplayFrames;

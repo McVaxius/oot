@@ -123,6 +123,14 @@ typedef struct EnWf {
     s16 hauntboundYaw;
     u8 hauntboundTicks;
     bool hauntboundPending;
+    u32 coldShoulderFrame;
+    s16 coldShoulderYaw;
+    bool coldShoulderPending;
+    bool coldShoulderUsed;
+    bool coldShoulderTurning;
+    const Collider* coldShoulderReceiver;
+    const Collider* coldShoulderAttack;
+    const ColliderInfo* coldShoulderElement;
     u32 soundingHitFrame;
     s16 soundingHitYaw;
     s16 soundingYaw;

@@ -79,6 +79,7 @@ constexpr u16 CreaturePatternShellRules = 71;
 constexpr u16 CreatureHarvestMoonRules = 75;
 constexpr u16 CreatureFadingCrestRules = 75;
 constexpr u16 CreatureMoonstruckRules = 76;
+constexpr u16 CreatureColdShoulderRules = 76;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -358,6 +359,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_MOONSTRUCK, Forest, "Moonstruck",
       "Alternates high and low claw sweeps",
       "Watch its forequarters to read the next sweep!" },
+    { TESS_CREATURE_COLD_SHOULDER, Forest, "of the Cold Shoulder",
+      "Turns away and presents a resistant side to the first Ice hit",
+      "Its first Ice hit deals less damage!" },
 };
 
 struct Member {
@@ -692,6 +696,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureHarvestMoonRules && affix.id == TESS_CREATURE_HARVEST_MOON) continue;
         if (save.rulesVersion < CreatureFadingCrestRules && affix.id == TESS_CREATURE_FADING_CREST) continue;
         if (save.rulesVersion < CreatureMoonstruckRules && affix.id == TESS_CREATURE_MOONSTRUCK) continue;
+        if (save.rulesVersion < CreatureColdShoulderRules && affix.id == TESS_CREATURE_COLD_SHOULDER) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -3550,8 +3555,10 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
     }
     if (!current.affix || current.affix->id < TESS_CREATURE_LAST_CINDER || !InRoom(play, *current.room) ||
         !attack->actor || !hit->acHitInfo || !(attack->atFlags & AT_TYPE_PLAYER) ||
-        ((attack->atFlags & AT_BOUNCED) && current.affix->id != TESS_CREATURE_FADING_CREST) ||
-        (target->acFlags & (AC_HARD | AC_NO_DAMAGE))) return damage;
+        ((attack->atFlags & AT_BOUNCED) && current.affix->id != TESS_CREATURE_FADING_CREST &&
+         current.affix->id != TESS_CREATURE_COLD_SHOULDER) || (target->acFlags & (AC_HARD | AC_NO_DAMAGE))) {
+        return damage;
+    }
     const u32 flags = hit->acHitInfo->toucher.dmgFlags;
     const auto halveDamage = [steadyDamage, damage]() {
         const auto halve = [](f32 amount) { return std::max(1.0f, std::floor(amount * 0.5f)); };
@@ -3559,6 +3566,38 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
         return halve(damage);
     };
     switch (current.affix->id) {
+        case TESS_CREATURE_COLD_SHOULDER: {
+            const auto* source = attack->actor;
+            auto* actor = target->actor;
+            if (flags != DMG_ARROW_ICE || damage < 1.0f || actor == nullptr ||
+                actor->colChkInfo.damage >= 255 || source->id != ACTOR_EN_ARROW || !source->update ||
+                !CastOwnerActive(play, actor) || actor->id != ACTOR_EN_WF ||
+                (target->acFlags & (AC_HIT | AC_BOUNCED)) != AC_HIT ||
+                (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+                target->ac != source || hit->acHit != attack) break;
+
+            const auto& arrow = *reinterpret_cast<const EnArrow*>(source);
+            if (arrow.actor.parent || arrow.actor.params != ARROW_ICE ||
+                attack != &arrow.collider.base || hit->acHitInfo != &arrow.collider.info) break;
+
+            auto& wolf = *reinterpret_cast<EnWf*>(actor);
+            const bool body = target == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info;
+            const bool tail = target == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info;
+            // Both soft cylinders contribute damage. The other may belong to a different attack.
+            if ((!body && !tail) || (wolf.colliderSpheres.base.acFlags & AC_BOUNCED) || wolf.coldShoulderUsed ||
+                (wolf.coldShoulderPending && wolf.coldShoulderFrame == play->gameplayFrames)) break;
+
+            // Spend only if native damage intake subsequently applies this collision pass.
+            wolf.coldShoulderFrame = play->gameplayFrames;
+            const s16 incoming = static_cast<s16>(arrow.actor.world.rot.y + 0x8000);
+            const s16 side = static_cast<s16>(wolf.actor.shape.rot.y - incoming);
+            wolf.coldShoulderYaw = static_cast<s16>(incoming + (side >= 0 ? 0x4000 : -0x4000));
+            wolf.coldShoulderReceiver = target;
+            wolf.coldShoulderAttack = attack;
+            wolf.coldShoulderElement = hit->acHitInfo;
+            wolf.coldShoulderPending = true;
+            return halveDamage();
+        }
         case TESS_CREATURE_FADING_CREST: {
             const auto* actor = target->actor;
             if (current.fadingCrestOpen || damage <= 1.0f || !(flags & DMG_RANGED) ||
