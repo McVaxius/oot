@@ -1,5 +1,34 @@
 # Tesseract Windows RC progress and ETA
 
+## 2026-12-12 · America/Toronto
+
+**237 of 400 affixes verified and committed**, up two from December 11. **163 remain**. Four of six Windows RC stages have passed, or four of seven including presentation. The QA120 batch has **2 of 9** affixes committed. Fresh files and New Game+ still start on rules 60.
+
+| Affix pool | Opening | Committed | Remaining |
+| --- | ---: | ---: | ---: |
+| Creature prefixes | 83 | 83/100 | 17 |
+| Creature suffixes | 41 | 42/100 | 58 |
+| Equipment prefixes | 50 | 50/100 | 50 |
+| Equipment suffixes | 61 | 62/100 | 38 |
+| **Total** | **235** | **237/400** | **163** |
+
+| Current batch | Native Windows result | Remaining |
+| --- | --- | --- |
+| Spent Shell | In QA120 the stone hit Link at frame 77 and an arrow hit the exposed Wolfos at 102. A shield block did not trigger the opening. A second damaging stone did not restart it. Earlier rules produced no opening. | Complete in `53bb8cbeb`. |
+| Narrow Ledge | Stock 120 gave the Legendary Field Coat with the suffix on rules 74 and without it on 73. Both earned saves reopened unchanged. Fitted grounded recovery took 11 ticks, compared with 7 in each control. | Complete in `1035744f5`. |
+| Stagger Debt | Three weak hits opened all 12 extra vulnerable frames in QA119. | Land the fourth hit inside them. |
+| Timeworn and Last Step | A Timeworn hit dealt 7 HP. Walking clear of Last Step caused no snare. | Confirm longer miss recovery and the snare after a dodge. |
+| Quenched and Small Mercy | Both field comparisons stand. The first QA120 sword swings missed Morpha's submerged core. | Morpha rewards and cold loads. |
+| Shared Torch and Rescue Line's Grip | Ice weakness was revealed and ammunition spent. The first rescue attempt gave no confirmed trigger. | Confirm the actual ward and rescue effects, plus earned items and cold loads. |
+
+**Windows RC estimate** remains 12 to 23 active days. The 163 remaining affixes take 17, 11 or 9 days at 10, 15 or 20 per active day, rounded up. Adding 3 to 6 days for field checks and regression gives **14 to 17 days at 15 per day**. This corrects the earlier midpoint arithmetic. The short session before midnight is too little data to change the assumed rates. Stage 6 presentation follows the RC and has no measured duration. [Execution checkpoint](docs/tesseract-plan.md#december-11-restart-from-build-120)
+
+## 2026-12-11 · America/Toronto
+
+**235 of 400 affixes committed**, unchanged since December 6. **165 remained** at midnight. Creature prefixes stood at 83, creature suffixes at 41, equipment prefixes at 50 and equipment suffixes at 61. Four of six Windows RC stages had passed, or four of seven including presentation.
+
+Work resumed at 11:35 p.m. The QA120 link passed with all 1,246 inputs unchanged. Spent Shell completed its Windows comparison before midnight, including a blocked stone followed by a damaging one. The feature commit landed on December 12. At midnight, one of the nine current affixes had completed gameplay and zero had been committed. The stock rules-73 Gohma defeat had reached the Field Coat reward. Save and cold-load verification carried into December 12.
+
 ## 2026-12-06 · America/Toronto
 
 **235 of 400 affix IDs verified**, up three from the December 6 opening. **165 remain** and **4 of 7 stages have passed**. The planning range remains **12 to 23 active development days** to the Windows RC, or **15 to 18** at 15 verified IDs per active day. December 5 added 48 IDs. Today's opening commit is `4c1244353`.
