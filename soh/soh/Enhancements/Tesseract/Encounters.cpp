@@ -76,6 +76,7 @@ constexpr u16 CreatureHauntboundRules = 66;
 constexpr u16 CreatureWolfosReactionRules = 67;
 constexpr u16 CreatureLaneCastRules = 69;
 constexpr u16 CreaturePatternShellRules = 71;
+constexpr u16 CreatureHarvestMoonRules = 75;
 constexpr u16 CreatureFadingCrestRules = 75;
 constexpr u16 CreatureMoonstruckRules = 76;
 constexpr f32 BrokenPatternStep = 36.0f;
@@ -348,6 +349,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_SPENT_SHELL, Forest, "of the Spent Shell",
       "Leaves its guard open after its first stone deals damage",
       "Strike while it recovers from its first landed stone!" },
+    { TESS_CREATURE_HARVEST_MOON, Forest, "of the Harvest Moon",
+      "Its first successful low-health cast draws up to 3 HP from one healthy packmate",
+      "Interrupt the cast or split it from the pack!" },
     { TESS_CREATURE_FADING_CREST, Forest, "of the Fading Crest",
       "Loses ranged resistance after each stone until it pauses",
       "Shoot just after it throws a stone!" },
@@ -478,6 +482,7 @@ struct Encounter {
     u32 unspentWrathFrame = 0;
     u8 unspentWrath = 0;
     bool twinLaneRight = false;
+    bool harvestMoonUsed = false;
     u32 lowHealthUntil = 0;
     u32 hardenedFrom = 0;
     bool hasHardened = false;
@@ -565,6 +570,7 @@ bool IsArcingStoneCast(TesseractCreatureAffix id) {
 }
 
 bool IsCreatureCast(TesseractCreatureAffix id) {
+    if (id == TESS_CREATURE_HARVEST_MOON) return true;
     return IsArcingStoneCast(id) ||
            (id >= TESS_CREATURE_BELLHEADED && id <= TESS_CREATURE_RICOCHETING) || IsFollowupCast(id) ||
            IsCreatureFieldCast(id) || IsLaneCast(id);
@@ -683,6 +689,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureLaneCastRules && IsLaneCast(affix.id)) continue;
         if (save.rulesVersion < CreaturePatternShellRules &&
             (affix.id == TESS_CREATURE_BROKEN_PATTERN || affix.id == TESS_CREATURE_SPENT_SHELL)) continue;
+        if (save.rulesVersion < CreatureHarvestMoonRules && affix.id == TESS_CREATURE_HARVEST_MOON) continue;
         if (save.rulesVersion < CreatureFadingCrestRules && affix.id == TESS_CREATURE_FADING_CREST) continue;
         if (save.rulesVersion < CreatureMoonstruckRules && affix.id == TESS_CREATURE_MOONSTRUCK) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -1302,6 +1309,47 @@ Actor* RiphunterFighter(PlayState* play, u8 fighter) {
     return ally && ally->update && !ally->init && ally->room == play->roomCtx.curRoom.num &&
                    Tesseract_GetFighterSheet(fighter, &sheet) && sheet.currentHp > 0
                ? ally : nullptr;
+}
+
+Actor* HarvestMoonDonor(PlayState* play, Actor* caster) {
+    const int health = caster->colChkInfo.health;
+    const int maximum = current.members[0].maxHealth;
+    if (current.harvestMoonUsed || health < 1 || health >= maximum || 2 * health > maximum) return nullptr;
+
+    Actor* donor = nullptr;
+    f32 range = 150.0f;
+    for (u8 i = 1; i < current.count; ++i) {
+        const auto& member = current.members[i];
+        auto* peer = LivePackMember(member);
+        if (!peer || !member.maxHealth || peer->colChkInfo.health <= 1 ||
+            2 * peer->colChkInfo.health <= member.maxHealth || !PackmatesClose(play, caster, peer, range)) continue;
+        donor = peer;
+        range = Actor_WorldDistXZToActor(caster, donor);
+    }
+    return donor;
+}
+
+void ReleaseHarvestMoon(PlayState* play, Actor* caster) {
+    const auto& wolf = *reinterpret_cast<const EnWf*>(caster);
+    if (wolf.action != WOLFOS_ACTION_AFFIX || wolf.affixTicks != wolf.affixActiveTicks) return;
+    auto* donor = HarvestMoonDonor(play, caster);
+    if (!donor) return;
+
+    auto& casterHealth = caster->colChkInfo.health;
+    auto& donorHealth = donor->colChkInfo.health;
+    const int transfer = std::min({ 3, current.members[0].maxHealth - casterHealth, donorHealth - 1 });
+    donorHealth -= transfer;
+    casterHealth += transfer;
+    current.harvestMoonUsed = true;
+
+    constexpr Color_RGBA8 moonlight{ 255, 230, 143, 255 };
+    const auto from = donor->focus.pos;
+    const auto to = caster->focus.pos;
+    for (const f32 part : { 0.25f, 0.5f, 0.75f }) {
+        Mark(play, { from.x + part * (to.x - from.x), from.y + part * (to.y - from.y),
+                     from.z + part * (to.z - from.z) }, moonlight);
+    }
+    DefenseSparks(play, caster, moonlight);
 }
 
 bool PackLeadStanding(const Actor* lead) {
@@ -4295,6 +4343,9 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
         return distance >= 64.0f && distance <= 125.0f && RootcallGrounded(play, &lead) &&
                ClearLine(play, start, aim);
     }
+    if (id == TESS_CREATURE_HARVEST_MOON) {
+        return distance >= 54.0f && distance <= 150.0f && ClearLine(play, start, aim) && HarvestMoonDonor(play, actor);
+    }
     if (id == TESS_CREATURE_MASKWEAVING) {
         return distance >= 45.0f && distance <= 145.0f && ClearLine(play, start, aim);
     }
@@ -4379,6 +4430,10 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
     auto& hazards = current.hazards;
     if (IsCreatureCast(id)) {
         if (IsCreatureFieldCast(id) || !Tesseract_CreatureCastReady(play, actor, yaw)) return;
+        if (id == TESS_CREATURE_HARVEST_MOON) {
+            ReleaseHarvestMoon(play, actor);
+            return;
+        }
         if (id == TESS_CREATURE_BELLHEADED) {
             StartHazard(play, actor, hazards[0], point, yaw, 4);
             return;

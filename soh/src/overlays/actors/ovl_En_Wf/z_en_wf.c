@@ -1974,6 +1974,7 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
                 EnWf_SetupBlocking(this);
             }
             break;
+        case TESS_CREATURE_HARVEST_MOON:
         case TESS_CREATURE_TWIN_LANES:
         case TESS_CREATURE_UNSPENT_WRATH:
         case TESS_CREATURE_BELLHEADED:
