@@ -2,15 +2,15 @@
 
 ## 2026-12-12 · America/Toronto
 
-**240 of 400 affixes verified and committed**, up five from December 11. **160 remain**. Four of six Windows RC stages have passed, or four of seven including presentation. The QA120 batch has **2 of 9** affixes committed. Both QA121 affixes are now complete. One of the two new QA122 affixes is committed. Fresh files and New Game+ still start on rules 60.
+**246 of 400 affixes verified and committed**, up eleven from December 11. **154 remain**. Four of six Windows RC stages have passed, or four of seven including presentation. The QA120 batch has **3 of 9** affixes committed. Both QA121 affixes are now complete. Both QA122 affixes and three of six new affixes introduced in builds 123 and 124 are committed. Marked in QA126 brings the day to eleven completions. Fresh files and New Game+ still start on rules 60.
 
 | Affix pool | Opening | Committed | Remaining |
 | --- | ---: | ---: | ---: |
-| Creature prefixes | 83 | 84/100 | 16 |
-| Creature suffixes | 41 | 44/100 | 56 |
+| Creature prefixes | 83 | 86/100 | 14 |
+| Creature suffixes | 41 | 48/100 | 52 |
 | Equipment prefixes | 50 | 50/100 | 50 |
 | Equipment suffixes | 61 | 62/100 | 38 |
-| **Total** | **235** | **240/400** | **160** |
+| **Total** | **235** | **246/400** | **154** |
 
 | Current batch | Native Windows result | Remaining |
 | --- | --- | --- |
@@ -18,14 +18,25 @@
 | Narrow Ledge | Stock 120 gave the Legendary Field Coat with the suffix on rules 74 and without it on 73. Both earned saves reopened unchanged. Fitted grounded recovery took 11 ticks, compared with 7 in each control. | Complete in `1035744f5`. |
 | Fading Crest | QA121 verified 1 HP damage before release, 2 HP after release and 1 HP after the pause. Rules 74 took 2 HP before release. | Complete in `be970c546`. |
 | Moonstruck | Three attacks alternated high, low and high. The rendered claws and both collision spheres agreed. Rules 75 kept the regular pose. | Complete in `df1893a6c`. |
-| Cold Shoulder | The first frontal Ice hit dealt 1 HP, versus 2 under rules 75. The quarter-turn ended at tick 4. | Confirm a second hit does full damage in the same fight. |
+| Cold Shoulder | QA124 confirmed 1 HP on the first frontal Ice hit and 2 HP on the second. The quarter-turn ended at tick 4. Rules 75 took 2 HP twice. | Complete in `ca35cb1e7`. |
 | Harvest Moon | QA122 verified a 3 HP transfer and two later chances with no repeat. The prior-rules control cast a bolt. | Complete in `1d3dffebb`. A separate interrupt attempt missed the caster. |
+| Echo Chamber | QA124 confirmed 4 HP near a wall and 2 HP on open ground. Earlier rules dealt 2 HP at the same wall. Three shield blocks prevented damage. | Complete in `e03796ada`. Shield impacts inside 32 units remain unobserved. |
+| Three Shells | A heavy guard break removed one layer without HP loss. A normal bounce left the layer count unchanged. | Confirm the remaining breaks, later damage and earlier-rule guard. |
+| Drum and Needle | QA125 verified a blocked pulse, damaging dart, damaging pulse and blocked dart in one fight. Both outside-ring checks missed. Earlier rules produced ordinary claws. | Complete in `0acd1935f`. |
+| Sudden Silence | A sword hit 11 ticks after a fresh block sealed the cast for 150 ticks. Both controls let the next cast through. | Complete in `060f72509`. |
+| Empty Hall and Faintlight | All four targeting comparisons passed. Five dispel routes revealed weaknesses for 80 ticks. | Earn both items and reopen the saves. Investigate abnormal exits on QA123. |
+| Marked | In QA126 a normal arrow left the faster slash intact. A Fire Arrow increased the windup from 6 to 9 frames. The earlier rules stayed at 9. | Complete in `580f16253`. |
+| Crossed Ward | QA128 confirmed frontal Ice damage of 2 during the 80-update opening and 1 after closure. Rules 79 took 2 both times. A sword stagger also opened the ward. | Verify Gauntlet Counter and Forged Horizon on the named target. |
+| Early Parry | A timely guard sped up the next ordinary strike and the crouch thrust. | Check the unequipped control, repeat and rearm, then earn and reload the item. |
+| Stingturn | The Anubis comparison passed. QA127 and QA128 each confirmed a 12-update delay on the named Wolfos, then a new cast and projectile. Clear gear added zero on QA127. | Complete the controls after the Release 128 correction. Earn and reload the Bongo reward. |
+| Redoubt | The first Shield Stance intercept is documented. | Verify two recipients and a follow-up hit, then earn and reload the shield. |
 | Stagger Debt | Three weak hits opened all 12 extra vulnerable frames in QA119. | Land the fourth hit inside them. |
-| Timeworn and Last Step | A Timeworn hit dealt 7 HP. Walking clear of Last Step caused no snare. | Confirm longer miss recovery and the snare after a dodge. |
+| Timeworn | The original Stinger recovered in 31 updates after a clean miss and 11 after a hit. Release 127 and both Jabu selector checks passed. | Complete in `7abbd11c9`. |
+| Last Step | Neither walking clear nor taking a hit triggered the snare. | Verify the close dodge, snare and return to movement. |
 | Quenched and Small Mercy | Both field comparisons stand. A Longshot and sword reached Morpha above water, but the boss survived. | Morpha rewards and cold loads. |
 | Shared Torch and Rescue Line's Grip | Shared Torch still lacks an accepted Ice hit. Ruto moved Impa away from the threat and prevented the next 40-tick Slow. | Confirm ward absorption and the rescue controls, then earned items and cold loads. |
 
-**Windows RC estimate** remains 11 to 22 active days. The 160 remaining affixes take 16, 11 or 8 days at 10, 15 or 20 per active day, rounded up. Adding 3 to 6 days for field checks and regression gives **14 to 17 days at 15 per day**. These are planning rates. The five completed affixes include testing from earlier sessions. Stage 6 presentation follows the RC and has no measured duration. [Execution checkpoint](docs/tesseract-plan.md#december-11-restart-from-build-120)
+**Windows RC estimate** remains 11 to 22 active days. The 154 remaining affixes take 16, 11 or 8 days at 10, 15 or 20 per active day, rounded up. Adding 3 to 6 days for field checks and regression gives **14 to 17 days at 15 per day**. These are planning rates. The eleven completed affixes include testing from earlier sessions. Stage 6 presentation follows the RC and has no measured duration. [Execution checkpoint](docs/tesseract-plan.md#december-11-restart-from-build-120)
 
 ## 2026-12-11 · America/Toronto
 
