@@ -1971,6 +1971,7 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
         case TESS_CREATURE_TWIN_LANES:
         case TESS_CREATURE_UNSPENT_WRATH:
         case TESS_CREATURE_BELLHEADED:
+        case TESS_CREATURE_SPENT_SHELL:
         case TESS_CREATURE_GRAVELSPITTING:
         case TESS_CREATURE_SHARDCAST:
         case TESS_CREATURE_RICOCHETING:
@@ -2311,6 +2312,21 @@ static void EnWf_UpdateDirectedHunt(EnWf* this, PlayState* play, TesseractCreatu
     }
 }
 
+static bool EnWf_SpentShellReady(const EnWf* this) {
+    const Actor* actor = &this->actor;
+    return (actor->bgCheckFlags & BGCHECKFLAG_GROUND) && !(actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW) &&
+           !actor->freezeTimer && actor->colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC &&
+           (!actor->colorFilterTimer || !(actor->colorFilterParams & 0x4000));
+}
+
+static void EnWf_SpentShellOpen(EnWf* this, PlayState* play) {
+    if (!EnWf_SpentShellReady(this) || !Tesseract_SpentShellOpening(play, &this->actor)) {
+        EnWf_SetupWait(this);
+        return;
+    }
+    SkelAnime_Update(&this->skelAnime);
+}
+
 void EnWf_Update(Actor* thisx, PlayState* play) {
     s32 pad;
     EnWf* this = (EnWf*)thisx;
@@ -2374,6 +2390,18 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
             }
             EnWf_SetupRecoilFromBlockedSlash(this);
         }
+    }
+
+    if (affix == TESS_CREATURE_SPENT_SHELL && this->action >= WOLFOS_ACTION_WAIT &&
+        this->action != WOLFOS_ACTION_STUNNED && this->action != WOLFOS_ACTION_RECOIL_FROM_BLOCKED_SLASH &&
+        this->action != WOLFOS_ACTION_SPENT_SHELL_OPEN && EnWf_SpentShellReady(this) &&
+        Tesseract_SpentShellOpening(play, &this->actor)) {
+        // This native action registers the ordinary soft body and tail, with no guard or outgoing claw.
+        this->actor.speedXZ = 0.0f;
+        this->slashStatus = 0;
+        this->action = WOLFOS_ACTION_SPENT_SHELL_OPEN;
+        Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -3.0f);
+        EnWf_SetupAction(this, EnWf_SpentShellOpen);
     }
 
     if (this->actor.colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC) {
@@ -2440,8 +2468,11 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     if (EnWf_CanTakeHit(this, affix)) {
         if ((this->actor.colorFilterTimer == 0) || !(this->actor.colorFilterParams & 0x4000)) {
             Collider_UpdateCylinder(&this->actor, &this->colliderCylinderBody);
-            CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderCylinderTail.base);
-            CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderCylinderBody.base);
+            const s32 tail = CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderCylinderTail.base);
+            const s32 body = CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderCylinderBody.base);
+            if (this->action == WOLFOS_ACTION_SPENT_SHELL_OPEN && EnWf_SpentShellReady(this) && (tail >= 0 || body >= 0)) {
+                Tesseract_SpentShellReceiverRegistered(play, &this->actor);
+            }
         }
     }
 

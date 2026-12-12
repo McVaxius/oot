@@ -133,6 +133,7 @@ typedef enum {
     TESS_CREATURE_TWIN_LANES = 165,
     TESS_CREATURE_UNSPENT_WRATH = 166,
     TESS_CREATURE_BROKEN_PATTERN = 167,
+    TESS_CREATURE_SPENT_SHELL = 168,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -228,6 +229,8 @@ bool Tesseract_CreatureSwingClear(PlayState* play, const Actor* actor, const Sph
 void Tesseract_CreatureProjectileImpact(PlayState* play, const Vec3f* impact, const Actor* target);
 bool Tesseract_CreatureSkitter(PlayState* play, const Actor* actor, s16* yaw);
 void Tesseract_BrokenPatternSlash(PlayState* play, Actor* actor, const Actor* target);
+bool Tesseract_SpentShellOpening(PlayState* play, const Actor* actor);
+void Tesseract_SpentShellReceiverRegistered(PlayState* play, const Actor* actor);
 bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw);
 bool Tesseract_CreatureCastWindingUp(const Actor* actor);
 s16 Tesseract_BeginCreatureFieldCast(PlayState* play, Actor* actor, s16 yaw);

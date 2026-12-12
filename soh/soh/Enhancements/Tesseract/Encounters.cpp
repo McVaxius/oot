@@ -77,6 +77,8 @@ constexpr u16 CreatureLaneCastRules = 69;
 constexpr u16 CreaturePatternShellRules = 71;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
+constexpr u32 SpentShellOpeningTicks = 56;
+constexpr Color_RGBA8 SpentShellColor{ 240, 214, 165, 255 };
 constexpr u32 PotionWatchWindow = 90;
 constexpr u8 PotionWatchTurnTicks = 14;
 constexpr f32 PotionWatchRange = 150.0f;
@@ -340,6 +342,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_BROKEN_PATTERN, Forest, "of the Broken Pattern",
       "Sidesteps after two committed slashes at the same fighter",
       "Expect a sidestep after its second slash at the same fighter!" },
+    { TESS_CREATURE_SPENT_SHELL, Forest, "of the Spent Shell",
+      "Leaves its guard open after its first stone deals damage",
+      "Strike while it recovers from its first landed stone!" },
 };
 
 struct Member {
@@ -454,6 +459,9 @@ struct Encounter {
     std::string label;
     float strength = 1.0f;
     BrokenPattern brokenPattern{};
+    u32 spentShellStoneFrame = 0;
+    u8 spentShellOpeningTicks = 0;
+    bool spentShellConnected = false;
     CreatureHazard hazards[3]{};
     Rootcall rootcall{};
     u32 maskWardUntil = 0;
@@ -542,7 +550,8 @@ bool IsLaneCast(TesseractCreatureAffix id) {
 }
 
 bool IsCreatureCast(TesseractCreatureAffix id) {
-    return (id >= TESS_CREATURE_BELLHEADED && id <= TESS_CREATURE_RICOCHETING) || IsFollowupCast(id) ||
+    return id == TESS_CREATURE_SPENT_SHELL ||
+           (id >= TESS_CREATURE_BELLHEADED && id <= TESS_CREATURE_RICOCHETING) || IsFollowupCast(id) ||
            IsCreatureFieldCast(id) || IsLaneCast(id);
 }
 
@@ -657,7 +666,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureHauntboundRules && affix.id == TESS_CREATURE_HAUNTBOUND) continue;
         if (save.rulesVersion < CreatureWolfosReactionRules && affix.id == TESS_CREATURE_SOUNDING) continue;
         if (save.rulesVersion < CreatureLaneCastRules && IsLaneCast(affix.id)) continue;
-        if (save.rulesVersion < CreaturePatternShellRules && affix.id == TESS_CREATURE_BROKEN_PATTERN) continue;
+        if (save.rulesVersion < CreaturePatternShellRules &&
+            (affix.id == TESS_CREATURE_BROKEN_PATTERN || affix.id == TESS_CREATURE_SPENT_SHELL)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -2116,6 +2126,7 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
     const auto radius = static_cast<s16>(diameter / 2);
     hazard.collider.dim.yShift = static_cast<s16>(-radius);
     Strike(play, hazard, radius, diameter, shard ? 2 : 4, true);
+    if (id == TESS_CREATURE_SPENT_SHELL && hazard.registered) current.spentShellStoneFrame = play->gameplayFrames;
 }
 
 bool Advance(PlayState* play, CreatureHazard& hazard, float step) {
@@ -2753,6 +2764,20 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
         current.strongPoison[fighter] = false;
         current.poisonFrames[fighter] = PoisonDuration;
         DefenseSparks(play, receiver->actor, PoisonColor);
+        return;
+    }
+    if (id == TESS_CREATURE_SPENT_SHELL) {
+        const auto& stone = current.hazards[0].collider;
+        auto* owner = stone.base.actor;
+        // A post-HP receiver owns its contact. The caster may already have retired the AT this update.
+        if (!current.spentShellConnected && play->gameplayFrames - current.spentShellStoneFrame == 1 &&
+            receiver->actor && receiver->ac == owner && info->acHit == &stone.base && info->acHitInfo == &stone.info &&
+            !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) &&
+            (info->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT && CastOwnerActive(play, owner)) {
+            current.spentShellConnected = true;
+            current.spentShellOpeningTicks = SpentShellOpeningTicks;
+            DefenseSparks(play, owner, SpentShellColor);
+        }
         return;
     }
     if (id != TESS_CREATURE_THREADCASTING && id != TESS_CREATURE_SIPHONING) return;
@@ -4193,6 +4218,15 @@ extern "C" void Tesseract_BrokenPatternSlash(PlayState* play, Actor* actor, cons
     pattern.attacks = std::min(2, pattern.attacks + 1);
 }
 
+extern "C" bool Tesseract_SpentShellOpening(PlayState* play, const Actor* actor) {
+    return current.spentShellOpeningTicks && Tesseract_CreatureAffix(actor) == TESS_CREATURE_SPENT_SHELL &&
+           CastOwnerActive(play, actor);
+}
+
+extern "C" void Tesseract_SpentShellReceiverRegistered(PlayState* play, const Actor* actor) {
+    if (Tesseract_SpentShellOpening(play, actor)) --current.spentShellOpeningTicks;
+}
+
 extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
     if (!IsCreatureCast(id) || !CastOwnerActive(play, actor) || actor->freezeTimer ||
@@ -4228,8 +4262,10 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
         return distance >= 76.0f && distance <= 142.0f && std::fabs(start.y - aim.y) <= 20.0f &&
                ClearLine(play, start, aim) && LaneCastClear(play, *actor, start, lane);
     }
-    const f32 minimum = id == TESS_CREATURE_SHARDCAST ? 76.0f : id == TESS_CREATURE_GRAVELSPITTING ? 100.0f : 90.0f;
-    const f32 maximum = id == TESS_CREATURE_SHARDCAST ? 157.0f : id == TESS_CREATURE_GRAVELSPITTING ? 202.0f : 143.0f;
+    if (id == TESS_CREATURE_SPENT_SHELL && current.spentShellOpeningTicks) return false;
+    const bool stone = id == TESS_CREATURE_GRAVELSPITTING || id == TESS_CREATURE_SPENT_SHELL;
+    const f32 minimum = id == TESS_CREATURE_SHARDCAST ? 76.0f : stone ? 100.0f : 90.0f;
+    const f32 maximum = id == TESS_CREATURE_SHARDCAST ? 157.0f : stone ? 202.0f : 143.0f;
     return distance >= minimum && distance <= maximum && std::fabs(start.y - aim.y) <= 29.0f &&
            ClearLine(play, start, aim) && ClearLine(play, start, Along(start, yaw, 14.0f));
 }
@@ -4305,7 +4341,7 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
                 const s16 direction = static_cast<s16>(yaw + (i - 1) * 0x0D00);
                 StartHazard(play, actor, hazards[i], origin, direction, 22);
             }
-        } else if (id == TESS_CREATURE_GRAVELSPITTING) {
+        } else if (id == TESS_CREATURE_GRAVELSPITTING || id == TESS_CREATURE_SPENT_SHELL) {
             const f32 flight = Math_Vec3f_DistXZ(&origin, &lead.world.pos) / GravelSpeed;
             const f32 rise = (lead.world.pos.y + 27.0f - origin.y) / flight +
                              0.5f * CreatureStoneGravity * (flight - 1.0f);
@@ -4506,6 +4542,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             case TESS_CREATURE_TWIN_LANES:
             case TESS_CREATURE_UNSPENT_WRATH:
             case TESS_CREATURE_BELLHEADED:
+            case TESS_CREATURE_SPENT_SHELL:
             case TESS_CREATURE_GRAVELSPITTING:
             case TESS_CREATURE_SHARDCAST:
             case TESS_CREATURE_RICOCHETING:
