@@ -16,6 +16,7 @@
 #include <cmath>
 #include <random>
 #include <string>
+#include <string_view>
 
 extern "C" {
 #include "global.h"
@@ -846,7 +847,7 @@ void SpawnPack() {
                 current.label = std::string(room.name) +
                     (current.affix->id == TESS_CREATURE_FLEET ? " - Super Speed" : " - Extra Large");
                 current.affixSeen = true;
-            } else if (current.affix->id >= TESS_CREATURE_SECOND_BELL) {
+            } else if (std::string_view{current.affix->name}.starts_with("of ")) {
                 current.label = std::string(room.name) + " " + current.affix->name;
             } else {
                 current.label = std::string(current.affix->name) + " " + room.name;
