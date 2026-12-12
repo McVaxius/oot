@@ -77,6 +77,7 @@ constexpr u16 CreaturePositioningRules = 65;
 constexpr u16 CreatureHauntboundRules = 66;
 constexpr u16 CreatureWolfosReactionRules = 67;
 constexpr u16 CreatureLaneCastRules = 69;
+constexpr u16 CreatureLateDiveRules = 72;
 constexpr u16 CreaturePatternShellRules = 71;
 constexpr u16 CreatureHarvestMoonRules = 75;
 constexpr u16 CreatureFadingCrestRules = 75;
@@ -107,6 +108,8 @@ constexpr Color_RGBA8 PanickedTell{ 236, 200, 115, 255 };
 constexpr s16 RootcallMarkTicks = 32;
 constexpr u8 RootcallDwellTicks = 15;
 constexpr u32 RootcallRootTicks = 18;
+constexpr f32 TimewornDiveRange = 168.0f;
+constexpr s16 TimewornMissRecovery = 20;
 constexpr f32 RootcallRadius = 32.0f;
 constexpr s16 MaskWardTicks = 42;
 constexpr Color_RGBA8 RootcallColor{ 162, 226, 110, 255 };
@@ -363,6 +366,8 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_SPENT_SHELL, Forest, "of the Spent Shell",
       "Leaves its guard open after its first stone deals damage",
       "Strike while it recovers from its first landed stone!" },
+    { TESS_CREATURE_TIMEWORN, Jabu, "Timeworn", "Starts its dive from farther away and recovers longer after a miss",
+      "Dodge the long dive and strike while it recovers!" },
     { TESS_CREATURE_HARVEST_MOON, Forest, "of the Harvest Moon",
       "Its first successful low-health cast draws up to 3 HP from one healthy packmate",
       "Interrupt the cast or split it from the pack!" },
@@ -738,6 +743,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureLaneCastRules && IsLaneCast(affix.id)) continue;
         if (save.rulesVersion < CreaturePatternShellRules &&
             (affix.id == TESS_CREATURE_BROKEN_PATTERN || affix.id == TESS_CREATURE_SPENT_SHELL)) continue;
+        if (save.rulesVersion < CreatureLateDiveRules &&
+            affix.id == TESS_CREATURE_TIMEWORN) continue;
         if (save.rulesVersion < CreatureHarvestMoonRules && affix.id == TESS_CREATURE_HARVEST_MOON) continue;
         if (save.rulesVersion < CreatureFadingCrestRules && affix.id == TESS_CREATURE_FADING_CREST) continue;
         if (save.rulesVersion < CreatureMoonstruckRules && affix.id == TESS_CREATURE_MOONSTRUCK) continue;
@@ -2559,6 +2566,7 @@ extern "C" void Tesseract_CreatureElementTell(PlayState* play, Actor* actor) {
             if (current.patientPoisonArmed) DefenseSparks(play, actor, PoisonColor);
             break;
         case TESS_CREATURE_OVERREACH:
+        case TESS_CREATURE_TIMEWORN:
             Tesseract_CreatureTell(play, actor);
             break;
         case TESS_CREATURE_POWER_DRAIN:
@@ -2607,14 +2615,32 @@ static bool StingerDiveCouldReach(const StingerDive& dive, const Actor& actor, c
            attackBottom - last * slope <= bodyBottom + static_cast<f32>(body.height);
 }
 
+extern "C" bool Tesseract_TimewornDiveReady(PlayState* play, const Actor* actor) {
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_TIMEWORN || !CastOwnerActive(play, actor) ||
+        actor->xzDistToPlayer >= TimewornDiveRange || !actor->floorPoly) return false;
+    const auto* target = RiphunterFighter(play, TESS_RECRUIT_NONE);
+    if (!target || !RootcallGrounded(play, target)) return false;
+
+    auto floor = actor->world.pos;
+    floor.y = actor->floorHeight;
+    auto chest = target->world.pos;
+    chest.y += 20.0f;
+    auto from = actor->world.pos;
+    const s16 yaw = Math_Vec3f_Yaw(&from, &chest);
+    return Tesseract_CreatureLane(play, &floor, yaw, actor->xzDistToPlayer) &&
+           ClearLine(play, actor->world.pos, chest);
+}
+
 extern "C" void Tesseract_StartStingerDive(PlayState* play, const Actor* actor) {
     const auto id = Tesseract_CreatureAffix(actor);
     if (id == TESS_CREATURE_POWER_DRAIN) {
         if (current.powerDrainSpent) return;
-    } else if (id != TESS_CREATURE_PATIENT_STINGER && id != TESS_CREATURE_OVERREACH) {
+    } else if (id != TESS_CREATURE_PATIENT_STINGER && id != TESS_CREATURE_OVERREACH &&
+               id != TESS_CREATURE_TIMEWORN) {
         return;
     }
     if (!InRoom(play, *current.room) || !Tesseract_FieldActive(play)) return;
+    if (id == TESS_CREATURE_TIMEWORN && !CastOwnerActive(play, actor)) return;
 
     auto& dive = current.stingerDive;
     dive = {};
@@ -2652,6 +2678,20 @@ extern "C" s16 Tesseract_ObserveStingerDive(PlayState* play, const Actor* actor,
     }
     dive.sampledFrame = play->gameplayFrames;
     const auto id = Tesseract_CreatureAffix(actor);
+    const auto* sweptPoly = actor->wallPoly;
+    const auto* floorPoly = actor->floorPoly;
+    // The native descending wall sweep can report the landing floor as a wall.
+    const bool sweptFloor = (actor->bgCheckFlags & BGCHECKFLAG_GROUND_TOUCH) && sweptPoly && floorPoly &&
+                            actor->wallBgId == actor->floorBgId && actor->floorBgId <= BGCHECK_SCENE &&
+                            COLPOLY_GET_NORMAL(sweptPoly->normal.y) > 0.5f &&
+                            sweptPoly->normal.x == floorPoly->normal.x &&
+                            sweptPoly->normal.y == floorPoly->normal.y &&
+                            sweptPoly->normal.z == floorPoly->normal.z && sweptPoly->dist == floorPoly->dist;
+    const bool hitWall = (actor->bgCheckFlags & BGCHECKFLAG_WALL) && !sweptFloor;
+    if (id == TESS_CREATURE_TIMEWORN && (!CastOwnerActive(play, actor) || hitWall)) {
+        dive = {};
+        return 0;
+    }
     if (id == TESS_CREATURE_OVERREACH && dive.laneWidth > 0.0f) {
         const auto* player = GET_PLAYER(play);
         const f32 offset = StingerDiveOffset(dive, player->actor.world.pos);
@@ -2672,6 +2712,7 @@ extern "C" s16 Tesseract_ObserveStingerDive(PlayState* play, const Actor* actor,
         current.patientPoisonArmed = true;
         return 12;
     }
+    if (id == TESS_CREATURE_TIMEWORN) return TimewornMissRecovery;
     return id == TESS_CREATURE_OVERREACH && escaped ? 18 : 0;
 }
 

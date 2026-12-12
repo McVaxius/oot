@@ -134,6 +134,7 @@ typedef enum {
     TESS_CREATURE_UNSPENT_WRATH = 166,
     TESS_CREATURE_BROKEN_PATTERN = 167,
     TESS_CREATURE_SPENT_SHELL = 168,
+    TESS_CREATURE_TIMEWORN = 169,
     TESS_CREATURE_HARVEST_MOON = 171,
     TESS_CREATURE_FADING_CREST = 172,
     TESS_CREATURE_MOONSTRUCK = 173,
@@ -183,6 +184,7 @@ bool Tesseract_HauntboundLane(PlayState* play, const Actor* actor, s16 yaw, f32 
 bool Tesseract_IsSunderingDive(PlayState* play, const Collider* attack, const ColliderInfo* element);
 u8 Tesseract_ThirdBeatStagger(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 bool Tesseract_PlayerDodging(const Player* player);
+bool Tesseract_TimewornDiveReady(PlayState* play, const Actor* actor);
 void Tesseract_StartStingerDive(PlayState* play, const Actor* actor);
 void Tesseract_CancelStingerDive(const Actor* actor);
 s16 Tesseract_ObserveStingerDive(PlayState* play, const Actor* actor, u8 attackFlags, bool landing);

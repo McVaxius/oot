@@ -445,7 +445,8 @@ void EnEiyer_Glide(EnEiyer* this, PlayState* play) {
         }
     }
 
-    if (this->timer == 0 && this->actor.yDistToPlayer < 0.0f && this->actor.xzDistToPlayer < 120.0f) {
+    if (this->timer == 0 && this->actor.yDistToPlayer < 0.0f &&
+        (this->actor.xzDistToPlayer < 120.0f || Tesseract_TimewornDiveReady(play, &this->actor))) {
         EnEiyer_SetupStartAttack(this, play);
     }
 
