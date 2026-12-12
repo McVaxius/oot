@@ -4983,6 +4983,15 @@ s32 func_808382DC(Player* this, PlayState* play) {
                     gSaveContext.ship.tesseract.fighters[0].hpSpent > hpSpentBefore) {
                     if (steadySource != NULL) Tesseract_ConsumeLeadSteady(play, steadySource, steadyGrantFrame);
                     if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && canTakeHit) {
+                        const Collider* attack = this->cylinder.info.acHit;
+                        if (attack != NULL && (attack->atFlags & AT_TYPE_ENEMY) && attack->actor == ac &&
+                            this->cylinder.info.acHitInfo != NULL && (this->cylinder.info.bumperFlags & BUMP_HIT) &&
+                            !(this->cylinder.base.acFlags & AC_BOUNCED)) {
+                            const s8 staggerFrames = Tesseract_HeroEvasionStagger(play, this);
+                            if (this->actionFunc == Player_Action_8084370C) {
+                                this->av2.actionVar2 = staggerFrames;
+                            }
+                        }
                         Tesseract_CreatureCastAcceptedHit(play, &this->cylinder.base,
                                                          &this->cylinder.info, wasGuarding);
                         if (gSaveContext.health > 0) {
@@ -6447,6 +6456,7 @@ bool Tesseract_PlayerDodging(const Player* player) {
 
 void Player_SetupRoll(Player* this, PlayState* play) {
     Player_SetupAction(play, this, Player_Action_Roll, 0);
+    this->av1.actionVar1 = 1;
     LinkAnimation_PlayOnceSetSpeed(play, &this->skelAnime,
                                    GET_PLAYER_ANIM(PLAYER_ANIMGROUP_landing_roll, this->modelAnimType),
                                    1.25f * sWaterSpeedFactor);
@@ -9517,6 +9527,11 @@ void Player_Action_8084370C(Player* this, PlayState* play) {
 
     Player_DecelerateToZero(this);
 
+    // Hold the native reaction at the point where it would first allow an interrupt.
+    if (this->av2.actionVar2 > 0 && this->skelAnime.curFrame >= this->skelAnime.endFrame - 16.0f) {
+        this->av2.actionVar2--;
+        return;
+    }
     interruptResult = Player_TryActionInterrupt(play, this, &this->skelAnime, 16.0f);
     if ((interruptResult != 0) && (LinkAnimation_Update(play, &this->skelAnime) || (interruptResult > 0))) {
         func_80839F90(this, play);
@@ -9887,6 +9902,8 @@ void Player_Action_8084411C(Player* this, PlayState* play) {
         } else if ((this->fallDistance < 800) && (this->controlStickDirections[this->controlStickDataIndex] == 0) &&
                    !(this->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR)) {
             Player_SetupRoll(this, play);
+            // An automatic landing roll is not an evasion input.
+            this->av1.actionVar1 = 0;
             return;
         }
 
@@ -9909,6 +9926,11 @@ void Player_Action_8084411C(Player* this, PlayState* play) {
                 !(this->stateFlags1 & (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_DAMAGED)) &&
                 sFloorType != FLOOR_TYPE_2 && sFloorType != FLOOR_TYPE_3 && sFloorType != FLOOR_TYPE_9) {
                 Tesseract_HeroLandQuickStep(play, this);
+            }
+            if (gSaveContext.ship.tesseractEnabled && (this->stateFlags2 & PLAYER_STATE2_HOPPING) &&
+                this->fallDistance <= 80 && !(this->actor.bgCheckFlags & (BGCHECKFLAG_WALL | BGCHECKFLAG_WATER)) &&
+                !(this->stateFlags1 & (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_DAMAGED))) {
+                Tesseract_HeroLandEvasion(play, this);
             }
             func_8083A098(this, anim, play);
         }
@@ -9996,6 +10018,10 @@ void Player_Action_Roll(Player* this, PlayState* play) {
 
             if ((this->skelAnime.curFrame < 15.0f) || !Player_ActionHandler_7(this, play)) {
                 if (this->skelAnime.curFrame >= 20.0f) {
+                    if (gSaveContext.ship.tesseractEnabled && this->av1.actionVar1 &&
+                        (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
+                        Tesseract_HeroLandEvasion(play, this);
+                    }
                     func_8083A060(this, play);
 
                     return;

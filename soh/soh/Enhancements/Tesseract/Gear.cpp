@@ -94,7 +94,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Slow recovery", "Support mana cost", "Basic cutting damage", "Shield stagger",
                                   "Heavy windup pushback", "Ward recipient Light resistance", "Safe Passage movement resistance",
                                    "Returning Guard recoil", "Revive ward", "Ward recipient mana", "Counterspell ward", "Ward expiry mana",
-                                   "", "", "", "", "", "Own potion healing" };
+                                   "", "", "", "", "", "Own potion healing",
+                                   "", "Post-evasion stagger" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -141,6 +142,8 @@ constexpr u16 HeavyDrawbackRules = 44;
 constexpr u8 UnbracedPrefix = 86;
 constexpr u16 RemedyTechniqueDrawbackRules = 70;
 constexpr u8 LateReliefSuffix = 92;
+constexpr u16 NarrowLedgeRules = 74;
+constexpr u8 NarrowLedgeSuffix = 93;
 constexpr u16 FirstAidRules = 24;
 constexpr int FacetsetResistance = 15;
 constexpr int FirstNamedClaim = 64;
@@ -230,6 +233,8 @@ constexpr NamedDrawback NamedDrawbacks[] = {
       BaseBit(TESS_GUARD_HAMMER), HeavyDrawbackRules, true },
     { LateReliefSuffix, "of Late Relief", "Own Red/Blue potion HP -25%", OwnPotionHealing, Magic, 25,
       BaseBit(TESS_FIELD_COAT), RemedyTechniqueDrawbackRules },
+    { NarrowLedgeSuffix, "of the Narrow Ledge", "Roll or hop: for 90f, the first enemy hit adds 4f to grounded stagger",
+      PostEvasionStagger, Rare, NarrowLedgeStaggerFrames, BaseBit(TESS_FIELD_COAT), NarrowLedgeRules },
 };
 
 static const NamedDrawback* FindNamedDrawback(u8 id, bool prefix) {
@@ -699,7 +704,7 @@ bool ValidSignedAffix(s64 effect) {
            effect == -PhysicalArmor ||
            effect == -LightResistance || effect == -SpellMitigation || effect == -SlowResistance ||
            effect == -GroundMovement || effect == -TargetedAim || effect == -SpellDamage || effect == -AttackManaCost ||
-           effect == -BasicCutDamage || effect == -GuardHitStagger || effect == -HeavyWindupPushback || effect == -OwnPotionHealing;
+           effect == -BasicCutDamage || effect == -GuardHitStagger || effect == -HeavyWindupPushback || effect == -OwnPotionHealing || effect == -PostEvasionStagger;
 }
 
 bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete) {
@@ -758,6 +763,7 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
+    if (copy.suffix == NarrowLedgeSuffix && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.suffix == LateReliefSuffix && fighter != TESS_RECRUIT_NONE) return false;
     if ((copy.prefix == BluntPrefix || copy.prefix == FlimsyPrefix || copy.prefix == UnbracedPrefix) &&
         fighter != TESS_RECRUIT_NONE) return false;
@@ -812,6 +818,11 @@ u32 WornBorrowedCourageCopy(u8 fighter) {
     const auto* focus = Worn(fighter, TESS_OFF_HAND);
     return focus && focus->suffix == BorrowedCourageId && Eligible(fighter, *focus) &&
                    ValidSuffix(*focus, BorrowedCourageId) ? focus->id : 0;
+}
+u32 WornNarrowLedgeCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < NarrowLedgeRules) return 0;
+    const auto* coat = Worn(TESS_RECRUIT_NONE, TESS_BODY);
+    return coat && coat->suffix == NarrowLedgeSuffix && ValidSuffix(*coat, NarrowLedgeSuffix) ? coat->id : 0;
 }
 u32 WornWoundKnotCopy(u8 fighter) {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RevivalArmorRules) return 0;
@@ -1314,6 +1325,7 @@ static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng, bool 
     };
     for (const auto& drawback : NamedDrawbacks) {
         if (rules < drawback.rules || (count && drawback.rules != selectedRules)) break;
+        if (drawback.id == NarrowLedgeSuffix && !drawback.prefix) continue;
         if (boss != (drawback.rules == RemedyTechniqueDrawbackRules)) continue;
         if (drawback.prefix ? copy.prefix && !competesWithPrefix(drawback.id) : copy.suffix != 0) continue;
         for (int i = 0; i < 2 && copy.affix[i] < 0; ++i) {
@@ -1623,6 +1635,13 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         }
     }
     NameRolledDrawback(copy, rng, source == FightReward::Boss);
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= NarrowLedgeRules &&
+        copy.base == TESS_FIELD_COAT && !copy.suffix && copy.tier[0] == Rare && copy.affix[0] == -Stamina) {
+        auto named = copy;
+        named.affix[0] = -PostEvasionStagger;
+        named.suffix = NarrowLedgeSuffix;
+        if (ValidNamedDrawbackRoll(named, true)) copy = named;
+    }
     Grant(copy, claim);
     Play_PerformSave(play);
     return true;

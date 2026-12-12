@@ -25,6 +25,8 @@ bool Tesseract_HeroQuickCast(PlayState* play, Player* player);
 void Tesseract_HeroUpdateHandling(PlayState* play, Player* player, Input* input);
 bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* recoilPlaySpeed);
 void Tesseract_HeroEvaded(PlayState* play, Player* player);
+void Tesseract_HeroLandEvasion(PlayState* play, Player* player);
+s8 Tesseract_HeroEvasionStagger(PlayState* play, Player* player);
 f32 Tesseract_HeroCombatSpeed(Player* player);
 s32 Tesseract_HeroIceThreshold(void);
 f32 Tesseract_HeroKnockbackScale(bool hammerWindup, bool acceptedHit);

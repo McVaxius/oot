@@ -16,7 +16,8 @@ enum Effect {
     LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, TargetedAim, SpellDamage, AttackManaCost, SlowRecovery,
     SupportManaCost = 54, BasicCutDamage, GuardHitStagger, HeavyWindupPushback, WardingBellLightResistance, SafePassageMovementResistance,
     ReturningGuardStrength, CarefulReviveDefense, SecondWatchMana, CounterspellWardDefense, OpenPalmMana,
-    OwnPotionHealing = 70, AllEffectCount
+    OwnPotionHealing = 70,
+    PostEvasionStagger = 72, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -24,6 +25,8 @@ constexpr u16 UncommonPrefixRules = 11;
 constexpr u16 MagicPrefixRules = 17;
 constexpr u16 ResourceDrawbackRules = 29;
 constexpr u16 SpareStepRules = 40;
+constexpr u32 NarrowLedgeWindow = 90;
+constexpr s8 NarrowLedgeStaggerFrames = 4;
 constexpr int SpareStepResistance = 30;
 constexpr u8 ThirdCupCastCount = 3;
 constexpr u16 ThirdCupManaRefund = 1;
@@ -157,6 +160,7 @@ u32 WornWoundKnotCopy(u8 fighter);
 bool WornWardingBell(u8 fighter);
 bool WornSafePassage();
 u32 WornReturningGuardCopy();
+u32 WornNarrowLedgeCopy();
 u32 WornCarefulReviverCopy();
 u32 WornSecondWatchCopy();
 u32 WornOpenPalmCopy();

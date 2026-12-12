@@ -88,6 +88,31 @@ struct ReturningGuardState {
 };
 ReturningGuardState returningGuard;
 
+struct NarrowLedgeState {
+    const Player* player = nullptr;
+    u32 frame = 0;
+    u32 copy = 0;
+    int room = -1;
+};
+NarrowLedgeState narrowLedge;
+
+bool NarrowLedgePlayable(PlayState* play, const Player* player) {
+    return player && player == GET_PLAYER(play) && gSaveContext.health > 0 &&
+           !(player->stateFlags1 & PLAYER_STATE1_DEAD) && !play->roomCtx.status &&
+           !play->transitionTrigger && !play->transitionMode && !Player_InCsMode(play) &&
+           !Tesseract_TrialRunning();
+}
+
+void PruneNarrowLedge(PlayState* play) {
+    if (!narrowLedge.copy) return;
+    if (!play || !NarrowLedgePlayable(play, narrowLedge.player) ||
+        narrowLedge.room != play->roomCtx.curRoom.num ||
+        play->gameplayFrames - narrowLedge.frame > TesseractGear::NarrowLedgeWindow ||
+        TesseractGear::WornNarrowLedgeCopy() != narrowLedge.copy) {
+        narrowLedge = {};
+    }
+}
+
 bool Hostile(const Actor* actor) {
     return actor && actor->update && actor->colChkInfo.health && (actor->flags & ACTOR_FLAG_HOSTILE) &&
            (actor->category == ACTORCAT_ENEMY || actor->category == ACTORCAT_BOSS);
@@ -218,6 +243,7 @@ void Reset() {
     guardMagicSpent = bowGroundMoving = bowStopPending = false;
     comboHits = 0;
     returningGuard = {};
+    narrowLedge = {};
 }
 
 void RegisterHero() {
@@ -225,7 +251,10 @@ void RegisterHero() {
     hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>(Reset);
     hooks->RegisterGameHook<GameInteractor::OnSceneInit>([](s16) { Reset(); });
     hooks->RegisterGameHook<GameInteractor::OnActorDestroy>(Forget);
-    hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] { PruneReturningGuard(gPlayState); });
+    hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
+        PruneReturningGuard(gPlayState);
+        PruneNarrowLedge(gPlayState);
+    });
 }
 static RegisterShipInitFunc registerHero(RegisterHero);
 } // namespace
@@ -451,6 +480,20 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
         Tesseract_CreaturePackmateParried(play, shield.acHit, shield.acHitInfo);
     }
     return Tesseract_CanUseTechnique(0, TESS_ACTION_MASTERY);
+}
+
+extern "C" void Tesseract_HeroLandEvasion(PlayState* play, Player* player) {
+    if (!NarrowLedgePlayable(play, player)) return;
+    if (const u32 copy = TesseractGear::WornNarrowLedgeCopy(); copy) {
+        narrowLedge = { player, play->gameplayFrames, copy, play->roomCtx.curRoom.num };
+    }
+}
+
+extern "C" s8 Tesseract_HeroEvasionStagger(PlayState* play, Player* player) {
+    PruneNarrowLedge(play);
+    if (!narrowLedge.copy || narrowLedge.player != player) return 0;
+    narrowLedge = {};
+    return TesseractGear::NarrowLedgeStaggerFrames;
 }
 
 extern "C" void Tesseract_HeroEvaded(PlayState* play, Player* player) {
