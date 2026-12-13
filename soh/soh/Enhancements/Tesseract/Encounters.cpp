@@ -357,6 +357,9 @@ constexpr CreatureAffix Affixes[] = {
       "Block or dodge the gold dive to keep your Power!" },
     { TESS_CREATURE_SOUNDING, Forest, "Sounding", "Turns faster toward unseen weapon hits and tracked shots",
       "It turns quickly toward hits from outside its view!" },
+    { TESS_CREATURE_STAGGER_DEBT, Forest, "of the Stagger Debt",
+      "Every third weak stagger leaves a longer opening",
+      "Land three weak hits that stagger it to expose a longer opening!" },
     { TESS_CREATURE_TWIN_LANES, Forest, "of the Twin Lanes", "Alternates its shots between two marked lanes",
       "Watch the sparks to see which lane it will fire down!" },
     { TESS_CREATURE_UNSPENT_WRATH, Forest, "of Unspent Wrath",
@@ -747,7 +750,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreaturePositioningRules &&
             (affix.id == TESS_CREATURE_GATEWATCHING || affix.id == TESS_CREATURE_CROWDSHY)) continue;
         if (save.rulesVersion < CreatureHauntboundRules && affix.id == TESS_CREATURE_HAUNTBOUND) continue;
-        if (save.rulesVersion < CreatureWolfosReactionRules && affix.id == TESS_CREATURE_SOUNDING) continue;
+        if (save.rulesVersion < CreatureWolfosReactionRules &&
+            (affix.id == TESS_CREATURE_SOUNDING || affix.id == TESS_CREATURE_STAGGER_DEBT)) continue;
         if (save.rulesVersion < CreatureLaneCastRules && IsLaneCast(affix.id)) continue;
         if (save.rulesVersion < CreaturePatternShellRules &&
             (affix.id == TESS_CREATURE_BROKEN_PATTERN || affix.id == TESS_CREATURE_SPENT_SHELL)) continue;

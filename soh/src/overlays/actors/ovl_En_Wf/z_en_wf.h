@@ -135,6 +135,9 @@ typedef struct EnWf {
     s16 soundingHitYaw;
     s16 soundingYaw;
     bool soundingTurning;
+    u8 staggerDebt;
+    u8 staggerDebtRecovery;
+    bool staggerDebtExposed;
     const Actor* brokenPatternTarget;
     bool brokenPatternRegistered;
     u32 moonstruckATFrame;

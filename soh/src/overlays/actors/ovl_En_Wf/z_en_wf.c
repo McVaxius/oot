@@ -1133,6 +1133,7 @@ void EnWf_BackflipAway(EnWf* this, PlayState* play) {
 
 void EnWf_SetupStunned(EnWf* this) {
     this->soundingTurning = false;
+    this->staggerDebtRecovery = 0;
 
     if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
         this->actor.speedXZ = 0.0f;
@@ -1171,6 +1172,7 @@ void EnWf_Stunned(EnWf* this, PlayState* play) {
 
 void EnWf_SetupDamaged(EnWf* this) {
     this->soundingTurning = false;
+    this->staggerDebtRecovery = 0;
 
     Animation_MorphToPlayOnce(&this->skelAnime, &gWolfosDamagedAnim, -4.0f);
 
@@ -1221,6 +1223,19 @@ void EnWf_Damaged(EnWf* this, PlayState* play) {
             this->hauntboundPending = false;
             finished = true;
             if (EnWf_StartHauntboundDrift(this, play)) return;
+        }
+    }
+
+    if (this->staggerDebtRecovery) {
+        if (affix != TESS_CREATURE_STAGGER_DEBT || !Tesseract_FieldActive(play) || Tesseract_TrialRunning()) {
+            this->staggerDebtRecovery = 0;
+        } else {
+            if (!SkelAnime_Update(&this->skelAnime) || !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ||
+                (this->actor.colorFilterTimer && (this->actor.colorFilterParams & 0x4000))) return;
+            this->actor.speedXZ = 0.0f;
+            --this->staggerDebtRecovery;
+            this->staggerDebtExposed = true;
+            return;
         }
     }
 
@@ -1560,6 +1575,8 @@ void func_80B36F40(EnWf* this, PlayState* play) {
 
 static bool EnWf_CanTakeHit(EnWf* this, TesseractCreatureAffix affix) {
     return this->action >= WOLFOS_ACTION_WAIT ||
+           (affix == TESS_CREATURE_STAGGER_DEBT && this->action == WOLFOS_ACTION_DAMAGED &&
+            this->staggerDebtExposed) ||
            (affix == TESS_CREATURE_GROUNDED &&
             (this->action == WOLFOS_ACTION_BACKFLIP_AWAY || this->action == WOLFOS_ACTION_TURN_TOWARDS_PLAYER));
 }
@@ -1628,6 +1645,15 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
             const bool sideHit = splitTell && this->actor.colChkInfo.damage > 0 &&
                                  (!other || (other->acHit == incoming->acHit && other->acHitInfo == incoming->acHitInfo)) &&
                                  Tesseract_SplitTellSideHit(play, receiver, incoming);
+            const bool freshDebt = affix == TESS_CREATURE_STAGGER_DEBT && this->action != WOLFOS_ACTION_DAMAGED &&
+                                   Tesseract_FieldActive(play) && !Tesseract_TrialRunning() &&
+                                   (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) == AC_HIT &&
+                                   (incoming->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
+                                   incoming->acHit && incoming->acHitInfo && receiver->ac &&
+                                   receiver->ac == incoming->acHit->actor &&
+                                   (incoming->acHit->atFlags & AT_TYPE_PLAYER) &&
+                                   (!other || (other->acHit == incoming->acHit &&
+                                               other->acHitInfo == incoming->acHitInfo));
 
             if (affix != TESS_CREATURE_GLASSBACK && (tailOnly || ABS(yawDiff) > 19000)) {
                 this->actor.colChkInfo.damage *= 4;
@@ -1698,6 +1724,12 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                             this->soundingHitFrame && this->soundingHitFrame == play->gameplayFrames) {
                             this->soundingTurning = true;
                             this->soundingYaw = this->soundingHitYaw;
+                            Tesseract_CreatureTell(play, &this->actor);
+                        }
+                        if (freshDebt && health < healthBefore && healthBefore - health <= 2 &&
+                            ++this->staggerDebt == 3) {
+                            this->staggerDebt = 0;
+                            this->staggerDebtRecovery = 12;
                             Tesseract_CreatureTell(play, &this->actor);
                         }
                         if (sharedFooting) this->actor.speedXZ *= 0.5f;
@@ -2429,6 +2461,8 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
     EnWf_UpdateDamage(this, play, affix);
     if (affix == TESS_CREATURE_COLD_SHOULDER) this->coldShoulderPending = false;
+    // Damage intake uses the previous update's exposure, including its last registered tick.
+    this->staggerDebtExposed = false;
     if ((affix == TESS_CREATURE_WRATHFUL || affix == TESS_CREATURE_PANICKED || affix == TESS_CREATURE_BEACON) &&
         this->actor.colChkInfo.health < health) {
         Tesseract_CreatureLowHealthHit(play, &this->actor, health);
