@@ -17,7 +17,7 @@ enum Effect {
     SupportManaCost = 54, BasicCutDamage, GuardHitStagger, HeavyWindupPushback, WardingBellLightResistance, SafePassageMovementResistance,
     ReturningGuardStrength, CarefulReviveDefense, SecondWatchMana, CounterspellWardDefense, OpenPalmMana,
     OwnPotionHealing = 70,
-    PostEvasionStagger = 72, AllEffectCount
+    PostEvasionStagger = 72, IsolatedTargetAim, DispelWeaknessReveal, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -157,6 +157,9 @@ u32 WornSpareStepCopy(u8 fighter);
 TesseractGearCopy* WornThirdCup(u8 fighter);
 u32 WornBorrowedCourageCopy(u8 fighter);
 u32 WornWoundKnotCopy(u8 fighter);
+constexpr u32 FaintlightFrames = 80;
+u32 WornFaintlightCopy();
+s32 EmptyHallAimBonus();
 bool WornWardingBell(u8 fighter);
 bool WornSafePassage();
 u32 WornReturningGuardCopy();

@@ -95,7 +95,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Heavy windup pushback", "Ward recipient Light resistance", "Safe Passage movement resistance",
                                    "Returning Guard recoil", "Revive ward", "Ward recipient mana", "Counterspell ward", "Ward expiry mana",
                                    "", "", "", "", "", "Own potion healing",
-                                   "", "Post-evasion stagger" };
+                                   "", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -115,9 +115,14 @@ enum class Stream : u32 {
     BossWardingBellSuffix = 47, BossSafePassageSuffix = 48,
     BossBorrowedCourageSuffix = 49, BossWoundKnotSuffix = 50, BossReturningGuardSuffix = 51,
     BossCarefulReviverSuffix = 52, BossSecondWatchSuffix = 53, BossCounterspellBellSuffix = 55,
-    BossOpenPalmSuffix = 57
+    BossOpenPalmSuffix = 57,
+    BossEmptyHallSuffix = 62, BossFaintlightPrefix = 63
 };
 constexpr u32 GearRules = 2;
+constexpr u16 EmptyHallRules = 78;
+constexpr u8 EmptyHallId = 40;
+constexpr u16 FaintlightRules = 78;
+constexpr u8 FaintlightId = 58;
 constexpr u16 BasicSuffixRules = 4;
 constexpr u16 CommonPrefixRules = 7;
 constexpr u16 CommonSuffixRules = 10;
@@ -312,6 +317,10 @@ constexpr PrefixEntry Prefixes[] = {
 static_assert(ARRAY_COUNT(Prefixes) == static_cast<u8>(MagicPrefix::Ironroot));
 
 static const PrefixEntry* PrefixFor(u8 prefix) {
+    static constexpr PrefixEntry faintlight{
+        "Faintlight", "Rauru's dispel: reveal weakness for 80 frames", DispelWeaknessReveal, BaseBit(TESS_FIELD_BEAD), Rare,
+    };
+    if (prefix == FaintlightId) return &faintlight;
     return prefix && prefix <= ARRAY_COUNT(Prefixes) && Prefixes[prefix - 1].name ? &Prefixes[prefix - 1] : nullptr;
 }
 
@@ -351,6 +360,14 @@ static bool UncommonBand(const TesseractGearCopy& copy) {
            (copy.affix[2] > 0 && copy.tier[2] >= Uncommon);
 }
 
+static bool HigherAffixBand(const TesseractGearCopy& copy, AffixTier tier) {
+    if (copy.tier[0] >= tier) return true;
+    for (size_t i = 1; i < ARRAY_COUNT(copy.affix) && copy.affix[i]; ++i) {
+        if (copy.affix[i] > 0 && copy.tier[i] >= tier) return true;
+    }
+    return false;
+}
+
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
     if (const auto* drawback = FindNamedDrawback(prefix, true)) return ValidNamedDrawback(copy, *drawback);
     const auto* entry = PrefixFor(prefix);
@@ -362,7 +379,9 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
         return copy.tier[0] == Basic && (entry->stat == None ||
             std::find(std::begin(copy.affix), std::end(copy.affix), -entry->stat) == std::end(copy.affix));
     }
-    if (entry->tier == Magic) {
+    if (entry->tier == Rare) {
+        if (!HigherAffixBand(copy, Rare) || (copy.suffix && copy.affix[2])) return false;
+    } else if (entry->tier == Magic) {
         if (copy.tier[0] != Magic) return false;
     } else if (entry->tier == Uncommon ? !UncommonBand(copy) : !CommonBand(copy)) {
         return false;
@@ -460,6 +479,9 @@ constexpr u8 OpenPalmId = 70;
 constexpr u16 RevealWardRules = 61;
 constexpr u8 CounterspellBellId = 69;
 constexpr u16 CounterspellBellRules = 59;
+constexpr SuffixEntry EmptyHall = {
+    "of the Empty Hall", IsolatedTargetAim, 128, 0, BaseBit(TESS_SCOUT_BOW), Magic,
+};
 constexpr SuffixEntry ClearBlood = {
     "of Clear Blood", PoisonTickReduction, 30, 1u << Stamina, BodyGear | Accessories, Magic,
 };
@@ -516,6 +538,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == static_cast<u8>(PouchSuffix::RescueBow)) return &RescueBow;
     if (suffix == static_cast<u8>(PouchSuffix::FirstAid)) return &FirstAid;
     if (suffix == static_cast<u8>(PouchSuffix::LastRemedy)) return &LastRemedy;
+    if (suffix == EmptyHallId) return &EmptyHall;
     if (suffix == ClearBloodId) return &ClearBlood;
     if (suffix == SpareStepId) return &SpareStep;
     if (suffix == ThirdCupId) return &ThirdCup;
@@ -542,6 +565,10 @@ const char* SuffixName(const TesseractGearCopy& copy) {
 
 std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
     if (const auto* drawback = FindNamedDrawback(copy.suffix, false)) return drawback->value;
+    if (copy.suffix == EmptyHallId) {
+        return compact ? "Better aim at lone named enemy" :
+                         "Manual lock-on improves bow aim against a named enemy with no other active threat nearby.";
+    }
     if (copy.suffix == ThirdCupId) return "Pay full mana. Every 3rd successful support refunds " + std::to_string(ThirdCupManaRefund) + " MP";
     if (copy.suffix == BorrowedCourageId) {
         if (compact) return "Revive: half stagger time";
@@ -763,6 +790,8 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
+    if (copy.suffix == EmptyHallId && fighter != TESS_RECRUIT_NONE) return false;
+    if (copy.prefix == FaintlightId && fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.suffix == NarrowLedgeSuffix && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.suffix == LateReliefSuffix && fighter != TESS_RECRUIT_NONE) return false;
     if ((copy.prefix == BluntPrefix || copy.prefix == FlimsyPrefix || copy.prefix == UnbracedPrefix) &&
@@ -830,6 +859,21 @@ u32 WornWoundKnotCopy(u8 fighter) {
     return armor && armor->suffix == WoundKnotId && Eligible(fighter, *armor) &&
                    ValidSuffix(*armor, WoundKnotId) ? armor->id : 0;
 }
+u32 WornFaintlightCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < FaintlightRules) return 0;
+    for (const u8 slot : { TESS_ACCESSORY_ONE, TESS_ACCESSORY_TWO }) {
+        const auto* bead = Worn(TESS_RECRUIT_RAURU, slot);
+        if (bead && bead->prefix == FaintlightId && ValidPrefix(*bead, FaintlightId)) return bead->id;
+    }
+    return 0;
+}
+
+s32 EmptyHallAimBonus() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < EmptyHallRules) return 0;
+    const auto* bow = Worn(TESS_RECRUIT_NONE, TESS_MAIN_HAND);
+    return bow && bow->suffix == EmptyHallId && ValidSuffix(*bow, EmptyHallId) ? EmptyHall.points : 0;
+}
+
 bool WornWardingBell(u8 fighter) {
     if (fighter != TESS_RECRUIT_RAURU || !gSaveContext.ship.tesseractEnabled ||
         gSaveContext.ship.tesseract.rulesVersion < WardingBellRules) return false;
@@ -1641,6 +1685,14 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         named.affix[0] = -PostEvasionStagger;
         named.suffix = NarrowLedgeSuffix;
         if (ValidNamedDrawbackRoll(named, true)) copy = named;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= EmptyHallRules &&
+        !copy.suffix && ValidSuffix(copy, EmptyHallId) && Dice(Stream::BossEmptyHallSuffix, claim)() % 3 == 0) {
+        copy.suffix = EmptyHallId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= FaintlightRules &&
+        !copy.prefix && ValidPrefix(copy, FaintlightId) && Dice(Stream::BossFaintlightPrefix, claim)() % 3 == 0) {
+        copy.prefix = FaintlightId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

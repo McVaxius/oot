@@ -39,6 +39,7 @@ bool Tesseract_StartFieldBurst(PlayState* play, u8 fighter);
 bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
                             const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f* hit);
 bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* attack, Actor* receiver);
+void Tesseract_FieldLightWardDispelled(PlayState* play, const Collider* attack, Actor* target);
 f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack, const Collider* target, f32 damage);
 void Tesseract_ObserveSteadyCleave(PlayState* play, const Collider* attack, const Collider* receiver,
                                   const ColliderInfo* receiverInfo);

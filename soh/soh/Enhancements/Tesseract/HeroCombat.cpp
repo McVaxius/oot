@@ -366,6 +366,13 @@ extern "C" void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow) {
         correction += static_cast<s16>(SuffixBonus(0, UncommonSuffix::TrimFletching));
         quickStepTarget = nullptr;
     }
+    if (const s32 bonus = TesseractGear::EmptyHallAimBonus();
+        bonus && fieldBow && player->zTargetActiveTimer >= 5 && player->autoLockOnActor != lock &&
+        !Tesseract_TrialRunning() && Tesseract_FieldCanTarget(play, lock) &&
+        Tesseract_CreatureAffix(lock) != TESS_CREATURE_ORDINARY &&
+        !Tesseract_FieldTacticMatches(play, lock, TESS_TACTIC_GROUP, 0)) {
+        correction += bonus;
+    }
     Math_ScaledStepToS(&arrow->world.rot.y, Math_Vec3f_Yaw(&arrow->world.pos, &lock->focus.pos), correction);
     Math_ScaledStepToS(&arrow->world.rot.x, Math_Vec3f_Pitch(&arrow->world.pos, &lock->focus.pos), correction);
 }

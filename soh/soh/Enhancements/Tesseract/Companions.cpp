@@ -10,6 +10,7 @@
 #include "Story.h"
 #include "soh/ActorDB.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Enhancements/nametag.h"
 #include "soh/Notification/Notification.h"
 #include "soh/ShipInit.hpp"
 #include <algorithm>
@@ -1771,6 +1772,34 @@ const char* NaviInspection(const Actor* foe) {
     return lines[NaviWeaknesses(foe)];
 }
 
+struct FaintlightReveal {
+    Actor* target;
+    const Actor* caster;
+    u32 frame;
+    u32 copy;
+    s8 room;
+};
+constexpr char FaintlightTag[] = "TesseractFaintlight";
+std::vector<FaintlightReveal> faintlightReveals;
+
+void RefreshFaintlightTags() {
+    NameTag_RemoveAllByTag(FaintlightTag);
+    for (const auto& reveal : faintlightReveals) {
+        NameTag_RegisterForActorWithOptions(reveal.target, NaviInspection(reveal.target),
+                                            { FaintlightTag, 24, { 255, 226, 156, 255 }, false, true });
+    }
+}
+
+void RevealDispelWeakness(PlayState* play, const Fighter& caster, Actor* target) {
+    const u32 copy = TesseractGear::WornFaintlightCopy();
+    if (!copy || !FieldActive(play) || Tesseract_TrialRunning() ||
+        LivingWardAlly(play, TESS_RECRUIT_RAURU) != &caster.actor || !NaviWeaknesses(target)) return;
+
+    std::erase_if(faintlightReveals, [target](const FaintlightReveal& reveal) { return reveal.target == target; });
+    faintlightReveals.push_back({ target, &caster.actor, play->gameplayFrames, copy, play->roomCtx.curRoom.num });
+    RefreshFaintlightTags();
+}
+
 Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, const char*& warningText,
               bool* focusedMarkLocked = nullptr, bool allowInspect = true) {
     auto& campaign = gSaveContext.ship.tesseract;
@@ -2548,6 +2577,7 @@ void Fire(PlayState* play, Fighter& f) {
     }
     if (circle) {
         if (!BreakMagicGuard(f.target)) return;
+        RevealDispelWeakness(play, f, f.target);
         Spark(play, aim, f.kit->color);
         f.dispelled = f.target;
         f.dispelFrame = play->gameplayFrames;
@@ -2562,6 +2592,7 @@ void Fire(PlayState* play, Fighter& f) {
             if (foe != f.target && Tesseract_FieldCanTarget(play, foe) &&
                 Math_Vec3f_DistXYZ(&aim, &foe->focus.pos) <= DispellingCircleRadius &&
                 Clear(play, aim, foe->focus.pos) && BreakMagicGuard(foe)) {
+                RevealDispelWeakness(play, f, foe);
                 Spark(play, foe->focus.pos, f.kit->color);
             }
         }
@@ -3831,6 +3862,9 @@ void FinishGuardSweep(Actor* target) {
 }
 
 void Forget(void* ref) {
+    if (std::erase_if(faintlightReveals, [ref](const FaintlightReveal& reveal) {
+            return reveal.target == ref || reveal.caster == ref;
+        })) RefreshFaintlightTags();
     ConfirmForgedHorizon(static_cast<Actor*>(ref));
     FinishGuardSweep(static_cast<Actor*>(ref));
     FinishNabooruRiposte(static_cast<Actor*>(ref));
@@ -3991,6 +4025,16 @@ void Register() {
         if (!gPlayState) return;
         FinishForgedHorizon(gPlayState);
         const bool fieldActive = FieldActive(gPlayState);
+        if (!faintlightReveals.empty()) {
+            const auto* rauru = LivingWardAlly(gPlayState, TESS_RECRUIT_RAURU);
+            const u32 copy = TesseractGear::WornFaintlightCopy();
+            if (std::erase_if(faintlightReveals, [rauru, copy](const FaintlightReveal& reveal) {
+                    return Tesseract_TrialRunning() || !copy || reveal.copy != copy || reveal.caster != rauru ||
+                           gPlayState->roomCtx.curRoom.num != reveal.room ||
+                           gPlayState->gameplayFrames - reveal.frame >= TesseractGear::FaintlightFrames ||
+                           !Tesseract_FieldCanTarget(gPlayState, reveal.target);
+                })) RefreshFaintlightTags();
+        }
         if (steadyAlly.source && (!fieldActive || !LiveSteadyAlly(gPlayState))) steadyAlly = {};
         const bool defenseEnabled = gSaveContext.ship.tesseractEnabled && !Tesseract_TrialRunning();
         if (!LiveCarefulReviveWard(gPlayState)) carefulReviveWard = {};
@@ -4032,6 +4076,10 @@ void Register() {
         }
     });
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
+        if (!faintlightReveals.empty()) {
+            faintlightReveals.clear();
+            NameTag_RemoveAllByTag(FaintlightTag);
+        }
         steadyAlly = {};
         borrowedCourage.fill({});
         carefulReviveWard = {};
@@ -4586,6 +4634,14 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
     return true;
 }
 
+extern "C" void Tesseract_FieldLightWardDispelled(PlayState* play, const Collider* attack, Actor* target) {
+    const auto* rauru = active[TESS_RECRUIT_RAURU];
+    if (!rauru || !rauru->burst || attack != &rauru->attack.base || attack->actor != &rauru->actor ||
+        !(rauru->attack.info.toucher.dmgFlags & (DMG_ARROW_LIGHT | DMG_MAGIC_LIGHT))) return;
+
+    RevealDispelWeakness(play, *rauru, target);
+}
+
 extern "C" bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* attack, Actor* receiver) {
     if (!attack->actor || attack->actor->id != actorId || !receiver || receiver->id != ACTOR_EN_BB ||
         !Tesseract_FieldCanTarget(play, receiver)) {
@@ -4595,12 +4651,13 @@ extern "C" bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* atta
     if (f.kit->id != TESS_RECRUIT_RAURU) return false;
     auto* bubble = reinterpret_cast<EnBb*>(receiver);
     if (IsRadiantShot(f)) {
-        const bool weaken = !f.credited && IsMasterySignature(f) && FreshMagicGuard(receiver) &&
-                            attack == &f.attack.base && (attack->atFlags & AT_HIT) &&
-                            !(attack->atFlags & AT_BOUNCED) && attack->at == receiver &&
-                            f.attack.info.atHit == &bubble->collider.base &&
+        const bool admitted = FreshMagicGuard(receiver) && attack == &f.attack.base &&
+                              (attack->atFlags & (AT_HIT | AT_BOUNCED)) == AT_HIT && attack->at == receiver &&
+                              f.attack.info.atHit == &bubble->collider.base;
+        const bool weaken = !f.credited && IsMasterySignature(f) && admitted &&
                             CanReach(play, f, receiver, f.kit->range);
         if (!EnBb_TryBreakGreenGuard(bubble)) return false;
+        if (admitted) RevealDispelWeakness(play, f, receiver);
         if (weaken) {
             f.weakenedGuard = receiver;
             f.guardFrame = play->gameplayFrames;
@@ -4613,6 +4670,7 @@ extern "C" bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* atta
         }
         const int flameTicks = bubble->actionVar2;
         if (!EnBb_TryBreakGreenGuard(bubble)) return false;
+        RevealDispelWeakness(play, f, receiver);
         if (f.action == TESS_ACTION_L70) {
             f.suppressedGuard = receiver;
             f.suppressionFrame = play->gameplayFrames;

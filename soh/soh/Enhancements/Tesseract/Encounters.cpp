@@ -4219,6 +4219,7 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
     } else if (!mask) {
         current.wardReady = false;
         current.wardCooldown = 110;
+        Tesseract_FieldLightWardDispelled(play, attack, actor);
     }
     current.blockedAttack = attack;
     current.blockedFrame = play->gameplayFrames;
