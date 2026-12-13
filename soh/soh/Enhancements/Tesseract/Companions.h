@@ -15,6 +15,7 @@ bool Tesseract_FieldCleaveBodyTakesDamage(const Collider* receiver);
 f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target);
 int Tesseract_WardingBellResistance(PlayState* play, u8 fighter, const Actor* target);
 int Tesseract_SafePassageResistance(PlayState* play, u8 fighter, const Actor* target);
+void Tesseract_InvalidateMarkedFocusCopy(u32 copy);
 void Tesseract_ObserveElementalHit(PlayState* play, u8 fighter, const Collider* receiver, u32 damageFlags);
 bool Tesseract_FieldDimWard(PlayState* play, u8 fighter, const Actor* target, const Collider* attack, bool absorbed);
 
@@ -25,6 +26,10 @@ const Actor* Tesseract_PeekLeadSteady(PlayState* play, u32* grantFrame);
 void Tesseract_ConsumeLeadSteady(PlayState* play, const Actor* source, u32 grantFrame);
 void Tesseract_RecordWoundKnot(PlayState* play, u8 fighter, const Collider* body, const ColliderInfo* hit, s32 loss);
 void Tesseract_AnubisFireballSpawned(PlayState* play, const Actor* caster, const Actor* fireball);
+void Tesseract_RecordPaidDinsFire(PlayState* play, const Actor* spell, u16 cost);
+void Tesseract_ObserveMarkedFocusDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
+                                       u8 accumulated);
+void Tesseract_MarkedFocusDamageLanded(Actor* target, u8 healthBefore);
 bool Tesseract_FieldCanTarget(PlayState* play, const Actor* target);
 bool Tesseract_FieldHasWard(PlayState* play, u8 fighter);
 bool Tesseract_FieldIsGuarding(PlayState* play, u8 fighter);

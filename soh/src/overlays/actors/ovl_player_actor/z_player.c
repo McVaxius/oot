@@ -15465,12 +15465,16 @@ void Player_Action_808507F4(Player* this, PlayState* play) {
                                                0.83f * (isFastFarores ? 2 : 1));
 
                 const bool reservedMagic = gSaveContext.magicState == MAGIC_STATE_METER_FLASH_2;
-                if (Player_SpawnMagicSpell(play, this, this->av1.actionVar1) != NULL) {
+                Actor* spell = Player_SpawnMagicSpell(play, this, this->av1.actionVar1);
+                if (spell != NULL) {
                     this->stateFlags1 |= PLAYER_STATE1_IN_ITEM_CS | PLAYER_STATE1_IN_CUTSCENE;
                     if ((this->av1.actionVar1 != 0) || (gSaveContext.respawn[RESPAWN_MODE_TOP].data <= 0)) {
                         gSaveContext.magicState = MAGIC_STATE_CONSUME_SETUP;
                         if (reservedMagic && gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
                             Tesseract_CreatureCastCommitted(play, 0);
+                            if (spell->id == ACTOR_MAGIC_FIRE) {
+                                Tesseract_RecordPaidDinsFire(play, spell, sMagicSpellCosts[this->av1.actionVar1 + 3]);
+                            }
                         }
                     }
                 } else {

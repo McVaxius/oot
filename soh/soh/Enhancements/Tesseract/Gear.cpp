@@ -95,7 +95,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Heavy windup pushback", "Ward recipient Light resistance", "Safe Passage movement resistance",
                                    "Returning Guard recoil", "Revive ward", "Ward recipient mana", "Counterspell ward", "Ward expiry mana",
                                    "", "", "", "", "", "Own potion healing",
-                                   "", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal" };
+                                   "", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal", "", "", "Weakness spell mana" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -116,8 +116,10 @@ enum class Stream : u32 {
     BossBorrowedCourageSuffix = 49, BossWoundKnotSuffix = 50, BossReturningGuardSuffix = 51,
     BossCarefulReviverSuffix = 52, BossSecondWatchSuffix = 53, BossCounterspellBellSuffix = 55,
     BossOpenPalmSuffix = 57,
-    BossEmptyHallSuffix = 62, BossFaintlightPrefix = 63
+    BossEmptyHallSuffix = 62, BossFaintlightPrefix = 63,
+    BossMarkedFocusPrefix = 66
 };
+constexpr u8 MarkedFocusId = 50;
 constexpr u32 GearRules = 2;
 constexpr u16 EmptyHallRules = 78;
 constexpr u8 EmptyHallId = 40;
@@ -317,6 +319,11 @@ constexpr PrefixEntry Prefixes[] = {
 static_assert(ARRAY_COUNT(Prefixes) == static_cast<u8>(MagicPrefix::Ironroot));
 
 static const PrefixEntry* PrefixFor(u8 prefix) {
+    static constexpr PrefixEntry markedFocus{
+        "Marked Focus", "Reveal hit: +2 MP",
+        MarkedFocusManaReturn, BaseBit(TESS_FIELD_BEAD), Rare,
+    };
+    if (prefix == MarkedFocusId) return &markedFocus;
     static constexpr PrefixEntry faintlight{
         "Faintlight", "Rauru's dispel: reveal weakness for 80 frames", DispelWeaknessReveal, BaseBit(TESS_FIELD_BEAD), Rare,
     };
@@ -792,6 +799,7 @@ bool Eligible(u8 fighter, u8 base) {
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if (copy.suffix == EmptyHallId && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == FaintlightId && fighter != TESS_RECRUIT_RAURU) return false;
+    if (copy.prefix == MarkedFocusId && fighter != TESS_RECRUIT_NONE && fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.suffix == NarrowLedgeSuffix && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.suffix == LateReliefSuffix && fighter != TESS_RECRUIT_NONE) return false;
     if ((copy.prefix == BluntPrefix || copy.prefix == FlimsyPrefix || copy.prefix == UnbracedPrefix) &&
@@ -852,6 +860,15 @@ u32 WornNarrowLedgeCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < NarrowLedgeRules) return 0;
     const auto* coat = Worn(TESS_RECRUIT_NONE, TESS_BODY);
     return coat && coat->suffix == NarrowLedgeSuffix && ValidSuffix(*coat, NarrowLedgeSuffix) ? coat->id : 0;
+}
+u32 WornMarkedFocusCopy(u8 fighter) {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < MarkedFocusRules ||
+        (fighter != TESS_RECRUIT_NONE && fighter != TESS_RECRUIT_RAURU)) return 0;
+    for (const u8 slot : { TESS_ACCESSORY_ONE, TESS_ACCESSORY_TWO }) {
+        const auto* bead = Worn(fighter, slot);
+        if (bead && bead->prefix == MarkedFocusId && ValidPrefix(*bead, MarkedFocusId)) return bead->id;
+    }
+    return 0;
 }
 u32 WornWoundKnotCopy(u8 fighter) {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RevivalArmorRules) return 0;
@@ -967,7 +984,11 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
     if (!c || !Recruited(fighter) || !Eligible(fighter, *c) || slot >= TESS_GEAR_SLOT_COUNT) return false;
     auto& base = Catalog[c->base];
     if (base.slot != slot && !(base.slot == TESS_ACCESSORY_ONE && slot == TESS_ACCESSORY_TWO)) return false;
-    if (auto* prior = Worn(fighter, slot)) prior->wearer = 0;
+    if (c->wearer && c->wearer != fighter + 1) Tesseract_InvalidateMarkedFocusCopy(c->id);
+    if (auto* prior = Worn(fighter, slot)) {
+        if (prior != c) Tesseract_InvalidateMarkedFocusCopy(prior->id);
+        prior->wearer = 0;
+    }
     if (base.twoHanded) if (auto* off = Worn(fighter, TESS_OFF_HAND)) off->wearer = 0;
     c->wearer = fighter + 1;
     c->slot = slot;
@@ -976,6 +997,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
 bool Unequip(u32 id) {
     auto* c = Find(id);
     if (!c || !c->wearer) return false;
+    Tesseract_InvalidateMarkedFocusCopy(c->id);
     c->wearer = 0;
     return true;
 }
@@ -1151,7 +1173,10 @@ std::string AffixValue(const TesseractGearCopy& c, int index) {
 std::string Detail(const TesseractGearCopy& c) {
     std::string out;
     if (const char* prefix = PrefixName(c)) {
-        out = std::string(Tiers[PrefixTier(c)]) + " " + prefix + " - " + PrefixValue(c);
+        const char* value = c.prefix == MarkedFocusId
+                                ? "Paid Rauru Light or Din's Fire on revealed weakness: restores 2 spent Mana"
+                                : PrefixValue(c);
+        out = std::string(Tiers[PrefixTier(c)]) + " " + prefix + " - " + value;
     }
     if (const char* suffix = SuffixName(c)) {
         if (!out.empty()) out += ", ";
@@ -1693,6 +1718,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= FaintlightRules &&
         !copy.prefix && ValidPrefix(copy, FaintlightId) && Dice(Stream::BossFaintlightPrefix, claim)() % 3 == 0) {
         copy.prefix = FaintlightId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= MarkedFocusRules &&
+        !copy.prefix && ValidPrefix(copy, MarkedFocusId) && Dice(Stream::BossMarkedFocusPrefix, claim)() % 3 == 0) {
+        copy.prefix = MarkedFocusId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

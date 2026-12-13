@@ -3159,6 +3159,9 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
             const u8 accumulated = collider->actor->colChkInfo.damage;
             const u8 normal = CollisionCheck_AddTesseractDamage(accumulated, damage);
             collider->actor->colChkInfo.damage = normal;
+            if (normal > accumulated || (accumulated == 255 && damage >= 1.0f)) {
+                Tesseract_ObserveMarkedFocusDamage(play, collider, info, accumulated);
+            }
             if (normal > accumulated && Tesseract_CreatureAffix(collider->actor) == TESS_CREATURE_MARKED) {
                 Tesseract_ObserveMarkedWeakness(play, collider, info);
             }

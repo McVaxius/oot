@@ -15,6 +15,7 @@
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/nametag.h"
 #include "soh/Enhancements/Tesseract/Appearance.h"
+#include "soh/Enhancements/Tesseract/Companions.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
 
 #include "soh/ActorDB.h"
@@ -4782,6 +4783,7 @@ u8 func_800355E4(PlayState* play, Collider* collider) {
 }
 
 u8 Actor_ApplyDamage(Actor* actor) {
+    const u8 healthBefore = actor->colChkInfo.health;
     if (gSaveContext.ship.tesseractEnabled && actor->colChkInfo.damage && actor->colChkInfo.health) {
         Tesseract_HeroDamageLanded(actor);
     }
@@ -4791,6 +4793,9 @@ u8 Actor_ApplyDamage(Actor* actor) {
         actor->colChkInfo.health -= actor->colChkInfo.damage;
     }
 
+    if (gSaveContext.ship.tesseractEnabled && actor->colChkInfo.health < healthBefore) {
+        Tesseract_MarkedFocusDamageLanded(actor, healthBefore);
+    }
     return actor->colChkInfo.health;
 }
 

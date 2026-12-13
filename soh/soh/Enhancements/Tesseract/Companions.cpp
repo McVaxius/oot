@@ -41,6 +41,7 @@ extern "C" {
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 #include "src/overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
+#include "src/overlays/actors/ovl_Magic_Fire/z_magic_fire.h"
 void EnAnubice_ShootFireball(EnAnubice*, PlayState*);
 void EnAnubice_SetupIdle(EnAnubice*, PlayState*);
 void EnBb_Green(EnBb*, PlayState*);
@@ -1763,6 +1764,87 @@ unsigned NaviWeaknesses(const Actor* foe) {
     return fire + 2 * ice + 4 * light;
 }
 
+struct MarkedFocusReveal {
+    const Actor* target;
+    const Actor* provider;
+    u32 frame;
+    u32 copy;
+    unsigned weaknesses;
+    s8 room;
+    u8 fighter;
+};
+struct MarkedFocusCast {
+    const Actor* source;
+    u32 frame;
+    u32 copy;
+    s8 room;
+    s16 magicTarget;
+};
+struct MarkedFocusHit {
+    const Actor* target;
+    const Actor* source;
+    u32 frame;
+    u32 castFrame;
+    u8 fighter;
+    u8 health;
+};
+std::vector<MarkedFocusReveal> markedFocusReveals;
+std::vector<MarkedFocusHit> markedFocusHits;
+std::array<MarkedFocusCast, TESS_RECRUIT_RAURU + 1> markedFocusCasts;
+
+bool LiveMarkedFocusReveal(PlayState* play, const MarkedFocusReveal& mark) {
+    if (play->roomCtx.curRoom.num != mark.room ||
+        play->gameplayFrames - mark.frame >= TesseractGear::MarkedFocusRevealFrames ||
+        LivingWardAlly(play, mark.fighter) != mark.provider || !Tesseract_FieldCanTarget(play, mark.target)) return false;
+    if (!mark.copy) return true;
+    for (const u8 slot : { TESS_ACCESSORY_ONE, TESS_ACCESSORY_TWO }) {
+        const auto* item = TesseractGear::Worn(mark.fighter, slot);
+        if (item && item->id == mark.copy) return true;
+    }
+    return false;
+}
+
+void RecordMarkedFocusReveal(PlayState* play, const Fighter& provider, const Actor* foe, u32 copy = 0) {
+    if (gSaveContext.ship.tesseract.rulesVersion < TesseractGear::MarkedFocusRules ||
+        Tesseract_TrialRunning() || !Tesseract_FieldCanTarget(play, foe) ||
+        LivingWardAlly(play, provider.kit->id) != &provider.actor) return;
+    const unsigned weaknesses = NaviWeaknesses(foe);
+    if (!weaknesses) return;
+    std::erase_if(markedFocusReveals, [play, foe, &provider](const MarkedFocusReveal& mark) {
+        return mark.target == foe && mark.provider == &provider.actor && mark.frame == play->gameplayFrames;
+    });
+    markedFocusReveals.push_back({ foe, &provider.actor, play->gameplayFrames, copy, weaknesses,
+                                   play->roomCtx.curRoom.num, provider.kit->id });
+}
+
+bool MarkedFocusFindsWeakness(PlayState* play, Actor* target, u32 flags) {
+    if (!WeakToElement(target, flags)) return false;
+    // The authored Marked tag expressly tells the player about Fire and Navi's Light magic.
+    if (flags == DMG_MAGIC_FIRE && Tesseract_CreatureAffix(target) == TESS_CREATURE_MARKED) return true;
+    const unsigned weakness = flags == DMG_MAGIC_FIRE ? 1 : 4;
+    return std::any_of(markedFocusReveals.begin(), markedFocusReveals.end(), [&](const MarkedFocusReveal& mark) {
+        return mark.target == target && (mark.weaknesses & weakness) && mark.frame != play->gameplayFrames &&
+               LiveMarkedFocusReveal(play, mark);
+    });
+}
+
+bool MarkedFocusField(PlayState* play) {
+    return play && play == gPlayState && gSaveContext.ship.tesseractEnabled &&
+           gSaveContext.ship.tesseract.rulesVersion >= TesseractGear::MarkedFocusRules && !play->roomCtx.status && !play->pauseCtx.state && !play->transitionMode &&
+           !play->transitionTrigger && !Tesseract_TrialRunning();
+}
+
+bool LiveMarkedFocusCast(PlayState* play, u8 fighter, const MarkedFocusCast& cast) {
+    return cast.source && cast.copy && play->roomCtx.curRoom.num == cast.room &&
+           play->gameplayFrames - cast.frame <= 100 && TesseractGear::WornMarkedFocusCopy(fighter) == cast.copy &&
+           LivingWardAlly(play, fighter) && (fighter == TESS_RECRUIT_NONE || LivingWardAlly(play, fighter) == cast.source);
+}
+
+bool MarkedFocusMagicPaid(const MarkedFocusCast& cast) {
+    return gSaveContext.magicState == MAGIC_STATE_METER_FLASH_1 && gSaveContext.magicTarget == cast.magicTarget &&
+           gSaveContext.magic == cast.magicTarget;
+}
+
 const char* NaviInspection(const Actor* foe) {
     if (!foe->colChkInfo.damageTable) return "No weakness data.";
     constexpr const char* lines[] = {
@@ -1798,6 +1880,7 @@ void RevealDispelWeakness(PlayState* play, const Fighter& caster, Actor* target)
     std::erase_if(faintlightReveals, [target](const FaintlightReveal& reveal) { return reveal.target == target; });
     faintlightReveals.push_back({ target, &caster.actor, play->gameplayFrames, copy, play->roomCtx.curRoom.num });
     RefreshFaintlightTags();
+    RecordMarkedFocusReveal(play, caster, target, copy);
 }
 
 Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, const char*& warningText,
@@ -2401,6 +2484,16 @@ void Fire(PlayState* play, Fighter& f) {
             if (const auto* cup = TesseractGear::WornThirdCup(id)) thirdCupCopy = cup->id;
         }
         if (IsCaster(id)) Tesseract_CreatureCastCommitted(play, id);
+    }
+    if (id == TESS_RECRUIT_RAURU) {
+        auto& cast = markedFocusCasts[id];
+        cast = {};
+        if (mana >= TesseractGear::MarkedFocusRefund && !Tesseract_TrialRunning() &&
+            (f.action == TESS_ACTION_PERSONAL || f.action == TESS_ACTION_L55)) {
+            if (const u32 copy = TesseractGear::WornMarkedFocusCopy(id)) {
+                cast = { &f.actor, play->gameplayFrames, copy, play->roomCtx.curRoom.num };
+            }
+        }
     }
     f.credited = false;
     f.brightchannelTarget = nullptr;
@@ -3272,6 +3365,7 @@ void Fight(PlayState* play, Fighter& f) {
             f.inspectionRecovery = action == TESS_ACTION_L40;
             if (f.inspectionRecovery) {
                 f.lastInspected = f.target;
+                RecordMarkedFocusReveal(play, f, f.target);
                 Tesseract_CreatureCastCommitted(play, f.kit->id);
             } else {
                 warnedWindups.push_back(f.target);
@@ -3862,6 +3956,13 @@ void FinishGuardSweep(Actor* target) {
 }
 
 void Forget(void* ref) {
+    std::erase_if(markedFocusReveals, [ref](const MarkedFocusReveal& mark) {
+        return mark.target == ref || mark.provider == ref;
+    });
+    std::erase_if(markedFocusHits, [ref](const MarkedFocusHit& hit) {
+        return hit.target == ref || hit.source == ref;
+    });
+    for (auto& cast : markedFocusCasts) if (cast.source == ref) cast = {};
     if (std::erase_if(faintlightReveals, [ref](const FaintlightReveal& reveal) {
             return reveal.target == ref || reveal.caster == ref;
         })) RefreshFaintlightTags();
@@ -4024,6 +4125,16 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if (!gPlayState) return;
         FinishForgedHorizon(gPlayState);
+        std::erase_if(markedFocusReveals, [](const MarkedFocusReveal& mark) {
+            return !LiveMarkedFocusReveal(gPlayState, mark);
+        });
+        std::erase_if(markedFocusHits, [](const MarkedFocusHit& hit) {
+            return gPlayState->gameplayFrames - hit.frame > 1;
+        });
+        for (u8 id : { TESS_RECRUIT_NONE, TESS_RECRUIT_RAURU }) {
+            auto& cast = markedFocusCasts[id];
+            if (cast.source && !LiveMarkedFocusCast(gPlayState, id, cast)) cast = {};
+        }
         const bool fieldActive = FieldActive(gPlayState);
         if (!faintlightReveals.empty()) {
             const auto* rauru = LivingWardAlly(gPlayState, TESS_RECRUIT_RAURU);
@@ -4076,6 +4187,9 @@ void Register() {
         }
     });
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
+        markedFocusReveals.clear();
+        markedFocusHits.clear();
+        markedFocusCasts.fill({});
         if (!faintlightReveals.empty()) {
             faintlightReveals.clear();
             NameTag_RemoveAllByTag(FaintlightTag);
@@ -4097,6 +4211,12 @@ void Register() {
 }
 static RegisterShipInitFunc registerFieldCompanions(Register);
 } // namespace
+
+void Tesseract_InvalidateMarkedFocusCopy(u32 copy) {
+    if (!copy) return;
+    for (auto& cast : markedFocusCasts) if (cast.copy == copy) cast = {};
+    std::erase_if(markedFocusReveals, [copy](const MarkedFocusReveal& mark) { return mark.copy == copy; });
+}
 
 int Tesseract_WardingBellResistance(PlayState* play, u8 fighter, const Actor* target) {
     return fighter < TESS_RECRUIT_COUNT && FieldResistanceActive(play, fighter, target, wardingBell[fighter])
@@ -4413,6 +4533,66 @@ void Tesseract_ObserveElementalHit(PlayState* play, u8 fighter, const Collider* 
     }
     // Observe the native hit response before granting the shorter cast.
     elementalHits[fighter] = { foe, play->gameplayFrames };
+}
+
+extern "C" void Tesseract_MarkedFocusDamageLanded(Actor* target, u8 healthBefore) {
+    if (markedFocusHits.empty()) return;
+    const auto hit = std::find_if(markedFocusHits.begin(), markedFocusHits.end(),
+                                  [target](const MarkedFocusHit& entry) { return entry.target == target; });
+    if (hit == markedFocusHits.end()) return;
+    const auto receipt = *hit;
+    markedFocusHits.erase(hit);
+    auto* play = gPlayState;
+    auto& cast = markedFocusCasts[receipt.fighter];
+    if (!MarkedFocusField(play) || play->gameplayFrames != receipt.frame || healthBefore != receipt.health ||
+        target->colChkInfo.health >= healthBefore || cast.source != receipt.source || cast.frame != receipt.castFrame ||
+        !LiveMarkedFocusCast(play, receipt.fighter, cast) ||
+        (receipt.fighter == TESS_RECRUIT_NONE && !MarkedFocusMagicPaid(cast))) return;
+    cast = {}; // One refund even if the same native spell damages several enemies.
+    Tesseract_RestoreMana(receipt.fighter, TesseractGear::MarkedFocusRefund);
+}
+
+extern "C" void Tesseract_RecordPaidDinsFire(PlayState* play, const Actor* spell, u16 cost) {
+    const u32 copy = TesseractGear::WornMarkedFocusCopy(TESS_RECRUIT_NONE);
+    if (!copy || !MarkedFocusField(play) || cost < TesseractGear::MarkedFocusRefund ||
+        gSaveContext.magic - gSaveContext.magicTarget != cost) return;
+    markedFocusCasts[TESS_RECRUIT_NONE] = { spell, play->gameplayFrames, copy, play->roomCtx.curRoom.num,
+                                          gSaveContext.magicTarget };
+}
+
+extern "C" void Tesseract_ObserveMarkedFocusDamage(PlayState* play, const Collider* receiver,
+                                                  const ColliderInfo* hit, u8 accumulated) {
+    if (!MarkedFocusField(play)) return;
+    Actor* target = receiver->actor;
+    const auto* attack = hit->acHit;
+    const auto* source = attack ? attack->actor : nullptr;
+    const auto prior = std::find_if(markedFocusHits.begin(), markedFocusHits.end(),
+                                    [target](const MarkedFocusHit& entry) { return entry.target == target; });
+    if (prior != markedFocusHits.end()) {
+        if (prior->frame == play->gameplayFrames && prior->source == source) return;
+        markedFocusHits.erase(prior);
+    }
+    // A different positive contributor makes the native damage total ambiguous.
+    if (!source || accumulated || !hit->acHitInfo || receiver->ac != attack->actor ||
+        !(attack->atFlags & AT_TYPE_PLAYER) ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        !Tesseract_FieldCanTarget(play, target) || !target->colChkInfo.health) return;
+    const bool dinsFire = source->id == ACTOR_MAGIC_FIRE;
+    const u8 fighter = dinsFire ? TESS_RECRUIT_NONE : TESS_RECRUIT_RAURU;
+    const auto& cast = markedFocusCasts[fighter];
+    if (cast.source != source || !LiveMarkedFocusCast(play, fighter, cast)) return;
+    if (dinsFire) {
+        const auto& fire = *reinterpret_cast<const MagicFire*>(source);
+        if (attack != &fire.collider.base || hit->acHitInfo != &fire.collider.info || !MarkedFocusMagicPaid(cast)) return;
+    } else {
+        const auto* rauru = active[TESS_RECRUIT_RAURU];
+        if (!rauru || source != &rauru->actor || attack != &rauru->attack.base || hit->acHitInfo != &rauru->attack.info ||
+            !FieldActive(play) || regrouping) return;
+    }
+    const u32 flags = hit->acHitInfo->toucher.dmgFlags;
+    if (flags != (dinsFire ? DMG_MAGIC_FIRE : DMG_ARROW_LIGHT) || !MarkedFocusFindsWeakness(play, target, flags)) return;
+    markedFocusHits.push_back({ target, source, play->gameplayFrames, cast.frame, fighter, target->colChkInfo.health });
 }
 
 extern "C" bool Tesseract_FieldTacticMatches(PlayState* play, Actor* target, u8 tactic, u32 attackDamageFlags) {
