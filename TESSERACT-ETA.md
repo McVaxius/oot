@@ -2,15 +2,15 @@
 
 ## 2026-12-14 · America/Toronto
 
-**261/400 verified and committed** (65.25%). Today opened at 252, so **9 completed today** and **139 remain**. The December 12 report stopped at 248. Four more entries landed that evening. They were Empty Hall, Faintlight, Stagger Debt and Marked Focus.
+**262/400 verified and committed** (65.5%). Today opened at 252, so **10 completed today** and **138 remain**. The December 12 report stopped at 248. Four more entries landed that evening. They were Empty Hall, Faintlight, Stagger Debt and Marked Focus.
 
 | Affix pool | Opening | Committed | Remaining |
 | --- | ---: | ---: | ---: |
-| Creature prefixes | 87 | 87/100 | 13 |
+| Creature prefixes | 87 | 88/100 | 12 |
 | Creature suffixes | 50 | 54/100 | 46 |
 | Equipment prefixes | 52 | 56/100 | 44 |
 | Equipment suffixes | 63 | 64/100 | 36 |
-| **Total** | **252** | **261/400** | **139** |
+| **Total** | **252** | **262/400** | **138** |
 
 **Windows RC** has passed four of six stages. Campaign progression and rewards are still in verification, and final integrated acceptance remains open. Presentation follows the RC, so four of seven stages have passed overall. Fresh files and New Game+ still use rules 60.
 
@@ -25,13 +25,14 @@
 | Quenched | Ruto’s paid Water hit took 1 HP versus 2 without the drawback. Signed saves preserved its Armor compensation. | `9550fe5c1` |
 | Small Mercy | Rauru’s emergency potion cleared an active Slow. The ordinary potion left it in place. | `9550fe5c1` |
 | Rescue Line’s Grip | Impa skipped the first Slow after a rescue. Focused tests checked the next Slow and the corrected gear filter. | `9550fe5c1` |
+| Afterimage | A visible copy stayed at the dash origin for 16 updates. The real Wolfos kept target lock and registered its claw. The prior rules showed no copy. | `ec7e85b1f` |
 
-Five private Windows sessions on the existing QA131 build covered the two rules 84 suffixes. One Openfield attempt was inconclusive. All 33 Release object checks passed across six feature commits. Breakwater and Last Step remain outside the completed count.
+Five private Windows sessions on the existing QA131 build covered the two rules 84 suffixes. One Openfield attempt was inconclusive. Release 132 and its private diagnostic build both linked. Two Forest sessions verified Afterimage. All 40 Release object checks passed across seven feature commits. Breakwater, Unsteady Crown and Last Step remain outside the completed count.
 
 **Verification limits**
 
 - We checked the gear rolls for Early Parry and Stingturn and reused earlier tests of the shared award and reload code. Neither item was earned in a fresh Bongo Bongo fight. The Water gear tests used in-memory saves and earlier Morpha rewards for the shared path. No new Morpha drop or cold launch is claimed.
-- All five QA131 games returned `0xC0000409` on close after gameplay. The supervisors verified that they restored the test profiles. The cause of the shutdown error remains open.
+- The five QA131 games and both Afterimage QA132 games returned `0xC0000409` on close after gameplay. The supervisors verified that they restored the test profiles. The cause of the shutdown error remains open.
 
 **Estimated time to the Windows RC** is 15–18 active days at 12 verified entries per active day. The estimate includes 12 days for affixes and 3–6 days for remaining field checks, regression and integrated acceptance. At 16 entries per day the estimate falls to 12–15 active days. At 8 it rises to 21–24. These are planning scenarios. December 12 closed 17 entries using some earlier work. Today’s results also draw on earlier playtests. The duration of Stage 6 presentation is still unknown. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
