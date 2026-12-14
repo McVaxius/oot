@@ -21,7 +21,7 @@ enum Effect {
     OwnPotionHealing = 70,
     RescueLineGripSlowSkip = 71,
     PostEvasionStagger = 72, IsolatedTargetAim, DispelWeaknessReveal,
-    StingturnRecastDelay = 75, EarlyParryStrikeSpeed = 76, MarkedFocusManaReturn = 77, AllEffectCount
+    StingturnRecastDelay = 75, EarlyParryStrikeSpeed = 76, MarkedFocusManaReturn = 77, SecondBreathCureRefund = 79, AnsweredCallWindup = 80, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -172,6 +172,10 @@ u32 WornFaintlightCopy();
 s32 EmptyHallAimBonus();
 bool WornWardingBell(u8 fighter);
 bool WornSafePassage();
+constexpr int AnsweredCallWindupReduction = 3;
+constexpr u8 AnsweredCallActiveTicks = 120;
+u32 WornAnsweredCallCopy();
+void InvalidateAnsweredCallCopy(u32 copy);
 bool WornRescueLineGrip();
 u32 WornReturningGuardCopy();
 u32 WornNarrowLedgeCopy();
@@ -179,6 +183,9 @@ u32 WornCarefulReviverCopy();
 u32 WornSecondWatchCopy();
 u32 WornOpenPalmCopy();
 bool WornSmallMercy();
+constexpr u16 SecondBreathRules = 86;
+constexpr u16 SecondBreathManaRefund = 2;
+bool WornSecondBreath();
 constexpr u8 StingturnRecastUpdates = 12;
 bool WornStingturn();
 constexpr u16 EarlyParryRules = 81;

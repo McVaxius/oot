@@ -243,6 +243,13 @@ struct Fighter {
     u8 action, remedyRecipient;
     bool signature, moving, burst, credited, shortenedSuppression;
     bool protectRecovery, cleanLanding, quickCounter;
+    struct {
+        u32 copy;
+        u32 frame;
+        s16 scene;
+        s8 room;
+        u8 ticks;
+    } answeredCall;
     AllyWard naviWard;
     AllyWard spellWard;
     Vec3f impaActionPosition, interceptEnd;
@@ -1206,6 +1213,14 @@ Actor* LivingWardAlly(PlayState* play, u8 id) {
                   Tesseract_IsInParty(id) ? Tesseract_ActiveCompanion(id) : nullptr;
     return ally && !ally->init && ally->update && (ally->room < 0 || ally->room == play->roomCtx.curRoom.num) &&
                    (id == TESS_RECRUIT_NONE ? gSaveContext.health > 0 : ally->colChkInfo.health > 0) ? ally : nullptr;
+}
+
+bool LiveAnsweredCall(PlayState* play, const Fighter& ruto) {
+    const auto& call = ruto.answeredCall;
+    return call.ticks && !Tesseract_TrialRunning() && !play->roomCtx.status && !play->transitionTrigger &&
+           !play->transitionMode && play->sceneNum == call.scene && play->roomCtx.curRoom.num == call.room &&
+           LivingWardAlly(play, TESS_RECRUIT_RUTO) == &ruto.actor &&
+           TesseractGear::WornAnsweredCallCopy() == call.copy;
 }
 
 bool LiveFieldResistance(PlayState* play, u8 id, const FieldResistanceGrant& grant) {
@@ -2662,15 +2677,25 @@ void Fire(PlayState* play, Fighter& f) {
         if (Smoke(play, f)) return;
     }
     if (id == TESS_RECRUIT_RUTO && f.action == TESS_ACTION_L10) {
+        const u32 answeredCallCopy = mana && !Tesseract_TrialRunning() ? TesseractGear::WornAnsweredCallCopy() : 0;
         for (u8 other : gSaveContext.ship.tesseract.activeParty) {
             if (!other || other >= TESS_RECRUIT_COUNT || other == id) continue;
             Actor* ally = active[other] && !active[other]->down ? &active[other]->actor : Tesseract_PilotAlly(other);
             if (!ally) continue;
             Vec3f goal = GET_PLAYER(play)->actor.world.pos;
             float prior = Actor_WorldDistXZToActor(ally, f.target);
+            TesseractFighterSheet rescued{};
+            const bool belowHalf = answeredCallCopy && LivingWardAlly(play, other) == ally &&
+                                   Tesseract_GetFighterSheet(other, &rescued) && rescued.currentHp > 0 &&
+                                   2 * rescued.currentHp < rescued.hp;
             if (prior < 75 && Math_Vec3f_DistXZ(&goal,&f.target->world.pos) > prior + 12 &&
                 Step(play, *ally, goal, 50)) {
                 bool showGearEffect = Tesseract_GrantRescueLineGrip(play, other, ally);
+                if (belowHalf && Actor_WorldDistXZToActor(ally, f.target) > prior) {
+                    f.answeredCall = { answeredCallCopy, play->gameplayFrames, play->sceneNum,
+                                       play->roomCtx.curRoom.num, TesseractGear::AnsweredCallActiveTicks };
+                    showGearEffect = true;
+                }
                 if (!Tesseract_TrialRunning() && TesseractGear::WornSafePassage()) {
                     const FieldResistanceGrant grant{ ally, play->gameplayFrames, play->roomCtx.curRoom.num,
                                                       TesseractGear::SafePassageTicks };
@@ -3123,6 +3148,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
 
 void Incapacitate(Fighter& f) {
     Cancel(f);
+    f.answeredCall = {};
     f.opening = nullptr;
     f.temperedGuard = f.steadyCleave = 0;
     if (steadyAlly.recipient == &f.actor) steadyAlly = {};
@@ -3495,6 +3521,11 @@ void Fight(PlayState* play, Fighter& f) {
             EquippedBasicPrefix(f.kit->id, BasicPrefix::Quickdraw)) {
             --f.windup;
         }
+        if (f.kit->id == TESS_RECRUIT_RUTO && PreparingSupport(f.kit->id, action) &&
+            f.windup > 1 && LiveAnsweredCall(play, f)) {
+            f.windup = std::max(1, f.windup - TesseractGear::AnsweredCallWindupReduction);
+            f.answeredCall = {};
+        }
     }
 }
 
@@ -3527,6 +3558,10 @@ void Update(Actor* actor, PlayState* play) {
     if (!Tesseract_UpdatePartyHealth(*actor, id, f.down, sheet)) {
         Incapacitate(f);
         return;
+    }
+    if (auto& call = f.answeredCall; call.ticks && call.frame != play->gameplayFrames) {
+        call.frame = play->gameplayFrames;
+        if (--call.ticks == 0) call = {};
     }
     actor->draw = Draw;
     if (wasDown) {
@@ -4162,6 +4197,9 @@ void Register() {
             if (cast.source && !LiveMarkedFocusCast(gPlayState, id, cast)) cast = {};
         }
         const bool fieldActive = FieldActive(gPlayState);
+        if (auto* ruto = active[TESS_RECRUIT_RUTO]; ruto && ruto->answeredCall.ticks && !LiveAnsweredCall(gPlayState, *ruto)) {
+            ruto->answeredCall = {};
+        }
         if (!faintlightReveals.empty()) {
             const auto* rauru = LivingWardAlly(gPlayState, TESS_RECRUIT_RAURU);
             const u32 copy = TesseractGear::WornFaintlightCopy();
@@ -4238,6 +4276,12 @@ void Register() {
 static RegisterShipInitFunc registerFieldCompanions(Register);
 } // namespace
 
+void TesseractGear::InvalidateAnsweredCallCopy(u32 copy) {
+    if (auto* ruto = active[TESS_RECRUIT_RUTO]; ruto && ruto->answeredCall.copy == copy) {
+        ruto->answeredCall = {};
+    }
+}
+
 void Tesseract_InvalidateMarkedFocusCopy(u32 copy) {
     if (!copy) return;
     for (auto& cast : markedFocusCasts) if (cast.copy == copy) cast = {};
@@ -4296,6 +4340,7 @@ s16 Tesseract_PartyHitGearRecovery(PlayState* play, u8 fighter, const Collider& 
 }
 
 void Tesseract_ClearGearDefense(u8 fighter) {
+    if (fighter == TESS_RECRUIT_RUTO && active[fighter]) active[fighter]->answeredCall = {};
     Tesseract_ClearRescueLineGrip(fighter);
     if (carefulReviveWard.recipient == fighter) carefulReviveWard = {};
     if (fighter == TESS_RECRUIT_SHEIK) counterspellWards.clear();

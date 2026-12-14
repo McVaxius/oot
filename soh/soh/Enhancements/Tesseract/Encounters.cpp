@@ -3830,6 +3830,9 @@ extern "C" void Tesseract_EmergencyPotionCommitted(PlayState* play, u8 recipient
     if (until && static_cast<s32>(until - play->gameplayFrames) > 0 && TesseractGear::WornSmallMercy()) {
         until = 0;
         current.spareStep[recipient] = {};
+        if (TesseractGear::WornSecondBreath()) {
+            Tesseract_RestoreMana(TESS_RECRUIT_RAURU, TesseractGear::SecondBreathManaRefund);
+        }
     }
 }
 
