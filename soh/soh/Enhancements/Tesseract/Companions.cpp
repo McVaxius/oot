@@ -2670,14 +2670,16 @@ void Fire(PlayState* play, Fighter& f) {
             float prior = Actor_WorldDistXZToActor(ally, f.target);
             if (prior < 75 && Math_Vec3f_DistXZ(&goal,&f.target->world.pos) > prior + 12 &&
                 Step(play, *ally, goal, 50)) {
+                bool showGearEffect = Tesseract_GrantRescueLineGrip(play, other, ally);
                 if (!Tesseract_TrialRunning() && TesseractGear::WornSafePassage()) {
                     const FieldResistanceGrant grant{ ally, play->gameplayFrames, play->roomCtx.curRoom.num,
                                                       TesseractGear::SafePassageTicks };
                     if (LiveFieldResistance(play, other, grant)) {
                         safePassage[other] = grant;
-                        Spark(play, ally->focus.pos, f.kit->color);
+                        showGearEffect = true;
                     }
                 }
+                if (showGearEffect) Spark(play, ally->focus.pos, f.kit->color);
                 Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
                 CreditThirdCup(id, thirdCupCopy);
                 ProtectedAlly(f);
@@ -4294,6 +4296,7 @@ s16 Tesseract_PartyHitGearRecovery(PlayState* play, u8 fighter, const Collider& 
 }
 
 void Tesseract_ClearGearDefense(u8 fighter) {
+    Tesseract_ClearRescueLineGrip(fighter);
     if (carefulReviveWard.recipient == fighter) carefulReviveWard = {};
     if (fighter == TESS_RECRUIT_SHEIK) counterspellWards.clear();
     borrowedCourage[fighter] = {};
@@ -5149,6 +5152,11 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
         !(target->acFlags & (AC_HARD | AC_NO_DAMAGE)) && !Tesseract_IsTrialTarget(receiver)) {
         const s32 penalty = TesseractGear::SpellDamagePenalty(id);
         if (penalty && LightHitDealsDamage(play, receiver)) damage = std::max(1.0f, damage - penalty);
+    }
+
+    if (waterAttack && attack == &f.attack.base && !(target->acFlags & (AC_HARD | AC_NO_DAMAGE))) {
+        const s32 penalty = TesseractGear::WaterTechniquePenalty();
+        if (penalty && damage > 1.0f) damage = std::max(1.0f, damage - penalty);
     }
 
     if (sweepHit) ApplyGuardSweepPush(play, f.guardSweep, *sweepHit);

@@ -578,7 +578,12 @@ struct Encounter {
     u8 unravelingLayersLost = 0;
     Vec3f dashOrigin{};
     u32 frostSlowUntil[TESS_RECRUIT_COUNT]{};
+    struct {
+        const Actor* recipient = nullptr;
+        u32 frame = 0;
+    } rescueLineGrip[TESS_RECRUIT_COUNT]{};
     SpareStepRecovery spareStep[TESS_RECRUIT_COUNT]{};
+    bool emergencyPotionUsed = false;
     u8 poisonFrames[TESS_RECRUIT_COUNT]{};
     bool strongPoison[TESS_RECRUIT_COUNT]{};
     StingerDive stingerDive{};
@@ -1203,6 +1208,9 @@ void Register() {
         for (auto& recovery : current.spareStep) {
             if (recovery.wearer == ptr) recovery = {};
         }
+        for (auto& grip : current.rescueLineGrip) {
+            if (grip.recipient == ptr) grip = {};
+        }
         if (current.affix && current.affix->id == TESS_CREATURE_ASHEN_WITNESSES) {
             for (auto& mark : current.ashenMarks) {
                 if (mark.recipient == ptr) mark = {};
@@ -1238,6 +1246,13 @@ void Register() {
             ClearSnapshot();
             current = {};
             return;
+        }
+        for (u8 fighter = 1; fighter < TESS_RECRUIT_COUNT; ++fighter) {
+            auto& grip = current.rescueLineGrip[fighter];
+            if (grip.recipient &&
+                (Tesseract_TrialRunning() || RiphunterFighter(gPlayState, fighter) != grip.recipient)) {
+                grip = {};
+            }
         }
         if (auto& mark = current.markedPrey; mark.actor) {
             const u32 age = gPlayState->gameplayFrames - mark.frame;
@@ -3141,11 +3156,52 @@ static void MarkKeesePrey(PlayState* play, const Collider* receiver, const Colli
     }
 }
 
+extern "C" bool Tesseract_GrantRescueLineGrip(PlayState* play, u8 fighter, const Actor* target) {
+    if (!TesseractGear::WornRescueLineGrip() || !target || fighter == TESS_RECRUIT_NONE ||
+        fighter >= TESS_RECRUIT_COUNT || !current.room || !InRoom(play, *current.room) || Tesseract_TrialRunning() ||
+        RiphunterFighter(play, fighter) != target) {
+        return false;
+    }
+    auto& grip = current.rescueLineGrip[fighter];
+    if (grip.recipient == target) return false;
+    grip = { target, play->gameplayFrames };
+    return true;
+}
+
+extern "C" void Tesseract_ClearRescueLineGrip(u8 fighter) {
+    if (fighter < TESS_RECRUIT_COUNT) current.rescueLineGrip[fighter] = {};
+}
+
+static bool RescueLineGripReady(PlayState* play, u8 fighter, const Actor* target) {
+    if (fighter == TESS_RECRUIT_NONE || fighter >= TESS_RECRUIT_COUNT) return false;
+    const auto& grip = current.rescueLineGrip[fighter];
+    return grip.recipient && grip.recipient == target && play->gameplayFrames != grip.frame &&
+           !Tesseract_TrialRunning() && RiphunterFighter(play, fighter) == target;
+}
+
 static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, const ColliderInfo* info,
                                     bool leadWasGuarding, bool fairyConsumed) {
     if (!current.affix) return;
     const auto id = current.affix->id;
     if (fairyConsumed && id != TESS_CREATURE_POWER_DRAIN) return;
+    if (id == TESS_CREATURE_FROSTBITTEN) {
+        auto* target = receiver->actor;
+        if (!target || !current.room || !InRoom(play, *current.room)) return;
+        const u8 fighter = FighterId(play, target);
+        if (!RescueLineGripReady(play, fighter, target)) return;
+        const auto* keese = current.members[0].actor;
+        if (!keese || Tesseract_CreatureAffix(keese) != id) return;
+        const auto& dive = reinterpret_cast<const EnFirefly*>(keese)->collider;
+        // The party HP callback follows AC_HIT consumption. The body element still owns this exact hit.
+        if (receiver->shape == COLSHAPE_CYLINDER && receiver->ac == keese &&
+            info->acHit == &dive.base && info->acHitInfo == &dive.elements[0].info &&
+            (dive.base.atFlags & (AT_TYPE_ENEMY | AT_BOUNCED)) == AT_TYPE_ENEMY &&
+            !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) &&
+            (info->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT) {
+            Tesseract_ClearRescueLineGrip(fighter);
+        }
+        return;
+    }
     if (id == TESS_CREATURE_MARKED_PREY) {
         MarkKeesePrey(play, receiver, info);
         return;
@@ -3226,6 +3282,10 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
         if (RiphunterFighter(play, fighter) != target) return;
         const bool guarding = fighter == TESS_RECRUIT_NONE ? leadWasGuarding :
             Tesseract_FieldIsGuarding(play, fighter);
+        if (RescueLineGripReady(play, fighter, target)) {
+            Tesseract_ClearRescueLineGrip(fighter);
+            return;
+        }
         ApplyTimedSlow(play, target, fighter, 40, guarding, true);
         DefenseSparks(play, target, { 150, 205, 255, 255 });
         return;
@@ -3288,6 +3348,8 @@ extern "C" void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* at
         ? player->currentShield != PLAYER_SHIELD_NONE && (player->stateFlags1 & PLAYER_STATE1_SHIELDING)
         : Tesseract_FieldIsGuarding(play, fighter);
     const bool accepted = fighter != TESS_RECRUIT_NONE || player->invincibilityTimer == 0;
+    // Defer a fitted companion's Frostbitten contact to the actual HP outcome.
+    if (RescueLineGripReady(play, fighter, target)) return;
     ApplyTimedSlow(play, target, fighter, 44, guarding, accepted);
     DefenseSparks(play, target, { 132, 224, 255, 255 });
 }
@@ -3747,6 +3809,23 @@ extern "C" void Tesseract_KeeseEndMarkedApproach(const Actor* keese) {
 static bool NearPotionUser(Actor* keese, Actor* user) {
     return Actor_WorldDistXZToActor(keese, user) < PotionWatchRange &&
            std::fabs(keese->world.pos.y - user->world.pos.y) < PotionWatchHeight;
+}
+
+extern "C" void Tesseract_EmergencyPotionCommitted(PlayState* play, u8 recipient) {
+    if (!play || !gSaveContext.ship.tesseractEnabled ||
+        gSaveContext.ship.tesseract.rulesVersion < TesseractGear::LegendaryRecoveryRules ||
+        recipient >= TESS_RECRUIT_COUNT || !current.room || !current.affix || !current.remaining ||
+        current.emergencyPotionUsed || !InRoom(play, *current.room) || play->roomCtx.status ||
+        play->transitionTrigger != TRANS_TRIGGER_OFF || play->transitionMode != TRANS_MODE_OFF ||
+        Tesseract_TrialRunning() || !RiphunterFighter(play, TESS_RECRUIT_RAURU) ||
+        std::none_of(current.members, current.members + current.count, LivePackMember)) return;
+
+    current.emergencyPotionUsed = true;
+    auto& until = current.frostSlowUntil[recipient];
+    if (until && static_cast<s32>(until - play->gameplayFrames) > 0 && TesseractGear::WornSmallMercy()) {
+        until = 0;
+        current.spareStep[recipient] = {};
+    }
 }
 
 extern "C" void Tesseract_CreatureSupplyCommitted(PlayState* play, u8 fighter, bool potion) {

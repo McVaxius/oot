@@ -215,12 +215,15 @@ void Tesseract_DimmingWardStrike(PlayState* play, const Collider* attack, const 
 void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
                                        const ColliderInfo* info, bool leadWasGuarding);
 void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target, bool wasGuarding);
+bool Tesseract_GrantRescueLineGrip(PlayState* play, u8 fighter, const Actor* target);
+void Tesseract_ClearRescueLineGrip(u8 fighter);
 void Tesseract_CreatureBurstCommitted(PlayState* play, u8 fighter);
 Actor* Tesseract_RiphunterTarget(PlayState* play, const Actor* hunter, u32* burstFrame);
 void Tesseract_GrudgingStagger(PlayState* play, Actor* wolf, const ColliderInfo* hit,
                              const ColliderInfo* other);
 Actor* Tesseract_GrudgingTarget(PlayState* play, const Actor* hunter, u32* staggerFrame);
 void Tesseract_CreatureSupplyCommitted(PlayState* play, u8 fighter, bool potion);
+void Tesseract_EmergencyPotionCommitted(PlayState* play, u8 recipient);
 Actor* Tesseract_KeeseMarkedTarget(PlayState* play, const Actor* keese);
 void Tesseract_KeeseEndMarkedApproach(const Actor* keese);
 bool Tesseract_KeeseTurnToRemedy(PlayState* play, Actor* keese);

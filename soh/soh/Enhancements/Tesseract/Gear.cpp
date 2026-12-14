@@ -94,8 +94,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Slow recovery", "Support mana cost", "Basic cutting damage", "Shield stagger",
                                   "Heavy windup pushback", "Ward recipient Light resistance", "Safe Passage movement resistance",
                                    "Returning Guard recoil", "Revive ward", "Ward recipient mana", "Counterspell ward", "Ward expiry mana",
-                                   "", "", "", "", "", "Own potion healing",
-                                   "", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal", "Cast recovery delay", "Basic strike speed", "Weakness spell mana" };
+                                   "", "Emergency Slow cleanse", "", "", "Water technique damage", "Own potion healing",
+                                   "Rescue Slow skip", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal", "Cast recovery delay", "Basic strike speed", "Weakness spell mana" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -116,6 +116,8 @@ enum class Stream : u32 {
     BossBorrowedCourageSuffix = 49, BossWoundKnotSuffix = 50, BossReturningGuardSuffix = 51,
     BossCarefulReviverSuffix = 52, BossSecondWatchSuffix = 53, BossCounterspellBellSuffix = 55,
     BossOpenPalmSuffix = 57,
+    BossSmallMercySuffix = 58,
+    BossRescueLineGripPrefix = 61,
     BossEmptyHallSuffix = 62, BossFaintlightPrefix = 63,
     BossStingturnPrefix = 64, BossEarlyParryPrefix = 65, BossMarkedFocusPrefix = 66
 };
@@ -139,6 +141,8 @@ constexpr u16 NamedDrawbackRules = 26;
 constexpr u16 UncommonDrawbackRules = 27;
 constexpr u16 FootwearDrawbackRules = 30;
 constexpr u16 PittedRules = 33;
+constexpr u16 RescueLineGripRules = 73;
+constexpr u8 RescueLineGripId = 77;
 constexpr u16 AimDrawbackRules = 36;
 constexpr u16 CasterDrawbackRules = 38;
 constexpr u8 WarpedPrefix = 82;
@@ -151,6 +155,7 @@ constexpr u8 FlimsyPrefix = 85;
 constexpr u16 HeavyDrawbackRules = 44;
 constexpr u8 UnbracedPrefix = 86;
 constexpr u16 RemedyTechniqueDrawbackRules = 70;
+constexpr u8 QuenchedPrefix = 94;
 constexpr u8 LateReliefSuffix = 92;
 constexpr u16 NarrowLedgeRules = 74;
 constexpr u8 NarrowLedgeSuffix = 93;
@@ -241,6 +246,8 @@ constexpr NamedDrawback NamedDrawbacks[] = {
       BaseBit(TESS_TRAILKEEPER_SHIELD) | BaseBit(TESS_KITE_SHIELD) | BaseBit(TESS_REED_BUCKLER), WeaponDrawbackRules, true },
     { UnbracedPrefix, "Unbraced", "Windup push +25%", HeavyWindupPushback, Common, 25,
       BaseBit(TESS_GUARD_HAMMER), HeavyDrawbackRules, true },
+    { QuenchedPrefix, "Quenched", "Water technique damage -1", WaterTechniqueDamage, Magic, 1,
+      BaseBit(TESS_WATER_TETHER), RemedyTechniqueDrawbackRules, true },
     { LateReliefSuffix, "of Late Relief", "Own Red/Blue potion HP -25%", OwnPotionHealing, Magic, 25,
       BaseBit(TESS_FIELD_COAT), RemedyTechniqueDrawbackRules },
     { NarrowLedgeSuffix, "of the Narrow Ledge", "Roll or hop: for 90f, the first enemy hit adds 4f to grounded stagger",
@@ -341,6 +348,10 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         "Faintlight", "Rauru's dispel: reveal weakness for 80 frames", DispelWeaknessReveal, BaseBit(TESS_FIELD_BEAD), Rare,
     };
     if (prefix == FaintlightId) return &faintlight;
+    static constexpr PrefixEntry rescueLineGrip{
+        "Rescue Line's Grip", "Rescued ally: skip one brief Slow", RescueLineGripSlowSkip, BaseBit(TESS_WATER_TETHER), Legendary,
+    };
+    if (prefix == RescueLineGripId) return &rescueLineGrip;
     return prefix && prefix <= ARRAY_COUNT(Prefixes) && Prefixes[prefix - 1].name ? &Prefixes[prefix - 1] : nullptr;
 }
 
@@ -399,8 +410,8 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
         return copy.tier[0] == Basic && (entry->stat == None ||
             std::find(std::begin(copy.affix), std::end(copy.affix), -entry->stat) == std::end(copy.affix));
     }
-    if (entry->tier == Rare) {
-        if (!HigherAffixBand(copy, Rare) || (copy.suffix && copy.affix[2])) return false;
+    if (entry->tier == Rare || entry->tier == Legendary) {
+        if (!HigherAffixBand(copy, entry->tier) || (copy.suffix && copy.affix[2])) return false;
     } else if (entry->tier == Magic) {
         if (copy.tier[0] != Magic) return false;
     } else if (entry->tier == Uncommon ? !UncommonBand(copy) : !CommonBand(copy)) {
@@ -496,6 +507,7 @@ constexpr u16 ReturningGuardRules = 54;
 constexpr u8 CarefulReviverId = 61;
 constexpr u8 SecondWatchId = 64;
 constexpr u8 OpenPalmId = 70;
+constexpr u8 SmallMercyId = 71;
 constexpr u16 RevealWardRules = 61;
 constexpr u8 CounterspellBellId = 69;
 constexpr u16 CounterspellBellRules = 59;
@@ -544,6 +556,10 @@ constexpr SuffixEntry OpenPalm = {
     "of the Open Palm", OpenPalmMana, 0, 0, BaseBit(TESS_PRISM_FOCUS), Legendary,
 };
 
+constexpr SuffixEntry SmallMercy = {
+    "of the Small Mercy", SmallMercyCleanse, 0, 0, BaseBit(TESS_PRISM_FOCUS), Legendary,
+};
+
 constexpr SuffixEntry RescueBow = {
     "of the Rescue Bow", LowHealthRemedy, 10, 0, BaseBit(TESS_CHANNELING_ROD) | BaseBit(TESS_PRISM_FOCUS), Magic,
 };
@@ -571,6 +587,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == CarefulReviverId) return &CarefulReviver;
     if (suffix == SecondWatchId) return &SecondWatch;
     if (suffix == OpenPalmId) return &OpenPalm;
+    if (suffix == SmallMercyId) return &SmallMercy;
     if (suffix == CounterspellBellId) return &CounterspellBell;
     if (!suffix || suffix > ARRAY_COUNT(Suffixes)) return nullptr;
     const auto& entry = Suffixes[suffix - 1];
@@ -622,6 +639,11 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
         if (compact) return "Cast ward " + frames + "f";
         return "Interrupt an Anubis cast with a needle. For " + frames +
                " frames, its next fireball cannot hurt Sheik.";
+    }
+    if (copy.suffix == SmallMercyId) {
+        return compact ? "First emergency heal clears Slow" :
+                         "Rauru's first assigned Red Potion heal at half health or less in a named pack "
+                         "clears the target's active Slow.";
     }
     if (copy.suffix == OpenPalmId) {
         const auto mana = std::to_string(OpenPalmManaRestore);
@@ -705,6 +727,7 @@ static bool CompensatesPenalty(Effect penalty, int benefit) {
     if (penalty == SlowResistance && benefit == Strength) return true;
     if (penalty == TargetedAim && (benefit == StillAim || benefit == StepAim)) return true;
     if (penalty == SpellDamage && benefit == LightDamage) return true;
+    if (penalty == WaterTechniqueDamage && benefit == WaterDamage) return true;
     if (penalty == OwnPotionHealing && benefit == RemedyReceived) return true;
     return penalty == PoisonResistance &&
            (benefit == Stamina || benefit == PoisonTickReduction || benefit == FullPowerPoisonTickReduction);
@@ -751,7 +774,8 @@ bool ValidSignedAffix(s64 effect) {
            effect == -PhysicalArmor ||
            effect == -LightResistance || effect == -SpellMitigation || effect == -SlowResistance ||
            effect == -GroundMovement || effect == -TargetedAim || effect == -SpellDamage || effect == -AttackManaCost ||
-           effect == -BasicCutDamage || effect == -GuardHitStagger || effect == -HeavyWindupPushback || effect == -OwnPotionHealing || effect == -PostEvasionStagger;
+           effect == -BasicCutDamage || effect == -GuardHitStagger || effect == -HeavyWindupPushback
+           || effect == -WaterTechniqueDamage || effect == -OwnPotionHealing || effect == -PostEvasionStagger;
 }
 
 bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete) {
@@ -822,7 +846,7 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
         fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_RUTO) return false;
     if (copy.suffix == BorrowedCourageId && fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_NAVI) return false;
     if ((copy.suffix == WardingBellId || copy.suffix == CarefulReviverId || copy.suffix == SecondWatchId ||
-         copy.suffix == OpenPalmId) && fighter != TESS_RECRUIT_RAURU) return false;
+         copy.suffix == OpenPalmId || copy.suffix == SmallMercyId) && fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.suffix == ReturningGuardId && fighter != TESS_RECRUIT_NONE) return false;
     return Eligible(fighter, copy.base) &&
            (fighter == TESS_RECRUIT_NONE || fighter == TESS_RECRUIT_SARIA ||
@@ -911,6 +935,12 @@ bool WornWardingBell(u8 fighter) {
     const auto* focus = Worn(fighter, TESS_OFF_HAND);
     return focus && focus->suffix == WardingBellId && ValidSuffix(*focus, WardingBellId);
 }
+bool WornRescueLineGrip() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RescueLineGripRules) return false;
+    const auto* tether = Worn(TESS_RECRUIT_RUTO, TESS_MAIN_HAND);
+    return tether && tether->prefix == RescueLineGripId && ValidPrefix(*tether, RescueLineGripId);
+}
+
 bool WornSafePassage() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < SafePassageRules) return false;
     const auto* tether = Worn(TESS_RECRUIT_RUTO, TESS_MAIN_HAND);
@@ -933,6 +963,13 @@ static u32 WornRevealWardCopy(u8 fighter, u8 suffix) {
                ? focus->id : 0;
 }
 u32 WornOpenPalmCopy() { return WornRevealWardCopy(TESS_RECRUIT_RAURU, OpenPalmId); }
+bool WornSmallMercy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < LegendaryRecoveryRules) {
+        return false;
+    }
+    const auto* focus = Worn(TESS_RECRUIT_RAURU, TESS_OFF_HAND);
+    return focus && focus->suffix == SmallMercyId && ValidSuffix(*focus, SmallMercyId);
+}
 bool WornStingturn() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < StingturnRules) return false;
     const auto* needles = Worn(TESS_RECRUIT_SHEIK, TESS_MAIN_HAND);
@@ -1066,6 +1103,13 @@ s32 TargetedAimPenalty(u8 fighter) {
 s32 SpellDamagePenalty(u8 fighter) {
     if (gSaveContext.ship.tesseract.rulesVersion < CasterDrawbackRules) return 0;
     return std::max(0, -TotalModifier(fighter, SpellDamage));
+}
+
+s32 WaterTechniquePenalty() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RemedyTechniqueDrawbackRules) return 0;
+    const auto* tether = Worn(TESS_RECRUIT_RUTO, TESS_MAIN_HAND);
+    return tether && tether->prefix == QuenchedPrefix && ValidPrefix(*tether, QuenchedPrefix)
+               ? -Modifier(*tether, WaterTechniqueDamage) : 0;
 }
 
 s32 AttackManaSurcharge(u8 fighter) {
@@ -1730,8 +1774,17 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
             ValidSuffix(copy, OpenPalmId) && Dice(Stream::BossOpenPalmSuffix, claim)() % 3 == 0) {
             copy.suffix = OpenPalmId;
         }
+        if (gSaveContext.ship.tesseract.rulesVersion >= LegendaryRecoveryRules && !copy.suffix) {
+            if (ValidSuffix(copy, SmallMercyId) && Dice(Stream::BossSmallMercySuffix, claim)() % 3 == 0) {
+                copy.suffix = SmallMercyId;
+            }
+        }
     }
     NameRolledDrawback(copy, rng, source == FightReward::Boss);
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= RescueLineGripRules &&
+        !copy.prefix && ValidPrefix(copy, RescueLineGripId) && Dice(Stream::BossRescueLineGripPrefix, claim)() % 3 == 0) {
+        copy.prefix = RescueLineGripId;
+    }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= NarrowLedgeRules &&
         copy.base == TESS_FIELD_COAT && !copy.suffix && copy.tier[0] == Rare && copy.affix[0] == -Stamina) {
         auto named = copy;

@@ -264,6 +264,7 @@ bool Tesseract_UseRedPotion(PlayState* play, u8 provider, u8 recipient) {
     using TesseractGear::SuffixBonus;
     using TesseractGear::UncommonSuffix;
     const s32 hpBefore = sheet.currentHp;
+    const bool emergency = provider == TESS_RECRUIT_RAURU && hpBefore <= sheet.hp / 2;
     const s32 missing = sheet.hp - hpBefore;
     s32 amount = missing;
     if (recipient == 0) {
@@ -290,6 +291,7 @@ bool Tesseract_UseRedPotion(PlayState* play, u8 provider, u8 recipient) {
     Tesseract_ClearRecentRevival(recipient);
     EmptyBottle(play, static_cast<u8>(potion - items));
     Tesseract_CreatureSupplyCommitted(play, provider, true);
+    if (emergency) Tesseract_EmergencyPotionCommitted(play, recipient);
     return true;
 }
 

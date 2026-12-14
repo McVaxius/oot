@@ -16,7 +16,10 @@ enum Effect {
     LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, TargetedAim, SpellDamage, AttackManaCost, SlowRecovery,
     SupportManaCost = 54, BasicCutDamage, GuardHitStagger, HeavyWindupPushback, WardingBellLightResistance, SafePassageMovementResistance,
     ReturningGuardStrength, CarefulReviveDefense, SecondWatchMana, CounterspellWardDefense, OpenPalmMana,
+    SmallMercyCleanse = 66,
+    WaterTechniqueDamage = 69,
     OwnPotionHealing = 70,
+    RescueLineGripSlowSkip = 71,
     PostEvasionStagger = 72, IsolatedTargetAim, DispelWeaknessReveal,
     StingturnRecastDelay = 75, EarlyParryStrikeSpeed = 76, MarkedFocusManaReturn = 77, AllEffectCount
 };
@@ -46,6 +49,7 @@ constexpr u16 LegendarySupportRules = 56;
 constexpr u8 CarefulReviveWardTicks = 80;
 constexpr u16 SecondWatchManaRestore = 2;
 constexpr u16 OpenPalmManaRestore = 2;
+constexpr u16 LegendaryRecoveryRules = 64;
 constexpr u32 CounterspellWardFrames = 100;
 enum class BasicPrefix : u8 {
     Keen = 1, Heavy, Truepoint, Stalwart, Steadyhand, Quickdraw, Clearcast, Broadgrip, Taut, Balanced
@@ -120,6 +124,7 @@ s32 BonusHealth(u8 fighter);
 s32 BonusMana(u8 fighter);
 s32 TargetedAimPenalty(u8 fighter);
 s32 SpellDamagePenalty(u8 fighter);
+s32 WaterTechniquePenalty();
 s32 AttackManaSurcharge(u8 fighter);
 s32 BasicCutPenalty();
 s32 GuardHitStaggerPercent();
@@ -167,11 +172,13 @@ u32 WornFaintlightCopy();
 s32 EmptyHallAimBonus();
 bool WornWardingBell(u8 fighter);
 bool WornSafePassage();
+bool WornRescueLineGrip();
 u32 WornReturningGuardCopy();
 u32 WornNarrowLedgeCopy();
 u32 WornCarefulReviverCopy();
 u32 WornSecondWatchCopy();
 u32 WornOpenPalmCopy();
+bool WornSmallMercy();
 constexpr u8 StingturnRecastUpdates = 12;
 bool WornStingturn();
 constexpr u16 EarlyParryRules = 81;
