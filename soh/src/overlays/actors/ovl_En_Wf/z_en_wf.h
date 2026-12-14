@@ -56,8 +56,18 @@ typedef enum {
     /* 20 */ WOLFOS_ACTION_RIPHUNT,
     /* 21 */ WOLFOS_ACTION_BREATHLESS_RECOVER,
     /* 22 */ WOLFOS_ACTION_HAUNTBOUND_DRIFT,
-    /* 23 */ WOLFOS_ACTION_SPENT_SHELL_OPEN
+    /* 23 */ WOLFOS_ACTION_SPENT_SHELL_OPEN,
+    /* 24 */ WOLFOS_ACTION_ECHOING_TELL
 } EnWfAction;
+
+typedef enum {
+    WOLFOS_ECHOING_NONE,
+    WOLFOS_ECHOING_TRACKING,
+    WOLFOS_ECHOING_REGISTERED,
+    WOLFOS_ECHOING_PURSUIT,
+    WOLFOS_ECHOING_TELL,
+    WOLFOS_ECHOING_REPLAY,
+} EnWfEchoingPhase;
 
 typedef struct EnWf {
     /* 0x0000 */ Actor actor;
@@ -152,6 +162,9 @@ typedef struct EnWf {
     u32 afterimageFrame;
     u8 afterimageEyeIndex;
     bool afterimageActive;
+    u32 echoingFrame;
+    u8 echoingPhase;
+    u8 echoingPursuitTicks;
 } EnWf;
 
 typedef enum {

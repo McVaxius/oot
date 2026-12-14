@@ -1780,7 +1780,7 @@ s32 CollisionCheck_SetATvsAC(PlayState* play, Collider* at, ColliderInfo* atInfo
     if (gSaveContext.ship.tesseractEnabled && (ac->acFlags & AC_HARD) &&
         (atInfo->toucher.dmgFlags & (DMG_HAMMER | DMG_EXPLOSIVE)) &&
         (at->shape != COLSHAPE_QUAD || !(atInfo->toucherFlags & TOUCH_NEAREST))) {
-        Tesseract_ObserveThreeShellsGuard(play, at, atInfo, ac, acInfo);
+        Tesseract_ObserveWolfosHeavyGuard(play, at, atInfo, ac, acInfo);
     }
     if (!(atInfo->toucherFlags & TOUCH_AT_HITMARK) && ac->colType != COLTYPE_METAL && ac->colType != COLTYPE_WOOD &&
         ac->colType != COLTYPE_HARD) {
@@ -2694,7 +2694,7 @@ void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collid
         // A nearer contact can clear an earlier guard hit during this attack's scan.
         if ((info->toucherFlags & TOUCH_NEAREST) && (info->toucher.dmgFlags & (DMG_HAMMER | DMG_EXPLOSIVE)) &&
             info->atHit && info->atHitInfo) {
-            Tesseract_ObserveThreeShellsGuard(play, colAT, info, info->atHit, info->atHitInfo);
+            Tesseract_ObserveWolfosHeavyGuard(play, colAT, info, info->atHit, info->atHitInfo);
         }
     }
 }

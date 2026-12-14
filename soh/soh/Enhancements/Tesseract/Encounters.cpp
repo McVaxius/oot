@@ -1,6 +1,7 @@
 #include "Encounters.h"
 #include "Campaign.h"
 #include "Companions.h"
+#include "Darunia.h"
 #include "Gear.hpp"
 #include "HeroCombat.h"
 #include "Progression.h"
@@ -95,9 +96,12 @@ constexpr u16 CreatureBeaconRules = 82;
 constexpr u16 CreatureDeepBreathRules = 84;
 constexpr u16 CreatureHollowCallRules = 84;
 constexpr u16 CreatureAfterimageRules = 85;
+constexpr u16 CreatureEchoingRules = 87;
+constexpr u16 CreatureOpenSeamRules = 87;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
+constexpr u32 OpenSeamTicks = 56;
 constexpr Color_RGBA8 SpentShellColor{ 240, 214, 165, 255 };
 constexpr u32 PotionWatchWindow = 90;
 constexpr u8 PotionWatchTurnTicks = 14;
@@ -423,6 +427,10 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_AFTERIMAGE, Forest, "Afterimage",
       "Leaves a harmless decoy where its charge begins.",
       "The pale silhouette is a decoy. Track the moving Wolfos!" },
+    { TESS_CREATURE_ECHOING, Forest, "Echoing",
+      "Repeats a committed slash once with less damage.", "Watch for the second howl before its echoing slash!" },
+    { TESS_CREATURE_OPEN_SEAM, Forest, "of the Open Seam",
+      "A heavy block briefly exposes one flank.", "After a heavy block, strike its exposed side!" },
 };
 
 struct Member {
@@ -576,6 +584,9 @@ struct Encounter {
     u8 threeShellsLayers = 3;
     bool threeShellsGuardPending = false;
     u32 threeShellsGuardFrame = 0;
+    u32 openSeamFrame = 0;
+    u32 openSeamGuardFrame = 0;
+    s8 openSeamSide = 0;
     u32 lowHealthUntil = 0;
     u32 hardenedFrom = 0;
     bool hasHardened = false;
@@ -815,6 +826,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureDeepBreathRules && affix.id == TESS_CREATURE_DEEP_BREATH) continue;
         if (save.rulesVersion < CreatureHollowCallRules && affix.id == TESS_CREATURE_HOLLOW_CALL) continue;
         if (save.rulesVersion < CreatureAfterimageRules && affix.id == TESS_CREATURE_AFTERIMAGE) continue;
+        if (save.rulesVersion < CreatureEchoingRules && affix.id == TESS_CREATURE_ECHOING) continue;
+        if (save.rulesVersion < CreatureOpenSeamRules && affix.id == TESS_CREATURE_OPEN_SEAM) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1238,6 +1251,7 @@ void Register() {
                 current.patientPoisonArmed = false;
                 current.waitingBlade = {};
                 current.markedPrey = {};
+                current.openSeamSide = 0;
                 current.potionWatch = {};
                 current.potionWatchTicks = 0;
             }
@@ -4058,14 +4072,22 @@ f32 EmptyBannerDamage(const Collider* attack, const Collider* target, const Coll
 }
 }
 
-extern "C" void Tesseract_ObserveThreeShellsGuard(PlayState* play, const Collider* attack,
-                                                const ColliderInfo* attackInfo, const Collider* receiver,
-                                                const ColliderInfo* receiverInfo) {
+extern "C" void Tesseract_ObserveWolfosHeavyGuard(PlayState* play, const Collider* attack,
+                                               const ColliderInfo* attackInfo, const Collider* receiver,
+                                               const ColliderInfo* receiverInfo) {
     auto* actor = receiver->actor;
-    if (!current.threeShellsLayers || !CastOwnerActive(play, actor) || actor->id != ACTOR_EN_WF ||
-        Tesseract_CreatureAffix(actor) != TESS_CREATURE_THREE_SHELLS ||
-        (current.threeShellsGuardPending && current.threeShellsGuardFrame == play->gameplayFrames) ||
-        !attack->actor || (attack->atFlags & (AT_TYPE_PLAYER | AT_HIT | AT_BOUNCED)) !=
+    if (!CastOwnerActive(play, actor) || actor->id != ACTOR_EN_WF) return;
+
+    const auto affix = Tesseract_CreatureAffix(actor);
+    const u32 frame = play->gameplayFrames;
+    if (affix == TESS_CREATURE_THREE_SHELLS) {
+        if (!current.threeShellsLayers ||
+            (current.threeShellsGuardPending && current.threeShellsGuardFrame == frame)) return;
+    } else if (affix != TESS_CREATURE_OPEN_SEAM) {
+        return;
+    }
+
+    if (!attack->actor || (attack->atFlags & (AT_TYPE_PLAYER | AT_HIT | AT_BOUNCED)) !=
                               (AT_TYPE_PLAYER | AT_HIT | AT_BOUNCED) ||
         !(attackInfo->toucher.dmgFlags & ArmorBreakImpact) || !(attackInfo->toucherFlags & TOUCH_HIT)) return;
 
@@ -4081,8 +4103,23 @@ extern "C" void Tesseract_ObserveThreeShellsGuard(PlayState* play, const Collide
     }
 
     // This attack's guard contact is final. Another attack may later replace the guard's AC receipt.
-    current.threeShellsGuardFrame = play->gameplayFrames;
-    current.threeShellsGuardPending = true;
+    if (affix == TESS_CREATURE_THREE_SHELLS) {
+        current.threeShellsGuardFrame = frame;
+        current.threeShellsGuardPending = true;
+        return;
+    }
+
+    // An overlapping soft hit never exploits this collision pass, even if another attack clears the shared bounce.
+    current.openSeamGuardFrame = frame;
+    if (current.openSeamSide && frame - current.openSeamFrame <= OpenSeamTicks) return;
+
+    // Keep the block's native reaction. The opening is opposite the impact, with a stable side for centered blows.
+    const auto& impact = receiverInfo->bumper.hitPos;
+    const s16 yaw = actor->shape.rot.y;
+    const f32 lateral = (impact.x - actor->world.pos.x) * Math_CosS(yaw) -
+                        (impact.z - actor->world.pos.z) * Math_SinS(yaw);
+    current.openSeamSide = lateral > 1.0f ? -1 : 1;
+    current.openSeamFrame = frame;
 }
 
 extern "C" bool Tesseract_ThreeShellsGuardBreak(PlayState* play, Actor* actor) {
@@ -4116,6 +4153,51 @@ static f32 ThreeShellsDamage(PlayState* play, const Collider* attack, const Coll
     const auto resist = [](f32 amount) { return std::max(1.0f, amount - current.threeShellsLayers); };
     if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage = resist(*steadyDamage);
     return resist(damage);
+}
+
+static bool OpenSeamSoftContact(const ColliderCylinder& cylinder) {
+    return (cylinder.base.acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) == AC_HIT &&
+           (cylinder.info.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT;
+}
+
+static f32 OpenSeamDamage(PlayState* play, const Collider* attack, const Collider* receiver,
+                         const ColliderInfo* hit, f32 damage) {
+    const auto* actor = receiver->actor;
+    const u32 age = play->gameplayFrames - current.openSeamFrame;
+    if (damage < 1.0f || !current.openSeamSide || !age || age > OpenSeamTicks ||
+        current.openSeamGuardFrame == play->gameplayFrames || !CastOwnerActive(play, actor) ||
+        actor->id != ACTOR_EN_WF || actor->freezeTimer > 1 || !(attack->atFlags & AT_TYPE_PLAYER) ||
+        !attack->actor || !attack->actor->update || receiver->ac != attack->actor || hit->acHit != attack ||
+        !hit->acHitInfo) return damage;
+
+    // A physical weapon can exploit a flank. Arrows, needles, spells and radial blasts use their normal damage.
+    constexpr u32 melee = DMG_SWORD | DMG_DEKU_STICK | DMG_HAMMER;
+    const u32 flags = hit->acHitInfo->toucher.dmgFlags;
+    if (!flags || (flags & ~melee)) return damage;
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    const auto& body = wolf.colliderCylinderBody;
+    const auto& tail = wolf.colliderCylinderTail;
+    const bool bodyHit = receiver == &body.base && hit == &body.info;
+    const bool tailHit = receiver == &tail.base && hit == &tail.info;
+    if ((!bodyHit && !tailHit) || wolf.action < WOLFOS_ACTION_WAIT ||
+        (wolf.colliderSpheres.base.acFlags & AC_BOUNCED) ||
+        !OpenSeamSoftContact(bodyHit ? body : tail)) return damage;
+
+    // Native intake pools the cylinders. Give one bonus to a single strike and leave mixed sources alone.
+    const auto& other = bodyHit ? tail : body;
+    if (OpenSeamSoftContact(other) &&
+        (!bodyHit || other.info.acHit != attack || other.info.acHitInfo != hit->acHitInfo)) return damage;
+
+    s16 bearing;
+    const bool darunia = Tesseract_DaruniaMeleeContact(attack, hit->acHitInfo);
+    if (!(darunia ? CreatureHitBearing(receiver, hit, attack->actor, &bearing)
+                  : SoundingBearing(play, receiver, hit, &bearing))) return damage;
+    const auto side = static_cast<s16>(bearing - actor->shape.rot.y) * current.openSeamSide;
+    if (side < 0x2AAA || side > 0x5555) return damage;
+
+    // Keep the Wolfos's native rear and tail multipliers after this receiver's contribution is pooled.
+    return damage + std::max(1.0f, std::floor(damage * 0.25f));
 }
 
 static bool EchoChamberWallHit(PlayState* play, const Collider* attack, const Collider* receiver,
@@ -4338,8 +4420,30 @@ extern "C" void Tesseract_CrossedWardGauntletStagger(PlayState* play, Actor* act
     OpenCrossedWard(play, actor);
 }
 
+static bool EchoingClawHit(PlayState* play, const Collider* attack, const Collider* receiver, const ColliderInfo* hit) {
+    // The attacker's shared AT fields can be overwritten by a different receiver in this collision pass.
+    const auto* actor = attack->actor;
+    if (!actor || actor->id != ACTOR_EN_WF || Tesseract_CreatureAffix(actor) != TESS_CREATURE_ECHOING ||
+        !(attack->atFlags & AT_TYPE_ENEMY) || !CastOwnerActive(play, actor) ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        receiver->ac != actor || hit->acHit != attack || FighterId(play, receiver->actor) >= TESS_RECRUIT_COUNT) {
+        return false;
+    }
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    return wolf.echoingPhase == WOLFOS_ECHOING_REPLAY && wolf.action == WOLFOS_ACTION_SLASH &&
+           wolf.slashStatus > 0 && play->gameplayFrames - wolf.echoingFrame == 1 &&
+           attack == &wolf.colliderSpheres.base &&
+           (hit->acHitInfo == &wolf.colliderSpheresElements[0].info ||
+            hit->acHitInfo == &wolf.colliderSpheresElements[1].info);
+}
+
 extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                               const ColliderInfo* hit, f32 damage, f32* steadyDamage) {
+    if (damage > 0.0f && EchoingClawHit(play, attack, target, hit)) {
+        if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage *= 0.5f;
+        return damage * 0.5f;
+    }
     if (damage > 0.0f) {
         const auto affix = Tesseract_CreatureAffix(target->actor);
         if (affix == TESS_CREATURE_HAUNTBOUND) ObserveHauntboundLight(play, target, hit);
@@ -4349,6 +4453,9 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
         }
         if (affix == TESS_CREATURE_THREE_SHELLS) {
             return ThreeShellsDamage(play, attack, target, hit, damage, steadyDamage);
+        }
+        if (affix == TESS_CREATURE_OPEN_SEAM) {
+            return OpenSeamDamage(play, attack, target, hit, damage);
         }
     }
     if (damage > 0.0f && current.affix && current.affix->id == TESS_CREATURE_ECHO_CHAMBER &&
@@ -5619,6 +5726,25 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
     }
     if ((id < TESS_CREATURE_SECOND_BELL && id != TESS_CREATURE_BRISTLING && !HasElementHazard(id)) ||
         !InRoom(play, *current.room)) return;
+    if (id == TESS_CREATURE_OPEN_SEAM) {
+        if (!current.openSeamSide || !CastOwnerActive(play, actor)) return;
+        const u32 age = play->gameplayFrames - current.openSeamFrame;
+        if (age > OpenSeamTicks) {
+            current.openSeamSide = 0;
+        } else if (age % 4 == 0) {
+            const s16 yaw = static_cast<s16>(actor->shape.rot.y + current.openSeamSide * 0x4000);
+            auto seam = Along(actor->world.pos, yaw, 27.0f);
+            seam.y += 19.0f;
+            Vec3f still{};
+            Color_RGBA8 bright{ 255, 218, 129, 255 };
+            Color_RGBA8 edge{ 172, 74, 27, 255 };
+            const s32 life = static_cast<s32>(std::min(6u, OpenSeamTicks - age + 1));
+            EffectSsKiraKira_SpawnDispersed(play, &seam, &still, &still, &bright, &edge, 1000, life);
+            seam.y += 11.0f;
+            EffectSsKiraKira_SpawnDispersed(play, &seam, &still, &still, &bright, &edge, 1000, life);
+        }
+        return;
+    }
     if (id == TESS_CREATURE_WRATHFUL) {
         if (LowHealthActive(play) && play->gameplayFrames % 8 == 0) DefenseSparks(play, actor, WrathfulTell);
         return;

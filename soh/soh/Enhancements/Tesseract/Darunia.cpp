@@ -881,6 +881,12 @@ f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const 
                                      (groundsplit ? GroundsplitDamage : 0));
 }
 
+bool Tesseract_DaruniaMeleeContact(const Collider* attack, const ColliderInfo* element) {
+    return companion && !companion->body.down && companion->pendingHit &&
+           !companion->shockwave && !companion->faultActive && (!companion->wave || companion->action == TESS_ACTION_L10) &&
+           attack == &companion->hammer.base && element == &companion->hammer.info;
+}
+
 bool Tesseract_DaruniaOpenedGuard(Actor* target) {
     return target && companion && companion->opening == target &&
            reinterpret_cast<EnTest*>(target)->actionFunc == EnTest_Stunned;

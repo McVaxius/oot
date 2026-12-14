@@ -243,6 +243,7 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->moonstruckNextLow = false;
     this->afterimageActive = false;
     this->unk_2F4 = 10.0f; // Set and not used
+    this->echoingPhase = WOLFOS_ECHOING_NONE;
 
     Collider_InitJntSph(play, &this->colliderSpheres);
     Collider_SetJntSph(play, &this->colliderSpheres, thisx, &sJntSphInit, this->colliderSpheresElements);
@@ -833,6 +834,10 @@ void EnWf_SetupSlash(EnWf* this) {
     }
     this->action = WOLFOS_ACTION_SLASH;
     this->dimmingSlashSpent = false;
+    if (affix == TESS_CREATURE_ECHOING) {
+        if (this->echoingPhase != WOLFOS_ECHOING_PURSUIT) this->echoingPhase = WOLFOS_ECHOING_TRACKING;
+        this->slashStatus = 0;
+    }
     if (affix == TESS_CREATURE_MOONSTRUCK) {
         this->moonstruckLow = this->moonstruckNextLow;
         this->moonstruckRegistered = false;
@@ -892,6 +897,65 @@ void EnWf_SetupSlash(EnWf* this) {
         this->actor.world.rot.y = this->actor.shape.rot.y;
     }
     EnWf_SetupAction(this, EnWf_Slash);
+}
+
+enum {
+    WOLFOS_ECHOING_TELL_UPDATES = 18,
+    WOLFOS_ECHOING_PURSUIT_UPDATES = 90,
+};
+
+static bool EnWf_EchoingReady(const EnWf* this, PlayState* play) {
+    const Actor* actor = &this->actor;
+    return actor->params == WOLFOS_NORMAL && (actor->bgCheckFlags & BGCHECKFLAG_GROUND) &&
+           !(actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW) && !actor->freezeTimer &&
+           Tesseract_CreatureAffix(actor) == TESS_CREATURE_ECHOING && Tesseract_IsEncounterMember(actor) &&
+           Tesseract_FieldActive(play) && !Tesseract_TrialRunning();
+}
+
+static bool EnWf_EchoingInReach(EnWf* this, PlayState* play) {
+    const Actor* actor = &this->actor;
+    return actor->xzDistToPlayer < 90.0f && fabsf(actor->yDistToPlayer) <= 38.0f &&
+           !Actor_OtherIsTargeted(play, &this->actor) &&
+           Tesseract_CreatureLane(play, &actor->world.pos, actor->yawTowardsPlayer, actor->xzDistToPlayer);
+}
+
+static void EnWf_EchoingTell(EnWf* this, PlayState* play) {
+    SkelAnime_Update(&this->skelAnime);
+    if (--this->actionTimer == 0) {
+        const s16 yaw = this->actor.shape.rot.y;
+        EnWf_SetupSlash(this);
+        this->actor.shape.rot.y = this->actor.world.rot.y = yaw;
+        this->echoingPhase = WOLFOS_ECHOING_REPLAY;
+    } else if (this->actionTimer == WOLFOS_ECHOING_TELL_UPDATES / 2) {
+        EnWf_SlashTell(this, play);
+    }
+}
+
+static void EnWf_StartEchoingTell(EnWf* this, PlayState* play) {
+    this->echoingPhase = WOLFOS_ECHOING_TELL;
+    this->action = WOLFOS_ACTION_ECHOING_TELL;
+    this->actionTimer = WOLFOS_ECHOING_TELL_UPDATES;
+    this->slashStatus = 0;
+    this->actor.speedXZ = 0.0f;
+    this->actor.shape.rot.y = this->actor.world.rot.y = this->actor.yawTowardsPlayer;
+    Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -3.0f);
+    EnWf_SetupAction(this, EnWf_EchoingTell);
+    EnWf_SlashTell(this, play);
+}
+
+static bool EnWf_FinishEchoingSlash(EnWf* this, PlayState* play) {
+    const bool registered = this->echoingPhase == WOLFOS_ECHOING_REGISTERED;
+    this->echoingPhase = WOLFOS_ECHOING_NONE;
+    if (!registered || !EnWf_EchoingReady(this, play)) return false;
+
+    if (EnWf_EchoingInReach(this, play)) {
+        EnWf_StartEchoingTell(this, play);
+    } else {
+        this->echoingPhase = WOLFOS_ECHOING_PURSUIT;
+        this->echoingPursuitTicks = WOLFOS_ECHOING_PURSUIT_UPDATES;
+        EnWf_SetupRunAtPlayer(this, play);
+    }
+    return true;
 }
 
 void EnWf_Slash(EnWf* this, PlayState* play) {
@@ -1040,6 +1104,9 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
             this->actor.shape.rot.y += (s16)(3276.0f * (1.5f + (this->actionTimer - 4) * 0.4f));
             Actor_SpawnFloorDustRing(play, &this->actor, &this->actor.world.pos, 15.0f, 1, 2.0f, 50, 50, true);
             this->actionTimer--;
+        } else if (affix == TESS_CREATURE_ECHOING && EnWf_FinishEchoingSlash(this, play)) {
+            // A second active claw window is still part of the same slash.
+            return;
         } else if (affix == TESS_CREATURE_BREATHLESS && this->breathlessOpening && this->breathlessSpent &&
                    curFrame >= 20 && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
             this->breathlessOpening = false;
@@ -1096,7 +1163,9 @@ void EnWf_RecoilFromBlockedSlash(EnWf* this, PlayState* play) {
     angle2 = ABS(angle2);
 
     if (SkelAnime_Update(&this->skelAnime)) {
-        if (Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_DEEP_BREATH) {
+        const TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
+        if (affix == TESS_CREATURE_ECHOING && EnWf_FinishEchoingSlash(this, play)) return;
+        if (affix == TESS_CREATURE_DEEP_BREATH) {
             EnWf_SetupWait(this);
         } else if (!Actor_IsFacingPlayer(&this->actor, 0x1554)) {
             EnWf_SetupWait(this);
@@ -2523,6 +2592,18 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
     s32 before = this->action;
     const f32 beforeSlashFrame = this->skelAnime.curFrame;
+    if (this->echoingPhase != WOLFOS_ECHOING_NONE) {
+        if (!EnWf_EchoingReady(this, play) || play->gameplayFrames - this->echoingFrame != 1) {
+            this->echoingPhase = WOLFOS_ECHOING_NONE;
+            if (this->action == WOLFOS_ACTION_ECHOING_TELL || this->action == WOLFOS_ACTION_SLASH ||
+                this->action == WOLFOS_ACTION_RECOIL_FROM_BLOCKED_SLASH) {
+                this->slashStatus = 0;
+                EnWf_SetupWait(this);
+            }
+        } else if (this->echoingPhase == WOLFOS_ECHOING_PURSUIT && --this->echoingPursuitTicks == 0) {
+            this->echoingPhase = WOLFOS_ECHOING_NONE;
+        }
+    }
     if (this->afterimageActive &&
         (affix != TESS_CREATURE_AFTERIMAGE || !EnWf_AfterimageRoom(play, &this->actor) ||
          play->gameplayFrames - this->afterimageFrame >= WOLFOS_AFTERIMAGE_FRAMES)) {
@@ -2547,6 +2628,16 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         this->coldShoulderTurning = false;
     }
     EnWf_UpdateDamage(this, play, affix);
+    if (this->echoingPhase != WOLFOS_ECHOING_NONE &&
+        (health != this->actor.colChkInfo.health || this->action == WOLFOS_ACTION_DAMAGED ||
+         this->action == WOLFOS_ACTION_STUNNED)) {
+        if (this->action == WOLFOS_ACTION_ECHOING_TELL ||
+            (this->echoingPhase == WOLFOS_ECHOING_REPLAY && this->action == WOLFOS_ACTION_SLASH)) {
+            this->slashStatus = 0;
+            EnWf_SetupWait(this);
+        }
+        this->echoingPhase = WOLFOS_ECHOING_NONE;
+    }
     if (affix == TESS_CREATURE_COLD_SHOULDER) this->coldShoulderPending = false;
     // Damage intake uses the previous update's exposure, including its last registered tick.
     this->staggerDebtExposed = false;
@@ -2634,6 +2725,13 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         Actor_UpdateBgCheckInfo(play, &this->actor, 32.0f * size, 30.0f * size, 60.0f * size, 0x1D);
         if (affix != TESS_CREATURE_ORDINARY && this->actor.colChkInfo.health) EnWf_TryAffix(this, play, affix);
         this->actionFunc(this, play);
+        if (this->echoingPhase == WOLFOS_ECHOING_PURSUIT && this->action == WOLFOS_ACTION_SLASH) {
+            if (EnWf_EchoingReady(this, play) && EnWf_EchoingInReach(this, play)) {
+                EnWf_StartEchoingTell(this, play);
+            } else {
+                this->echoingPhase = WOLFOS_ECHOING_TRACKING;
+            }
+        }
         if (affix == TESS_CREATURE_FADING_CREST &&
             (this->action == WOLFOS_ACTION_WAIT || Tesseract_CreatureCastWindingUp(&this->actor))) {
             Tesseract_FadingCrestPause(play, &this->actor);
@@ -2720,6 +2818,18 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
             }
         } else {
             EnWf_SetupRecoilFromBlockedSlash(this);
+        }
+    }
+    if ((this->echoingPhase == WOLFOS_ECHOING_TRACKING || this->echoingPhase == WOLFOS_ECHOING_REGISTERED ||
+         this->echoingPhase == WOLFOS_ECHOING_REPLAY) &&
+        this->action != WOLFOS_ACTION_SLASH && this->action != WOLFOS_ACTION_RECOIL_FROM_BLOCKED_SLASH) {
+        this->echoingPhase = WOLFOS_ECHOING_NONE;
+    }
+    if (this->echoingPhase != WOLFOS_ECHOING_NONE) {
+        this->echoingFrame = play->gameplayFrames;
+        if (this->echoingPhase == WOLFOS_ECHOING_TRACKING && attackRegistered && EnWf_EchoingReady(this, play) &&
+            this->action == WOLFOS_ACTION_SLASH) {
+            this->echoingPhase = WOLFOS_ECHOING_REGISTERED;
         }
     }
     if (affix == TESS_CREATURE_WAITING_BLADE) {

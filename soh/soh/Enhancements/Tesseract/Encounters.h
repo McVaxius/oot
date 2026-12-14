@@ -151,6 +151,8 @@ typedef enum {
     TESS_CREATURE_DEEP_BREATH = 183,
     TESS_CREATURE_HOLLOW_CALL = 184,
     TESS_CREATURE_AFTERIMAGE = 185,
+    TESS_CREATURE_ECHOING = 187,
+    TESS_CREATURE_OPEN_SEAM = 188,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -241,7 +243,7 @@ void Tesseract_ObserveSuddenSilenceDamage(PlayState* play, const Collider* recei
 void Tesseract_ObserveWolfosStingturn(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated);
 s16 Tesseract_ConfirmWolfosStingturn(PlayState* play, Actor* actor);
 void Tesseract_SuddenSilenceCounter(PlayState* play, Actor* actor);
-void Tesseract_ObserveThreeShellsGuard(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
+void Tesseract_ObserveWolfosHeavyGuard(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
                                      const Collider* receiver, const ColliderInfo* receiverInfo);
 bool Tesseract_ThreeShellsGuardBreak(PlayState* play, Actor* actor);
 f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
