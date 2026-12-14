@@ -22,6 +22,7 @@
 extern "C" {
 #include "global.h"
 #include "overlays/actors/ovl_Arms_Hook/z_arms_hook.h"
+#include "overlays/actors/ovl_En_Anubice_Fire/z_en_anubice_fire.h"
 #include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "overlays/actors/ovl_En_Bom/z_en_bom.h"
 #include "overlays/actors/ovl_En_Boom/z_en_boom.h"
@@ -88,6 +89,7 @@ constexpr u16 CreatureSuddenSilenceRules = 77;
 constexpr u16 CreatureThreeShellsRules = 79;
 constexpr u16 CreatureEchoChamberRules = 79;
 constexpr u16 CreatureMarkedRules = 80;
+constexpr u16 CreatureCrossedWardRules = 80;
 constexpr u16 CreatureOpenfieldRules = 82;
 constexpr u16 CreatureBeaconRules = 82;
 constexpr f32 BrokenPatternStep = 36.0f;
@@ -401,6 +403,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_MARKED, Forest, "Marked",
       "Weak to Fire and Navi's Light magic\nFaster slashes until a weakness lands",
       "Use Fire or Navi's Light magic to slow its slashes!" },
+    { TESS_CREATURE_CROSSED_WARD, Forest, "of the Crossed Ward",
+      "A physical stagger briefly removes its magic resistance",
+      "Stagger it with a physical hit, then use magic!" },
     { TESS_CREATURE_OPENFIELD, Forest, "Openfield", "Seeks clear space before attempting a charge",
       "Watch where it moves before it charges!" },
     { TESS_CREATURE_BEACON, Forest, "of the Beacon",
@@ -511,6 +516,11 @@ struct BrokenPattern {
     bool moving = false;
 };
 
+struct CrossedWardHit {
+    const Collider* attack = nullptr;
+    const ColliderInfo* element = nullptr;
+};
+
 struct Encounter {
     const PackRoom* room = nullptr;
     Member members[3 * MaxNativePackSize]{};
@@ -522,6 +532,10 @@ struct Encounter {
     BrokenPattern brokenPattern{};
     u32 spentShellStoneFrame = 0;
     bool fadingCrestOpen = false;
+    CrossedWardHit crossedWardPhysicalHits[2]{};
+    u32 crossedWardPhysicalFrame = 0;
+    u32 crossedWardOpenFrame = 0;
+    bool crossedWardOpened = false;
     u8 spentShellOpeningTicks = 0;
     bool spentShellConnected = false;
     CreatureHazard hazards[3]{};
@@ -773,6 +787,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureThreeShellsRules && affix.id == TESS_CREATURE_THREE_SHELLS) continue;
         if (save.rulesVersion < CreatureEchoChamberRules && affix.id == TESS_CREATURE_ECHO_CHAMBER) continue;
         if (save.rulesVersion < CreatureMarkedRules && affix.id == TESS_CREATURE_MARKED) continue;
+        if (save.rulesVersion < CreatureCrossedWardRules && affix.id == TESS_CREATURE_CROSSED_WARD) continue;
         if (save.rulesVersion < CreatureOpenfieldRules && affix.id == TESS_CREATURE_OPENFIELD) continue;
         if (save.rulesVersion < CreatureBeaconRules && affix.id == TESS_CREATURE_BEACON) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
@@ -3976,12 +3991,172 @@ extern "C" void Tesseract_MarkedWeaknessLanded(PlayState* play, Actor* actor) {
     DefenseSparks(play, actor, { 255, 213, 115, 255 });
 }
 
+namespace {
+bool CrossedWardOwner(PlayState* play, const Actor* actor) {
+    return current.room && InRoom(play, *current.room) && !Tesseract_TrialRunning() &&
+           Tesseract_CreatureAffix(actor) == TESS_CREATURE_CROSSED_WARD && actor->id == ACTOR_EN_WF &&
+           actor == LivePackMember(current.members[0]);
+}
+
+bool CrossedWardOpen(const PlayState* play) {
+    const u32 age = play->gameplayFrames - current.crossedWardOpenFrame;
+    return current.crossedWardOpened && age > 0 && age <= 80;
+}
+
+bool CrossedWardMagic(const Collider* attack, const ColliderInfo* element) {
+    constexpr u32 magic = FireDamage | IceDamage | LightDamage;
+    const u32 flags = element->toucher.dmgFlags;
+    if (flags && !(flags & ~magic)) return true;
+    if (flags == DMG_DEKU_STICK && attack->actor->id == ACTOR_EN_ANUBICE_FIRE &&
+        attack->actor->params == 1) {
+        // Original Mirror Shield reflection can retain the wood damage entry on its fireball.
+        const auto& fire = *reinterpret_cast<const EnAnubiceFire*>(attack->actor);
+        return attack == &fire.cylinder.base && element == &fire.cylinder.info;
+    }
+    return Tesseract_FieldWaterSpell(attack, element);
+}
+
+bool CrossedWardSoftHit(const Collider* attack, const Collider* receiver, const ColliderInfo* hit) {
+    return (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) == 0 &&
+           (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
+           attack && attack->actor && receiver->ac == attack->actor && hit->acHit == attack && hit->acHitInfo &&
+           (attack->atFlags & AT_TYPE_PLAYER);
+}
+
+s32 CrossedWardReceiver(PlayState* play, const Collider* attack, const Collider* receiver, const ColliderInfo* hit) {
+    if (!CrossedWardOwner(play, receiver->actor) || !(receiver->acFlags & AC_HIT) ||
+        !CrossedWardSoftHit(attack, receiver, hit)) return -1;
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(receiver->actor);
+    if (wolf.colliderSpheres.base.acFlags & AC_BOUNCED) return -1;
+    if (receiver == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info) return 0;
+    if (receiver == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info) return 1;
+    return -1;
+}
+
+bool CrossedWardPhysicalStun(const Collider* attack, const ColliderInfo* element) {
+    const auto* source = attack->actor;
+    switch (element->toucher.dmgFlags) {
+        case DMG_DEKU_NUT: {
+            if (source->id != ACTOR_EN_M_FIRE1) return false;
+            const auto& nut = *reinterpret_cast<const EnMFire1*>(source);
+            return attack == &nut.collider.base && element == &nut.collider.info;
+        }
+        case DMG_BOOMERANG: {
+            if (source->id != ACTOR_EN_BOOM) return false;
+            const auto& boomerang = *reinterpret_cast<const EnBoom*>(source);
+            return attack == &boomerang.collider.base && element == &boomerang.collider.info;
+        }
+        case DMG_HOOKSHOT: {
+            // Ruto's magic tethers share this flag but use a companion attack cylinder.
+            if (source->id != ACTOR_ARMS_HOOK) return false;
+            const auto& hook = *reinterpret_cast<const ArmsHook*>(source);
+            return attack == &hook.collider.base && element == &hook.collider.info;
+        }
+        default:
+            return false;
+    }
+}
+
+bool CrossedWardFreshFreeze(PlayState* play, const Actor* actor, u16 previousFreeze) {
+    return !previousFreeze && actor->freezeTimer && CrossedWardOwner(play, actor) &&
+           (!current.crossedWardOpened || current.crossedWardOpenFrame != play->gameplayFrames) &&
+           reinterpret_cast<const EnWf*>(actor)->action != WOLFOS_ACTION_STUNNED;
+}
+
+void OpenCrossedWard(PlayState* play, Actor* actor) {
+    current.crossedWardOpenFrame = play->gameplayFrames;
+    current.crossedWardOpened = true;
+    DefenseSparks(play, actor, { 126, 201, 243, 255 });
+}
+
+f32 CrossedWardDamage(PlayState* play, const Collider* attack, const Collider* receiver, const ColliderInfo* hit,
+                      f32 damage) {
+    if (damage <= 1.0f || CrossedWardOpen(play) || CrossedWardReceiver(play, attack, receiver, hit) < 0 ||
+        !CrossedWardMagic(attack, hit->acHitInfo)) return damage;
+    // Scale only this receiver's magical contribution before the engine pools body and tail damage.
+    return std::max(1.0f, std::floor(damage * 0.5f));
+}
+}
+
+extern "C" void Tesseract_ObserveCrossedWardDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    constexpr u32 physical = ArmorBreakImpact | DMG_SWORD | DMG_DEKU_STICK | DMG_SLINGSHOT |
+                             DMG_ARROW_NORMAL | DMG_ARROW_UNK1 | DMG_ARROW_UNK2 | DMG_ARROW_UNK3 |
+                             DMG_BOOMERANG | DMG_HOOKSHOT;
+    const auto* attack = hit->acHit;
+    const s32 index = CrossedWardReceiver(play, attack, receiver, hit);
+    if (index < 0) return;
+    const u32 flags = hit->acHitInfo->toucher.dmgFlags;
+    if (!flags || (flags & ~physical) || CrossedWardMagic(attack, hit->acHitInfo)) return;
+
+    // CollisionCheck calls this only after the exact contact adds positive native integer damage.
+    auto& hits = current.crossedWardPhysicalHits;
+    if (current.crossedWardPhysicalFrame != play->gameplayFrames) {
+        current.crossedWardPhysicalFrame = play->gameplayFrames;
+        hits[0] = {};
+        hits[1] = {};
+    }
+    hits[index] = { attack, hit->acHitInfo };
+}
+
+extern "C" void Tesseract_CrossedWardStagger(PlayState* play, Actor* actor) {
+    if (!CrossedWardOwner(play, actor) || current.crossedWardPhysicalFrame != play->gameplayFrames) return;
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    const ColliderCylinder* cylinders[] = { &wolf.colliderCylinderBody, &wolf.colliderCylinderTail };
+    auto& hits = current.crossedWardPhysicalHits;
+    for (s32 i = 0; i < 2; ++i) {
+        const auto& cylinder = *cylinders[i];
+        // Native intake already cleared AC_HIT; its own soft receiver retains the contributing contact.
+        if (!hits[i].element || hits[i].element != cylinder.info.acHitInfo ||
+            !CrossedWardSoftHit(hits[i].attack, &cylinder.base, &cylinder.info)) continue;
+        hits[0] = {};
+        hits[1] = {};
+        OpenCrossedWard(play, actor);
+        return;
+    }
+}
+
+extern "C" void Tesseract_CrossedWardStun(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    auto* actor = receiver->actor;
+    if (!CrossedWardOwner(play, actor) || !CrossedWardSoftHit(hit->acHit, receiver, hit) ||
+        !CrossedWardPhysicalStun(hit->acHit, hit->acHitInfo)) return;
+    OpenCrossedWard(play, actor);
+}
+
+extern "C" void Tesseract_CrossedWardCompanionStagger(PlayState* play, Actor* actor, u16 previousFreeze) {
+    if (CrossedWardFreshFreeze(play, actor, previousFreeze)) OpenCrossedWard(play, actor);
+}
+
+extern "C" void Tesseract_CrossedWardGauntletStagger(PlayState* play, Actor* actor, const Collider* attack,
+                                                      const ColliderInfo* element, u16 previousFreeze) {
+    if (current.crossedWardPhysicalFrame != play->gameplayFrames || !CrossedWardFreshFreeze(play, actor, previousFreeze)) {
+        return;
+    }
+
+    const Collider* receiver = element->atHit;
+    const ColliderInfo* hit = element->atHitInfo;
+    if (!receiver || receiver->actor != actor || !hit || hit->acHitInfo != element ||
+        element->toucher.dmgFlags != DMG_SLASH_MASTER || !(element->toucherFlags & TOUCH_HIT)) return;
+
+    const s32 index = CrossedWardReceiver(play, attack, receiver, hit);
+    if (index < 0) return;
+
+    // This freeze skips the Wolfos hurt update. Consume only the exact contribution that caused it.
+    auto& contribution = current.crossedWardPhysicalHits[index];
+    if (contribution.attack != attack || contribution.element != element) return;
+    contribution = {};
+    OpenCrossedWard(play, actor);
+}
+
 extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                               const ColliderInfo* hit, f32 damage, f32* steadyDamage) {
     if (damage > 0.0f) {
         const auto affix = Tesseract_CreatureAffix(target->actor);
         if (affix == TESS_CREATURE_HAUNTBOUND) ObserveHauntboundLight(play, target, hit);
         if (affix == TESS_CREATURE_SOUNDING) ObserveSounding(play, target, hit);
+        if (affix == TESS_CREATURE_CROSSED_WARD) {
+            return CrossedWardDamage(play, attack, target, hit, damage);
+        }
         if (affix == TESS_CREATURE_THREE_SHELLS) {
             return ThreeShellsDamage(play, attack, target, hit, damage, steadyDamage);
         }

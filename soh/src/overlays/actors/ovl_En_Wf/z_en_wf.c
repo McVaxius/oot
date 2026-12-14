@@ -1611,6 +1611,11 @@ static u8 EnWf_ApplyHitDamage(EnWf* this, PlayState* play, TesseractCreatureAffi
     return health;
 }
 
+static bool EnWf_HasDamageEffectHit(const ColliderCylinder* receiver) {
+    return (receiver->base.acFlags & (AC_HIT | AC_NO_DAMAGE)) == AC_HIT &&
+           (receiver->info.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT;
+}
+
 void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix) {
     const bool shellBreak = affix == TESS_CREATURE_THREE_SHELLS && Tesseract_ThreeShellsGuardBreak(play, &this->actor);
     if (this->colliderSpheres.base.acFlags & AC_BOUNCED) {
@@ -1657,6 +1662,17 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                                    (!other || (other->acHit == incoming->acHit &&
                                                other->acHitInfo == incoming->acHitInfo));
 
+            const ColliderCylinder* crossedWardStunReceiver = NULL;
+            if (affix == TESS_CREATURE_CROSSED_WARD && this->action != WOLFOS_ACTION_STUNNED &&
+                this->actor.colChkInfo.damageEffect == ENWF_DMGEFF_STUN) {
+                // Native AC registers the tail before the body. The last damage-table contact sets the effect.
+                if (EnWf_HasDamageEffectHit(&this->colliderCylinderBody)) {
+                    crossedWardStunReceiver = &this->colliderCylinderBody;
+                } else if (EnWf_HasDamageEffectHit(&this->colliderCylinderTail)) {
+                    crossedWardStunReceiver = &this->colliderCylinderTail;
+                }
+            }
+
             if (affix != TESS_CREATURE_GLASSBACK && (tailOnly || ABS(yawDiff) > 19000)) {
                 this->actor.colChkInfo.damage *= 4;
             }
@@ -1697,8 +1713,11 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                         if (steadfast) stun = 40;
                         else if (affix == TESS_CREATURE_GROUNDED) stun = 105;
                         Actor_SetColorFilter(&this->actor, 0, 120, 0, stun);
-                        EnWf_ApplyHitDamage(this, play, affix, false);
+                        const u8 health = EnWf_ApplyHitDamage(this, play, affix, false);
                         EnWf_SetupStunned(this);
+                        if (health && crossedWardStunReceiver) {
+                            Tesseract_CrossedWardStun(play, &crossedWardStunReceiver->base, &crossedWardStunReceiver->info);
+                        }
                         this->hauntboundPending = false;
                         if (affix == TESS_CREATURE_GRUDGING) {
                             Tesseract_GrudgingStagger(play, &this->actor, incoming, other);
@@ -1722,6 +1741,9 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                         Enemy_StartFinishingBlow(play, &this->actor);
                     } else if (!splitTell || brokeFeint) {
                         EnWf_SetupDamaged(this);
+                        if (affix == TESS_CREATURE_CROSSED_WARD && health < healthBefore) {
+                            Tesseract_CrossedWardStagger(play, &this->actor);
+                        }
                         if (affix == TESS_CREATURE_SOUNDING && health < healthBefore &&
                             this->soundingHitFrame && this->soundingHitFrame == play->gameplayFrames) {
                             this->soundingTurning = true;

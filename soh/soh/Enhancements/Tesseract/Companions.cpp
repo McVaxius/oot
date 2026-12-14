@@ -3013,7 +3013,13 @@ void ResolveHit(PlayState* play, Fighter& f) {
         if (hit == f.blockedThreat) Tesseract_TrialEvent(id, TESS_TRIAL_COUNTER, hit);
         if (f.action == TESS_ACTION_L25 || Tesseract_CanUseTechnique(id, TESS_ACTION_PERSONAL)) {
             if (id == TESS_RECRUIT_NABOORU || practice) {
+                const u16 previousFreeze = hit->freezeTimer;
                 hit->freezeTimer = std::max<u16>(hit->freezeTimer, 5);
+                if (!previousFreeze && id == TESS_RECRUIT_NABOORU && !practice && !regrouping &&
+                    Tesseract_CreatureAffix(hit) == TESS_CREATURE_CROSSED_WARD && FieldActive(play) &&
+                    LivingWardAlly(play, id) == &f.actor && f.attack.base.actor == &f.actor) {
+                    Tesseract_CrossedWardGauntletStagger(play, hit, &f.attack.base, &f.attack.info, previousFreeze);
+                }
             } else if (!f.burst && !f.recovery && f.credited && hit == f.blockedThreat &&
                        hit->colChkInfo.damage > 0) {
                 const auto* body = f.attack.info.atHit;
@@ -3933,7 +3939,9 @@ void FinishForgedHorizon(PlayState* play) {
         const float distance = Math_Vec3f_DistXZ(&hit.origin, &foe->world.pos);
         if (std::abs(static_cast<int>(angle)) > 0x1500 || distance < hit.reach || distance > hit.reach + 72.0f ||
             !Clear(play, hit.origin, foe->focus.pos) || !Clear(play, hit.contact, foe->focus.pos)) continue;
+        const u16 previousFreeze = foe->freezeTimer;
         foe->freezeTimer = std::max<u16>(foe->freezeTimer, 13);
+        Tesseract_CrossedWardCompanionStagger(play, foe, previousFreeze);
         Spark(play, foe->focus.pos, biggoron->kit->color);
     }
 }
@@ -4941,6 +4949,15 @@ void ApplyGuardSweepPush(PlayState* play, const GuardSweep& sweep, GuardSweep::H
     // Native movement consumes this push and preserves the enemy's regular damage response.
     foe->colChkInfo.displacement.x += end.x - start.x;
     foe->colChkInfo.displacement.z += end.z - start.z;
+}
+
+extern "C" bool Tesseract_FieldWaterSpell(const Collider* attack, const ColliderInfo* element) {
+    const auto* ruto = active[TESS_RECRUIT_RUTO];
+    if (!ruto || ruto->down || !ruto->actor.colChkInfo.health || attack != &ruto->attack.base ||
+        attack->actor != &ruto->actor || element != &ruto->attack.info || Tesseract_TrialRunning()) return false;
+
+    const u32 flags = element->toucher.dmgFlags;
+    return ruto->burst ? flags == DMG_HOOKSHOT : IsRutoWaterAttack(ruto->action) && flags == DMG_ARROW_NORMAL;
 }
 
 extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack, const Collider* target, f32 damage) {

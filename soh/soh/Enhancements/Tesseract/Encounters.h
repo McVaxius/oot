@@ -145,6 +145,7 @@ typedef enum {
     TESS_CREATURE_THREE_SHELLS = 177,
     TESS_CREATURE_ECHO_CHAMBER = 178,
     TESS_CREATURE_MARKED = 179,
+    TESS_CREATURE_CROSSED_WARD = 180,
     TESS_CREATURE_OPENFIELD = 181,
     TESS_CREATURE_BEACON = 182,
 } TesseractCreatureAffix;
@@ -176,6 +177,12 @@ void Tesseract_CreatureTell(PlayState* play, Actor* actor);
 bool Tesseract_MarkedAttacksFast(PlayState* play, const Actor* actor);
 void Tesseract_ObserveMarkedWeakness(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 void Tesseract_MarkedWeaknessLanded(PlayState* play, Actor* actor);
+void Tesseract_ObserveCrossedWardDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
+void Tesseract_CrossedWardStagger(PlayState* play, Actor* actor);
+void Tesseract_CrossedWardStun(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
+void Tesseract_CrossedWardCompanionStagger(PlayState* play, Actor* actor, u16 previousFreeze);
+void Tesseract_CrossedWardGauntletStagger(PlayState* play, Actor* actor, const Collider* attack,
+                                         const ColliderInfo* element, u16 previousFreeze);
 void Tesseract_CreatureLowHealthHit(PlayState* play, Actor* actor, u8 previousHealth);
 void Tesseract_ApplyCreaturePressureArmor(PlayState* play, Actor* actor);
 void Tesseract_RecordCreatureArmorStagger(PlayState* play, Actor* actor, u8 previousHealth, bool singleHit);
