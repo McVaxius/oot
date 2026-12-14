@@ -14,6 +14,8 @@
 #include "objects/object_wf/object_wf.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include <libultraship/bridge/consolevariablebridge.h>
+#include <string.h>
+#include "soh/frame_interpolation.h"
 
 #define FLAGS (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED)
 
@@ -239,6 +241,7 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->breathlessOpening = false;
     this->breathlessSpent = false;
     this->moonstruckNextLow = false;
+    this->afterimageActive = false;
     this->unk_2F4 = 10.0f; // Set and not used
 
     Collider_InitJntSph(play, &this->colliderSpheres);
@@ -1821,6 +1824,28 @@ bool EnWf_IsEscaping(const EnWf* this) {
            this->affixMode == WOLFOS_AFFIX_RETREAT && this->affixTicks > 0 && this->affixTicks <= this->affixActiveTicks;
 }
 
+static bool EnWf_AfterimageRoom(PlayState* play, const Actor* actor) {
+    return play->sceneNum == SCENE_FOREST_TEMPLE && play->roomCtx.curRoom.num == 0 && actor->room == 0 &&
+           actor->params == WOLFOS_NORMAL && !play->roomCtx.status && play->transitionTrigger == TRANS_TRIGGER_OFF &&
+           play->transitionMode == TRANS_MODE_OFF && !IS_CUTSCENE_LAYER && !Tesseract_TrialRunning();
+}
+
+enum { WOLFOS_AFTERIMAGE_FRAMES = 16 };
+
+static void EnWf_LeaveAfterimage(EnWf* this, PlayState* play, Vec3f origin) {
+    this->afterimagePosition = origin;
+    this->afterimagePosition.y += this->actor.shape.yOffset * this->actor.scale.y;
+    this->afterimageRotation = this->actor.shape.rot;
+    this->afterimageScale = this->actor.scale;
+    memcpy(this->afterimageJoints, this->jointTable, sizeof(this->afterimageJoints));
+    // Snapshot the native head adjustment; the decoy never runs a live Wolfos draw callback.
+    this->afterimageJoints[WOLFOS_LIMB_HEAD].y -= this->unk_4D4.y;
+    this->afterimageJoints[WOLFOS_LIMB_EYES].y -= this->unk_4D4.y;
+    this->afterimageEyeIndex = this->eyeIndex;
+    this->afterimageFrame = play->gameplayFrames;
+    this->afterimageActive = true;
+}
+
 static void EnWf_AffixAction(EnWf* this, PlayState* play) {
     Actor* actor = &this->actor;
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(actor);
@@ -1905,6 +1930,10 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
     if (left > 0) {
         if (motion == WOLFOS_AFFIX_DASH) {
             Math_StepToF(&actor->speedXZ, 9.0f, 1.35f);
+            if (affix == TESS_CREATURE_AFTERIMAGE && left == this->affixActiveTicks &&
+                EnWf_AfterimageRoom(play, actor)) {
+                EnWf_LeaveAfterimage(this, play, actor->world.pos);
+            }
         } else {
             actor->speedXZ = motion == WOLFOS_AFFIX_LEAP ? 7.0f : 4.7f;
         }
@@ -2177,6 +2206,9 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
                 actor->shape.rot.y = angle;
             }
             break;
+        case TESS_CREATURE_AFTERIMAGE:
+            if (!EnWf_AfterimageRoom(play, actor)) break;
+            // Fall through to the existing committed charge.
         case TESS_CREATURE_CHARGING:
         case TESS_CREATURE_RELENTLESS:
         case TESS_CREATURE_OPEN_GRATE:
@@ -2491,6 +2523,11 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
     s32 before = this->action;
     const f32 beforeSlashFrame = this->skelAnime.curFrame;
+    if (this->afterimageActive &&
+        (affix != TESS_CREATURE_AFTERIMAGE || !EnWf_AfterimageRoom(play, &this->actor) ||
+         play->gameplayFrames - this->afterimageFrame >= WOLFOS_AFTERIMAGE_FRAMES)) {
+        this->afterimageActive = false;
+    }
     const bool unreleasedWrathCast = affix == TESS_CREATURE_UNSPENT_WRATH && before == WOLFOS_ACTION_AFFIX &&
                                     this->affixMode == WOLFOS_AFFIX_BRACE && this->affixTicks > this->affixActiveTicks;
     u8 health = this->actor.colChkInfo.health;
@@ -2938,9 +2975,40 @@ static void* sWolfosNormalEyeTextures[] = { gWolfosNormalEyeOpenTex, gWolfosNorm
 static void* sWolfosWhiteEyeTextures[] = { gWolfosWhiteEyeOpenTex, gWolfosWhiteEyeHalfTex, gWolfosWhiteEyeNarrowTex,
                                            gWolfosWhiteEyeHalfTex };
 
+static void EnWf_DrawAfterimage(EnWf* this, PlayState* play) {
+    const u32 age = play->gameplayFrames - this->afterimageFrame;
+    if (!this->afterimageActive || age >= WOLFOS_AFTERIMAGE_FRAMES || !EnWf_AfterimageRoom(play, &this->actor) ||
+        Tesseract_CreatureAffix(&this->actor) != TESS_CREATURE_AFTERIMAGE) {
+        return;
+    }
+
+    // The grayscale command tints the textured model independently of its native limb materials.
+    // Dim the tint toward the end of the afterimage's lifetime.
+    const u8 brightness = (u8)(255 - age * 12);
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
+    OPEN_DISPS(play->state.gfxCtx);
+    gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(sWolfosNormalEyeTextures[this->afterimageEyeIndex]));
+    gDPSetGrayscaleColor(POLY_OPA_DISP++, brightness / 2, brightness * 4 / 5, brightness, 255);
+    gSPGrayscale(POLY_OPA_DISP++, true);
+
+    FrameInterpolation_RecordOpenChild(&this->afterimageFrame, (s32)this->afterimageFrame);
+    Matrix_Push();
+    Matrix_SetTranslateRotateYXZ(this->afterimagePosition.x, this->afterimagePosition.y, this->afterimagePosition.z,
+                                 &this->afterimageRotation);
+    Matrix_Scale(this->afterimageScale.x, this->afterimageScale.y, this->afterimageScale.z, MTXMODE_APPLY);
+    SkelAnime_DrawFlexOpa(play, this->skelAnime.skeleton, this->afterimageJoints, this->skelAnime.dListCount,
+                         NULL, NULL, NULL);
+    Matrix_Pop();
+    FrameInterpolation_RecordCloseChild();
+
+    gSPGrayscale(POLY_OPA_DISP++, false);
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+
 void EnWf_Draw(Actor* thisx, PlayState* play) {
     EnWf* this = (EnWf*)thisx;
 
+    EnWf_DrawAfterimage(this, play);
     OPEN_DISPS(play->state.gfxCtx);
 
     // This conditional will always evaluate to true, since unk_300 is false whenever action is

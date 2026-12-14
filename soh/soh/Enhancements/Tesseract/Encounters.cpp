@@ -94,6 +94,7 @@ constexpr u16 CreatureOpenfieldRules = 82;
 constexpr u16 CreatureBeaconRules = 82;
 constexpr u16 CreatureDeepBreathRules = 84;
 constexpr u16 CreatureHollowCallRules = 84;
+constexpr u16 CreatureAfterimageRules = 85;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -419,6 +420,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_HOLLOW_CALL, Forest, "of the Hollow Call",
       "Places false footsteps on nearby open ground during the fight.",
       "Those footsteps are a decoy. Watch the real Wolfos!" },
+    { TESS_CREATURE_AFTERIMAGE, Forest, "Afterimage",
+      "Leaves a harmless decoy where its charge begins.",
+      "The pale silhouette is a decoy. Track the moving Wolfos!" },
 };
 
 struct Member {
@@ -810,6 +814,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureBeaconRules && affix.id == TESS_CREATURE_BEACON) continue;
         if (save.rulesVersion < CreatureDeepBreathRules && affix.id == TESS_CREATURE_DEEP_BREATH) continue;
         if (save.rulesVersion < CreatureHollowCallRules && affix.id == TESS_CREATURE_HOLLOW_CALL) continue;
+        if (save.rulesVersion < CreatureAfterimageRules && affix.id == TESS_CREATURE_AFTERIMAGE) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.

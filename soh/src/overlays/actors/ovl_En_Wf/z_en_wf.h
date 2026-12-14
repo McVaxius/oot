@@ -145,6 +145,13 @@ typedef struct EnWf {
     bool moonstruckLow;
     bool moonstruckNextLow;
     bool moonstruckRegistered;
+    Vec3f afterimagePosition;
+    Vec3f afterimageScale;
+    Vec3s afterimageRotation;
+    Vec3s afterimageJoints[WOLFOS_LIMB_MAX];
+    u32 afterimageFrame;
+    u8 afterimageEyeIndex;
+    bool afterimageActive;
 } EnWf;
 
 typedef enum {
