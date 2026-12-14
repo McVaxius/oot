@@ -85,6 +85,7 @@ constexpr u16 CreatureMoonstruckRules = 76;
 constexpr u16 CreatureColdShoulderRules = 76;
 constexpr u16 CreatureDrumNeedleRules = 77;
 constexpr u16 CreatureSuddenSilenceRules = 77;
+constexpr u16 CreatureThreeShellsRules = 79;
 constexpr u16 CreatureEchoChamberRules = 79;
 constexpr u16 CreatureMarkedRules = 80;
 constexpr u16 CreatureOpenfieldRules = 82;
@@ -391,6 +392,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_SUDDEN_SILENCE, Forest, "of the Sudden Silence",
       "A timed shield counter against its bolt seals casting for 150 frames",
       "Block its bolt just before impact, then strike!" },
+    { TESS_CREATURE_THREE_SHELLS, Forest, "of Three Shells",
+      "Three armor layers blunt physical hits. A heavy guard break sheds one.",
+      "Break its raised guard with heavy hits!" },
     { TESS_CREATURE_ECHO_CHAMBER, Forest, "of the Echo Chamber",
       "Its sonic pulse deals more damage when it hits near a wall.",
       "Stay away from walls when it rings!" },
@@ -538,6 +542,9 @@ struct Encounter {
     bool drumNeedleDart = false;
     bool harvestMoonUsed = false;
     bool beaconUsed = false;
+    u8 threeShellsLayers = 3;
+    bool threeShellsGuardPending = false;
+    u32 threeShellsGuardFrame = 0;
     u32 lowHealthUntil = 0;
     u32 hardenedFrom = 0;
     bool hasHardened = false;
@@ -763,6 +770,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureColdShoulderRules && affix.id == TESS_CREATURE_COLD_SHOULDER) continue;
         if (save.rulesVersion < CreatureDrumNeedleRules && affix.id == TESS_CREATURE_DRUM_NEEDLE) continue;
         if (save.rulesVersion < CreatureSuddenSilenceRules && affix.id == TESS_CREATURE_SUDDEN_SILENCE) continue;
+        if (save.rulesVersion < CreatureThreeShellsRules && affix.id == TESS_CREATURE_THREE_SHELLS) continue;
         if (save.rulesVersion < CreatureEchoChamberRules && affix.id == TESS_CREATURE_ECHO_CHAMBER) continue;
         if (save.rulesVersion < CreatureMarkedRules && affix.id == TESS_CREATURE_MARKED) continue;
         if (save.rulesVersion < CreatureOpenfieldRules && affix.id == TESS_CREATURE_OPENFIELD) continue;
@@ -3845,6 +3853,66 @@ f32 EmptyBannerDamage(const Collider* attack, const Collider* target, const Coll
 }
 }
 
+extern "C" void Tesseract_ObserveThreeShellsGuard(PlayState* play, const Collider* attack,
+                                                const ColliderInfo* attackInfo, const Collider* receiver,
+                                                const ColliderInfo* receiverInfo) {
+    auto* actor = receiver->actor;
+    if (!current.threeShellsLayers || !CastOwnerActive(play, actor) || actor->id != ACTOR_EN_WF ||
+        Tesseract_CreatureAffix(actor) != TESS_CREATURE_THREE_SHELLS ||
+        (current.threeShellsGuardPending && current.threeShellsGuardFrame == play->gameplayFrames) ||
+        !attack->actor || (attack->atFlags & (AT_TYPE_PLAYER | AT_HIT | AT_BOUNCED)) !=
+                              (AT_TYPE_PLAYER | AT_HIT | AT_BOUNCED) ||
+        !(attackInfo->toucher.dmgFlags & ArmorBreakImpact) || !(attackInfo->toucherFlags & TOUCH_HIT)) return;
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    if (wolf.action != WOLFOS_ACTION_BLOCKING || receiver != &wolf.colliderSpheres.base ||
+        (receiverInfo != &wolf.colliderSpheresElements[2].info && receiverInfo != &wolf.colliderSpheresElements[3].info) ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_BOUNCED | AC_NO_DAMAGE)) !=
+            (AC_HIT | AC_HARD | AC_BOUNCED) ||
+        (receiverInfo->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE | BUMP_NO_AT_INFO)) != BUMP_HIT ||
+        attack->at != actor || attackInfo->atHit != receiver || attackInfo->atHitInfo != receiverInfo ||
+        receiver->ac != attack->actor || receiverInfo->acHit != attack || receiverInfo->acHitInfo != attackInfo) {
+        return;
+    }
+
+    // This attack's guard contact is final. Another attack may later replace the guard's AC receipt.
+    current.threeShellsGuardFrame = play->gameplayFrames;
+    current.threeShellsGuardPending = true;
+}
+
+extern "C" bool Tesseract_ThreeShellsGuardBreak(PlayState* play, Actor* actor) {
+    if (!current.threeShellsLayers || !current.threeShellsGuardPending ||
+        current.threeShellsGuardFrame != play->gameplayFrames || !CastOwnerActive(play, actor) ||
+        actor->id != ACTOR_EN_WF || Tesseract_CreatureAffix(actor) != TESS_CREATURE_THREE_SHELLS) return false;
+    current.threeShellsGuardPending = false;
+    --current.threeShellsLayers;
+    DefenseSparks(play, actor, { 203, 216, 233, 255 });
+    return true;
+}
+
+static f32 ThreeShellsDamage(PlayState* play, const Collider* attack, const Collider* receiver,
+                            const ColliderInfo* hit, f32 damage, f32* steadyDamage) {
+    const auto* actor = receiver->actor;
+    if (!current.threeShellsLayers || damage <= 1.0f || !CastOwnerActive(play, actor) || actor->id != ACTOR_EN_WF ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        !attack->actor || receiver->ac != attack->actor || hit->acHit != attack || !hit->acHitInfo ||
+        !(attack->atFlags & AT_TYPE_PLAYER)) return damage;
+
+    constexpr u32 physical = ArmorBreakImpact | DMG_SWORD | DMG_ARROW_NORMAL |
+                             DMG_DEKU_STICK | DMG_SLINGSHOT | DMG_BOOMERANG | DMG_HOOKSHOT;
+    if (!(hit->acHitInfo->toucher.dmgFlags & physical)) return damage;
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    if ((receiver != &wolf.colliderCylinderBody.base && receiver != &wolf.colliderCylinderTail.base) ||
+        (wolf.colliderSpheres.base.acFlags & AC_BOUNCED)) return damage;
+
+    // Each accepted soft contact is reduced before native damage is pooled across the two cylinders.
+    const auto resist = [](f32 amount) { return std::max(1.0f, amount - current.threeShellsLayers); };
+    if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage = resist(*steadyDamage);
+    return resist(damage);
+}
+
 static bool EchoChamberWallHit(PlayState* play, const Collider* attack, const Collider* receiver,
                                const ColliderInfo* hit) {
     const auto& pulse = current.hazards[0];
@@ -3914,6 +3982,9 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
         const auto affix = Tesseract_CreatureAffix(target->actor);
         if (affix == TESS_CREATURE_HAUNTBOUND) ObserveHauntboundLight(play, target, hit);
         if (affix == TESS_CREATURE_SOUNDING) ObserveSounding(play, target, hit);
+        if (affix == TESS_CREATURE_THREE_SHELLS) {
+            return ThreeShellsDamage(play, attack, target, hit, damage, steadyDamage);
+        }
     }
     if (damage > 0.0f && current.affix && current.affix->id == TESS_CREATURE_ECHO_CHAMBER &&
         EchoChamberWallHit(play, attack, target, hit)) {

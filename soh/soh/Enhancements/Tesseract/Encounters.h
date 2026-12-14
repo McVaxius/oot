@@ -142,6 +142,7 @@ typedef enum {
     TESS_CREATURE_COLD_SHOULDER = 174,
     TESS_CREATURE_DRUM_NEEDLE = 175,
     TESS_CREATURE_SUDDEN_SILENCE = 176,
+    TESS_CREATURE_THREE_SHELLS = 177,
     TESS_CREATURE_ECHO_CHAMBER = 178,
     TESS_CREATURE_MARKED = 179,
     TESS_CREATURE_OPENFIELD = 181,
@@ -225,6 +226,9 @@ void Tesseract_CreaturePackmateParried(PlayState* play, const Collider* attack, 
 void Tesseract_SuddenSilenceGuard(PlayState* play, const Collider* attack, const ColliderInfo* element);
 void Tesseract_ObserveSuddenSilenceDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 void Tesseract_SuddenSilenceCounter(PlayState* play, Actor* actor);
+void Tesseract_ObserveThreeShellsGuard(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
+                                     const Collider* receiver, const ColliderInfo* receiverInfo);
+bool Tesseract_ThreeShellsGuardBreak(PlayState* play, Actor* actor);
 f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                    const ColliderInfo* hit, f32 damage, f32* steadyDamage);
 void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, const ColliderInfo* hit, bool tailOnly);
