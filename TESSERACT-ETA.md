@@ -1,5 +1,37 @@
 # Tesseract Windows RC progress and ETA
 
+## 2026-12-14 · America/Toronto
+
+**258/400 verified and committed** (64.5%). Today opened at 252, so **6 completed today** and **142 remain**. The December 12 report stopped at 248. Four more entries landed that evening. They were Empty Hall, Faintlight, Stagger Debt and Marked Focus.
+
+| Affix pool | Opening | Committed | Remaining |
+| --- | ---: | ---: | ---: |
+| Creature prefixes | 87 | 87/100 | 13 |
+| Creature suffixes | 50 | 54/100 | 46 |
+| Equipment prefixes | 52 | 54/100 | 46 |
+| Equipment suffixes | 63 | 63/100 | 37 |
+| **Total** | **252** | **258/400** | **142** |
+
+**Windows RC** has passed four of six stages. Campaign progression and rewards are still in verification, and final integrated acceptance remains open. Presentation follows the RC, so four of seven stages have passed overall. Fresh files and New Game+ still use rules 60.
+
+| Completed this batch | Evidence and limits | Local commit |
+| --- | --- | --- |
+| Three Shells | The first live heavy break removed one layer. The native function test verified all three and the damage sequence 1, 2, 3, 4. | `35100dfa1` |
+| Crossed Ward | Ice dealt 2 during the opening and 1 after it closed, versus 2 both times in the control. Companion triggers have focused coverage. | `2ef2d0793` |
+| Deep Breath | Two live claw windows led into 18 slower recovery updates. The prior rules went straight to waiting. | `397af50cb` |
+| Hollow Call | The first two decoy footsteps came from opposite sides, 90 units away. Beacon had no cues over 420 frames. | `397af50cb` |
+| Early Parry | The first strike advanced 25% faster after a timely guard. The native fixture covered one use, copy changes and encounter reset. | `bac4361df` |
+| Stingturn | Interrupts delayed the next cast by 12 active updates. The Wolfos prior-rules and overlap cases have focused coverage. | `bf190e8f8` |
+
+Five private Windows sessions on the existing QA131 build covered the two rules 84 suffixes. One Openfield attempt was inconclusive. All 28 Release object checks passed across the five commits. Breakwater and Last Step remain outside the completed count.
+
+**Verification limits**
+
+- We checked the gear rolls for Early Parry and Stingturn and reused earlier tests of the shared award and reload code. Neither item was earned in a fresh Bongo Bongo fight.
+- All five QA131 games returned `0xC0000409` on close after gameplay. The supervisors verified that they restored the test profiles. The cause of the shutdown error remains open.
+
+**Estimated time to the Windows RC** is 15–18 active days at 12 verified entries per active day. The estimate includes 12 days for affixes and 3–6 days for remaining field checks, regression and integrated acceptance. At 16 entries per day the estimate falls to 12–15 active days. At 8 it rises to 21–24. These are planning scenarios. December 12 closed 17 entries using some earlier work. Today’s results also draw on earlier playtests. The duration of Stage 6 presentation is still unknown. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+
 ## 2026-12-12 · America/Toronto
 
 **248 of 400 affixes verified and committed**, up thirteen from December 11. **152 remain**. Four of six Windows RC stages have passed, or four of seven including presentation. The QA120 batch has **3 of 9** affixes committed. Both QA121 affixes are now complete. Both QA122 affixes and three of six new affixes introduced in builds 123 and 124 are committed. QA129 verified both new Forest affixes. Fresh files and New Game+ still start on rules 60.
