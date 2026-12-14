@@ -81,6 +81,9 @@ bool Tesseract_SetNaviLook(u8 look);
 
 s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 fighter, s32 amount, bool& fairyConsumed);
 Actor* Tesseract_TrialTarget(PlayState* play, u8 fighter, u8& action);
+void Tesseract_RecordEarlyParry(PlayState* play);
+bool Tesseract_UseEarlyParry(PlayState* play);
+void Tesseract_InvalidateEarlyParry(u32 copy);
 bool Tesseract_UseEncounterArtifact(u8 fighter);
 void Tesseract_TrialLeadStrike(const Actor* opponent);
 constexpr u16 TesseractReviveManaCost = 3;

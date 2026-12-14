@@ -480,6 +480,10 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
     guardArmed = false;
     guarded = player->shieldQuad.base.ac;
     counterFrame = play->gameplayFrames;
+    if (shieldBlock && shield.acHit->at == &player->actor &&
+        shield.acHitInfo->atHit == &player->shieldQuad.base && shield.acHitInfo->atHitInfo == &shield) {
+        Tesseract_RecordEarlyParry(play);
+    }
     if (Tesseract_CanUseTechnique(TESS_RECRUIT_NONE, TESS_ACTION_L10)) {
         Tesseract_SuddenSilenceGuard(play, shieldBlock ? shield.acHit : nullptr,
                                    shieldBlock ? shield.acHitInfo : nullptr);
@@ -491,6 +495,15 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
         Tesseract_CreaturePackmateParried(play, shield.acHit, shield.acHitInfo);
     }
     return Tesseract_CanUseTechnique(0, TESS_ACTION_MASTERY);
+}
+
+extern "C" void Tesseract_HeroEarlyParryStrike(PlayState* play, Player* player) {
+    if (player != GET_PLAYER(play) || player->skelAnime.curFrame != 0.0f ||
+        player->heldItemAction < PLAYER_IA_SWORD_MASTER || player->heldItemAction > PLAYER_IA_SWORD_BIGGORON) return;
+    const s32 motion = player->meleeWeaponAnimation;
+    const bool basic = motion <= PLAYER_MWA_STAB_COMBO_2H ||
+                       motion == PLAYER_MWA_BACKSLASH_RIGHT || motion == PLAYER_MWA_BACKSLASH_LEFT;
+    if (basic && Tesseract_UseEarlyParry(play)) player->skelAnime.playSpeed *= TesseractGear::EarlyParrySwordRate;
 }
 
 extern "C" bool Tesseract_HeroShieldCounterReady(const PlayState* play, const Actor* target) {

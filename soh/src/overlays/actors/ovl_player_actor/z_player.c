@@ -9397,6 +9397,10 @@ s32 func_80842DF4(PlayState* play, Player* this) {
 }
 
 void Player_Action_80843188(Player* this, PlayState* play) {
+    if (gSaveContext.ship.tesseractEnabled && this->av1.actionVar1 == 1 && this->skelAnime.curFrame == 0.0f &&
+        this->skelAnime.animation == &gPlayerAnim_link_normal_defense_kiru) {
+        Tesseract_HeroEarlyParryStrike(play, this);
+    }
     if (LinkAnimation_Update(play, &this->skelAnime)) {
         if (!Player_IsChildWithHylianShield(this)) {
             Player_AnimPlayLoop(play, this, GET_PLAYER_ANIM(PLAYER_ANIMGROUP_defense_wait, this->modelAnimType));
@@ -15296,6 +15300,9 @@ void Player_Action_808502D0(Player* this, PlayState* play) {
         Math_StepToF(&this->linearVelocity, 0.0f, 5.0f);
         func_8083C50C(this);
 
+        if (gSaveContext.ship.tesseractEnabled && this->skelAnime.curFrame == 0.0f) {
+            Tesseract_HeroEarlyParryStrike(play, this);
+        }
         if (LinkAnimation_Update(play, &this->skelAnime)) {
             if (!Player_ActionHandler_7(this, play)) {
                 u8 sp43 = this->skelAnime.movementFlags;

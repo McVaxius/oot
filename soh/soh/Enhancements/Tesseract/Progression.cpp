@@ -173,6 +173,23 @@ void TrackLeadRevival(PlayState* play) {
 }
 u16 encounterArtifactUsers;
 u16 encounterPaidRevivers;
+struct EarlyParry {
+    s16 scene = -1;
+    s16 room = -1;
+    u16 encounter = 0;
+    u32 copy = 0;
+    bool sawGuard = false;
+    u8 orphanQuietFrames = 0;
+};
+EarlyParry earlyParry;
+
+void SyncEarlyParry(PlayState* play) {
+    const u16 encounter = gSaveContext.ship.tesseract.encounterKey;
+    if (earlyParry.scene != play->sceneNum || earlyParry.room != play->roomCtx.curRoom.num ||
+        earlyParry.encounter != encounter) {
+        earlyParry = { play->sceneNum, play->roomCtx.curRoom.num, encounter };
+    }
+}
 struct QuickCast {
     u32 frame;
     s16 room;
@@ -565,6 +582,7 @@ void Tick() {
         spent += restore;
     }
     const auto room = play->roomCtx.curRoom.num;
+    if (gSaveContext.ship.tesseract.rulesVersion >= TesseractGear::EarlyParryRules) SyncEarlyParry(play);
     if (combatScene != play->sceneNum || combatRoom != room) {
         std::fill_n(recentRevivals, TESS_RECRUIT_COUNT, RecentRevival{});
         leadReviving = false;
@@ -592,6 +610,13 @@ void Tick() {
             ordinaryParticipants = 0;
             quietFrames = 0;
             encounterArtifactUsers = encounterPaidRevivers = 0;
+            earlyParry = {};
+        }
+
+        // A timed projectile guard can precede or occur outside ordinary proximity tracking.
+        if (!ordinaryParticipants && !encounterKey && earlyParry.sawGuard &&
+            Tesseract_FieldActive(play) && ++earlyParry.orphanQuietFrames >= 30) {
+            earlyParry = {};
         }
     }
 }
@@ -649,6 +674,7 @@ void ResetRuntime() {
     ordinaryParticipants = trackedEncounter = quietFrames = 0;
     combatScene = combatRoom = -1;
     trial = {};
+    earlyParry = {};
     std::fill_n(contributionFrame, TESS_RECRUIT_COUNT, UINT32_MAX);
     encounterArtifactUsers = encounterPaidRevivers = 0;
     std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
@@ -688,6 +714,7 @@ void Tesseract_AwardQuestXP(void) {
 }
 void Tesseract_BeginEncounter(u16 participants) {
     if (!gSaveContext.ship.tesseractEnabled) return;
+    earlyParry = {};
     encounterArtifactUsers = encounterPaidRevivers = 0;
     auto& campaign = gSaveContext.ship.tesseract;
     campaign.encounterParticipants = (participants | 1u) & ActiveMask();
@@ -823,6 +850,29 @@ bool Tesseract_TrySpendMana(u8 id, u16 amount) {
     gSaveContext.ship.tesseract.fighters[id].manaSpent += amount;
     return true;
 }
+void Tesseract_RecordEarlyParry(PlayState* play) {
+    if (gSaveContext.ship.tesseract.rulesVersion < TesseractGear::EarlyParryRules ||
+        trial.active || !gSaveContext.health || !Tesseract_FieldActive(play)) return;
+    SyncEarlyParry(play);
+    earlyParry.orphanQuietFrames = 0;
+    if (!earlyParry.sawGuard) {
+        earlyParry.sawGuard = true;
+        earlyParry.copy = TesseractGear::WornEarlyParryCopy();
+    }
+}
+
+bool Tesseract_UseEarlyParry(PlayState* play) {
+    if (!earlyParry.copy || trial.active || !gSaveContext.health || !Tesseract_FieldActive(play)) return false;
+    SyncEarlyParry(play);
+    const u32 copy = earlyParry.copy;
+    earlyParry.copy = 0;
+    return copy && copy == TesseractGear::WornEarlyParryCopy();
+}
+
+void Tesseract_InvalidateEarlyParry(u32 copy) {
+    if (earlyParry.copy == copy) earlyParry.copy = 0;
+}
+
 bool Tesseract_UseEncounterArtifact(u8 id) {
     if (id >= TESS_RECRUIT_COUNT || !Active(id) || trial.active || (encounterArtifactUsers & (1u << id))) return false;
     encounterArtifactUsers |= static_cast<u16>(1u << id);

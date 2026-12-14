@@ -18,7 +18,7 @@ enum Effect {
     ReturningGuardStrength, CarefulReviveDefense, SecondWatchMana, CounterspellWardDefense, OpenPalmMana,
     OwnPotionHealing = 70,
     PostEvasionStagger = 72, IsolatedTargetAim, DispelWeaknessReveal,
-    MarkedFocusManaReturn = 77, AllEffectCount
+    EarlyParryStrikeSpeed = 76, MarkedFocusManaReturn = 77, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -172,6 +172,9 @@ u32 WornNarrowLedgeCopy();
 u32 WornCarefulReviverCopy();
 u32 WornSecondWatchCopy();
 u32 WornOpenPalmCopy();
+constexpr u16 EarlyParryRules = 81;
+constexpr f32 EarlyParrySwordRate = 1.25f;
+u32 WornEarlyParryCopy();
 u32 WornCounterspellBellCopy();
 const char* LastReward();
 } // namespace TesseractGear
