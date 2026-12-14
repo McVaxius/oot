@@ -92,6 +92,8 @@ constexpr u16 CreatureMarkedRules = 80;
 constexpr u16 CreatureCrossedWardRules = 80;
 constexpr u16 CreatureOpenfieldRules = 82;
 constexpr u16 CreatureBeaconRules = 82;
+constexpr u16 CreatureDeepBreathRules = 84;
+constexpr u16 CreatureHollowCallRules = 84;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -411,6 +413,12 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_BEACON, Forest, "of the Beacon",
       "Its first threshold hit sends a visible invitation for eligible packmates to approach.",
       "Split it from its pack before dropping it to half health!" },
+    { TESS_CREATURE_DEEP_BREATH, Forest, "of the Deep Breath",
+      "A long slash briefly slows its recovery",
+      "Dodge both swipes, then strike while it recovers!" },
+    { TESS_CREATURE_HOLLOW_CALL, Forest, "of the Hollow Call",
+      "Places false footsteps on nearby open ground during the fight.",
+      "Those footsteps are a decoy. Watch the real Wolfos!" },
 };
 
 struct Member {
@@ -556,6 +564,8 @@ struct Encounter {
     bool drumNeedleDart = false;
     bool harvestMoonUsed = false;
     bool beaconUsed = false;
+    u8 hollowCallTicks = 60;
+    bool hollowCallRight = true;
     u8 threeShellsLayers = 3;
     bool threeShellsGuardPending = false;
     u32 threeShellsGuardFrame = 0;
@@ -790,6 +800,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureCrossedWardRules && affix.id == TESS_CREATURE_CROSSED_WARD) continue;
         if (save.rulesVersion < CreatureOpenfieldRules && affix.id == TESS_CREATURE_OPENFIELD) continue;
         if (save.rulesVersion < CreatureBeaconRules && affix.id == TESS_CREATURE_BEACON) continue;
+        if (save.rulesVersion < CreatureDeepBreathRules && affix.id == TESS_CREATURE_DEEP_BREATH) continue;
+        if (save.rulesVersion < CreatureHollowCallRules && affix.id == TESS_CREATURE_HOLLOW_CALL) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -981,6 +993,7 @@ void PackmateFell(PlayState* play, Actor* actor);
 void TickPoison(PlayState* play);
 void StartSuffixField(PlayState* play, const Actor* actor, s16 radius, u8 ticks);
 void TickSuffixField(PlayState* play);
+void TickHollowCall(PlayState* play);
 
 struct NativeGearFight {
     s16 scene;
@@ -1243,6 +1256,7 @@ void Register() {
             TickPoison(gPlayState);
         }
         if (current.suffixField.ticks) TickSuffixField(gPlayState);
+        if (current.affix && current.affix->id == TESS_CREATURE_HOLLOW_CALL) TickHollowCall(gPlayState);
         if (current.affixSeen && current.members[0].actor && !current.members[0].defeated) {
             Tesseract_StoryNamedPack(gPlayState, current.members[0].actor, current.affix->id == TESS_CREATURE_FLEET,
                                      current.legacy ? nullptr : current.affix->warning);
@@ -1487,6 +1501,41 @@ bool FormationCombatLive(PlayState* play) {
     auto* player = GET_PLAYER(play);
     return player && player->actor.update && gSaveContext.health > 0 && !Player_InCsMode(play) &&
            play->transitionTrigger == TRANS_TRIGGER_OFF && play->transitionMode == TRANS_MODE_OFF;
+}
+
+void TickHollowCall(PlayState* play) {
+    if (!Tesseract_FieldActive(play) || Tesseract_TrialRunning() || gSaveContext.health <= 0) return;
+    auto* wolf = LivePackMember(current.members[0]);
+    if (!wolf || wolf->id != ACTOR_EN_WF || wolf->freezeTimer) return;
+    auto& listener = GET_PLAYER(play)->actor;
+    const auto& feet = listener.world.pos;
+    if (!(listener.bgCheckFlags & BGCHECKFLAG_GROUND) || std::fabs(feet.y - wolf->world.pos.y) > 25.0f ||
+        Actor_WorldDistXZToActor(&listener, wolf) > 180.0f) return;
+    if (--current.hollowCallTicks != 0) return;
+    current.hollowCallTicks = 110;
+
+    // Leave the native pool alone when every slot already carries a sound.
+    if (std::all_of(play->soundSources, play->soundSources + ARRAY_COUNT(play->soundSources),
+                    [](const SoundSource& source) { return source.countdown != 0; })) return;
+
+    constexpr f32 Distance = 90.0f;
+    const s16 towardWolf = Actor_WorldYawTowardActor(&listener, wolf);
+    for (bool right : { current.hollowCallRight, !current.hollowCallRight }) {
+        const auto yaw = static_cast<s16>(towardWolf + (right ? 0x4000 : -0x4000));
+        auto point = Along(feet, yaw, Distance);
+        if (!SafeFloor(play, point, true) || !Tesseract_CreatureLane(play, &feet, yaw, Distance)) continue;
+        const bool occupied = std::any_of(current.members, current.members + current.count, [&](const Member& member) {
+            auto* actor = member.actor;
+            return actor && actor->update && !member.defeated && actor->colChkInfo.health &&
+                   std::fabs(actor->world.pos.y - point.y) < 35.0f && Actor_WorldDistXZToPoint(actor, &point) < 36.0f;
+        });
+        if (occupied) continue;
+        point.y += 16.0f;
+        SoundSource_PlaySfxAtFixedWorldPos(play, &point, 20, NA_SE_EN_WOLFOS_WALK);
+        current.hollowCallRight = !right;
+        Tesseract_CreatureTell(play, wolf);
+        return;
+    }
 }
 
 constexpr f32 BeaconRange = 155.0f;

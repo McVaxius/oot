@@ -795,12 +795,19 @@ static void EnWf_FeignSlash(EnWf* this, PlayState* play) {
     }
 }
 
-static void EnWf_BreathlessRecover(EnWf* this, PlayState* play) {
+static void EnWf_SlashRecovery(EnWf* this, PlayState* play) {
     (void)play;
     SkelAnime_Update(&this->skelAnime);
     if (!(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) || --this->actionTimer == 0) {
         EnWf_SetupWait(this);
     }
+}
+
+static void EnWf_SetupSlashRecovery(EnWf* this, s32 ticks) {
+    Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -3.0f);
+    this->action = WOLFOS_ACTION_BREATHLESS_RECOVER;
+    this->actionTimer = ticks;
+    EnWf_SetupAction(this, EnWf_SlashRecovery);
 }
 
 void EnWf_SetupSlash(EnWf* this) {
@@ -838,6 +845,8 @@ void EnWf_SetupSlash(EnWf* this) {
     if (affix == TESS_CREATURE_BREATHLESS) {
         this->breathlessOpening = !this->breathlessSpent;
         if (this->breathlessOpening) this->skelAnime.playSpeed = 1.8f;
+    } else if (affix == TESS_CREATURE_DEEP_BREATH) {
+        this->skelAnime.playSpeed = 0.60f;
     }
     if (affix == TESS_CREATURE_THIRD_BEAT) {
         this->thirdBeatStrong = this->thirdBeatAttacks == 2;
@@ -892,6 +901,7 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
         this->brokenPatternTarget = &player->actor;
     }
     bool heavy = affix == TESS_CREATURE_CRACKED_FLOOR;
+    const bool deepBreath = affix == TESS_CREATURE_DEEP_BREATH;
 
     shapeAngleDiff = ABS(shapeAngleDiff);
     yawAngleDiff = ABS(yawAngleDiff);
@@ -922,6 +932,10 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
     if (affix == TESS_CREATURE_BREATHLESS && this->breathlessOpening) {
         if (this->skelAnime.curFrame == 0.0f) EnWf_SlashTell(this, play);
         if (curFrame >= 7) this->skelAnime.playSpeed = 1.0f;
+    }
+    if (deepBreath) {
+        if (this->skelAnime.curFrame == 0.0f) EnWf_SlashTell(this, play);
+        if (curFrame >= 8) this->skelAnime.playSpeed = 1.0f;
     }
     if (affix == TESS_CREATURE_THIRD_BEAT && this->thirdBeatStrong) {
         if (this->skelAnime.curFrame == 0.0f) {
@@ -1007,20 +1021,26 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
         return;
     }
 
-    if ((!heavy && !EnWf_UsesReachAttack(affix) && (curFrame == 15) && !Actor_IsTargeted(play, &this->actor) &&
+    if ((!deepBreath && !heavy && !EnWf_UsesReachAttack(affix) && (curFrame == 15) &&
+         !Actor_IsTargeted(play, &this->actor) &&
          (!Actor_IsFacingPlayer(&this->actor, 0x2000) || (this->actor.xzDistToPlayer >= 100.0f))) ||
         SkelAnime_Update(&this->skelAnime)) {
-        if ((curFrame != 15) && (this->actionTimer != 0)) {
+        if (deepBreath) {
+            // Both claw windows are part of this slash. Recover before any new attack.
+            if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
+                EnWf_SetupSlashRecovery(this, 18);
+                this->skelAnime.playSpeed = 0.5f;
+            } else {
+                EnWf_SetupWait(this);
+            }
+        } else if ((curFrame != 15) && (this->actionTimer != 0)) {
             this->actor.shape.rot.y += (s16)(3276.0f * (1.5f + (this->actionTimer - 4) * 0.4f));
             Actor_SpawnFloorDustRing(play, &this->actor, &this->actor.world.pos, 15.0f, 1, 2.0f, 50, 50, true);
             this->actionTimer--;
         } else if (affix == TESS_CREATURE_BREATHLESS && this->breathlessOpening && this->breathlessSpent &&
                    curFrame >= 20 && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
-            Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -3.0f);
-            this->action = WOLFOS_ACTION_BREATHLESS_RECOVER;
-            this->actionTimer = 24;
             this->breathlessOpening = false;
-            EnWf_SetupAction(this, EnWf_BreathlessRecover);
+            EnWf_SetupSlashRecovery(this, 24);
         } else if (!Actor_IsFacingPlayer(&this->actor, 0x1554) && (curFrame != 15)) {
             EnWf_SetupWait(this);
             this->actionTimer = (Rand_ZeroOne() * 5.0f) + 5.0f;
@@ -1073,7 +1093,9 @@ void EnWf_RecoilFromBlockedSlash(EnWf* this, PlayState* play) {
     angle2 = ABS(angle2);
 
     if (SkelAnime_Update(&this->skelAnime)) {
-        if (!Actor_IsFacingPlayer(&this->actor, 0x1554)) {
+        if (Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_DEEP_BREATH) {
+            EnWf_SetupWait(this);
+        } else if (!Actor_IsFacingPlayer(&this->actor, 0x1554)) {
             EnWf_SetupWait(this);
             this->actionTimer = (Rand_ZeroOne() * 5.0f) + 5.0f;
 

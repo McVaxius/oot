@@ -148,6 +148,8 @@ typedef enum {
     TESS_CREATURE_CROSSED_WARD = 180,
     TESS_CREATURE_OPENFIELD = 181,
     TESS_CREATURE_BEACON = 182,
+    TESS_CREATURE_DEEP_BREATH = 183,
+    TESS_CREATURE_HOLLOW_CALL = 184,
 } TesseractCreatureAffix;
 
 typedef enum {
