@@ -95,7 +95,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Heavy windup pushback", "Ward recipient Light resistance", "Safe Passage movement resistance",
                                    "Returning Guard recoil", "Revive ward", "Ward recipient mana", "Counterspell ward", "Ward expiry mana",
                                    "", "", "", "", "", "Own potion healing",
-                                   "", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal", "", "Basic strike speed", "Weakness spell mana" };
+                                   "", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal", "Cast recovery delay", "Basic strike speed", "Weakness spell mana" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -117,11 +117,13 @@ enum class Stream : u32 {
     BossCarefulReviverSuffix = 52, BossSecondWatchSuffix = 53, BossCounterspellBellSuffix = 55,
     BossOpenPalmSuffix = 57,
     BossEmptyHallSuffix = 62, BossFaintlightPrefix = 63,
-    BossEarlyParryPrefix = 65, BossMarkedFocusPrefix = 66
+    BossStingturnPrefix = 64, BossEarlyParryPrefix = 65, BossMarkedFocusPrefix = 66
 };
 constexpr u8 MarkedFocusId = 50;
 constexpr u8 EarlyParryId = 55;
 constexpr u32 GearRules = 2;
+constexpr u16 StingturnRules = 81;
+constexpr u8 StingturnId = 54;
 constexpr u16 EmptyHallRules = 78;
 constexpr u8 EmptyHallId = 40;
 constexpr u16 FaintlightRules = 78;
@@ -330,6 +332,11 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         EarlyParryStrikeSpeed, BaseBit(TESS_FIELD_SWORD), Rare,
     };
     if (prefix == EarlyParryId) return &earlyParry;
+    static constexpr PrefixEntry stingturn{
+        "Stingturn", "Needle interrupt: recast +12f",
+        StingturnRecastDelay, BaseBit(TESS_NEEDLE_SET), Rare,
+    };
+    if (prefix == StingturnId) return &stingturn;
     static constexpr PrefixEntry faintlight{
         "Faintlight", "Rauru's dispel: reveal weakness for 80 frames", DispelWeaknessReveal, BaseBit(TESS_FIELD_BEAD), Rare,
     };
@@ -926,6 +933,12 @@ static u32 WornRevealWardCopy(u8 fighter, u8 suffix) {
                ? focus->id : 0;
 }
 u32 WornOpenPalmCopy() { return WornRevealWardCopy(TESS_RECRUIT_RAURU, OpenPalmId); }
+bool WornStingturn() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < StingturnRules) return false;
+    const auto* needles = Worn(TESS_RECRUIT_SHEIK, TESS_MAIN_HAND);
+    return needles && needles->prefix == StingturnId && ValidPrefix(*needles, StingturnId);
+}
+
 u32 WornEarlyParryCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < EarlyParryRules) return 0;
     const auto* sword = Worn(TESS_RECRUIT_NONE, TESS_MAIN_HAND);
@@ -1733,6 +1746,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= FaintlightRules &&
         !copy.prefix && ValidPrefix(copy, FaintlightId) && Dice(Stream::BossFaintlightPrefix, claim)() % 3 == 0) {
         copy.prefix = FaintlightId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= StingturnRules &&
+        !copy.prefix && ValidPrefix(copy, StingturnId) && Dice(Stream::BossStingturnPrefix, claim)() % 3 == 0) {
+        copy.prefix = StingturnId;
     }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= EarlyParryRules &&
         !copy.prefix && ValidPrefix(copy, EarlyParryId) && Dice(Stream::BossEarlyParryPrefix, claim)() % 3 == 0) {

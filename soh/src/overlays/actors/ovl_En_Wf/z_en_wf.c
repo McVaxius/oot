@@ -2517,6 +2517,11 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         this->actor.colChkInfo.health < health) {
         Tesseract_CreatureLowHealthHit(play, &this->actor, health);
     }
+    if (before == WOLFOS_ACTION_AFFIX && this->action == WOLFOS_ACTION_DAMAGED &&
+        this->actor.colChkInfo.health && this->actor.colChkInfo.health < health) {
+        // These authored casts share the existing cooldown. Leave damage recovery and movement alone.
+        this->affixCooldown += Tesseract_ConfirmWolfosStingturn(play, &this->actor);
+    }
     if (before == WOLFOS_ACTION_AFFIX &&
         (affix == TESS_CREATURE_ROOTCALLING || affix == TESS_CREATURE_MASKWEAVING ||
          (unreleasedWrathCast && this->actor.colChkInfo.health)) &&

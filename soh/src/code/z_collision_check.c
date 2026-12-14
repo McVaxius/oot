@@ -3179,6 +3179,7 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
                 Tesseract_ObserveMarkedWeakness(play, collider, info);
             }
             if (info->acHit != NULL && normal > accumulated) {
+                Tesseract_ObserveWolfosStingturn(play, collider, info, accumulated);
                 Tesseract_ObserveSuddenSilenceDamage(play, collider, info);
                 if (Tesseract_CreatureAffix(collider->actor) == TESS_CREATURE_CROSSED_WARD) {
                     Tesseract_ObserveCrossedWardDamage(play, collider, info);

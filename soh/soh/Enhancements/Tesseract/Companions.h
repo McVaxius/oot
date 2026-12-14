@@ -11,6 +11,7 @@ bool Tesseract_FieldLightShotYaw(PlayState* play, const Collider* attack, const 
 bool Tesseract_FieldAttackBearing(PlayState* play, const Collider* attack, const ColliderInfo* element,
                                   const Actor* receiver, s16* bearing);
 f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* target, f32 damage);
+bool Tesseract_FieldStingturnNeedle(PlayState* play, const Collider* attack, const ColliderInfo* element);
 bool Tesseract_FieldCleaveBodyTakesDamage(const Collider* receiver);
 f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target);
 int Tesseract_WardingBellResistance(PlayState* play, u8 fighter, const Actor* target);

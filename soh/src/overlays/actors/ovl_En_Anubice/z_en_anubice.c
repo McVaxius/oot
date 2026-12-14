@@ -152,6 +152,7 @@ void EnAnubice_Init(Actor* thisx, PlayState* play) {
     this->actor.flags &= ~ACTOR_FLAG_ATTENTION_ENABLED;
     this->home = this->actor.world.pos;
     this->actor.targetMode = 3;
+    this->stingturnRecastTimer = 0;
     this->actionFunc = EnAnubice_FindFlameCircles;
 }
 
@@ -225,7 +226,9 @@ void EnAnubice_Idle(EnAnubice* this, PlayState* play) {
         this->actor.shape.yOffset = 0.0f;
 
         if (player->meleeWeaponState != 0) {
-            this->actionFunc = EnAnubice_SetupShootFireball;
+            if (!this->stingturnRecastTimer) {
+                this->actionFunc = EnAnubice_SetupShootFireball;
+            }
         } else if (this->isLinkOutOfRange) {
             this->actor.velocity.y = 0.0f;
             this->actor.gravity = -1.0f;
@@ -446,6 +449,9 @@ void EnAnubice_Update(Actor* thisx, PlayState* play) {
     }
 
     this->actionFunc(this, play);
+    if (this->stingturnRecastTimer) {
+        this->stingturnRecastTimer--;
+    }
 
     this->actor.velocity.y += this->actor.gravity;
     Actor_UpdatePos(&this->actor);

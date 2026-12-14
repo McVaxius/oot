@@ -552,6 +552,9 @@ struct Encounter {
     u32 unspentWrathFrame = 0;
     u8 unspentWrath = 0;
     bool twinLaneRight = false;
+    const Actor* stingturnVictim = nullptr;
+    const Collider* stingturnNeedle = nullptr;
+    u32 stingturnContactFrame = 0;
     u32 suddenSilenceGuardFrame = 0;
     u32 suddenSilenceHitFrame = 0;
     u32 suddenSilenceFrame = 0;
@@ -3642,6 +3645,57 @@ extern "C" void Tesseract_ObserveSuddenSilenceDamage(PlayState* play, const Coll
     current.suddenSilenceHitFrame = play->gameplayFrames;
     current.suddenSilenceSwordReceiver = receiver;
     current.suddenSilenceSwordElement = hit->acHitInfo;
+}
+
+static bool StingturnWolfosCastPending(PlayState* play, const EnWf& wolf) {
+    const auto affix = Tesseract_CreatureAffix(&wolf.actor);
+    const u32 frame = play->gameplayFrames;
+    if (affix == TESS_CREATURE_ROOTCALLING) {
+        return current.rootcall.markUntil && static_cast<s32>(current.rootcall.markUntil - frame) > 0;
+    }
+    if (affix == TESS_CREATURE_MASKWEAVING) {
+        return current.maskWardUntil && static_cast<s32>(current.maskWardUntil - frame) > 0;
+    }
+    const bool authoredCast = IsCreatureCast(affix) || affix == TESS_CREATURE_SECOND_BELL ||
+        affix == TESS_CREATURE_LONG_SHADOW || affix == TESS_CREATURE_RETURNING_SPARKS ||
+        affix == TESS_CREATURE_BROKEN_TEETH;
+    return authoredCast && wolf.affixTicks > wolf.affixActiveTicks;
+}
+
+extern "C" void Tesseract_ObserveWolfosStingturn(PlayState* play, const Collider* receiver,
+                                                 const ColliderInfo* hit, u8 accumulated) {
+    const Actor* actor = receiver->actor;
+    if (actor->id != ACTOR_EN_WF || !CastOwnerActive(play, actor) || actor->freezeTimer) return;
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    if (wolf.action != WOLFOS_ACTION_AFFIX || !StingturnWolfosCastPending(play, wolf)) return;
+
+    const bool recorded = current.stingturnVictim == actor && current.stingturnContactFrame == play->gameplayFrames;
+    const auto* attack = hit->acHit;
+    const auto* element = hit->acHitInfo;
+    const bool body = receiver == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info;
+    const bool tail = receiver == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info;
+    // The needle's AT report can name a later overlapping enemy. This receipt belongs to this Wolfos.
+    const bool needle = (body || tail) &&
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) == AC_HIT &&
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
+        !(wolf.colliderSpheres.base.acFlags & AC_BOUNCED) &&
+        attack && (attack->atFlags & (AT_HIT | AT_TYPE_PLAYER)) == (AT_HIT | AT_TYPE_PLAYER) &&
+        receiver->ac == attack->actor && Tesseract_FieldStingturnNeedle(play, attack, element);
+    if (!needle || (accumulated && (!recorded || current.stingturnNeedle != attack))) {
+        if (recorded) current.stingturnNeedle = nullptr;
+        return;
+    }
+    current.stingturnVictim = actor;
+    current.stingturnNeedle = attack;
+    current.stingturnContactFrame = play->gameplayFrames;
+}
+
+extern "C" s16 Tesseract_ConfirmWolfosStingturn(PlayState* play, Actor* actor) {
+    if (current.stingturnVictim != actor || !current.stingturnNeedle ||
+        current.stingturnContactFrame != play->gameplayFrames || !CastOwnerActive(play, actor) ||
+        !StingturnWolfosCastPending(play, *reinterpret_cast<const EnWf*>(actor))) return 0;
+    current.stingturnNeedle = nullptr;
+    return TesseractGear::WornStingturn() ? TesseractGear::StingturnRecastUpdates : 0;
 }
 
 extern "C" void Tesseract_SuddenSilenceCounter(PlayState* play, Actor* actor) {

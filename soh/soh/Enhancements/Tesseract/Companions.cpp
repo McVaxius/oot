@@ -1280,6 +1280,24 @@ void ArmCounterspellWard(PlayState* play, const Fighter& sheik, const EnAnubice&
     }
 }
 
+void CancelAnubisCast(PlayState* play, const Fighter& sheik, EnAnubice& caster, bool exposedNeedle, bool bounced) {
+    EnAnubice_SetupIdle(&caster, play);
+    if (exposedNeedle) ArmCounterspellWard(play, sheik, caster);
+    if (bounced || regrouping || !FieldActive(play) || Tesseract_TrialRunning() ||
+        LivingWardAlly(play, TESS_RECRUIT_SHEIK) != &sheik.actor) return;
+
+    const auto& body = caster.collider;
+    const auto& attack = sheik.attack;
+    if (attack.info.toucher.dmgFlags != DMG_SLINGSHOT ||
+        (body.base.acFlags & (AC_HIT | AC_BOUNCED | AC_HARD | AC_NO_DAMAGE)) != AC_HIT ||
+        (body.info.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        attack.base.actor != &sheik.actor || attack.info.atHit != &body.base ||
+        attack.info.atHitInfo != &body.info || body.base.ac != &sheik.actor ||
+        body.info.acHit != &attack.base || body.info.acHitInfo != &attack.info) return;
+
+    if (TesseractGear::WornStingturn()) caster.stingturnRecastTimer = TesseractGear::StingturnRecastUpdates;
+}
+
 bool AbsorbCounterspellWard(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
                            const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit) {
     auto* sheik = active[TESS_RECRUIT_SHEIK];
@@ -2899,8 +2917,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
         if (hit == f.target && needleContact) {
             if (f.action == TESS_ACTION_L55) {
                 auto& caster = *reinterpret_cast<EnAnubice*>(hit);
-                EnAnubice_SetupIdle(&caster, play);
-                ArmCounterspellWard(play, f, caster);
+                CancelAnubisCast(play, f, caster, true, bounced);
             }
             hit->freezeTimer = (f.action == TESS_ACTION_L25 ? 10 : 7) + (needleWound ? NeedlewoundStagger : 0);
             Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
@@ -2998,8 +3015,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
             Tesseract_TrialEvent(id, TESS_TRIAL_CASTER_INTERRUPT, hit);
         } else {
             auto& caster = *reinterpret_cast<EnAnubice*>(hit);
-            EnAnubice_SetupIdle(&caster, play);
-            if (needleContact) ArmCounterspellWard(play, f, caster);
+            CancelAnubisCast(play, f, caster, needleContact, bounced);
             if (needleWound) hit->freezeTimer = NeedlewoundStagger;
         }
         Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
@@ -4297,6 +4313,13 @@ bool Tesseract_FieldLightShotYaw(PlayState* play, const Collider* attack, const 
         return true;
     }
     return false;
+}
+
+bool Tesseract_FieldStingturnNeedle(PlayState* play, const Collider* attack, const ColliderInfo* element) {
+    const auto* sheik = active[TESS_RECRUIT_SHEIK];
+    return sheik && !regrouping && LivingWardAlly(play, TESS_RECRUIT_SHEIK) == &sheik->actor &&
+           attack == &sheik->attack.base && element == &sheik->attack.info && attack->actor == &sheik->actor &&
+           element->toucher.dmgFlags == DMG_SLINGSHOT && sheik->strikeBearing == StrikeBearing::Projectile;
 }
 
 bool Tesseract_FieldAttackBearing(PlayState* play, const Collider* attack, const ColliderInfo* element,

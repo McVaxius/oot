@@ -18,7 +18,7 @@ enum Effect {
     ReturningGuardStrength, CarefulReviveDefense, SecondWatchMana, CounterspellWardDefense, OpenPalmMana,
     OwnPotionHealing = 70,
     PostEvasionStagger = 72, IsolatedTargetAim, DispelWeaknessReveal,
-    EarlyParryStrikeSpeed = 76, MarkedFocusManaReturn = 77, AllEffectCount
+    StingturnRecastDelay = 75, EarlyParryStrikeSpeed = 76, MarkedFocusManaReturn = 77, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -172,6 +172,8 @@ u32 WornNarrowLedgeCopy();
 u32 WornCarefulReviverCopy();
 u32 WornSecondWatchCopy();
 u32 WornOpenPalmCopy();
+constexpr u8 StingturnRecastUpdates = 12;
+bool WornStingturn();
 constexpr u16 EarlyParryRules = 81;
 constexpr f32 EarlyParrySwordRate = 1.25f;
 u32 WornEarlyParryCopy();
