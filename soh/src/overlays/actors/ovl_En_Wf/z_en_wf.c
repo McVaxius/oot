@@ -11,6 +11,7 @@
 #include "soh/Enhancements/Tesseract/Saria.h"
 #include "vt.h"
 #include "overlays/actors/ovl_En_Encount1/z_en_encount1.h"
+#include "overlays/effects/ovl_Effect_Ss_KiraKira/z_eff_ss_kirakira.h"
 #include "objects/object_wf/object_wf.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include <libultraship/bridge/consolevariablebridge.h>
@@ -244,6 +245,8 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->afterimageActive = false;
     this->unk_2F4 = 10.0f; // Set and not used
     this->echoingPhase = WOLFOS_ECHOING_NONE;
+    this->veiledFrame = 0;
+    this->veiledUsed = this->veiledActive = false;
 
     Collider_InitJntSph(play, &this->colliderSpheres);
     Collider_SetJntSph(play, &this->colliderSpheres, thisx, &sJntSphInit, this->colliderSpheresElements);
@@ -2586,6 +2589,68 @@ static void EnWf_SpentShellOpen(EnWf* this, PlayState* play) {
     SkelAnime_Update(&this->skelAnime);
 }
 
+enum {
+    WOLFOS_VEILED_FRAMES = 12,
+    WOLFOS_VEILED_TRAIL_FRAMES = 8,
+};
+
+static bool EnWf_VeiledReady(const EnWf* this, PlayState* play) {
+    const Actor* actor = &this->actor;
+    return this->action == WOLFOS_ACTION_SIDESTEP && EnWf_AfterimageRoom(play, actor) &&
+           Tesseract_IsEncounterMember(actor) && Tesseract_FieldActive(play) &&
+           (actor->bgCheckFlags & (BGCHECKFLAG_GROUND | BGCHECKFLAG_WALL)) == BGCHECKFLAG_GROUND &&
+           actor->speedXZ > 0.0f && !(actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW) &&
+           !actor->freezeTimer && !actor->colorFilterTimer && !this->fireTimer &&
+           actor->colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC;
+}
+
+static void EnWf_VeiledTrail(PlayState* play, const Vec3f* origin, u32 age) {
+    EffectSsKiraKiraInitParams glint = { 0 };
+    glint.pos = *origin;
+    glint.pos.y += 16.0f;
+    glint.velocity.y = 0.6f;
+    glint.primColor = (Color_RGBA8){ 143, 249, 226, 255 };
+    glint.envColor = (Color_RGBA8){ 44, 131, 120, 255 };
+    glint.scale = 1700;
+    // This native sparkle mode uses a fixed pulse instead of drawing from the gameplay RNG.
+    glint.life = -CLAMP_MAX(WOLFOS_VEILED_TRAIL_FRAMES, (s32)(WOLFOS_VEILED_FRAMES - age));
+    glint.yaw = (s16)(age * 0x1000);
+    EffectSs_Spawn(play, EFFECT_SS_KIRAKIRA, 128, &glint);
+}
+
+static void EnWf_UpdateVeiled(EnWf* this, PlayState* play, s32 previousAction) {
+    if (this->action != WOLFOS_ACTION_SIDESTEP || previousAction != WOLFOS_ACTION_SIDESTEP) {
+        this->veiledUsed = this->veiledActive = false;
+        return;
+    }
+
+    const Actor* actor = &this->actor;
+    const f32 dx = actor->world.pos.x - actor->prevPos.x;
+    const f32 dz = actor->world.pos.z - actor->prevPos.z;
+    const f32 lateral = dx * Math_CosS(actor->yawTowardsPlayer) - dz * Math_SinS(actor->yawTowardsPlayer);
+    if (!EnWf_VeiledReady(this, play) || fabsf(lateral) < 2.0f) {
+        this->veiledActive = false;
+        return;
+    }
+    if (!this->veiledUsed) {
+        this->veiledUsed = this->veiledActive = true;
+        this->veiledFrame = play->gameplayFrames;
+    }
+    const u32 age = play->gameplayFrames - this->veiledFrame;
+    if (age >= WOLFOS_VEILED_FRAMES) this->veiledActive = false;
+    if (this->veiledActive && age % 3 == 0) EnWf_VeiledTrail(play, &actor->prevPos, age);
+}
+
+static u8 EnWf_VeiledTint(const EnWf* this, PlayState* play) {
+    const u32 age = play->gameplayFrames - this->veiledFrame;
+    if (!this->veiledActive || age >= WOLFOS_VEILED_FRAMES || !EnWf_VeiledReady(this, play) ||
+        Tesseract_CreatureAffix(&this->actor) != TESS_CREATURE_VEILED) {
+        return 0;
+    }
+    const u32 edge = CLAMP_MAX(age + 1, WOLFOS_VEILED_FRAMES - age);
+    return (u8)(CLAMP_MAX(edge, 4u) * 48u);
+}
+
 void EnWf_Update(Actor* thisx, PlayState* play) {
     s32 pad;
     EnWf* this = (EnWf*)thisx;
@@ -2767,6 +2832,12 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         this->colliderCylinderBody.dim.height = sBodyCylinderInit.dim.height * height;
         this->colliderCylinderTail.dim.height = sTailCylinderInit.dim.height * height;
         this->colliderCylinderTail.dim.yShift = sTailCylinderInit.dim.yShift * height;
+    }
+
+    if (affix == TESS_CREATURE_VEILED) {
+        EnWf_UpdateVeiled(this, play, before);
+    } else {
+        this->veiledUsed = this->veiledActive = false;
     }
 
     CollisionCheck_SetOC(play, &play->colChkCtx, &this->colliderSpheres.base);
@@ -3151,7 +3222,14 @@ void EnWf_Draw(Actor* thisx, PlayState* play) {
                                          thisx->world.pos.z, &flank);
             Matrix_Scale(thisx->scale.x, thisx->scale.y, thisx->scale.z, MTXMODE_APPLY);
         }
+        const u8 veil = EnWf_VeiledTint(this, play);
+        if (veil) {
+            // Blend the stock material toward a shadow tint and leave its real alpha and limb transforms intact.
+            gDPSetGrayscaleColor(POLY_OPA_DISP++, 52, 103, 92, veil);
+            gSPGrayscale(POLY_OPA_DISP++, true);
+        }
         SkelAnime_DrawSkeletonOpa(play, &this->skelAnime, EnWf_OverrideLimbDraw, EnWf_PostLimbDraw, &this->actor);
+        if (veil) gSPGrayscale(POLY_OPA_DISP++, false);
         if (coldShoulder) Matrix_Pop();
         if (moonSlash && this->moonstruckATFrame == play->gameplayFrames && this->moonstruckSafeClaws == 3) {
             // Both posed spheres now belong to this native AT. Contact itself is optional.

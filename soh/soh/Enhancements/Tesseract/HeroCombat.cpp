@@ -51,6 +51,7 @@ struct Projectile {
     u8 stillAimTicks = 0;
     bool runnersDraw = false;
     bool goblinwise = false;
+    bool leadNocked = false;
 };
 
 constexpr u8 StillAimReady = 8;
@@ -287,12 +288,24 @@ extern "C" void Tesseract_HeroNockArrow(PlayState* play, Player* player) {
     Actor* arrow = player->heldActor;
     if (arrow && arrow->id == ACTOR_EN_ARROW) {
         auto& shot = projectiles[arrow] = {};
+        shot.leadNocked = player == GET_PLAYER(play) && arrow->parent == &player->actor;
         if (FieldBow(play, player, arrow)) {
             shot.runnersDraw = bowStopPending && play->gameplayFrames - bowStopFrame <= 10 &&
                 BowStationary(*player) && EquippedUncommonPrefix(0, UncommonPrefix::Runners);
             bowStopPending = false;
         }
     }
+}
+
+extern "C" bool Tesseract_HeroOwnsElementalHit(const Collider* attack, const ColliderInfo* element) {
+    const auto* source = attack->actor;
+    if (source->id != ACTOR_EN_ARROW || source->parent || source->params < ARROW_FIRE || source->params > ARROW_LIGHT) {
+        return false;
+    }
+    const auto shot = projectiles.find(attack->actor);
+    if (shot == projectiles.end() || !shot->second.leadNocked) return false;
+    const auto& arrow = *reinterpret_cast<const EnArrow*>(source);
+    return attack == &arrow.collider.base && element == &arrow.collider.info;
 }
 
 extern "C" void Tesseract_HeroTrackBowAim(PlayState* play, Player* player) {
@@ -561,6 +574,9 @@ static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* 
     int resistance = sheet.effective[type] + TesseractGear::WaterContactResistance(0, *source);
     if (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE)
         resistance += sheet.effective[TESS_AFFINITY_MAGIC];
+    if (gPlayState && (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE || type == TESS_AFFINITY_MAGIC)) {
+        resistance += Tesseract_LightReturnsResistance(gPlayState, 0, &GET_PLAYER(gPlayState)->actor);
+    }
     if (type == TESS_AFFINITY_FIRE && gPlayState)
         resistance += TesseractGear::SummitResistance(gPlayState, 0, GET_PLAYER(gPlayState)->actor);
     if (type == TESS_AFFINITY_PHYSICAL) {

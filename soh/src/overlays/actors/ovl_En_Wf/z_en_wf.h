@@ -165,6 +165,9 @@ typedef struct EnWf {
     u32 echoingFrame;
     u8 echoingPhase;
     u8 echoingPursuitTicks;
+    u32 veiledFrame;
+    bool veiledUsed;
+    bool veiledActive;
 } EnWf;
 
 typedef enum {

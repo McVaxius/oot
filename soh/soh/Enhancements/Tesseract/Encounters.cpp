@@ -98,6 +98,7 @@ constexpr u16 CreatureHollowCallRules = 84;
 constexpr u16 CreatureAfterimageRules = 85;
 constexpr u16 CreatureEchoingRules = 87;
 constexpr u16 CreatureOpenSeamRules = 87;
+constexpr u16 CreatureVeiledRules = 89;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -431,6 +432,8 @@ constexpr CreatureAffix Affixes[] = {
       "Repeats a committed slash once with less damage.", "Watch for the second howl before its echoing slash!" },
     { TESS_CREATURE_OPEN_SEAM, Forest, "of the Open Seam",
       "A heavy block briefly exposes one flank.", "After a heavy block, strike its exposed side!" },
+    { TESS_CREATURE_VEILED, Forest, "Veiled",
+      "Fades during a sidestep and leaves a trail.", "Follow the glints when it sidesteps!" },
 };
 
 struct Member {
@@ -828,6 +831,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureAfterimageRules && affix.id == TESS_CREATURE_AFTERIMAGE) continue;
         if (save.rulesVersion < CreatureEchoingRules && affix.id == TESS_CREATURE_ECHOING) continue;
         if (save.rulesVersion < CreatureOpenSeamRules && affix.id == TESS_CREATURE_OPEN_SEAM) continue;
+        if (save.rulesVersion < CreatureVeiledRules && affix.id == TESS_CREATURE_VEILED) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -2631,6 +2635,7 @@ void TickSuffixField(PlayState* play) {
             (!fighter && (player->invincibilityTimer || !(lead.bgCheckFlags & BGCHECKFLAG_GROUND))) ||
             !Tesseract_GetFighterSheet(fighter, &sheet) || !sheet.currentHp) continue;
         const int resistance = std::clamp(sheet.effective[TESS_AFFINITY_FIRE] + sheet.effective[TESS_AFFINITY_MAGIC] +
+                                          Tesseract_LightReturnsResistance(play, fighter, actor) +
                                           TesseractGear::SummitResistance(play, fighter, *actor), -50, 75);
         const int damage = (4 * (100 - resistance) + 50) / 100;
         DefenseSparks(play, actor, { 255, 126, 49, 255 });
@@ -3108,7 +3113,8 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
         const u8 fighter = FighterId(play, target);
         TesseractFighterSheet sheet{};
         if (fighter >= TESS_RECRUIT_COUNT || !Tesseract_GetFighterSheet(fighter, &sheet)) return damage;
-        const int resist = std::clamp(sheet.effective[TESS_AFFINITY_ICE] + sheet.effective[TESS_AFFINITY_MAGIC], -50, 75);
+        const int resist = std::clamp(sheet.effective[TESS_AFFINITY_ICE] + sheet.effective[TESS_AFFINITY_MAGIC] +
+                                          Tesseract_LightReturnsResistance(play, fighter, target), -50, 75);
         const float element = Tesseract_FieldGuardDamage(play, attack, target, 5.0f);
         return Tesseract_ResistDamageWithSteady(element, resist, steadyDamage);
     }
@@ -3120,8 +3126,8 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
     Tesseract_GetFighterSheet(fighter, &sheet);
     const int summit = type == TESS_AFFINITY_FIRE ? TesseractGear::SummitResistance(play, fighter, *target) : 0;
     const int bell = ring ? Tesseract_WardingBellResistance(play, fighter, target) : 0;
-    const int resistance = std::clamp(sheet.effective[type] + sheet.effective[TESS_AFFINITY_MAGIC] + summit + bell,
-                                      -50, 75);
+    const int resistance = std::clamp(sheet.effective[type] + sheet.effective[TESS_AFFINITY_MAGIC] + summit + bell +
+                                      Tesseract_LightReturnsResistance(play, fighter, target), -50, 75);
     const float element = ring ? Tesseract_FieldGuardDamage(play, attack, target, damage) : 4.0f;
     const float adjusted = Tesseract_ResistDamageWithSteady(element, resistance, ring ? steadyDamage : nullptr);
     if (ring) return adjusted;

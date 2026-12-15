@@ -218,6 +218,9 @@ struct Fighter {
     Actor* opening;
     u32 openingFrame;
     Actor* dispelled;
+    u32 lightReturnsCastCopy;
+    Actor* lightReturnsBubble;
+    u32 lightReturnsBubbleFrame;
     Actor* suppressedGuard;
     Actor* weakenedGuard;
     u32 guardFrame;
@@ -350,6 +353,13 @@ struct FieldResistanceGrant {
     u8 ticks;
 };
 std::array<FieldResistanceGrant, TESS_RECRUIT_COUNT> wardingBell{}, safePassage{};
+struct LightReturnsGrant {
+    FieldResistanceGrant protection;
+    const Actor* caster;
+    u32 copy;
+    s16 scene;
+    u8 recipient;
+} lightReturns;
 u32 fieldResistanceTick{};
 
 struct PendingElementalHit {
@@ -1229,6 +1239,17 @@ bool LiveAnsweredCall(PlayState* play, const Fighter& ruto) {
            TesseractGear::WornAnsweredCallCopy() == call.copy;
 }
 
+bool LiveLightReturns(PlayState* play) {
+    const auto& grant = lightReturns;
+    return grant.protection.recipient && !Tesseract_TrialRunning() && !play->roomCtx.status &&
+           !play->transitionTrigger && !play->transitionMode && play->sceneNum == grant.scene &&
+           play->roomCtx.curRoom.num == grant.protection.room &&
+           LivingWardAlly(play, TESS_RECRUIT_RAURU) == grant.caster &&
+           LivingWardAlly(play, grant.recipient) == grant.protection.recipient &&
+           (grant.recipient != TESS_RECRUIT_NONE || !(GET_PLAYER(play)->stateFlags1 & PLAYER_STATE1_DEAD)) &&
+           TesseractGear::WornLightReturnsCopy() == grant.copy;
+}
+
 bool LiveFieldResistance(PlayState* play, u8 id, const FieldResistanceGrant& grant) {
     return grant.recipient && grant.ticks && grant.room == play->roomCtx.curRoom.num &&
            LivingWardAlly(play, id) == grant.recipient;
@@ -1801,6 +1822,84 @@ unsigned NaviWeaknesses(const Actor* foe) {
     const bool ice = WeakToElement(foe, DMG_ARROW_ICE);
     const bool light = WeakToElement(foe, DMG_ARROW_LIGHT) || WeakToElement(foe, DMG_MAGIC_LIGHT);
     return fire + 2 * ice + 4 * light;
+}
+
+struct DawnRelayMark {
+    const Actor* target;
+    const Actor* marker;
+    u32 copy;
+    u32 frame;
+    s8 room;
+    const Collider* attack = nullptr;
+    const Actor* attacker = nullptr;
+    u32 hitFrame = 0;
+    u8 health = 0;
+    u8 fighter = TESS_RECRUIT_NONE;
+};
+std::vector<DawnRelayMark> dawnRelayMarks;
+
+bool LiveDawnRelay(PlayState* play, const DawnRelayMark& mark, u32 copy) {
+    return copy && mark.copy == copy && play->roomCtx.curRoom.num == mark.room &&
+           play->gameplayFrames - mark.frame < TesseractGear::DawnRelayFrames &&
+           LivingWardAlly(play, TESS_RECRUIT_NAVI) == mark.marker;
+}
+
+void RecordDawnRelay(PlayState* play, const Fighter& navi, const Actor* target) {
+    const u32 copy = TesseractGear::WornDawnRelayCopy();
+    if (!copy || Tesseract_TrialRunning() || !FieldActive(play) ||
+        LivingWardAlly(play, TESS_RECRUIT_NAVI) != &navi.actor || !Tesseract_FieldCanTarget(play, target) ||
+        (NaviWeaknesses(target) & 4) == 0) return;
+    std::erase_if(dawnRelayMarks, [target](const DawnRelayMark& mark) { return mark.target == target; });
+    dawnRelayMarks.push_back({ target, &navi.actor, copy, play->gameplayFrames, play->roomCtx.curRoom.num });
+}
+
+void ObserveDawnRelayDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated) {
+    const auto mark = std::find_if(dawnRelayMarks.begin(), dawnRelayMarks.end(), [receiver](const DawnRelayMark& entry) {
+        return entry.target == receiver->actor;
+    });
+    if (mark == dawnRelayMarks.end()) return;
+    const auto* attack = hit->acHit;
+    const auto* source = attack ? attack->actor : nullptr;
+    if (mark->attack && mark->hitFrame == play->gameplayFrames && mark->attack == attack && mark->attacker == source) return;
+    mark->attack = nullptr;
+    if (accumulated || !source || !source->update || !hit->acHitInfo || receiver->ac != source ||
+        !(attack->atFlags & AT_TYPE_PLAYER) ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT || !FieldActive(play) || Tesseract_TrialRunning() ||
+        !receiver->actor->colChkInfo.health || !Tesseract_FieldCanTarget(play, receiver->actor) ||
+        mark->frame == play->gameplayFrames || !LiveDawnRelay(play, *mark, TesseractGear::WornDawnRelayCopy())) return;
+    const u32 flags = hit->acHitInfo->toucher.dmgFlags;
+    if ((flags != DMG_ARROW_LIGHT && flags != DMG_MAGIC_LIGHT) || !WeakToElement(receiver->actor, flags)) return;
+
+    u8 fighter = TESS_RECRUIT_NONE;
+    const auto* rauru = active[TESS_RECRUIT_RAURU];
+    if (rauru && source == &rauru->actor && attack == &rauru->attack.base && hit->acHitInfo == &rauru->attack.info) {
+        fighter = TESS_RECRUIT_RAURU;
+    } else if (!Tesseract_HeroOwnsElementalHit(attack, hit->acHitInfo)) {
+        return;
+    }
+    const Actor* attacker = LivingWardAlly(play, fighter);
+    if (!attacker || (fighter != TESS_RECRUIT_NONE && attacker != source)) return;
+    mark->attack = attack;
+    mark->attacker = source;
+    mark->hitFrame = play->gameplayFrames;
+    mark->health = receiver->actor->colChkInfo.health;
+    mark->fighter = fighter;
+}
+
+void FinishDawnRelayDamage(PlayState* play, const Actor* target, u8 healthBefore) {
+    const auto mark = std::find_if(dawnRelayMarks.begin(), dawnRelayMarks.end(),
+                                   [target](const DawnRelayMark& entry) { return entry.target == target; });
+    if (mark == dawnRelayMarks.end() || !mark->attack) return;
+    mark->attack = nullptr;
+    const auto* attacker = play ? LivingWardAlly(play, mark->fighter) : nullptr;
+    if (!play || !FieldActive(play) || Tesseract_TrialRunning() || !attacker ||
+        (mark->fighter != TESS_RECRUIT_NONE && attacker != mark->attacker) ||
+        mark->hitFrame != play->gameplayFrames || mark->health != healthBefore || target->colChkInfo.health >= healthBefore ||
+        !LiveDawnRelay(play, *mark, TesseractGear::WornDawnRelayCopy())) return;
+    auto& power = gSaveContext.ship.tesseract.fighters[TESS_RECRUIT_NAVI].power;
+    power = static_cast<u8>(std::min(100, power + TesseractGear::DawnRelayPowerShare));
+    dawnRelayMarks.erase(mark);
 }
 
 struct MarkedFocusReveal {
@@ -2418,6 +2517,55 @@ bool BreakMagicGuard(Actor* target) {
     return FreshMagicGuard(target) && EnBb_TryBreakGreenGuard(reinterpret_cast<EnBb*>(target));
 }
 
+void GrantLightReturns(PlayState* play, Fighter& rauru) {
+    const u32 copy = rauru.lightReturnsCastCopy;
+    rauru.lightReturnsCastCopy = 0;
+    rauru.lightReturnsBubble = nullptr;
+    if (!copy || !FieldActive(play) || Tesseract_TrialRunning() ||
+        TesseractGear::WornLightReturnsCopy() != copy ||
+        LivingWardAlly(play, TESS_RECRUIT_RAURU) != &rauru.actor) return;
+
+    const auto& party = gSaveContext.ship.tesseract.activeParty;
+    const u8 candidates[] = { TESS_RECRUIT_NONE, party[0], party[1], TESS_RECRUIT_NAVI };
+    Actor* recipient = nullptr;
+    u8 recipientId = TESS_RECRUIT_NONE;
+    float nearest = 0.0f;
+    for (u8 id : candidates) {
+        if (id == TESS_RECRUIT_RAURU || id >= TESS_RECRUIT_COUNT) continue;
+        TesseractFighterSheet sheet{};
+        auto* candidate = NearbyWardAlly(play, rauru, id, sheet);
+        if (!candidate || LivingWardAlly(play, id) != candidate) continue;
+        const float distance = Actor_WorldDistXZToActor(&rauru.actor, candidate);
+        if (!recipient || distance < nearest) {
+            recipient = candidate;
+            recipientId = id;
+            nearest = distance;
+        }
+    }
+    if (!recipient) return;
+    lightReturns = { { recipient, play->gameplayFrames, play->roomCtx.curRoom.num, TesseractGear::LightReturnsTicks },
+                      &rauru.actor, copy, play->sceneNum, recipientId };
+    Spark(play, recipient->focus.pos, rauru.kit->color);
+}
+
+void ObserveLightReturnsBubble(PlayState* play, Fighter& rauru, Actor* bubble) {
+    if (!rauru.lightReturnsCastCopy || rauru.lightReturnsBubble) return;
+    rauru.lightReturnsBubble = bubble;
+    rauru.lightReturnsBubbleFrame = play->gameplayFrames;
+}
+
+void FinishLightReturnsBubble(PlayState* play, Actor* bubble) {
+    auto* rauru = active[TESS_RECRUIT_RAURU];
+    if (!rauru || bubble != rauru->lightReturnsBubble) return;
+    const u32 age = play->gameplayFrames - rauru->lightReturnsBubbleFrame;
+    if (age <= 1 && Tesseract_FieldCanTarget(play, bubble) && MagicGuardDown(bubble)) {
+        GrantLightReturns(play, *rauru);
+    } else if (age >= 1 || !Tesseract_FieldCanTarget(play, bubble)) {
+        rauru->lightReturnsCastCopy = 0;
+        rauru->lightReturnsBubble = nullptr;
+    }
+}
+
 void CreditHit(Fighter& f);
 
 bool LiveSharedWell(PlayState* play, const Fighter& rauru) {
@@ -2541,6 +2689,11 @@ void Fire(PlayState* play, Fighter& f) {
                 cast = { &f.actor, play->gameplayFrames, copy, play->roomCtx.curRoom.num };
             }
         }
+    }
+    if (id == TESS_RECRUIT_RAURU) {
+        f.lightReturnsCastCopy = (mana || f.burst || IsRadiantShot(f)) && !Tesseract_TrialRunning()
+                                     ? TesseractGear::WornLightReturnsCopy() : 0;
+        f.lightReturnsBubble = nullptr;
     }
     f.credited = false;
     f.brightchannelTarget = nullptr;
@@ -2736,6 +2889,7 @@ void Fire(PlayState* play, Fighter& f) {
     }
     if (circle) {
         if (!BreakMagicGuard(f.target)) return;
+        ObserveLightReturnsBubble(play, f, f.target);
         RevealDispelWeakness(play, f, f.target);
         Spark(play, aim, f.kit->color);
         f.dispelled = f.target;
@@ -2751,6 +2905,7 @@ void Fire(PlayState* play, Fighter& f) {
             if (foe != f.target && Tesseract_FieldCanTarget(play, foe) &&
                 Math_Vec3f_DistXYZ(&aim, &foe->focus.pos) <= DispellingCircleRadius &&
                 Clear(play, aim, foe->focus.pos) && BreakMagicGuard(foe)) {
+                ObserveLightReturnsBubble(play, f, foe);
                 RevealDispelWeakness(play, f, foe);
                 Spark(play, foe->focus.pos, f.kit->color);
             }
@@ -3444,6 +3599,7 @@ void Fight(PlayState* play, Fighter& f) {
             f.inspectionRecovery = action == TESS_ACTION_L40;
             if (f.inspectionRecovery) {
                 f.lastInspected = f.target;
+                RecordDawnRelay(play, f, f.target);
                 RecordMarkedFocusReveal(play, f, f.target);
                 Tesseract_CreatureCastCommitted(play, f.kit->id);
             } else {
@@ -4049,6 +4205,14 @@ void FinishGuardSweep(Actor* target) {
 }
 
 void Forget(void* ref) {
+    if (ref == lightReturns.caster || ref == lightReturns.protection.recipient) lightReturns = {};
+    if (auto* rauru = active[TESS_RECRUIT_RAURU]; rauru && ref == rauru->lightReturnsBubble) {
+        rauru->lightReturnsCastCopy = 0;
+        rauru->lightReturnsBubble = nullptr;
+    }
+    std::erase_if(dawnRelayMarks, [ref](const DawnRelayMark& mark) {
+        return mark.target == ref || mark.marker == ref;
+    });
     std::erase_if(markedFocusReveals, [ref](const MarkedFocusReveal& mark) {
         return mark.target == ref || mark.provider == ref;
     });
@@ -4187,6 +4351,7 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnActorKill>(Forget);
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>(Forget);
     gi->RegisterGameHook<GameInteractor::OnActorUpdate>([](void* ref) {
+        FinishLightReturnsBubble(gPlayState, static_cast<Actor*>(ref));
         FinishNabooruRiposte(static_cast<Actor*>(ref));
         auto* target = static_cast<Actor*>(ref);
         FinishCounterpartStagger(target);
@@ -4218,6 +4383,9 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if (!gPlayState) return;
         FinishForgedHorizon(gPlayState);
+        std::erase_if(dawnRelayMarks, [](const DawnRelayMark& mark) {
+            return !LiveDawnRelay(gPlayState, mark, TesseractGear::WornDawnRelayCopy());
+        });
         std::erase_if(markedFocusReveals, [](const MarkedFocusReveal& mark) {
             return !LiveMarkedFocusReveal(gPlayState, mark);
         });
@@ -4264,6 +4432,15 @@ void Register() {
         const u32 frame = gPlayState->gameplayFrames;
         const bool resistanceTick = fieldActive && frame != fieldResistanceTick;
         fieldResistanceTick = frame;
+        if (lightReturns.protection.recipient &&
+            (!LiveLightReturns(gPlayState) || (resistanceTick && frame != lightReturns.protection.frame &&
+                                             --lightReturns.protection.ticks == 0))) lightReturns = {};
+        if (auto* rauru = active[TESS_RECRUIT_RAURU]; rauru && rauru->lightReturnsBubble &&
+            (frame - rauru->lightReturnsBubbleFrame > 1 || gPlayState->roomCtx.status ||
+             gPlayState->transitionTrigger || gPlayState->transitionMode)) {
+            rauru->lightReturnsCastCopy = 0;
+            rauru->lightReturnsBubble = nullptr;
+        }
         const bool resistanceField = gSaveContext.ship.tesseractEnabled && !Tesseract_TrialRunning();
         for (auto* grants : { &wardingBell, &safePassage }) {
             for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
@@ -4283,7 +4460,9 @@ void Register() {
         }
     });
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
+        lightReturns = {};
         markedFocusReveals.clear();
+        dawnRelayMarks.clear();
         markedFocusHits.clear();
         markedFocusCasts.fill({});
         if (!faintlightReveals.empty()) {
@@ -4314,7 +4493,22 @@ void TesseractGear::InvalidateAnsweredCallCopy(u32 copy) {
     }
 }
 
+int Tesseract_LightReturnsResistance(PlayState* play, u8 fighter, const Actor* recipient) {
+    return recipient && fighter == lightReturns.recipient && lightReturns.protection.recipient == recipient &&
+           play && FieldActive(play) && play->gameplayFrames != lightReturns.protection.frame && LiveLightReturns(play)
+               ? TesseractGear::LightReturnsResistancePercent : 0;
+}
+
+void Tesseract_InvalidateLightReturns(u32 copy) {
+    if (lightReturns.copy == copy) lightReturns = {};
+    if (auto* rauru = active[TESS_RECRUIT_RAURU]; rauru && rauru->lightReturnsCastCopy == copy) {
+        rauru->lightReturnsCastCopy = 0;
+        rauru->lightReturnsBubble = nullptr;
+    }
+}
+
 void Tesseract_InvalidateMarkedFocusCopy(u32 copy) {
+    std::erase_if(dawnRelayMarks, [copy](const DawnRelayMark& mark) { return mark.copy == copy; });
     if (!copy) return;
     for (auto& cast : markedFocusCasts) if (cast.copy == copy) cast = {};
     std::erase_if(markedFocusReveals, [copy](const MarkedFocusReveal& mark) { return mark.copy == copy; });
@@ -4386,6 +4580,12 @@ void Tesseract_ClearSharedWell(u8 fighter) {
 
 void Tesseract_ClearGearDefense(u8 fighter) {
     Tesseract_ClearSharedWell(fighter);
+    if (fighter == TESS_RECRUIT_RAURU || fighter == lightReturns.recipient) lightReturns = {};
+    if (fighter == TESS_RECRUIT_RAURU && active[fighter]) {
+        active[fighter]->lightReturnsCastCopy = 0;
+        active[fighter]->lightReturnsBubble = nullptr;
+    }
+    if (fighter == TESS_RECRUIT_NAVI) dawnRelayMarks.clear();
     if (fighter == TESS_RECRUIT_RUTO && active[fighter]) active[fighter]->answeredCall = {};
     Tesseract_ClearRescueLineGrip(fighter);
     if (carefulReviveWard.recipient == fighter) carefulReviveWard = {};
@@ -4661,6 +4861,7 @@ void Tesseract_ObserveElementalHit(PlayState* play, u8 fighter, const Collider* 
 }
 
 extern "C" void Tesseract_MarkedFocusDamageLanded(Actor* target, u8 healthBefore) {
+    if (!dawnRelayMarks.empty()) FinishDawnRelayDamage(gPlayState, target, healthBefore);
     if (markedFocusHits.empty()) return;
     const auto hit = std::find_if(markedFocusHits.begin(), markedFocusHits.end(),
                                   [target](const MarkedFocusHit& entry) { return entry.target == target; });
@@ -4687,6 +4888,7 @@ extern "C" void Tesseract_RecordPaidDinsFire(PlayState* play, const Actor* spell
 
 extern "C" void Tesseract_ObserveMarkedFocusDamage(PlayState* play, const Collider* receiver,
                                                   const ColliderInfo* hit, u8 accumulated) {
+    if (!dawnRelayMarks.empty()) ObserveDawnRelayDamage(play, receiver, hit, accumulated);
     if (!MarkedFocusField(play)) return;
     Actor* target = receiver->actor;
     const auto* attack = hit->acHit;
@@ -4940,10 +5142,11 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
 }
 
 extern "C" void Tesseract_FieldLightWardDispelled(PlayState* play, const Collider* attack, Actor* target) {
-    const auto* rauru = active[TESS_RECRUIT_RAURU];
+    auto* rauru = active[TESS_RECRUIT_RAURU];
     if (!rauru || !rauru->burst || attack != &rauru->attack.base || attack->actor != &rauru->actor ||
         !(rauru->attack.info.toucher.dmgFlags & (DMG_ARROW_LIGHT | DMG_MAGIC_LIGHT))) return;
 
+    GrantLightReturns(play, *rauru);
     RevealDispelWeakness(play, *rauru, target);
 }
 
@@ -4962,7 +5165,10 @@ extern "C" bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* atta
         const bool weaken = !f.credited && IsMasterySignature(f) && admitted &&
                             CanReach(play, f, receiver, f.kit->range);
         if (!EnBb_TryBreakGreenGuard(bubble)) return false;
-        if (admitted) RevealDispelWeakness(play, f, receiver);
+        if (admitted) {
+            ObserveLightReturnsBubble(play, f, receiver);
+            RevealDispelWeakness(play, f, receiver);
+        }
         if (weaken) {
             f.weakenedGuard = receiver;
             f.guardFrame = play->gameplayFrames;
@@ -4975,6 +5181,7 @@ extern "C" bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* atta
         }
         const int flameTicks = bubble->actionVar2;
         if (!EnBb_TryBreakGreenGuard(bubble)) return false;
+        ObserveLightReturnsBubble(play, f, receiver);
         RevealDispelWeakness(play, f, receiver);
         if (f.action == TESS_ACTION_L70) {
             f.suppressedGuard = receiver;
@@ -5152,8 +5359,18 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
         } else if (f.burst || f.action == TESS_ACTION_L100 ||
                    (Tesseract_TrialRunning() && IsDispelShot(f.action)) ||
                    (f.signature && !IsRadiantShot(f) && Tesseract_CanUseTechnique(id, TESS_ACTION_PERSONAL))) {
+            const auto& contact = bubble->collider.elements[0].info;
+            // Daybreak can hit other receivers. Only this Bubble's own contact identifies its dispel.
+            const bool admitted = f.lightReturnsCastCopy && active[TESS_RECRUIT_RAURU] == &f &&
+                attack == &f.attack.base && (attack->atFlags & AT_TYPE_PLAYER) &&
+                target == &bubble->collider.base && target->ac == &f.actor &&
+                (target->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) == AC_HIT &&
+                contact.acHit == attack && contact.acHitInfo == &f.attack.info &&
+                (contact.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
+                f.attack.info.toucher.dmgFlags == DMG_ARROW_LIGHT && FreshMagicGuard(receiver);
             // A green Bubble's own flame timer changes its defense and renders the extinguished aura.
             bubble->actionVar2 = 1;
+            if (admitted) ObserveLightReturnsBubble(play, f, &bubble->actor);
             Spark(play, bubble->actor.focus.pos, f.kit->color);
         }
     }

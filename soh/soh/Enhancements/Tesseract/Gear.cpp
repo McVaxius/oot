@@ -96,7 +96,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Returning Guard recoil", "Revive ward", "Ward recipient mana", "Counterspell ward", "Ward expiry mana",
                                    "", "Emergency Slow cleanse", "", "", "Water technique damage", "Own potion healing",
                                    "Rescue Slow skip", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal", "Cast recovery delay", "Basic strike speed", "Weakness spell mana", "", "Cure mana refund", "Rescue support windup",
-                                   "", "Healed ally ward duration" };
+                                   "", "Healed ally ward duration", "Dispel ally spell resistance", "Light weakness Power share" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -121,7 +121,7 @@ enum class Stream : u32 {
     BossRescueLineGripPrefix = 61,
     BossEmptyHallSuffix = 62, BossFaintlightPrefix = 63,
     BossStingturnPrefix = 64, BossEarlyParryPrefix = 65, BossMarkedFocusPrefix = 66, BossSecondBreathSuffix = 68, BossAnsweredCallSuffix = 69,
-    BossSharedWellSuffix = 71
+    BossSharedWellSuffix = 71, BossLightReturnsPrefix = 72, BossDawnRelayPrefix = 73
 };
 constexpr u8 MarkedFocusId = 50;
 constexpr u8 EarlyParryId = 55;
@@ -132,6 +132,10 @@ constexpr u16 EmptyHallRules = 78;
 constexpr u8 EmptyHallId = 40;
 constexpr u16 FaintlightRules = 78;
 constexpr u8 FaintlightId = 58;
+constexpr u8 LightReturnsId = 66;
+constexpr u16 LightReturnsRules = 90;
+constexpr u8 DawnRelayId = 71;
+constexpr u16 DawnRelayRules = 90;
 constexpr u16 BasicSuffixRules = 4;
 constexpr u16 CommonPrefixRules = 7;
 constexpr u16 CommonSuffixRules = 10;
@@ -331,6 +335,11 @@ constexpr PrefixEntry Prefixes[] = {
 static_assert(ARRAY_COUNT(Prefixes) == static_cast<u8>(MagicPrefix::Ironroot));
 
 static const PrefixEntry* PrefixFor(u8 prefix) {
+    static constexpr PrefixEntry lightReturns{
+        "Light Returns", "Rauru's dispel: nearest ally +25% spell resist for 65 field ticks",
+        LightReturnsSpellGuard, BaseBit(TESS_PRISM_FOCUS), Legendary,
+    };
+    if (prefix == LightReturnsId) return &lightReturns;
     static constexpr PrefixEntry markedFocus{
         "Marked Focus", "Reveal hit: +2 MP",
         MarkedFocusManaReturn, BaseBit(TESS_FIELD_BEAD), Rare,
@@ -350,6 +359,11 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         "Faintlight", "Rauru's dispel: reveal weakness for 80 frames", DispelWeaknessReveal, BaseBit(TESS_FIELD_BEAD), Rare,
     };
     if (prefix == FaintlightId) return &faintlight;
+    static constexpr PrefixEntry dawnRelay{
+        "Dawn Relay", "Navi's Light reveal: first ally Light hit within 80f gives Navi +4 Power",
+        DawnRelayPower, BaseBit(TESS_STAR_LENS), Legendary,
+    };
+    if (prefix == DawnRelayId) return &dawnRelay;
     static constexpr PrefixEntry rescueLineGrip{
         "Rescue Line's Grip", "Rescued ally: skip one brief Slow", RescueLineGripSlowSkip, BaseBit(TESS_WATER_TETHER), Legendary,
     };
@@ -873,10 +887,11 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
+    if (copy.prefix == DawnRelayId && fighter != TESS_RECRUIT_NAVI) return false;
     if (copy.suffix == SharedWellId && fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.prefix == EarlyParryId && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.suffix == EmptyHallId && fighter != TESS_RECRUIT_NONE) return false;
-    if (copy.prefix == FaintlightId && fighter != TESS_RECRUIT_RAURU) return false;
+    if ((copy.prefix == FaintlightId || copy.prefix == LightReturnsId) && fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.prefix == MarkedFocusId && fighter != TESS_RECRUIT_NONE && fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.suffix == NarrowLedgeSuffix && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.suffix == LateReliefSuffix && fighter != TESS_RECRUIT_NONE) return false;
@@ -955,6 +970,18 @@ u32 WornWoundKnotCopy(u8 fighter) {
     return armor && armor->suffix == WoundKnotId && Eligible(fighter, *armor) &&
                    ValidSuffix(*armor, WoundKnotId) ? armor->id : 0;
 }
+u32 WornLightReturnsCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < LightReturnsRules) return 0;
+    const auto* focus = Worn(TESS_RECRUIT_RAURU, TESS_OFF_HAND);
+    return focus && focus->prefix == LightReturnsId && ValidPrefix(*focus, LightReturnsId) ? focus->id : 0;
+}
+
+u32 WornDawnRelayCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < DawnRelayRules) return 0;
+    const auto* lens = Worn(TESS_RECRUIT_NAVI, TESS_OFF_HAND);
+    return lens && lens->prefix == DawnRelayId && ValidPrefix(*lens, DawnRelayId) ? lens->id : 0;
+}
+
 u32 WornFaintlightCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < FaintlightRules) return 0;
     for (const u8 slot : { TESS_ACCESSORY_ONE, TESS_ACCESSORY_TWO }) {
@@ -1113,6 +1140,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
     if (c->wearer && c->wearer != fighter + 1) Tesseract_InvalidateMarkedFocusCopy(c->id);
     if (auto* prior = Worn(fighter, slot)) {
         if (prior != c) Tesseract_InvalidateMarkedFocusCopy(prior->id);
+        if (prior != c && prior->prefix == LightReturnsId) Tesseract_InvalidateLightReturns(prior->id);
         if (prior != c && prior->suffix == SharedWellId) InvalidateSharedWellCopy(prior->id);
         if (prior != c && prior->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(prior->id);
         if (prior != c && prior->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(prior->id);
@@ -1127,6 +1155,7 @@ bool Unequip(u32 id) {
     auto* c = Find(id);
     if (!c || !c->wearer) return false;
     Tesseract_InvalidateMarkedFocusCopy(c->id);
+    if (c->prefix == LightReturnsId) Tesseract_InvalidateLightReturns(c->id);
     if (c->suffix == SharedWellId) InvalidateSharedWellCopy(c->id);
     if (c->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(c->id);
     if (c->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(c->id);
@@ -1292,6 +1321,10 @@ s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const Col
         resistance += ImpactArmorBonus(fighter, hitEffect);
         if (const s32 armor = Tesseract_WoundKnotArmor(play, fighter, &target);
             armor && PurePhysicalContact(play, *hit.acHit, target, hitEffect)) resistance += armor;
+    }
+    if ((affinity == TESS_AFFINITY_FIRE || affinity == TESS_AFFINITY_ICE || affinity == TESS_AFFINITY_MAGIC) &&
+        !Tesseract_CreatureLightRing(hit.acHit) && !Tesseract_CreatureIceBolt(hit.acHit)) {
+        resistance += Tesseract_LightReturnsResistance(play, fighter, &target);
     }
     if (affinity == TESS_AFFINITY_FIRE) resistance += SummitResistance(play, fighter, target);
     if (affinity == TESS_AFFINITY_FIRE || affinity == TESS_AFFINITY_ICE || affinity == TESS_AFFINITY_MAGIC) {
@@ -1890,6 +1923,14 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= SharedWellRules &&
         !copy.suffix && ValidSuffix(copy, SharedWellId) && Dice(Stream::BossSharedWellSuffix, claim)() % 3 == 0) {
         copy.suffix = SharedWellId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= LightReturnsRules &&
+        !copy.prefix && ValidPrefix(copy, LightReturnsId) && Dice(Stream::BossLightReturnsPrefix, claim)() % 3 == 0) {
+        copy.prefix = LightReturnsId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= DawnRelayRules &&
+        !copy.prefix && ValidPrefix(copy, DawnRelayId) && Dice(Stream::BossDawnRelayPrefix, claim)() % 3 == 0) {
+        copy.prefix = DawnRelayId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

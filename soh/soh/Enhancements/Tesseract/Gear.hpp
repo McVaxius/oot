@@ -22,7 +22,8 @@ enum Effect {
     RescueLineGripSlowSkip = 71,
     PostEvasionStagger = 72, IsolatedTargetAim, DispelWeaknessReveal,
     StingturnRecastDelay = 75, EarlyParryStrikeSpeed = 76, MarkedFocusManaReturn = 77, SecondBreathCureRefund = 79, AnsweredCallWindup = 80,
-    SharedWellWardDuration = 82, AllEffectCount
+    SharedWellWardDuration = 82,
+    LightReturnsSpellGuard = 83, DawnRelayPower = 84, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -170,6 +171,12 @@ u32 WornMarkedFocusCopy(u8 fighter);
 u32 WornWoundKnotCopy(u8 fighter);
 constexpr u32 FaintlightFrames = 80;
 u32 WornFaintlightCopy();
+constexpr int LightReturnsResistancePercent = 25;
+constexpr u8 LightReturnsTicks = 65;
+u32 WornLightReturnsCopy();
+constexpr u8 DawnRelayPowerShare = 4;
+constexpr u32 DawnRelayFrames = 80;
+u32 WornDawnRelayCopy();
 s32 EmptyHallAimBonus();
 bool WornWardingBell(u8 fighter);
 bool WornSafePassage();

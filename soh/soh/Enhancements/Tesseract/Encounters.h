@@ -153,6 +153,7 @@ typedef enum {
     TESS_CREATURE_AFTERIMAGE = 185,
     TESS_CREATURE_ECHOING = 187,
     TESS_CREATURE_OPEN_SEAM = 188,
+    TESS_CREATURE_VEILED = 189,
 } TesseractCreatureAffix;
 
 typedef enum {
