@@ -2,15 +2,15 @@
 
 ## 2026-12-14 · America/Toronto
 
-**264/400 verified and committed** (66%). Today opened at 252, so **12 completed today** and **136 remain**. The December 12 report stopped at 248. Four more entries landed that evening. They were Empty Hall, Faintlight, Stagger Debt and Marked Focus.
+**266/400 verified and committed** (66.5%). Today opened at 252, so **14 completed today** and **134 remain**. The December 12 report stopped at 248. Four more entries landed that evening. They were Empty Hall, Faintlight, Stagger Debt and Marked Focus.
 
 | Affix pool | Opening | Committed | Remaining |
 | --- | ---: | ---: | ---: |
-| Creature prefixes | 87 | 88/100 | 12 |
-| Creature suffixes | 50 | 54/100 | 46 |
+| Creature prefixes | 87 | 89/100 | 11 |
+| Creature suffixes | 50 | 55/100 | 45 |
 | Equipment prefixes | 52 | 56/100 | 44 |
 | Equipment suffixes | 63 | 66/100 | 34 |
-| **Total** | **252** | **264/400** | **136** |
+| **Total** | **252** | **266/400** | **134** |
 
 **Windows RC** has passed four of six stages. Campaign progression and rewards are still in verification, and final integrated acceptance remains open. Presentation follows the RC, so four of seven stages have passed overall. Fresh files and New Game+ still use rules 60.
 
@@ -28,14 +28,17 @@
 | Afterimage | A visible copy stayed at the dash origin for 16 updates. The real Wolfos kept target lock and registered its claw. The prior rules showed no copy. | `ec7e85b1f` |
 | Second Breath | The first successful Slow cure restored up to 2 Mana in the native checks. The previous Small Mercy fight covers the potion and cure. | `0edd5dbc8` |
 | Answered Call | Ruto moved Impa 50 units away from danger. Her next Rescue Line started with a 4-update windup instead of 7. The native checks cover Water Guard. | `0edd5dbc8` |
+| Echoing | The same Wolfos replayed its slash once after two cues. Link lost 3 HP on the first hit and 1 HP on the replay in two sequences. | `ec601f312` |
+| Open Seam | A heavy block left the Wolfos unharmed and exposed the opposite flank. The amber cue was visible. Focused native checks verified the extra damage. | `ec601f312` |
 
-Five private Windows sessions on the existing QA131 build covered the two rules 84 suffixes. One Openfield attempt was inconclusive. Release 132 and its private diagnostic build both linked. Two Forest sessions verified Afterimage. Release 133 and QA133 both linked. All 11 Release objects for the Water gear changes compiled against the proposed commit, bringing the total to 51 across eight feature commits. Breakwater, Unsteady Crown and Last Step remain outside the completed count.
+Five private Windows sessions on the existing QA131 build covered the two rules 84 suffixes. One Openfield attempt was inconclusive. Release 132 and its private diagnostic build both linked. Two Forest sessions verified Afterimage. Release 133 and QA133 both linked. Release 134 and QA134 also linked. The isolated Windows checks compiled all 11 affected Release objects for the Water gear and all 19 for the Forest pair. Two Echoing sequences and blocks on both flanks verified the Forest effects in play. Breakwater, Unsteady Crown, Last Step, Clean Spring and Shared Well remain outside the completed count.
 
 **Verification limits**
 
 - We checked the gear rolls for Early Parry and Stingturn and reused earlier tests of the shared award and reload code. Neither item was earned in a fresh Bongo Bongo fight. The Water gear tests used in-memory saves and earlier Morpha rewards for the shared path. No new Morpha drop or cold launch is claimed.
 - The QA133 scorer required Water Guard. The live game showed the bonus being spent on another Rescue Line. The second cast’s completion and payment were not observed. The empty-suffix and rules 85 comparisons used native function tests.
-- The five QA131 games, both Afterimage QA132 games and the Answered Call QA133 game returned `0xC0000409` on close after gameplay. The supervisors verified that they restored the test profiles. The cause of the shutdown error remains open.
+- Clean Spring kept the potion with early Regroup, but the test did not reach the cure. Shared Well reached the Temple entrance without the intended encounter. All 19 selected Release objects for the pair compiled. Neither effect has passed the live check.
+- The five QA131 games, both Afterimage QA132 games, the Answered Call QA133 game, and the QA134 Echoing and Clean Spring games returned `0xC0000409` on close after gameplay. The supervisors verified that they restored the test profiles. The cause of the shutdown error remains open.
 
 **Estimated time to the Windows RC** is 15–18 active days at 12 verified entries per active day. The estimate includes 12 days for affixes and 3–6 days for remaining field checks, regression and integrated acceptance. At 16 entries per day the estimate falls to 12–15 active days. At 8 it rises to 20–23. These are planning scenarios. December 12 closed 17 entries using some earlier work. Today’s results also draw on earlier playtests. The duration of Stage 6 presentation is still unknown. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
