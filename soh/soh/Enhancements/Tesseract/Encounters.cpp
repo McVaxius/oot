@@ -104,6 +104,8 @@ constexpr u16 CreatureVeiledRules = 89;
 constexpr u16 CreatureGlassHallRules = 91;
 constexpr u16 CreatureHoardedSparkRules = 91;
 constexpr u16 CreatureConcealmentRules = 93;
+constexpr u16 CreatureFogcallerRules = 95;
+constexpr u16 CreatureRunecladRules = 95;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -448,6 +450,10 @@ constexpr CreatureAffix Affixes[] = {
       "Briefly reappears when targeted after fading.", "Lock on when only its eyes and glints remain!" },
     { TESS_CREATURE_LANTERN_FLARE, Forest, "of the Lantern Flare",
       "Light damage makes it flash and lose its cloak.", "Use Light to break its cloak!" },
+    { TESS_CREATURE_FOGCALLER, Forest, "Fogcaller",
+      "Mist hides its outline at range.", "Close in or draw it out of the mist!" },
+    { TESS_CREATURE_RUNECLAD, Forest, "Runeclad",
+      "Resists Ice until hurt, then Fire.", "Blue wards Ice. Orange wards Fire!" },
 };
 
 struct Member {
@@ -859,6 +865,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureHoardedSparkRules && affix.id == TESS_CREATURE_HOARDED_SPARK) continue;
         if (save.rulesVersion < CreatureConcealmentRules &&
             (affix.id == TESS_CREATURE_FADING_FOOTPRINTS || affix.id == TESS_CREATURE_LANTERN_FLARE)) continue;
+        if (save.rulesVersion < CreatureFogcallerRules && affix.id == TESS_CREATURE_FOGCALLER) continue;
+        if (save.rulesVersion < CreatureRunecladRules && affix.id == TESS_CREATURE_RUNECLAD) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -3550,6 +3558,12 @@ static u8 NativeHitFighter(PlayState* play, const ColliderInfo* hit) {
     }
 }
 
+extern "C" u8 Tesseract_FarLanternTicks(PlayState* play, Actor* actor) {
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_FADING_FOOTPRINTS) return 0;
+    const u8 extra = TesseractGear::WornFarLanternTicks();
+    return extra && Math_Vec3f_DistXZ(&GET_PLAYER(play)->actor.world.pos, &actor->world.pos) >= 120.0f ? extra : 0;
+}
+
 static bool CreatureLightHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit, s16* away) {
     if (!Tesseract_FieldActive(play) || Tesseract_TrialRunning() || !current.room || !InRoom(play, *current.room) ||
         (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
@@ -4636,7 +4650,8 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
     if (!current.affix || current.affix->id < TESS_CREATURE_LAST_CINDER || !InRoom(play, *current.room) ||
         !attack->actor || !hit->acHitInfo || !(attack->atFlags & AT_TYPE_PLAYER) ||
         ((attack->atFlags & AT_BOUNCED) && current.affix->id != TESS_CREATURE_FADING_CREST &&
-         current.affix->id != TESS_CREATURE_COLD_SHOULDER) || (target->acFlags & (AC_HARD | AC_NO_DAMAGE))) {
+         current.affix->id != TESS_CREATURE_COLD_SHOULDER && current.affix->id != TESS_CREATURE_RUNECLAD) ||
+        (target->acFlags & (AC_HARD | AC_NO_DAMAGE))) {
         return damage;
     }
     const u32 flags = hit->acHitInfo->toucher.dmgFlags;
@@ -4646,6 +4661,20 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
         return halve(damage);
     };
     switch (current.affix->id) {
+        case TESS_CREATURE_RUNECLAD: {
+            const auto* actor = target->actor;
+            if (!actor || actor->id != ACTOR_EN_WF || !CastOwnerActive(play, actor) ||
+                damage <= 1.0f || (target->acFlags & (AC_HIT | AC_BOUNCED)) != AC_HIT ||
+                (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+                target->ac != attack->actor || hit->acHit != attack) break;
+            const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+            const bool body = target == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info;
+            const bool tail = target == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info;
+            if ((!body && !tail) || (wolf.colliderSpheres.base.acFlags & AC_BOUNCED)) break;
+            // The visible rune applies to each positive contribution before the two cylinders are pooled.
+            if (std::bit_floor(flags) & (wolf.fireRune ? FireDamage : IceDamage)) return halveDamage();
+            break;
+        }
         case TESS_CREATURE_COLD_SHOULDER: {
             const auto* source = attack->actor;
             auto* actor = target->actor;

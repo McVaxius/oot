@@ -165,6 +165,10 @@ typedef struct EnWf {
     u32 echoingFrame;
     u8 echoingPhase;
     u8 echoingPursuitTicks;
+    Vec3f fogCenter;
+    u8 fogTicks;
+    u8 fogCooldown;
+    bool fireRune;
     u32 veiledFrame;
     bool veiledUsed;
     bool veiledActive;

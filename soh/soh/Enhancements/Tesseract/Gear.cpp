@@ -98,7 +98,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Rescue Slow skip", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal", "Cast recovery delay", "Basic strike speed", "Weakness spell mana", "", "Cure mana refund", "Rescue support windup",
                                    "", "Healed ally ward duration", "Dispel ally spell resistance", "Light weakness Power share",
                                    "Post-Undertow cast delay", "",
-                                   "", "Missed interrupt delay" };
+                                   "", "Missed interrupt delay",
+                                   "", "Distant reveal" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -125,7 +126,8 @@ enum class Stream : u32 {
     BossStingturnPrefix = 64, BossEarlyParryPrefix = 65, BossMarkedFocusPrefix = 66, BossSecondBreathSuffix = 68, BossAnsweredCallSuffix = 69,
     BossSharedWellSuffix = 71, BossLightReturnsPrefix = 72, BossDawnRelayPrefix = 73,
     BossStolenTimeSuffix = 74,
-    BossCrazegripPrefix = 77
+    BossCrazegripPrefix = 77,
+    BossFarLanternSuffix = 79
 };
 constexpr u8 MarkedFocusId = 50;
 constexpr u8 EarlyParryId = 55;
@@ -215,6 +217,8 @@ constexpr u64 SlowDrawbackBases = BodyGear | BaseBit(TESS_TRAVELER_HOOD) | BaseB
 constexpr u64 GroundFootGear =
     BaseBit(TESS_TRAIL_BOOTS) | BaseBit(TESS_SURESTEP_GREAVES) | BaseBit(TESS_REED_SANDALS);
 
+constexpr u16 RevealHoodRules = 96;
+constexpr u8 FarLanternId = 34;
 constexpr u16 CrazegripRules = 94;
 constexpr u8 CrazegripPrefix = 92;
 
@@ -544,6 +548,9 @@ constexpr u16 AnsweredCallRules = 86;
 constexpr u16 RevealWardRules = 61;
 constexpr u8 CounterspellBellId = 69;
 constexpr u16 CounterspellBellRules = 59;
+constexpr SuffixEntry FarLantern = {
+    "of the Far Lantern", RangedRevealTime, 15, 0, BaseBit(TESS_TRAVELER_HOOD), Magic,
+};
 constexpr SuffixEntry EmptyHall = {
     "of the Empty Hall", IsolatedTargetAim, 128, 0, BaseBit(TESS_SCOUT_BOW), Magic,
 };
@@ -614,6 +621,7 @@ constexpr SuffixEntry LastRemedy = {
 };
 
 static const SuffixEntry* SuffixFor(u8 suffix) {
+    if (suffix == FarLanternId) return &FarLantern;
     if (suffix == static_cast<u8>(PouchSuffix::RescueBow)) return &RescueBow;
     if (suffix == static_cast<u8>(PouchSuffix::FirstAid)) return &FirstAid;
     if (suffix == static_cast<u8>(PouchSuffix::LastRemedy)) return &LastRemedy;
@@ -647,6 +655,10 @@ const char* SuffixName(const TesseractGearCopy& copy) {
 }
 
 std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
+    if (copy.suffix == FarLanternId) {
+        return compact ? "Far lock +15 ticks" :
+                         "Locking onto a hidden foe from 120 units away or farther adds 15 ticks to its temporary reveal.";
+    }
     if (const auto* drawback = FindNamedDrawback(copy.suffix, false)) return drawback->value;
     if (copy.suffix == SharedWellId) {
         const auto duration = std::to_string(SharedWellWardTicks);
@@ -764,6 +776,7 @@ static bool HigherSuffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 }
 
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
+    if (suffix == FarLanternId && copy.tier[0] != Magic) return false;
     if (const auto* drawback = FindNamedDrawback(suffix, false)) return ValidNamedDrawback(copy, *drawback);
     const auto* entry = SuffixFor(suffix);
     if (!entry || !copy.id || !copy.affix[0] || copy.artifact ||
@@ -905,6 +918,7 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
+    if ((copy.suffix == FarLanternId) && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == DawnRelayId && fighter != TESS_RECRUIT_NAVI) return false;
     if (copy.suffix == SharedWellId && fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.prefix == EarlyParryId && fighter != TESS_RECRUIT_NONE) return false;
@@ -992,6 +1006,23 @@ u32 WornLightReturnsCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < LightReturnsRules) return 0;
     const auto* focus = Worn(TESS_RECRUIT_RAURU, TESS_OFF_HAND);
     return focus && focus->prefix == LightReturnsId && ValidPrefix(*focus, LightReturnsId) ? focus->id : 0;
+}
+
+static bool LeadRevealHood(const TesseractGearCopy& copy) {
+    return copy.base == TESS_TRAVELER_HOOD && copy.tier[0] == Magic &&
+           Eligible(TESS_RECRUIT_NONE, copy) && (!copy.prefix || ValidPrefix(copy, copy.prefix)) &&
+           (!copy.suffix || ValidSuffix(copy, copy.suffix)) && ValidNamedDrawbackRoll(copy, true);
+}
+
+static const TesseractGearCopy* WornRevealHood() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RevealHoodRules) return nullptr;
+    const auto* hood = Worn(TESS_RECRUIT_NONE, TESS_HEAD);
+    return hood && LeadRevealHood(*hood) ? hood : nullptr;
+}
+
+u8 WornFarLanternTicks() {
+    const auto* hood = WornRevealHood();
+    return hood && hood->suffix == FarLanternId ? FarLantern.points : 0;
 }
 
 u32 WornCrazegripCopy() {
@@ -1983,6 +2014,14 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         named.affix[0] = -MissedInterruptWindup;
         named.prefix = CrazegripPrefix;
         if (ValidNamedDrawbackRoll(named, true)) copy = named;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= RevealHoodRules &&
+        copy.base == TESS_TRAVELER_HOOD && copy.tier[0] == Magic) {
+        if (!copy.suffix && Dice(Stream::BossFarLanternSuffix, claim)() % 3 == 0) {
+            auto named = copy;
+            named.suffix = FarLanternId;
+            if (LeadRevealHood(named)) copy = named;
+        }
     }
     Grant(copy, claim);
     Play_PerformSave(play);

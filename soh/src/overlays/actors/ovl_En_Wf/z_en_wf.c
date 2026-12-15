@@ -245,6 +245,8 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->afterimageActive = false;
     this->unk_2F4 = 10.0f; // Set and not used
     this->echoingPhase = WOLFOS_ECHOING_NONE;
+    this->fogTicks = this->fogCooldown = 0;
+    this->fireRune = false;
     this->veiledFrame = 0;
     this->concealedDrawFrame = play->gameplayFrames - 2u;
     this->lanternHitFrame = 0;
@@ -1718,6 +1720,10 @@ static u8 EnWf_ApplyHitDamage(EnWf* this, PlayState* play, TesseractCreatureAffi
             Tesseract_CreatureTell(play, &this->actor);
         }
     }
+    if (affix == TESS_CREATURE_RUNECLAD && !this->fireRune && health && health < healthBefore) {
+        this->fireRune = true;
+        Tesseract_CreatureTell(play, &this->actor);
+    }
     if (affix == TESS_CREATURE_MARKED && health && health < healthBefore) {
         Tesseract_MarkedWeaknessLanded(play, &this->actor);
     }
@@ -2724,7 +2730,7 @@ static void EnWf_UpdateCloak(EnWf* this, PlayState* play, TesseractCreatureAffix
     }
     if (affix == TESS_CREATURE_FADING_FOOTPRINTS && acquired &&
         play->gameplayFrames - this->concealedDrawFrame == 1 && this->fadeTicks == WOLFOS_FADE_TICKS) {
-        this->revealTicks = WOLFOS_FOOTPRINT_REVEAL;
+        this->revealTicks = WOLFOS_FOOTPRINT_REVEAL + Tesseract_FarLanternTicks(play, actor);
         Tesseract_CreatureTell(play, actor);
     }
     if (this->revealTicks || !EnWf_CloakAction(this)) {
@@ -2736,6 +2742,39 @@ static void EnWf_UpdateCloak(EnWf* this, PlayState* play, TesseractCreatureAffix
     if (this->fadeTicks == WOLFOS_FADE_TICKS && !(play->gameplayFrames & 3)) {
         EnWf_VeiledTrail(play, &actor->world.pos, 0);
     }
+}
+
+enum { WOLFOS_FOG_TICKS = 40, WOLFOS_FOG_INTERVAL = 120 };
+
+static bool EnWf_FogReady(const EnWf* this, PlayState* play) {
+    const Actor* actor = &this->actor;
+    // Never hide the attack, block, stun or hit reaction. The patch stays where it was called.
+    const bool quiet = this->action == WOLFOS_ACTION_WAIT || this->action == WOLFOS_ACTION_SEARCH_FOR_PLAYER ||
+                       this->action == WOLFOS_ACTION_RUN_AT_PLAYER || this->action == WOLFOS_ACTION_RUN_AROUND_PLAYER ||
+                       this->action == WOLFOS_ACTION_SIDESTEP;
+    return quiet && actor->xzDistToPlayer >= 120.0f && actor->colChkInfo.health &&
+           EnWf_AfterimageRoom(play, actor) && Tesseract_FieldActive(play) && Tesseract_IsEncounterMember(actor) &&
+           (actor->bgCheckFlags & (BGCHECKFLAG_GROUND | BGCHECKFLAG_WALL | BGCHECKFLAG_WATER)) == BGCHECKFLAG_GROUND &&
+           actor->floorBgId == BGCHECK_SCENE && actor->floorPoly && actor->floorPoly->normal.y >= 0x6000 &&
+           !actor->colorFilterTimer && !actor->freezeTimer && !this->fireTimer &&
+           !(actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW);
+}
+
+static void EnWf_UpdateFog(EnWf* this, PlayState* play) {
+    if (this->fogCooldown) --this->fogCooldown;
+    if (this->fogTicks) --this->fogTicks;
+    if (!this->fogCooldown && EnWf_FogReady(this, play)) {
+        this->fogCenter = this->actor.world.pos;
+        this->fogTicks = WOLFOS_FOG_TICKS;
+        this->fogCooldown = WOLFOS_FOG_INTERVAL;
+        Tesseract_CreatureTell(play, &this->actor);
+    }
+}
+
+static bool EnWf_InFog(const EnWf* this, PlayState* play) {
+    const Vec3f* pos = &this->actor.world.pos;
+    return this->fogTicks && EnWf_FogReady(this, play) && fabsf(pos->y - this->fogCenter.y) < 12.0f &&
+           SQ(pos->x - this->fogCenter.x) + SQ(pos->z - this->fogCenter.z) <= SQ(42.0f);
 }
 
 void EnWf_Update(Actor* thisx, PlayState* play) {
@@ -2926,6 +2965,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         EnWf_UpdateCloak(this, play, affix);
         this->lanternHit = false;
     }
+    if (affix == TESS_CREATURE_FOGCALLER) EnWf_UpdateFog(this, play);
     if (affix == TESS_CREATURE_VEILED) {
         EnWf_UpdateVeiled(this, play, before);
     } else {
@@ -3285,6 +3325,73 @@ static void EnWf_DrawAfterimage(EnWf* this, PlayState* play) {
     CLOSE_DISPS(play->state.gfxCtx);
 }
 
+static void EnWf_DrawFog(EnWf* this, PlayState* play) {
+    // Two soft-edged wisps at a world-space anchor. No lingering particles after a close approach.
+    static Vtx mist[] = {
+        {{{  0,   0, 0}, 0, {0,0}, {180,218,217,204}}}, {{{-65,   0, 0}, 0, {0,0}, {85,149,147,0}}},
+        {{{-40,  22, 0}, 0, {0,0}, {156,200,195,0}}},   {{{  0,  31, 0}, 0, {0,0}, {197,226,224,0}}},
+        {{{ 42,  23, 0}, 0, {0,0}, {145,197,190,0}}},   {{{ 65,   0, 0}, 0, {0,0}, {85,149,147,0}}},
+        {{{ 38, -22, 0}, 0, {0,0}, {95,161,149,0}}},    {{{  0, -27, 0}, 0, {0,0}, {63,115,119,0}}},
+        {{{-45, -20, 0}, 0, {0,0}, {95,161,149,0}}},
+    };
+    const Vec3f* p = &this->fogCenter;
+    const f32 drift = 12.0f * Math_SinS((s16)(this->fogTicks * 0x600));
+    OPEN_DISPS(play->state.gfxCtx);
+    Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+    gSPClearGeometryMode(POLY_XLU_DISP++, G_LIGHTING | G_FOG | G_CULL_BACK);
+    gDPSetRenderMode(POLY_XLU_DISP++, G_RM_PASS, G_RM_AA_ZB_XLU_SURF2);
+    gDPSetCombineMode(POLY_XLU_DISP++, G_CC_SHADE, G_CC_PASS2);
+    FrameInterpolation_RecordOpenChild(&this->fogCenter, 0);
+    Matrix_Push();
+    for (s32 i = 0; i < 2; ++i) {
+        Matrix_Translate(p->x, p->y + (i ? 40.0f : 21.0f), p->z, MTXMODE_NEW);
+        Matrix_Mult(&play->billboardMtxF, MTXMODE_APPLY);
+        Matrix_Translate(i ? drift : -drift, 0.0f, i ? 32.0f : 22.0f, MTXMODE_APPLY);
+        gSPMatrix(POLY_XLU_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        gSPVertex(POLY_XLU_DISP++, (uintptr_t)mist, 9, 0);
+        gSP2Triangles(POLY_XLU_DISP++, 0,1,2,0, 0,2,3,0);
+        gSP2Triangles(POLY_XLU_DISP++, 0,3,4,0, 0,4,5,0);
+        gSP2Triangles(POLY_XLU_DISP++, 0,5,6,0, 0,6,7,0);
+        gSP2Triangles(POLY_XLU_DISP++, 0,7,8,0, 0,8,1,0);
+    }
+    Matrix_Pop();
+    FrameInterpolation_RecordCloseChild();
+    Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+
+static void EnWf_DrawRune(EnWf* this, PlayState* play) {
+    // Downward ice and upward fire. Keep the open center and offset clear of the targeting reticle.
+    static Vtx rune[] = {
+        {{{-12,  8, 0}, 0, {0,0}, {255,255,255,255}}}, {{{12, 8, 0}, 0, {0,0}, {255,255,255,255}}},
+        {{{  0,-13, 0}, 0, {0,0}, {255,255,255,255}}}, {{{-6, 4, 0}, 0, {0,0}, {255,255,255,255}}},
+        {{{  6,  4, 0}, 0, {0,0}, {255,255,255,255}}}, {{{ 0,-6, 0}, 0, {0,0}, {255,255,255,255}}},
+    };
+    const Vec3f* p = &this->actor.world.pos;
+    const bool fire = this->fireRune;
+    OPEN_DISPS(play->state.gfxCtx);
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
+    gSPClearGeometryMode(POLY_OPA_DISP++, G_LIGHTING | G_FOG | G_CULL_BACK);
+    gDPSetRenderMode(POLY_OPA_DISP++, G_RM_PASS, G_RM_AA_ZB_OPA_SURF2);
+    gDPSetCombineMode(POLY_OPA_DISP++, G_CC_PRIMITIVE, G_CC_PASS2);
+    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, fire ? 255 : 75, fire ? 119 : 239, fire ? 25 : 255, 255);
+    FrameInterpolation_RecordOpenChild(&this->fireRune, (s32)fire);
+    Matrix_Push();
+    Matrix_Translate(p->x, p->y + 64.0f, p->z, MTXMODE_NEW);
+    Matrix_Mult(&play->billboardMtxF, MTXMODE_APPLY);
+    Matrix_Translate(-27.0f, 0.0f, 0.0f, MTXMODE_APPLY);
+    if (fire) Matrix_RotateZ((f32)M_PI, MTXMODE_APPLY);
+    gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gSPVertex(POLY_OPA_DISP++, (uintptr_t)rune, 6, 0);
+    gSP2Triangles(POLY_OPA_DISP++, 0,1,4,0, 0,4,3,0);
+    gSP2Triangles(POLY_OPA_DISP++, 1,2,5,0, 1,5,4,0);
+    gSP2Triangles(POLY_OPA_DISP++, 2,0,3,0, 2,3,5,0);
+    Matrix_Pop();
+    FrameInterpolation_RecordCloseChild();
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+
 void EnWf_Draw(Actor* thisx, PlayState* play) {
     EnWf* this = (EnWf*)thisx;
 
@@ -3328,7 +3435,12 @@ void EnWf_Draw(Actor* thisx, PlayState* play) {
         const bool cloak = cloaker && this->fadeTicks && !this->lanternBroken && EnWf_CloakAction(this);
         const bool hidden = cloak && this->fadeTicks == WOLFOS_FADE_TICKS;
         const u8 veil = cloak ? (u8)(this->fadeTicks * 30) : EnWf_VeiledTint(this, play);
-        if (flare) {
+        const bool fog = affix == TESS_CREATURE_FOGCALLER && EnWf_InFog(this, play);
+        if (fog) {
+            EnWf_DrawFog(this, play);
+            gDPSetGrayscaleColor(POLY_OPA_DISP++, 122, 173, 164, 224);
+            gSPGrayscale(POLY_OPA_DISP++, true);
+        } else if (flare) {
             gDPSetGrayscaleColor(POLY_OPA_DISP++, 255, 223, 92, this->revealTicks * 30);
             gSPGrayscale(POLY_OPA_DISP++, true);
         } else if (veil && !hidden) {
@@ -3339,8 +3451,12 @@ void EnWf_Draw(Actor* thisx, PlayState* play) {
         SkelAnime_DrawSkeletonOpa(play, &this->skelAnime, hidden ? EnWf_CloakedLimb : EnWf_OverrideLimbDraw,
                                  EnWf_PostLimbDraw, &this->actor);
         if (hidden) this->concealedDrawFrame = play->gameplayFrames;
-        if (flare || (veil && !hidden)) gSPGrayscale(POLY_OPA_DISP++, false);
+        if (fog || flare || (veil && !hidden)) gSPGrayscale(POLY_OPA_DISP++, false);
         if (coldShoulder) Matrix_Pop();
+        if (Tesseract_CreatureAffix(thisx) == TESS_CREATURE_RUNECLAD &&
+            this->action != WOLFOS_ACTION_WAIT_TO_APPEAR && EnWf_AfterimageRoom(play, thisx)) {
+            EnWf_DrawRune(this, play);
+        }
         if (moonSlash && this->moonstruckATFrame == play->gameplayFrames && this->moonstruckSafeClaws == 3) {
             // Both posed spheres now belong to this native AT. Contact itself is optional.
             this->affixClawFrame = play->gameplayFrames;

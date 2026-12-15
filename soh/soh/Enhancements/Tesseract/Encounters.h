@@ -158,6 +158,8 @@ typedef enum {
     TESS_CREATURE_HOARDED_SPARK = 192,
     TESS_CREATURE_FADING_FOOTPRINTS = 193,
     TESS_CREATURE_LANTERN_FLARE = 194,
+    TESS_CREATURE_FOGCALLER = 195,
+    TESS_CREATURE_RUNECLAD = 196,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -187,6 +189,7 @@ void Tesseract_CreatureTell(PlayState* play, Actor* actor);
 bool Tesseract_MarkedAttacksFast(PlayState* play, const Actor* actor);
 void Tesseract_ObserveMarkedWeakness(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 void Tesseract_MarkedWeaknessLanded(PlayState* play, Actor* actor);
+u8 Tesseract_FarLanternTicks(PlayState* play, Actor* actor);
 void Tesseract_ObserveLanternDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated);
 void Tesseract_ObserveCrossedWardDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 void Tesseract_CrossedWardStagger(PlayState* play, Actor* actor);
