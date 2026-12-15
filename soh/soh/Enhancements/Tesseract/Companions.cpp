@@ -4124,7 +4124,14 @@ void SpawnParty() {
                                   Init, Destroy, Update, Draw, nullptr };
             actorId = ActorDB::Instance->AddEntry(entry).entry.id;
         }
-        Actor& link = GET_PLAYER(play)->actor;
+        Player& player = *GET_PLAYER(play);
+        Actor& link = player.actor;
+        // Farore's Wind raises Link after the ground check. Wait for his feet to reach the floor.
+        if (kits[i].id != TESS_RECRUIT_NAVI &&
+            (std::fabs(link.world.pos.y - link.floorHeight) > 1.0f || !Tesseract_SafePartyAnchor(play, player) ||
+             HazardousFloor(play, link.floorPoly, link.floorBgId))) {
+            continue;
+        }
         Actor_Spawn(&play->actorCtx, play, actorId, link.world.pos.x, link.world.pos.y, link.world.pos.z,
                     0, link.shape.rot.y, 0, static_cast<s16>(i));
     }
@@ -4637,6 +4644,19 @@ void Tesseract_ClearGearDefense(u8 fighter) {
     if (fighter == TESS_RECRUIT_SHEIK) counterspellWards.clear();
     borrowedCourage[fighter] = {};
     woundKnot[fighter] = {};
+}
+
+bool Tesseract_FieldLightHit(const Collider* attack, const ColliderInfo* element) {
+    // Area Light also registers through SubmitHit. Use the actual AC contact even after a freeze flash.
+    if (!element || (element->toucher.dmgFlags != DMG_MAGIC_LIGHT && element->toucher.dmgFlags != DMG_ARROW_LIGHT)) {
+        return false;
+    }
+    for (const u8 id : { TESS_RECRUIT_RAURU, TESS_RECRUIT_NAVI }) {
+        const Fighter* caster = active[id];
+        if (caster && attack == &caster->attack.base && element == &caster->attack.info &&
+            attack->actor == &caster->actor) return true;
+    }
+    return false;
 }
 
 bool Tesseract_FieldLightShotYaw(PlayState* play, const Collider* attack, const ColliderInfo* element, s16* yaw) {

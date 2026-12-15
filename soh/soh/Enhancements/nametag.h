@@ -23,6 +23,8 @@ extern "C" {
 void NameTag_RegisterForActorWithOptions(Actor* actor, const char* text, NameTagOptions options);
 // Registers a name tag to an actor. Multiple name tags can exist for the same actor
 void NameTag_RegisterForActor(Actor* actor, const char* text);
+// Use the fitted pack title's spare space for the uncustomized, actor-anchored enemy bar.
+void NameTag_PositionPackBar(struct Actor* actor, float* x, float* y);
 // Remove all name tags registered to a specific actor
 void NameTag_RemoveAllForActor(Actor* actor);
 // Remove all name tags that share the same tag identifier

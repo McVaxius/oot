@@ -168,6 +168,13 @@ typedef struct EnWf {
     u32 veiledFrame;
     bool veiledUsed;
     bool veiledActive;
+    u32 concealedDrawFrame;
+    u32 lanternHitFrame;
+    u8 fadeTicks;
+    u8 revealTicks;
+    bool previouslyFocused;
+    bool lanternHit;
+    bool lanternBroken;
 } EnWf;
 
 typedef enum {

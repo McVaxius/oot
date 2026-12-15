@@ -10,6 +10,7 @@
 #include "soh/Enhancements/nametag.h"
 #include "soh/Notification/Notification.h"
 #include "soh/ObjectExtension/ActorListIndex.h"
+#include "soh/ObjectExtension/ActorMaximumHealth.h"
 #include "soh/ObjectExtension/ObjectExtension.h"
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/ShipInit.hpp"
@@ -102,6 +103,7 @@ constexpr u16 CreatureOpenSeamRules = 87;
 constexpr u16 CreatureVeiledRules = 89;
 constexpr u16 CreatureGlassHallRules = 91;
 constexpr u16 CreatureHoardedSparkRules = 91;
+constexpr u16 CreatureConcealmentRules = 93;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -442,6 +444,10 @@ constexpr CreatureAffix Affixes[] = {
       "Breaking its spell ward releases a ring of slow shards", "Step between the shards when the ward breaks!" },
     { TESS_CREATURE_HOARDED_SPARK, Forest, "of the Hoarded Spark",
       "Stores a spark to add fire to its next bolt.", "Orange sparks warn of a fiery bolt!" },
+    { TESS_CREATURE_FADING_FOOTPRINTS, Forest, "of Fading Footprints",
+      "Briefly reappears when targeted after fading.", "Lock on when only its eyes and glints remain!" },
+    { TESS_CREATURE_LANTERN_FLARE, Forest, "of the Lantern Flare",
+      "Light damage makes it flash and lose its cloak.", "Use Light to break its cloak!" },
 };
 
 struct Member {
@@ -851,6 +857,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureVeiledRules && affix.id == TESS_CREATURE_VEILED) continue;
         if (save.rulesVersion < CreatureGlassHallRules && affix.id == TESS_CREATURE_GLASS_HALL) continue;
         if (save.rulesVersion < CreatureHoardedSparkRules && affix.id == TESS_CREATURE_HOARDED_SPARK) continue;
+        if (save.rulesVersion < CreatureConcealmentRules &&
+            (affix.id == TESS_CREATURE_FADING_FOOTPRINTS || affix.id == TESS_CREATURE_LANTERN_FLARE)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -899,6 +907,7 @@ void Prepare(Member& member, bool lead) {
     actor->colChkInfo.health = static_cast<u8>(std::clamp(std::ceil(actor->colChkInfo.health * current.strength),
                                                           1.0f, 255.0f));
     member.maxHealth = actor->colChkInfo.health;
+    SetActorMaximumHealth(actor, member.maxHealth);
     if (!lead || !current.affix) return;
     if (current.legacy) {
         NameTag_RegisterForActorWithOptions(actor, current.label.c_str(), { "TesseractPack", 58, { 255, 213, 115, 255 }, false });
@@ -3541,7 +3550,7 @@ static u8 NativeHitFighter(PlayState* play, const ColliderInfo* hit) {
     }
 }
 
-static bool HauntboundDirection(PlayState* play, const Collider* receiver, const ColliderInfo* hit, s16* away) {
+static bool CreatureLightHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit, s16* away) {
     if (!Tesseract_FieldActive(play) || Tesseract_TrialRunning() || !current.room || !InRoom(play, *current.room) ||
         (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
         (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT || !hit->acHit || !hit->acHitInfo) return false;
@@ -3558,11 +3567,31 @@ static bool HauntboundDirection(PlayState* play, const Collider* receiver, const
         if (flags != DMG_ARROW_LIGHT || arrow.actor.params != ARROW_LIGHT || arrow.actor.parent ||
             attack != &arrow.collider.base || element != &arrow.collider.info) return false;
         // The detached arrow's flight yaw identifies the incoming direction for Link and co-op alike.
-        *away = arrow.actor.world.rot.y;
+        if (away) *away = arrow.actor.world.rot.y;
         return true;
     }
 
+    if (!away) return Tesseract_FieldLightHit(attack, element);
     return Tesseract_FieldLightShotYaw(play, attack, element, away);
+}
+
+extern "C" void Tesseract_ObserveLanternDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
+                                                u8 accumulated) {
+    auto* actor = receiver ? receiver->actor : nullptr;
+    if (!play || !actor || !hit || actor->id != ACTOR_EN_WF ||
+        Tesseract_CreatureAffix(actor) != TESS_CREATURE_LANTERN_FLARE) return;
+    auto& wolf = *reinterpret_cast<EnWf*>(actor);
+    if (wolf.lanternBroken) return;
+    const u32 frame = play->gameplayFrames;
+    const bool body = receiver == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info;
+    const bool tail = receiver == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info;
+    // Native damage pools the two cylinders. A later non-Light contribution cannot undo a real Light hit.
+    if (!accumulated || wolf.lanternHitFrame != frame) wolf.lanternHit = false;
+    wolf.lanternHitFrame = frame;
+    if ((body || tail) && !(wolf.colliderSpheres.base.acFlags & AC_BOUNCED) &&
+        hit->acHit && (hit->acHit->atFlags & AT_HIT) && CreatureLightHit(play, receiver, hit, nullptr)) {
+        wolf.lanternHit = true;
+    }
 }
 
 static void ObserveHauntboundLight(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
@@ -3578,7 +3607,7 @@ static void ObserveHauntboundLight(PlayState* play, const Collider* receiver, co
     }
 
     s16 away;
-    if (HauntboundDirection(play, receiver, hit, &away)) {
+    if (CreatureLightHit(play, receiver, hit, &away)) {
         wolf.hauntboundHitFrame = play->gameplayFrames;
         wolf.hauntboundYaw = away;
     }

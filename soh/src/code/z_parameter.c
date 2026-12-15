@@ -8,6 +8,7 @@
 #include "soh/Enhancements/gameplaystats.h"
 #include "soh/Enhancements/custom-message/CustomMessageInterfaceAddon.h"
 #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
+#include "soh/Enhancements/nametag.h"
 #include "soh/ShipUtils.h"
 #include "soh/Enhancements/Tesseract/Wallet.h"
 #include "soh/Enhancements/Tesseract/Campaign.h"
@@ -3697,6 +3698,7 @@ void Interface_DrawEnemyHealthBar(TargetContext* targetCtx, PlayState* play) {
             projTargetCenter.y = projTargetCenter.y - healthbar_offsetY + healthbar_actorOffset;
             projTargetCenter.y = CLAMP(projTargetCenter.y, (-SCREEN_HEIGHT / 2) + (scaledHeight / 2),
                                        (SCREEN_HEIGHT / 2) - (scaledHeight / 2));
+            NameTag_PositionPackBar(actor, &projTargetCenter.x, &projTargetCenter.y);
         } else if (anchorType == ENEMYHEALTH_ANCHOR_TOP) {
             projTargetCenter.x = healthbar_offsetX;
             projTargetCenter.y = (SCREEN_HEIGHT / 2) - (scaledHeight / 2) - healthbar_offsetY;

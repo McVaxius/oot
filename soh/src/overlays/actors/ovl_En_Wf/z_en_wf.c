@@ -246,6 +246,10 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->unk_2F4 = 10.0f; // Set and not used
     this->echoingPhase = WOLFOS_ECHOING_NONE;
     this->veiledFrame = 0;
+    this->concealedDrawFrame = play->gameplayFrames - 2u;
+    this->lanternHitFrame = 0;
+    this->fadeTicks = this->revealTicks = 0;
+    this->previouslyFocused = this->lanternHit = this->lanternBroken = false;
     this->veiledUsed = this->veiledActive = false;
 
     Collider_InitJntSph(play, &this->colliderSpheres);
@@ -1678,9 +1682,42 @@ static bool EnWf_CanTakeHit(EnWf* this, TesseractCreatureAffix affix) {
             (this->action == WOLFOS_ACTION_BACKFLIP_AWAY || this->action == WOLFOS_ACTION_TURN_TOWARDS_PLAYER));
 }
 
+enum {
+    WOLFOS_FADE_TICKS = 8,
+    WOLFOS_FOOTPRINT_REVEAL = 30,
+    WOLFOS_LANTERN_FLASH = 8,
+};
+
+static void EnWf_LanternFlash(PlayState* play, const Actor* actor) {
+    // A local burst clear of the red hit filter. No damaging collider or full-screen flash.
+    EffectSsKiraKiraInitParams glint = { 0 };
+    glint.pos = actor->world.pos;
+    glint.pos.y += 37.0f;
+    glint.primColor = (Color_RGBA8){ 255, 250, 204, 255 };
+    glint.envColor = (Color_RGBA8){ 255, 172, 38, 255 };
+    glint.scale = 3000;
+    glint.life = -WOLFOS_LANTERN_FLASH;
+    for (s32 i = 0; i < 4; ++i) {
+        glint.yaw = (s16)(i * 0x4000);
+        glint.velocity.x = 5.0f * Math_SinS(glint.yaw);
+        glint.velocity.z = 5.0f * Math_CosS(glint.yaw);
+        EffectSs_Spawn(play, EFFECT_SS_KIRAKIRA, 128, &glint);
+    }
+}
+
 static u8 EnWf_ApplyHitDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix, bool redHurt) {
     const u8 healthBefore = this->actor.colChkInfo.health;
     const u8 health = Actor_ApplyDamage(&this->actor);
+    if (affix == TESS_CREATURE_LANTERN_FLARE && this->lanternHit &&
+        this->lanternHitFrame == play->gameplayFrames && health < healthBefore) {
+        EnWf_LanternFlash(play, &this->actor);
+        if (health) {
+            this->lanternBroken = true;
+            this->fadeTicks = 0;
+            this->revealTicks = WOLFOS_LANTERN_FLASH;
+            Tesseract_CreatureTell(play, &this->actor);
+        }
+    }
     if (affix == TESS_CREATURE_MARKED && health && health < healthBefore) {
         Tesseract_MarkedWeaknessLanded(play, &this->actor);
     }
@@ -2657,6 +2694,50 @@ static u8 EnWf_VeiledTint(const EnWf* this, PlayState* play) {
     return (u8)(CLAMP_MAX(edge, 4u) * 48u);
 }
 
+static bool EnWf_CloakAction(const EnWf* this) {
+    // Keep the entire guard and attack pose visible. A stunned Wolfos is still a stationary Light target.
+    const bool quiet = this->action == WOLFOS_ACTION_WAIT || this->action == WOLFOS_ACTION_RUN_AT_PLAYER ||
+                       this->action == WOLFOS_ACTION_SEARCH_FOR_PLAYER || this->action == WOLFOS_ACTION_RUN_AROUND_PLAYER ||
+                       this->action == WOLFOS_ACTION_SIDESTEP || this->action == WOLFOS_ACTION_STUNNED;
+    return quiet && !this->fireTimer && !this->actor.freezeTimer &&
+           (!this->actor.colorFilterTimer || this->action == WOLFOS_ACTION_STUNNED);
+}
+
+static void EnWf_UpdateCloak(EnWf* this, PlayState* play, TesseractCreatureAffix affix) {
+    Actor* actor = &this->actor;
+    Player* player = GET_PLAYER(play);
+    const bool focused = player->focusActor == actor;
+    // The player can use friendly movement while carrying a throwable. Check hostility on the target.
+    const bool acquired = focused && !this->previouslyFocused && player->autoLockOnActor != actor &&
+                          player->zTargetActiveTimer == 15 && actor->isTargeted &&
+                          (player->stateFlags1 & PLAYER_STATE1_Z_TARGETING) &&
+                          CHECK_FLAG_ALL(actor->flags, ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE);
+    this->previouslyFocused = focused;
+    if (!actor->colChkInfo.health || !EnWf_AfterimageRoom(play, actor) || !Tesseract_FieldActive(play)) {
+        this->fadeTicks = this->revealTicks = 0;
+        return;
+    }
+
+    if (this->lanternBroken) {
+        if (this->lanternHitFrame != play->gameplayFrames && this->revealTicks) --this->revealTicks;
+        return;
+    }
+    if (affix == TESS_CREATURE_FADING_FOOTPRINTS && acquired &&
+        play->gameplayFrames - this->concealedDrawFrame == 1 && this->fadeTicks == WOLFOS_FADE_TICKS) {
+        this->revealTicks = WOLFOS_FOOTPRINT_REVEAL;
+        Tesseract_CreatureTell(play, actor);
+    }
+    if (this->revealTicks || !EnWf_CloakAction(this)) {
+        this->fadeTicks = 0;
+        if (this->revealTicks) --this->revealTicks;
+        return;
+    }
+    if (this->fadeTicks < WOLFOS_FADE_TICKS) ++this->fadeTicks;
+    if (this->fadeTicks == WOLFOS_FADE_TICKS && !(play->gameplayFrames & 3)) {
+        EnWf_VeiledTrail(play, &actor->world.pos, 0);
+    }
+}
+
 void EnWf_Update(Actor* thisx, PlayState* play) {
     s32 pad;
     EnWf* this = (EnWf*)thisx;
@@ -2841,6 +2922,10 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         this->colliderCylinderTail.dim.yShift = sTailCylinderInit.dim.yShift * height;
     }
 
+    if (affix == TESS_CREATURE_FADING_FOOTPRINTS || affix == TESS_CREATURE_LANTERN_FLARE) {
+        EnWf_UpdateCloak(this, play, affix);
+        this->lanternHit = false;
+    }
     if (affix == TESS_CREATURE_VEILED) {
         EnWf_UpdateVeiled(this, play, before);
     } else {
@@ -3078,6 +3163,13 @@ s32 EnWf_OverrideLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* po
     return false;
 }
 
+static s32 EnWf_CloakedLimb(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void* thisx) {
+    // Leave the eyes visible even if the effect pool is full. Preserve every native post-limb collider transform.
+    EnWf_OverrideLimbDraw(play, limbIndex, dList, pos, rot, thisx);
+    if (limbIndex != WOLFOS_LIMB_EYES) *dList = NULL;
+    return false;
+}
+
 void EnWf_PostLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* thisx) {
     static Vec3f colliderVec = { 1200.0f, 0.0f, 0.0f };
     static Vec3f bodyPartVec = { 0.0f, 0.0f, 0.0f };
@@ -3229,14 +3321,25 @@ void EnWf_Draw(Actor* thisx, PlayState* play) {
                                          thisx->world.pos.z, &flank);
             Matrix_Scale(thisx->scale.x, thisx->scale.y, thisx->scale.z, MTXMODE_APPLY);
         }
-        const u8 veil = EnWf_VeiledTint(this, play);
-        if (veil) {
+        const TesseractCreatureAffix affix = Tesseract_CreatureAffix(thisx);
+        const bool cloaker = (affix == TESS_CREATURE_FADING_FOOTPRINTS || affix == TESS_CREATURE_LANTERN_FLARE) &&
+                             EnWf_AfterimageRoom(play, thisx);
+        const bool flare = cloaker && this->lanternBroken && this->revealTicks;
+        const bool cloak = cloaker && this->fadeTicks && !this->lanternBroken && EnWf_CloakAction(this);
+        const bool hidden = cloak && this->fadeTicks == WOLFOS_FADE_TICKS;
+        const u8 veil = cloak ? (u8)(this->fadeTicks * 30) : EnWf_VeiledTint(this, play);
+        if (flare) {
+            gDPSetGrayscaleColor(POLY_OPA_DISP++, 255, 223, 92, this->revealTicks * 30);
+            gSPGrayscale(POLY_OPA_DISP++, true);
+        } else if (veil && !hidden) {
             // Blend the stock material toward a shadow tint and leave its real alpha and limb transforms intact.
             gDPSetGrayscaleColor(POLY_OPA_DISP++, 52, 103, 92, veil);
             gSPGrayscale(POLY_OPA_DISP++, true);
         }
-        SkelAnime_DrawSkeletonOpa(play, &this->skelAnime, EnWf_OverrideLimbDraw, EnWf_PostLimbDraw, &this->actor);
-        if (veil) gSPGrayscale(POLY_OPA_DISP++, false);
+        SkelAnime_DrawSkeletonOpa(play, &this->skelAnime, hidden ? EnWf_CloakedLimb : EnWf_OverrideLimbDraw,
+                                 EnWf_PostLimbDraw, &this->actor);
+        if (hidden) this->concealedDrawFrame = play->gameplayFrames;
+        if (flare || (veil && !hidden)) gSPGrayscale(POLY_OPA_DISP++, false);
         if (coldShoulder) Matrix_Pop();
         if (moonSlash && this->moonstruckATFrame == play->gameplayFrames && this->moonstruckSafeClaws == 3) {
             // Both posed spheres now belong to this native AT. Contact itself is optional.

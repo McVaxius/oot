@@ -1,6 +1,7 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 
 #include "nametag.h"
+#include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
 #include <vector>
 #include <algorithm>
 #include "soh/frame_interpolation.h"
@@ -18,7 +19,7 @@ extern PlayState* gPlayState;
 float OTRGetAspectRatio(void);
 }
 
-typedef struct {
+struct NameTag {
     Actor* actor;
     std::string text;          // Original text
     std::string processedText; // Text filtered for supported font textures
@@ -29,9 +30,12 @@ typedef struct {
     int16_t yOffset;           // Addition Y offset
     bool noZBuffer;            // Allow rendering over geometry
     bool fitViewport;
+    u32 barFrame = 0;
+    float barX = 0.0f;
+    float barY = 0.0f;
     Mtx* mtx;                  // Allocated Mtx for rendering
     Vtx* vtx;                  // Allocated Vtx for rendering
-} NameTag;
+};
 
 static std::vector<NameTag> nameTags;
 static std::vector<Gfx> nameTagDl;
@@ -50,7 +54,19 @@ void FreeNameTag(NameTag* nameTag) {
     }
 }
 
-void DrawNameTag(PlayState* play, const NameTag* nameTag) {
+// The world pass places the fitted pack tag before the stock HUD draws its target bar.
+extern "C" void NameTag_PositionPackBar(Actor* actor, float* x, float* y) {
+    for (const auto& tag : nameTags) {
+        if (tag.actor == actor && tag.barY > 0.0f && tag.barFrame == gPlayState->state.frames) {
+            *x = tag.barX;
+            *y = SCREEN_HEIGHT * 0.5f - tag.barY;
+            return;
+        }
+    }
+}
+
+void DrawNameTag(PlayState* play, NameTag* nameTag) {
+    nameTag->barY = 0.0f;
     if (nameTag->actor == nullptr || nameTag->actor->draw == nullptr || !nameTag->actor->isDrawn ||
         nameTag->vtx == nullptr || nameTag->mtx == nullptr) {
         return;
@@ -127,6 +143,34 @@ void DrawNameTag(PlayState* play, const NameTag* nameTag) {
         offsetX = (std::clamp(screenX, -insetX + halfTagWidth, insetX - halfTagWidth) - screenX) / unitsX;
         offsetY = (screenY - std::clamp(screenY, insetTop, insetBottom)) / unitsY;
         textboxPadding = 4.0f;
+
+        // Keep the uncustomized actor bar beside the name, above the effect and the targeting triangles.
+        const auto& target = play->actorCtx.targetCtx;
+        if (target.targetedActor == nameTag->actor && nameTag->actor->category == ACTORCAT_ENEMY &&
+            nameTag->tag && strcmp(nameTag->tag, "TesseractPack") == 0 &&
+            CVarGetInteger(CVAR_ENHANCEMENT("EnemyHealthBar"), 0) &&
+            CVarGetInteger(CVAR_COSMETIC("HUD.EnemyHealthBar.PosType"), ENEMYHEALTH_ANCHOR_ACTOR) == ENEMYHEALTH_ANCHOR_ACTOR &&
+            !CVarGetInteger(CVAR_COSMETIC("HUD.EnemyHealthBar.PosX"), 0) &&
+            !CVarGetInteger(CVAR_COSMETIC("HUD.EnemyHealthBar.PosY"), 0) &&
+            !CVarGetInteger(CVAR_COSMETIC("HUD.EnemyHealthBar.Width.Changed"), 0)) {
+            const size_t end = nameTag->processedText.find('\n');
+            if (end != std::string::npos && end > 0) {
+                // Last title glyph's right vertex. The stock bar stays 80 x 12 HUD units as the tag recedes.
+                const float title = (textboxPadding + nameTag->vtx[end * 4 + 1].v.ob[0]) * scale * unitsX;
+                const float row = std::max(2.0f * halfTagWidth, title + 88.0f);
+                const float lift = std::max(0.0f, 13.0f - (16.0f + textboxPadding) * scale * unitsY);
+                if (row <= 2.0f * insetX && insetTop + lift <= insetBottom) {
+                    const float sign = sMirrorWorldActive ? -1.0f : 1.0f;
+                    const float left = std::clamp(sign * screenX - halfTagWidth, -insetX, insetX - row);
+                    const float bottom = std::clamp(screenY, insetTop + lift, insetBottom);
+                    offsetX = (sign * (left + halfTagWidth) - screenX) / unitsX;
+                    offsetY = (screenY - bottom) / unitsY;
+                    nameTag->barX = left + row - 44.0f;
+                    nameTag->barY = bottom - tagHeight - lift + 6.0f;
+                    nameTag->barFrame = play->state.frames;
+                }
+            }
+        }
     }
 
     // Set position, billboard effect, scale (with mirror mode), then center nametag
@@ -205,7 +249,7 @@ void DrawNameTags() {
     bool zbufferEnabled = false;
 
     // Add all the name tags
-    for (const auto& nameTag : nameTags) {
+    for (auto& nameTag : nameTags) {
         // Toggle ZBuffer mode based on last state and next tag
         if (zbufferEnabled == nameTag.noZBuffer) {
             if (nameTag.noZBuffer) {
