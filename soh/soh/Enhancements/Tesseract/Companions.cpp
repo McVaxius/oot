@@ -250,6 +250,12 @@ struct Fighter {
         s8 room;
         u8 ticks;
     } answeredCall;
+    struct {
+        Actor* recipient;
+        u32 copy;
+        u8 recipientId;
+        u8 ticks;
+    } sharedWell;
     AllyWard naviWard;
     AllyWard spellWard;
     Vec3f impaActionPosition, interceptEnd;
@@ -2414,6 +2420,14 @@ bool BreakMagicGuard(Actor* target) {
 
 void CreditHit(Fighter& f);
 
+bool LiveSharedWell(PlayState* play, const Fighter& rauru) {
+    const auto& well = rauru.sharedWell;
+    return well.ticks && !Tesseract_TrialRunning() && !play->roomCtx.status && !play->transitionTrigger &&
+           !play->transitionMode && LivingWardAlly(play, TESS_RECRUIT_RAURU) == &rauru.actor &&
+           LivingWardAlly(play, well.recipientId) == well.recipient &&
+           TesseractGear::WornSharedWellCopy() == well.copy;
+}
+
 void Fire(PlayState* play, Fighter& f) {
     const int id = f.kit->id;
     const bool forgeFollowup = BiggoronField(f) && f.forge.phase == ForgePhase::Windup;
@@ -2541,6 +2555,13 @@ void Fire(PlayState* play, Fighter& f) {
         f.signatureCooldown = f.cooldown + 20;
     }
     if (ward.ticks) {
+        if (mana && IsRauruWard(id, f.action) && f.sharedWell.ticks) {
+            if (LiveSharedWell(play, f) && ward.charges[0].ally == f.sharedWell.recipient &&
+                ward.charges[0].id == f.sharedWell.recipientId) {
+                ward.ticks += TesseractGear::SharedWellWardTicks;
+            }
+            f.sharedWell = {};
+        }
         ward.thirdCupCopy = thirdCupCopy;
         ward.wardingBell = mana && id == TESS_RECRUIT_RAURU && f.action == TESS_ACTION_L40 &&
                            TesseractGear::WornWardingBell(id);
@@ -3133,6 +3154,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.guardSweep = {};
     f.setFeetContact = false;
     if (!keepFieldEffects) {
+        f.sharedWell = {};
         f.naviWard = {};
         f.spellWard = {};
         f.solarWard = {};
@@ -3272,6 +3294,13 @@ void Fight(PlayState* play, Fighter& f) {
                 if (CombatNearby(play, f, revive) &&
                     (revive ? Tesseract_ReviveAlly(f.kit->id, f.remedyRecipient)
                             : Tesseract_UseRedPotion(play, f.kit->id, f.remedyRecipient))) {
+                    if (!revive && !Tesseract_TrialRunning() && f.kit->id == TESS_RECRUIT_RAURU &&
+                        f.remedyRecipient != TESS_RECRUIT_RAURU && f.remedyRecipient != TESS_RECRUIT_NAVI &&
+                        LivingWardAlly(play, f.remedyRecipient) == f.target) {
+                        if (const u32 copy = TesseractGear::WornSharedWellCopy()) {
+                            f.sharedWell = { f.target, copy, f.remedyRecipient, TesseractGear::SharedWellActiveTicks };
+                        }
+                    }
                     Spark(play, f.target->focus.pos, revive ? f.kit->color : Color_RGBA8{ 255, 100, 130, 255 });
                     if (f.remedyRecipient) Sfx_PlaySfxCentered(NA_SE_SY_HP_RECOVER);
                     Tesseract_RecordContribution(f.kit->id, TESS_OUTCOME_SUPPORT);
@@ -3558,6 +3587,9 @@ void Update(Actor* actor, PlayState* play) {
     if (!Tesseract_UpdatePartyHealth(*actor, id, f.down, sheet)) {
         Incapacitate(f);
         return;
+    }
+    if (f.sharedWell.ticks && (!LiveSharedWell(play, f) || --f.sharedWell.ticks == 0)) {
+        f.sharedWell = {};
     }
     if (auto& call = f.answeredCall; call.ticks && call.frame != play->gameplayFrames) {
         call.frame = play->gameplayFrames;
@@ -4339,7 +4371,21 @@ s16 Tesseract_PartyHitGearRecovery(PlayState* play, u8 fighter, const Collider& 
                    AcceptedGearBodyHit(body, hit) ? 8 : 16;
 }
 
+void TesseractGear::InvalidateSharedWellCopy(u32 copy) {
+    if (auto* rauru = active[TESS_RECRUIT_RAURU]; rauru && rauru->sharedWell.copy == copy) {
+        rauru->sharedWell = {};
+    }
+}
+
+void Tesseract_ClearSharedWell(u8 fighter) {
+    if (auto* rauru = active[TESS_RECRUIT_RAURU]; rauru && rauru->sharedWell.ticks &&
+        (fighter == TESS_RECRUIT_RAURU || rauru->sharedWell.recipientId == fighter)) {
+        rauru->sharedWell = {};
+    }
+}
+
 void Tesseract_ClearGearDefense(u8 fighter) {
+    Tesseract_ClearSharedWell(fighter);
     if (fighter == TESS_RECRUIT_RUTO && active[fighter]) active[fighter]->answeredCall = {};
     Tesseract_ClearRescueLineGrip(fighter);
     if (carefulReviveWard.recipient == fighter) carefulReviveWard = {};

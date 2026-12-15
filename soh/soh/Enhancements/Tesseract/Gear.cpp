@@ -95,7 +95,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Heavy windup pushback", "Ward recipient Light resistance", "Safe Passage movement resistance",
                                    "Returning Guard recoil", "Revive ward", "Ward recipient mana", "Counterspell ward", "Ward expiry mana",
                                    "", "Emergency Slow cleanse", "", "", "Water technique damage", "Own potion healing",
-                                   "Rescue Slow skip", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal", "Cast recovery delay", "Basic strike speed", "Weakness spell mana", "", "Cure mana refund", "Rescue support windup" };
+                                   "Rescue Slow skip", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal", "Cast recovery delay", "Basic strike speed", "Weakness spell mana", "", "Cure mana refund", "Rescue support windup",
+                                   "", "Healed ally ward duration" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -119,7 +120,8 @@ enum class Stream : u32 {
     BossSmallMercySuffix = 58,
     BossRescueLineGripPrefix = 61,
     BossEmptyHallSuffix = 62, BossFaintlightPrefix = 63,
-    BossStingturnPrefix = 64, BossEarlyParryPrefix = 65, BossMarkedFocusPrefix = 66, BossSecondBreathSuffix = 68, BossAnsweredCallSuffix = 69
+    BossStingturnPrefix = 64, BossEarlyParryPrefix = 65, BossMarkedFocusPrefix = 66, BossSecondBreathSuffix = 68, BossAnsweredCallSuffix = 69,
+    BossSharedWellSuffix = 71
 };
 constexpr u8 MarkedFocusId = 50;
 constexpr u8 EarlyParryId = 55;
@@ -502,6 +504,7 @@ constexpr u8 WardingBellId = 49;
 constexpr u16 WardingBellRules = 46;
 constexpr u8 SafePassageId = 46;
 constexpr u16 SafePassageRules = 49;
+constexpr u8 SharedWellId = 58;
 constexpr u8 ReturningGuardId = 59;
 constexpr u16 ReturningGuardRules = 54;
 constexpr u8 CarefulReviverId = 61;
@@ -541,6 +544,9 @@ constexpr SuffixEntry WardingBell = {
 };
 constexpr SuffixEntry SafePassage = {
     "of Safe Passage", SafePassageMovementResistance, SafePassageResistance, 0, BaseBit(TESS_WATER_TETHER), Rare,
+};
+constexpr SuffixEntry SharedWell = {
+    "of the Shared Well", SharedWellWardDuration, SharedWellWardTicks, 0, BaseBit(TESS_FIELD_BEAD), Rare,
 };
 constexpr SuffixEntry ReturningGuard = {
     "of the Returning Guard", ReturningGuardStrength, ReturningGuardRecoilReduction, 0, FieldShields, Rare,
@@ -593,6 +599,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == WoundKnotId) return &WoundKnot;
     if (suffix == WardingBellId) return &WardingBell;
     if (suffix == SafePassageId) return &SafePassage;
+    if (suffix == SharedWellId) return &SharedWell;
     if (suffix == ReturningGuardId) return &ReturningGuard;
     if (suffix == CarefulReviverId) return &CarefulReviver;
     if (suffix == SecondWatchId) return &SecondWatch;
@@ -614,6 +621,13 @@ const char* SuffixName(const TesseractGearCopy& copy) {
 
 std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
     if (const auto* drawback = FindNamedDrawback(copy.suffix, false)) return drawback->value;
+    if (copy.suffix == SharedWellId) {
+        const auto duration = std::to_string(SharedWellWardTicks);
+        if (compact) return "Healed ally: ward +" + duration + " ticks";
+        return "After Rauru heals an ally with an assigned Red Potion, his next paid ward lasts " + duration +
+               " ticks longer for that ally. A different recipient spends the opportunity. It expires after " +
+               std::to_string(SharedWellActiveTicks) + " active ticks.";
+    }
     if (copy.suffix == EmptyHallId) {
         return compact ? "Better aim at lone named enemy" :
                          "Manual lock-on improves bow aim against a named enemy with no other active threat nearby.";
@@ -859,6 +873,7 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
+    if (copy.suffix == SharedWellId && fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.prefix == EarlyParryId && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.suffix == EmptyHallId && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == FaintlightId && fighter != TESS_RECRUIT_RAURU) return false;
@@ -1003,6 +1018,14 @@ bool WornSecondBreath() {
     }
     return false;
 }
+u32 WornSharedWellCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < SharedWellRules) return 0;
+    for (const u8 slot : { TESS_ACCESSORY_ONE, TESS_ACCESSORY_TWO }) {
+        const auto* bead = Worn(TESS_RECRUIT_RAURU, slot);
+        if (bead && bead->suffix == SharedWellId && ValidSuffix(*bead, SharedWellId)) return bead->id;
+    }
+    return 0;
+}
 bool WornSmallMercy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < LegendaryRecoveryRules) {
         return false;
@@ -1090,6 +1113,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
     if (c->wearer && c->wearer != fighter + 1) Tesseract_InvalidateMarkedFocusCopy(c->id);
     if (auto* prior = Worn(fighter, slot)) {
         if (prior != c) Tesseract_InvalidateMarkedFocusCopy(prior->id);
+        if (prior != c && prior->suffix == SharedWellId) InvalidateSharedWellCopy(prior->id);
         if (prior != c && prior->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(prior->id);
         if (prior != c && prior->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(prior->id);
         prior->wearer = 0;
@@ -1103,6 +1127,7 @@ bool Unequip(u32 id) {
     auto* c = Find(id);
     if (!c || !c->wearer) return false;
     Tesseract_InvalidateMarkedFocusCopy(c->id);
+    if (c->suffix == SharedWellId) InvalidateSharedWellCopy(c->id);
     if (c->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(c->id);
     if (c->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(c->id);
     c->wearer = 0;
@@ -1861,6 +1886,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= AnsweredCallRules &&
         !copy.suffix && ValidSuffix(copy, AnsweredCallId) && Dice(Stream::BossAnsweredCallSuffix, claim)() % 3 == 0) {
         copy.suffix = AnsweredCallId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= SharedWellRules &&
+        !copy.suffix && ValidSuffix(copy, SharedWellId) && Dice(Stream::BossSharedWellSuffix, claim)() % 3 == 0) {
+        copy.suffix = SharedWellId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

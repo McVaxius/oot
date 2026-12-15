@@ -1,4 +1,5 @@
 #include "Campaign.h"
+#include "Companions.h"
 #include "Encounters.h"
 #include "Gear.hpp"
 #include "GearSave.h"
@@ -180,10 +181,14 @@ bool Tesseract_SetPartySlot(u8 slot, u8 recruit) {
         (recruit != TESS_RECRUIT_NONE && !Tesseract_HasRecruit(recruit))) {
         return false;
     }
+    const u8 previous = party[slot];
     if (recruit != TESS_RECRUIT_NONE && party[1 - slot] == recruit) {
         party[1 - slot] = party[slot];
     }
     party[slot] = recruit;
+    if (previous != TESS_RECRUIT_NONE && !Tesseract_IsInParty(previous)) {
+        Tesseract_ClearSharedWell(previous);
+    }
     return true;
 }
 
@@ -331,6 +336,9 @@ bool Tesseract_AssignFairy(u8 fighter, bool assigned) {
 
 bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
     if (!play || !gSaveContext.ship.tesseractEnabled || (fighter && !Tesseract_IsInParty(fighter))) return false;
+    if (!fighter && gSaveContext.health <= 0) {
+        Tesseract_ClearSharedWell(fighter);
+    }
     u8 available = SLOT_NONE;
     for (u8 slot = SLOT_BOTTLE_1; slot <= SLOT_BOTTLE_4; ++slot) {
         if (gSaveContext.inventory.items[slot] != ITEM_FAIRY) continue;
