@@ -100,7 +100,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Post-Undertow cast delay", "",
                                    "", "Missed interrupt delay",
                                    "", "Distant reveal", "", "Tether Slow reduction",
-                                   "", "Guard spell resist" };
+                                   "Counter spell ward", "Guard spell resist" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -129,8 +129,10 @@ enum class Stream : u32 {
     BossStolenTimeSuffix = 74,
     BossCrazegripPrefix = 77,
     BossFarLanternSuffix = 79,
-    BossRushingWaterSuffix = 81, BossGuardedThoughtSuffix = 83
+    BossRushingWaterSuffix = 81, BossCircleGuardPrefix = 82, BossGuardedThoughtSuffix = 83
 };
+constexpr u16 CircleGuardRules = 100;
+constexpr u8 CircleGuardId = 48;
 constexpr u8 MarkedFocusId = 50;
 constexpr u8 EarlyParryId = 55;
 constexpr u32 GearRules = 2;
@@ -387,6 +389,11 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         DawnRelayPower, BaseBit(TESS_STAR_LENS), Legendary,
     };
     if (prefix == DawnRelayId) return &dawnRelay;
+    static constexpr PrefixEntry circleGuard{
+        "Circle Guard", "Counter +20% spell",
+        CircleGuardSpellWard, BaseBit(TESS_SPIRIT_MIRROR), Rare,
+    };
+    if (prefix == CircleGuardId) return &circleGuard;
     static constexpr PrefixEntry rescueLineGrip{
         "Rescue Line's Grip", "Rescued ally: skip one brief Slow", RescueLineGripSlowSkip, BaseBit(TESS_WATER_TETHER), Legendary,
     };
@@ -439,6 +446,7 @@ static bool HigherAffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 }
 
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
+    if (prefix == CircleGuardId && copy.tier[0] != Rare) return false;
     if (const auto* drawback = FindNamedDrawback(prefix, true)) return ValidNamedDrawback(copy, *drawback);
     const auto* entry = PrefixFor(prefix);
     if (!entry || !copy.id || !copy.affix[0] || copy.artifact ||
@@ -1106,6 +1114,11 @@ bool WornSafePassage() {
     const auto* tether = Worn(TESS_RECRUIT_RUTO, TESS_MAIN_HAND);
     return tether && tether->suffix == SafePassageId && ValidSuffix(*tether, SafePassageId);
 }
+u32 WornCircleGuardCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < CircleGuardRules) return 0;
+    const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
+    return mirror && mirror->prefix == CircleGuardId && ValidPrefix(*mirror, CircleGuardId) ? mirror->id : 0;
+}
 u32 WornStolenTimeCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < StolenTimeRules) return 0;
     const auto* tether = Worn(TESS_RECRUIT_RUTO, TESS_MAIN_HAND);
@@ -1241,6 +1254,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->prefix == LightReturnsId) Tesseract_InvalidateLightReturns(prior->id);
         if (prior != c && prior->suffix == SharedWellId) InvalidateSharedWellCopy(prior->id);
         if (prior != c && prior->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(prior->id);
+        if (prior != c && prior->prefix == CircleGuardId) ClearCircleGuard();
         if (prior != c && prior->suffix == StolenTimeSuffix) ClearStolenTime();
         if (prior != c && prior->prefix == CrazegripPrefix) ClearCrazegrip();
         if (prior != c && prior->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(prior->id);
@@ -1258,6 +1272,7 @@ bool Unequip(u32 id) {
     if (c->prefix == LightReturnsId) Tesseract_InvalidateLightReturns(c->id);
     if (c->suffix == SharedWellId) InvalidateSharedWellCopy(c->id);
     if (c->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(c->id);
+    if (c->prefix == CircleGuardId) ClearCircleGuard();
     if (c->suffix == StolenTimeSuffix) ClearStolenTime();
     if (c->prefix == CrazegripPrefix) ClearCrazegrip();
     if (c->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(c->id);
@@ -1434,6 +1449,7 @@ s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const Col
     }
     if (spell) {
         if (affinity != TESS_AFFINITY_MAGIC) resistance += sheet.effective[TESS_AFFINITY_MAGIC];
+        resistance += Tesseract_CircleGuardResistance(play, fighter, &target);
         resistance += Tesseract_LightReturnsResistance(play, fighter, &target);
         resistance += Tesseract_GuardedThoughtResistance(play, fighter, &target);
         if (affinity == TESS_AFFINITY_FIRE) resistance += SummitResistance(play, fighter, target);
@@ -1456,6 +1472,9 @@ std::string Detail(const TesseractGearCopy& c) {
         const char* value = c.prefix == MarkedFocusId
                                 ? "Paid Rauru Light or Din's Fire on revealed weakness: restores 2 spent Mana"
                                 : PrefixValue(c);
+        if (c.prefix == CircleGuardId) {
+            value = "Land a shield counter to give Nabooru +20% spell resistance for 60 field ticks.";
+        }
         out = std::string(Tiers[PrefixTier(c)]) + " " + prefix + " - " + value;
     }
     if (const char* suffix = SuffixName(c)) {
@@ -2069,6 +2088,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= RushingWaterRules &&
         !copy.suffix && ValidSuffix(copy, RushingWaterId) && Dice(Stream::BossRushingWaterSuffix, claim)() % 3 == 0) {
         copy.suffix = RushingWaterId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= CircleGuardRules &&
+        !copy.prefix && ValidPrefix(copy, CircleGuardId) && Dice(Stream::BossCircleGuardPrefix, claim)() % 3 == 0) {
+        copy.prefix = CircleGuardId;
     }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= GuardedThoughtRules &&
         !copy.suffix && ValidSuffix(copy, GuardedThoughtId) && Dice(Stream::BossGuardedThoughtSuffix, claim)() % 3 == 0) {

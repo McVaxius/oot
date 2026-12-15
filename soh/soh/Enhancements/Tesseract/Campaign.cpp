@@ -189,6 +189,7 @@ bool Tesseract_SetPartySlot(u8 slot, u8 recruit) {
     if (previous != TESS_RECRUIT_NONE && !Tesseract_IsInParty(previous)) {
         if (previous == TESS_RECRUIT_SHEIK) TesseractGear::ClearCrazegrip();
         Tesseract_ClearSharedWell(previous);
+        if (previous == TESS_RECRUIT_NABOORU) TesseractGear::ClearCircleGuard();
         if (previous == TESS_RECRUIT_RUTO) TesseractGear::ClearStolenTime();
     }
     return true;

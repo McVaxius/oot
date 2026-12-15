@@ -26,7 +26,7 @@ enum Effect {
     SharedWellWardDuration = 82,
     LightReturnsSpellGuard = 83, DawnRelayPower = 84, StolenTimeWindup = 85,
     MissedInterruptWindup = 88,
-    RangedRevealTime = 90, TetherSlowReduction = 92, GuardWindupResistance = 94, AllEffectCount
+    RangedRevealTime = 90, TetherSlowReduction = 92, CircleGuardSpellWard = 93, GuardWindupResistance = 94, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -195,6 +195,10 @@ int GuardedThoughtBonus();
 u32 WornCrazegripCopy();
 void ClearCrazegrip();
 constexpr s8 StolenTimeTicks = 3;
+constexpr u8 CircleGuardTicks = 60;
+constexpr int CircleGuardResistancePercent = 20;
+u32 WornCircleGuardCopy();
+void ClearCircleGuard();
 u32 WornStolenTimeCopy();
 void ClearStolenTime();
 bool WornRescueLineGrip();

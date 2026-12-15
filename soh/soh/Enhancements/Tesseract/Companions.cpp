@@ -301,6 +301,14 @@ struct Fighter {
     ForgedHorizonHit horizonHit{};
     decltype(counterpartStagger) riposteStagger{};
     struct {
+        Actor* attacker;
+        u32 copy;
+        u32 impactFrame;
+        u8 health;
+        bool released;
+        bool riposte;
+    } circleReply{};
+    struct {
         EnTestActionFunc action;
         const void* animation;
         float frame;
@@ -368,6 +376,11 @@ struct LightReturnsGrant {
     s16 scene;
     u8 recipient;
 } lightReturns;
+struct CircleGuard {
+    FieldResistanceGrant protection;
+    u32 copy;
+    s16 scene;
+} circleGuard;
 u32 fieldResistanceTick{};
 
 struct PendingElementalHit {
@@ -1247,6 +1260,14 @@ bool LiveAnsweredCall(PlayState* play, const Fighter& ruto) {
            TesseractGear::WornAnsweredCallCopy() == call.copy;
 }
 
+bool LiveCircleGuard(PlayState* play) {
+    return circleGuard.protection.recipient && !Tesseract_TrialRunning() && !play->roomCtx.status &&
+           !play->transitionTrigger && !play->transitionMode && play->sceneNum == circleGuard.scene &&
+           play->roomCtx.curRoom.num == circleGuard.protection.room &&
+           LivingWardAlly(play, TESS_RECRUIT_NABOORU) == circleGuard.protection.recipient &&
+           TesseractGear::WornCircleGuardCopy() == circleGuard.copy;
+}
+
 bool LiveLightReturns(PlayState* play) {
     const auto& grant = lightReturns;
     return grant.protection.recipient && !Tesseract_TrialRunning() && !play->roomCtx.status &&
@@ -1726,6 +1747,44 @@ void ResolveRutoWaterGuard(PlayState* play, Fighter& ruto) {
     }
     ward.charges[0] = {};
     if (!--ward.ticks) ward = {};
+}
+
+// Only the automatic reply to this block can earn the ward. An ordinary later Basic cannot.
+void ObserveCircleGuardDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated) {
+    auto* f = active[TESS_RECRUIT_NABOORU];
+    if (!f || !f->circleReply.released || f->circleReply.attacker != receiver->actor) return;
+    auto& reply = f->circleReply;
+    if (reply.impactFrame != play->gameplayFrames || f->strikeBearingFrame != reply.impactFrame ||
+        f->strikeBearing != StrikeBearing::Melee || !f->recentBlock || f->blockedThreat != reply.attacker ||
+        f->target != reply.attacker || (f->action != TESS_ACTION_BASIC && !IsNabooruRiposte(*f)) ||
+        f->burst || f->recovery || regrouping || Tesseract_TrialRunning() || !FieldActive(play) ||
+        LivingWardAlly(play, TESS_RECRUIT_NABOORU) != &f->actor || TesseractGear::WornCircleGuardCopy() != reply.copy ||
+        hit->acHit != &f->attack.base || hit->acHitInfo != &f->attack.info || receiver->ac != &f->actor ||
+        f->attack.base.actor != &f->actor || !(f->attack.base.atFlags & AT_TYPE_PLAYER) ||
+        (receiver->acFlags & AC_BOUNCED) || (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        !Tesseract_FieldCleaveBodyTakesDamage(receiver) || !Tesseract_FieldCanTarget(play, reply.attacker) ||
+        (accumulated && !reply.health)) {
+        reply = {}; // An unrelated positive contribution makes the same enemy's total ambiguous.
+        return;
+    }
+    reply.health = reply.attacker->colChkInfo.health;
+    reply.riposte = IsNabooruRiposte(*f);
+}
+
+void FinishCircleGuard(PlayState* play, Actor* target, bool riposte, bool stagger = false) {
+    auto* f = active[TESS_RECRUIT_NABOORU];
+    if (!f || !f->circleReply.health || f->circleReply.attacker != target ||
+        f->circleReply.riposte != riposte) return;
+    const auto reply = f->circleReply;
+    f->circleReply = {};
+    if (!FieldActive(play) || Tesseract_TrialRunning() || regrouping || reply.impactFrame != play->gameplayFrames ||
+        f->blockedThreat != target || LivingWardAlly(play, TESS_RECRUIT_NABOORU) != &f->actor ||
+        TesseractGear::WornCircleGuardCopy() != reply.copy ||
+        (stagger ? target->freezeTimer != 5 : target->colChkInfo.health >= reply.health)) return;
+
+    circleGuard = { { &f->actor, play->gameplayFrames, play->roomCtx.curRoom.num, TesseractGear::CircleGuardTicks },
+                    reply.copy, play->sceneNum };
+    Spark(play, f->actor.focus.pos, f->kit->color);
 }
 
 bool IsFocusedMark(const Fighter& f) {
@@ -3282,6 +3341,10 @@ void ResolveHit(PlayState* play, Fighter& f) {
             if (id == TESS_RECRUIT_NABOORU || practice) {
                 const u16 previousFreeze = hit->freezeTimer;
                 hit->freezeTimer = std::max<u16>(hit->freezeTimer, 5);
+                // The upgraded reply freezes before the enemy can process HP. Require its own fresh stagger.
+                if (!previousFreeze && id == TESS_RECRUIT_NABOORU && !practice && hit == f.blockedThreat) {
+                    FinishCircleGuard(play, hit, false, true);
+                }
                 if (!previousFreeze && id == TESS_RECRUIT_NABOORU && !practice && !regrouping &&
                     Tesseract_CreatureAffix(hit) == TESS_CREATURE_CROSSED_WARD && FieldActive(play) &&
                     LivingWardAlly(play, id) == &f.actor && f.attack.base.actor == &f.actor) {
@@ -3323,6 +3386,7 @@ void Animate(Fighter& f, PlayState* play) {
 }
 
 void Cancel(Fighter& f, bool keepFieldEffects = false) {
+    f.circleReply = {};
     f.crazegrip.intentCopy = f.crazegrip.shotCopy = 0;
     f.brightchannelTarget = nullptr;
     if (f.interceptSecond && f.interceptHit.body) f.attack.base.atFlags &= ~AT_ON;
@@ -3593,6 +3657,10 @@ void Fight(PlayState* play, Fighter& f) {
                 }
             }
             return;
+        }
+        if (f.circleReply.copy && f.recentBlock && f.blockedThreat == f.circleReply.attacker) {
+            f.circleReply.released = true;
+            f.circleReply.impactFrame = play->gameplayFrames + 1;
         }
         if (nabooruField && f.heavyBlock) {
             if (ChoosesNabooruRiposte(play, f)) {
@@ -4201,6 +4269,7 @@ void FinishNabooruRiposte(Actor* target) {
         !IsNabooruRiposte(*nabooru) || LivingWardAlly(play, TESS_RECRUIT_NABOORU) != &nabooru->actor ||
         nabooru->blockedThreat != target ||
         target->colChkInfo.health >= pending.health) return;
+    FinishCircleGuard(play, target, true);
     Tesseract_RecordContribution(TESS_RECRUIT_NABOORU, TESS_OUTCOME_HIT);
     if (target->colChkInfo.health && Tesseract_FieldCanTarget(play, target)) {
         target->freezeTimer = std::max<u16>(target->freezeTimer, 10);
@@ -4304,6 +4373,7 @@ void FinishGuardSweep(Actor* target) {
 }
 
 void Forget(void* ref) {
+    if (ref == circleGuard.protection.recipient) circleGuard = {};
     if (ref == lightReturns.caster || ref == lightReturns.protection.recipient) lightReturns = {};
     if (auto* rauru = active[TESS_RECRUIT_RAURU]; rauru && ref == rauru->lightReturnsBubble) {
         rauru->lightReturnsCastCopy = 0;
@@ -4374,6 +4444,7 @@ void Forget(void* ref) {
             f->body.base.ac = nullptr;
         }
         if (f->blockedThreat == ref) {
+            f->circleReply = {};
             f->riposteSwing = {};
             f->blockedThreat = nullptr;
             f->setFeetContact = false;
@@ -4531,6 +4602,12 @@ void Register() {
         const u32 frame = gPlayState->gameplayFrames;
         const bool resistanceTick = fieldActive && frame != fieldResistanceTick;
         fieldResistanceTick = frame;
+        if (auto* f = active[TESS_RECRUIT_NABOORU]; f && f->circleReply.copy &&
+            (f->blockedThreat != f->circleReply.attacker || !f->recentBlock ||
+             (f->circleReply.released && frame + 1 != f->circleReply.impactFrame))) f->circleReply = {};
+        if (circleGuard.protection.recipient &&
+            (!LiveCircleGuard(gPlayState) || (resistanceTick && frame != circleGuard.protection.frame &&
+                                             --circleGuard.protection.ticks == 0))) circleGuard = {};
         if (lightReturns.protection.recipient &&
             (!LiveLightReturns(gPlayState) || (resistanceTick && frame != lightReturns.protection.frame &&
                                              --lightReturns.protection.ticks == 0))) lightReturns = {};
@@ -4560,6 +4637,7 @@ void Register() {
     });
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
         lightReturns = {};
+        circleGuard = {};
         markedFocusReveals.clear();
         dawnRelayMarks.clear();
         markedFocusHits.clear();
@@ -4598,6 +4676,17 @@ void TesseractGear::InvalidateAnsweredCallCopy(u32 copy) {
     if (auto* ruto = active[TESS_RECRUIT_RUTO]; ruto && ruto->answeredCall.copy == copy) {
         ruto->answeredCall = {};
     }
+}
+
+void TesseractGear::ClearCircleGuard() {
+    if (auto* f = active[TESS_RECRUIT_NABOORU]) f->circleReply = {};
+    circleGuard = {};
+}
+
+int Tesseract_CircleGuardResistance(PlayState* play, u8 fighter, const Actor* recipient) {
+    return fighter == TESS_RECRUIT_NABOORU && play &&
+           FieldResistanceActive(play, fighter, recipient, circleGuard.protection) && LiveCircleGuard(play)
+               ? TesseractGear::CircleGuardResistancePercent : 0;
 }
 
 int Tesseract_LightReturnsResistance(PlayState* play, u8 fighter, const Actor* recipient) {
@@ -4702,6 +4791,7 @@ void Tesseract_ClearSharedWell(u8 fighter) {
 }
 
 void Tesseract_ClearGearDefense(u8 fighter) {
+    if (fighter == TESS_RECRUIT_NABOORU) TesseractGear::ClearCircleGuard();
     if (fighter == TESS_RECRUIT_SHEIK) TesseractGear::ClearCrazegrip();
     Tesseract_ClearSharedWell(fighter);
     if (fighter == TESS_RECRUIT_RAURU || fighter == lightReturns.recipient) lightReturns = {};
@@ -5012,6 +5102,7 @@ void Tesseract_ObserveElementalHit(PlayState* play, u8 fighter, const Collider* 
 }
 
 extern "C" void Tesseract_MarkedFocusDamageLanded(Actor* target, u8 healthBefore) {
+    FinishCircleGuard(gPlayState, target, false);
     if (!dawnRelayMarks.empty()) FinishDawnRelayDamage(gPlayState, target, healthBefore);
     if (markedFocusHits.empty()) return;
     const auto hit = std::find_if(markedFocusHits.begin(), markedFocusHits.end(),
@@ -5039,6 +5130,7 @@ extern "C" void Tesseract_RecordPaidDinsFire(PlayState* play, const Actor* spell
 
 extern "C" void Tesseract_ObserveMarkedFocusDamage(PlayState* play, const Collider* receiver,
                                                   const ColliderInfo* hit, u8 accumulated) {
+    ObserveCircleGuardDamage(play, receiver, hit, accumulated);
     if (!dawnRelayMarks.empty()) ObserveDawnRelayDamage(play, receiver, hit, accumulated);
     if (!MarkedFocusField(play)) return;
     Actor* target = receiver->actor;
@@ -5841,6 +5933,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                     !(attack->atFlags & AT_BOUNCED) && target == LivingWardAlly(play, id) &&
                     VisibleInRoom(play, threat) && CanReach(play, f, threat, f.kit->range) && Clear(play, Origin(f), *hit);
             }
+            f.circleReply = {};
             if (id == TESS_RECRUIT_NABOORU) f.riposteSwing = {};
             if (id == TESS_RECRUIT_NABOORU && !f.burst && !Tesseract_TrialRunning() && !projectile && realContact &&
                 receiver == &f.body.base && receiverInfo == &f.body.info && target == LivingWardAlly(play, id) &&
@@ -5899,6 +5992,13 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                     EquippedBasicPrefix(id, BasicPrefix::Stalwart);
                 f.target = threat;
                 f.follow = cleanBlock || stalwart ? 1 : 2;
+                if (id == TESS_RECRUIT_NABOORU && realContact && !projectile && !(attack->atFlags & AT_BOUNCED) &&
+                    !(receiver->acFlags & AC_HARD) && !Tesseract_TrialRunning() && FieldActive(play) &&
+                    LivingWardAlly(play, id) == &f.actor) {
+                    if (const u32 copy = TesseractGear::WornCircleGuardCopy()) {
+                        f.circleReply = { threat, copy };
+                    }
+                }
                 f.quickCounter = cleanBlock;
                 if (cleanBlock) {
                     Tesseract_CreaturePackmateParried(play, attack, attackInfo);
