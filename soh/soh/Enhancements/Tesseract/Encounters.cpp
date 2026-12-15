@@ -106,6 +106,8 @@ constexpr u16 CreatureHoardedSparkRules = 91;
 constexpr u16 CreatureConcealmentRules = 93;
 constexpr u16 CreatureFogcallerRules = 95;
 constexpr u16 CreatureRunecladRules = 95;
+constexpr u16 CreatureChannelRules = 99;
+constexpr Color_RGBA8 ReformingColor{ 192, 132, 255, 255 };
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -454,6 +456,8 @@ constexpr CreatureAffix Affixes[] = {
       "Mist hides its outline at range.", "Close in or draw it out of the mist!" },
     { TESS_CREATURE_RUNECLAD, Forest, "Runeclad",
       "Resists Ice until hurt, then Fire.", "Blue wards Ice. Orange wards Fire!" },
+    { TESS_CREATURE_REFORMING, Forest, "Reforming",
+      "Channels for 3 seconds to rebuild one broken ward", "Hit or stun it during the violet glow!" },
 };
 
 struct Member {
@@ -670,6 +674,7 @@ struct Encounter {
     bool exposedArmored = false;
     bool emberArmorBroken = false;
     bool wardReady = false;
+    bool reformingBroken = false;
     s16 wardCooldown = 0;
     u32 prismaticElement = 0;
     const Actor* absorbedFire = nullptr;
@@ -701,6 +706,10 @@ bool IsFollowupCast(TesseractCreatureAffix id) {
            id == TESS_CREATURE_HOARDED_SPARK;
 }
 
+bool IsWolfosChannel(TesseractCreatureAffix id) {
+    return id == TESS_CREATURE_REFORMING;
+}
+
 bool IsCreatureFieldCast(TesseractCreatureAffix id) {
     return id == TESS_CREATURE_ROOTCALLING || id == TESS_CREATURE_MASKWEAVING;
 }
@@ -719,7 +728,7 @@ bool IsSonicPulseCast(TesseractCreatureAffix id) {
 }
 
 bool IsCreatureCast(TesseractCreatureAffix id) {
-    if (id == TESS_CREATURE_DRUM_NEEDLE) return true;
+    if (id == TESS_CREATURE_DRUM_NEEDLE || IsWolfosChannel(id)) return true;
     if (id == TESS_CREATURE_HARVEST_MOON) return true;
     return IsArcingStoneCast(id) ||
            IsSonicPulseCast(id) || (id >= TESS_CREATURE_GRAVELSPITTING && id <= TESS_CREATURE_RICOCHETING) ||
@@ -867,6 +876,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             (affix.id == TESS_CREATURE_FADING_FOOTPRINTS || affix.id == TESS_CREATURE_LANTERN_FLARE)) continue;
         if (save.rulesVersion < CreatureFogcallerRules && affix.id == TESS_CREATURE_FOGCALLER) continue;
         if (save.rulesVersion < CreatureRunecladRules && affix.id == TESS_CREATURE_RUNECLAD) continue;
+        if (save.rulesVersion < CreatureChannelRules && IsWolfosChannel(affix.id)) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -3412,7 +3422,7 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
             Tesseract_ClearRescueLineGrip(fighter);
             return;
         }
-        ApplyTimedSlow(play, target, fighter, 40, guarding, true);
+        ApplyTimedSlow(play, target, fighter, 40 - TesseractGear::RushingWaterTicks(fighter), guarding, true);
         DefenseSparks(play, target, { 150, 205, 255, 255 });
         return;
     }
@@ -4155,6 +4165,11 @@ extern "C" void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor) {
         DefenseSparks(play, actor, UnspentWrathColor);
         return;
     }
+    if (IsWolfosChannel(affix)) {
+        // The hit already replaced the channel action, so there is no delayed release to cancel.
+        DefenseSparks(play, actor, { 98, 247, 205, 255 });
+        return;
+    }
     if (affix == TESS_CREATURE_MASKWEAVING && current.maskWardUntil) {
         current.maskWardUntil = 0;
         DefenseSparks(play, actor, MaskWardColor);
@@ -4861,7 +4876,8 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
     const bool lens = affix == TESS_CREATURE_ICE_LENS;
     const bool mask = affix == TESS_CREATURE_MASKWEAVING;
     const bool glass = affix == TESS_CREATURE_GLASS_HALL;
-    if ((affix != TESS_CREATURE_PLATED && affix != TESS_CREATURE_WARDED && !glass && !lens && !mask &&
+    const bool reform = affix == TESS_CREATURE_REFORMING;
+    if ((affix != TESS_CREATURE_PLATED && affix != TESS_CREATURE_WARDED && !reform && !glass && !lens && !mask &&
          affix != TESS_CREATURE_STOLEN_LIGHT) || !InRoom(play, *current.room)) return false;
     const u32 flags = attackInfo->toucher.dmgFlags;
     auto* source = attack->actor;
@@ -4902,8 +4918,9 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
     if (!(flags & (lens ? IceDamage : (FireDamage | IceDamage | LightDamage))) || !damaging) {
         return false;
     }
-    if (glass && (!source || actor->id != ACTOR_EN_WF || actor != LivePackMember(current.members[0]))) return false;
-    if (mask || glass) {
+    if ((glass || reform) && (!source || actor->id != ACTOR_EN_WF || actor != LivePackMember(current.members[0]))) return false;
+    if (reform && !(attack->atFlags & AT_TYPE_PLAYER)) return false;
+    if (mask || glass || reform) {
         const auto* wolf = reinterpret_cast<const EnWf*>(actor);
         if ((mask && !MaskWardActive(play, actor)) ||
             (receiver != &wolf->colliderCylinderBody.base && receiver != &wolf->colliderCylinderTail.base)) return false;
@@ -4924,7 +4941,8 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
         }
     } else if (!mask) {
         current.wardReady = false;
-        current.wardCooldown = 110;
+        if (reform) current.reformingBroken = true;
+        else current.wardCooldown = 110;
         if (glass) {
             // Fix all eight lanes at the break. The ring finishes well before the next ward can form.
             Tesseract_CreatureTell(play, actor);
@@ -4955,7 +4973,10 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
 
 extern "C" void Tesseract_CreatureWardUpdate(PlayState* play, Actor* actor) {
     const auto affix = Tesseract_CreatureAffix(actor);
-    if ((affix != TESS_CREATURE_WARDED && affix != TESS_CREATURE_GLASS_HALL) || !InRoom(play, *current.room)) return;
+    const bool reform = affix == TESS_CREATURE_REFORMING;
+    if ((!reform && affix != TESS_CREATURE_WARDED && affix != TESS_CREATURE_GLASS_HALL) ||
+        !InRoom(play, *current.room)) return;
+    if (reform && (current.reformingBroken || actor != LivePackMember(current.members[0]))) return;
     if (current.wardCooldown > 0 && --current.wardCooldown > 0) return;
     const Color_RGBA8 blue{ 117, 206, 255, 255 };
     if (!current.wardReady) {
@@ -5604,6 +5625,11 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
     if (!actor->floorPoly || actor->floorPoly->normal.y < 0x4000 || !SafeFloor(play, ground)) return false;
     const auto property = func_80041EA4(&play->colCtx, actor->floorPoly, actor->floorBgId);
     if (property == FLOOR_PROPERTY_5 || property == FLOOR_PROPERTY_12) return false;
+    if (IsWolfosChannel(id)) {
+        if (distance < 45.0f || distance > 170.0f || !ClearLine(play, start, aim) ||
+            !FormationCombatLive(play) || !PackLeadStanding(actor)) return false;
+        return current.reformingBroken && !current.wardReady;
+    }
     if (IsSonicPulseCast(id)) {
         return distance >= 20.0f && distance <= 64.0f && ClearLine(play, start, aim);
     }
@@ -5667,6 +5693,26 @@ extern "C" bool Tesseract_BeginDrumNeedle(PlayState* play, Actor* actor, s16* ya
     current.drumNeedleOrigin = ground;
     *yaw = bearing;
     return true;
+}
+
+// Called only by the live channel action, after native damage and stun have had their turn.
+extern "C" bool Tesseract_AdvanceWolfosChannel(PlayState* play, Actor* actor) {
+    const auto id = Tesseract_CreatureAffix(actor);
+    if (!IsWolfosChannel(id) || !CastOwnerActive(play, actor) || !FormationCombatLive(play) ||
+        actor->id != ACTOR_EN_WF || actor->freezeTimer || !PackLeadStanding(actor)) return false;
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    if (wolf.action != WOLFOS_ACTION_AFFIX || wolf.affixTicks < wolf.affixActiveTicks) return false;
+    if (!current.reformingBroken || current.wardReady) return false;
+
+    const s16 left = wolf.affixTicks - wolf.affixActiveTicks;
+    if (left > 0) {
+        if (left % 5 == 0) DefenseSparks(play, actor, ReformingColor);
+        return true;
+    }
+
+    current.reformingBroken = false;
+    Tesseract_CreatureWardUpdate(play, actor);
+    return false;
 }
 
 extern "C" s16 Tesseract_BeginCreatureFieldCast(PlayState* play, Actor* actor, s16 yaw) {

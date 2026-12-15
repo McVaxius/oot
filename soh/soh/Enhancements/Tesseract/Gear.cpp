@@ -99,7 +99,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "", "Healed ally ward duration", "Dispel ally spell resistance", "Light weakness Power share",
                                    "Post-Undertow cast delay", "",
                                    "", "Missed interrupt delay",
-                                   "", "Distant reveal" };
+                                   "", "Distant reveal", "", "Tether Slow reduction" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -127,7 +127,8 @@ enum class Stream : u32 {
     BossSharedWellSuffix = 71, BossLightReturnsPrefix = 72, BossDawnRelayPrefix = 73,
     BossStolenTimeSuffix = 74,
     BossCrazegripPrefix = 77,
-    BossFarLanternSuffix = 79
+    BossFarLanternSuffix = 79,
+    BossRushingWaterSuffix = 81
 };
 constexpr u8 MarkedFocusId = 50;
 constexpr u8 EarlyParryId = 55;
@@ -219,6 +220,8 @@ constexpr u64 GroundFootGear =
 
 constexpr u16 RevealHoodRules = 96;
 constexpr u8 FarLanternId = 34;
+constexpr u16 RushingWaterRules = 98;
+constexpr u8 RushingWaterId = 39;
 constexpr u16 CrazegripRules = 94;
 constexpr u8 CrazegripPrefix = 92;
 
@@ -548,6 +551,9 @@ constexpr u16 AnsweredCallRules = 86;
 constexpr u16 RevealWardRules = 61;
 constexpr u8 CounterspellBellId = 69;
 constexpr u16 CounterspellBellRules = 59;
+constexpr SuffixEntry RushingWater = {
+    "of Rushing Water", TetherSlowReduction, 10, 0, BaseBit(TESS_REED_SANDALS), Magic,
+};
 constexpr SuffixEntry FarLantern = {
     "of the Far Lantern", RangedRevealTime, 15, 0, BaseBit(TESS_TRAVELER_HOOD), Magic,
 };
@@ -621,6 +627,7 @@ constexpr SuffixEntry LastRemedy = {
 };
 
 static const SuffixEntry* SuffixFor(u8 suffix) {
+    if (suffix == RushingWaterId) return &RushingWater;
     if (suffix == FarLanternId) return &FarLantern;
     if (suffix == static_cast<u8>(PouchSuffix::RescueBow)) return &RescueBow;
     if (suffix == static_cast<u8>(PouchSuffix::FirstAid)) return &FirstAid;
@@ -655,6 +662,9 @@ const char* SuffixName(const TesseractGearCopy& copy) {
 }
 
 std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
+    if (copy.suffix == RushingWaterId) {
+        return compact ? "Tether -10 ticks" : "Enemy tethers slow you for 10 fewer ticks before Slow resistance.";
+    }
     if (copy.suffix == FarLanternId) {
         return compact ? "Far lock +15 ticks" :
                          "Locking onto a hidden foe from 120 units away or farther adds 15 ticks to its temporary reveal.";
@@ -776,7 +786,7 @@ static bool HigherSuffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 }
 
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
-    if (suffix == FarLanternId && copy.tier[0] != Magic) return false;
+    if ((suffix == FarLanternId || suffix == RushingWaterId) && copy.tier[0] != Magic) return false;
     if (const auto* drawback = FindNamedDrawback(suffix, false)) return ValidNamedDrawback(copy, *drawback);
     const auto* entry = SuffixFor(suffix);
     if (!entry || !copy.id || !copy.affix[0] || copy.artifact ||
@@ -1018,6 +1028,13 @@ static const TesseractGearCopy* WornRevealHood() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RevealHoodRules) return nullptr;
     const auto* hood = Worn(TESS_RECRUIT_NONE, TESS_HEAD);
     return hood && LeadRevealHood(*hood) ? hood : nullptr;
+}
+
+u8 RushingWaterTicks(u8 fighter) {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RushingWaterRules) return 0;
+    const auto* sandals = Worn(fighter, TESS_FEET);
+    return sandals && sandals->suffix == RushingWaterId && Eligible(fighter, *sandals) &&
+           ValidSuffix(*sandals, RushingWaterId) ? RushingWater.points : 0;
 }
 
 u8 WornFarLanternTicks() {
@@ -2022,6 +2039,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
             named.suffix = FarLanternId;
             if (LeadRevealHood(named)) copy = named;
         }
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= RushingWaterRules &&
+        !copy.suffix && ValidSuffix(copy, RushingWaterId) && Dice(Stream::BossRushingWaterSuffix, claim)() % 3 == 0) {
+        copy.suffix = RushingWaterId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

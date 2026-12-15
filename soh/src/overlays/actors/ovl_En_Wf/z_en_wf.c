@@ -1932,6 +1932,7 @@ typedef enum {
     WOLFOS_AFFIX_CAST,
     WOLFOS_AFFIX_LIGHTFOOT,
     WOLFOS_AFFIX_BRACE,
+    WOLFOS_AFFIX_CHANNEL,
 } EnWfAffixMotion;
 
 bool EnWf_IsEscaping(const EnWf* this) {
@@ -1973,6 +1974,10 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
     s16 left = --this->affixTicks;
 
     SkelAnime_Update(&this->skelAnime);
+    if (motion == WOLFOS_AFFIX_CHANNEL) {
+        if (!Tesseract_AdvanceWolfosChannel(play, actor)) EnWf_SetupWait(this);
+        return;
+    }
     if (left > this->affixActiveTicks) {
         if (EnWf_IsSparkCast(affix) && left % 4 == 0) {
             const f32 radius = 16.0f + (this->affixActiveTicks + 34 - left) * 1.5f;
@@ -2094,7 +2099,7 @@ static void EnWf_StartAffix(EnWf* this, PlayState* play, EnWfAffixMotion motion,
     this->slashStatus = 0;
     this->actor.speedXZ = 0.0f;
     this->actor.shape.rot.y = this->actor.yawTowardsPlayer;
-    if (motion == WOLFOS_AFFIX_BRACE) {
+    if (motion == WOLFOS_AFFIX_BRACE || motion == WOLFOS_AFFIX_CHANNEL) {
         Animation_Change(&this->skelAnime, &gWolfosBlockingAnim, 0.0f, 0.0f,
                          Animation_GetLastFrame(&gWolfosBlockingAnim), ANIMMODE_ONCE_INTERP, -3.0f);
     } else {
@@ -2276,6 +2281,13 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
             if (Tesseract_CreatureCastReady(play, actor, toward)) {
                 const bool bell = affix == TESS_CREATURE_BELLHEADED || affix == TESS_CREATURE_ECHO_CHAMBER;
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, bell ? 15 : 19, 13);
+            }
+            break;
+        case TESS_CREATURE_REFORMING:
+            if (Tesseract_CreatureCastReady(play, actor, toward)) {
+                // TryAffix runs just before the first action update. Leave 60 full interrupt windows.
+                const s16 channel = 60;
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_CHANNEL, toward, channel + 1, 1);
             }
             break;
         case TESS_CREATURE_ROOTCALLING:
@@ -2808,7 +2820,8 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
 
     if (affix == TESS_CREATURE_EXPOSED && before == WOLFOS_ACTION_SLASH) {
         Tesseract_CreatureArmorOnContact(play, &this->actor, &this->colliderSpheres.base);
-    } else if ((affix == TESS_CREATURE_WARDED || affix == TESS_CREATURE_GLASS_HALL) &&
+    } else if ((affix == TESS_CREATURE_WARDED || affix == TESS_CREATURE_GLASS_HALL ||
+                affix == TESS_CREATURE_REFORMING) &&
                before != WOLFOS_ACTION_WAIT_TO_APPEAR) {
         Tesseract_CreatureWardUpdate(play, &this->actor);
     }
@@ -2844,6 +2857,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
     if (before == WOLFOS_ACTION_AFFIX &&
         (affix == TESS_CREATURE_ROOTCALLING || affix == TESS_CREATURE_MASKWEAVING ||
+         affix == TESS_CREATURE_REFORMING ||
          (unreleasedWrathCast && this->actor.colChkInfo.health)) &&
         (this->action == WOLFOS_ACTION_STUNNED ||
          (this->action == WOLFOS_ACTION_DAMAGED && this->actor.colChkInfo.health < health))) {
