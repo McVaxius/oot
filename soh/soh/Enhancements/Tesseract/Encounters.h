@@ -247,6 +247,7 @@ void Tesseract_AshenPackmateDefeated(PlayState* play, Actor* keese, const Collid
 void Tesseract_CreaturePackmateParried(PlayState* play, const Collider* attack, const ColliderInfo* element);
 void Tesseract_SuddenSilenceGuard(PlayState* play, const Collider* attack, const ColliderInfo* element);
 void Tesseract_ObserveSuddenSilenceDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
+bool Tesseract_WolfosInterruptibleCast(const Actor* actor);
 void Tesseract_ObserveWolfosStingturn(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated);
 s16 Tesseract_ConfirmWolfosStingturn(PlayState* play, Actor* actor);
 void Tesseract_SuddenSilenceCounter(PlayState* play, Actor* actor);

@@ -97,7 +97,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "", "Emergency Slow cleanse", "", "", "Water technique damage", "Own potion healing",
                                    "Rescue Slow skip", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal", "Cast recovery delay", "Basic strike speed", "Weakness spell mana", "", "Cure mana refund", "Rescue support windup",
                                    "", "Healed ally ward duration", "Dispel ally spell resistance", "Light weakness Power share",
-                                   "Post-Undertow cast delay" };
+                                   "Post-Undertow cast delay", "",
+                                   "", "Missed interrupt delay" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -123,7 +124,8 @@ enum class Stream : u32 {
     BossEmptyHallSuffix = 62, BossFaintlightPrefix = 63,
     BossStingturnPrefix = 64, BossEarlyParryPrefix = 65, BossMarkedFocusPrefix = 66, BossSecondBreathSuffix = 68, BossAnsweredCallSuffix = 69,
     BossSharedWellSuffix = 71, BossLightReturnsPrefix = 72, BossDawnRelayPrefix = 73,
-    BossStolenTimeSuffix = 74
+    BossStolenTimeSuffix = 74,
+    BossCrazegripPrefix = 77
 };
 constexpr u8 MarkedFocusId = 50;
 constexpr u8 EarlyParryId = 55;
@@ -213,6 +215,9 @@ constexpr u64 SlowDrawbackBases = BodyGear | BaseBit(TESS_TRAVELER_HOOD) | BaseB
 constexpr u64 GroundFootGear =
     BaseBit(TESS_TRAIL_BOOTS) | BaseBit(TESS_SURESTEP_GREAVES) | BaseBit(TESS_REED_SANDALS);
 
+constexpr u16 CrazegripRules = 94;
+constexpr u8 CrazegripPrefix = 92;
+
 struct NamedDrawback {
     u8 id;
     const char* name;
@@ -264,6 +269,8 @@ constexpr NamedDrawback NamedDrawbacks[] = {
       PostEvasionStagger, Rare, NarrowLedgeStaggerFrames, BaseBit(TESS_FIELD_COAT), NarrowLedgeRules },
     { StolenTimeSuffix, "of Stolen Time", "Undertow hold: next Rescue Line or Water Guard takes 3 extra ticks",
       StolenTimeWindup, Rare, StolenTimeTicks, BaseBit(TESS_WATER_TETHER), StolenTimeRules },
+    { CrazegripPrefix, "Crazegrip", "Missed needle interrupt: next basic takes 4 extra ticks",
+      MissedInterruptWindup, Rare, CrazegripTicks, BaseBit(TESS_NEEDLE_SET), CrazegripRules, true },
 };
 
 static const NamedDrawback* FindNamedDrawback(u8 id, bool prefix) {
@@ -794,6 +801,8 @@ static bool CompensatesPenalty(Effect penalty, int benefit) {
 
 static bool ValidNamedDrawback(const TesseractGearCopy& copy, const NamedDrawback& drawback) {
     if (drawback.effect == StolenTimeWindup && (copy.tier[0] != Rare || copy.affix[2])) return false;
+    if ((drawback.effect == MissedInterruptWindup) &&
+        (copy.tier[0] != Rare || copy.affix[2])) return false;
     if (!copy.id || !copy.base || copy.base >= TESS_GEAR_BASE_COUNT || copy.artifact ||
         !(drawback.bases & BaseBit(copy.base)) || copy.tier[0] > drawback.tier ||
         (copy.affix[2] && (drawback.prefix ? copy.suffix != 0 : copy.prefix != 0))) return false;
@@ -836,7 +845,8 @@ bool ValidSignedAffix(s64 effect) {
            effect == -GroundMovement || effect == -TargetedAim || effect == -SpellDamage || effect == -AttackManaCost ||
            effect == -BasicCutDamage || effect == -GuardHitStagger || effect == -HeavyWindupPushback
            || effect == -WaterTechniqueDamage || effect == -OwnPotionHealing || effect == -PostEvasionStagger ||
-           effect == -StolenTimeWindup;
+           effect == -StolenTimeWindup ||
+           effect == -MissedInterruptWindup;
 }
 
 bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete) {
@@ -982,6 +992,12 @@ u32 WornLightReturnsCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < LightReturnsRules) return 0;
     const auto* focus = Worn(TESS_RECRUIT_RAURU, TESS_OFF_HAND);
     return focus && focus->prefix == LightReturnsId && ValidPrefix(*focus, LightReturnsId) ? focus->id : 0;
+}
+
+u32 WornCrazegripCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < CrazegripRules) return 0;
+    const auto* item = Worn(TESS_RECRUIT_SHEIK, TESS_MAIN_HAND);
+    return item && item->prefix == CrazegripPrefix && ValidPrefix(*item, CrazegripPrefix) ? item->id : 0;
 }
 
 u32 WornDawnRelayCopy() {
@@ -1158,6 +1174,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->suffix == SharedWellId) InvalidateSharedWellCopy(prior->id);
         if (prior != c && prior->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(prior->id);
         if (prior != c && prior->suffix == StolenTimeSuffix) ClearStolenTime();
+        if (prior != c && prior->prefix == CrazegripPrefix) ClearCrazegrip();
         if (prior != c && prior->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(prior->id);
         prior->wearer = 0;
     }
@@ -1174,6 +1191,7 @@ bool Unequip(u32 id) {
     if (c->suffix == SharedWellId) InvalidateSharedWellCopy(c->id);
     if (c->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(c->id);
     if (c->suffix == StolenTimeSuffix) ClearStolenTime();
+    if (c->prefix == CrazegripPrefix) ClearCrazegrip();
     if (c->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(c->id);
     c->wearer = 0;
     return true;
@@ -1583,6 +1601,7 @@ static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng, bool 
     for (const auto& drawback : NamedDrawbacks) {
         if (rules < drawback.rules || (count && drawback.rules != selectedRules)) break;
         if (!drawback.prefix && (drawback.id == NarrowLedgeSuffix || drawback.id == StolenTimeSuffix)) continue;
+        if (drawback.prefix && (drawback.id == CrazegripPrefix)) continue;
         if (boss != (drawback.rules == RemedyTechniqueDrawbackRules)) continue;
         if (drawback.prefix ? copy.prefix && !competesWithPrefix(drawback.id) : copy.suffix != 0) continue;
         for (int i = 0; i < 2 && copy.affix[i] < 0; ++i) {
@@ -1955,6 +1974,14 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         auto named = copy;
         named.affix[0] = -StolenTimeWindup;
         named.suffix = StolenTimeSuffix;
+        if (ValidNamedDrawbackRoll(named, true)) copy = named;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= CrazegripRules &&
+        copy.base == TESS_NEEDLE_SET && !copy.prefix && copy.tier[0] == Rare && copy.affix[0] == -Interrupt &&
+        Dice(Stream::BossCrazegripPrefix, claim)() % 3 == 0) {
+        auto named = copy;
+        named.affix[0] = -MissedInterruptWindup;
+        named.prefix = CrazegripPrefix;
         if (ValidNamedDrawbackRoll(named, true)) copy = named;
     }
     Grant(copy, claim);

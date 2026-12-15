@@ -23,7 +23,8 @@ enum Effect {
     PostEvasionStagger = 72, IsolatedTargetAim, DispelWeaknessReveal,
     StingturnRecastDelay = 75, EarlyParryStrikeSpeed = 76, MarkedFocusManaReturn = 77, SecondBreathCureRefund = 79, AnsweredCallWindup = 80,
     SharedWellWardDuration = 82,
-    LightReturnsSpellGuard = 83, DawnRelayPower = 84, StolenTimeWindup = 85, AllEffectCount
+    LightReturnsSpellGuard = 83, DawnRelayPower = 84, StolenTimeWindup = 85,
+    MissedInterruptWindup = 88, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -184,6 +185,9 @@ constexpr int AnsweredCallWindupReduction = 3;
 constexpr u8 AnsweredCallActiveTicks = 120;
 u32 WornAnsweredCallCopy();
 void InvalidateAnsweredCallCopy(u32 copy);
+constexpr int CrazegripTicks = 4;
+u32 WornCrazegripCopy();
+void ClearCrazegrip();
 constexpr s8 StolenTimeTicks = 3;
 u32 WornStolenTimeCopy();
 void ClearStolenTime();

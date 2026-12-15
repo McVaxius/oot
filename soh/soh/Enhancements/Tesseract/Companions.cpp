@@ -254,6 +254,9 @@ struct Fighter {
         u8 ticks;
     } answeredCall;
     struct {
+        u32 intentCopy, shotCopy, pendingCopy;
+    } crazegrip;
+    struct {
         u32 burstCopy;
         u32 pendingCopy;
         bool submitted;
@@ -2027,8 +2030,12 @@ void RevealDispelWeakness(PlayState* play, const Fighter& caster, Actor* target)
     RecordMarkedFocusReveal(play, caster, target, copy);
 }
 
+bool InterruptibleCast(Actor* foe) {
+    return foe && (Casting(foe) || Tesseract_WolfosInterruptibleCast(foe));
+}
+
 Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, const char*& warningText,
-              bool* focusedMarkLocked = nullptr, bool allowInspect = true) {
+              bool* focusedMarkLocked = nullptr, bool allowInspect = true, bool* interruptOrder = nullptr) {
     auto& campaign = gSaveContext.ship.tesseract;
     const int id = f.kit->id;
     if (Tesseract_TrialRunning()) {
@@ -2200,6 +2207,9 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         if (best) {
             if (!inspect) {
                 if (focusedMarkLocked) *focusedMarkLocked = focusedMark && requiresLock;
+                if (interruptOrder && id == TESS_RECRUIT_SHEIK) {
+                    *interruptOrder = tactic == TESS_TACTIC_CASTING || tactic == TESS_TACTIC_INTERRUPT;
+                }
                 return best;
             }
             if (best != f.lastInspected) inspectionTarget = best;
@@ -2402,6 +2412,15 @@ void LaunchShot(Fighter& f, Vec3f from, Vec3f aim, float speed) {
                                TesseractGear::EquippedMagicPrefix(id, TesseractGear::MagicPrefix::Brightchannel);
     f.brightchannelTarget = brightchannel ? f.target : nullptr;
     f.shot = f.shotOrigin = from;
+    if (id == TESS_RECRUIT_SHEIK && !Tesseract_TrialRunning()) {
+        const u32 copy = TesseractGear::WornCrazegripCopy();
+        // Only a released interrupt-capable needle commits the attempt. Smoke and canceled windups do not.
+        if (copy && flags == DMG_SLINGSHOT &&
+            (IsSheikCasterNeedle(f.action) || f.crazegrip.intentCopy == copy || InterruptibleCast(f.target))) {
+            f.crazegrip.shotCopy = copy;
+        }
+        f.crazegrip.intentCopy = 0;
+    }
     const float ratio = speed / std::max(1.0f, Math_Vec3f_DistXYZ(&from, &aim));
     f.velocity = { (aim.x-from.x)*ratio, (aim.y-from.y)*ratio, (aim.z-from.z)*ratio };
     f.flight = static_cast<int>(std::ceil(f.kit->range / speed));
@@ -3139,6 +3158,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
                 auto& caster = *reinterpret_cast<EnAnubice*>(hit);
                 CancelAnubisCast(play, f, caster, true, bounced);
             }
+            f.crazegrip.shotCopy = 0; // Prepared Needle also earns interrupt credit without canceling the cast.
             hit->freezeTimer = (f.action == TESS_ACTION_L25 ? 10 : 7) + (needleWound ? NeedlewoundStagger : 0);
             Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
             Spark(play, hit->focus.pos, f.kit->color);
@@ -3246,6 +3266,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
         } else {
             auto& caster = *reinterpret_cast<EnAnubice*>(hit);
             CancelAnubisCast(play, f, caster, needleContact, bounced);
+            f.crazegrip.shotCopy = 0;
             if (needleWound) hit->freezeTimer = NeedlewoundStagger;
         }
         Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
@@ -3302,6 +3323,7 @@ void Animate(Fighter& f, PlayState* play) {
 }
 
 void Cancel(Fighter& f, bool keepFieldEffects = false) {
+    f.crazegrip.intentCopy = f.crazegrip.shotCopy = 0;
     f.brightchannelTarget = nullptr;
     if (f.interceptSecond && f.interceptHit.body) f.attack.base.atFlags &= ~AT_ON;
     f.interceptSecond = f.interceptLocked = false;
@@ -3352,6 +3374,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
 
 void Incapacitate(Fighter& f) {
     Cancel(f);
+    f.crazegrip = {};
     f.answeredCall = {};
     f.stolenTime = {};
     f.opening = nullptr;
@@ -3385,6 +3408,14 @@ bool CanContinueTwinIntercept(PlayState* play, Fighter& f) {
            (!(focusing || f.interceptLocked) || GET_PLAYER(play)->focusActor == f.target) &&
            Math_Vec3f_DistXYZ(&f.actor.world.pos, &f.impaActionPosition) <= 4.0f &&
            age < TwinInterceptWindow;
+}
+
+int SpendCrazegrip(Fighter& f) {
+    const u32 copy = f.crazegrip.pendingCopy;
+    if (!copy || f.kit->id != TESS_RECRUIT_SHEIK) return 0;
+    f.crazegrip.pendingCopy = 0;
+    return !Tesseract_TrialRunning() && copy == TesseractGear::WornCrazegripCopy() ?
+        TesseractGear::CrazegripTicks : 0;
 }
 
 void Fight(PlayState* play, Fighter& f) {
@@ -3580,6 +3611,11 @@ void Fight(PlayState* play, Fighter& f) {
             return;
         }
         if (reachable) {
+            // Twin Needles has already returned. This reachable follow-up fires a Basic directly.
+            if (const int delay = SpendCrazegrip(f)) {
+                f.follow = delay;
+                return;
+            }
             bool wasBurst = f.burst;
             f.burst = false;
             f.action = TESS_ACTION_BASIC;
@@ -3594,7 +3630,8 @@ void Fight(PlayState* play, Fighter& f) {
     u8 remedyRecipient = 0;
     const char* warningText = nullptr;
     bool focusedMarkLocked = false;
-    Actor* chosen = Choose(play, f, action, remedyRecipient, warningText, &focusedMarkLocked);
+    bool interruptOrder = false;
+    Actor* chosen = Choose(play, f, action, remedyRecipient, warningText, &focusedMarkLocked, true, &interruptOrder);
     // A launched attack retains its target and action through collision resolution.
     if (f.flight || (f.attack.base.atFlags & AT_HIT)) {
         return;
@@ -3696,6 +3733,11 @@ void Fight(PlayState* play, Fighter& f) {
         }
         if (!Tesseract_TrialReady(f.kit->id, f.target, f.kit->windup)) return;
         f.focusedMarkLocked = focusedMarkLocked;
+        if (f.kit->id == TESS_RECRUIT_SHEIK && !Tesseract_TrialRunning()) {
+            // A requested interrupt can already be late by the time the needle leaves Sheik's hand.
+            const u32 copy = TesseractGear::WornCrazegripCopy();
+            f.crazegrip.intentCopy = copy && interruptOrder && InterruptibleCast(f.target) ? copy : 0;
+        }
         f.action = action;
         f.signature = action != TESS_ACTION_BASIC;
         f.burst = false;
@@ -3734,6 +3776,7 @@ void Fight(PlayState* play, Fighter& f) {
             EquippedBasicPrefix(f.kit->id, BasicPrefix::Quickdraw)) {
             --f.windup;
         }
+        if (action == TESS_ACTION_BASIC) f.windup += SpendCrazegrip(f);
         if (f.kit->id == TESS_RECRUIT_RUTO && PreparingSupport(f.kit->id, action) &&
             f.windup > 1 && LiveAnsweredCall(play, f)) {
             f.windup = std::max(1, f.windup - TesseractGear::AnsweredCallWindupReduction);
@@ -3756,6 +3799,10 @@ void Update(Actor* actor, PlayState* play) {
     if (id == TESS_RECRUIT_RUTO && (f.stolenTime.pendingCopy || f.stolenTime.burstCopy) &&
         (Tesseract_TrialRunning() || play->roomCtx.status || play->transitionTrigger || play->transitionMode)) {
         f.stolenTime = {};
+    }
+    if (id == TESS_RECRUIT_SHEIK && (f.crazegrip.intentCopy || f.crazegrip.shotCopy || f.crazegrip.pendingCopy) &&
+        (Tesseract_TrialRunning() || play->roomCtx.status || play->transitionTrigger || play->transitionMode)) {
+        f.crazegrip = {};
     }
     if (actor->room != play->roomCtx.curRoom.num || !Tesseract_IsInParty(id)) {
         Actor_Kill(actor);
@@ -3978,6 +4025,13 @@ void Update(Actor* actor, PlayState* play) {
         f.riposteSwing = {};
     }
     ResolveHit(play, f);
+    // The last flight segment already has flight == 0 at submission. Resolve its collision first.
+    if (f.crazegrip.shotCopy && !f.flight) {
+        if (f.crazegrip.shotCopy == TesseractGear::WornCrazegripCopy()) {
+            f.crazegrip.pendingCopy = f.crazegrip.shotCopy;
+        }
+        f.crazegrip.shotCopy = 0;
+    }
     if (id == TESS_RECRUIT_SHEIK && !f.feintAlly) CheckSheikFeint(play, f);
     if (BiggoronField(f)) {
         if (!f.recentBlock || (f.action == TESS_ACTION_L55 && !f.windup)) f.setFeetContact = false;
@@ -4536,6 +4590,10 @@ void TesseractGear::ClearStolenTime() {
     if (auto* ruto = active[TESS_RECRUIT_RUTO]) ruto->stolenTime = {};
 }
 
+void TesseractGear::ClearCrazegrip() {
+    if (auto* wearer = active[TESS_RECRUIT_SHEIK]) wearer->crazegrip = {};
+}
+
 void TesseractGear::InvalidateAnsweredCallCopy(u32 copy) {
     if (auto* ruto = active[TESS_RECRUIT_RUTO]; ruto && ruto->answeredCall.copy == copy) {
         ruto->answeredCall = {};
@@ -4628,6 +4686,7 @@ void Tesseract_ClearSharedWell(u8 fighter) {
 }
 
 void Tesseract_ClearGearDefense(u8 fighter) {
+    if (fighter == TESS_RECRUIT_SHEIK) TesseractGear::ClearCrazegrip();
     Tesseract_ClearSharedWell(fighter);
     if (fighter == TESS_RECRUIT_RAURU || fighter == lightReturns.recipient) lightReturns = {};
     if (fighter == TESS_RECRUIT_RAURU && active[fighter]) {
@@ -4674,11 +4733,22 @@ bool Tesseract_FieldLightShotYaw(PlayState* play, const Collider* attack, const 
     return false;
 }
 
-bool Tesseract_FieldStingturnNeedle(PlayState* play, const Collider* attack, const ColliderInfo* element) {
+static bool LiveSheikNeedle(PlayState* play, const Collider* attack, const ColliderInfo* element) {
     const auto* sheik = active[TESS_RECRUIT_SHEIK];
-    return sheik && !regrouping && LivingWardAlly(play, TESS_RECRUIT_SHEIK) == &sheik->actor &&
+    return sheik && LivingWardAlly(play, TESS_RECRUIT_SHEIK) == &sheik->actor &&
            attack == &sheik->attack.base && element == &sheik->attack.info && attack->actor == &sheik->actor &&
            element->toucher.dmgFlags == DMG_SLINGSHOT && sheik->strikeBearing == StrikeBearing::Projectile;
+}
+
+bool Tesseract_FieldStingturnNeedle(PlayState* play, const Collider* attack, const ColliderInfo* element) {
+    return !regrouping && LiveSheikNeedle(play, attack, element);
+}
+
+void Tesseract_CrazegripNeedleContact(PlayState* play, const Collider* attack, const ColliderInfo* element) {
+    auto* sheik = active[TESS_RECRUIT_SHEIK];
+    if (sheik && sheik->crazegrip.shotCopy && LiveSheikNeedle(play, attack, element)) {
+        sheik->crazegrip.shotCopy = 0;
+    }
 }
 
 bool Tesseract_FieldAttackBearing(PlayState* play, const Collider* attack, const ColliderInfo* element,
@@ -5200,6 +5270,10 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         f.guarding = 0;
         f.setFeetContact = false;
         if (f.forge.phase != ForgePhase::Seam) f.forge = {};
+    }
+    if (id == TESS_RECRUIT_SHEIK && !Tesseract_TrialRunning()) {
+        const u32 copy = TesseractGear::WornCrazegripCopy();
+        f.crazegrip.intentCopy = copy && InterruptibleCast(foe) ? copy : 0;
     }
     f.target = f.lastTarget = foe;
     f.burst = f.signature = true;

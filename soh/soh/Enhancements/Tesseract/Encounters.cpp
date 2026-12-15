@@ -3862,6 +3862,12 @@ static bool StingturnWolfosCastPending(PlayState* play, const EnWf& wolf) {
     return authoredCast && wolf.affixTicks > wolf.affixActiveTicks;
 }
 
+extern "C" bool Tesseract_WolfosInterruptibleCast(const Actor* actor) {
+    if (!actor || actor->id != ACTOR_EN_WF || actor->freezeTimer || !CastOwnerActive(gPlayState, actor)) return false;
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    return wolf.action == WOLFOS_ACTION_AFFIX && StingturnWolfosCastPending(gPlayState, wolf);
+}
+
 extern "C" void Tesseract_ObserveWolfosStingturn(PlayState* play, const Collider* receiver,
                                                  const ColliderInfo* hit, u8 accumulated) {
     const Actor* actor = receiver->actor;
@@ -3875,12 +3881,15 @@ extern "C" void Tesseract_ObserveWolfosStingturn(PlayState* play, const Collider
     const bool body = receiver == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info;
     const bool tail = receiver == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info;
     // The needle's AT report can name a later overlapping enemy. This receipt belongs to this Wolfos.
-    const bool needle = (body || tail) &&
+    const bool softContact = (body || tail) &&
         (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) == AC_HIT &&
         (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
         !(wolf.colliderSpheres.base.acFlags & AC_BOUNCED) &&
         attack && (attack->atFlags & (AT_HIT | AT_TYPE_PLAYER)) == (AT_HIT | AT_TYPE_PLAYER) &&
-        receiver->ac == attack->actor && Tesseract_FieldStingturnNeedle(play, attack, element);
+        receiver->ac == attack->actor;
+    // A manual Burst can land during Regroup. Only Stingturn excludes those contacts.
+    if (softContact) Tesseract_CrazegripNeedleContact(play, attack, element);
+    const bool needle = softContact && Tesseract_FieldStingturnNeedle(play, attack, element);
     if (!needle || (accumulated && (!recorded || current.stingturnNeedle != attack))) {
         if (recorded) current.stingturnNeedle = nullptr;
         return;
