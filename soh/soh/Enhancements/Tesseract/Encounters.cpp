@@ -109,6 +109,8 @@ constexpr u16 CreatureFogcallerRules = 95;
 constexpr u16 CreatureRunecladRules = 95;
 constexpr u16 CreatureChannelRules = 99;
 constexpr u16 CreatureSnarelineRules = 101;
+constexpr u32 BellTollFrames = 60;
+constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
 constexpr Color_RGBA8 ReformingColor{ 192, 132, 255, 255 };
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
@@ -460,6 +462,8 @@ constexpr CreatureAffix Affixes[] = {
       "Resists Ice until hurt, then Fire.", "Blue wards Ice. Orange wards Fire!" },
     { TESS_CREATURE_REFORMING, Forest, "Reforming",
       "Channels for 3 seconds to rebuild one broken ward", "Hit or stun it during the violet glow!" },
+    { TESS_CREATURE_BELL_TOLL, Forest, "of the Bell Toll",
+      "A full toll gives nearby packmates +1 claw damage for 3 seconds", "Interrupt the golden toll before it finishes!" },
     { TESS_CREATURE_SNARELINE, Forest, "of the Snareline",
       "Throws a rope that snaps shut on the marked line", "Move off the rope before the knots meet!" },
 };
@@ -691,6 +695,8 @@ struct Encounter {
     bool emberArmorBroken = false;
     bool wardReady = false;
     bool reformingBroken = false;
+    u16 bellPeers = 0;
+    u32 bellFrame = 0;
     s16 wardCooldown = 0;
     u32 prismaticElement = 0;
     const Actor* absorbedFire = nullptr;
@@ -723,7 +729,7 @@ bool IsFollowupCast(TesseractCreatureAffix id) {
 }
 
 bool IsWolfosChannel(TesseractCreatureAffix id) {
-    return id == TESS_CREATURE_REFORMING;
+    return id == TESS_CREATURE_REFORMING || id == TESS_CREATURE_BELL_TOLL;
 }
 
 bool IsCreatureFieldCast(TesseractCreatureAffix id) {
@@ -1237,6 +1243,7 @@ void Defeat(void* ptr) {
         member->defeated = true;
         if (namedLead) {
             current.stingerDive = {};
+            current.bellPeers = 0;
             current.snareline.owner = nullptr;
             current.patientPoisonArmed = false;
             current.waitingBlade = {};
@@ -1258,6 +1265,7 @@ void Defeat(void* ptr) {
 
 Actor* RiphunterFighter(PlayState* play, u8 fighter);
 void DefenseSparks(PlayState* play, Actor* actor, Color_RGBA8 color);
+void TickBellToll(PlayState* play);
 
 void Register() {
     auto* gi = GameInteractor::Instance;
@@ -1317,6 +1325,7 @@ void Register() {
             }
             if (m == &current.members[0]) {
                 current.stingerDive = {};
+                current.bellPeers = 0;
                 current.snareline.owner = nullptr;
                 if (current.affix && current.affix->id == TESS_CREATURE_GLASS_HALL) {
                     for (auto& shard : current.glassShards) shard = {};
@@ -1367,6 +1376,7 @@ void Register() {
             TickPoison(gPlayState);
         }
         if (current.suffixField.ticks) TickSuffixField(gPlayState);
+        if (current.bellPeers) TickBellToll(gPlayState);
         if (current.affix && current.affix->id == TESS_CREATURE_HOLLOW_CALL) TickHollowCall(gPlayState);
         if (current.affixSeen && current.members[0].actor && !current.members[0].defeated) {
             Tesseract_StoryNamedPack(gPlayState, current.members[0].actor, current.affix->id == TESS_CREATURE_FLEET,
@@ -2682,6 +2692,46 @@ bool Advance(PlayState* play, CreatureHazard& hazard, float step) {
 
 void FloorTell(PlayState* play, Actor* actor, Vec3f point, float radius) {
     Actor_SpawnFloorDustRing(play, actor, &point, radius, 7, 1.8f, 140, 12, false);
+}
+
+u16 BellTollPeers(PlayState* play, Actor* lead) {
+    static_assert(ARRAY_COUNT(current.members) <= 16);
+    u16 peers = 0;
+    for (u8 i = 1; i < current.count; ++i) {
+        Actor* peer = LivePackMember(current.members[i]);
+        if (peer && FormationPeer(play, lead, peer, 170.0f)) peers |= 1u << i;
+    }
+    return peers;
+}
+
+bool BellTollLive(PlayState* play) {
+    Actor* lead = current.members[0].actor;
+    return Tesseract_CreatureAffix(lead) == TESS_CREATURE_BELL_TOLL && CastOwnerActive(play, lead) &&
+           FormationCombatLive(play);
+}
+
+void TickBellToll(PlayState* play) {
+    // Collision runs before actor updates. Keep the final boosted collision at age 60.
+    const u32 age = play->gameplayFrames - current.bellFrame;
+    if (age >= BellTollFrames || !BellTollLive(play)) {
+        current.bellPeers = 0;
+        return;
+    }
+    for (u8 i = 1; i < current.count; ++i) {
+        if (!(current.bellPeers & (1u << i))) continue;
+        auto* peer = LivePackMember(current.members[i]);
+        if (!peer) current.bellPeers &= ~(1u << i);
+        else if (age % 12 == 0) DefenseSparks(play, peer, BellTollColor);
+    }
+}
+
+bool BellTollBoosted(PlayState* play, Actor* actor) {
+    if (!current.bellPeers || !BellTollLive(play)) return false;
+    const u32 age = play->gameplayFrames - current.bellFrame;
+    if (!age || age > BellTollFrames) return false;
+    const auto* peer = Find(actor);
+    return peer && peer != &current.members[0] && actor == LivePackMember(*peer) &&
+           (current.bellPeers & (1u << (peer - current.members)));
 }
 
 void StartSuffixField(PlayState* play, const Actor* actor, s16 radius, u8 ticks) {
@@ -4716,6 +4766,20 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
         if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += EchoDamage;
         return damage + EchoDamage;
     }
+    if (damage > 0.0f && current.affix && current.affix->id == TESS_CREATURE_BELL_TOLL &&
+        NativeWolfosClaw(attack, hit->acHitInfo) && BellTollBoosted(play, attack->actor) &&
+        target->actor && target->ac == attack->actor &&
+        (target->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) == AC_HIT &&
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
+        RiphunterFighter(play, FighterId(play, target->actor)) == target->actor) {
+        const auto& wolf = *reinterpret_cast<const EnWf*>(attack->actor);
+        const auto* player = GET_PLAYER(play);
+        if (wolf.action == WOLFOS_ACTION_SLASH && wolf.slashStatus > 0 &&
+            !(target == &player->cylinder.base && (player->shieldQuad.base.acFlags & AC_BOUNCED))) {
+            if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += 1.0f;
+            return damage + 1.0f;
+        }
+    }
     if (current.affix && (current.affix->id == TESS_CREATURE_ASHEN_WITNESSES ||
                           current.affix->id == TESS_CREATURE_BORROWED_BLADE) &&
         InRoom(play, *current.room) && attack->actor && hit->acHitInfo &&
@@ -5821,7 +5885,8 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
     if (IsWolfosChannel(id)) {
         if (distance < 45.0f || distance > 170.0f || !ClearLine(play, start, aim) ||
             !FormationCombatLive(play) || !PackLeadStanding(actor)) return false;
-        return current.reformingBroken && !current.wardReady;
+        if (id == TESS_CREATURE_REFORMING) return current.reformingBroken && !current.wardReady;
+        return !current.bellPeers && BellTollPeers(play, actor);
     }
     if (id == TESS_CREATURE_SNARELINE) {
         return distance >= 84.0f && distance <= 144.0f && SnarelineLive(play, actor) &&
@@ -5900,16 +5965,28 @@ extern "C" bool Tesseract_AdvanceWolfosChannel(PlayState* play, Actor* actor) {
         actor->id != ACTOR_EN_WF || actor->freezeTimer || !PackLeadStanding(actor)) return false;
     const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
     if (wolf.action != WOLFOS_ACTION_AFFIX || wolf.affixTicks < wolf.affixActiveTicks) return false;
-    if (!current.reformingBroken || current.wardReady) return false;
+    const bool reform = id == TESS_CREATURE_REFORMING;
+    if (reform ? (!current.reformingBroken || current.wardReady) : current.bellPeers != 0) return false;
 
     const s16 left = wolf.affixTicks - wolf.affixActiveTicks;
     if (left > 0) {
-        if (left % 5 == 0) DefenseSparks(play, actor, ReformingColor);
+        if (left % 5 == 0) DefenseSparks(play, actor, reform ? ReformingColor : BellTollColor);
+        if (!reform && left == 20) Audio_PlayActorSound2(actor, NA_SE_EV_SHIP_BELL);
         return true;
     }
 
-    current.reformingBroken = false;
-    Tesseract_CreatureWardUpdate(play, actor);
+    if (reform) {
+        current.reformingBroken = false;
+        Tesseract_CreatureWardUpdate(play, actor);
+    } else {
+        // The toll reaches only living, visible packmates at completion. A later arrival never inherits it.
+        current.bellPeers = BellTollPeers(play, actor);
+        if (current.bellPeers) {
+            current.bellFrame = play->gameplayFrames;
+            Audio_PlayActorSound2(actor, NA_SE_EV_SHIP_BELL);
+            TickBellToll(play);
+        }
+    }
     return false;
 }
 

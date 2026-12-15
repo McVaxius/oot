@@ -2112,7 +2112,8 @@ static void EnWf_StartAffix(EnWf* this, PlayState* play, EnWfAffixMotion motion,
     }
     if (tell > 1) {
         const TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
-        const bool bell = affix == TESS_CREATURE_BELLHEADED || affix == TESS_CREATURE_ECHO_CHAMBER;
+        const bool bell = affix == TESS_CREATURE_BELLHEADED || affix == TESS_CREATURE_ECHO_CHAMBER ||
+                          affix == TESS_CREATURE_BELL_TOLL;
         const bool spark = EnWf_IsSparkCast(affix);
         Audio_PlayActorSound2(&this->actor, bell ? NA_SE_EV_SHIP_BELL :
                              spark ? NA_SE_EN_GANON_CHARGE_MASIC : NA_SE_EN_WOLFOS_CRY);
@@ -2289,9 +2290,10 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
             }
             break;
         case TESS_CREATURE_REFORMING:
+        case TESS_CREATURE_BELL_TOLL:
             if (Tesseract_CreatureCastReady(play, actor, toward)) {
-                // TryAffix runs just before the first action update. Leave 60 full interrupt windows.
-                const s16 channel = 60;
+                // TryAffix runs just before the first action update. Leave 60 or 40 full interrupt windows.
+                const s16 channel = affix == TESS_CREATURE_REFORMING ? 60 : 40;
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_CHANNEL, toward, channel + 1, 1);
             }
             break;
@@ -2868,7 +2870,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
     if (before == WOLFOS_ACTION_AFFIX &&
         (affix == TESS_CREATURE_ROOTCALLING || affix == TESS_CREATURE_MASKWEAVING ||
-         affix == TESS_CREATURE_REFORMING ||
+         affix == TESS_CREATURE_REFORMING || affix == TESS_CREATURE_BELL_TOLL ||
          (unreleasedWrathCast && this->actor.colChkInfo.health)) &&
         (this->action == WOLFOS_ACTION_STUNNED ||
          (this->action == WOLFOS_ACTION_DAMAGED && this->actor.colChkInfo.health < health))) {
