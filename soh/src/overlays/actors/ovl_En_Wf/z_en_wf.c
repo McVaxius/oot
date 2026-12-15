@@ -1933,6 +1933,7 @@ typedef enum {
     WOLFOS_AFFIX_LIGHTFOOT,
     WOLFOS_AFFIX_BRACE,
     WOLFOS_AFFIX_CHANNEL,
+    WOLFOS_AFFIX_SNARELINE,
 } EnWfAffixMotion;
 
 bool EnWf_IsEscaping(const EnWf* this) {
@@ -1974,6 +1975,10 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
     s16 left = --this->affixTicks;
 
     SkelAnime_Update(&this->skelAnime);
+    if (motion == WOLFOS_AFFIX_SNARELINE) {
+        if (!Tesseract_AdvanceSnareline(play, actor)) EnWf_SetupWait(this);
+        return;
+    }
     if (motion == WOLFOS_AFFIX_CHANNEL) {
         if (!Tesseract_AdvanceWolfosChannel(play, actor)) EnWf_SetupWait(this);
         return;
@@ -2290,6 +2295,12 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_CHANNEL, toward, channel + 1, 1);
             }
             break;
+        case TESS_CREATURE_SNARELINE: {
+            toward = Actor_WorldYawTowardActor(actor, &player->actor);
+            const s16 tell = Tesseract_BeginSnareline(play, actor, toward);
+            if (tell) EnWf_StartAffix(this, play, WOLFOS_AFFIX_SNARELINE, toward, tell, 1);
+            break;
+        }
         case TESS_CREATURE_ROOTCALLING:
         case TESS_CREATURE_MASKWEAVING: {
             const s16 duration = Tesseract_BeginCreatureFieldCast(play, actor, toward);
@@ -3408,6 +3419,62 @@ static void EnWf_DrawRune(EnWf* this, PlayState* play) {
     CLOSE_DISPS(play->state.gfxCtx);
 }
 
+static void EnWf_DrawSnareline(EnWf* this, PlayState* play) {
+    Vec3f center;
+    f32 span;
+    f32 knot;
+    if (!Tesseract_SnarelineMarker(play, &this->actor, &center, &span, &knot)) return;
+
+    // Crossed ribbons keep the full damage strip visible from above and from ground level.
+    static Vtx rope[] = {
+        {{{-36, -2, 0}, 0, {0,0}, {255,255,255,255}}}, {{{36, -2, 0}, 0, {0,0}, {255,255,255,255}}},
+        {{{ 36,  2, 0}, 0, {0,0}, {255,255,255,255}}}, {{{-36, 2, 0}, 0, {0,0}, {255,255,255,255}}},
+        {{{-36, 0, -2}, 0, {0,0}, {255,255,255,255}}}, {{{36, 0, -2}, 0, {0,0}, {255,255,255,255}}},
+        {{{ 36, 0,  2}, 0, {0,0}, {255,255,255,255}}}, {{{-36, 0, 2}, 0, {0,0}, {255,255,255,255}}},
+        {{{-36, -8, 0}, 0, {0,0}, {255,255,255,255}}}, {{{-32, -8, 0}, 0, {0,0}, {255,255,255,255}}},
+        {{{-32,  8, 0}, 0, {0,0}, {255,255,255,255}}}, {{{-36,  8, 0}, 0, {0,0}, {255,255,255,255}}},
+        {{{ 32, -8, 0}, 0, {0,0}, {255,255,255,255}}}, {{{ 36, -8, 0}, 0, {0,0}, {255,255,255,255}}},
+        {{{ 36,  8, 0}, 0, {0,0}, {255,255,255,255}}}, {{{ 32,  8, 0}, 0, {0,0}, {255,255,255,255}}},
+    };
+    static Vtx weight[] = {
+        {{{-6, 0, 0}, 0, {0,0}, {255,255,255,255}}}, {{{0, 8, 0}, 0, {0,0}, {255,255,255,255}}},
+        {{{ 6, 0, 0}, 0, {0,0}, {255,255,255,255}}}, {{{0,-8, 0}, 0, {0,0}, {255,255,255,255}}},
+    };
+    OPEN_DISPS(play->state.gfxCtx);
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
+    gSPClearGeometryMode(POLY_OPA_DISP++, G_LIGHTING | G_FOG | G_CULL_BACK);
+    gDPSetRenderMode(POLY_OPA_DISP++, G_RM_PASS, G_RM_AA_ZB_OPA_SURF2);
+    gDPSetCombineMode(POLY_OPA_DISP++, G_CC_PRIMITIVE, G_CC_PASS2);
+    FrameInterpolation_RecordOpenChild(&this->affixYaw, this->affixYaw);
+    Matrix_Push();
+    Matrix_Translate(center.x, center.y, center.z, MTXMODE_NEW);
+    Matrix_RotateY(this->affixYaw * ((f32)M_PI / 32768.0f), MTXMODE_APPLY);
+    Matrix_Scale(span, 1.0f, 1.0f, MTXMODE_APPLY);
+    gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gSPVertex(POLY_OPA_DISP++, (uintptr_t)rope, 16, 0);
+    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, knot < 28.0f ? 58 : 167, 24, 255);
+    gSP2Triangles(POLY_OPA_DISP++, 0,1,2,0, 0,2,3,0);
+    gSP2Triangles(POLY_OPA_DISP++, 4,5,6,0, 4,6,7,0);
+    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 164, 255);
+    gSP2Triangles(POLY_OPA_DISP++, 8,9,10,0, 8,10,11,0);
+    gSP2Triangles(POLY_OPA_DISP++, 12,13,14,0, 12,14,15,0);
+    Matrix_Pop();
+    for (s32 side = -1; side <= 1; side += 2) {
+        f32 distance = side * knot * span;
+        Matrix_Push();
+        Matrix_Translate(center.x + Math_CosS(this->affixYaw) * distance, center.y,
+                         center.z - Math_SinS(this->affixYaw) * distance, MTXMODE_NEW);
+        Matrix_Mult(&play->billboardMtxF, MTXMODE_APPLY);
+        gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        gSPVertex(POLY_OPA_DISP++, (uintptr_t)weight, 4, 0);
+        gSP2Triangles(POLY_OPA_DISP++, 0,1,2,0, 0,2,3,0);
+        Matrix_Pop();
+    }
+    FrameInterpolation_RecordCloseChild();
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+
 void EnWf_Draw(Actor* thisx, PlayState* play) {
     EnWf* this = (EnWf*)thisx;
 
@@ -3473,6 +3540,7 @@ void EnWf_Draw(Actor* thisx, PlayState* play) {
             this->action != WOLFOS_ACTION_WAIT_TO_APPEAR && EnWf_AfterimageRoom(play, thisx)) {
             EnWf_DrawRune(this, play);
         }
+        if (affix == TESS_CREATURE_SNARELINE) EnWf_DrawSnareline(this, play);
         if (moonSlash && this->moonstruckATFrame == play->gameplayFrames && this->moonstruckSafeClaws == 3) {
             // Both posed spheres now belong to this native AT. Contact itself is optional.
             this->affixClawFrame = play->gameplayFrames;

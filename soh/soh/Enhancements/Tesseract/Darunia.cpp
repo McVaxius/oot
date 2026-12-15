@@ -652,6 +652,8 @@ void EnsureDarunia() {
     }
     Player* player = GET_PLAYER(play);
     Vec3f pos = player->actor.world.pos;
+    // Farore's Wind can raise Link while the ground flag is still set.
+    if (std::fabs(pos.y - player->actor.floorHeight) > 1.0f) return;
     Actor_Spawn(&play->actorCtx, play, actorId, pos.x, pos.y, pos.z, 0, player->actor.shape.rot.y, 0, 0);
 }
 

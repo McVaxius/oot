@@ -40,6 +40,7 @@ s32 BgCheck_SphVsFirstWall(CollisionContext* colCtx, Vec3f* center, f32 radius);
 void EnEiyer_DiveAttack(EnEiyer* thisx, PlayState* play);
 void EnFirefly_DiveAttack(EnFirefly* thisx, PlayState* play);
 extern PlayState* gPlayState;
+float OTRGetAspectRatio(void);
 }
 
 namespace {
@@ -107,6 +108,7 @@ constexpr u16 CreatureConcealmentRules = 93;
 constexpr u16 CreatureFogcallerRules = 95;
 constexpr u16 CreatureRunecladRules = 95;
 constexpr u16 CreatureChannelRules = 99;
+constexpr u16 CreatureSnarelineRules = 101;
 constexpr Color_RGBA8 ReformingColor{ 192, 132, 255, 255 };
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
@@ -458,6 +460,8 @@ constexpr CreatureAffix Affixes[] = {
       "Resists Ice until hurt, then Fire.", "Blue wards Ice. Orange wards Fire!" },
     { TESS_CREATURE_REFORMING, Forest, "Reforming",
       "Channels for 3 seconds to rebuild one broken ward", "Hit or stun it during the violet glow!" },
+    { TESS_CREATURE_SNARELINE, Forest, "of the Snareline",
+      "Throws a rope that snaps shut on the marked line", "Move off the rope before the knots meet!" },
 };
 
 struct Member {
@@ -593,6 +597,18 @@ struct Encounter {
         CreatureHazard shot{};
         u8 fighter = TESS_RECRUIT_COUNT;
     } glassShards[8]{};
+    struct {
+        Actor* owner = nullptr;
+        Vec3f origin{}, center{};
+        s16 yaw = 0;
+        u32 frame = 0;
+        bool checkedView = false;
+        bool drawn = false;
+        u8 warnings = 0;
+        bool snapped = false;
+        bool shield = false;
+        GlassShard segments[5]{};
+    } snareline{};
     Rootcall rootcall{};
     u32 maskWardUntil = 0;
     u32 unspentWrathFrame = 0;
@@ -730,6 +746,7 @@ bool IsSonicPulseCast(TesseractCreatureAffix id) {
 bool IsCreatureCast(TesseractCreatureAffix id) {
     if (id == TESS_CREATURE_DRUM_NEEDLE || IsWolfosChannel(id)) return true;
     if (id == TESS_CREATURE_HARVEST_MOON) return true;
+    if (id == TESS_CREATURE_SNARELINE) return true;
     return IsArcingStoneCast(id) ||
            IsSonicPulseCast(id) || (id >= TESS_CREATURE_GRAVELSPITTING && id <= TESS_CREATURE_RICOCHETING) ||
            IsFollowupCast(id) ||
@@ -877,6 +894,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureFogcallerRules && affix.id == TESS_CREATURE_FOGCALLER) continue;
         if (save.rulesVersion < CreatureRunecladRules && affix.id == TESS_CREATURE_RUNECLAD) continue;
         if (save.rulesVersion < CreatureChannelRules && IsWolfosChannel(affix.id)) continue;
+        if (save.rulesVersion < CreatureSnarelineRules && affix.id == TESS_CREATURE_SNARELINE) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1219,6 +1237,7 @@ void Defeat(void* ptr) {
         member->defeated = true;
         if (namedLead) {
             current.stingerDive = {};
+            current.snareline.owner = nullptr;
             current.patientPoisonArmed = false;
             current.waitingBlade = {};
         }
@@ -1298,6 +1317,7 @@ void Register() {
             }
             if (m == &current.members[0]) {
                 current.stingerDive = {};
+                current.snareline.owner = nullptr;
                 if (current.affix && current.affix->id == TESS_CREATURE_GLASS_HALL) {
                     for (auto& shard : current.glassShards) shard = {};
                 }
@@ -2419,6 +2439,51 @@ bool NeedleStepClear(PlayState* play, const Vec3f& from, const Vec3f& to) {
     return true;
 }
 
+// Use the same native screen coordinates as the name tags and view scissor.
+// The caller supplies the cue's outer vertices and an inset for raster rounding.
+bool CreatureCueVisible(PlayState* play, const Vec3f& point, f32 margin) {
+    const auto& viewport = play->view.viewport;
+    const f32 halfWidth = (viewport.rightX - viewport.leftX) * 0.5f;
+    const f32 halfHeight = (viewport.bottomY - viewport.topY) * 0.5f;
+    const f32 aperture = halfWidth * (OTRGetAspectRatio() / (4.0f / 3.0f));
+    const s32 bars = std::clamp<s32>(static_cast<s32>(ShrinkWindow_GetCurrentVal()), 0, SCREEN_HEIGHT / 2);
+    if (!(halfWidth > 0.0f && halfHeight > bars + margin && std::isfinite(aperture) && aperture > margin)) return false;
+
+    auto source = point;
+    Vec3f clip{};
+    f32 w;
+    SkinMatrix_Vec3fMtxFMultXYZW(&play->viewProjectionMtxF, &source, &clip, &w);
+    return std::isfinite(w) && w > 0.0f && std::fabs(clip.z) < w &&
+           std::fabs(clip.x) * halfWidth < (aperture - margin) * w &&
+           std::fabs(clip.y) * halfHeight < (halfHeight - bars - margin) * w;
+}
+
+bool SnarelineLive(PlayState* play, Actor* actor) {
+    return play && CastOwnerActive(play, actor) && actor->id == ACTOR_EN_WF && !actor->freezeTimer &&
+           !play->roomCtx.status && FormationCombatLive(play) && PackLeadStanding(actor) &&
+           Tesseract_CreatureAffix(actor) == TESS_CREATURE_SNARELINE;
+}
+
+Vec3f SnarelinePoint(Vec3f center, s16 yaw, int slot) {
+    return Along(center, static_cast<s16>(yaw + 0x4000), slot * 14.0f);
+}
+
+// Test the five fixed cylinders and a way past either end, both at commitment and at release.
+bool SnarelineClear(PlayState* play, const Actor& caster, Vec3f center, s16 yaw) {
+    const auto muzzle = CastMuzzle(caster);
+    if (std::fabs(muzzle.y - center.y) > 20.0f) return false;
+    auto previous = SnarelinePoint(center, yaw, -5);
+    for (int i = -5; i <= 5; ++i) {
+        const auto point = SnarelinePoint(center, yaw, i);
+        auto foot = point;
+        foot.y -= 24.0f;
+        if (!RootcallFloor(play, foot) || !NeedleStepClear(play, previous, point) ||
+            (i >= -2 && i <= 2 && !ClearLine(play, muzzle, point))) return false;
+        previous = point;
+    }
+    return true;
+}
+
 void MarkDrumNeedle(PlayState* play, s16 yaw) {
     auto origin = current.drumNeedleOrigin;
     if (!current.drumNeedleDart) {
@@ -3006,6 +3071,36 @@ static void NoteStingerDiveContact(PlayState* play, const Collider* attack, cons
 
 extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Collider* receiver) {
     const Actor* target = receiver->actor;
+    auto& line = current.snareline;
+    for (auto& segment : line.segments) {
+        if (attack != &segment.shot.collider.base) continue;
+        auto* play = gPlayState;
+        if (!target || !line.owner || line.owner != attack->actor || !line.snapped ||
+            line.warnings != 28 || !line.drawn || !segment.shot.registered ||
+            !SnarelineLive(play, line.owner) || play->gameplayFrames - line.frame != 1u ||
+            reinterpret_cast<EnWf*>(line.owner)->action != WOLFOS_ACTION_AFFIX ||
+            !ClearLine(play, segment.shot.point, target->focus.pos)) return false;
+        const auto* player = GET_PLAYER(play);
+        const bool shield = receiver == &player->shieldQuad.base;
+        if (target == &player->actor && receiver != &player->cylinder.base && !shield) return false;
+        const u8 fighter = FighterId(play, target);
+        if (fighter >= TESS_RECRUIT_COUNT || RiphunterFighter(play, fighter) != target) return false;
+        // A late shield can supersede Link's body even on a segment reserved by a peer.
+        // Keep that peer's local body receipt and reservation intact.
+        if (shield) {
+            if (line.shield) return false;
+            line.shield = true;
+            if (segment.fighter == TESS_RECRUIT_COUNT) segment.fighter = fighter;
+            return true;
+        }
+        if ((target == &player->actor && line.shield) || segment.fighter != TESS_RECRUIT_COUNT) return false;
+        // Reserve on the first body overlap, even if a ward intercepts it.
+        for (const auto& other : line.segments) {
+            if (other.fighter == fighter) return false;
+        }
+        segment.fighter = fighter;
+        return true;
+    }
     // Observe real overlap before a ward, shield or later receiver can replace the native AT record.
     NoteStingerDiveContact(gPlayState, attack, receiver);
     if (attack && current.affix && current.affix->id == TESS_CREATURE_GLASS_HALL) {
@@ -5613,6 +5708,104 @@ extern "C" void Tesseract_SpentShellReceiverRegistered(PlayState* play, const Ac
     if (Tesseract_SpentShellOpening(play, actor)) --current.spentShellOpeningTicks;
 }
 
+extern "C" s16 Tesseract_BeginSnareline(PlayState* play, Actor* actor, s16 yaw) {
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_SNARELINE ||
+        !Tesseract_CreatureCastReady(play, actor, yaw)) return 0;
+    auto& line = current.snareline;
+    line = {};
+    line.owner = actor;
+    line.origin = CastMuzzle(*actor);
+    line.center = GET_PLAYER(play)->actor.world.pos;
+    line.center.y += 24.0f;
+    line.yaw = yaw;
+    line.frame = play->gameplayFrames;
+    // The first action runs immediately. Left 39..30 throw, 29..8 hold, 7..2 close, 1 snap.
+    return 39;
+}
+
+extern "C" bool Tesseract_AdvanceSnareline(PlayState* play, Actor* actor) {
+    auto& line = current.snareline;
+    if (line.owner != actor || !actor) return false;
+    const auto left = reinterpret_cast<EnWf*>(actor)->affixTicks;
+    if (!SnarelineLive(play, actor) || left <= 0 || line.snapped ||
+        (left != 39 && play->gameplayFrames - line.frame != 1u)) {
+        // Keep the native collider bytes intact for a receiver still consuming this pass.
+        line.owner = nullptr;
+        return false;
+    }
+    line.checkedView = line.drawn = false;
+    line.frame = play->gameplayFrames;
+    if (left > 1) return true;
+    if (play->colChkCtx.colATCount + 5 > COLLISION_CHECK_AT_MAX ||
+        !SnarelineClear(play, *actor, line.center, line.yaw)) {
+        line.owner = nullptr;
+        return false;
+    }
+    for (int i = 0; i < 5; ++i) {
+        auto& shot = line.segments[i].shot;
+        const auto point = SnarelinePoint(line.center, line.yaw, i - 2);
+        if (!StartHazard(play, actor, shot, point, line.yaw, 1)) {
+            line.owner = nullptr;
+            return false;
+        }
+        shot.collider.dim.yShift = -8;
+        Strike(play, shot, 8, 16, 2, true);
+        if (!shot.registered) {
+            line.owner = nullptr;
+            return false;
+        }
+    }
+    line.snapped = true;
+    return true;
+}
+
+static bool SnarelineVisible(PlayState* play, const Vec3f& center, s16 yaw, f32 knot) {
+    if (!CreatureCueVisible(play, center, 1.0f) || !ClearLine(play, play->view.eye, center)) return false;
+    // Match the renderer's Y rotation for the two crossed ribbons and both end posts.
+    const f32 angle = yaw * (static_cast<f32>(M_PI) / 32768.0f);
+    const f32 c = std::cos(angle);
+    const f32 s = std::sin(angle);
+    const auto& b = play->billboardMtxF;
+    for (f32 side : { -1.0f, 1.0f }) {
+        const Vec3f tip{ center.x + c * side * 36.0f, center.y, center.z - s * side * 36.0f };
+        const Vec3f diamond{ center.x + Math_CosS(yaw) * side * knot, center.y,
+                             center.z - Math_SinS(yaw) * side * knot };
+        if (!ClearLine(play, play->view.eye, tip) || !ClearLine(play, play->view.eye, diamond)) return false;
+        for (f32 edge : { -1.0f, 1.0f }) {
+            const f32 x = edge * 6.0f;
+            const f32 y = edge * 8.0f;
+            const f32 z = edge * 2.0f;
+            if (!CreatureCueVisible(play, { tip.x, tip.y + y, tip.z }, 1.0f) ||
+                !CreatureCueVisible(play, { tip.x + s * z, tip.y, tip.z + c * z }, 1.0f) ||
+                !CreatureCueVisible(play, { diamond.x + b.xx * x, diamond.y + b.yx * x, diamond.z + b.zx * x }, 1.0f) ||
+                !CreatureCueVisible(play, { diamond.x + b.xy * y, diamond.y + b.yy * y, diamond.z + b.zy * y }, 1.0f)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+extern "C" bool Tesseract_SnarelineMarker(PlayState* play, Actor* actor, Vec3f* center, f32* span, f32* knot) {
+    auto& line = current.snareline;
+    if (line.owner != actor || !actor || line.frame != play->gameplayFrames) return false;
+    const auto left = reinterpret_cast<EnWf*>(actor)->affixTicks;
+    const f32 t = left >= 30 ? (40 - left) * 0.1f : 1.0f;
+    *center = { line.origin.x + (line.center.x - line.origin.x) * t,
+                line.origin.y + (line.center.y - line.origin.y) * t,
+                line.origin.z + (line.center.z - line.origin.z) * t };
+    *span = t;
+    *knot = left >= 8 ? 28.0f : (left - 1) * 4.0f;
+    // Drawing gates contact only. Do not let camera movement interrupt the cast or alter its timing.
+    if (!line.checkedView && left <= 29 && !play->pauseCtx.state && !play->pauseCtx.debugState) {
+        line.checkedView = true;
+        line.drawn = SnarelineVisible(play, line.center, line.yaw, *knot);
+        // Require the full 22-tick hold and all six inward steps before the visible snap.
+        if (line.drawn && left > 1) ++line.warnings;
+    }
+    return true;
+}
+
 extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
     if (!IsCreatureCast(id) || !CastOwnerActive(play, actor) || actor->freezeTimer ||
@@ -5629,6 +5822,11 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
         if (distance < 45.0f || distance > 170.0f || !ClearLine(play, start, aim) ||
             !FormationCombatLive(play) || !PackLeadStanding(actor)) return false;
         return current.reformingBroken && !current.wardReady;
+    }
+    if (id == TESS_CREATURE_SNARELINE) {
+        return distance >= 84.0f && distance <= 144.0f && SnarelineLive(play, actor) &&
+               RootcallGrounded(play, &lead) &&
+               SnarelineClear(play, *actor, { lead.world.pos.x, lead.world.pos.y + 24.0f, lead.world.pos.z }, yaw);
     }
     if (IsSonicPulseCast(id)) {
         return distance >= 20.0f && distance <= 64.0f && ClearLine(play, start, aim);
@@ -5768,6 +5966,7 @@ extern "C" void Tesseract_FadingCrestPause(PlayState* play, const Actor* actor) 
 
 extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
+    if (id == TESS_CREATURE_SNARELINE) return;
     if ((id < TESS_CREATURE_SECOND_BELL && id != TESS_CREATURE_BRISTLING && !HasElementHazard(id)) ||
         !InRoom(play, *current.room)) return;
     auto point = actor->world.pos;
@@ -5962,6 +6161,12 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             glint.life = -2;
             glint.yaw = shot.yaw;
             EffectSs_Spawn(play, EFFECT_SS_KIRAKIRA, 128, &glint);
+        }
+        return;
+    }
+    if (current.affix && current.affix->id == TESS_CREATURE_SNARELINE && actor == current.members[0].actor) {
+        if (!SnarelineLive(play, actor) || reinterpret_cast<EnWf*>(actor)->action != WOLFOS_ACTION_AFFIX) {
+            current.snareline.owner = nullptr;
         }
         return;
     }

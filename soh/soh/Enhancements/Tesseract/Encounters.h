@@ -161,6 +161,7 @@ typedef enum {
     TESS_CREATURE_FOGCALLER = 195,
     TESS_CREATURE_RUNECLAD = 196,
     TESS_CREATURE_REFORMING = 199,
+    TESS_CREATURE_SNARELINE = 202,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -287,6 +288,9 @@ bool Tesseract_SpentShellOpening(PlayState* play, const Actor* actor);
 void Tesseract_SpentShellReceiverRegistered(PlayState* play, const Actor* actor);
 bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw);
 bool Tesseract_AdvanceWolfosChannel(PlayState* play, Actor* actor);
+s16 Tesseract_BeginSnareline(PlayState* play, Actor* actor, s16 yaw);
+bool Tesseract_AdvanceSnareline(PlayState* play, Actor* actor);
+bool Tesseract_SnarelineMarker(PlayState* play, Actor* actor, Vec3f* center, f32* span, f32* knot);
 bool Tesseract_BeginDrumNeedle(PlayState* play, Actor* actor, s16* yaw);
 bool Tesseract_CreatureCastWindingUp(const Actor* actor);
 s16 Tesseract_BeginCreatureFieldCast(PlayState* play, Actor* actor, s16 yaw);

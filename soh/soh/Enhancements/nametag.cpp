@@ -33,6 +33,10 @@ struct NameTag {
     u32 barFrame = 0;
     float barX = 0.0f;
     float barY = 0.0f;
+    float packX = 0.0f;
+    float packHalfWidth = 0.0f;
+    float packTop = 0.0f;
+    float packBottom = 0.0f;
     Mtx* mtx;                  // Allocated Mtx for rendering
     Vtx* vtx;                  // Allocated Vtx for rendering
 };
@@ -57,16 +61,35 @@ void FreeNameTag(NameTag* nameTag) {
 // The world pass places the fitted pack tag before the stock HUD draws its target bar.
 extern "C" void NameTag_PositionPackBar(Actor* actor, float* x, float* y) {
     for (const auto& tag : nameTags) {
-        if (tag.actor == actor && tag.barY > 0.0f && tag.barFrame == gPlayState->state.frames) {
+        if (tag.barFrame != gPlayState->state.frames) continue;
+        if (tag.actor == actor && tag.barY > 0.0f) {
             *x = tag.barX;
             *y = SCREEN_HEIGHT * 0.5f - tag.barY;
             return;
         }
+
+        // A different lock keeps its own projected X. Test its stock 80 x 12 footprint before the HUD slide.
+        const float center = SCREEN_HEIGHT * 0.5f - *y;
+        if (tag.actor == actor || tag.packHalfWidth <= 0.0f || fabsf(*x - tag.packX) >= tag.packHalfWidth + 40.0f ||
+            center + 6.0f <= tag.packTop || center - 6.0f >= tag.packBottom) continue;
+
+        // Leave two units above the tag. At the top HUD inset, mirror the stock 40-unit offset below the lock.
+        const auto& viewport = gPlayState->view.viewport;
+        const float above = tag.packTop - 8.0f;
+        if (above >= viewport.topY + 70.0f) {
+            *y = SCREEN_HEIGHT * 0.5f - above;
+        } else if (center + 80.0f <= viewport.bottomY - 38.0f) {
+            // The HUD will slide up by half this excess. Mirror that motion with the bar below the lock.
+            const float slide = std::max(0.0f, gPlayState->actorCtx.targetCtx.unk_44 - 120.0f);
+            *y -= 80.0f + slide;
+        }
+        return;
     }
 }
 
 void DrawNameTag(PlayState* play, NameTag* nameTag) {
     nameTag->barY = 0.0f;
+    nameTag->packHalfWidth = 0.0f;
     if (nameTag->actor == nullptr || nameTag->actor->draw == nullptr || !nameTag->actor->isDrawn ||
         nameTag->vtx == nullptr || nameTag->mtx == nullptr) {
         return;
@@ -146,7 +169,7 @@ void DrawNameTag(PlayState* play, NameTag* nameTag) {
 
         // Keep the uncustomized actor bar beside the name, above the effect and the targeting triangles.
         const auto& target = play->actorCtx.targetCtx;
-        if (target.targetedActor == nameTag->actor && nameTag->actor->category == ACTORCAT_ENEMY &&
+        if (target.targetedActor && nameTag->actor->category == ACTORCAT_ENEMY &&
             nameTag->tag && strcmp(nameTag->tag, "TesseractPack") == 0 &&
             CVarGetInteger(CVAR_ENHANCEMENT("EnemyHealthBar"), 0) &&
             CVarGetInteger(CVAR_COSMETIC("HUD.EnemyHealthBar.PosType"), ENEMYHEALTH_ANCHOR_ACTOR) == ENEMYHEALTH_ANCHOR_ACTOR &&
@@ -154,7 +177,13 @@ void DrawNameTag(PlayState* play, NameTag* nameTag) {
             !CVarGetInteger(CVAR_COSMETIC("HUD.EnemyHealthBar.PosY"), 0) &&
             !CVarGetInteger(CVAR_COSMETIC("HUD.EnemyHealthBar.Width.Changed"), 0)) {
             const size_t end = nameTag->processedText.find('\n');
-            if (end != std::string::npos && end > 0) {
+            if (target.targetedActor != nameTag->actor && end != std::string::npos && end > 0 && alpha > 0.0f) {
+                nameTag->packX = (sMirrorWorldActive ? -1.0f : 1.0f) * (screenX + offsetX * unitsX);
+                nameTag->packHalfWidth = halfTagWidth;
+                nameTag->packBottom = screenY - offsetY * unitsY;
+                nameTag->packTop = nameTag->packBottom - tagHeight;
+                nameTag->barFrame = play->state.frames;
+            } else if (target.targetedActor == nameTag->actor && end != std::string::npos && end > 0) {
                 // Last title glyph's right vertex. The stock bar stays 80 x 12 HUD units as the tag recedes.
                 const float title = (textboxPadding + nameTag->vtx[end * 4 + 1].v.ob[0]) * scale * unitsX;
                 const float row = std::max(2.0f * halfTagWidth, title + 88.0f);
