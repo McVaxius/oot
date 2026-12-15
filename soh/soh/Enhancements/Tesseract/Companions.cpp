@@ -3890,7 +3890,7 @@ void Update(Actor* actor, PlayState* play) {
         s16 actionRecovery = 16;
         if (actor->colChkInfo.damage) {
             const int loss = TesseractGear::ResistGearDamage(
-                play, id, *actor, f.body.info, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12));
+                play, id, *actor, f.body.info, sheet, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12));
             bool fairyConsumed;
             const int hp = Tesseract_ChangeFighterHealth(play, id, -loss, fairyConsumed);
             actor->colChkInfo.health = std::clamp(hp, 0, 255);
@@ -4604,6 +4604,22 @@ int Tesseract_LightReturnsResistance(PlayState* play, u8 fighter, const Actor* r
     return recipient && fighter == lightReturns.recipient && lightReturns.protection.recipient == recipient &&
            play && FieldActive(play) && play->gameplayFrames != lightReturns.protection.frame && LiveLightReturns(play)
                ? TesseractGear::LightReturnsResistancePercent : 0;
+}
+
+int Tesseract_GuardedThoughtResistance(PlayState* play, u8 fighter, const Actor* recipient) {
+    if (fighter != TESS_RECRUIT_NABOORU || !recipient) return 0;
+    const auto* f = active[TESS_RECRUIT_NABOORU];
+    if (!f || &f->actor != recipient || f->windup <= 0 || !f->signature || !f->target ||
+        !FieldActive(play) || Tesseract_TrialRunning() || LivingWardAlly(play, fighter) != recipient) return 0;
+    // Fire installs Sun Mirror after its own windup, even if an older guard is still up.
+    if (f->burst) {
+        if (f->action != TESS_ACTION_SIGNATURE) return 0;
+    } else if (f->action != TESS_ACTION_SIGNATURE && f->action != TESS_ACTION_L10 &&
+               f->action != TESS_ACTION_L25 && f->action != TESS_ACTION_PERSONAL &&
+               f->action != TESS_ACTION_MASTERY) {
+        return 0;
+    }
+    return IsGuardTechnique(*f) ? TesseractGear::GuardedThoughtBonus() : 0;
 }
 
 void Tesseract_InvalidateLightReturns(u32 copy) {

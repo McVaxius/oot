@@ -99,7 +99,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "", "Healed ally ward duration", "Dispel ally spell resistance", "Light weakness Power share",
                                    "Post-Undertow cast delay", "",
                                    "", "Missed interrupt delay",
-                                   "", "Distant reveal", "", "Tether Slow reduction" };
+                                   "", "Distant reveal", "", "Tether Slow reduction",
+                                   "", "Guard spell resist" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -128,7 +129,7 @@ enum class Stream : u32 {
     BossStolenTimeSuffix = 74,
     BossCrazegripPrefix = 77,
     BossFarLanternSuffix = 79,
-    BossRushingWaterSuffix = 81
+    BossRushingWaterSuffix = 81, BossGuardedThoughtSuffix = 83
 };
 constexpr u8 MarkedFocusId = 50;
 constexpr u8 EarlyParryId = 55;
@@ -222,6 +223,8 @@ constexpr u16 RevealHoodRules = 96;
 constexpr u8 FarLanternId = 34;
 constexpr u16 RushingWaterRules = 98;
 constexpr u8 RushingWaterId = 39;
+constexpr u16 GuardedThoughtRules = 100;
+constexpr u8 GuardedThoughtId = 35;
 constexpr u16 CrazegripRules = 94;
 constexpr u8 CrazegripPrefix = 92;
 
@@ -554,6 +557,9 @@ constexpr u16 CounterspellBellRules = 59;
 constexpr SuffixEntry RushingWater = {
     "of Rushing Water", TetherSlowReduction, 10, 0, BaseBit(TESS_REED_SANDALS), Magic,
 };
+constexpr SuffixEntry GuardedThought = {
+    "of Guarded Thought", GuardWindupResistance, 25, 0, BaseBit(TESS_FORGE_GAUNTLETS), Magic,
+};
 constexpr SuffixEntry FarLantern = {
     "of the Far Lantern", RangedRevealTime, 15, 0, BaseBit(TESS_TRAVELER_HOOD), Magic,
 };
@@ -628,6 +634,7 @@ constexpr SuffixEntry LastRemedy = {
 
 static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == RushingWaterId) return &RushingWater;
+    if (suffix == GuardedThoughtId) return &GuardedThought;
     if (suffix == FarLanternId) return &FarLantern;
     if (suffix == static_cast<u8>(PouchSuffix::RescueBow)) return &RescueBow;
     if (suffix == static_cast<u8>(PouchSuffix::FirstAid)) return &FirstAid;
@@ -664,6 +671,10 @@ const char* SuffixName(const TesseractGearCopy& copy) {
 std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
     if (copy.suffix == RushingWaterId) {
         return compact ? "Tether -10 ticks" : "Enemy tethers slow you for 10 fewer ticks before Slow resistance.";
+    }
+    if (copy.suffix == GuardedThoughtId) {
+        return compact ? "Windup resist +25%" :
+                         "Nabooru gains 25% spell resistance while winding up a guard.";
     }
     if (copy.suffix == FarLanternId) {
         return compact ? "Far lock +15 ticks" :
@@ -786,7 +797,8 @@ static bool HigherSuffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 }
 
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
-    if ((suffix == FarLanternId || suffix == RushingWaterId) && copy.tier[0] != Magic) return false;
+    if ((suffix == FarLanternId || suffix == RushingWaterId || suffix == GuardedThoughtId) &&
+        copy.tier[0] != Magic) return false;
     if (const auto* drawback = FindNamedDrawback(suffix, false)) return ValidNamedDrawback(copy, *drawback);
     const auto* entry = SuffixFor(suffix);
     if (!entry || !copy.id || !copy.affix[0] || copy.artifact ||
@@ -928,6 +940,7 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
+    if (copy.suffix == GuardedThoughtId && fighter != TESS_RECRUIT_NABOORU) return false;
     if ((copy.suffix == FarLanternId) && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == DawnRelayId && fighter != TESS_RECRUIT_NAVI) return false;
     if (copy.suffix == SharedWellId && fighter != TESS_RECRUIT_RAURU) return false;
@@ -1035,6 +1048,13 @@ u8 RushingWaterTicks(u8 fighter) {
     const auto* sandals = Worn(fighter, TESS_FEET);
     return sandals && sandals->suffix == RushingWaterId && Eligible(fighter, *sandals) &&
            ValidSuffix(*sandals, RushingWaterId) ? RushingWater.points : 0;
+}
+
+int GuardedThoughtBonus() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < GuardedThoughtRules) return 0;
+    const auto* gloves = Worn(TESS_RECRUIT_NABOORU, TESS_HANDS);
+    return gloves && gloves->suffix == GuardedThoughtId && Eligible(TESS_RECRUIT_NABOORU, *gloves) &&
+           ValidSuffix(*gloves, GuardedThoughtId) ? GuardedThought.points : 0;
 }
 
 u8 WornFarLanternTicks() {
@@ -1394,26 +1414,32 @@ s32 SummitResistance(PlayState* play, u8 fighter, const Actor& target) {
     return poly && std::abs(floor - target.world.pos.y) <= 4.0f ? bonus : 0;
 }
 
-s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const ColliderInfo& hit, s32 damage) {
+s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const ColliderInfo& hit,
+                     const TesseractFighterSheet& sheet, s32 damage) {
     if (!hit.acHit || !(hit.acHit->atFlags & AT_TYPE_ENEMY) || !hit.acHit->actor || !hit.acHitInfo) return damage;
     const u8 hitEffect = hit.acHitInfo->toucher.effect;
     const u8 affinity = IncomingAffinity(*hit.acHit->actor, hitEffect);
-    int resistance = SuffixResistance(fighter, affinity) + WaterContactResistance(fighter, *hit.acHit->actor);
+    const bool spell = affinity == TESS_AFFINITY_FIRE || affinity == TESS_AFFINITY_ICE || affinity == TESS_AFFINITY_MAGIC;
+    // Encounters already resisted the elemental component of these attacks.
+    if (spell && (Tesseract_CreatureLightRing(hit.acHit) || Tesseract_CreatureIceBolt(hit.acHit) ||
+                  Tesseract_CreatureHoardedFire(hit.acHit) || Tesseract_CreatureMixedSlash(play, hit.acHit, &target))) {
+        return damage;
+    }
+    int resistance = spell ? sheet.effective[affinity] : SuffixResistance(fighter, affinity);
+    resistance += WaterContactResistance(fighter, *hit.acHit->actor);
     if (affinity == TESS_AFFINITY_PHYSICAL) {
         resistance += ImpactArmorBonus(fighter, hitEffect);
         if (const s32 armor = Tesseract_WoundKnotArmor(play, fighter, &target);
             armor && PurePhysicalContact(play, *hit.acHit, target, hitEffect)) resistance += armor;
     }
-    if ((affinity == TESS_AFFINITY_FIRE || affinity == TESS_AFFINITY_ICE || affinity == TESS_AFFINITY_MAGIC) &&
-        !Tesseract_CreatureLightRing(hit.acHit) && !Tesseract_CreatureIceBolt(hit.acHit)) {
+    if (spell) {
+        if (affinity != TESS_AFFINITY_MAGIC) resistance += sheet.effective[TESS_AFFINITY_MAGIC];
         resistance += Tesseract_LightReturnsResistance(play, fighter, &target);
+        resistance += Tesseract_GuardedThoughtResistance(play, fighter, &target);
+        if (affinity == TESS_AFFINITY_FIRE) resistance += SummitResistance(play, fighter, target);
     }
-    if (affinity == TESS_AFFINITY_FIRE) resistance += SummitResistance(play, fighter, target);
-    if (affinity == TESS_AFFINITY_FIRE || affinity == TESS_AFFINITY_ICE || affinity == TESS_AFFINITY_MAGIC) {
-        if (affinity != TESS_AFFINITY_MAGIC) resistance += SuffixResistance(fighter, TESS_AFFINITY_MAGIC);
-        if (EquippedCommonPrefix(fighter, CommonPrefix::Facetset)) resistance += FacetsetResistance;
-    }
-    return std::max<s32>(1, (damage * (100 - std::min(75, resistance)) + 50) / 100);
+    const int applied = spell ? std::clamp(resistance, -50, 75) : std::min(75, resistance);
+    return std::max<s32>(1, (damage * (100 - applied) + 50) / 100);
 }
 
 int Tier(const TesseractGearCopy& c) {
@@ -1433,13 +1459,13 @@ std::string Detail(const TesseractGearCopy& c) {
         out = std::string(Tiers[PrefixTier(c)]) + " " + prefix + " - " + value;
     }
     if (const char* suffix = SuffixName(c)) {
-        if (!out.empty()) out += ", ";
+        if (!out.empty()) out += out.back() == '.' ? " " : ", ";
         out += std::string(Tiers[SuffixTier(c)]) + " " + suffix + " - " + SuffixValue(c);
     }
     for (int i = 0; i < 3 && c.affix[i]; ++i) {
         const auto value = AffixValue(c, i);
         if (value.empty()) continue;
-        if (!out.empty()) out += ", ";
+        if (!out.empty()) out += out.back() == '.' ? " " : ", ";
         out += Tiers[c.tier[i]];
         out += ' ';
         if (const char* artifact = c.tier[i] == Artifact ? ArtifactName(c) : nullptr) {
@@ -2044,6 +2070,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         !copy.suffix && ValidSuffix(copy, RushingWaterId) && Dice(Stream::BossRushingWaterSuffix, claim)() % 3 == 0) {
         copy.suffix = RushingWaterId;
     }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= GuardedThoughtRules &&
+        !copy.suffix && ValidSuffix(copy, GuardedThoughtId) && Dice(Stream::BossGuardedThoughtSuffix, claim)() % 3 == 0) {
+        copy.suffix = GuardedThoughtId;
+    }
     Grant(copy, claim);
     Play_PerformSave(play);
     return true;
@@ -2095,9 +2125,7 @@ extern "C" s32 Tesseract_GearResistance(u8 fighter, u8 affinity) {
         resistance += FacetsetResistance;
     }
     if (affinity == TESS_AFFINITY_FIRE) resistance += TotalModifier(fighter, FireWard);
-    if (affinity >= TESS_AFFINITY_FIRE && affinity <= TESS_AFFINITY_MAGIC) {
-        resistance += TotalModifier(fighter, SpellWard);
-    }
+    if (affinity == TESS_AFFINITY_MAGIC) resistance += TotalModifier(fighter, SpellWard);
     return resistance;
 }
 extern "C" s32 Tesseract_GearArmor(u8 fighter) {

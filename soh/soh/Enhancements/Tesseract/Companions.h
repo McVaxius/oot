@@ -22,6 +22,7 @@ int Tesseract_SafePassageResistance(PlayState* play, u8 fighter, const Actor* ta
 void Tesseract_InvalidateMarkedFocusCopy(u32 copy);
 void Tesseract_InvalidateLightReturns(u32 copy);
 int Tesseract_LightReturnsResistance(PlayState* play, u8 fighter, const Actor* recipient);
+int Tesseract_GuardedThoughtResistance(PlayState* play, u8 fighter, const Actor* recipient);
 void Tesseract_ObserveElementalHit(PlayState* play, u8 fighter, const Collider* receiver, u32 damageFlags);
 bool Tesseract_FieldDimWard(PlayState* play, u8 fighter, const Actor* target, const Collider* attack, bool absorbed);
 

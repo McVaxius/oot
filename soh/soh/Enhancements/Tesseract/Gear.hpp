@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Gear.h"
+#include "Progression.h"
 #include <string>
 
 namespace TesseractGear {
@@ -25,7 +26,7 @@ enum Effect {
     SharedWellWardDuration = 82,
     LightReturnsSpellGuard = 83, DawnRelayPower = 84, StolenTimeWindup = 85,
     MissedInterruptWindup = 88,
-    RangedRevealTime = 90, TetherSlowReduction = 92, AllEffectCount
+    RangedRevealTime = 90, TetherSlowReduction = 92, GuardWindupResistance = 94, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -139,7 +140,8 @@ bool PurePhysicalContact(PlayState* play, const Collider& attack, const Actor& t
 s32 WaterContactResistance(u8 fighter, const Actor& source);
 s32 ImpactArmorBonus(u8 fighter, u8 hitEffect);
 s32 SummitResistance(PlayState* play, u8 fighter, const Actor& target);
-s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const ColliderInfo& hit, s32 damage);
+s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const ColliderInfo& hit,
+                     const TesseractFighterSheet& sheet, s32 damage);
 const char* ArtifactName(const TesseractGearCopy& copy);
 bool ValidArtifact(u8 base, u8 artifact);
 bool EquippedArtifact(u8 fighter, ArtifactEffect effect);
@@ -189,6 +191,7 @@ void InvalidateAnsweredCallCopy(u32 copy);
 constexpr int CrazegripTicks = 4;
 u8 WornFarLanternTicks();
 u8 RushingWaterTicks(u8 fighter);
+int GuardedThoughtBonus();
 u32 WornCrazegripCopy();
 void ClearCrazegrip();
 constexpr s8 StolenTimeTicks = 3;

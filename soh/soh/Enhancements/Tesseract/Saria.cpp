@@ -357,7 +357,7 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
                 damage = std::max(1, damage * (100 - chipResistance) / 100);
                 Tesseract_RecordContribution(fighter, TESS_OUTCOME_GUARD);
             }
-            damage = TesseractGear::ResistGearDamage(play, fighter, actor, body.collider.info, damage);
+            damage = TesseractGear::ResistGearDamage(play, fighter, actor, body.collider.info, sheet, damage);
             bool fairyConsumed;
             const int hp = Tesseract_ChangeFighterHealth(play, fighter, -damage, fairyConsumed);
             actor.colChkInfo.health = std::clamp(hp, 0, 255);
