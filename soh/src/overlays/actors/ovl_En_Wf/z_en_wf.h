@@ -100,12 +100,12 @@ typedef struct EnWf {
     /* 0x04C8 */ Vec3f unk_4C8;
     /* 0x04D4 */ Vec3s unk_4D4;
     Vec3f affixMeleePoint;
-    u32 affixClawFrame;
     s16 affixYaw;
     s16 affixTicks;
     s16 affixActiveTicks;
     s16 affixCooldown;
     s16 affixSide;
+    u32 affixClawFrame;
     u8 affixMode;
     u8 affixMaxHealth;
     bool affixLowHealth;
@@ -162,6 +162,7 @@ typedef struct EnWf {
     u32 afterimageFrame;
     u8 afterimageEyeIndex;
     bool afterimageActive;
+    u8 hollowStepPhase;
     u32 echoingFrame;
     u8 echoingPhase;
     u8 echoingPursuitTicks;
@@ -173,6 +174,9 @@ typedef struct EnWf {
     bool veiledUsed;
     bool veiledActive;
     u32 concealedDrawFrame;
+    u32 veilsunderHitFrame;
+    u32 veilsunderCopy;
+    bool cloakRevealed;
     u32 lanternHitFrame;
     u8 fadeTicks;
     u8 revealTicks;
@@ -190,6 +194,7 @@ typedef enum {
 extern "C" {
 #endif
 
+void EnWf_HollowStepCrossed(EnWf* wolf, PlayState* play, const Vec3f* start, const Vec3f* end);
 bool EnWf_IsEscaping(const EnWf* wolfos);
 bool EnWf_RearingClawsFresh(const EnWf* wolfos, u32 frame);
 

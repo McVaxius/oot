@@ -61,6 +61,13 @@ graphs/
 
 # Docs
 !docs/tutorial/
+!/docs/tesseract-title-older-link-concept.png
+!/docs/tesseract-title-screen.png
+!/docs/tesseract-linkle-age-concept.png
+!/docs/tesseract-linkle-age-concept-v2.png
+!/docs/tesseract-linkle-age-concept-v3.png
+!/docs/tesseract-linkle-age-concept-v4.png
+!/docs/tesseract-character-select.png
 
 # Per-user configuration
 .python-version

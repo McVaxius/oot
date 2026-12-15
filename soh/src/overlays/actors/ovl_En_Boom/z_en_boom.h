@@ -18,6 +18,8 @@ typedef struct EnBoom {
     /* 0x01D8 */ s32 effectIndex;
     /* 0x01DC */ WeaponInfo boomerangInfo;
     /* 0x01F8 */ EnBoomActionFunc actionFunc;
-} EnBoom; // size = 0x01FC
+    Vec3f hollowStepBackgroundHit;
+    bool hollowStepHitBackground;
+} EnBoom;
 
 #endif

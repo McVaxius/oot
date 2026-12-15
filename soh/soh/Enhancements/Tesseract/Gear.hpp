@@ -15,18 +15,19 @@ enum Effect {
     WaterStagger, HazardFire, GuardChip, CastGuard, StepAim, SupportMovement, ProtectRecovery,
     RemedyReceived, RemedyDelivered, PoisonTickReduction, FullPowerPoisonTickReduction,
     LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, TargetedAim, SpellDamage, AttackManaCost, SlowRecovery,
-    SupportManaCost = 54, BasicCutDamage, GuardHitStagger, HeavyWindupPushback, WardingBellLightResistance, SafePassageMovementResistance,
-    ReturningGuardStrength, CarefulReviveDefense, SecondWatchMana, CounterspellWardDefense, OpenPalmMana,
-    SmallMercyCleanse = 66,
-    WaterTechniqueDamage = 69,
-    OwnPotionHealing = 70,
+    SupportManaCost, BasicCutDamage, GuardHitStagger, HeavyWindupPushback, WardingBellLightResistance, SafePassageMovementResistance,
+    ReturningGuardStrength, CarefulReviveDefense, SecondWatchMana, CounterspellWardDefense, OpenPalmMana, SharedTorchDefense,
+    SmallMercyCleanse = 66, RedoubtImpactArmor,
+    WaterTechniqueDamage = 69, OwnPotionHealing,
     RescueLineGripSlowSkip = 71,
     PostEvasionStagger = 72, IsolatedTargetAim, DispelWeaknessReveal,
-    StingturnRecastDelay = 75, EarlyParryStrikeSpeed = 76, MarkedFocusManaReturn = 77, SecondBreathCureRefund = 79, AnsweredCallWindup = 80,
-    SharedWellWardDuration = 82,
-    LightReturnsSpellGuard = 83, DawnRelayPower = 84, StolenTimeWindup = 85,
-    MissedInterruptWindup = 88,
-    RangedRevealTime = 90, TetherSlowReduction = 92, CircleGuardSpellWard = 93, GuardWindupResistance = 94, AllEffectCount
+    StingturnRecastDelay = 75, EarlyParryStrikeSpeed = 76, MarkedFocusManaReturn = 77, BreakwaterResistance = 78, SecondBreathCureRefund = 79, AnsweredCallWindup = 80,
+    CleanSpringSlow = 81, SharedWellWardDuration = 82,
+    LightReturnsSpellGuard = 83, DawnRelayPower = 84, StolenTimeWindup = 85, KeptVowGuardRecovery = 86,
+    BurstStride = 87, MissedInterruptWindup = 88,
+    RevealedHitDamage = 89, RangedRevealTime = 90, RipplingLineDamage = 91,
+    TetherSlowReduction = 92, CircleGuardSpellWard = 93, GuardWindupResistance = 94, WardNeedleSpellResistance = 95,
+    OverwatcherFollowup = 96, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -53,8 +54,12 @@ constexpr int ReturningGuardRecoilReduction = 25;
 constexpr u16 LegendarySupportRules = 56;
 constexpr u8 CarefulReviveWardTicks = 80;
 constexpr u16 SecondWatchManaRestore = 2;
+constexpr u8 SharedTorchRevealFrames = 60;
+constexpr u8 SharedTorchWardFrames = 65;
 constexpr u16 OpenPalmManaRestore = 2;
 constexpr u16 LegendaryRecoveryRules = 64;
+constexpr u32 RedoubtArmorFrames = 60;
+constexpr s32 RedoubtArmorBonus = 20;
 constexpr u32 CounterspellWardFrames = 100;
 enum class BasicPrefix : u8 {
     Keen = 1, Heavy, Truepoint, Stalwart, Steadyhand, Quickdraw, Clearcast, Broadgrip, Taut, Balanced
@@ -66,9 +71,7 @@ enum class UncommonPrefix : u8 {
     Needlewound = 21, Serrated, Longbite, Goblinwise, Rookguard, Sparkguard, Lowcenter, Fletched, Surechoke, Runners
 };
 enum class MagicPrefix : u8 {
-    Guardbreakers = 31,
-    Groundsplit = 33,
-    Braidbound = 34, Brightchannel = 35, Riverchannel, Warmetal = 38, Ironroot
+    Guardbreakers = 31, Groundsplit = 33, Braidbound, Brightchannel, Riverchannel, Veilsunder = 37, Warmetal = 38, Ironroot
 };
 constexpr int MagicChannelDamage = 3;
 enum class CommonSuffix : u8 {
@@ -82,8 +85,8 @@ enum class PouchSuffix : u8 { RescueBow = 36, FirstAid = 37, LastRemedy = 52 };
 constexpr int CommonPrefixDamage = 2;
 constexpr u8 TemperedStagger = 6;
 enum class ArtifactEffect : u8 {
-    CanopyPin = 96, MountainFault = 97, SolarAegis = 98, ForgedHorizon = 99, FifthNote = 100, CanopyPath = 196, MoltenStep = 197,
-    TwinReflection = 198, ReturningChime = 200
+    CanopyPin = 96, MountainFault, SolarAegis, ForgedHorizon, FifthNote,
+    CanopyPath = 196, MoltenStep, TwinReflection, ForgeDoor, ReturningChime
 };
 struct Item {
     const char* name;
@@ -181,6 +184,18 @@ u32 WornLightReturnsCopy();
 constexpr u8 DawnRelayPowerShare = 4;
 constexpr u32 DawnRelayFrames = 80;
 u32 WornDawnRelayCopy();
+constexpr float OathweightSpeed = 0.67f;
+constexpr u8 OathweightRecoveryTicks = 6;
+u32 WornVeilsunderCopy();
+u8 WornFarLanternTicks();
+u8 RushingWaterTicks(u8 fighter);
+int GuardedThoughtBonus();
+u32 WornOathweightCopy();
+void ClearOathweight();
+constexpr int KeptVowRecoveryTicks = 8;
+constexpr u8 KeptVowActiveTicks = 60;
+u32 WornKeptVowCopy();
+void ClearKeptVow();
 s32 EmptyHallAimBonus();
 bool WornWardingBell(u8 fighter);
 bool WornSafePassage();
@@ -189,16 +204,17 @@ constexpr u8 AnsweredCallActiveTicks = 120;
 u32 WornAnsweredCallCopy();
 void InvalidateAnsweredCallCopy(u32 copy);
 constexpr int CrazegripTicks = 4;
-u8 WornFarLanternTicks();
-u8 RushingWaterTicks(u8 fighter);
-int GuardedThoughtBonus();
 u32 WornCrazegripCopy();
 void ClearCrazegrip();
 constexpr s8 StolenTimeTicks = 3;
+u32 WornRipplingLineCopy();
+void ClearRipplingLine();
 constexpr u8 CircleGuardTicks = 60;
 constexpr int CircleGuardResistancePercent = 20;
 u32 WornCircleGuardCopy();
 void ClearCircleGuard();
+u32 WornOverwatcherCopy();
+void ClearOverwatcher();
 u32 WornStolenTimeCopy();
 void ClearStolenTime();
 bool WornRescueLineGrip();
@@ -206,6 +222,7 @@ u32 WornReturningGuardCopy();
 u32 WornNarrowLedgeCopy();
 u32 WornCarefulReviverCopy();
 u32 WornSecondWatchCopy();
+u32 WornSharedTorchCopy();
 u32 WornOpenPalmCopy();
 constexpr u16 SharedWellRules = 88;
 constexpr u8 SharedWellActiveTicks = 180;
@@ -213,14 +230,26 @@ constexpr int SharedWellWardTicks = 20;
 u32 WornSharedWellCopy();
 void InvalidateSharedWellCopy(u32 copy);
 bool WornSmallMercy();
+constexpr u16 CleanSpringRules = 88;
+bool WornCleanSpring();
 constexpr u16 SecondBreathRules = 86;
 constexpr u16 SecondBreathManaRefund = 2;
 bool WornSecondBreath();
+u32 WornRedoubtCopy();
+constexpr u32 WardNeedleFrames = 60;
+constexpr int WardNeedleReduction = 25;
+u32 WornWardNeedleCopy();
+u32 WardNeedleContact(PlayState* play, const Collider* attack, const ColliderInfo* element);
+void ClearWardNeedle();
+void ClearWardNeedleTarget();
 constexpr u8 StingturnRecastUpdates = 12;
 bool WornStingturn();
 constexpr u16 EarlyParryRules = 81;
 constexpr f32 EarlyParrySwordRate = 1.25f;
 u32 WornEarlyParryCopy();
 u32 WornCounterspellBellCopy();
+constexpr int BreakwaterResistancePercent = 30;
+constexpr u8 BreakwaterTicks = 90;
+u32 WornBreakwaterCopy(u8 fighter);
 const char* LastReward();
 } // namespace TesseractGear

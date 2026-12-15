@@ -839,6 +839,11 @@ static RegisterShipInitFunc registerMenu(RegisterMenu);
 
 } // namespace
 
+extern "C" bool Tesseract_SariaBurstSelected(PlayState* play) {
+    return bursts.open && CanCommand(play) && Tesseract_FullPower(TESS_RECRUIT_SARIA) &&
+           ActiveFighters().At(bursts.selected) == TESS_RECRUIT_SARIA;
+}
+
 extern "C" bool Tesseract_CommitHeroSweep(PlayState* play, Player* player) {
     if (!bursts.heroRequested || !CanCommand(play) || player != GET_PLAYER(play)) {
         return false;

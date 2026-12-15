@@ -20,6 +20,14 @@
 
 #define FLAGS (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED)
 
+enum {
+    WOLFOS_HOLLOW_STEP_NONE,
+    WOLFOS_HOLLOW_STEP_STARTING,
+    WOLFOS_HOLLOW_STEP_SEPARATING,
+    WOLFOS_HOLLOW_STEP_READY,
+    WOLFOS_HOLLOW_STEP_FRAMES = 48,
+};
+
 void EnWf_Init(Actor* thisx, PlayState* play);
 void EnWf_Destroy(Actor* thisx, PlayState* play);
 void EnWf_Update(Actor* thisx, PlayState* play);
@@ -242,6 +250,7 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->breathlessOpening = false;
     this->breathlessSpent = false;
     this->moonstruckNextLow = false;
+    this->hollowStepPhase = WOLFOS_HOLLOW_STEP_NONE;
     this->afterimageActive = false;
     this->unk_2F4 = 10.0f; // Set and not used
     this->echoingPhase = WOLFOS_ECHOING_NONE;
@@ -249,6 +258,8 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->fireRune = false;
     this->veiledFrame = 0;
     this->concealedDrawFrame = play->gameplayFrames - 2u;
+    this->veilsunderHitFrame = this->veilsunderCopy = 0;
+    this->cloakRevealed = false;
     this->lanternHitFrame = 0;
     this->fadeTicks = this->revealTicks = 0;
     this->previouslyFocused = this->lanternHit = this->lanternBroken = false;
@@ -1075,7 +1086,6 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
     } else {
         this->slashStatus = 0;
     }
-
     if (affix == TESS_CREATURE_DRY_WELLSPRING && curFrame < 8 && play->gameplayFrames % 4 == 0) {
         Tesseract_CreatureElementTell(play, &this->actor);
     }
@@ -1207,7 +1217,13 @@ void EnWf_RecoilFromBlockedSlash(EnWf* this, PlayState* play) {
     }
 }
 
+static void EnWf_TickHollowStepDecoy(EnWf* this, PlayState* play);
+
 void EnWf_SetupBackflipAway(EnWf* this) {
+    if (!this->afterimageActive && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+        Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_HOLLOW_STEP) {
+        this->hollowStepPhase = WOLFOS_HOLLOW_STEP_STARTING;
+    }
     Animation_MorphToPlayOnce(&this->skelAnime, &gWolfosBackflippingAnim, -3.0f);
     this->actor.speedXZ = -6.0f;
     this->actor.shape.rot.y = this->actor.world.rot.y = this->actor.yawTowardsPlayer;
@@ -1219,6 +1235,7 @@ void EnWf_SetupBackflipAway(EnWf* this) {
 }
 
 void EnWf_BackflipAway(EnWf* this, PlayState* play) {
+    EnWf_TickHollowStepDecoy(this, play);
     if (SkelAnime_Update(&this->skelAnime)) {
         if (!Actor_OtherIsTargeted(play, &this->actor) && (this->actor.xzDistToPlayer < 170.0f) &&
             (this->actor.xzDistToPlayer > 140.0f) && (Rand_ZeroOne() < 0.2f)) {
@@ -1314,7 +1331,7 @@ void EnWf_Damaged(EnWf* this, PlayState* play) {
     Math_SmoothStepToS(&this->actor.shape.rot.y, sounding ? this->soundingYaw : this->actor.yawTowardsPlayer, 1,
                        sounding ? 9000 : 4500, 0);
 
-    if (affix == TESS_CREATURE_ORDINARY) {
+    if (affix != TESS_CREATURE_STEADFAST && affix != TESS_CREATURE_GROUNDED) {
         this->skelAnime.playSpeed = Tesseract_CreatureDominant(play, &this->actor) ? 1.5f : 1.0f;
     }
     bool finished = false;
@@ -1709,11 +1726,25 @@ static void EnWf_LanternFlash(PlayState* play, const Actor* actor) {
 
 static u8 EnWf_ApplyHitDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix, bool redHurt) {
     const u8 healthBefore = this->actor.colChkInfo.health;
+    if (this->veilsunderCopy && this->veilsunderHitFrame == play->gameplayFrames) {
+        // Apply once to the accepted native pool after the body/tail multiplier.
+        if (healthBefore && this->actor.colChkInfo.damage && this->actor.colChkInfo.damage < 255 &&
+            Tesseract_VeilsunderReady(play, &this->actor, this->veilsunderCopy)) {
+            ++this->actor.colChkInfo.damage;
+        }
+        this->veilsunderCopy = 0;
+    }
     const u8 health = Actor_ApplyDamage(&this->actor);
+    if (affix == TESS_CREATURE_FAIR_FIGHT && health && health < healthBefore) {
+        Tesseract_FairFightDamageLanded(play, &this->actor);
+    }
     if (affix == TESS_CREATURE_LANTERN_FLARE && this->lanternHit &&
         this->lanternHitFrame == play->gameplayFrames && health < healthBefore) {
         EnWf_LanternFlash(play, &this->actor);
         if (health) {
+            // An already visible Lantern can break its cloak, but it was never revealed from hiding.
+            this->cloakRevealed = this->fadeTicks == WOLFOS_FADE_TICKS &&
+                                  play->gameplayFrames - this->concealedDrawFrame == 1;
             this->lanternBroken = true;
             this->fadeTicks = 0;
             this->revealTicks = WOLFOS_LANTERN_FLASH;
@@ -1933,6 +1964,7 @@ typedef enum {
     WOLFOS_AFFIX_LIGHTFOOT,
     WOLFOS_AFFIX_BRACE,
     WOLFOS_AFFIX_CHANNEL,
+    WOLFOS_AFFIX_MOTESPUN,
     WOLFOS_AFFIX_SNARELINE,
 } EnWfAffixMotion;
 
@@ -1963,6 +1995,57 @@ static void EnWf_LeaveAfterimage(EnWf* this, PlayState* play, Vec3f origin) {
     this->afterimageActive = true;
 }
 
+static u32 EnWf_DecoyLifetime(TesseractCreatureAffix affix) {
+    if (affix == TESS_CREATURE_AFTERIMAGE) return WOLFOS_AFTERIMAGE_FRAMES;
+    if (affix == TESS_CREATURE_HOLLOW_STEP) return WOLFOS_HOLLOW_STEP_FRAMES;
+    return 0;
+}
+
+static bool EnWf_HollowStepVisible(EnWf* this, PlayState* play) {
+    return this->afterimageActive && EnWf_AfterimageRoom(play, &this->actor) &&
+           this->hollowStepPhase == WOLFOS_HOLLOW_STEP_READY &&
+           play->gameplayFrames - this->afterimageFrame < WOLFOS_HOLLOW_STEP_FRAMES;
+}
+
+void EnWf_HollowStepCrossed(EnWf* this, PlayState* play, const Vec3f* start, const Vec3f* end) {
+    if (!EnWf_HollowStepVisible(this, play)) return;
+
+    const Vec3f* pose = &this->afterimagePosition;
+    Sphere16 silhouette = { { (s16)pose->x, (s16)(pose->y + 24.0f), (s16)pose->z }, 23 };
+    Linef segment = { *start, *end };
+    if (!Math3D_LineVsSph(&silhouette, &segment)) return;
+
+    this->afterimageActive = false;
+    this->hollowStepPhase = WOLFOS_HOLLOW_STEP_NONE;
+    for (s32 i = 0; i < 4; ++i) {
+        const s16 yaw = (s16)(this->afterimageRotation.y + i * 0x4000);
+        EffectSsKiraKiraInitParams glint = { 0 };
+        glint.pos = (Vec3f){ pose->x, pose->y + 24.0f, pose->z };
+        glint.velocity = (Vec3f){ Math_SinS(yaw) * 2.0f, 1.4f, Math_CosS(yaw) * 2.0f };
+        glint.accel.y = -0.1f;
+        glint.primColor = (Color_RGBA8){ 218, 167, 255, 255 };
+        glint.envColor = (Color_RGBA8){ 106, 61, 196, 255 };
+        glint.scale = 1900;
+        glint.life = -10; // Native fixed pulse with no gameplay RNG draws.
+        glint.yaw = yaw;
+        EffectSs_Spawn(play, EFFECT_SS_KIRAKIRA, 128, &glint);
+    }
+}
+
+static void EnWf_TickHollowStepDecoy(EnWf* this, PlayState* play) {
+    if (this->hollowStepPhase == WOLFOS_HOLLOW_STEP_STARTING) {
+        this->hollowStepPhase = WOLFOS_HOLLOW_STEP_NONE;
+        if (!EnWf_AfterimageRoom(play, &this->actor) ||
+            Math_Vec3f_DistXZ(&this->actor.prevPos, &this->actor.world.pos) < 1.0f) return;
+        EnWf_LeaveAfterimage(this, play, this->actor.prevPos);
+        this->hollowStepPhase = WOLFOS_HOLLOW_STEP_SEPARATING;
+    }
+    if (this->hollowStepPhase == WOLFOS_HOLLOW_STEP_SEPARATING &&
+        Math_Vec3f_DistXZ(&this->actor.world.pos, &this->afterimagePosition) >= 34.0f) {
+        this->hollowStepPhase = WOLFOS_HOLLOW_STEP_READY;
+    }
+}
+
 static bool EnWf_IsSparkCast(TesseractCreatureAffix affix) {
     return affix == TESS_CREATURE_SPARKTHROWING || affix == TESS_CREATURE_SUDDEN_SILENCE ||
            affix == TESS_CREATURE_HOARDED_SPARK;
@@ -1981,6 +2064,10 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
     }
     if (motion == WOLFOS_AFFIX_CHANNEL) {
         if (!Tesseract_AdvanceWolfosChannel(play, actor)) EnWf_SetupWait(this);
+        return;
+    }
+    if (motion == WOLFOS_AFFIX_MOTESPUN) {
+        if (!Tesseract_AdvanceMotespun(play, actor)) EnWf_SetupWait(this);
         return;
     }
     if (left > this->affixActiveTicks) {
@@ -2104,6 +2191,14 @@ static void EnWf_StartAffix(EnWf* this, PlayState* play, EnWfAffixMotion motion,
     this->slashStatus = 0;
     this->actor.speedXZ = 0.0f;
     this->actor.shape.rot.y = this->actor.yawTowardsPlayer;
+    if (motion == WOLFOS_AFFIX_MOTESPUN) {
+        Animation_MorphToLoop(&this->skelAnime, &gWolfosRunningAnim, -3.0f);
+        this->skelAnime.playSpeed = 0.175f;
+        Audio_PlayActorSound2(&this->actor, NA_SE_EN_GANON_CHARGE_MASIC);
+        Tesseract_CreatureTell(play, &this->actor);
+        EnWf_SetupAction(this, EnWf_AffixAction);
+        return;
+    }
     if (motion == WOLFOS_AFFIX_BRACE || motion == WOLFOS_AFFIX_CHANNEL) {
         Animation_Change(&this->skelAnime, &gWolfosBlockingAnim, 0.0f, 0.0f,
                          Animation_GetLastFrame(&gWolfosBlockingAnim), ANIMMODE_ONCE_INTERP, -3.0f);
@@ -2258,6 +2353,12 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
          this->action != WOLFOS_ACTION_RUN_AROUND_PLAYER && this->action != WOLFOS_ACTION_SEARCH_FOR_PLAYER)) return;
 
     switch (affix) {
+        case TESS_CREATURE_MOTESPUN:
+            toward = Actor_WorldYawTowardActor(actor, &player->actor);
+            if (Tesseract_CreatureCastReady(play, actor, toward)) {
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_MOTESPUN, toward, 49, 1);
+            }
+            break;
         case TESS_CREATURE_DRUM_NEEDLE:
             if (Tesseract_BeginDrumNeedle(play, actor, &angle)) {
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, angle, 20, 13);
@@ -2745,6 +2846,7 @@ static void EnWf_UpdateCloak(EnWf* this, PlayState* play, TesseractCreatureAffix
                           CHECK_FLAG_ALL(actor->flags, ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE);
     this->previouslyFocused = focused;
     if (!actor->colChkInfo.health || !EnWf_AfterimageRoom(play, actor) || !Tesseract_FieldActive(play)) {
+        if (!this->lanternBroken) this->cloakRevealed = false;
         this->fadeTicks = this->revealTicks = 0;
         return;
     }
@@ -2758,6 +2860,8 @@ static void EnWf_UpdateCloak(EnWf* this, PlayState* play, TesseractCreatureAffix
         this->revealTicks = WOLFOS_FOOTPRINT_REVEAL + Tesseract_FarLanternTicks(play, actor);
         Tesseract_CreatureTell(play, actor);
     }
+    // Damage resolves before cloak update. Preserve the last visible tick through the next AC pass.
+    this->cloakRevealed = this->revealTicks != 0;
     if (this->revealTicks || !EnWf_CloakAction(this)) {
         this->fadeTicks = 0;
         if (this->revealTicks) --this->revealTicks;
@@ -2821,9 +2925,13 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         }
     }
     if (this->afterimageActive &&
-        (affix != TESS_CREATURE_AFTERIMAGE || !EnWf_AfterimageRoom(play, &this->actor) ||
-         play->gameplayFrames - this->afterimageFrame >= WOLFOS_AFTERIMAGE_FRAMES)) {
+        (!EnWf_AfterimageRoom(play, &this->actor) ||
+         play->gameplayFrames - this->afterimageFrame >= EnWf_DecoyLifetime(affix))) {
         this->afterimageActive = false;
+        this->hollowStepPhase = WOLFOS_HOLLOW_STEP_NONE;
+    }
+    if (this->hollowStepPhase == WOLFOS_HOLLOW_STEP_STARTING && this->action != WOLFOS_ACTION_BACKFLIP_AWAY) {
+        this->hollowStepPhase = WOLFOS_HOLLOW_STEP_NONE;
     }
     const bool unreleasedWrathCast = affix == TESS_CREATURE_UNSPENT_WRATH && before == WOLFOS_ACTION_AFFIX &&
                                     this->affixMode == WOLFOS_AFFIX_BRACE && this->affixTicks > this->affixActiveTicks;
@@ -2865,6 +2973,8 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
     if (before == WOLFOS_ACTION_AFFIX && this->action == WOLFOS_ACTION_DAMAGED &&
         this->actor.colChkInfo.health && this->actor.colChkInfo.health < health) {
+        // Damaged can choose a new action later in this update. Confirm the interruption here.
+        Tesseract_ConfirmWolfosOverwatcher(play, &this->actor);
         // These authored casts share the existing cooldown. Leave damage recovery and movement alone.
         this->affixCooldown += Tesseract_ConfirmWolfosStingturn(play, &this->actor);
     }
@@ -2928,7 +3038,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
             EnWf_UpdateDirectedHunt(this, play, affix);
         }
         f32 speed = this->actor.speedXZ;
-        if (this->action == WOLFOS_ACTION_RUN_AT_PLAYER) {
+        if (this->action == WOLFOS_ACTION_RUN_AT_PLAYER || this->action == WOLFOS_ACTION_RIPHUNT) {
             this->actor.speedXZ = Tesseract_SariaCapWolfosTravel(play, &this->actor,
                                                                Tesseract_EncounterTravelSpeed(&this->actor));
         } else if (this->action == WOLFOS_ACTION_RUN_AROUND_PLAYER && Tesseract_CreatureLegacy(&this->actor)) {
@@ -2937,6 +3047,14 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         if (affix == TESS_CREATURE_ANCHORFOOT && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
             this->actor.colChkInfo.displacement.x *= 0.25f;
             this->actor.colChkInfo.displacement.z *= 0.25f;
+        }
+        if (this->action == WOLFOS_ACTION_AFFIX && this->affixMode == WOLFOS_AFFIX_MOTESPUN) {
+            if (Tesseract_MotespunStep(play, &this->actor)) {
+                this->actor.speedXZ = 1.0f;
+            } else {
+                EnWf_SetupWait(this);
+                speed = 0.0f;
+            }
         }
         Actor_MoveXZGravity(&this->actor);
         this->actor.speedXZ = speed;
@@ -3244,7 +3362,6 @@ void EnWf_PostLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, 
     s32 bodyPartIndex = -1;
 
     Collider_UpdateSpheres(limbIndex, &this->colliderSpheres);
-
     if ((this->action == WOLFOS_ACTION_SLASH || this->action == WOLFOS_ACTION_SHAPE_GUARD ||
          this->rearingClawsRaised) &&
         (limbIndex == WOLFOS_LIMB_FRONT_RIGHT_CLAW || limbIndex == WOLFOS_LIMB_FRONT_LEFT_CLAW)) {
@@ -3323,19 +3440,20 @@ static void* sWolfosWhiteEyeTextures[] = { gWolfosWhiteEyeOpenTex, gWolfosWhiteE
                                            gWolfosWhiteEyeHalfTex };
 
 static void EnWf_DrawAfterimage(EnWf* this, PlayState* play) {
+    const TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
+    const bool hollowStep = affix == TESS_CREATURE_HOLLOW_STEP;
     const u32 age = play->gameplayFrames - this->afterimageFrame;
-    if (!this->afterimageActive || age >= WOLFOS_AFTERIMAGE_FRAMES || !EnWf_AfterimageRoom(play, &this->actor) ||
-        Tesseract_CreatureAffix(&this->actor) != TESS_CREATURE_AFTERIMAGE) {
-        return;
-    }
+    if (!this->afterimageActive || age >= EnWf_DecoyLifetime(affix) || !EnWf_AfterimageRoom(play, &this->actor) ||
+        (hollowStep && !EnWf_HollowStepVisible(this, play))) return;
 
     // The grayscale command tints the textured model independently of its native limb materials.
     // Dim the tint toward the end of the afterimage's lifetime.
-    const u8 brightness = (u8)(255 - age * 12);
+    const u8 brightness = hollowStep ? 220 : (u8)(255 - age * 12);
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     OPEN_DISPS(play->state.gfxCtx);
     gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(sWolfosNormalEyeTextures[this->afterimageEyeIndex]));
-    gDPSetGrayscaleColor(POLY_OPA_DISP++, brightness / 2, brightness * 4 / 5, brightness, 255);
+    gDPSetGrayscaleColor(POLY_OPA_DISP++, hollowStep ? 172 : brightness / 2,
+                         hollowStep ? 122 : brightness * 4 / 5, brightness, 255);
     gSPGrayscale(POLY_OPA_DISP++, true);
 
     FrameInterpolation_RecordOpenChild(&this->afterimageFrame, (s32)this->afterimageFrame);
@@ -3384,6 +3502,40 @@ static void EnWf_DrawFog(EnWf* this, PlayState* play) {
     Matrix_Pop();
     FrameInterpolation_RecordCloseChild();
     Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+
+static void EnWf_DrawMote(EnWf* this, PlayState* play) {
+    Vec3f point;
+    bool armed;
+    if (!Tesseract_MotespunMarker(play, &this->actor, &point, &armed)) return;
+
+    // Submit the moving star itself, independent of particle pool pressure.
+    static Vtx star[] = {
+        {{{ -8, 0, 0}, 0, {0,0}, {255,255,255,255}}}, {{{ 0, 8, 0}, 0, {0,0}, {255,255,255,255}}},
+        {{{  8, 0, 0}, 0, {0,0}, {255,255,255,255}}}, {{{ 0,-8, 0}, 0, {0,0}, {255,255,255,255}}},
+        {{{ -3, 3, 0}, 0, {0,0}, {255,255,255,255}}}, {{{ 3, 3, 0}, 0, {0,0}, {255,255,255,255}}},
+        {{{  3,-3, 0}, 0, {0,0}, {255,255,255,255}}}, {{{-3,-3, 0}, 0, {0,0}, {255,255,255,255}}},
+    };
+    OPEN_DISPS(play->state.gfxCtx);
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
+    gSPClearGeometryMode(POLY_OPA_DISP++, G_LIGHTING | G_FOG | G_CULL_BACK);
+    gDPSetRenderMode(POLY_OPA_DISP++, G_RM_PASS, G_RM_AA_ZB_OPA_SURF2);
+    gDPSetCombineMode(POLY_OPA_DISP++, G_CC_PRIMITIVE, G_CC_PASS2);
+    FrameInterpolation_RecordOpenChild(&this->affixMode, armed);
+    Matrix_Push();
+    Matrix_Translate(point.x, point.y, point.z, MTXMODE_NEW);
+    Matrix_Mult(&play->billboardMtxF, MTXMODE_APPLY);
+    gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gSPVertex(POLY_OPA_DISP++, (uintptr_t)star, 8, 0);
+    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, armed ? 255 : 42, armed ? 95 : 232, armed ? 12 : 255, 255);
+    gSP2Triangles(POLY_OPA_DISP++, 0,4,7,0, 1,5,4,0);
+    gSP2Triangles(POLY_OPA_DISP++, 2,6,5,0, 3,7,6,0);
+    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, armed ? 132 : 255, 255);
+    gSP2Triangles(POLY_OPA_DISP++, 4,5,6,0, 4,6,7,0);
+    Matrix_Pop();
+    FrameInterpolation_RecordCloseChild();
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
     CLOSE_DISPS(play->state.gfxCtx);
 }
 
@@ -3542,6 +3694,7 @@ void EnWf_Draw(Actor* thisx, PlayState* play) {
             this->action != WOLFOS_ACTION_WAIT_TO_APPEAR && EnWf_AfterimageRoom(play, thisx)) {
             EnWf_DrawRune(this, play);
         }
+        if (affix == TESS_CREATURE_MOTESPUN) EnWf_DrawMote(this, play);
         if (affix == TESS_CREATURE_SNARELINE) EnWf_DrawSnareline(this, play);
         if (moonSlash && this->moonstruckATFrame == play->gameplayFrames && this->moonstruckSafeClaws == 3) {
             // Both posed spheres now belong to this native AT. Contact itself is optional.

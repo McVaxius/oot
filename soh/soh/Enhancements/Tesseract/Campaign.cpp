@@ -1,9 +1,9 @@
 #include "Campaign.h"
 #include "Companions.h"
 #include "Encounters.h"
+#include "soh/util.h"
 #include "Gear.hpp"
 #include "GearSave.h"
-#include "soh/util.h"
 #include "Progression.h"
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -99,10 +99,10 @@ void Tesseract_InitCampaign(u8 lead, u8 outfit) {
 void Tesseract_InitRun(u8 lead, u8 outfit, u8 mode, const char* seed) {
     Tesseract_InitCampaign(lead, outfit);
     auto& campaign = gSaveContext.ship.tesseract;
-    campaign.rulesVersion = TESSERACT_NEW_RUN_RULES_VERSION;
     campaign.mode = mode;
     campaign.seed = SohUtils::Hash(seed);
     snprintf(campaign.seedText, sizeof(campaign.seedText), "%s", seed);
+    campaign.rulesVersion = TESSERACT_NEW_RUN_RULES_VERSION;
 }
 
 void Tesseract_InheritCampaign(const TesseractCampaign* source) {
@@ -187,9 +187,15 @@ bool Tesseract_SetPartySlot(u8 slot, u8 recruit) {
     }
     party[slot] = recruit;
     if (previous != TESS_RECRUIT_NONE && !Tesseract_IsInParty(previous)) {
+        Tesseract_ClearBreakwater(previous);
+        if (previous == TESS_RECRUIT_NABOORU) TesseractGear::ClearKeptVow();
+        if (previous == TESS_RECRUIT_IMPA) TesseractGear::ClearOathweight();
+        if (previous == TESS_RECRUIT_SHEIK) TesseractGear::ClearWardNeedle();
         if (previous == TESS_RECRUIT_SHEIK) TesseractGear::ClearCrazegrip();
         Tesseract_ClearSharedWell(previous);
+        if (previous == TESS_RECRUIT_RUTO) TesseractGear::ClearRipplingLine();
         if (previous == TESS_RECRUIT_NABOORU) TesseractGear::ClearCircleGuard();
+        if (previous == TESS_RECRUIT_SARIA) TesseractGear::ClearOverwatcher();
         if (previous == TESS_RECRUIT_RUTO) TesseractGear::ClearStolenTime();
     }
     return true;
@@ -340,6 +346,8 @@ bool Tesseract_AssignFairy(u8 fighter, bool assigned) {
 bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
     if (!play || !gSaveContext.ship.tesseractEnabled || (fighter && !Tesseract_IsInParty(fighter))) return false;
     if (!fighter && gSaveContext.health <= 0) {
+        Tesseract_ClearBreakwater(fighter);
+        TesseractGear::ClearWardNeedle();
         Tesseract_ClearSharedWell(fighter);
     }
     u8 available = SLOT_NONE;

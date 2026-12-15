@@ -5,6 +5,7 @@
 #include "Companions.h"
 #include "Encounters.h"
 #include "Gear.hpp"
+#include "PartyMenu.h"
 #include "Progression.h"
 #include "Story.h"
 
@@ -46,18 +47,13 @@ constexpr int ArrowCooldown = 28;
 constexpr int BowReleaseTicks = 12;
 constexpr s16 LongPinTicks = 28;
 constexpr s16 SlowTicks = 40;
-constexpr f32 SlowedAdvanceSpeed = 3.0f;
+constexpr float SlowedAdvanceSpeed = 3.0f;
 
 enum class Order { Auto, Focus, Regroup };
 enum class Pose { Wait, Run };
 enum class Control { Pin, Slow };
 
 struct BowOpening {
-    Actor* target;
-    u32 frame;
-};
-
-struct CanopyPathOpening {
     Actor* target;
     Vec3f origin;
     u32 frame;
@@ -82,8 +78,7 @@ struct Saria {
     u8 action;
     int signatureCooldown;
     TesseractPartyBody body;
-    BowOpening canopyPin;
-    CanopyPathOpening canopyPath;
+    BowOpening canopyPin, canopyPath;
 };
 
 Saria* companion = nullptr;
@@ -101,6 +96,8 @@ struct Shot {
     bool credited;
     Vec3f origin;
     bool cover, canopyPin, artifactImpact;
+    u32 overwatcherCopy;
+    Actor* owner;
 };
 struct ArrowControl { Actor* enemy; Control effect; s16 ticks; };
 std::vector<Shot> shots;
@@ -132,12 +129,16 @@ void CancelShot(Saria& saria) {
     saria.interrupt = false;
 }
 
-Vec3f Muzzle(const Saria& saria) {
+Vec3f Muzzle(const Saria& saria, s16 yaw) {
     Vec3f pos = saria.actor.world.pos;
     pos.y += 29.0f;
-    pos.x += 9.0f * Math_SinS(saria.actor.shape.rot.y);
-    pos.z += 9.0f * Math_CosS(saria.actor.shape.rot.y);
+    pos.x += 9.0f * Math_SinS(yaw);
+    pos.z += 9.0f * Math_CosS(yaw);
     return pos;
+}
+
+Vec3f Muzzle(const Saria& saria) {
+    return Muzzle(saria, saria.actor.shape.rot.y);
 }
 
 bool ClearLine(PlayState* play, Vec3f from, Vec3f to) {
@@ -147,14 +148,19 @@ bool ClearLine(PlayState* play, Vec3f from, Vec3f to) {
     return !BgCheck_ProjectileLineTest(&play->colCtx, &from, &to, &hit, &poly, true, true, true, true, &bgId);
 }
 
-bool CanShoot(PlayState* play, Saria& saria, Actor* enemy) {
+bool CanShoot(PlayState* play, const Saria& saria, const Actor* enemy, s16 yaw) {
     if (!Tesseract_SariaCanTarget(play, enemy)) {
         return false;
     }
-    Vec3f start = Muzzle(saria);
+    Vec3f start = Muzzle(saria, yaw);
     const float range = BowRange + (TesseractGear::EquippedCommonPrefix(TESS_RECRUIT_SARIA,
         TesseractGear::CommonPrefix::Farstrung) ? 100.0f : 0.0f);
-    return Math_Vec3f_DistXYZ(&start, &enemy->focus.pos) <= range && ClearLine(play, start, enemy->focus.pos);
+    Vec3f aim = enemy->focus.pos;
+    return Math_Vec3f_DistXYZ(&start, &aim) <= range && ClearLine(play, start, aim);
+}
+
+bool CanShoot(PlayState* play, const Saria& saria, const Actor* enemy) {
+    return CanShoot(play, saria, enemy, saria.actor.shape.rot.y);
 }
 
 bool ThreatensWoundedAlly(PlayState* play, Actor* foe) {
@@ -205,9 +211,10 @@ bool AdvancingFast(const Actor& foe, f32 speed) {
     return speed > SlowedAdvanceSpeed && std::abs(static_cast<int>(angle)) < 0x2000;
 }
 
-bool ChargingWolfos(const Actor& foe) {
-    return foe.id == ACTOR_EN_WF && reinterpret_cast<const EnWf&>(foe).action == WOLFOS_ACTION_RUN_AT_PLAYER &&
-           AdvancingFast(foe, foe.speedXZ);
+bool Charging(Actor* foe) {
+    return AdvancingFast(*foe, foe->speedXZ) &&
+           ((foe->id == ACTOR_EN_TEST && reinterpret_cast<EnTest*>(foe)->actionFunc == EnTest_Jumpslash) ||
+            (foe->id == ACTOR_EN_WF && reinterpret_cast<EnWf*>(foe)->action == WOLFOS_ACTION_RUN_AT_PLAYER));
 }
 
 bool CanopyPathBody(const Collider* receiver, u32 damageFlags) {
@@ -226,11 +233,7 @@ bool CanopyPathBody(const Collider* receiver, u32 damageFlags) {
 bool SariaTechniqueMatches(PlayState* play, Actor* foe, u8 action) {
     switch (action) {
         case TESS_ACTION_L40: return !foe->freezeTimer && Exposed(foe);
-        case TESS_ACTION_L55:
-            return !foe->freezeTimer &&
-                   (ChargingWolfos(*foe) ||
-                    (foe->id == ACTOR_EN_TEST && reinterpret_cast<const EnTest*>(foe)->actionFunc == EnTest_Jumpslash &&
-                     AdvancingFast(*foe, foe->speedXZ)));
+        case TESS_ACTION_L55: return !foe->freezeTimer && Charging(foe);
         // Body-arrow hits stop the Stalfos slash. Anubis casts are immune to normal arrow damage.
         case TESS_ACTION_L70: return !foe->freezeTimer && foe->id == ACTOR_EN_TEST && Tesseract_FieldWindingUp(foe);
         case TESS_ACTION_MASTERY: return ThreatensWoundedAlly(play, foe);
@@ -264,8 +267,6 @@ Actor* Tesseract_SelectPartyTarget(PlayState* play, Actor& actor, u8 fighter, u8
         u8 tactic = campaign.tactics[fighter][row];
         u8 move = campaign.tacticActions[fighter][row];
         const bool braceCounter = fighter == TESS_RECRUIT_DARUNIA && move == TESS_ACTION_L70;
-        const bool daruniaTargetCheck = braceCounter || (fighter == TESS_RECRUIT_DARUNIA &&
-            (move == TESS_ACTION_L40 || move == TESS_ACTION_L55));
         if (tactic == TESS_TACTIC_OFF || !Tesseract_CanUseTactic(fighter, tactic) ||
             !Tesseract_CanUseTechnique(fighter, move) || (move != TESS_ACTION_BASIC && !signatureReady && !braceCounter)) {
             continue;
@@ -277,7 +278,7 @@ Actor* Tesseract_SelectPartyTarget(PlayState* play, Actor& actor, u8 fighter, u8
             if ((campaign.tacticTargets[fighter][row] == TESS_TARGET_LINK && foe != lock) ||
                 !Reachable(play, actor, fighter, foe) || !Tesseract_FieldTacticMatches(play, foe, tactic, attackDamageFlags) ||
                 (fighter == TESS_RECRUIT_SARIA && !SariaTechniqueMatches(play, foe, move)) ||
-                (daruniaTargetCheck && !Tesseract_DaruniaTechniqueMatches(play, foe, move))) {
+                (fighter == TESS_RECRUIT_DARUNIA && !Tesseract_DaruniaTechniqueMatches(play, foe, move))) {
                 return;
             }
             bool opening = fighter == TESS_RECRUIT_DARUNIA ? IsGuarded(foe) : Tesseract_DaruniaOpenedGuard(foe);
@@ -460,7 +461,8 @@ bool Shoot(PlayState* play, Saria& saria, Actor* foe, u8 action, bool burst, uns
     if (arrow) {
         const bool cover = action == TESS_ACTION_SIGNATURE ||
                            (action == TESS_ACTION_BASIC && Tesseract_DaruniaOpenedGuard(foe));
-        shots.push_back({ arrow, foe, group, action, burst, false, start, cover, canopyPin, false });
+        shots.push_back({ arrow, foe, group, action, burst, false, start, cover, canopyPin, false,
+                          trial ? 0u : TesseractGear::WornOverwatcherCopy(), &saria.actor });
         if (canopyPin) saria.canopyPin = {};
     }
     return arrow != nullptr;
@@ -523,16 +525,14 @@ void Update(Actor* actor, PlayState* play) {
         saria.body.thirdBeatStagger = 0;
         CancelShot(saria);
         saria.releaseTicks = 0;
-        saria.canopyPin = {};
-        saria.canopyPath = {};
+        saria.canopyPin = saria.canopyPath = {};
         saria.label = nullptr;
         return;
     }
     if (!Tesseract_UpdatePartyBody(play, *actor, saria.body, TESS_RECRUIT_SARIA, false)) {
         CancelShot(saria);
         saria.releaseTicks = 0;
-        saria.canopyPin = {};
-        saria.canopyPath = {};
+        saria.canopyPin = saria.canopyPath = {};
         saria.commandTicks = 0;
         saria.label = "Saria: Downed";
         actor->draw = nullptr;
@@ -656,11 +656,16 @@ Vec3s BlendBowJoint(const Vec3s& from, const Vec3s& to, float weight) {
     return { angle(from.x, to.x), angle(from.y, to.y), angle(from.z, to.z) };
 }
 
-void SampleBowPose(Saria& saria, Vec3s (&frame)[PLAYER_LIMB_MAX], float& weight) {
+void SampleBowPose(const Saria& saria, bool burstReady, Vec3s (&frame)[PLAYER_LIMB_MAX], float& weight) {
     weight = 0.0f;
     const char* clip;
     float progress;
-    if (saria.windup > 0) {
+    if (burstReady || (saria.windup > 0 && saria.action == TESS_ACTION_MASTERY)) {
+        // Rescue Shot has one visible aim tick before its native release.
+        clip = gPlayerAnim_link_bow_bow_wait;
+        progress = 0.0f;
+        weight = 1.0f;
+    } else if (saria.windup > 0) {
         progress = static_cast<float>(saria.drawTicks - saria.windup) / (saria.drawTicks - 1);
         clip = progress >= 1.0f ? gPlayerAnim_link_bow_bow_wait : gPlayerAnim_link_bow_bow_ready;
         if (progress >= 1.0f) progress = 0.0f;
@@ -701,13 +706,16 @@ struct SariaBowDraw {
     Vec3s frame[PLAYER_LIMB_MAX];
     float weight;
     Vec3f nock;
+    bool burstReady = false;
+    s16 burstYaw = 0;
 };
 
 s32 DrawBowPose(PlayState*, s32 limb, Gfx**, Vec3f*, Vec3s* rot, void* arg, Gfx**) {
     const auto& bow = *static_cast<SariaBowDraw*>(arg);
     if (bow.weight == 0.0f) return 0;
-    if (limb == 1 && bow.saria.releaseTicks > 0) {
-        const s16 turn = static_cast<s16>(bow.saria.releaseYaw - bow.saria.actor.shape.rot.y);
+    if (limb == 1 && (bow.saria.releaseTicks > 0 || bow.burstReady)) {
+        const s16 facing = bow.burstReady ? bow.burstYaw : bow.saria.releaseYaw;
+        const s16 turn = static_cast<s16>(facing - bow.saria.actor.shape.rot.y);
         rot->y = static_cast<s16>(rot->y + static_cast<int>(turn * bow.weight));
     }
     if (limb < ChestLimb || limb >= ChestLimb + static_cast<s32>(std::size(LinkBowJoints))) return 0;
@@ -769,7 +777,7 @@ void DrawNockedArrow(PlayState* play, Gfx*& gfx, Vec3f nock, Vec3f guide) {
 
 void DrawBow(PlayState* play, s32 limb, Gfx**, Vec3s*, void* arg, Gfx** gfx) {
     auto& bow = *static_cast<SariaBowDraw*>(arg);
-    const bool drawn = bow.saria.windup > 0 && bow.weight == 1.0f;
+    const bool drawn = (bow.saria.windup > 0 || bow.burstReady) && bow.weight == 1.0f;
     if (limb == LeftHandLimb && drawn) {
         Vec3f fingers{ 360.0f, 20.0f, 0.0f };
         Matrix_MultVec3f(&fingers, &bow.nock);
@@ -828,7 +836,15 @@ void Draw(Actor* actor, PlayState* play) {
     gSPSegment(opa++, 0x09, (uintptr_t)gSariaEyeOpenTex);
     gSPSegment(opa++, 0x0A, (uintptr_t)gSariaMouthClosed2Tex);
     SariaBowDraw bow{ saria };
-    SampleBowPose(saria, bow.frame, bow.weight);
+    if (!saria.windup && !saria.releaseTicks && Tesseract_SariaBurstSelected(play)) {
+        auto* target = GET_PLAYER(play)->focusActor;
+        if (CanShoot(play, saria, target)) {
+            // The native commit turns Saria before Shoot checks the muzzle again.
+            bow.burstYaw = Actor_WorldYawTowardPoint(actor, &target->focus.pos);
+            bow.burstReady = CanShoot(play, saria, target, bow.burstYaw);
+        }
+    }
+    SampleBowPose(saria, bow.burstReady, bow.frame, bow.weight);
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     gDPPipeSync(opa++);
     gDPSetEnvColor(opa++, 0, 0, 0, 255);
@@ -856,10 +872,61 @@ void EnsureSaria() {
     Actor_Spawn(&play->actorCtx, play, actorId, spawn.x, spawn.y, spawn.z, 0, player->actor.shape.rot.y, 0, 0);
 }
 
+constexpr u32 OverwatcherTicks = 80;
+
+// Only the struck enemy's own damage response can confirm that the arrow stopped its windup.
+struct Overwatcher {
+    Actor* target;
+    u32 copy, cycle;
+    s16 scene;
+    s8 room;
+    bool marked = false;
+    u32 since = 0;
+    const Collider* attack = nullptr;
+    u32 frame = 0;
+    u8 health = 0;
+    bool opener = false;
+    bool landed = false;
+};
+std::vector<Overwatcher> overwatchers;
+
+bool LiveOverwatcher(PlayState* play, const Overwatcher& entry) {
+    return play && companion && !companion->body.down && companion->actor.update && gSaveContext.health > 0 &&
+           play->sceneNum == entry.scene && play->roomCtx.curRoom.num == entry.room && !play->roomCtx.status &&
+           !play->transitionTrigger && !play->transitionMode && !Tesseract_TrialRunning() &&
+           gSaveContext.ship.tesseract.cycle == entry.cycle && Tesseract_IsInParty(TESS_RECRUIT_SARIA) &&
+           entry.target->update && entry.target->colChkInfo.health &&
+           TesseractGear::WornOverwatcherCopy() == entry.copy;
+}
+
+bool OverwatcherWindup(Actor* target) {
+    if (target->freezeTimer) return false;
+    if (target->id == ACTOR_EN_WF) return Tesseract_WolfosInterruptibleCast(target);
+    return (target->id == ACTOR_EN_TEST || Tesseract_IsEventTarget(target)) && Tesseract_FieldWindingUp(target);
+}
+
+void FinishOverwatcher(PlayState* play, void* ref, bool wolfos) {
+    for (auto& entry : overwatchers) {
+        if (entry.target != ref || !entry.landed || (entry.target->id == ACTOR_EN_WF) != wolfos) continue;
+        entry.landed = false;
+        auto* target = entry.target;
+        if (!LiveOverwatcher(play, entry) || entry.frame != play->gameplayFrames ||
+            target->colChkInfo.health >= entry.health) continue;
+        if (!wolfos && Tesseract_FieldWindingUp(target)) continue;
+        entry.marked = true;
+        entry.since = play->gameplayFrames;
+        companion->commandLabel = "Saria: Overwatcher's mark";
+        companion->commandTicks = 20;
+    }
+}
+
 void ForgetActor(void* ref) {
+    if (companion && &companion->actor == ref) TesseractGear::ClearOverwatcher();
+    std::erase_if(overwatchers, [ref](const Overwatcher& entry) { return entry.target == ref; });
     shots.erase(std::remove_if(shots.begin(), shots.end(), [ref](const Shot& s) { return s.arrow == ref; }), shots.end());
     for (Shot& shot : shots) {
         if (shot.target == ref) shot.target = nullptr;
+        if (shot.owner == ref) shot.owner = nullptr;
     }
     std::erase_if(arrowControls, [ref](const ArrowControl& control) { return control.enemy == ref; });
     if (companion && companion->target == ref) {
@@ -908,17 +975,17 @@ void RegisterSaria() {
     interactor->RegisterGameHook<GameInteractor::OnActorKill>(ForgetActor);
     interactor->RegisterGameHook<GameInteractor::OnActorDestroy>(ForgetActor);
     interactor->RegisterGameHook<GameInteractor::OnActorUpdate>([](void* ref) {
+        FinishOverwatcher(gPlayState, ref, false);
         for (auto it = arrowControls.begin(); it != arrowControls.end();) {
             if (it->enemy != ref) { ++it; continue; }
             if (Tesseract_FieldCanTarget(gPlayState, it->enemy)) {
-                Actor& enemy = *it->enemy;
                 if (it->effect == Control::Pin) {
-                    enemy.freezeTimer = std::max<s16>(enemy.freezeTimer, it->ticks);
+                    it->enemy->freezeTimer = std::max<s16>(it->enemy->freezeTimer, it->ticks);
                 } else if (it->ticks > 0) {
-                    // Preserve native recoil and dodge. Leave the final tick for the next Wolfos movement.
-                    if ((enemy.bgCheckFlags & BGCHECKFLAG_GROUND) && ChargingWolfos(enemy)) {
-                        enemy.speedXZ = SlowedAdvanceSpeed;
+                    if (it->enemy->id == ACTOR_EN_WF && AdvancingFast(*it->enemy, it->enemy->speedXZ)) {
+                        it->enemy->speedXZ = SlowedAdvanceSpeed;
                     }
+                    // The native movement hook also sees the final tick before the next update.
                     --it->ticks;
                     ++it;
                     continue;
@@ -929,6 +996,11 @@ void RegisterSaria() {
     });
     interactor->RegisterGameHook<GameInteractor::OnPlayDrawEnd>(DrawPartyFeedback);
     interactor->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
+        std::erase_if(overwatchers, [](const Overwatcher& entry) {
+            return !LiveOverwatcher(gPlayState, entry) ||
+                   (gPlayState->gameplayFrames != entry.frame &&
+                    (!entry.marked || gPlayState->gameplayFrames - entry.since > OverwatcherTicks));
+        });
         // Actor updates can be frozen by a cutscene or pause before the actor receives another simulation tick.
         if (feedbackTicks && Tesseract_FieldActive(gPlayState)) --feedbackTicks;
         if (companion && !Tesseract_SariaCombatActive(gPlayState)) {
@@ -942,11 +1014,97 @@ void RegisterSaria() {
         claimedButtons = feedbackTicks = 0;
         shots.clear();
         arrowControls.clear();
+        overwatchers.clear();
     });
 }
 static RegisterShipInitFunc registerSaria(RegisterSaria);
 
 } // namespace
+
+extern "C" void Tesseract_ConfirmWolfosOverwatcher(PlayState* play, Actor* target) {
+    FinishOverwatcher(play, target, true);
+}
+
+void TesseractGear::ClearOverwatcher() {
+    overwatchers.clear();
+    for (auto& shot : shots) shot.overwatcherCopy = 0;
+}
+
+void Tesseract_ObserveOverwatcherDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
+                                        u8 accumulated) {
+    if (!companion || (shots.empty() && overwatchers.empty())) return;
+    Actor* target = receiver->actor;
+    auto it = std::find_if(overwatchers.begin(), overwatchers.end(),
+                           [target](const Overwatcher& e) { return e.target == target; });
+    const auto* attack = hit->acHit;
+    const auto* element = hit->acHitInfo;
+    const auto* source = attack ? attack->actor : nullptr;
+    const bool soft = source && receiver->ac == source && element &&
+                      (attack->atFlags & (AT_TYPE_PLAYER | AT_HIT)) == (AT_TYPE_PLAYER | AT_HIT) &&
+                      (receiver->acFlags & (AC_HIT | AC_NO_DAMAGE | AC_HARD | AC_BOUNCED)) == AC_HIT &&
+                      (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT;
+    if (accumulated) {
+        // Multiple cylinders can belong to one arrow. Mixed sources cannot earn or spend the mark.
+        if (it != overwatchers.end() && (!soft || it->attack != attack)) it->attack = nullptr;
+        return;
+    }
+    if (it != overwatchers.end()) it->attack = nullptr;
+    if (!soft || !Tesseract_FieldCanTarget(play, target) || Tesseract_TrialRunning()) return;
+    if (target->id == ACTOR_EN_TEST) {
+        const auto& foe = *reinterpret_cast<const EnTest*>(target);
+        if (receiver != &foe.bodyCollider.base || (foe.shieldCollider.base.acFlags & AC_BOUNCED)) return;
+    } else if (target->id == ACTOR_EN_WF) {
+        const auto& foe = *reinterpret_cast<const EnWf*>(target);
+        if ((receiver != &foe.colliderCylinderBody.base && receiver != &foe.colliderCylinderTail.base) ||
+            (foe.colliderSpheres.base.acFlags & AC_BOUNCED)) return;
+    } else if (!Tesseract_IsEventTarget(target)) return;
+
+    const bool opening = source->id == ACTOR_EN_ARROW && reinterpret_cast<const EnArrow*>(source)->isSariaArrow;
+    if (opening) {
+        const auto& arrow = *reinterpret_cast<const EnArrow*>(source);
+        // TOUCH_NEAREST can replace a harder, farther overlap without clearing the shared AT bounce.
+        if (attack != &arrow.collider.base || element != &arrow.collider.info || attack->at != target ||
+            element->atHit != receiver || element->atHitInfo != hit ||
+            !Tesseract_SariaCombatActive(play) || !OverwatcherWindup(target)) return;
+        const auto shot = std::find_if(shots.begin(), shots.end(), [source](const Shot& s) { return s.arrow == source; });
+        if (shot == shots.end() || shot->target != target || !shot->overwatcherCopy ||
+            shot->overwatcherCopy != TesseractGear::WornOverwatcherCopy()) return;
+        if (it == overwatchers.end()) {
+            overwatchers.push_back({ target, shot->overwatcherCopy, gSaveContext.ship.tesseract.cycle,
+                                     play->sceneNum, play->roomCtx.curRoom.num });
+            it = overwatchers.end() - 1;
+        }
+    } else if (it == overwatchers.end() || !it->marked || !Tesseract_OverwatcherAlly(play, hit)) {
+        return;
+    }
+    it->attack = attack;
+    it->frame = play->gameplayFrames;
+    it->health = target->colChkInfo.health;
+    it->opener = opening;
+    it->landed = false;
+}
+
+// Called at the actual positive HP subtraction, after the enemy's native armor and shield decisions.
+extern "C" bool Tesseract_OverwatcherBonus(Actor* target) {
+    for (auto& entry : overwatchers) {
+        if (entry.target != target || !entry.attack || !LiveOverwatcher(gPlayState, entry) ||
+            entry.frame != gPlayState->gameplayFrames || entry.health != target->colChkInfo.health) continue;
+        entry.attack = nullptr;
+        if (entry.opener) {
+            entry.landed = OverwatcherWindup(target);
+            return false;
+        }
+        const u32 age = gPlayState->gameplayFrames - entry.since;
+        if (!entry.marked || !age || age > OverwatcherTicks) return false;
+        entry.marked = false;
+        return true;
+    }
+    return false;
+}
+
+bool Tesseract_SariaOwnsArrow(const Actor* actor) {
+    return std::any_of(shots.begin(), shots.end(), [actor](const Shot& shot) { return shot.arrow == actor; });
+}
 
 extern "C" bool Tesseract_SariaCombatActive(PlayState* play) {
     return Tesseract_FieldActive(play) && Tesseract_IsInParty(TESS_RECRUIT_SARIA);
@@ -964,7 +1122,12 @@ bool HasTravelSlow(const Actor* actor) {
 } // namespace
 
 extern "C" f32 Tesseract_SariaCapWolfosTravel(PlayState* play, const Actor* actor, f32 travelSpeed) {
-    if (!(actor->bgCheckFlags & BGCHECKFLAG_GROUND) || !AdvancingFast(*actor, travelSpeed)) return travelSpeed;
+    const bool normalPursuit = actor->id == ACTOR_EN_WF &&
+                               reinterpret_cast<const EnWf*>(actor)->action == WOLFOS_ACTION_RUN_AT_PLAYER;
+    if (travelSpeed < actor->speedXZ || (!normalPursuit && travelSpeed == actor->speedXZ) ||
+        !(actor->bgCheckFlags & BGCHECKFLAG_GROUND) || !AdvancingFast(*actor, travelSpeed)) {
+        return travelSpeed;
+    }
     return HasTravelSlow(actor) && Tesseract_FieldCanTarget(play, actor) ? SlowedAdvanceSpeed : travelSpeed;
 }
 
@@ -1016,6 +1179,13 @@ extern "C" bool Tesseract_StartPilotBurst(PlayState* play, u8 fighter) {
     return true;
 }
 
+const Actor* Tesseract_SariaArrowOwner(const Actor* arrow) {
+    for (const auto& shot : shots) {
+        if (shot.arrow == arrow) return shot.owner;
+    }
+    return nullptr;
+}
+
 Actor* Tesseract_PilotAlly(u8 fighter, bool includeDowned) {
     if (fighter == TESS_RECRUIT_DARUNIA) return Tesseract_DaruniaActor(includeDowned);
     return fighter == TESS_RECRUIT_SARIA && companion && (includeDowned || !companion->body.down) ?
@@ -1036,6 +1206,13 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
     if (shot == shots.end()) return damage;
     Actor* target = receiver->actor;
     const bool rescue = shot->action == TESS_ACTION_MASTERY;
+    if (rescue && !Tesseract_TrialRunning() && target->id == ACTOR_EN_TEST) {
+        const auto& stalfos = *reinterpret_cast<const EnTest*>(target);
+        // The native shield can cancel body damage from a different attack in the same pass.
+        if (receiver != &stalfos.bodyCollider.base || (stalfos.shieldCollider.base.acFlags & AC_BOUNCED)) {
+            return damage;
+        }
+    }
     const bool practiceRescue = rescue && Tesseract_TrialNeeds(TESS_RECRUIT_SARIA, TESS_TRIAL_RESCUE_SHOT);
     const bool interrupt = rescue
         ? shot->target == target && (practiceRescue ? Tesseract_TrialWindingUp(target) : ThreatensWoundedAlly(play, target))
@@ -1057,71 +1234,64 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
     }
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(TESS_RECRUIT_SARIA, &sheet);
-    // Apply control after the enemy consumes this frame's native hit.
-    s16 ticks = 10;
-    if (shot->burst) {
-        ticks = 22;
-    } else {
-        switch (shot->action) {
-            case TESS_ACTION_BASIC: ticks = Tesseract_FullPower(TESS_RECRUIT_SARIA) ? 4 : 0; break;
-            case TESS_ACTION_L10: ticks = 18; break;
-            case TESS_ACTION_L40:
-                ticks = shot->target == target && SariaTechniqueMatches(play, target, shot->action) ? LongPinTicks : 0;
-                break;
-            case TESS_ACTION_L55: {
-                ticks = 0;
-                if (shot->target != target || Tesseract_TrialRunning() ||
-                    !Tesseract_CanUseTechnique(TESS_RECRUIT_SARIA, shot->action) ||
-                    !SariaTechniqueMatches(play, target, shot->action) || (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE))) {
-                    break;
-                }
-                if (target->id == ACTOR_EN_TEST) {
-                    const auto& stalfos = *reinterpret_cast<const EnTest*>(target);
-                    if (receiver != &stalfos.bodyCollider.base || (stalfos.shieldCollider.base.acFlags & AC_BOUNCED)) {
-                        break;
-                    }
-                } else {
-                    const auto& wolfos = *reinterpret_cast<const EnWf*>(target);
-                    if (receiver != &wolfos.colliderCylinderBody.base && receiver != &wolfos.colliderCylinderTail.base) {
-                        break;
-                    }
-                }
-                const bool alreadySlowed = std::any_of(arrowControls.begin(), arrowControls.end(),
-                    [target](const ArrowControl& control) { return control.enemy == target && control.effect == Control::Slow; });
-                if (!alreadySlowed) arrowControls.push_back({target, Control::Slow, SlowTicks});
+    // Apply arrow control after the enemy consumes this frame's native hit.
+    s16 pin = 10;
+    if (shot->burst) pin = 22;
+    else switch (shot->action) {
+        case TESS_ACTION_BASIC: pin = Tesseract_FullPower(TESS_RECRUIT_SARIA) ? 4 : 0; break;
+        case TESS_ACTION_L10: pin = 18; break;
+        case TESS_ACTION_L40:
+            pin = shot->target == target && SariaTechniqueMatches(play, target, shot->action) ? LongPinTicks : 0;
+            break;
+        case TESS_ACTION_L55: {
+            pin = 0;
+            if (shot->target != target || Tesseract_TrialRunning() ||
+                !Tesseract_CanUseTechnique(TESS_RECRUIT_SARIA, shot->action) ||
+                !SariaTechniqueMatches(play, target, shot->action) || (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE))) {
                 break;
             }
-            case TESS_ACTION_L70: ticks = 0; break;
-            case TESS_ACTION_MASTERY: ticks = interrupt ? 10 : 0; break;
+            if (target->id == ACTOR_EN_TEST) {
+                const auto& stalfos = *reinterpret_cast<const EnTest*>(target);
+                if (receiver != &stalfos.bodyCollider.base || (stalfos.shieldCollider.base.acFlags & AC_BOUNCED)) {
+                    break;
+                }
+            } else {
+                const auto& wolfos = *reinterpret_cast<const EnWf*>(target);
+                if (receiver != &wolfos.colliderCylinderBody.base && receiver != &wolfos.colliderCylinderTail.base) {
+                    break;
+                }
+            }
+            const bool alreadySlowed = std::any_of(arrowControls.begin(), arrowControls.end(),
+                [target](const ArrowControl& control) { return control.enemy == target && control.effect == Control::Slow; });
+            if (!alreadySlowed) arrowControls.push_back({target, Control::Slow, SlowTicks});
+            break;
+        }
+        case TESS_ACTION_L70: pin = 0; break;
+        case TESS_ACTION_MASTERY: pin = interrupt ? 10 : 0; break;
+    }
+    if (!shot->artifactImpact && !shot->burst && shot->target == target && companion && !companion->body.down &&
+        companion->actor.room == play->roomCtx.curRoom.num && !Tesseract_TrialRunning() &&
+        !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) && ClearLine(play, shot->origin, target->focus.pos)) {
+        if (target->id == ACTOR_EN_WF ||
+            (target->id == ACTOR_EN_TEST && receiver == &reinterpret_cast<EnTest*>(target)->bodyCollider.base)) {
+            shot->artifactImpact = true;
+            const bool pinHit = (shot->canopyPin || shot->cover) && Tesseract_FieldCleaveBodyTakesDamage(receiver) &&
+                                EquippedArtifact(TESS_RECRUIT_SARIA, ArtifactEffect::CanopyPin);
+            if (pinHit && shot->canopyPin) {
+                pin = std::max<s16>(pin, 18);
+                companion->commandLabel = "Saria: Canopy Pin";
+                companion->commandTicks = 20;
+            } else if (pinHit) {
+                companion->canopyPin = { target, shot->origin, play->gameplayFrames };
+            }
+        }
+        if (interrupt && !target->freezeTimer && CanopyPathBody(receiver, DMG_ARROW_NORMAL) &&
+            EquippedArtifact(TESS_RECRUIT_SARIA, ArtifactEffect::CanopyPath)) {
+            shot->artifactImpact = true;
+            companion->canopyPath = { target, shot->origin, play->gameplayFrames };
         }
     }
-    if (!shot->artifactImpact && !shot->burst && (shot->canopyPin || shot->cover) && shot->target == target &&
-        companion && !companion->body.down && companion->actor.room == play->roomCtx.curRoom.num &&
-        !Tesseract_TrialRunning() &&
-        (target->id == ACTOR_EN_WF ||
-         (target->id == ACTOR_EN_TEST && receiver == &reinterpret_cast<const EnTest*>(target)->bodyCollider.base)) &&
-        Tesseract_FieldCleaveBodyTakesDamage(receiver) && ClearLine(play, shot->origin, target->focus.pos) &&
-        EquippedArtifact(TESS_RECRUIT_SARIA, ArtifactEffect::CanopyPin)) {
-        shot->artifactImpact = true;
-        if (shot->canopyPin) {
-            ticks = std::max<s16>(ticks, 18);
-            companion->commandLabel = "Saria: Canopy Pin";
-            companion->commandTicks = 20;
-        } else {
-            companion->canopyPin = { target, play->gameplayFrames };
-        }
-    }
-    if (!shot->artifactImpact && !shot->burst && interrupt && shot->target == target && companion &&
-        !companion->body.down && companion->actor.room == play->roomCtx.curRoom.num && !Tesseract_TrialRunning() &&
-        !target->freezeTimer && CanopyPathBody(receiver, DMG_ARROW_NORMAL) &&
-        ClearLine(play, shot->origin, target->focus.pos) &&
-        EquippedArtifact(TESS_RECRUIT_SARIA, ArtifactEffect::CanopyPath)) {
-        shot->artifactImpact = true;
-        companion->canopyPath = { target, shot->origin, play->gameplayFrames };
-    }
-    if (ticks > 0) {
-        arrowControls.push_back({target, Control::Pin, static_cast<s16>(ticks + std::min(5, sheet.stagger / 5))});
-    }
+    if (pin > 0) arrowControls.push_back({target, Control::Pin, static_cast<s16>(pin + std::min(5, sheet.stagger / 5))});
     return damage + std::min(8, sheet.total[TESS_STAT_DEXTERITY] / 18);
 }
 

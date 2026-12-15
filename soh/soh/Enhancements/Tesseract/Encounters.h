@@ -136,6 +136,7 @@ typedef enum {
     TESS_CREATURE_BROKEN_PATTERN = 167,
     TESS_CREATURE_SPENT_SHELL = 168,
     TESS_CREATURE_TIMEWORN = 169,
+    TESS_CREATURE_LAST_STEP = 170,
     TESS_CREATURE_HARVEST_MOON = 171,
     TESS_CREATURE_FADING_CREST = 172,
     TESS_CREATURE_MOONSTRUCK = 173,
@@ -151,18 +152,24 @@ typedef enum {
     TESS_CREATURE_DEEP_BREATH = 183,
     TESS_CREATURE_HOLLOW_CALL = 184,
     TESS_CREATURE_AFTERIMAGE = 185,
+    TESS_CREATURE_UNSTEADY_CROWN = 186,
     TESS_CREATURE_ECHOING = 187,
     TESS_CREATURE_OPEN_SEAM = 188,
     TESS_CREATURE_VEILED = 189,
+    TESS_CREATURE_HOLLOW_STEP = 190,
     TESS_CREATURE_GLASS_HALL = 191,
     TESS_CREATURE_HOARDED_SPARK = 192,
     TESS_CREATURE_FADING_FOOTPRINTS = 193,
     TESS_CREATURE_LANTERN_FLARE = 194,
     TESS_CREATURE_FOGCALLER = 195,
     TESS_CREATURE_RUNECLAD = 196,
+    TESS_CREATURE_FAIR_FIGHT = 197,
+    TESS_CREATURE_REVIVERS_BANE = 198,
     TESS_CREATURE_REFORMING = 199,
     TESS_CREATURE_BELL_TOLL = 200,
+    TESS_CREATURE_MOTESPUN = 201,
     TESS_CREATURE_SNARELINE = 202,
+    TESS_CREATURE_WOUND_COLLECTOR = 203,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -193,6 +200,8 @@ bool Tesseract_MarkedAttacksFast(PlayState* play, const Actor* actor);
 void Tesseract_ObserveMarkedWeakness(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 void Tesseract_MarkedWeaknessLanded(PlayState* play, Actor* actor);
 u8 Tesseract_FarLanternTicks(PlayState* play, Actor* actor);
+void Tesseract_ObserveVeilsunderHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
+bool Tesseract_VeilsunderReady(PlayState* play, const Actor* actor, u32 copy);
 void Tesseract_ObserveLanternDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated);
 void Tesseract_ObserveCrossedWardDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 void Tesseract_CrossedWardStagger(PlayState* play, Actor* actor);
@@ -200,6 +209,10 @@ void Tesseract_CrossedWardStun(PlayState* play, const Collider* receiver, const 
 void Tesseract_CrossedWardCompanionStagger(PlayState* play, Actor* actor, u16 previousFreeze);
 void Tesseract_CrossedWardGauntletStagger(PlayState* play, Actor* actor, const Collider* attack,
                                          const ColliderInfo* element, u16 previousFreeze);
+bool Tesseract_OverwatcherAlly(PlayState* play, const ColliderInfo* hit);
+void Tesseract_FairFightLeadSpell(const Actor* spell);
+void Tesseract_ObserveFairFightDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated);
+void Tesseract_FairFightDamageLanded(PlayState* play, Actor* actor);
 void Tesseract_CreatureLowHealthHit(PlayState* play, Actor* actor, u8 previousHealth);
 void Tesseract_ApplyCreaturePressureArmor(PlayState* play, Actor* actor);
 void Tesseract_RecordCreatureArmorStagger(PlayState* play, Actor* actor, u8 previousHealth, bool singleHit);
@@ -239,6 +252,7 @@ void Tesseract_GrudgingStagger(PlayState* play, Actor* wolf, const ColliderInfo*
                              const ColliderInfo* other);
 Actor* Tesseract_GrudgingTarget(PlayState* play, const Actor* hunter, u32* staggerFrame);
 void Tesseract_CreatureSupplyCommitted(PlayState* play, u8 fighter, bool potion);
+void Tesseract_CreatureAllyRevived(PlayState* play, u8 fighter);
 void Tesseract_EmergencyPotionCommitted(PlayState* play, u8 recipient);
 Actor* Tesseract_KeeseMarkedTarget(PlayState* play, const Actor* keese);
 void Tesseract_KeeseEndMarkedApproach(const Actor* keese);
@@ -282,6 +296,8 @@ bool Tesseract_OpenfieldChargeReady(PlayState* play, const Actor* wolf, s16 yaw)
 bool Tesseract_OpenfieldStepClear(PlayState* play, const Actor* wolf, s16 yaw, f32 distance);
 bool Tesseract_CreatureFlightLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance);
 bool Tesseract_CreatureSwingClear(PlayState* play, const Actor* actor, const Sphere16* sphere);
+void Tesseract_HollowStepProjectile(PlayState* play, const ColliderQuad* quad);
+void Tesseract_HollowStepHookWall(PlayState* play, const Vec3f* start, const Vec3f* end, const Vec3f* hit);
 void Tesseract_CreatureProjectileImpact(PlayState* play, const Vec3f* impact, const Actor* target);
 bool Tesseract_CreatureSkitter(PlayState* play, const Actor* actor, s16* yaw);
 void Tesseract_BrokenPatternSlash(PlayState* play, Actor* actor, const Actor* target);
@@ -289,6 +305,9 @@ bool Tesseract_SpentShellOpening(PlayState* play, const Actor* actor);
 void Tesseract_SpentShellReceiverRegistered(PlayState* play, const Actor* actor);
 bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw);
 bool Tesseract_AdvanceWolfosChannel(PlayState* play, Actor* actor);
+bool Tesseract_MotespunStep(PlayState* play, Actor* actor);
+bool Tesseract_AdvanceMotespun(PlayState* play, Actor* actor);
+bool Tesseract_MotespunMarker(PlayState* play, Actor* actor, Vec3f* position, bool* armed);
 s16 Tesseract_BeginSnareline(PlayState* play, Actor* actor, s16 yaw);
 bool Tesseract_AdvanceSnareline(PlayState* play, Actor* actor);
 bool Tesseract_SnarelineMarker(PlayState* play, Actor* actor, Vec3f* center, f32* span, f32* knot);

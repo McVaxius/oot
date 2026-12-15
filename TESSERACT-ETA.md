@@ -1,16 +1,50 @@
 # Tesseract Windows RC progress and ETA
 
-## 2026-12-14 · America/Toronto
+## 2026-12-15 · America/Toronto
 
-**266/400 verified and committed** (66.5%). Today opened at 252, so **14 completed today** and **134 remain**. The December 12 report stopped at 248. Four more entries landed that evening. They were Empty Hall, Faintlight, Stagger Debt and Marked Focus.
+**285/400 verified and committed** (71.25%). The day opened at 279, so **6 completed today** and **115 remain**. The latest affix commit is `f35d97896`. December 14 closed with 27 newly verified entries.
 
 | Affix pool | Opening | Committed | Remaining |
 | --- | ---: | ---: | ---: |
-| Creature prefixes | 87 | 89/100 | 11 |
-| Creature suffixes | 50 | 55/100 | 45 |
-| Equipment prefixes | 52 | 56/100 | 44 |
-| Equipment suffixes | 63 | 66/100 | 34 |
-| **Total** | **252** | **266/400** | **134** |
+| Creature prefixes | 92 | 93/100 | 7 |
+| Creature suffixes | 59 | 61/100 | 39 |
+| Equipment prefixes | 59 | 60/100 | 40 |
+| Equipment suffixes | 69 | 71/100 | 29 |
+| **Total** | **279** | **285/400** | **115** |
+
+**Windows 141** passed the stock build, deployment and private diagnostic link. Guarded Thought saved 6 HP during guard windup. The same Ice hit cost 16 HP with the suffix and 22 without it. Once windup ended, both runs lost 22 HP per hit. All 19 affected units compiled in isolation for `a87e55f16`.
+
+Circle Guard granted Nabooru a 60-update ward after a successful counter. Two later Ice hits cost 17 HP each, compared with 22 each when the prefix was removed. All 19 affected units compiled separately for `f35d97896`. A live Stalfos riposte remains open.
+
+The corrected resistance formula passed 6,770 focused checks per source variant. Ward Needle passed 1,453 and Overwatcher’s passed 779. The save tests transferred 31 equipped-item records in each direction per variant. Wound Collector passed 688 focused checks per variant. Its first live test recorded two stings 823 frames apart, too late for the 240-frame Poison bonus. The second test recorded no hit from the named Stinger. Both interrupt effects still need live verification.
+
+**Windows 140** passed the stock build, deployment and private diagnostic link. Snareline (`9e348113e`) gave 28 warning updates before the line closed and hit Link for 2 HP. All 16 affected units compiled on the selected source. Darunia and Saria arrived on the Temple floor after Farore’s Wind. Saria followed a short walk and settled. The targeting bar cleared the other enemy’s name in both observed positions.
+
+Motespun dealt 2 HP damage in one cast. The matching image and HP loss still need to be captured together. Four later visible casts missed. The Circle Guard attempt stopped at File 1. The longer confirmations worked on build 141.
+
+**Windows 139** passed the stock build and deployment with 25 affected objects. The private build linked five diagnostic objects. Astra checked the 33 diagnostic strings against both executables. Only the private build contains them. Six affixes passed focused checks. Rushing Water and Reforming passed live checks and all 19 affected MSVC compilations on their selected source in `cabcb2bed`. The gameplay runs used the integrated build. The campaign default remains rules 60.
+
+| Windows 139 | Focused Windows result | Gameplay evidence and open checks |
+| --- | --- | --- |
+| Fair Fight and Reviver’s Bane | 344 and 462 checks passed | Only Saria damaged the named enemy. The second fighter and post-revival pursuit are still open. |
+| Rippling Line and Rushing Water | 2,536 behavior checks on each source selection, 15 award cases and 12 save transfers | Rushing Water reduced Slow from 39 to 29 updates at equal 2 HP damage. The displaced enemy still needs a Water follow-up. |
+| Reforming and Bell Toll | 8,527 checks passed | Reforming blocked a second Ice Arrow after 60 channel steps. Bell Toll increased a claw from 3 damage to 4. Sheik interrupted two active channels. Neither granted the bonus. Both passed the deadline check. All 15 affected units compiled for Bell Toll in `5196d0294`. |
+
+The stock 139 Forest check passed. In two locked views the rune cleared the text by at least 64 pixels. It can appear over another enemy. The spacing fix is in `04a65a5c0` and does not add another affix. Veilsunder still needs a hit on an enemy revealed from hiding. Neither input timing nor ammo use proves the damage bonus.
+
+**Windows RC estimate** is 13–16 active days at the existing planning rate of 12 entries per active day. That allows 10 days for the remaining affixes and 3–6 for field checks, regressions and integrated acceptance. Timing depends on reproducing the remaining combat conditions. Four of six RC stages have passed. Stage 6 presentation follows and has no reliable estimate yet. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+
+## 2026-12-14 · America/Toronto
+
+**279/400 verified and committed** (69.75%). Today opened at 252, so **27 completed today** and **121 remain**. The December 12 report stopped at 248. Four more entries landed that evening. They were Empty Hall, Faintlight, Stagger Debt and Marked Focus.
+
+| Affix pool | Opening | Committed | Remaining |
+| --- | ---: | ---: | ---: |
+| Creature prefixes | 87 | 92/100 | 8 |
+| Creature suffixes | 50 | 59/100 | 41 |
+| Equipment prefixes | 52 | 59/100 | 41 |
+| Equipment suffixes | 63 | 69/100 | 31 |
+| **Total** | **252** | **279/400** | **121** |
 
 **Windows RC** has passed four of six stages. Campaign progression and rewards are still in verification, and final integrated acceptance remains open. Presentation follows the RC, so four of seven stages have passed overall. Fresh files and New Game+ still use rules 60.
 
@@ -30,17 +64,35 @@
 | Answered Call | Ruto moved Impa 50 units away from danger. Her next Rescue Line started with a 4-update windup instead of 7. The native checks cover Water Guard. | `0edd5dbc8` |
 | Echoing | The same Wolfos replayed its slash once after two cues. Link lost 3 HP on the first hit and 1 HP on the replay in two sequences. | `ec601f312` |
 | Open Seam | A heavy block left the Wolfos unharmed and exposed the opposite flank. The amber cue was visible. Focused native checks verified the extra damage. | `ec601f312` |
+| Shared Well | After healing Link with a red potion, Rauru’s next paid ward on Link lasted 85 updates. The native control lasted 65. | `52b5e6e8a` |
+| Veiled | The locked enemy faded during a sidestep, left two cyan glints and returned to normal. | `52ff5e99f` |
+| Light Returns | A real dispel protected the closest ally for 65 active updates. | `52ff5e99f` |
+| Dawn Relay | A Light hit defeated the Bubble Navi had marked and gave her 4 Power. | `52ff5e99f` |
+| Glass Hall | Breaking the ward launched eight slow shards in both live tests. Native collision checks recorded 2 damage on Link and Impa. | `10266e010` |
+| Hoarded Spark | The first bolt charged the next. Its physical and Fire damage took 8 HP in the second live hit. | `10266e010` |
+| Stolen Time | After Undertow held the caster, Water Guard took 10 updates instead of 7. It absorbed a fireball. | `10266e010` |
+| Fading Footprints | A fresh lock revealed the hidden target for 30 updates. It faded again while locked. | `e85088b1e` |
+| Lantern Flare | Light damage took the hidden target from 10 HP to 2. A gold flash broke the cloak. | `e85088b1e` |
+| Crazegrip | Sheik’s late interrupt extended her next Basic from four to eight updates. The following Basic took four again. | `6eb59d3b0` |
+| Fogcaller | The locked Wolfos was obscured by mist at a fixed position for 21 draws. Closing to 119 units cleared it. | `4f5ead312` |
+| Runeclad | Ice damage changed from 1 to 2 when the rune switched from cyan to orange. | `4f5ead312` |
+| of the Far Lantern | The hood extended a distant manual reveal from 30 to 45 ticks. The focused test checked expiry. | `4f5ead312` |
 
-Five private Windows sessions on the existing QA131 build covered the two rules 84 suffixes. One Openfield attempt was inconclusive. Release 132 and its private diagnostic build both linked. Two Forest sessions verified Afterimage. Release 133 and QA133 both linked. Release 134 and QA134 also linked. The isolated Windows checks compiled all 11 affected Release objects for the Water gear and all 19 for the Forest pair. Two Echoing sequences and blocks on both flanks verified the Forest effects in play. Breakwater, Unsteady Crown, Last Step, Clean Spring and Shared Well remain outside the completed count.
+Five private Windows sessions on the existing QA131 build covered the two rules 84 suffixes. One Openfield attempt was inconclusive. Release 132 and its private diagnostic build both linked. Two Forest sessions verified Afterimage. Release 133 and QA133 both linked. Release 134 and QA134 also linked. The isolated Windows checks compiled all 11 affected Release objects for the Water gear and all 19 for the Forest pair. Two Echoing sequences and blocks on both flanks verified the Forest effects in play. Release 135 and QA135 linked. The final three-affix selection passed 17 fresh Release compiles plus nine unchanged units from the earlier 31-unit check. Release 136 and QA136 linked. The isolated three-affix selection passed all 19 Release compiles. Release 137 and QA137 linked. The Forest pair and both placement fixes passed all 29 isolated Release compilations. Release 138 and QA138 linked. The three verified Forest entries passed all 21 isolated Release compiles. Release 139 linked after 25 affected files compiled. The next six entries have focused Windows coverage and await gameplay verification. Breakwater, Unsteady Crown, Last Step, Clean Spring, Hollow Step, Shared Torch and Kept Vow remain outside the completed count.
 
 **Verification limits**
 
 - We checked the gear rolls for Early Parry and Stingturn and reused earlier tests of the shared award and reload code. Neither item was earned in a fresh Bongo Bongo fight. The Water gear tests used in-memory saves and earlier Morpha rewards for the shared path. No new Morpha drop or cold launch is claimed.
 - The QA133 scorer required Water Guard. The live game showed the bonus being spent on another Rescue Line. The second cast’s completion and payment were not observed. The empty-suffix and rules 85 comparisons used native function tests.
-- Clean Spring kept the potion with early Regroup, but the test did not reach the cure. Shared Well reached the Temple entrance without the intended encounter. All 19 selected Release objects for the pair compiled. Neither effect has passed the live check.
+- Clean Spring kept the potion with early Regroup. Only an ordinary Keese was identified, so the two Slows and the cure remain open. Shared Well passed on QA134 after a Farore’s Wind return into the Nave. The level 10 ward, ordinary duration and late protection checks used focused native tests. All 19 Release objects compiled with Shared Well alone.
 - The five QA131 games, both Afterimage QA132 games, the Answered Call QA133 game, and the QA134 Echoing and Clean Spring games returned `0xC0000409` on close after gameplay. The supervisors verified that they restored the test profiles. The cause of the shutdown error remains open.
+- QA135 showed Veiled’s movement and trail. The optional health bar overlapped part of the label. Hollow Step produced a stationary decoy, but the arrow hit level geometry before the next decoy formed. The Temple waypoint attempt missed the room. A Farore’s Wind return reached the Nave and the two gear effects passed in one fight. The controls and incoming spell mitigation were tested separately in native functions.
+- The QA135 Veiled, Hollow Step and first Temple games returned `0xC0000409` on close. The successful Temple game exited normally. All four supervisors restored their original files.
+- All six QA136 games exited normally, and the test profiles were restored. Glass Hall’s shards registered in play, but none hit Link. Shardcast previously demonstrated the shared hit path in play. The Ruto comparison and repeat used focused checks. Both attempts at Kept Vow retained the Burst charge, including one with Nabooru on the ground. The target name was readable, but the optional health bar still overfilled in QA136.
+- QA137 verified the named bar at 10/10 and 2/10 HP. Impa and Sheik arrived on the floor after Farore’s Wind. Both Forest games returned `0xC0000409` on close. The first two Temple games exited normally. Both profiles were restored after each run. Oathweight remains open. Shadow Pass initially stopped before movement and the latest attempt stayed at File Select. The third Crazegrip run verified the delay and its reset on the same caster. All 23 affected Release compilation checks passed.
+- QA138 verified the mist and two Ice Arrow hits. Fire damage and the rune spacing adjustment still need live checks. The first hood run recorded the 45-tick grant. The later two runs missed the trigger. No live recording covers the whole interval. Veilsunder still needs confirmed arrow damage. All five games exited normally and the original profile was restored each time.
 
-**Estimated time to the Windows RC** is 15–18 active days at 12 verified entries per active day. The estimate includes 12 days for affixes and 3–6 days for remaining field checks, regression and integrated acceptance. At 16 entries per day the estimate falls to 12–15 active days. At 8 it rises to 20–23. These are planning scenarios. December 12 closed 17 entries using some earlier work. Today’s results also draw on earlier playtests. The duration of Stage 6 presentation is still unknown. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+**Estimated time to the Windows RC** is 14–17 active days at 12 verified entries per active day. The estimate includes 11 days for affixes and 3–6 days for remaining field checks, regression and integrated acceptance. At 16 entries per day the estimate falls to 11–14 active days. At 8 it rises to 19–22. These are planning scenarios. December 12 closed 17 entries using some earlier work. Today’s results also draw on earlier playtests. The duration of Stage 6 presentation is still unknown. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 ## 2026-12-12 · America/Toronto
 

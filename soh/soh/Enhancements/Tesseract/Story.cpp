@@ -311,7 +311,7 @@ void Destroy(Actor* actor, PlayState* play) {
     Forget(actor);
 }
 
-s32 HeroLimb(PlayState*, s32 limb, Gfx** list, Vec3f* pos, Vec3s*, void*) {
+s32 HeroLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot, void*) {
     if (!LINK_IS_ADULT && limb == PLAYER_LIMB_ROOT) {
         pos->x *= 0.64f;
         pos->y *= 0.64f;
@@ -321,7 +321,10 @@ s32 HeroLimb(PlayState*, s32 limb, Gfx** list, Vec3f* pos, Vec3s*, void*) {
     if (limb == PLAYER_LIMB_R_HAND) *list = (Gfx*)(LINK_IS_ADULT ? gLinkAdultRightHandNearDL : gLinkChildRightHandNearDL);
     if (limb == PLAYER_LIMB_SHEATH) *list = (Gfx*)(LINK_IS_ADULT ? gLinkAdultMasterSwordAndSheathNearDL : gLinkChildSwordAndSheathNearDL);
     if (limb == PLAYER_LIMB_WAIST) *list = (Gfx*)(LINK_IS_ADULT ? gLinkAdultWaistNearDL : gLinkChildWaistNearDL);
-    Tesseract_OverrideAppearanceLimb(limb, list, gSaveContext.ship.tesseract.lead == TESS_LEAD_LINK, TESS_OUTFIT_FOREST);
+    bool linkle = gSaveContext.ship.tesseract.lead == TESS_LEAD_LINK;
+    if (!linkle || !Tesseract_OverrideLinkleForestLimb(play, limb, list, pos, rot, true, true, 0, 0)) {
+        Tesseract_OverrideAppearanceLimb(limb, list, linkle, TESS_OUTFIT_FOREST);
+    }
     return 0;
 }
 

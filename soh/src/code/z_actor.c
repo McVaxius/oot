@@ -16,6 +16,7 @@
 #include "soh/Enhancements/nametag.h"
 #include "soh/Enhancements/Tesseract/Appearance.h"
 #include "soh/Enhancements/Tesseract/Companions.h"
+#include "soh/Enhancements/Tesseract/Saria.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
 
 #include "soh/ActorDB.h"
@@ -4785,6 +4786,8 @@ u8 func_800355E4(PlayState* play, Collider* collider) {
 u8 Actor_ApplyDamage(Actor* actor) {
     const u8 healthBefore = actor->colChkInfo.health;
     if (gSaveContext.ship.tesseractEnabled && actor->colChkInfo.damage && actor->colChkInfo.health) {
+        // Survivor-only reactions must see the final damage, including the ally's follow-up.
+        if (Tesseract_OverwatcherBonus(actor) && actor->colChkInfo.damage < 255) ++actor->colChkInfo.damage;
         Tesseract_HeroDamageLanded(actor);
     }
     if (actor->colChkInfo.damage >= actor->colChkInfo.health) {

@@ -1,0 +1,5 @@
+13:void EnEiyer_SetupAppearFromGround(EnEiyer* this);
+166:        EnEiyer_SetupAppearFromGround(this);
+183:void EnEiyer_SetupAppearFromGround(EnEiyer* this) {
+382:        EnEiyer_SetupAppearFromGround(this);
+516:            EnEiyer_SetupAppearFromGround(this);

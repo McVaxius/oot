@@ -85,6 +85,11 @@ void Tesseract_RecordEarlyParry(PlayState* play);
 bool Tesseract_UseEarlyParry(PlayState* play);
 void Tesseract_InvalidateEarlyParry(u32 copy);
 bool Tesseract_UseEncounterArtifact(u8 fighter);
+void Tesseract_RecordRedoubtProtection(PlayState* play, const Actor* wearer, u8 recipient, const Actor* ally);
+bool Tesseract_RedoubtActive(PlayState* play, const Actor* wearer);
+void Tesseract_InvalidateRedoubt();
+void Tesseract_OpenQuickCast(PlayState* play, u8 fighter);
+bool Tesseract_UseQuickCast(PlayState* play, u8 fighter);
 void Tesseract_TrialLeadStrike(const Actor* opponent);
 constexpr u16 TesseractReviveManaCost = 3;
 Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned = false);
@@ -98,6 +103,4 @@ bool Tesseract_TrialAllowsReceiver(const Collider* attack, const Collider* recei
 bool Tesseract_TrialInput(PlayState* play, Input* input);
 void Tesseract_TrialHoverStrip(Actor* fighter, const Vec3f& landing);
 bool Tesseract_TrialOnStrip(const Actor* fighter, const Vec3f& position);
-void Tesseract_OpenQuickCast(PlayState* play, u8 fighter);
-bool Tesseract_UseQuickCast(PlayState* play, u8 fighter);
 #endif

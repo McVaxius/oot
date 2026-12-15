@@ -7,6 +7,8 @@ extern "C" {
 #endif
 
 Gfx* Tesseract_GetOutfitPreviewTorso(bool child, bool linkle, u8 outfit);
+bool Tesseract_OverrideLinkleForestLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot,
+                                       bool leftOpen, bool rightOpen, u8 eye, u8 mouth);
 Gfx* Tesseract_AnimatedHead(PlayState* play, u8 outfit, u8 eye, u8 mouth);
 bool Tesseract_OverrideAppearanceLimb(s32 limb, Gfx** list, bool linkle, u8 outfit);
 

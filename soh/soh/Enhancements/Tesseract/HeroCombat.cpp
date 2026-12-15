@@ -15,9 +15,9 @@ extern "C" {
 #include "global.h"
 #include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "src/overlays/actors/ovl_En_Ik/z_en_ik.h"
+#include "src/overlays/actors/ovl_En_M_Thunder/z_en_m_thunder.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 #include "src/overlays/actors/ovl_En_Tite/z_en_tite.h"
-#include "src/overlays/actors/ovl_En_M_Thunder/z_en_m_thunder.h"
 #include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
 void EnTest_SlashDownEnd(EnTest* stalfos, PlayState* play);
 void EnTest_SetupStunned(EnTest* stalfos);
@@ -26,16 +26,17 @@ extern PlayState* gPlayState;
 
 namespace {
 using TesseractGear::BasicPrefix;
+using TesseractGear::EquippedBasicPrefix;
 using TesseractGear::CommonPrefix;
 using TesseractGear::CommonPrefixDamage;
 using TesseractGear::CommonSuffix;
-using TesseractGear::EquippedBasicPrefix;
 using TesseractGear::EquippedCommonPrefix;
 using TesseractGear::EquippedUncommonPrefix;
 using TesseractGear::SuffixBonus;
 using TesseractGear::UncommonPrefix;
-using TesseractGear::UncommonPrefixRules;
 using TesseractGear::UncommonSuffix;
+using TesseractGear::UncommonPrefixRules;
+using TesseractGear::WaterContactResistance;
 
 struct Contact {
     Actor* source;
@@ -45,20 +46,15 @@ struct Contact {
     bool hammer;
 };
 
+std::unordered_map<Actor*, Contact> contacts;
 struct Projectile {
-    Vec3f origin{};
-    bool credited = false;
+    Vec3f origin;
+    bool credited;
     u8 stillAimTicks = 0;
     bool runnersDraw = false;
     bool goblinwise = false;
     bool leadNocked = false;
 };
-
-constexpr u8 StillAimReady = 8;
-constexpr u8 StillAimExpires = 28;
-constexpr u32 QuickStepAimWindow = 45;
-
-std::unordered_map<Actor*, Contact> contacts;
 std::unordered_map<Actor*, Projectile> projectiles;
 bool swingCredited = false;
 bool chargedSwing = false;
@@ -287,7 +283,7 @@ extern "C" void Tesseract_HeroChargeReleased(PlayState* play, Player* player) {
 extern "C" void Tesseract_HeroNockArrow(PlayState* play, Player* player) {
     Actor* arrow = player->heldActor;
     if (arrow && arrow->id == ACTOR_EN_ARROW) {
-        auto& shot = projectiles[arrow] = {};
+        auto& shot = projectiles[arrow] = { arrow->world.pos, false };
         shot.leadNocked = player == GET_PLAYER(play) && arrow->parent == &player->actor;
         if (FieldBow(play, player, arrow)) {
             shot.runnersDraw = bowStopPending && play->gameplayFrames - bowStopFrame <= 10 &&
@@ -297,11 +293,19 @@ extern "C" void Tesseract_HeroNockArrow(PlayState* play, Player* player) {
     }
 }
 
+constexpr u8 StillAimReady = 8;
+constexpr u8 StillAimExpires = 28;
+constexpr u32 QuickStepAimWindow = 45;
+
 extern "C" bool Tesseract_HeroOwnsElementalHit(const Collider* attack, const ColliderInfo* element) {
     const auto* source = attack->actor;
-    if (source->id != ACTOR_EN_ARROW || source->parent || source->params < ARROW_FIRE || source->params > ARROW_LIGHT) {
-        return false;
-    }
+    return source->params >= ARROW_FIRE && source->params <= ARROW_LIGHT &&
+           Tesseract_HeroOwnsArrowHit(attack, element);
+}
+
+extern "C" bool Tesseract_HeroOwnsArrowHit(const Collider* attack, const ColliderInfo* element) {
+    const auto* source = attack->actor;
+    if (source->id != ACTOR_EN_ARROW || source->parent) return false;
     const auto shot = projectiles.find(attack->actor);
     if (shot == projectiles.end() || !shot->second.leadNocked) return false;
     const auto& arrow = *reinterpret_cast<const EnArrow*>(source);
@@ -340,7 +344,7 @@ extern "C" f32 Tesseract_HeroBowRecoverySpeed(PlayState* play, Player* player) {
 }
 
 extern "C" u8 Tesseract_HeroArrowExtraFlight(Actor* arrow) {
-    if (arrow->params < ARROW_NORMAL || arrow->params > ARROW_LIGHT || !projectiles.count(arrow)) return 0;
+    if (arrow->params < ARROW_NORMAL || arrow->params > ARROW_LIGHT || !projectiles.contains(arrow)) return 0;
     return EquippedCommonPrefix(0, CommonPrefix::Farstrung) ? 2 : 0;
 }
 
@@ -571,7 +575,10 @@ static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* 
         return damage;
     }
     const u8 type = TesseractGear::IncomingAffinity(*source, hitEffect);
-    int resistance = sheet.effective[type] + TesseractGear::WaterContactResistance(0, *source);
+    int resistance = sheet.effective[type] + WaterContactResistance(0, *source);
+    if (gPlayState) {
+        resistance += Tesseract_BreakwaterResistance(gPlayState, 0, &GET_PLAYER(gPlayState)->actor, type);
+    }
     if (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE)
         resistance += sheet.effective[TESS_AFFINITY_MAGIC];
     if (gPlayState && (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE || type == TESS_AFFINITY_MAGIC)) {
@@ -600,14 +607,12 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
         damage = Tesseract_FieldGuardDamage(play, info->acHit, target, damage);
     }
     auto& touch = info->acHitInfo->toucher;
-    TesseractFighterSheet sheet{};
     const auto shot = projectiles.find(source);
-    const bool arrow = shot != projectiles.end();
-    bool magic = source->id == ACTOR_MAGIC_FIRE;
-    const bool clean = !(info->acHit->atFlags & AT_BOUNCED) && !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) &&
-                       !(info->bumperFlags & BUMP_NO_DAMAGE);
-    if (clean && (info->acHit->atFlags & AT_TYPE_PLAYER) &&
-        ((arrow && source->id == ACTOR_EN_ARROW) || magic)) {
+    const bool arrow = source->id == ACTOR_EN_ARROW && shot != projectiles.end();
+    const bool magic = source->id == ACTOR_MAGIC_FIRE;
+    const bool clean = (info->acHit->atFlags & AT_TYPE_PLAYER) && !(info->acHit->atFlags & AT_BOUNCED) &&
+                       !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) && !(info->bumperFlags & BUMP_NO_DAMAGE);
+    if (clean && (arrow || magic)) {
         Tesseract_ObserveElementalHit(play, 0, receiver, touch.dmgFlags);
         if (arrow && FieldBow(play, player, source) &&
             Tesseract_UseCanopyPath(play, receiver, shot->second.origin, touch.dmgFlags)) damage += 2.0f;
@@ -634,30 +639,31 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
         return std::min(250.0f, damage + CommonPrefixDamage);
     }
     bool sword = source == &player->actor && (touch.dmgFlags & DMG_SWORD);
+    TesseractFighterSheet sheet{};
     if ((!sword && !arrow && !magic) || !Tesseract_GetFighterSheet(0, &sheet))
         return damage;
     bool spell = magic || (touch.dmgFlags & (DMG_ARROW_FIRE | DMG_ARROW_ICE | DMG_ARROW_LIGHT));
     f32 result = damage + std::clamp((spell ? sheet.spell : sheet.melee) - 2, 0, 45) / 4;
     // A nearest quad can retain a bounce from a previous receiver after selecting this hit.
     if (OpeningHitDealsDamage(*receiver, *info, clean)) result += Tesseract_FieldOpeningBonus(play, target);
-    if (clean && arrow && source->id == ACTOR_EN_ARROW &&
+    if (clean && arrow &&
         (((touch.dmgFlags & DMG_ARROW_FIRE) && EquippedCommonPrefix(0, CommonPrefix::Clearflame)) ||
          ((touch.dmgFlags & DMG_ARROW_ICE) && EquippedCommonPrefix(0, CommonPrefix::Coldforged)) ||
          ((touch.dmgFlags & DMG_ARROW_LIGHT) && EquippedCommonPrefix(0, CommonPrefix::Dawncut)))) {
         result += CommonPrefixDamage;
     }
-    if (clean && arrow && source->id == ACTOR_EN_ARROW && shot->second.goblinwise && target->id == ACTOR_EN_WF &&
+    if (clean && arrow && shot->second.goblinwise && target->id == ACTOR_EN_WF &&
         EnWf_IsEscaping(reinterpret_cast<const EnWf*>(target))) {
         result += 2.0f;
     }
     bool timing = false;
     if (sword) {
-        const bool opening = Tesseract_DaruniaOpenedGuard(target);
         if (clean && (touch.dmgFlags & DMG_SLASH) && target->id == ACTOR_EN_TEST && !Tesseract_TrialRunning() &&
             player->heldItemAction >= PLAYER_IA_SWORD_MASTER && player->heldItemAction <= PLAYER_IA_SWORD_BIGGORON &&
             EquippedUncommonPrefix(0, UncommonPrefix::Serrated)) {
             const auto& stalfos = *reinterpret_cast<const EnTest*>(target);
-            if ((!stalfos.unk_7DE && stalfos.actionFunc == EnTest_SlashDownEnd) || opening) {
+            if ((!stalfos.unk_7DE && stalfos.actionFunc == EnTest_SlashDownEnd) ||
+                Tesseract_DaruniaOpenedGuard(target)) {
                 result += 2.0f;
             }
         }
@@ -685,6 +691,7 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
         const u32 frame = play->gameplayFrames;
         timing = Tesseract_HeroShieldCounterReady(play, target) ||
                  (target == evaded && frame - evadeFrame <= 30 && Tesseract_CanUseTechnique(0, TESS_ACTION_L40));
+        bool opening = Tesseract_DaruniaOpenedGuard(target);
         if (timing)
             result += 1.0f;
         if (opening && Tesseract_CanUseTechnique(0, TESS_ACTION_L25))
@@ -697,7 +704,7 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
         result += 1.0f;
     // A spell actor can damage several enemies or tick repeatedly. Treat its whole lifetime as one contribution.
     if (magic)
-        projectiles.try_emplace(source);
+        projectiles.try_emplace(source, Projectile{ source->world.pos, false });
     contacts[target] = { source, play->gameplayFrames, timing, static_cast<u8>(full ? 2 : 0), false };
     return std::clamp(std::round(result), 1.0f, 250.0f);
 }

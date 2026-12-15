@@ -612,12 +612,35 @@ void EnEiyer_Stunned(EnEiyer* this, PlayState* play) {
     }
 }
 
+static bool EnEiyer_OnFloor(const EnEiyer* this) {
+    return (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && this->actor.floorPoly &&
+           this->actor.world.pos.y == this->actor.floorHeight;
+}
+
+static void EnEiyer_ApplyUnsteadyCrown(EnEiyer* this, PlayState* play) {
+    const Collider* body = &this->collider.base;
+    const ColliderInfo* hit = &this->collider.info;
+    if (this->actor.colChkInfo.damage <= 1 || hit->bumper.dmgFlags == 0x19 ||
+        this->actionFunc == EnEiyer_AppearFromGround || this->actionFunc == EnEiyer_Die ||
+        this->actionFunc == EnEiyer_Dead || !EnEiyer_OnFloor(this) ||
+        play->sceneNum != SCENE_JABU_JABU || play->roomCtx.curRoom.num != 9 || this->actor.room != 9 ||
+        this->actor.params != 0xA || Tesseract_CreatureAffix(&this->actor) != TESS_CREATURE_UNSTEADY_CROWN ||
+        (body->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT || !hit->acHit || !hit->acHitInfo ||
+        !body->ac || body->ac != hit->acHit->actor || !(hit->acHit->atFlags & AT_TYPE_PLAYER)) {
+        return;
+    }
+
+    this->actor.colChkInfo.damage /= 2;
+}
+
 void EnEiyer_UpdateDamage(EnEiyer* this, PlayState* play) {
     if (this->collider.base.acFlags & AC_HIT) {
         this->collider.base.acFlags &= ~AC_HIT;
         Actor_SetDropFlag(&this->actor, &this->collider.info, 1);
 
         if (this->actor.colChkInfo.damageEffect != 0 || this->actor.colChkInfo.damage != 0) {
+            EnEiyer_ApplyUnsteadyCrown(this, play);
             if (Actor_ApplyDamage(&this->actor) == 0) {
                 Enemy_StartFinishingBlow(play, &this->actor);
                 Audio_PlayActorSound2(&this->actor, NA_SE_EN_EIER_DEAD);

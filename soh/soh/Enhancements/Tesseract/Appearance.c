@@ -124,6 +124,139 @@ bool Tesseract_OverrideAppearanceLimb(s32 limb, Gfx** list, bool linkle, u8 outf
     return true;
 }
 
+typedef struct {
+    u8 first;
+    u8 second;
+} LinkleJointPair;
+
+// Indices address the original player flex transforms. The torso is written after its override.
+static const u8 sLinkleMatrixSlots[] = { 0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 17 };
+static const LinkleJointPair sLinkleJointPairs[] = {
+    { 0, 14 }, { 0, 1 }, { 0, 4 }, { 1, 2 }, { 2, 3 }, { 4, 5 }, { 5, 6 },
+    { 7, 14 }, { 8, 14 }, { 11, 14 }, { 8, 9 }, { 9, 10 }, { 11, 12 }, { 12, 13 },
+};
+
+#include "LinkleBindPose.inc"
+
+static Gfx* LinkleDrawForest(PlayState* play, Gfx* body, bool child, bool leftOpen, bool rightOpen,
+                             Vec3f* pos, Vec3s* rot, u8 eye, u8 mouth) {
+    static const char* left[] = { "objects/tesseract/linkle/Adult/LeftHand.xml",
+                                  "objects/tesseract/linkle/Child/LeftHand.xml" };
+    static const char* right[] = { "objects/tesseract/linkle/Adult/RightHand.xml",
+                                   "objects/tesseract/linkle/Child/RightHand.xml" };
+    static const char* materials[][4] = {
+        { "objects/tesseract/linkle/Adult/Material.xml", "objects/tesseract/linkle/Adult/MaterialBlink.xml",
+          "objects/tesseract/linkle/Adult/MaterialSpeaking.xml", "objects/tesseract/linkle/Adult/MaterialBlinkSpeaking.xml" },
+        { "objects/tesseract/linkle/Child/Material.xml", "objects/tesseract/linkle/Child/MaterialBlink.xml",
+          "objects/tesseract/linkle/Child/MaterialSpeaking.xml", "objects/tesseract/linkle/Child/MaterialBlinkSpeaking.xml" },
+    };
+    enum { jointCount = ARRAY_COUNT(sLinkleMatrixSlots), blendSteps = 3 };
+    const size_t matrixCount = jointCount + ARRAY_COUNT(sLinkleJointPairs) * blendSteps;
+    Mtx* matrices = Graph_Alloc(play->state.gfxCtx, matrixCount * sizeof(*matrices));
+    Mtx* native = *play->flexLimbOverrideMTX - sLinkleMatrixSlots[jointCount - 1];
+    MtxF pose[jointCount];
+    MtxF torso;
+    Matrix_Push();
+    Matrix_TranslateRotateZYX(pos, rot);
+    Matrix_Get(&torso);
+    Matrix_Pop();
+    for (size_t joint = 0; joint < jointCount; ++joint) {
+        MtxF current = torso;
+        if (joint != jointCount - 1) {
+            Matrix_MtxToMtxF(native + sLinkleMatrixSlots[joint], &current);
+        }
+        MtxF inverseBind = sLinkleInverseBind[child][joint];
+        SkinMatrix_MtxFMtxFMult(&current, &inverseBind, &pose[joint]);
+        Matrix_MtxFToMtx(&pose[joint], matrices + joint);
+    }
+    for (size_t pair = 0; pair < ARRAY_COUNT(sLinkleJointPairs); ++pair) {
+        const LinkleJointPair* joints = sLinkleJointPairs + pair;
+        for (uint8_t step = 1; step <= blendSteps; ++step) {
+            f32 weight = step * (1.0f / (blendSteps + 1));
+            MtxF blended;
+            for (size_t column = 0; column < 4; ++column) {
+                for (size_t row = 0; row < 4; ++row) {
+                    f32 first = pose[joints->first].mf[column][row];
+                    f32 second = pose[joints->second].mf[column][row];
+                    blended.mf[column][row] = first + (second - first) * weight;
+                }
+            }
+            Matrix_MtxFToMtx(&blended, matrices + jointCount + pair * blendSteps + step - 1);
+        }
+    }
+
+    const bool blink = eye == 1 || eye == 2 || eye == 7;
+    const size_t materialIndex = (mouth == 1 || mouth == 2 ? 2 : 0) + blink;
+    Gfx* material = ResourceMgr_LoadGfxByName(materials[child][materialIndex]);
+    Gfx* openLeft = leftOpen ? ResourceMgr_LoadGfxByName(left[child]) : NULL;
+    Gfx* openRight = rightOpen ? ResourceMgr_LoadGfxByName(right[child]) : NULL;
+    Gfx* commands = Graph_Alloc(play->state.gfxCtx, 10 * sizeof(Gfx));
+    Gfx* cursor = commands;
+    gSPSegment(cursor++, 0x0E, (uintptr_t)matrices);
+    if (material != NULL) {
+        gSPDisplayList(cursor++, material);
+    }
+    gSPDisplayList(cursor++, body);
+    if (openLeft != NULL) {
+        gSPDisplayList(cursor++, openLeft);
+    }
+    if (openRight != NULL) {
+        gSPDisplayList(cursor++, openRight);
+    }
+    gSPTexture(cursor++, 0, 0, 0, G_TX_RENDERTILE, G_OFF);
+    gSPSetGeometryMode(cursor++, G_LIGHTING | G_CULL_BACK);
+    gSPSegment(cursor++, 0x0E, (uintptr_t)gZBuffer);
+    gSPMatrix(cursor++, *play->flexLimbOverrideMTX, G_MTX_LOAD);
+    gSPEndDisplayList(cursor);
+    return commands;
+}
+
+bool Tesseract_OverrideLinkleForestLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot,
+                                       bool leftOpen, bool rightOpen, u8 eye, u8 mouth) {
+    static const char* paths[] = { "objects/tesseract/linkle/Adult/Body.xml",
+                                   "objects/tesseract/linkle/Child/Body.xml" };
+    bool child = LINK_IS_CHILD;
+    Gfx* body = ResourceMgr_LoadGfxByName(paths[child]);
+    if (body == NULL || *list == NULL) {
+        return false;
+    }
+    switch (limb) {
+        case PLAYER_LIMB_TORSO:
+            *list = LinkleDrawForest(play, body, child, leftOpen, rightOpen, pos, rot, eye, mouth);
+            return true;
+        case PLAYER_LIMB_L_HAND:
+            if (!leftOpen) {
+                return false;
+            }
+            break;
+        case PLAYER_LIMB_R_HAND:
+            if (!rightOpen) {
+                return false;
+            }
+            break;
+        case PLAYER_LIMB_WAIST:
+        case PLAYER_LIMB_HEAD:
+        case PLAYER_LIMB_HAT:
+        case PLAYER_LIMB_COLLAR:
+        case PLAYER_LIMB_L_SHOULDER:
+        case PLAYER_LIMB_L_FOREARM:
+        case PLAYER_LIMB_R_SHOULDER:
+        case PLAYER_LIMB_R_FOREARM:
+        case PLAYER_LIMB_L_THIGH:
+        case PLAYER_LIMB_L_SHIN:
+        case PLAYER_LIMB_L_FOOT:
+        case PLAYER_LIMB_R_THIGH:
+        case PLAYER_LIMB_R_SHIN:
+        case PLAYER_LIMB_R_FOOT:
+            break;
+        default:
+            return false;
+    }
+    *list = NULL;
+    return true;
+}
+
+
 // Two semitones at both ages. Audio requests retain the frequency pointer until playback ends.
 static f32 sLinkleVoiceRatio = 1.122462f;
 

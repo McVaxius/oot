@@ -1,0 +1,21 @@
+<DisplayList Version="0">
+  <PipeSync />
+  <Texture S="0" T="0" Level="0" Tile="0" On="0" />
+  <ClearGeometryMode G_CULL_BACK="1" G_CULL_FRONT="1" />
+  <SetGeometryMode G_LIGHTING="1" G_SHADE="1" G_ZBUFFER="1" />
+  <SetCombineLERP A0="G_CCMUX_PRIMITIVE" B0="G_CCMUX_0" C0="G_CCMUX_SHADE" D0="G_CCMUX_0" Aa0="G_ACMUX_0" Ab0="G_ACMUX_0" Ac0="G_ACMUX_0" Ad0="G_ACMUX_PRIMITIVE" A1="G_CCMUX_PRIMITIVE" B1="G_CCMUX_0" C1="G_CCMUX_SHADE" D1="G_CCMUX_0" Aa1="G_ACMUX_0" Ab1="G_ACMUX_0" Ac1="G_ACMUX_0" Ad1="G_ACMUX_PRIMITIVE" />
+  <SetPrimColor R="61" G="43" B="35" A="255" />
+  <LoadVertices Path="objects/tesseract/lead/Child/EyelashVertices.xml" Count="18" VertexBufferIndex="0" VertexOffset="0" />
+  <Triangle1 V00="0" V01="1" V02="3" />
+  <Triangle1 V00="1" V01="2" V02="3" />
+  <Triangle1 V00="0" V01="3" V02="4" />
+  <Triangle1 V00="0" V01="4" V02="5" />
+  <Triangle1 V00="6" V01="7" V02="8" />
+  <Triangle1 V00="9" V01="10" V02="12" />
+  <Triangle1 V00="10" V01="11" V02="12" />
+  <Triangle1 V00="9" V01="12" V02="13" />
+  <Triangle1 V00="9" V01="13" V02="14" />
+  <Triangle1 V00="15" V01="16" V02="17" />
+  <SetGeometryMode G_CULL_BACK="1" />
+  <EndDisplayList />
+</DisplayList>

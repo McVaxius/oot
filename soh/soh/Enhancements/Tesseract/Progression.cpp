@@ -3,6 +3,7 @@
 #include "Companions.h"
 #include "Darunia.h"
 #include "DungeonEvents.h"
+#include "Encounters.h"
 #include "Gear.hpp"
 #include "HeroCombat.h"
 #include "soh/ActorDB.h"
@@ -142,6 +143,13 @@ u16 ordinaryParticipants;
 u16 trackedEncounter;
 s16 combatScene = -1, combatRoom = -1;
 u8 quietFrames;
+struct RedoubtProtection {
+    const Actor* wearer = nullptr;
+    u32 copy = 0;
+    u32 started = 0;
+    u8 firstId = TESS_RECRUIT_COUNT;
+    bool used = false;
+} redoubt;
 u32 contributionFrame[TESS_RECRUIT_COUNT];
 constexpr u32 FirstAidWindow = 120;
 struct RecentRevival {
@@ -153,7 +161,9 @@ RecentRevival recentRevivals[TESS_RECRUIT_COUNT];
 bool leadReviving;
 
 void RememberRevival(PlayState* play, u8 id) {
-    if (play) recentRevivals[id] = { play->gameplayFrames, play->sceneNum, play->roomCtx.curRoom.num };
+    if (!play) return;
+    recentRevivals[id] = { play->gameplayFrames, play->sceneNum, play->roomCtx.curRoom.num };
+    Tesseract_CreatureAllyRevived(play, id);
 }
 
 void TrackLeadRevival(PlayState* play) {
@@ -592,12 +602,16 @@ void Tick() {
         trackedEncounter = 0;
         quietFrames = 0;
         encounterArtifactUsers = encounterPaidRevivers = 0;
+        redoubt = {};
         std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
     }
     TrackLeadRevival(play);
     const u16 encounterKey = gSaveContext.ship.tesseract.encounterKey;
     // Leaving the room clears tracking above. A tracked pack that ends in place has resolved.
-    if (trackedEncounter && !encounterKey) RecoverDowned();
+    if (trackedEncounter && !encounterKey) {
+        RecoverDowned();
+        redoubt = {};
+    }
     trackedEncounter = encounterKey;
     if (!trial.active && !play->pauseCtx.state && !play->transitionTrigger && !play->transitionMode &&
         !play->roomCtx.status) {
@@ -610,6 +624,7 @@ void Tick() {
             ordinaryParticipants = 0;
             quietFrames = 0;
             encounterArtifactUsers = encounterPaidRevivers = 0;
+            redoubt = {};
             earlyParry = {};
         }
 
@@ -677,6 +692,7 @@ void ResetRuntime() {
     earlyParry = {};
     std::fill_n(contributionFrame, TESS_RECRUIT_COUNT, UINT32_MAX);
     encounterArtifactUsers = encounterPaidRevivers = 0;
+    redoubt = {};
     std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
 }
 void RegisterProgression() {
@@ -716,6 +732,7 @@ void Tesseract_BeginEncounter(u16 participants) {
     if (!gSaveContext.ship.tesseractEnabled) return;
     earlyParry = {};
     encounterArtifactUsers = encounterPaidRevivers = 0;
+    redoubt = {};
     auto& campaign = gSaveContext.ship.tesseract;
     campaign.encounterParticipants = (participants | 1u) & ActiveMask();
     campaign.encounterLevels = campaign.encounterFighters = 0;
@@ -878,6 +895,45 @@ bool Tesseract_UseEncounterArtifact(u8 id) {
     encounterArtifactUsers |= static_cast<u16>(1u << id);
     return true;
 }
+static bool RedoubtFight(PlayState* play) {
+    return Tesseract_FieldActive(play) && !trial.active && combatScene == play->sceneNum &&
+           combatRoom == play->roomCtx.curRoom.num && (ordinaryParticipants || gSaveContext.ship.tesseract.encounterKey);
+}
+
+static bool RedoubtLivingAlly(PlayState* play, u8 id, const Actor* actor) {
+    if (!actor) return false;
+    if (id == TESS_RECRUIT_NONE) return actor == &GET_PLAYER(play)->actor && gSaveContext.health > 0;
+    return Tesseract_IsInParty(id) && Tesseract_ActiveCompanion(id) == actor && actor->update && !actor->init &&
+           actor->colChkInfo.health && (actor->room < 0 || actor->room == play->roomCtx.curRoom.num);
+}
+
+void Tesseract_RecordRedoubtProtection(PlayState* play, const Actor* wearer, u8 recipient, const Actor* ally) {
+    constexpr u8 Nabooru = TESS_RECRUIT_NABOORU;
+    if (redoubt.used || wearer == ally || !RedoubtFight(play) || !RedoubtLivingAlly(play, Nabooru, wearer) ||
+        !RedoubtLivingAlly(play, recipient, ally)) return;
+    const u32 copy = TesseractGear::WornRedoubtCopy();
+    if (!copy) return;
+
+    if (redoubt.copy != copy || redoubt.wearer != wearer) {
+        redoubt = { wearer, copy, 0, recipient };
+    } else if (redoubt.firstId != recipient) {
+        redoubt.started = play->gameplayFrames;
+        redoubt.used = true;
+    }
+}
+
+bool Tesseract_RedoubtActive(PlayState* play, const Actor* wearer) {
+    if (!redoubt.used || !redoubt.copy || redoubt.wearer != wearer || !RedoubtFight(play) ||
+        !RedoubtLivingAlly(play, TESS_RECRUIT_NABOORU, wearer) ||
+        TesseractGear::WornRedoubtCopy() != redoubt.copy) return false;
+    const u32 age = play->gameplayFrames - redoubt.started;
+    return age && age <= TesseractGear::RedoubtArmorFrames;
+}
+
+void Tesseract_InvalidateRedoubt() {
+    redoubt = { .used = redoubt.used };
+}
+
 void Tesseract_OpenQuickCast(PlayState* play, u8 id) {
     if (id >= TESS_RECRUIT_COUNT || trial.active ||
         !TesseractGear::EquippedArtifact(id, TesseractGear::ArtifactEffect::FifthNote)) return;
@@ -919,7 +975,6 @@ s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 id, s32 amount, bool& fair
         if (Tesseract_ConsumeFighterFairy(play, id)) {
             fairyConsumed = true;
             next = std::max(1, sheet.hp / 2);
-            RememberRevival(play, id);
             Sfx_PlaySfxCentered(NA_SE_EV_FIATY_HEAL);
         } else {
             recentRevivals[id] = {};
@@ -927,6 +982,7 @@ s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 id, s32 amount, bool& fair
     }
     fighter.hpSpent = sheet.hp - next;
     fighter.downed = next == 0;
+    if (fairyConsumed) RememberRevival(play, id);
     return next;
 }
 

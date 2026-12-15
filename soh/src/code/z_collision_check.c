@@ -2678,13 +2678,6 @@ void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collid
                 if (!(colAT->atFlags & AT_SELF) && colAT->actor != NULL && colAC->actor == colAT->actor) {
                     continue;
                 }
-                if (gSaveContext.ship.tesseractEnabled && (colAT->atFlags & AT_BOUNCED) && colAT->at == colAC->actor) {
-                    TesseractCreatureAffix affix = Tesseract_CreatureAffix(colAC->actor);
-                    if (affix == TESS_CREATURE_PLATED || affix == TESS_CREATURE_WARDED) {
-                        // Do not let the quad's nearest-hit check clear this deflection against another hurtbox.
-                        continue;
-                    }
-                }
                 sACVsFuncs[colAT->shape][colAC->shape](play, colChkCtx, colAT, colAC);
             }
         }
@@ -2696,6 +2689,7 @@ void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collid
             info->atHit && info->atHitInfo) {
             Tesseract_ObserveWolfosHeavyGuard(play, colAT, info, info->atHit, info->atHitInfo);
         }
+        Tesseract_HollowStepProjectile(play, (const ColliderQuad*)colAT);
     }
 }
 
@@ -3155,9 +3149,6 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
         if (gSaveContext.ship.tesseractEnabled && damage > 0 && info->acHit != NULL &&
             info->acHit->actor != NULL && info->acHit->actor->category == ACTORCAT_NPC) {
             damage = Tesseract_FieldHitDamage(play, info->acHit, collider, damage);
-            if (damage > 0.0f) {
-                Tesseract_ObserveSteadyCleave(play, info->acHit, collider, info);
-            }
         }
         if (damage > 0 && info->acHit != NULL && (info->acHit->atFlags & AT_TYPE_PLAYER) &&
             Tesseract_NaviMarked(collider->actor)) {
@@ -3174,11 +3165,16 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
             collider->actor->colChkInfo.damage = normal;
             if (normal > accumulated || (accumulated == 255 && damage >= 1.0f)) {
                 Tesseract_ObserveMarkedFocusDamage(play, collider, info, accumulated);
+                if (Tesseract_CreatureAffix(collider->actor) == TESS_CREATURE_FAIR_FIGHT) {
+                    Tesseract_ObserveFairFightDamage(play, collider, info, accumulated);
+                }
             }
             if (normal > accumulated && Tesseract_CreatureAffix(collider->actor) == TESS_CREATURE_MARKED) {
                 Tesseract_ObserveMarkedWeakness(play, collider, info);
             }
             if (info->acHit != NULL && normal > accumulated) {
+                Tesseract_ObserveSharedTorchDamage(play, collider, info, accumulated);
+                Tesseract_ObserveVeilsunderHit(play, collider, info);
                 Tesseract_ObserveWolfosStingturn(play, collider, info, accumulated);
                 Tesseract_ObserveSuddenSilenceDamage(play, collider, info);
                 if (Tesseract_CreatureAffix(collider->actor) == TESS_CREATURE_LANTERN_FLARE) {

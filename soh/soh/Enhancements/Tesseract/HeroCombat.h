@@ -8,6 +8,7 @@ extern "C" {
 void Tesseract_HeroBeginSwing(PlayState* play, Player* player);
 void Tesseract_HeroChargeReleased(PlayState* play, Player* player);
 void Tesseract_HeroNockArrow(PlayState* play, Player* player);
+bool Tesseract_HeroOwnsArrowHit(const Collider* attack, const ColliderInfo* element);
 bool Tesseract_HeroOwnsElementalHit(const Collider* attack, const ColliderInfo* element);
 void Tesseract_HeroTrackBowAim(PlayState* play, Player* player);
 void Tesseract_HeroLandQuickStep(PlayState* play, Player* player);

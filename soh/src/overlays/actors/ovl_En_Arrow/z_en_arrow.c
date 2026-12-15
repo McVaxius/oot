@@ -5,6 +5,7 @@
  */
 
 #include "z_en_arrow.h"
+#include "soh/Enhancements/Tesseract/Companions.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "soh/Enhancements/Tesseract/Encounters.h"
 #include "objects/gameplay_keep/gameplay_keep.h"
@@ -317,6 +318,8 @@ void EnArrow_Fly(EnArrow* this, PlayState* play) {
     u16 sfxId;
     Actor* hitActor;
     Vec3f sp60;
+    Actor* newlyCarried = NULL;
+    Vec3f carryStart = { 0 };
     Vec3f sp54;
 
     if (DECR(this->timer) == 0) {
@@ -364,6 +367,8 @@ void EnArrow_Fly(EnArrow* this, PlayState* play) {
                 if ((hitActor->update != NULL) && (!(this->collider.base.atFlags & AT_BOUNCED)) &&
                     (hitActor->flags & ACTOR_FLAG_CAN_ATTACH_TO_ARROW)) {
                     this->hitActor = hitActor;
+                    newlyCarried = hitActor;
+                    carryStart = hitActor->world.pos;
                     EnArrow_CarryActor(this, play);
                     Math_Vec3f_Diff(&hitActor->world.pos, &this->actor.world.pos, &this->unk_250);
                     hitActor->flags |= ACTOR_FLAG_ATTACHED_TO_ARROW;
@@ -418,6 +423,10 @@ void EnArrow_Fly(EnArrow* this, PlayState* play) {
 
     if (this->hitActor != NULL) {
         if (this->hitActor->update != NULL) {
+            Actor* carried = this->hitActor;
+            if (newlyCarried != carried) {
+                carryStart = carried->world.pos;
+            }
             Math_Vec3f_Sum(&this->unk_210, &this->unk_250, &sp60);
             Math_Vec3f_Sum(&this->actor.world.pos, &this->unk_250, &sp54);
 
@@ -431,6 +440,11 @@ void EnArrow_Fly(EnArrow* this, PlayState* play) {
                 this->hitActor = NULL;
             } else {
                 Math_Vec3f_Sum(&this->actor.world.pos, &this->unk_250, &this->hitActor->world.pos);
+            }
+
+            // A wall can detach the actor on this very step. Use the body actually moved above.
+            if (gSaveContext.ship.tesseractEnabled) {
+                Tesseract_ProjectileMovedTether(play, &this->actor, carried, &carryStart);
             }
 
             if (this->touchedPoly && (this->hitActor != NULL)) {

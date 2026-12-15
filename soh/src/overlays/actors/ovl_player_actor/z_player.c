@@ -4326,9 +4326,10 @@ void func_80837530(PlayState* play, Player* this, s32 arg2) {
     this->stateFlags1 |= PLAYER_STATE1_CHARGING_SPIN_ATTACK;
 
     if (this->actor.category == ACTORCAT_PLAYER) {
-        Actor_Spawn(&play->actorCtx, play, ACTOR_EN_M_THUNDER, this->bodyPartsPos[PLAYER_BODYPART_WAIST].x,
-                    this->bodyPartsPos[PLAYER_BODYPART_WAIST].y, this->bodyPartsPos[PLAYER_BODYPART_WAIST].z, 0, 0, 0,
-                    Player_GetMeleeWeaponHeld(this) | arg2);
+        Actor* spin = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_M_THUNDER,
+                                  this->bodyPartsPos[PLAYER_BODYPART_WAIST].x, this->bodyPartsPos[PLAYER_BODYPART_WAIST].y,
+                                  this->bodyPartsPos[PLAYER_BODYPART_WAIST].z, 0, 0, 0, Player_GetMeleeWeaponHeld(this) | arg2);
+        if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) Tesseract_FairFightLeadSpell(spin);
     }
 }
 
@@ -4954,12 +4955,12 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && this->actor.colChkInfo.damage) {
                     Tesseract_CreatureReceiveHit(play, this->cylinder.info.acHit, &this->actor);
                 }
-                const bool combatKnockup =
+                f32 knockbackSpeed = 4.0f;
+                const bool canTakeHit = !this->invincibilityTimer && this->actor.colChkInfo.damage != 0;
+                const s32 combatKnockup =
                     gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) &&
                     sp4C == PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE && !Player_InCsMode(play) &&
                     this->cylinder.info.acHit != NULL && (this->cylinder.info.acHit->atFlags & AT_TYPE_ENEMY);
-                f32 knockbackSpeed = 4.0f;
-                const bool canTakeHit = !this->invincibilityTimer && this->actor.colChkInfo.damage != 0;
                 if (combatKnockup) {
                     const s32 motion = this->meleeWeaponAnimation;
                     const bool hammerWindup = this->heldItemAction == PLAYER_IA_HAMMER &&
@@ -9577,7 +9578,7 @@ void Player_Action_8084377C(Player* this, PlayState* play) {
                 this->av2.actionVar2++;
             } else {
                 if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
-                    // Read the combat landing pace before the action transition clears it.
+                    // The combat knock-up action carries the fitted landing pace until this transition resets it.
                     landingSpeed += this->av1.actionVar1 * 0.01f;
                 }
                 Player_SetupAction(play, this, Player_Action_80843954, 0);
@@ -15481,6 +15482,7 @@ void Player_Action_808507F4(Player* this, PlayState* play) {
                             Tesseract_CreatureCastCommitted(play, 0);
                             if (spell->id == ACTOR_MAGIC_FIRE) {
                                 Tesseract_RecordPaidDinsFire(play, spell, sMagicSpellCosts[this->av1.actionVar1 + 3]);
+                                Tesseract_FairFightLeadSpell(spell);
                             }
                         }
                     }

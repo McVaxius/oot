@@ -1462,7 +1462,16 @@ s32 Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx**
     }
 
     if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
-        Player_ApplyCampaignLimb(play, limbIndex, dList, gSaveContext.ship.tesseract.outfit);
+        u8 outfit = gSaveContext.ship.tesseract.outfit;
+        bool fittedLinkle = gSaveContext.ship.tesseract.lead == TESS_LEAD_LINKLE &&
+                            outfit == TESS_OUTFIT_FOREST && !Player_IsCustomLinkModel() &&
+                            Tesseract_OverrideLinkleForestLimb(play, limbIndex, dList, pos, rot,
+                                                              sLeftHandType == PLAYER_MODELTYPE_LH_OPEN,
+                                                              sRightHandType == PLAYER_MODELTYPE_RH_OPEN,
+                                                              sDrawEye, sDrawMouth);
+        if (!fittedLinkle) {
+            Player_ApplyCampaignLimb(play, limbIndex, dList, outfit);
+        }
     }
     GameInteractor_Should(VB_PLAYER_OVERRIDE_LIMB_DRAW, true, limbIndex, dList, thisx, play);
 

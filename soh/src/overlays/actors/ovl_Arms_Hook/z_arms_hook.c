@@ -1,4 +1,6 @@
 #include "z_arms_hook.h"
+#include "soh/Enhancements/Tesseract/Companions.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "objects/object_link_boy/object_link_boy.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
@@ -235,7 +237,11 @@ void ArmsHook_Shoot(ArmsHook* this, PlayState* play) {
             } else {
                 Math_Vec3f_Sum(&player->unk_3C8, &newPos, &this->actor.world.pos);
                 if (grabbed != NULL) {
+                    const Vec3f from = grabbed->world.pos;
                     Math_Vec3f_Sum(&this->actor.world.pos, &this->grabbedDistDiff, &grabbed->world.pos);
+                    if (gSaveContext.ship.tesseractEnabled) {
+                        Tesseract_ProjectileMovedTether(play, &this->actor, grabbed, &from);
+                    }
                 }
             }
         } else {
@@ -269,6 +275,7 @@ void ArmsHook_Shoot(ArmsHook* this, PlayState* play) {
         if (BgCheck_EntityLineTest1(&play->colCtx, &sp60, &this->unk_1E8, &sp78, &poly, true, true, true, true,
                                     &bgId) &&
             !func_8002F9EC(play, &this->actor, poly, bgId, &sp78)) {
+            Tesseract_HollowStepHookWall(play, &this->unk_1F4, &this->unk_1E8, &sp78);
             sp5C = COLPOLY_GET_NORMAL(poly->normal.x);
             sp58 = COLPOLY_GET_NORMAL(poly->normal.z);
             Math_Vec3f_Copy(&this->actor.world.pos, &sp78);

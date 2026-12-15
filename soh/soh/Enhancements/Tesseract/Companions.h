@@ -4,6 +4,7 @@
 
 #ifdef __cplusplus
 void Tesseract_SteadyDaruniaAlly(PlayState* play, Actor& darunia);
+void Tesseract_HeavyCheckMoved(PlayState* play, Actor& darunia, Actor& foe);
 s16 Tesseract_PartyHitGearRecovery(PlayState* play, u8 fighter, const Collider& body, const ColliderInfo& hit, s32 loss);
 s32 Tesseract_WoundKnotArmor(PlayState* play, u8 fighter, const Actor* target);
 void Tesseract_ClearGearDefense(u8 fighter);
@@ -12,11 +13,14 @@ bool Tesseract_FieldLightHit(const Collider* attack, const ColliderInfo* element
 bool Tesseract_FieldLightShotYaw(PlayState* play, const Collider* attack, const ColliderInfo* element, s16* yaw);
 bool Tesseract_FieldAttackBearing(PlayState* play, const Collider* attack, const ColliderInfo* element,
                                   const Actor* receiver, s16* bearing);
-f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* target, f32 damage);
 void Tesseract_CrazegripNeedleContact(PlayState* play, const Collider* attack, const ColliderInfo* element);
 bool Tesseract_FieldStingturnNeedle(PlayState* play, const Collider* attack, const ColliderInfo* element);
 bool Tesseract_FieldCleaveBodyTakesDamage(const Collider* receiver);
+f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* receiver, f32 damage);
 f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target);
+int Tesseract_BreakwaterResistance(PlayState* play, u8 fighter, const Actor* recipient, u8 affinity);
+void Tesseract_InvalidateBreakwater(u32 copy);
+void Tesseract_ClearBreakwater(u8 fighter);
 int Tesseract_WardingBellResistance(PlayState* play, u8 fighter, const Actor* target);
 int Tesseract_SafePassageResistance(PlayState* play, u8 fighter, const Actor* target);
 void Tesseract_InvalidateMarkedFocusCopy(u32 copy);
@@ -26,6 +30,7 @@ int Tesseract_LightReturnsResistance(PlayState* play, u8 fighter, const Actor* r
 int Tesseract_GuardedThoughtResistance(PlayState* play, u8 fighter, const Actor* recipient);
 void Tesseract_ObserveElementalHit(PlayState* play, u8 fighter, const Collider* receiver, u32 damageFlags);
 bool Tesseract_FieldDimWard(PlayState* play, u8 fighter, const Actor* target, const Collider* attack, bool absorbed);
+u8 Tesseract_FieldFighterId(const Actor* actor);
 
 extern "C" {
 #endif
@@ -34,6 +39,8 @@ const Actor* Tesseract_PeekLeadSteady(PlayState* play, u32* grantFrame);
 void Tesseract_ConsumeLeadSteady(PlayState* play, const Actor* source, u32 grantFrame);
 void Tesseract_RecordWoundKnot(PlayState* play, u8 fighter, const Collider* body, const ColliderInfo* hit, s32 loss);
 void Tesseract_AnubisFireballSpawned(PlayState* play, const Actor* caster, const Actor* fireball);
+void Tesseract_ObserveSharedTorchDamage(PlayState* play, const Collider* receiver, const ColliderInfo* info,
+                                       u8 accumulated);
 void Tesseract_RecordPaidDinsFire(PlayState* play, const Actor* spell, u16 cost);
 void Tesseract_ObserveMarkedFocusDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
                                        u8 accumulated);
@@ -52,11 +59,10 @@ bool Tesseract_StartFieldBurst(PlayState* play, u8 fighter);
 bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
                             const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f* hit);
 bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* attack, Actor* receiver);
-bool Tesseract_FieldWaterSpell(const Collider* attack, const ColliderInfo* element);
 void Tesseract_FieldLightWardDispelled(PlayState* play, const Collider* attack, Actor* target);
+void Tesseract_ProjectileMovedTether(PlayState* play, const Actor* source, Actor* foe, const Vec3f* from);
+bool Tesseract_FieldWaterSpell(const Collider* attack, const ColliderInfo* element);
 f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack, const Collider* target, f32 damage);
-void Tesseract_ObserveSteadyCleave(PlayState* play, const Collider* attack, const Collider* receiver,
-                                  const ColliderInfo* receiverInfo);
 
 #ifdef __cplusplus
 }

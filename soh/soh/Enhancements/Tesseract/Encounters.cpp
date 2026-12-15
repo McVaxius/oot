@@ -5,6 +5,7 @@
 #include "Gear.hpp"
 #include "HeroCombat.h"
 #include "Progression.h"
+#include "Saria.h"
 #include "Story.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/nametag.h"
@@ -80,9 +81,9 @@ constexpr u16 CreatureTerrainTacticsRules = 62;
 constexpr u16 CreatureDimmingWardsRules = 63;
 constexpr u16 CreaturePositioningRules = 65;
 constexpr u16 CreatureHauntboundRules = 66;
-constexpr u16 CreatureWolfosReactionRules = 67;
 constexpr u16 CreatureLaneCastRules = 69;
 constexpr u16 CreatureLateDiveRules = 72;
+constexpr u16 CreatureWolfosReactionRules = 67;
 constexpr u16 CreaturePatternShellRules = 71;
 constexpr u16 CreatureHarvestMoonRules = 75;
 constexpr u16 CreatureFadingCrestRules = 75;
@@ -99,16 +100,27 @@ constexpr u16 CreatureBeaconRules = 82;
 constexpr u16 CreatureDeepBreathRules = 84;
 constexpr u16 CreatureHollowCallRules = 84;
 constexpr u16 CreatureAfterimageRules = 85;
+constexpr u16 CreatureUnsteadyCrownRules = 85;
 constexpr u16 CreatureEchoingRules = 87;
 constexpr u16 CreatureOpenSeamRules = 87;
 constexpr u16 CreatureVeiledRules = 89;
+constexpr u16 CreatureHollowStepRules = 89;
 constexpr u16 CreatureGlassHallRules = 91;
 constexpr u16 CreatureHoardedSparkRules = 91;
 constexpr u16 CreatureConcealmentRules = 93;
 constexpr u16 CreatureFogcallerRules = 95;
 constexpr u16 CreatureRunecladRules = 95;
+constexpr u16 CreatureFairFightRules = 97;
+constexpr u32 FairFightDuration = 180;
+constexpr u32 FairFightPairWindow = 100;
+constexpr Color_RGBA8 FairFightColor{ 255, 122, 38, 255 };
+constexpr u16 CreatureReviversBaneRules = 97;
+constexpr u32 ReviversBaneFrames = 40;
 constexpr u16 CreatureChannelRules = 99;
+constexpr u16 CreatureMotespunRules = 101;
+constexpr u8 MotespunWarningTicks = 8;
 constexpr u16 CreatureSnarelineRules = 101;
+constexpr u16 CreatureWoundCollectorRules = 103;
 constexpr u32 BellTollFrames = 60;
 constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
 constexpr Color_RGBA8 ReformingColor{ 192, 132, 255, 255 };
@@ -136,6 +148,8 @@ constexpr u8 RootcallDwellTicks = 15;
 constexpr u32 RootcallRootTicks = 18;
 constexpr f32 TimewornDiveRange = 168.0f;
 constexpr s16 TimewornMissRecovery = 20;
+constexpr f32 LastStepCloseRange = 96.0f;
+constexpr Color_RGBA8 LastStepColor{ 113, 225, 164, 255 };
 constexpr f32 RootcallRadius = 32.0f;
 constexpr s16 MaskWardTicks = 42;
 constexpr Color_RGBA8 RootcallColor{ 162, 226, 110, 255 };
@@ -272,7 +286,6 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_STEAMING, Forest, "Steaming", "Leaves a slowing vapor trail after its dash", "Keep out of the vapor behind its dash!" },
     { TESS_CREATURE_EMBERCLAD, Forest, "Emberclad", "Heavy impacts break its armor and leave fire", "Break its armor with impact and clear the flames!" },
     { TESS_CREATURE_RIMECLAD, Forest, "Rimeclad", "Leaves slowing frost where it lands", "Give its landing spot room!" },
-    // Saltbound requires a party attack that inflicts Poison.
     { TESS_CREATURE_DOMINANT, Forest | Fire, "Dominant", "Nearby packmates recover from stagger faster while it stands", "Separate it from the others before stunning them!" },
     { TESS_CREATURE_MINDER, Forest, "Minder", "Moves to cover a wounded packmate during its own recovery", "It covers wounded packmates as it recovers!" },
     { TESS_CREATURE_VANGUARD, Forest, "Vanguard", "Nearby packmates follow behind its first charge", "Clear the lane when the pack follows!" },
@@ -398,6 +411,9 @@ constexpr CreatureAffix Affixes[] = {
       "Strike while it recovers from its first landed stone!" },
     { TESS_CREATURE_TIMEWORN, Jabu, "Timeworn", "Starts its dive from farther away and recovers longer after a miss",
       "Dodge the long dive and strike while it recovers!" },
+    { TESS_CREATURE_LAST_STEP, Jabu, "of the Last Step",
+      "A close dive briefly snares you when it lands after your dodge",
+      "Move early or block to avoid the snare!" },
     { TESS_CREATURE_HARVEST_MOON, Forest, "of the Harvest Moon",
       "Its first successful low-health cast draws up to 3 HP from one healthy packmate",
       "Interrupt the cast or split it from the pack!" },
@@ -442,12 +458,16 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_AFTERIMAGE, Forest, "Afterimage",
       "Leaves a harmless decoy where its charge begins.",
       "The pale silhouette is a decoy. Track the moving Wolfos!" },
+    { TESS_CREATURE_UNSTEADY_CROWN, Jabu, "of the Unsteady Crown",
+      "Takes less damage on the floor", "Hit it while it is airborne!" },
     { TESS_CREATURE_ECHOING, Forest, "Echoing",
       "Repeats a committed slash once with less damage.", "Watch for the second howl before its echoing slash!" },
     { TESS_CREATURE_OPEN_SEAM, Forest, "of the Open Seam",
       "A heavy block briefly exposes one flank.", "After a heavy block, strike its exposed side!" },
     { TESS_CREATURE_VEILED, Forest, "Veiled",
       "Fades during a sidestep and leaves a trail.", "Follow the glints when it sidesteps!" },
+    { TESS_CREATURE_HOLLOW_STEP, Forest, "of the Hollow Step",
+      "Leaves a decoy that vanishes when a projectile crosses it.", "Shoot through the decoy to see it disappear!" },
     { TESS_CREATURE_GLASS_HALL, Forest, "of the Glass Hall",
       "Breaking its spell ward releases a ring of slow shards", "Step between the shards when the ward breaks!" },
     { TESS_CREATURE_HOARDED_SPARK, Forest, "of the Hoarded Spark",
@@ -460,12 +480,20 @@ constexpr CreatureAffix Affixes[] = {
       "Mist hides its outline at range.", "Close in or draw it out of the mist!" },
     { TESS_CREATURE_RUNECLAD, Forest, "Runeclad",
       "Resists Ice until hurt, then Fire.", "Blue wards Ice. Orange wards Fire!" },
+    { TESS_CREATURE_FAIR_FIGHT, Forest, "of the Fair Fight",
+      "First wound powers its claws for 9 seconds", "Two fighters can break the orange glow. Hit within 5 seconds!" },
+    { TESS_CREATURE_REVIVERS_BANE, Forest, "of the Reviver's Bane",
+      "Pursues faster after a nearby party revival", "Give it room when a nearby fighter revives!" },
     { TESS_CREATURE_REFORMING, Forest, "Reforming",
       "Channels for 3 seconds to rebuild one broken ward", "Hit or stun it during the violet glow!" },
     { TESS_CREATURE_BELL_TOLL, Forest, "of the Bell Toll",
       "A full toll gives nearby packmates +1 claw damage for 3 seconds", "Interrupt the golden toll before it finishes!" },
+    { TESS_CREATURE_MOTESPUN, Forest, "Motespun",
+      "Circles you as a spark orbits its body", "Back away or interrupt the cast before the spark turns orange!" },
     { TESS_CREATURE_SNARELINE, Forest, "of the Snareline",
       "Throws a rope that snaps shut on the marked line", "Move off the rope before the knots meet!" },
+    { TESS_CREATURE_WOUND_COLLECTOR, Jabu, "of the Wound Collector",
+      "Stings inflict mild Poison and deal +1 to Slowed or Poisoned targets", "Block its next dive while Poisoned!" },
 };
 
 struct Member {
@@ -550,6 +578,8 @@ struct Rootcall {
 struct StingerDive {
     const Actor* stinger = nullptr;
     Vec3f origin{};
+    const Actor* target = nullptr;
+    Vec3f previousTarget{};
     f32 laneWidth = 0.0f;
     f32 previousOffset = 0.0f;
     u32 sampledFrame = 0;
@@ -579,6 +609,17 @@ struct CrossedWardHit {
     const ColliderInfo* element = nullptr;
 };
 
+struct FairFight {
+    const Actor* fire = nullptr;
+    const Actor* spin = nullptr;
+    u32 contactFrame = 0;
+    u32 startFrame = 0;
+    u32 lastFrame = 0;
+    u16 contributors = 0;
+    u8 lastFighter = TESS_RECRUIT_COUNT;
+    bool spent = false;
+};
+
 struct Encounter {
     const PackRoom* room = nullptr;
     Member members[3 * MaxNativePackSize]{};
@@ -588,6 +629,7 @@ struct Encounter {
     std::string label;
     float strength = 1.0f;
     BrokenPattern brokenPattern{};
+    FairFight fairFight{};
     u32 spentShellStoneFrame = 0;
     bool fadingCrestOpen = false;
     CrossedWardHit crossedWardPhysicalHits[2]{};
@@ -596,6 +638,14 @@ struct Encounter {
     bool crossedWardOpened = false;
     u8 spentShellOpeningTicks = 0;
     bool spentShellConnected = false;
+    struct {
+        CreatureHazard shot{};
+        u32 frame = 0;
+        bool checkedView = false;
+        bool drawn = false;
+        u8 shownBefore = 0;
+        const Actor* contact = nullptr;
+    } motespun{};
     CreatureHazard hazards[3]{};
     struct GlassShard {
         CreatureHazard shot{};
@@ -621,6 +671,13 @@ struct Encounter {
     const Actor* stingturnVictim = nullptr;
     const Collider* stingturnNeedle = nullptr;
     u32 stingturnContactFrame = 0;
+    struct {
+        const Actor* wearer = nullptr;
+        const Actor* target = nullptr;
+        u32 pendingCopy = 0;
+        u32 copy = 0;
+        u32 frame = 0;
+    } wardNeedle{};
     u32 suddenSilenceGuardFrame = 0;
     u32 suddenSilenceHitFrame = 0;
     u32 suddenSilenceFrame = 0;
@@ -671,6 +728,8 @@ struct Encounter {
     decltype(riphunterBurst) grudgingStagger{};
     ChaserDodge chaser{};
     decltype(riphunterBurst) pouchSupply{};
+    bool reviversBaneActive = false;
+    u32 reviversBaneFrame = 0;
     RecentBurst markedPrey{};
     RecentBurst potionWatch{};
     bool markedPreySeen = false;
@@ -751,6 +810,7 @@ bool IsSonicPulseCast(TesseractCreatureAffix id) {
 
 bool IsCreatureCast(TesseractCreatureAffix id) {
     if (id == TESS_CREATURE_DRUM_NEEDLE || IsWolfosChannel(id)) return true;
+    if (id == TESS_CREATURE_MOTESPUN) return true;
     if (id == TESS_CREATURE_HARVEST_MOON) return true;
     if (id == TESS_CREATURE_SNARELINE) return true;
     return IsArcingStoneCast(id) ||
@@ -790,7 +850,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
             continue;
         }
         if (save.rulesVersion < CreatureElementRules && affix.id >= TESS_CREATURE_CINDERING &&
-            affix.id <= TESS_CREATURE_RIMECLAD) {
+            affix.id <= TESS_CREATURE_SALTBOUND) {
             continue;
         }
         if (save.rulesVersion < CreaturePackRules && affix.id >= TESS_CREATURE_DOMINANT &&
@@ -868,13 +928,13 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreaturePositioningRules &&
             (affix.id == TESS_CREATURE_GATEWATCHING || affix.id == TESS_CREATURE_CROWDSHY)) continue;
         if (save.rulesVersion < CreatureHauntboundRules && affix.id == TESS_CREATURE_HAUNTBOUND) continue;
+        if (save.rulesVersion < CreatureLaneCastRules && IsLaneCast(affix.id)) continue;
         if (save.rulesVersion < CreatureWolfosReactionRules &&
             (affix.id == TESS_CREATURE_SOUNDING || affix.id == TESS_CREATURE_STAGGER_DEBT)) continue;
-        if (save.rulesVersion < CreatureLaneCastRules && IsLaneCast(affix.id)) continue;
         if (save.rulesVersion < CreaturePatternShellRules &&
             (affix.id == TESS_CREATURE_BROKEN_PATTERN || affix.id == TESS_CREATURE_SPENT_SHELL)) continue;
         if (save.rulesVersion < CreatureLateDiveRules &&
-            affix.id == TESS_CREATURE_TIMEWORN) continue;
+            (affix.id == TESS_CREATURE_TIMEWORN || affix.id == TESS_CREATURE_LAST_STEP)) continue;
         if (save.rulesVersion < CreatureHarvestMoonRules && affix.id == TESS_CREATURE_HARVEST_MOON) continue;
         if (save.rulesVersion < CreatureFadingCrestRules && affix.id == TESS_CREATURE_FADING_CREST) continue;
         if (save.rulesVersion < CreatureMoonstruckRules && affix.id == TESS_CREATURE_MOONSTRUCK) continue;
@@ -890,17 +950,23 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureDeepBreathRules && affix.id == TESS_CREATURE_DEEP_BREATH) continue;
         if (save.rulesVersion < CreatureHollowCallRules && affix.id == TESS_CREATURE_HOLLOW_CALL) continue;
         if (save.rulesVersion < CreatureAfterimageRules && affix.id == TESS_CREATURE_AFTERIMAGE) continue;
+        if (save.rulesVersion < CreatureUnsteadyCrownRules && affix.id == TESS_CREATURE_UNSTEADY_CROWN) continue;
         if (save.rulesVersion < CreatureEchoingRules && affix.id == TESS_CREATURE_ECHOING) continue;
         if (save.rulesVersion < CreatureOpenSeamRules && affix.id == TESS_CREATURE_OPEN_SEAM) continue;
         if (save.rulesVersion < CreatureVeiledRules && affix.id == TESS_CREATURE_VEILED) continue;
+        if (save.rulesVersion < CreatureHollowStepRules && affix.id == TESS_CREATURE_HOLLOW_STEP) continue;
         if (save.rulesVersion < CreatureGlassHallRules && affix.id == TESS_CREATURE_GLASS_HALL) continue;
         if (save.rulesVersion < CreatureHoardedSparkRules && affix.id == TESS_CREATURE_HOARDED_SPARK) continue;
         if (save.rulesVersion < CreatureConcealmentRules &&
             (affix.id == TESS_CREATURE_FADING_FOOTPRINTS || affix.id == TESS_CREATURE_LANTERN_FLARE)) continue;
         if (save.rulesVersion < CreatureFogcallerRules && affix.id == TESS_CREATURE_FOGCALLER) continue;
         if (save.rulesVersion < CreatureRunecladRules && affix.id == TESS_CREATURE_RUNECLAD) continue;
+        if (save.rulesVersion < CreatureFairFightRules && affix.id == TESS_CREATURE_FAIR_FIGHT) continue;
+        if (save.rulesVersion < CreatureReviversBaneRules && affix.id == TESS_CREATURE_REVIVERS_BANE) continue;
         if (save.rulesVersion < CreatureChannelRules && IsWolfosChannel(affix.id)) continue;
+        if (save.rulesVersion < CreatureMotespunRules && affix.id == TESS_CREATURE_MOTESPUN) continue;
         if (save.rulesVersion < CreatureSnarelineRules && affix.id == TESS_CREATURE_SNARELINE) continue;
+        if (save.rulesVersion < CreatureWoundCollectorRules && affix.id == TESS_CREATURE_WOUND_COLLECTOR) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -957,7 +1023,7 @@ void Prepare(Member& member, bool lead) {
         const std::string tag = current.label + "\n" + current.affix->effect;
         NameTag_RegisterForActorWithOptions(actor, tag.c_str(), { "TesseractPack", 24, { 255, 213, 115, 255 }, false, true });
     }
-    if (current.affix->id == TESS_CREATURE_BROKEN_TEETH) {
+    if (actor->id == ACTOR_EN_WF) {
         reinterpret_cast<EnWf*>(actor)->affixMaxHealth = actor->colChkInfo.health;
     }
     if (current.affix->id >= TESS_CREATURE_LAST_CINDER && current.affix->id <= TESS_CREATURE_ICE_LENS) {
@@ -1222,6 +1288,7 @@ void AwardBossGear(void* ptr) {
 }
 
 void Defeat(void* ptr) {
+    if (ptr == current.wardNeedle.target) current.wardNeedle = {};
     auto* actor = static_cast<Actor*>(ptr);
     if (!actor || !gSaveContext.ship.tesseractEnabled) return;
     auto* member = Find(actor);
@@ -1243,7 +1310,9 @@ void Defeat(void* ptr) {
         member->defeated = true;
         if (namedLead) {
             current.stingerDive = {};
+            current.motespun = {};
             current.bellPeers = 0;
+            current.reviversBaneActive = false;
             current.snareline.owner = nullptr;
             current.patientPoisonArmed = false;
             current.waitingBlade = {};
@@ -1264,6 +1333,7 @@ void Defeat(void* ptr) {
 }
 
 Actor* RiphunterFighter(PlayState* play, u8 fighter);
+bool ReviversBanePursuit(PlayState* play, Actor* wolf);
 void DefenseSparks(PlayState* play, Actor* actor, Color_RGBA8 color);
 void TickBellToll(PlayState* play);
 
@@ -1287,12 +1357,15 @@ void Register() {
     gi->RegisterGameHookForFilter<GameInteractor::OnBossDefeat>([](void*) { return CanAwardGear(gPlayState); },
                                                                AwardBossGear);
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>([](void* ptr) {
+        if (ptr == current.wardNeedle.wearer || ptr == current.wardNeedle.target) current.wardNeedle = {};
         if (ptr == current.brokenPattern.target) current.brokenPattern = {};
-        if (current.absorbedFire == ptr) current.absorbedFire = nullptr;
-        if (current.watchedShot == ptr) current.watchedShot = nullptr;
+        if (ptr == current.absorbedFire) current.absorbedFire = nullptr;
+        if (ptr == current.watchedShot) current.watchedShot = nullptr;
         if (ptr == current.ashFire) current.ashFire = nullptr;
         if (ptr == current.riphunterBurst.actor) current.riphunterBurst = {};
         if (ptr == current.grudgingStagger.actor) current.grudgingStagger = {};
+        if (ptr == current.fairFight.fire) current.fairFight.fire = nullptr;
+        if (ptr == current.fairFight.spin) current.fairFight.spin = nullptr;
         if (ptr == current.chaser.target) current.chaser = {};
         if (ptr == current.pouchSupply.actor) current.pouchSupply = {};
         if (ptr == current.markedPrey.actor) current.markedPrey = {};
@@ -1325,7 +1398,9 @@ void Register() {
             }
             if (m == &current.members[0]) {
                 current.stingerDive = {};
+                current.motespun = {};
                 current.bellPeers = 0;
+                current.reviversBaneActive = false;
                 current.snareline.owner = nullptr;
                 if (current.affix && current.affix->id == TESS_CREATURE_GLASS_HALL) {
                     for (auto& shard : current.glassShards) shard = {};
@@ -1336,6 +1411,7 @@ void Register() {
                 current.markedPrey = {};
                 current.openSeamSide = 0;
                 current.potionWatch = {};
+                current.fairFight = {};
                 current.potionWatchTicks = 0;
             }
             m->actor = nullptr;
@@ -1356,6 +1432,25 @@ void Register() {
                 grip = {};
             }
         }
+        auto& ward = current.wardNeedle;
+        if (ward.wearer && (ward.wearer != RiphunterFighter(gPlayState, TESS_RECRUIT_SHEIK) ||
+                            !RiphunterFighter(gPlayState, TESS_RECRUIT_NONE) || Tesseract_TrialRunning() ||
+                            gPlayState->roomCtx.status || gPlayState->transitionTrigger || gPlayState->transitionMode)) {
+            ward = {};
+        } else if (ward.target && gPlayState->gameplayFrames - ward.frame > TesseractGear::WardNeedleFrames) {
+            // The outgoing mark can expire on the same update that a fresh needle awaits HP confirmation.
+            ward.target = nullptr;
+            ward.copy = 0;
+            if (!ward.pendingCopy) ward.wearer = nullptr;
+        }
+        if (current.reviversBaneActive &&
+            (gPlayState->gameplayFrames - current.reviversBaneFrame > ReviversBaneFrames ||
+             !GET_PLAYER(gPlayState) || gSaveContext.health <= 0 ||
+             (GET_PLAYER(gPlayState)->stateFlags1 & PLAYER_STATE1_DEAD) ||
+             gPlayState->roomCtx.status || gPlayState->transitionTrigger != TRANS_TRIGGER_OFF ||
+             gPlayState->transitionMode != TRANS_MODE_OFF || Tesseract_TrialRunning())) {
+            current.reviversBaneActive = false;
+        }
         if (auto& mark = current.markedPrey; mark.actor) {
             const u32 age = gPlayState->gameplayFrames - mark.frame;
             if (RiphunterFighter(gPlayState, mark.fighter) != mark.actor) {
@@ -1372,7 +1467,8 @@ void Register() {
         }
         if (current.remaining && current.affix &&
             (current.affix->id == TESS_CREATURE_VENOMOUS || current.affix->id == TESS_CREATURE_SECOND_VENOM ||
-             current.affix->id == TESS_CREATURE_PATIENT_STINGER)) {
+             current.affix->id == TESS_CREATURE_PATIENT_STINGER ||
+             current.affix->id == TESS_CREATURE_WOUND_COLLECTOR)) {
             TickPoison(gPlayState);
         }
         if (current.suffixField.ticks) TickSuffixField(gPlayState);
@@ -1413,6 +1509,11 @@ extern "C" f32 Tesseract_EncounterTravelSpeed(const Actor* actor) {
                                                       : Tesseract_CreatureAffix(actor) == TESS_CREATURE_FLEET;
     if (fleet) {
         return std::clamp(actor->speedXZ * 1.30f, -11.0f, 11.0f);
+    }
+    // The native move restores AI speed immediately afterward. Saria's cap still applies last.
+    if (current.reviversBaneActive && actor == current.members[0].actor &&
+        ReviversBanePursuit(gPlayState, current.members[0].actor)) {
+        return std::min(actor->speedXZ * 1.25f, 10.0f);
     }
     return actor->speedXZ;
 }
@@ -1473,35 +1574,6 @@ void Mark(PlayState* play, Vec3f point, Color_RGBA8 color) {
     EffectSsKiraKira_SpawnSmall(play, &point, &still, &still, &color, &edge);
 }
 
-constexpr u32 ArmorBreakImpact = DMG_EXPLOSIVE | DMG_HAMMER;
-constexpr u32 FireDamage = DMG_ARROW_FIRE | DMG_MAGIC_FIRE;
-constexpr u32 IceDamage = DMG_ARROW_ICE | DMG_MAGIC_ICE;
-constexpr u32 LightDamage = DMG_ARROW_LIGHT | DMG_MAGIC_LIGHT;
-
-bool HasElementHazard(TesseractCreatureAffix id) {
-    return id == TESS_CREATURE_LUMINOUS || (id >= TESS_CREATURE_STEAMING && id <= TESS_CREATURE_RIMECLAD);
-}
-
-u8 FighterId(PlayState* play, const Actor* actor) {
-    if (actor == &GET_PLAYER(play)->actor) return 0;
-    if (actor) {
-        for (u8 fighter = 1; fighter < TESS_RECRUIT_COUNT; ++fighter) {
-            if (actor == Tesseract_ActiveCompanion(fighter)) return fighter;
-        }
-    }
-    return TESS_RECRUIT_COUNT;
-}
-
-void DefenseSparks(PlayState* play, Actor* actor, Color_RGBA8 color) {
-    auto center = actor->focus.pos;
-    center.y += 6.0f;
-    const s16 rotation = static_cast<s16>(play->gameplayFrames * 0x1200u);
-    for (int i = 0; i < 3; ++i) {
-        const s16 angle = static_cast<s16>(rotation + i * 0x5555);
-        Mark(play, Along(center, angle, 20.0f), color);
-    }
-}
-
 TesseractCreatureAffix PackAffix(PlayState* play) {
     const auto affix = Tesseract_CreatureAffix(current.members[0].actor);
     const bool pack = (affix >= TESS_CREATURE_DOMINANT && affix <= TESS_CREATURE_TRUCEBOUND) ||
@@ -1527,21 +1599,6 @@ Actor* LivePackMember(const Member& member) {
 bool PackmatesClose(PlayState* play, Actor* a, Actor* b, f32 range) {
     return std::fabs(a->world.pos.y - b->world.pos.y) < 46.0f && Actor_WorldDistXZToActor(a, b) < range &&
            ClearLine(play, a->focus.pos, b->focus.pos);
-}
-
-Actor* RiphunterFighter(PlayState* play, u8 fighter) {
-    if (fighter == 0) {
-        auto* player = GET_PLAYER(play);
-        return player && player->actor.update && gSaveContext.health > 0 && !(player->stateFlags1 & PLAYER_STATE1_DEAD)
-                   ? &player->actor : nullptr;
-    }
-    if (fighter >= TESS_RECRUIT_COUNT || !Tesseract_IsInParty(fighter)) return nullptr;
-
-    auto* ally = Tesseract_ActiveCompanion(fighter);
-    TesseractFighterSheet sheet{};
-    return ally && ally->update && !ally->init && ally->room == play->roomCtx.curRoom.num &&
-                   Tesseract_GetFighterSheet(fighter, &sheet) && sheet.currentHp > 0
-               ? ally : nullptr;
 }
 
 Actor* HarvestMoonDonor(PlayState* play, Actor* caster) {
@@ -2331,6 +2388,17 @@ bool CastOwnerActive(PlayState* play, const Actor* actor) {
            Tesseract_FieldActive(play) && !Tesseract_TrialRunning();
 }
 
+bool ReviversBanePursuit(PlayState* play, Actor* wolf) {
+    if (!play || Tesseract_CreatureAffix(wolf) != TESS_CREATURE_REVIVERS_BANE || wolf->id != ACTOR_EN_WF ||
+        !CastOwnerActive(play, wolf) || !PackLeadStanding(wolf) || wolf->freezeTimer ||
+        reinterpret_cast<const EnWf*>(wolf)->action != WOLFOS_ACTION_RUN_AT_PLAYER) return false;
+
+    const u32 age = play->gameplayFrames - current.reviversBaneFrame;
+    const s16 heading = static_cast<s16>(wolf->world.rot.y - wolf->yawTowardsPlayer);
+    return age && age <= ReviversBaneFrames && gSaveContext.health > 0 && !Actor_OtherIsTargeted(play, wolf) &&
+           wolf->speedXZ > 0.0f && wolf->speedXZ < 10.0f && wolf->xzDistToPlayer > 65.0f && ABS(heading) < 0x2000;
+}
+
 constexpr u32 SuddenSilenceFrames = 150;
 
 bool SuddenSilenceMuted(const PlayState* play) {
@@ -2367,45 +2435,6 @@ bool RootcallFloor(PlayState* play, Vec3f& point) {
         property == FLOOR_PROPERTY_5 || property == FLOOR_PROPERTY_12) return false;
     point.y = floor;
     return true;
-}
-
-void MarkRootcallSpot(PlayState* play, const Vec3f& point) {
-    for (int i = 0; i < 8; ++i) {
-        auto edge = Along(point, static_cast<s16>(i * 0x2000), RootcallRadius);
-        edge.y += 4.0f;
-        Mark(play, edge, RootcallColor);
-    }
-}
-
-void TickRootcall(PlayState* play, Actor* wolf) {
-    auto& root = current.rootcall;
-    const u32 frame = play->gameplayFrames;
-    if (!root.markUntil) {
-        if (root.rootUntil && static_cast<s32>(root.rootUntil - frame) <= 0) root = {};
-        return;
-    }
-    if (static_cast<s32>(root.markUntil - frame) <= 0) {
-        root = {};
-        return;
-    }
-    if ((root.markUntil - frame) % 4 == 0) MarkRootcallSpot(play, root.point);
-
-    auto* target = RiphunterFighter(play, TESS_RECRUIT_NONE);
-    if (!target || target != root.target || !RootcallGrounded(play, target) ||
-        Actor_WorldDistXZToPoint(target, &root.point) > RootcallRadius ||
-        std::fabs(target->world.pos.y - root.point.y) > 4.0f) {
-        root.dwell = 0;
-        return;
-    }
-    if (root.dwell && frame == root.lastInside) return;
-    if (frame - root.lastInside != 1) root.dwell = 0;
-    root.lastInside = frame;
-    if (++root.dwell == RootcallDwellTicks) {
-        root.markUntil = 0;
-        root.rootUntil = frame + RootcallRootTicks;
-        Mark(play, target->focus.pos, RootcallColor);
-        Audio_PlayActorSound2(wolf, NA_SE_EN_WOLFOS_ATTACK);
-    }
 }
 
 Vec3f CastMuzzle(const Actor& actor) {
@@ -2466,6 +2495,37 @@ bool CreatureCueVisible(PlayState* play, const Vec3f& point, f32 margin) {
     return std::isfinite(w) && w > 0.0f && std::fabs(clip.z) < w &&
            std::fabs(clip.x) * halfWidth < (aperture - margin) * w &&
            std::fabs(clip.y) * halfHeight < (halfHeight - bars - margin) * w;
+}
+
+bool MotespunVisible(PlayState* play, const Vec3f& point) {
+    if (!CreatureCueVisible(play, point, 1.0f)) return false;
+    // All eight vertices of the submitted star lie within its four billboard tips.
+    const auto& b = play->billboardMtxF;
+    for (f32 tip : { -8.0f, 8.0f }) {
+        const Vec3f x{ point.x + tip * b.xx, point.y + tip * b.yx, point.z + tip * b.zx };
+        const Vec3f y{ point.x + tip * b.xy, point.y + tip * b.yy, point.z + tip * b.zy };
+        if (!CreatureCueVisible(play, x, 1.0f) || !CreatureCueVisible(play, y, 1.0f)) return false;
+    }
+    return ClearLine(play, play->view.eye, point);
+}
+
+bool MotespunGround(PlayState* play, const Vec3f& point) {
+    auto foot = point;
+    return SafeFloor(play, foot, true) && std::fabs(foot.y - point.y) <= 4.0f;
+}
+
+bool MotespunLive(PlayState* play, Actor* actor) {
+    return play && actor && actor->id == ACTOR_EN_WF && !actor->freezeTimer && !play->roomCtx.status &&
+           Tesseract_CreatureAffix(actor) == TESS_CREATURE_MOTESPUN && CastOwnerActive(play, actor) &&
+           FormationCombatLive(play) && PackLeadStanding(actor) && MotespunGround(play, actor->world.pos);
+}
+
+bool MoteClear(PlayState* play, const Vec3f& origin, const Vec3f& previous, const Vec3f& point) {
+    auto floor = point;
+    floor.y -= 24.0f;
+    // An eight-unit radius and half-height fit the existing swept cylinder test.
+    return MotespunGround(play, floor) && ClearLine(play, origin, point) &&
+           NeedleStepClear(play, previous, point);
 }
 
 bool SnarelineLive(PlayState* play, Actor* actor) {
@@ -2694,6 +2754,87 @@ void FloorTell(PlayState* play, Actor* actor, Vec3f point, float radius) {
     Actor_SpawnFloorDustRing(play, actor, &point, radius, 7, 1.8f, 140, 12, false);
 }
 
+constexpr u32 ArmorBreakImpact = DMG_EXPLOSIVE | DMG_HAMMER;
+constexpr u32 FireDamage = DMG_ARROW_FIRE | DMG_MAGIC_FIRE;
+constexpr u32 IceDamage = DMG_ARROW_ICE | DMG_MAGIC_ICE;
+constexpr u32 LightDamage = DMG_ARROW_LIGHT | DMG_MAGIC_LIGHT;
+
+bool HasElementHazard(TesseractCreatureAffix id) {
+    return id == TESS_CREATURE_LUMINOUS || (id >= TESS_CREATURE_STEAMING && id <= TESS_CREATURE_RIMECLAD);
+}
+
+Actor* RiphunterFighter(PlayState* play, u8 fighter) {
+    if (fighter == 0) {
+        auto* player = GET_PLAYER(play);
+        return player && player->actor.update && gSaveContext.health > 0 && !(player->stateFlags1 & PLAYER_STATE1_DEAD)
+                   ? &player->actor : nullptr;
+    }
+    if (fighter >= TESS_RECRUIT_COUNT || !Tesseract_IsInParty(fighter)) return nullptr;
+
+    auto* ally = Tesseract_ActiveCompanion(fighter);
+    TesseractFighterSheet sheet{};
+    return ally && ally->update && !ally->init && ally->room == play->roomCtx.curRoom.num &&
+                   Tesseract_GetFighterSheet(fighter, &sheet) && sheet.currentHp > 0
+               ? ally : nullptr;
+}
+
+u8 FighterId(PlayState* play, const Actor* actor) {
+    if (actor == &GET_PLAYER(play)->actor) return 0;
+    for (const u8 id : { TESS_RECRUIT_SARIA, TESS_RECRUIT_DARUNIA }) {
+        if (actor == Tesseract_PilotAlly(id)) return id;
+    }
+    return Tesseract_FieldFighterId(actor);
+}
+
+void MarkRootcallSpot(PlayState* play, const Vec3f& point) {
+    for (int i = 0; i < 8; ++i) {
+        auto edge = Along(point, static_cast<s16>(i * 0x2000), RootcallRadius);
+        edge.y += 4.0f;
+        Mark(play, edge, RootcallColor);
+    }
+}
+
+void TickRootcall(PlayState* play, Actor* wolf) {
+    auto& root = current.rootcall;
+    const u32 frame = play->gameplayFrames;
+    if (!root.markUntil) {
+        if (root.rootUntil && static_cast<s32>(root.rootUntil - frame) <= 0) root = {};
+        return;
+    }
+    if (static_cast<s32>(root.markUntil - frame) <= 0) {
+        root = {};
+        return;
+    }
+    if ((root.markUntil - frame) % 4 == 0) MarkRootcallSpot(play, root.point);
+
+    auto* target = RiphunterFighter(play, TESS_RECRUIT_NONE);
+    if (!target || target != root.target || !RootcallGrounded(play, target) ||
+        Actor_WorldDistXZToPoint(target, &root.point) > RootcallRadius ||
+        std::fabs(target->world.pos.y - root.point.y) > 4.0f) {
+        root.dwell = 0;
+        return;
+    }
+    if (root.dwell && frame == root.lastInside) return;
+    if (frame - root.lastInside != 1) root.dwell = 0;
+    root.lastInside = frame;
+    if (++root.dwell == RootcallDwellTicks) {
+        root.markUntil = 0;
+        root.rootUntil = frame + RootcallRootTicks;
+        Mark(play, target->focus.pos, RootcallColor);
+        Audio_PlayActorSound2(wolf, NA_SE_EN_WOLFOS_ATTACK);
+    }
+}
+
+void DefenseSparks(PlayState* play, Actor* actor, Color_RGBA8 color) {
+    auto center = actor->focus.pos;
+    center.y += 6.0f;
+    const s16 rotation = static_cast<s16>(play->gameplayFrames * 0x1200u);
+    for (int i = 0; i < 3; ++i) {
+        const s16 angle = static_cast<s16>(rotation + i * 0x5555);
+        Mark(play, Along(center, angle, 20.0f), color);
+    }
+}
+
 u16 BellTollPeers(PlayState* play, Actor* lead) {
     static_assert(ARRAY_COUNT(current.members) <= 16);
     u16 peers = 0;
@@ -2810,7 +2951,9 @@ void TickSuffixField(PlayState* play) {
                                           Tesseract_CircleGuardResistance(play, fighter, actor) +
                                           Tesseract_LightReturnsResistance(play, fighter, actor) +
                                           Tesseract_GuardedThoughtResistance(play, fighter, actor) +
-                                          TesseractGear::SummitResistance(play, fighter, *actor), -50, 75);
+                                          TesseractGear::SummitResistance(play, fighter, *actor) +
+                                          Tesseract_BreakwaterResistance(play, fighter, actor, TESS_AFFINITY_FIRE),
+                                          -50, 75);
         const int damage = (4 * (100 - resistance) + 50) / 100;
         DefenseSparks(play, actor, { 255, 126, 49, 255 });
         if (fighter) Tesseract_ChangeFighterHealth(play, fighter, -damage);
@@ -2826,7 +2969,7 @@ void TickPoison(PlayState* play) {
         if (!frames) continue;
         --frames;
         const bool strong = secondVenom && current.strongPoison[fighter];
-        const bool mild = secondVenom && !strong;
+        const bool mild = (secondVenom && !strong) || current.affix->id == TESS_CREATURE_WOUND_COLLECTOR;
         if (frames % (mild ? MildPoisonTickInterval : PoisonTickInterval)) continue;
         Actor* actor = fighter ? Tesseract_ActiveCompanion(fighter) : &GET_PLAYER(play)->actor;
         TesseractFighterSheet sheet{};
@@ -2844,10 +2987,6 @@ void TickPoison(PlayState* play) {
         if (!alive) frames = 0;
     }
 }
-}
-
-extern "C" bool Tesseract_CreatureFlightLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance) {
-    return current.room && InRoom(play, *current.room) && ClearLine(play, *origin, Along(*origin, yaw, distance));
 }
 
 extern "C" void Tesseract_ObserveWaitingBlade(PlayState* play, Actor* actor, bool registered) {
@@ -2917,6 +3056,7 @@ extern "C" void Tesseract_CreatureElementTell(PlayState* play, Actor* actor) {
         case TESS_CREATURE_RIMECLAD: DefenseSparks(play, actor, { 132, 224, 255, 255 }); break;
         case TESS_CREATURE_VENOMOUS:
         case TESS_CREATURE_SECOND_VENOM:
+        case TESS_CREATURE_WOUND_COLLECTOR:
             Tesseract_CreatureTell(play, actor);
             DefenseSparks(play, actor, PoisonColor);
             break;
@@ -2927,6 +3067,10 @@ extern "C" void Tesseract_CreatureElementTell(PlayState* play, Actor* actor) {
         case TESS_CREATURE_OVERREACH:
         case TESS_CREATURE_TIMEWORN:
             Tesseract_CreatureTell(play, actor);
+            break;
+        case TESS_CREATURE_LAST_STEP:
+            Tesseract_CreatureTell(play, actor);
+            DefenseSparks(play, actor, LastStepColor);
             break;
         case TESS_CREATURE_POWER_DRAIN:
             if (!current.powerDrainSpent) {
@@ -2951,19 +3095,19 @@ static f32 StingerDiveOffset(const StingerDive& dive, const Vec3f& position) {
            (position.z - dive.origin.z) * Math_SinS(dive.yaw);
 }
 
-static bool StingerDiveCouldReach(const StingerDive& dive, const Actor& actor, const Player& player) {
+static bool StingerDiveCouldReach(const StingerDive& dive, const Actor& actor, const Player& player,
+                                 const Vec3f& position, f32 contactRadius) {
     const f32 horizontal = Math_CosS(actor.world.rot.x);
     const f32 downward = -Math_SinS(actor.world.rot.x);
     if (horizontal <= 0.0f || downward <= 0.0f || !actor.floorPoly) return false;
 
-    const auto& position = player.actor.world.pos;
     const f32 forward = (position.x - actor.world.pos.x) * Math_SinS(dive.yaw) +
                         (position.z - actor.world.pos.z) * Math_CosS(dive.yaw);
     // Intersect the remaining descent to the floor with the receiver's horizontal contact interval.
     const f32 slope = downward / horizontal;
     const f32 remaining = std::max(0.0f, actor.world.pos.y - actor.floorHeight) / slope;
-    const f32 first = std::max(0.0f, forward - dive.laneWidth);
-    const f32 last = std::min(remaining, forward + dive.laneWidth);
+    const f32 first = std::max(0.0f, forward - contactRadius);
+    const f32 last = std::min(remaining, forward + contactRadius);
     if (first > last) return false;
 
     const auto& attack = reinterpret_cast<const EnEiyer*>(&actor)->collider.dim;
@@ -2994,25 +3138,34 @@ extern "C" void Tesseract_StartStingerDive(PlayState* play, const Actor* actor) 
     const auto id = Tesseract_CreatureAffix(actor);
     if (id == TESS_CREATURE_POWER_DRAIN) {
         if (current.powerDrainSpent) return;
-    } else if (id != TESS_CREATURE_PATIENT_STINGER && id != TESS_CREATURE_OVERREACH &&
-               id != TESS_CREATURE_TIMEWORN) {
+    } else if (id != TESS_CREATURE_WOUND_COLLECTOR &&
+               id != TESS_CREATURE_PATIENT_STINGER && id != TESS_CREATURE_OVERREACH &&
+               id != TESS_CREATURE_TIMEWORN && id != TESS_CREATURE_LAST_STEP) {
         return;
     }
     if (!InRoom(play, *current.room) || !Tesseract_FieldActive(play)) return;
-    if (id == TESS_CREATURE_TIMEWORN && !CastOwnerActive(play, actor)) return;
+    const bool lateDive = id == TESS_CREATURE_TIMEWORN || id == TESS_CREATURE_LAST_STEP;
+    if (lateDive && !CastOwnerActive(play, actor)) return;
 
     auto& dive = current.stingerDive;
     dive = {};
     dive.stinger = actor;
     dive.sampledFrame = play->gameplayFrames;
-    if (id != TESS_CREATURE_OVERREACH) return;
+    if (id != TESS_CREATURE_OVERREACH && id != TESS_CREATURE_LAST_STEP) return;
 
     const auto* player = GET_PLAYER(play);
     const auto& position = player->actor.world.pos;
+    if (id == TESS_CREATURE_LAST_STEP) {
+        const auto* target = RiphunterFighter(play, TESS_RECRUIT_NONE);
+        if (target != &player->actor || !RootcallGrounded(play, target) ||
+            actor->xzDistToPlayer >= LastStepCloseRange) return;
+        dive.target = target;
+    }
     // Ambush has no AT registration. This dive is the Stinger's only damaging attack.
     dive.origin = actor->world.pos;
     dive.yaw = actor->world.rot.y;
     dive.previousOffset = StingerDiveOffset(dive, position);
+    dive.previousTarget = position;
     const auto& cylinder = reinterpret_cast<const EnEiyer*>(actor)->collider.dim;
     const f32 laneWidth = static_cast<f32>(cylinder.radius + player->cylinder.dim.radius);
     const f32 forward = (position.x - dive.origin.x) * Math_SinS(dive.yaw) +
@@ -3037,6 +3190,8 @@ extern "C" s16 Tesseract_ObserveStingerDive(PlayState* play, const Actor* actor,
     }
     dive.sampledFrame = play->gameplayFrames;
     const auto id = Tesseract_CreatureAffix(actor);
+    const bool lastStep = id == TESS_CREATURE_LAST_STEP;
+    const bool lateDive = lastStep || id == TESS_CREATURE_TIMEWORN;
     const auto* sweptPoly = actor->wallPoly;
     const auto* floorPoly = actor->floorPoly;
     // The native descending wall sweep can report the landing floor as a wall.
@@ -3047,23 +3202,34 @@ extern "C" s16 Tesseract_ObserveStingerDive(PlayState* play, const Actor* actor,
                             sweptPoly->normal.y == floorPoly->normal.y &&
                             sweptPoly->normal.z == floorPoly->normal.z && sweptPoly->dist == floorPoly->dist;
     const bool hitWall = (actor->bgCheckFlags & BGCHECKFLAG_WALL) && !sweptFloor;
-    if (id == TESS_CREATURE_TIMEWORN && (!CastOwnerActive(play, actor) || hitWall)) {
+    if ((lateDive && (!CastOwnerActive(play, actor) || hitWall)) ||
+        (lastStep && dive.target != RiphunterFighter(play, TESS_RECRUIT_NONE))) {
         dive = {};
         return 0;
     }
-    if (id == TESS_CREATURE_OVERREACH && dive.laneWidth > 0.0f) {
+    if ((id == TESS_CREATURE_OVERREACH || lastStep) && dive.laneWidth > 0.0f) {
         const auto* player = GET_PLAYER(play);
-        const f32 offset = StingerDiveOffset(dive, player->actor.world.pos);
+        const auto& position = player->actor.world.pos;
+        const f32 offset = StingerDiveOffset(dive, position);
         if (std::fabs(offset) <= dive.laneWidth) {
             dive.escaped = false;
-        } else if (std::fabs(dive.previousOffset) <= dive.laneWidth && Tesseract_PlayerDodging(player) &&
-                   StingerDiveCouldReach(dive, *actor, *player)) {
-            dive.escaped = true;
+        } else if (std::fabs(dive.previousOffset) <= dive.laneWidth && Tesseract_PlayerDodging(player)) {
+            if (lastStep) {
+                auto previousBody = dive.previousTarget;
+                previousBody.y += player->cylinder.dim.yShift + player->cylinder.dim.height * 0.5f;
+                const f32 radiusAlong = std::sqrt(std::max(0.0f, SQ(dive.laneWidth) - SQ(dive.previousOffset)));
+                dive.escaped = StingerDiveCouldReach(dive, *actor, *player, dive.previousTarget, radiusAlong) &&
+                               ClearLine(play, actor->world.pos, previousBody);
+            } else {
+                dive.escaped = StingerDiveCouldReach(dive, *actor, *player, position, dive.laneWidth);
+            }
         }
         dive.previousOffset = offset;
+        dive.previousTarget = position;
     }
     if (!landing) return 0;
     const bool escaped = dive.escaped;
+    const auto* target = dive.target;
     const bool missed = !dive.contacted && (actor->bgCheckFlags & BGCHECKFLAG_GROUND);
     dive = {};
     if (!missed) return 0;
@@ -3072,6 +3238,14 @@ extern "C" s16 Tesseract_ObserveStingerDive(PlayState* play, const Actor* actor,
         return 12;
     }
     if (id == TESS_CREATURE_TIMEWORN) return TimewornMissRecovery;
+    if (lastStep && escaped && target && RootcallGrounded(play, target)) {
+        auto floor = target->world.pos;
+        if (RootcallFloor(play, floor)) {
+            current.rootcall = { floor, target, 0, play->gameplayFrames + RootcallRootTicks };
+            Mark(play, target->focus.pos, LastStepColor);
+            MarkRootcallSpot(play, floor);
+        }
+    }
     return id == TESS_CREATURE_OVERREACH && escaped ? 18 : 0;
 }
 
@@ -3155,6 +3329,26 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
     }
     // Observe real overlap before a ward, shield or later receiver can replace the native AT record.
     NoteStingerDiveContact(gPlayState, attack, receiver);
+    auto& mote = current.motespun;
+    if (attack == &mote.shot.collider.base) {
+        auto* play = gPlayState;
+        auto* owner = attack->actor;
+        if (!target || !mote.shot.registered || !mote.drawn || mote.shownBefore + 1 < MotespunWarningTicks ||
+            !MotespunLive(play, owner) ||
+            play->gameplayFrames - mote.frame != 1u || !Tesseract_WolfosInterruptibleCast(owner)) return false;
+        auto center = owner->world.pos;
+        center.y += 24.0f;
+        const auto& point = mote.shot.point;
+        if (!MoteClear(play, center, point, point) || !ClearLine(play, point, target->focus.pos) ||
+            RiphunterFighter(play, FighterId(play, target)) != target) return false;
+        const auto* player = GET_PLAYER(play);
+        if (target == &player->actor && receiver != &player->cylinder.base &&
+            receiver != &player->shieldQuad.base) return false;
+        // Reserve before native arbitration, including a simultaneous shield and body overlap.
+        if (mote.contact) return mote.contact == target;
+        mote.contact = target;
+        return true;
+    }
     if (attack && current.affix && current.affix->id == TESS_CREATURE_GLASS_HALL) {
         for (auto& shard : current.glassShards) {
             if (attack != &shard.shot.collider.base) continue;
@@ -3386,7 +3580,9 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
     Tesseract_GetFighterSheet(fighter, &sheet);
     const int summit = type == TESS_AFFINITY_FIRE ? TesseractGear::SummitResistance(play, fighter, *target) : 0;
     const int bell = ring ? Tesseract_WardingBellResistance(play, fighter, target) : 0;
-    const int resistance = std::clamp(sheet.effective[type] + sheet.effective[TESS_AFFINITY_MAGIC] + summit + bell +
+    const int breakwater = Tesseract_BreakwaterResistance(play, fighter, target, type);
+    const int resistance = std::clamp(sheet.effective[type] + sheet.effective[TESS_AFFINITY_MAGIC] +
+                                      summit + bell + breakwater +
                                       Tesseract_CircleGuardResistance(play, fighter, target) +
                                       Tesseract_LightReturnsResistance(play, fighter, target) +
                                       Tesseract_GuardedThoughtResistance(play, fighter, target), -50, 75);
@@ -3395,6 +3591,29 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
     if (ring) return adjusted;
     if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += adjusted;
     return damage + adjusted;
+}
+
+extern "C" bool Tesseract_GrantRescueLineGrip(PlayState* play, u8 fighter, const Actor* target) {
+    if (!TesseractGear::WornRescueLineGrip() || !target || fighter == TESS_RECRUIT_NONE ||
+        fighter >= TESS_RECRUIT_COUNT || !current.room || !InRoom(play, *current.room) || Tesseract_TrialRunning() ||
+        RiphunterFighter(play, fighter) != target) {
+        return false;
+    }
+    auto& grip = current.rescueLineGrip[fighter];
+    if (grip.recipient == target) return false;
+    grip = { target, play->gameplayFrames };
+    return true;
+}
+
+extern "C" void Tesseract_ClearRescueLineGrip(u8 fighter) {
+    if (fighter < TESS_RECRUIT_COUNT) current.rescueLineGrip[fighter] = {};
+}
+
+static bool RescueLineGripReady(PlayState* play, u8 fighter, const Actor* target) {
+    if (fighter == TESS_RECRUIT_NONE || fighter >= TESS_RECRUIT_COUNT) return false;
+    const auto& grip = current.rescueLineGrip[fighter];
+    return grip.recipient && grip.recipient == target && play->gameplayFrames != grip.frame &&
+           !Tesseract_TrialRunning() && RiphunterFighter(play, fighter) == target;
 }
 
 static void ApplyTimedSlow(PlayState* play, const Actor* wearer, u8 fighter, int duration, bool guarding,
@@ -3443,27 +3662,28 @@ static void MarkKeesePrey(PlayState* play, const Collider* receiver, const Colli
     }
 }
 
-extern "C" bool Tesseract_GrantRescueLineGrip(PlayState* play, u8 fighter, const Actor* target) {
-    if (!TesseractGear::WornRescueLineGrip() || !target || fighter == TESS_RECRUIT_NONE ||
-        fighter >= TESS_RECRUIT_COUNT || !current.room || !InRoom(play, *current.room) || Tesseract_TrialRunning() ||
-        RiphunterFighter(play, fighter) != target) {
-        return false;
+// The HP callback may have cleared AC_HIT. Use the fighter's own element, since one dive can hit multiple bodies.
+static u8 WoundCollectorTarget(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    const auto& dive = current.stingerDive;
+    const auto* stinger = dive.stinger;
+    if (!stinger || !dive.contacted || !current.affixSeen || !current.room || !InRoom(play, *current.room) ||
+        play->gameplayFrames - dive.sampledFrame != 1 || !Tesseract_FieldActive(play) ||
+        Tesseract_CreatureAffix(stinger) != TESS_CREATURE_WOUND_COLLECTOR) return TESS_RECRUIT_COUNT;
+
+    const auto& sting = reinterpret_cast<const EnEiyer*>(stinger)->collider;
+    const auto* target = receiver->actor;
+    if (!target || receiver->shape != COLSHAPE_CYLINDER || receiver->ac != stinger ||
+        hit->acHit != &sting.base || hit->acHitInfo != &sting.info ||
+        (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT) return TESS_RECRUIT_COUNT;
+    const u8 fighter = FighterId(play, target);
+    if (RiphunterFighter(play, fighter) != target) return TESS_RECRUIT_COUNT;
+    if (fighter == TESS_RECRUIT_NONE) {
+        const auto* player = GET_PLAYER(play);
+        if (receiver != &player->cylinder.base || (player->shieldQuad.base.acFlags & AC_BOUNCED) ||
+            (sting.base.atFlags & AT_BOUNCED)) return TESS_RECRUIT_COUNT;
     }
-    auto& grip = current.rescueLineGrip[fighter];
-    if (grip.recipient == target) return false;
-    grip = { target, play->gameplayFrames };
-    return true;
-}
-
-extern "C" void Tesseract_ClearRescueLineGrip(u8 fighter) {
-    if (fighter < TESS_RECRUIT_COUNT) current.rescueLineGrip[fighter] = {};
-}
-
-static bool RescueLineGripReady(PlayState* play, u8 fighter, const Actor* target) {
-    if (fighter == TESS_RECRUIT_NONE || fighter >= TESS_RECRUIT_COUNT) return false;
-    const auto& grip = current.rescueLineGrip[fighter];
-    return grip.recipient && grip.recipient == target && play->gameplayFrames != grip.frame &&
-           !Tesseract_TrialRunning() && RiphunterFighter(play, fighter) == target;
+    return fighter;
 }
 
 static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, const ColliderInfo* info,
@@ -3471,6 +3691,15 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
     if (!current.affix) return;
     const auto id = current.affix->id;
     if (fairyConsumed && id != TESS_CREATURE_POWER_DRAIN) return;
+    if (id == TESS_CREATURE_WOUND_COLLECTOR) {
+        // Only actual HP loss starts mild Poison. Further stings do not postpone its ticks.
+        const u8 fighter = WoundCollectorTarget(play, receiver, info);
+        if (fighter < TESS_RECRUIT_COUNT && !current.poisonFrames[fighter]) {
+            current.poisonFrames[fighter] = MildPoisonDuration;
+            DefenseSparks(play, receiver->actor, PoisonColor);
+        }
+        return;
+    }
     if (id == TESS_CREATURE_FROSTBITTEN) {
         auto* target = receiver->actor;
         if (!target || !current.room || !InRoom(play, *current.room)) return;
@@ -3719,10 +3948,167 @@ static u8 NativeHitFighter(PlayState* play, const ColliderInfo* hit) {
     }
 }
 
+// The native receiver owns this contribution, even when another target was hit by the same attack.
+extern "C" bool Tesseract_OverwatcherAlly(PlayState* play, const ColliderInfo* hit) {
+    const auto* attack = hit->acHit;
+    const auto* source = attack->actor;
+    if (source->id == ACTOR_EN_ARROW) {
+        return RiphunterFighter(play, TESS_RECRUIT_NONE) && Tesseract_HeroOwnsArrowHit(attack, hit->acHitInfo);
+    }
+    const u8 fighter = NativeHitFighter(play, hit);
+    const Actor* owner = RiphunterFighter(play, fighter);
+    if (!owner || fighter == TESS_RECRUIT_SARIA) return false;
+    if (source == &GET_PLAYER(play)->actor) {
+        for (const auto& quad : GET_PLAYER(play)->meleeWeaponQuads) {
+            if (attack == &quad.base && hit->acHitInfo == &quad.info) return true;
+        }
+        return false;
+    }
+    return !fighter || source == owner;
+}
+
 extern "C" u8 Tesseract_FarLanternTicks(PlayState* play, Actor* actor) {
     if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_FADING_FOOTPRINTS) return 0;
     const u8 extra = TesseractGear::WornFarLanternTicks();
     return extra && Math_Vec3f_DistXZ(&GET_PLAYER(play)->actor.world.pos, &actor->world.pos) >= 120.0f ? extra : 0;
+}
+
+extern "C" bool Tesseract_VeilsunderReady(PlayState* play, const Actor* actor, u32 copy) {
+    if (!copy || !actor || actor->id != ACTOR_EN_WF || !(actor->flags & ACTOR_FLAG_HOSTILE) ||
+        !Tesseract_FieldActive(play) || Tesseract_TrialRunning() || !current.room || !InRoom(play, *current.room)) return false;
+    const auto affix = Tesseract_CreatureAffix(actor);
+    return (affix == TESS_CREATURE_FADING_FOOTPRINTS || affix == TESS_CREATURE_LANTERN_FLARE) &&
+           reinterpret_cast<const EnWf*>(actor)->cloakRevealed && TesseractGear::WornVeilsunderCopy() == copy;
+}
+
+extern "C" void Tesseract_ObserveVeilsunderHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    auto* actor = receiver ? receiver->actor : nullptr;
+    if (!play || !actor || !hit || actor->id != ACTOR_EN_WF) return;
+    auto& wolf = *reinterpret_cast<EnWf*>(actor);
+    if (!wolf.cloakRevealed || (wolf.colliderSpheres.base.acFlags & AC_BOUNCED)) return;
+    const bool body = receiver == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info;
+    const bool tail = receiver == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info;
+    if ((!body && !tail) || (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        !hit->acHit || !hit->acHitInfo || !hit->acHit->actor || receiver->ac != hit->acHit->actor ||
+        (hit->acHit->atFlags & (AT_HIT | AT_TYPE_PLAYER)) != (AT_HIT | AT_TYPE_PLAYER) ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT) return;
+    // Co-op arrows drop their parent on release. Require the Lead's exact native nock and collider.
+    if (receiver->ac->id == ACTOR_EN_ARROW ? !Tesseract_HeroOwnsArrowHit(hit->acHit, hit->acHitInfo)
+                                         : NativeHitFighter(play, hit) != TESS_RECRUIT_NONE) return;
+    // Both cylinders can contribute. Only a real positive Lead contribution earns the pooled bonus.
+    const u32 copy = TesseractGear::WornVeilsunderCopy();
+    if (copy && Tesseract_VeilsunderReady(play, actor, copy)) {
+        wolf.veilsunderCopy = copy;
+        wolf.veilsunderHitFrame = play->gameplayFrames;
+    }
+}
+
+extern "C" void Tesseract_FairFightLeadSpell(const Actor* spell) {
+    if (!spell || !current.affix || current.affix->id != TESS_CREATURE_FAIR_FIGHT) return;
+    if (spell->id == ACTOR_MAGIC_FIRE) current.fairFight.fire = spell;
+    if (spell->id == ACTOR_EN_M_THUNDER) current.fairFight.spin = spell;
+}
+
+static bool FairFightOwner(PlayState* play, const Actor* actor) {
+    // A paid fire spell can reach an enemy before control returns to the player.
+    return actor && actor->id == ACTOR_EN_WF && current.room && InRoom(play, *current.room) &&
+           actor == LivePackMember(current.members[0]) && !Tesseract_TrialRunning() &&
+           !play->transitionMode && !play->transitionTrigger && RiphunterFighter(play, TESS_RECRUIT_NONE);
+}
+
+static bool FairFightActive(u32 frame) {
+    const auto& fight = current.fairFight;
+    return !fight.spent && fight.lastFighter < TESS_RECRUIT_COUNT && frame - fight.startFrame < FairFightDuration;
+}
+
+static u8 FairFightFighter(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    const auto& wolf = *reinterpret_cast<const EnWf*>(receiver->actor);
+    const auto* attack = hit->acHit;
+    const auto* element = hit->acHitInfo;
+    const auto* source = receiver->ac;
+    // This cylinder owns the contact even when the same attack also reached a different enemy.
+    if (!attack || !element || !source || source != attack->actor ||
+        (attack->atFlags & (AT_TYPE_PLAYER | AT_HIT)) != (AT_TYPE_PLAYER | AT_HIT) ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        (wolf.colliderSpheres.base.acFlags & AC_BOUNCED) ||
+        !((receiver == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info) ||
+          (receiver == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info))) return TESS_RECRUIT_COUNT;
+
+    const auto* player = GET_PLAYER(play);
+    if (source == &player->actor) {
+        for (const auto& quad : player->meleeWeaponQuads) {
+            if (attack == &quad.base && element == &quad.info) return TESS_RECRUIT_NONE;
+        }
+        return TESS_RECRUIT_COUNT;
+    }
+    if (source->id == ACTOR_EN_ARROW) {
+        const auto& arrow = *reinterpret_cast<const EnArrow*>(source);
+        if (source->parent || arrow.isCsNut || attack != &arrow.collider.base || element != &arrow.collider.info) {
+            return TESS_RECRUIT_COUNT;
+        }
+        if (arrow.isSariaArrow && Tesseract_SariaOwnsArrow(source)) return TESS_RECRUIT_SARIA;
+        return Tesseract_HeroOwnsArrowHit(attack, element) ? TESS_RECRUIT_NONE : TESS_RECRUIT_COUNT;
+    }
+    if (source->id == ACTOR_EN_BOM) {
+        const auto& bomb = *reinterpret_cast<const EnBom*>(source);
+        if (element == &bomb.explosionColliderItems[0].info) return NativeHitFighter(play, hit);
+    }
+    if ((source->id == ACTOR_EN_M_THUNDER && source == current.fairFight.spin) ||
+        (source->id == ACTOR_MAGIC_FIRE && source == current.fairFight.fire)) {
+        const auto& ring = source->id == ACTOR_MAGIC_FIRE ? reinterpret_cast<const MagicFire*>(source)->collider
+                                                         : reinterpret_cast<const EnMThunder*>(source)->collider;
+        if (attack == &ring.base && element == &ring.info) return TESS_RECRUIT_NONE;
+    }
+    if (source->category != ACTORCAT_NPC || attack->shape != COLSHAPE_CYLINDER ||
+        element != &reinterpret_cast<const ColliderCylinder*>(attack)->info) return TESS_RECRUIT_COUNT;
+    const u8 fighter = FighterId(play, source);
+    return fighter != TESS_RECRUIT_SARIA && source == RiphunterFighter(play, fighter) ? fighter : TESS_RECRUIT_COUNT;
+}
+
+extern "C" void Tesseract_ObserveFairFightDamage(PlayState* play, const Collider* receiver,
+                                                 const ColliderInfo* hit, u8 accumulated) {
+    static_assert(TESS_RECRUIT_COUNT <= 16);
+    auto& fight = current.fairFight;
+    if (fight.spent || !FairFightOwner(play, receiver->actor)) return;
+    // Only positive increments of the same native damage pool can share one HP debit.
+    if (!accumulated) {
+        fight.contactFrame = play->gameplayFrames;
+        fight.contributors = 0;
+    } else if (!fight.contributors || fight.contactFrame != play->gameplayFrames) {
+        return;
+    }
+    const u8 fighter = FairFightFighter(play, receiver, hit);
+    if (accumulated == 255 || !RiphunterFighter(play, fighter)) {
+        fight.contributors = 0;
+        return;
+    }
+    fight.contributors |= static_cast<u16>(1u << fighter);
+}
+
+extern "C" void Tesseract_FairFightDamageLanded(PlayState* play, Actor* actor) {
+    auto& fight = current.fairFight;
+    const u32 frame = play->gameplayFrames;
+    if (!fight.contributors || fight.contactFrame != frame || !FairFightOwner(play, actor) || fight.spent) return;
+    const u16 fighters = fight.contributors;
+    fight.contributors = 0;
+    const bool first = fight.lastFighter == TESS_RECRUIT_COUNT;
+    if (!first && !FairFightActive(frame)) return;
+    Tesseract_CreatureTell(play, actor);
+    const u8 fighter = static_cast<u8>(std::countr_zero(fighters));
+    if (!std::has_single_bit(fighters) ||
+        (!first && fight.lastFighter != fighter && frame - fight.lastFrame <= FairFightPairWindow)) {
+        fight.spent = true;
+        DefenseSparks(play, actor, { 95, 235, 255, 255 });
+        Notification::Emit({ .message = "Fair Fight broken! Claws back to normal.", .fitMessage = true });
+        return;
+    }
+    if (first) {
+        fight.startFrame = frame;
+        Notification::Emit({ .message = "Claws +2! Have another fighter hit within 5 seconds.", .fitMessage = true });
+    }
+    fight.lastFrame = frame;
+    fight.lastFighter = fighter;
 }
 
 static bool CreatureLightHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit, s16* away) {
@@ -4022,6 +4408,10 @@ extern "C" void Tesseract_ObserveSuddenSilenceDamage(PlayState* play, const Coll
     current.suddenSilenceSwordElement = hit->acHitInfo;
 }
 
+void TesseractGear::ClearWardNeedleTarget() {
+    current.wardNeedle = {};
+}
+
 static bool StingturnWolfosCastPending(PlayState* play, const EnWf& wolf) {
     const auto affix = Tesseract_CreatureAffix(&wolf.actor);
     const u32 frame = play->gameplayFrames;
@@ -4062,12 +4452,18 @@ extern "C" void Tesseract_ObserveWolfosStingturn(PlayState* play, const Collider
         !(wolf.colliderSpheres.base.acFlags & AC_BOUNCED) &&
         attack && (attack->atFlags & (AT_HIT | AT_TYPE_PLAYER)) == (AT_HIT | AT_TYPE_PLAYER) &&
         receiver->ac == attack->actor;
-    // A manual Burst can land during Regroup. Only Stingturn excludes those contacts.
+    // A manual Burst during Regroup still counts for a worn Ward Needle, never for Stingturn.
     if (softContact) Tesseract_CrazegripNeedleContact(play, attack, element);
-    const bool needle = softContact && Tesseract_FieldStingturnNeedle(play, attack, element);
+    const u32 wardCopy = softContact ? TesseractGear::WardNeedleContact(play, attack, element) : 0;
+    const bool needle = wardCopy || (softContact && Tesseract_FieldStingturnNeedle(play, attack, element));
     if (!needle || (accumulated && (!recorded || current.stingturnNeedle != attack))) {
         if (recorded) current.stingturnNeedle = nullptr;
         return;
+    }
+    if (!accumulated) {
+        auto& ward = current.wardNeedle;
+        ward.pendingCopy = wardCopy;
+        if (wardCopy) ward.wearer = attack->actor;
     }
     current.stingturnVictim = actor;
     current.stingturnNeedle = attack;
@@ -4079,6 +4475,15 @@ extern "C" s16 Tesseract_ConfirmWolfosStingturn(PlayState* play, Actor* actor) {
         current.stingturnContactFrame != play->gameplayFrames || !CastOwnerActive(play, actor) ||
         !StingturnWolfosCastPending(play, *reinterpret_cast<const EnWf*>(actor))) return 0;
     current.stingturnNeedle = nullptr;
+    // EnWf_Update confirms AFFIX -> DAMAGED, actual HP loss and survival before this call.
+    auto& ward = current.wardNeedle;
+    if (ward.pendingCopy && ward.pendingCopy == TesseractGear::WornWardNeedleCopy() &&
+        ward.wearer == RiphunterFighter(play, TESS_RECRUIT_SHEIK) && RiphunterFighter(play, TESS_RECRUIT_NONE)) {
+        ward.target = actor;
+        ward.copy = ward.pendingCopy;
+        ward.frame = play->gameplayFrames;
+    }
+    ward.pendingCopy = 0;
     return TesseractGear::WornStingturn() ? TesseractGear::StingturnRecastUpdates : 0;
 }
 
@@ -4147,10 +4552,50 @@ extern "C" void Tesseract_EmergencyPotionCommitted(PlayState* play, u8 recipient
     if (until && static_cast<s32>(until - play->gameplayFrames) > 0 && TesseractGear::WornSmallMercy()) {
         until = 0;
         current.spareStep[recipient] = {};
+        if (recipient != TESS_RECRUIT_RAURU && TesseractGear::WornCleanSpring()) {
+            auto& wearerUntil = current.frostSlowUntil[TESS_RECRUIT_RAURU];
+            const s32 remaining = static_cast<s32>(wearerUntil - play->gameplayFrames);
+            if (wearerUntil && remaining > 1) {
+                auto& recovery = current.spareStep[TESS_RECRUIT_RAURU];
+                const u32 previousUntil = wearerUntil;
+                wearerUntil = play->gameplayFrames + (remaining + 1) / 2;
+                if (recovery.wearer == RiphunterFighter(play, TESS_RECRUIT_RAURU) &&
+                    recovery.until == previousUntil) {
+                    recovery.until = wearerUntil;
+                }
+            }
+        }
         if (TesseractGear::WornSecondBreath()) {
             Tesseract_RestoreMana(TESS_RECRUIT_RAURU, TesseractGear::SecondBreathManaRefund);
         }
     }
+}
+
+extern "C" void Tesseract_CreatureAllyRevived(PlayState* play, u8 fighter) {
+    auto* wolf = current.members[0].actor;
+    if (!play || play != gPlayState || !current.room || !InRoom(play, *current.room) ||
+        Tesseract_CreatureAffix(wolf) != TESS_CREATURE_REVIVERS_BANE || wolf != LivePackMember(current.members[0]) ||
+        play->roomCtx.status || play->transitionTrigger != TRANS_TRIGGER_OFF || play->transitionMode != TRANS_MODE_OFF ||
+        Tesseract_TrialRunning() || fighter >= TESS_RECRUIT_COUNT) return;
+
+    // Commit-time proximity only. A companion's actor can still be in its down pose until its next update.
+    auto* player = GET_PLAYER(play);
+    if (!player || !player->actor.update || gSaveContext.health <= 0 ||
+        (player->stateFlags1 & PLAYER_STATE1_DEAD)) return;
+    Actor* ally = &player->actor;
+    if (fighter) {
+        TesseractFighterSheet sheet{};
+        if (!Tesseract_IsInParty(fighter) || !Tesseract_GetFighterSheet(fighter, &sheet) ||
+            sheet.currentHp <= 0) return;
+        ally = Tesseract_ActiveCompanion(fighter, true);
+        if (!ally || !ally->update || ally->init || ally->room != play->roomCtx.curRoom.num) return;
+    }
+    if (!PackmatesClose(play, wolf, ally, 160.0f)) return;
+
+    current.reviversBaneFrame = play->gameplayFrames;
+    current.reviversBaneActive = true;
+    Tesseract_CreatureTell(play, wolf);
+    Audio_PlayActorSound2(wolf, NA_SE_EN_WOLFOS_CRY);
 }
 
 extern "C" void Tesseract_CreatureSupplyCommitted(PlayState* play, u8 fighter, bool potion) {
@@ -4314,6 +4759,10 @@ extern "C" void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor) {
         current.unspentWrathFrame = play->gameplayFrames;
         Tesseract_CreatureTell(play, actor);
         DefenseSparks(play, actor, UnspentWrathColor);
+        return;
+    }
+    if (affix == TESS_CREATURE_MOTESPUN) {
+        current.motespun = {};
         return;
     }
     if (IsWolfosChannel(affix)) {
@@ -4603,15 +5052,31 @@ bool CrossedWardSoftHit(const Collider* attack, const Collider* receiver, const 
            (attack->atFlags & AT_TYPE_PLAYER);
 }
 
-s32 CrossedWardReceiver(PlayState* play, const Collider* attack, const Collider* receiver, const ColliderInfo* hit) {
-    if (!CrossedWardOwner(play, receiver->actor) || !(receiver->acFlags & AC_HIT) ||
-        !CrossedWardSoftHit(attack, receiver, hit)) return -1;
+s32 WolfosSoftReceiver(const Collider* attack, const Collider* receiver, const ColliderInfo* hit) {
+    if (!(receiver->acFlags & AC_HIT) || !CrossedWardSoftHit(attack, receiver, hit)) return -1;
 
     const auto& wolf = *reinterpret_cast<const EnWf*>(receiver->actor);
     if (wolf.colliderSpheres.base.acFlags & AC_BOUNCED) return -1;
     if (receiver == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info) return 0;
     if (receiver == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info) return 1;
     return -1;
+}
+
+s32 CrossedWardReceiver(PlayState* play, const Collider* attack, const Collider* receiver, const ColliderInfo* hit) {
+    return CrossedWardOwner(play, receiver->actor) ? WolfosSoftReceiver(attack, receiver, hit) : -1;
+}
+
+bool WardNeedleSpell(PlayState* play, const Collider* attack, const Collider* receiver, const ColliderInfo* hit) {
+    const auto& ward = current.wardNeedle;
+    // A released spell can connect during the player's casting animation.
+    if (!ward.target || ward.target != receiver->actor || !current.room || !InRoom(play, *current.room) ||
+        play->roomCtx.status || play->transitionTrigger || play->transitionMode || Tesseract_TrialRunning() ||
+        ward.target != LivePackMember(current.members[0])) return false;
+    const u32 age = play->gameplayFrames - ward.frame;
+    return age && age <= TesseractGear::WardNeedleFrames && ward.target->id == ACTOR_EN_WF &&
+           WolfosSoftReceiver(attack, receiver, hit) >= 0 && CrossedWardMagic(attack, hit->acHitInfo) &&
+           ward.copy == TesseractGear::WornWardNeedleCopy() &&
+           ward.wearer == RiphunterFighter(play, TESS_RECRUIT_SHEIK) && RiphunterFighter(play, TESS_RECRUIT_NONE);
 }
 
 bool CrossedWardPhysicalStun(const Collider* attack, const ColliderInfo* element) {
@@ -4748,12 +5213,27 @@ static bool EchoingClawHit(PlayState* play, const Collider* attack, const Collid
 
 extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                               const ColliderInfo* hit, f32 damage, f32* steadyDamage) {
+    if (damage > 0.0f && current.affix && current.affix->id == TESS_CREATURE_WOUND_COLLECTOR &&
+        (target->acFlags & AC_HIT) && hit->acHit == attack) {
+        const u8 fighter = WoundCollectorTarget(play, target, hit);
+        if (fighter < TESS_RECRUIT_COUNT) {
+            const u32 until = current.frostSlowUntil[fighter];
+            if (current.poisonFrames[fighter] || (until && static_cast<s32>(until - play->gameplayFrames) > 0)) {
+                if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += 1.0f;
+                return damage + 1.0f;
+            }
+        }
+    }
     if (damage > 0.0f && EchoingClawHit(play, attack, target, hit)) {
         if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage *= 0.5f;
         return damage * 0.5f;
     }
     if (damage > 0.0f) {
         const auto affix = Tesseract_CreatureAffix(target->actor);
+        // Only native positive damage reaches this stage. Apply signed resistance before receiver pooling.
+        if (WardNeedleSpell(play, attack, target, hit)) {
+            damage = Tesseract_ResistDamageWithSteady(damage, -TesseractGear::WardNeedleReduction, nullptr);
+        }
         if (affix == TESS_CREATURE_HAUNTBOUND) ObserveHauntboundLight(play, target, hit);
         if (affix == TESS_CREATURE_SOUNDING) ObserveSounding(play, target, hit);
         if (affix == TESS_CREATURE_CROSSED_WARD) {
@@ -4772,8 +5252,12 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
         if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += EchoDamage;
         return damage + EchoDamage;
     }
-    if (damage > 0.0f && current.affix && current.affix->id == TESS_CREATURE_BELL_TOLL &&
-        NativeWolfosClaw(attack, hit->acHitInfo) && BellTollBoosted(play, attack->actor) &&
+    if (damage > 0.0f && current.affix &&
+        ((current.affix->id == TESS_CREATURE_FAIR_FIGHT && FairFightActive(play->gameplayFrames)) ||
+         current.affix->id == TESS_CREATURE_BELL_TOLL) &&
+        NativeWolfosClaw(attack, hit->acHitInfo) &&
+        (current.affix->id == TESS_CREATURE_BELL_TOLL ? BellTollBoosted(play, attack->actor)
+                                                     : CastOwnerActive(play, attack->actor)) &&
         target->actor && target->ac == attack->actor &&
         (target->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) == AC_HIT &&
         (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
@@ -4782,8 +5266,9 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
         const auto* player = GET_PLAYER(play);
         if (wolf.action == WOLFOS_ACTION_SLASH && wolf.slashStatus > 0 &&
             !(target == &player->cylinder.base && (player->shieldQuad.base.acFlags & AC_BOUNCED))) {
-            if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += 1.0f;
-            return damage + 1.0f;
+            const f32 bonus = current.affix->id == TESS_CREATURE_BELL_TOLL ? 1.0f : 2.0f;
+            if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += bonus;
+            return damage + bonus;
         }
     }
     if (current.affix && (current.affix->id == TESS_CREATURE_ASHEN_WITNESSES ||
@@ -5674,6 +6159,10 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
     return TESS_PACK_NO_ORDER;
 }
 
+extern "C" bool Tesseract_CreatureFlightLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance) {
+    return current.room && InRoom(play, *current.room) && ClearLine(play, *origin, Along(*origin, yaw, distance));
+}
+
 extern "C" bool Tesseract_CreatureLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance) {
     if (!current.room || !InRoom(play, *current.room)) return false;
     Vec3f start = *origin;
@@ -5727,6 +6216,108 @@ extern "C" bool Tesseract_CreatureSwingClear(PlayState* play, const Actor* actor
         }
     }
     return true;
+}
+
+static EnWf* HollowStepOwner(PlayState* play) {
+    const auto& member = current.members[0];
+    if (!current.affix || current.affix->id != TESS_CREATURE_HOLLOW_STEP || !current.room ||
+        !InRoom(play, *current.room)) return nullptr;
+    auto* actor = LivePackMember(member);
+    if (!actor || actor->id != ACTOR_EN_WF || Tesseract_CreatureAffix(actor) != TESS_CREATURE_HOLLOW_STEP) {
+        return nullptr;
+    }
+    return reinterpret_cast<EnWf*>(actor);
+}
+
+static void HollowStepTravel(EnWf* wolf, PlayState* play, const Vec3f& start, const Vec3f& end,
+                             const Vec3f* backgroundStop, const Vec3s* actorStop) {
+    const Vec3f travel{ end.x - start.x, end.y - start.y, end.z - start.z };
+    const f32 lengthSq = SQ(travel.x) + SQ(travel.y) + SQ(travel.z);
+    if (lengthSq < 0.01f) return;
+    const auto along = [&](const auto& point) {
+        return ((point.x - start.x) * travel.x + (point.y - start.y) * travel.y +
+                (point.z - start.z) * travel.z) / lengthSq;
+    };
+    f32 stop = 1.0f;
+    if (backgroundStop) stop = std::min(stop, along(*backgroundStop));
+    if (actorStop) stop = std::min(stop, along(*actorStop));
+    if (stop <= 0.0f) return;
+    const Vec3f limit{ start.x + travel.x * stop, start.y + travel.y * stop, start.z + travel.z * stop };
+    EnWf_HollowStepCrossed(wolf, play, &start, &limit);
+}
+
+extern "C" void Tesseract_HollowStepHookWall(PlayState* play, const Vec3f* start, const Vec3f* end,
+                                            const Vec3f* hit) {
+    if (auto* wolf = HollowStepOwner(play)) HollowStepTravel(wolf, play, *start, *end, hit, nullptr);
+}
+
+extern "C" void Tesseract_HollowStepProjectile(PlayState* play, const ColliderQuad* quad) {
+    auto* wolf = HollowStepOwner(play);
+    if (!wolf) return;
+
+    const auto& attack = quad->base;
+    const auto& info = quad->info;
+    const auto* source = attack.actor;
+    if (!source || !source->update || !(attack.atFlags & AT_TYPE_PLAYER) ||
+        !(info.toucherFlags & TOUCH_NEAREST) ||
+        (source->room >= 0 && source->room != play->roomCtx.curRoom.num)) return;
+
+    const Vec3f* backgroundStop = nullptr;
+    bool stopsOnActor = false;
+    bool stopsOnPassThroughElement = false;
+    bool canCarryActor = false;
+    switch (source->id) {
+        case ACTOR_EN_ARROW: {
+            const auto& arrow = *reinterpret_cast<const EnArrow*>(source);
+            if (quad != &arrow.collider || source->parent || arrow.isCsNut || arrow.hitActor ||
+                source->params > ARROW_SEED) return;
+            if (arrow.touchedPoly) backgroundStop = &source->world.pos;
+            stopsOnActor = source->params != ARROW_NORMAL_LIT;
+            stopsOnPassThroughElement = source->params == ARROW_SEED;
+            canCarryActor = source->params < ARROW_SEED;
+            break;
+        }
+        case ACTOR_EN_BOOM: {
+            const auto& boom = *reinterpret_cast<const EnBoom*>(source);
+            if (quad != &boom.collider) return;
+            if (boom.hollowStepHitBackground) backgroundStop = &boom.hollowStepBackgroundHit;
+            // The returning boomerang can still hit actors, but no longer reverses at those contacts.
+            stopsOnActor = boom.returnTimer > 1 && !GET_PLAYER(play)->boomerangQuickRecall;
+            stopsOnPassThroughElement = true;
+            break;
+        }
+        case ACTOR_ARMS_HOOK: {
+            const auto& hook = *reinterpret_cast<const ArmsHook*>(source);
+            if (quad != &hook.collider || !hook.timer) return;
+            stopsOnActor = true;
+            break;
+        }
+        default:
+            return;
+    }
+
+    const Vec3s* actorStop = nullptr;
+    if (stopsOnActor && (attack.atFlags & AT_HIT)) {
+        const auto* hit = info.atHitInfo;
+        if (!hit || !info.atHit || !(info.toucherFlags & TOUCH_HIT) || info.atHit->actor != attack.at ||
+            info.atHit->ac != source || hit->acHit != &attack || hit->acHitInfo != &info ||
+            !(hit->bumperFlags & BUMP_HIT)) return;
+        const auto* target = attack.at;
+        const bool carries = canCarryActor && !(attack.atFlags & AT_BOUNCED) && target && target->update &&
+                             (target->flags & ACTOR_FLAG_CAN_ATTACH_TO_ARROW);
+        // A zero-damage result can still stop a projectile. Native flight uses the receiver element, not HP.
+        if (!carries && (stopsOnPassThroughElement || hit->elemType != ELEMTYPE_UNK4)) {
+            actorStop = &hit->bumper.hitPos;
+        }
+    }
+
+    // Actual registered quad vertices are new base/tip, then old base/tip.
+    const auto midpoint = [](const Vec3f& a, const Vec3f& b) {
+        return Vec3f{ (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, (a.z + b.z) * 0.5f };
+    };
+    const auto* vertices = quad->dim.quad;
+    HollowStepTravel(wolf, play, midpoint(vertices[2], vertices[3]), midpoint(vertices[0], vertices[1]),
+                     backgroundStop, actorStop);
 }
 
 extern "C" void Tesseract_CreatureProjectileImpact(PlayState* play, const Vec3f* impact, const Actor* target) {
@@ -5888,6 +6479,18 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
     if (!actor->floorPoly || actor->floorPoly->normal.y < 0x4000 || !SafeFloor(play, ground)) return false;
     const auto property = func_80041EA4(&play->colCtx, actor->floorPoly, actor->floorBgId);
     if (property == FLOOR_PROPERTY_5 || property == FLOOR_PROPERTY_12) return false;
+    if (id == TESS_CREATURE_MOTESPUN) {
+        if (distance < 44.0f || distance > 76.0f || !MotespunLive(play, actor) || !ClearLine(play, start, aim) ||
+            !Tesseract_HauntboundLane(play, actor, static_cast<s16>(yaw + 0x4000), 12.0f)) return false;
+        // Leave the approach stairs before committing to an orbit.
+        auto center = actor->world.pos;
+        center.y += 24.0f;
+        for (int i = 0; i < 8; ++i) {
+            const auto point = Along(center, static_cast<s16>(yaw + i * 0x2000), 40.0f);
+            if (!MoteClear(play, center, point, point)) return false;
+        }
+        return true;
+    }
     if (IsWolfosChannel(id)) {
         if (distance < 45.0f || distance > 170.0f || !ClearLine(play, start, aim) ||
             !FormationCombatLive(play) || !PackLeadStanding(actor)) return false;
@@ -5933,6 +6536,77 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
     const f32 maximum = id == TESS_CREATURE_SHARDCAST ? 157.0f : stone ? 202.0f : 143.0f;
     return distance >= minimum && distance <= maximum && std::fabs(start.y - aim.y) <= 29.0f &&
            ClearLine(play, start, aim) && ClearLine(play, start, Along(start, yaw, 14.0f));
+}
+
+// Movement uses the normal Wolfos integration and background collision pass, never an XZ write.
+extern "C" bool Tesseract_MotespunStep(PlayState* play, Actor* actor) {
+    auto& mote = current.motespun;
+    const auto& shot = mote.shot;
+    if (!MotespunLive(play, actor) || !shot.ticks || mote.contact ||
+        play->gameplayFrames - mote.frame != 1u ||
+        (shot.registered && (shot.collider.base.atFlags & (AT_HIT | AT_BOUNCED)))) {
+        mote = {};
+        return false;
+    }
+    const auto yaw = static_cast<s16>(Actor_WorldYawTowardActor(actor, &GET_PLAYER(play)->actor) + 0x4000);
+    if (!Tesseract_HauntboundLane(play, actor, yaw, 12.0f)) {
+        mote = {};
+        return false;
+    }
+    actor->world.rot.y = actor->shape.rot.y = yaw;
+    return true;
+}
+
+extern "C" bool Tesseract_AdvanceMotespun(PlayState* play, Actor* actor) {
+    auto& mote = current.motespun;
+    auto& shot = mote.shot;
+    if (!MotespunLive(play, actor) || !Tesseract_WolfosInterruptibleCast(actor)) {
+        mote = {};
+        return false;
+    }
+    const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+    auto center = actor->world.pos;
+    center.y += 24.0f;
+    // EnWf_StartAffix and the first action run in the same update.
+    if (wolf.affixTicks == 49) {
+        mote = {};
+        if (!StartHazard(play, actor, shot, Along(center, wolf.affixYaw, 40.0f), wolf.affixYaw, 48)) return false;
+    }
+    auto next = Along(center, static_cast<s16>(shot.yaw + shot.elapsed * 0x800), 40.0f);
+    if (!shot.ticks || Math_Vec3f_DistXZ(&shot.point, &next) > 12.0f ||
+        !MoteClear(play, center, shot.point, next)) {
+        mote = {};
+        return false;
+    }
+    shot.point = next;
+    mote.frame = play->gameplayFrames;
+    // Count the previous submission once per active update. A missed view restarts only the warning.
+    mote.shownBefore = mote.drawn ? mote.shownBefore + 1 : 0;
+    mote.checkedView = mote.drawn = false;
+    --shot.ticks;
+    if (shot.elapsed++ >= 16) {
+        shot.collider.dim.yShift = -8;
+        Strike(play, shot, 8, 16, 2, true);
+        if (!shot.registered) {
+            mote = {};
+            return false;
+        }
+    }
+    return true;
+}
+
+extern "C" bool Tesseract_MotespunMarker(PlayState* play, Actor* actor, Vec3f* position, bool* armed) {
+    auto& mote = current.motespun;
+    if (mote.shot.collider.base.actor != actor || mote.frame != play->gameplayFrames ||
+        !Tesseract_WolfosInterruptibleCast(actor)) return false;
+    *position = mote.shot.point;
+    *armed = mote.shot.registered;
+    // The camera never advances or interrupts the channel. Only a shown sweep can make contact.
+    if (!mote.checkedView && !play->pauseCtx.state && !play->pauseCtx.debugState) {
+        mote.checkedView = true;
+        mote.drawn = MotespunVisible(play, *position);
+    }
+    return true;
 }
 
 extern "C" bool Tesseract_BeginDrumNeedle(PlayState* play, Actor* actor, s16* yaw) {
@@ -6049,6 +6723,7 @@ extern "C" void Tesseract_FadingCrestPause(PlayState* play, const Actor* actor) 
 
 extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
+    if (id == TESS_CREATURE_MOTESPUN) return;
     if (id == TESS_CREATURE_SNARELINE) return;
     if ((id < TESS_CREATURE_SECOND_BELL && id != TESS_CREATURE_BRISTLING && !HasElementHazard(id)) ||
         !InRoom(play, *current.room)) return;
@@ -6209,6 +6884,10 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
 }
 
 extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
+    if (current.affix && current.affix->id == TESS_CREATURE_MOTESPUN && actor == current.members[0].actor) {
+        if (!MotespunLive(play, actor) || !Tesseract_WolfosInterruptibleCast(actor)) current.motespun = {};
+        return;
+    }
     if (actor && current.affix && current.affix->id == TESS_CREATURE_GLASS_HALL && actor == current.members[0].actor) {
         const bool live = current.room && InRoom(play, *current.room) && actor == LivePackMember(current.members[0]);
         for (auto& shard : current.glassShards) {
@@ -6268,6 +6947,16 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
     }
     if ((id < TESS_CREATURE_SECOND_BELL && id != TESS_CREATURE_BRISTLING && !HasElementHazard(id)) ||
         !InRoom(play, *current.room)) return;
+    if (id == TESS_CREATURE_FAIR_FIGHT) {
+        auto& fight = current.fairFight;
+        if (fight.spent || fight.lastFighter == TESS_RECRUIT_COUNT) return;
+        if (!FairFightActive(play->gameplayFrames)) {
+            fight.spent = true;
+        } else if ((play->gameplayFrames - fight.startFrame) % 8 == 0 && CastOwnerActive(play, actor)) {
+            DefenseSparks(play, actor, FairFightColor);
+        }
+        return;
+    }
     if (id == TESS_CREATURE_OPEN_SEAM) {
         if (!current.openSeamSide || !CastOwnerActive(play, actor)) return;
         const u32 age = play->gameplayFrames - current.openSeamFrame;
@@ -6304,7 +6993,8 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         return;
     }
     if (id == TESS_CREATURE_BRISTLING && reinterpret_cast<EnWf*>(actor)->action != WOLFOS_ACTION_AFFIX) {
-        current.hazards[0] = {};
+        current.hazards[0].ticks = 0;
+        current.hazards[0].registered = false;
         return;
     }
     if (id == TESS_CREATURE_DRUM_NEEDLE && Tesseract_CreatureCastWindingUp(actor)) {

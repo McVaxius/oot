@@ -8,11 +8,17 @@
 bool Tesseract_InitPartyHealth(Actor& actor, u8 fighter);
 bool Tesseract_UpdatePartyHealth(Actor& actor, u8 fighter, bool& down, TesseractFighterSheet& sheet);
 Actor* Tesseract_PilotAlly(u8 fighter, bool includeDowned = false);
+bool Tesseract_SariaOwnsArrow(const Actor* actor);
+void Tesseract_ObserveOverwatcherDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
+                                        u8 accumulated);
+const Actor* Tesseract_SariaArrowOwner(const Actor* arrow);
 bool Tesseract_UseCanopyPath(PlayState* play, const Collider* receiver, Vec3f origin, u32 damageFlags);
 
 extern "C" {
 #endif
 
+void Tesseract_ConfirmWolfosOverwatcher(PlayState* play, Actor* target);
+bool Tesseract_OverwatcherBonus(Actor* target);
 bool Tesseract_SariaCombatActive(PlayState* play);
 f32 Tesseract_SariaCapWolfosTravel(PlayState* play, const Actor* actor, f32 travelSpeed);
 f32 Tesseract_SariaCapStalfosJumpslash(PlayState* play, const Actor* actor);
