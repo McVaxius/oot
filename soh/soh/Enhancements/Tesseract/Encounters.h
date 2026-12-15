@@ -154,6 +154,8 @@ typedef enum {
     TESS_CREATURE_ECHOING = 187,
     TESS_CREATURE_OPEN_SEAM = 188,
     TESS_CREATURE_VEILED = 189,
+    TESS_CREATURE_GLASS_HALL = 191,
+    TESS_CREATURE_HOARDED_SPARK = 192,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -210,6 +212,7 @@ void Tesseract_CreatureDashStarted(Actor* actor);
 bool Tesseract_CreatureHazardReaches(const Collider* attack, const Collider* receiver);
 bool Tesseract_CreatureLightRing(const Collider* attack);
 bool Tesseract_CreatureIceBolt(const Collider* attack);
+bool Tesseract_CreatureHoardedFire(const Collider* attack);
 bool Tesseract_CreatureMixedSlash(PlayState* play, const Collider* attack, const Actor* target);
 f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage,
                                     f32* steadyDamage);

@@ -254,6 +254,11 @@ struct Fighter {
         u8 ticks;
     } answeredCall;
     struct {
+        u32 burstCopy;
+        u32 pendingCopy;
+        bool submitted;
+    } stolenTime;
+    struct {
         Actor* recipient;
         u32 copy;
         u8 recipientId;
@@ -1524,7 +1529,8 @@ bool AbsorbNaviWard(PlayState* play, Fighter& navi, const Collider* attack, cons
     const auto& touch = attackInfo->toucher;
     const int damage = touch.damage - receiverInfo->bumper.defense;
     const bool severeEffect = touch.effect == HIT_SPECIAL_EFFECT_FIRE || touch.effect == HIT_SPECIAL_EFFECT_ICE ||
-                              touch.effect == HIT_SPECIAL_EFFECT_ELECTRIC || touch.effect == HIT_SPECIAL_EFFECT_KNOCKBACK;
+                              touch.effect == HIT_SPECIAL_EFFECT_ELECTRIC || touch.effect == HIT_SPECIAL_EFFECT_KNOCKBACK ||
+                              Tesseract_CreatureHoardedFire(attack);
     if (damage <= 0 || (ward.aegis && damage < 0x10 && !severeEffect)) return false;
     charge->contact = attack;
     charge->threat = attack->actor;
@@ -2293,6 +2299,10 @@ void SubmitHit(PlayState* play, Fighter& f, Vec3f pos, int radius,
     const s32 slot = CollisionCheck_SetAT(play, &play->colChkCtx, &f.attack.base);
     f.strikeBearing = slot >= 0 ? bearing : StrikeBearing::Unknown;
     f.strikeBearingFrame = play->gameplayFrames + 1;
+    if (f.stolenTime.burstCopy && f.burst && f.kit->id == TESS_RECRUIT_RUTO) {
+        f.stolenTime.submitted = slot >= 0 && f.action == TESS_ACTION_SIGNATURE &&
+                                 f.attack.info.toucher.dmgFlags == DMG_HOOKSHOT;
+    }
     if (f.strikeBearing == StrikeBearing::Melee) {
         f.strikeBearingVector = f.actor.world.pos;
     } else if (f.strikeBearing == StrikeBearing::Projectile) {
@@ -3050,6 +3060,13 @@ void ResolveShieldStance(PlayState* play, Fighter& f) {
 }
 
 void ResolveHit(PlayState* play, Fighter& f) {
+    // Resolve the registered Undertow once, including misses. A previous tether can still have a pending hit at commit.
+    const u32 undertow = f.stolenTime.submitted && f.strikeBearingFrame == play->gameplayFrames
+                             ? f.stolenTime.burstCopy : 0;
+    if (f.stolenTime.submitted) {
+        f.stolenTime.submitted = false;
+        f.stolenTime.burstCopy = 0;
+    }
     if (!f.flight || (f.attack.base.atFlags & AT_HIT)) f.brightchannelTarget = nullptr;
     if (f.guardSweep.ally && play->gameplayFrames - f.guardSweep.releaseFrame > 1) f.guardSweep = {};
     if (f.counterpartStagger.target) f.counterpartStagger = {};
@@ -3185,6 +3202,16 @@ void ResolveHit(PlayState* play, Fighter& f) {
             }
             if (!longTether || tetherLanded) {
                 hit->freezeTimer = f.action == TESS_ACTION_L40 || f.burst ? 12 : 6;
+                const auto* undertowHit = f.attack.info.atHitInfo;
+                if (undertow && f.burst && hurtbox && hurtbox->actor == hit && undertowHit &&
+                    (hurtbox->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE)) == AC_HIT &&
+                    (undertowHit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
+                    hurtbox->ac == &f.actor && undertowHit->acHit == &f.attack.base &&
+                    undertowHit->acHitInfo == &f.attack.info && !Tesseract_TrialRunning() &&
+                    LivingWardAlly(play, TESS_RECRUIT_RUTO) == &f.actor &&
+                    TesseractGear::WornStolenTimeCopy() == undertow) {
+                    f.stolenTime.pendingCopy = undertow;
+                }
             }
             if (tetherLanded) {
                 f.tethered = { hit, nullptr };
@@ -3326,6 +3353,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
 void Incapacitate(Fighter& f) {
     Cancel(f);
     f.answeredCall = {};
+    f.stolenTime = {};
     f.opening = nullptr;
     f.temperedGuard = f.steadyCleave = 0;
     if (steadyAlly.recipient == &f.actor) steadyAlly = {};
@@ -3711,6 +3739,12 @@ void Fight(PlayState* play, Fighter& f) {
             f.windup = std::max(1, f.windup - TesseractGear::AnsweredCallWindupReduction);
             f.answeredCall = {};
         }
+        if (f.stolenTime.pendingCopy && f.kit->id == TESS_RECRUIT_RUTO && PreparingSupport(f.kit->id, action)) {
+            if (!Tesseract_TrialRunning() && f.stolenTime.pendingCopy == TesseractGear::WornStolenTimeCopy()) {
+                f.windup += TesseractGear::StolenTimeTicks;
+            }
+            f.stolenTime.pendingCopy = 0;
+        }
     }
 }
 
@@ -3719,6 +3753,10 @@ void Draw(Actor* actor, PlayState* play);
 void Update(Actor* actor, PlayState* play) {
     auto& f = *reinterpret_cast<Fighter*>(actor);
     const int id = f.kit->id;
+    if (id == TESS_RECRUIT_RUTO && (f.stolenTime.pendingCopy || f.stolenTime.burstCopy) &&
+        (Tesseract_TrialRunning() || play->roomCtx.status || play->transitionTrigger || play->transitionMode)) {
+        f.stolenTime = {};
+    }
     if (actor->room != play->roomCtx.curRoom.num || !Tesseract_IsInParty(id)) {
         Actor_Kill(actor);
         return;
@@ -4487,6 +4525,10 @@ void Register() {
 static RegisterShipInitFunc registerFieldCompanions(Register);
 } // namespace
 
+void TesseractGear::ClearStolenTime() {
+    if (auto* ruto = active[TESS_RECRUIT_RUTO]) ruto->stolenTime = {};
+}
+
 void TesseractGear::InvalidateAnsweredCallCopy(u32 copy) {
     if (auto* ruto = active[TESS_RECRUIT_RUTO]; ruto && ruto->answeredCall.copy == copy) {
         ruto->answeredCall = {};
@@ -4586,7 +4628,10 @@ void Tesseract_ClearGearDefense(u8 fighter) {
         active[fighter]->lightReturnsBubble = nullptr;
     }
     if (fighter == TESS_RECRUIT_NAVI) dawnRelayMarks.clear();
-    if (fighter == TESS_RECRUIT_RUTO && active[fighter]) active[fighter]->answeredCall = {};
+    if (fighter == TESS_RECRUIT_RUTO && active[fighter]) {
+        active[fighter]->answeredCall = {};
+        TesseractGear::ClearStolenTime();
+    }
     Tesseract_ClearRescueLineGrip(fighter);
     if (carefulReviveWard.recipient == fighter) carefulReviveWard = {};
     if (fighter == TESS_RECRUIT_SHEIK) counterspellWards.clear();
@@ -5089,6 +5134,10 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         return false;
     }
     if (!Tesseract_TrySpendPower(id)) return false;
+    if (id == TESS_RECRUIT_RUTO) {
+        f.stolenTime.burstCopy = Tesseract_TrialRunning() ? 0 : TesseractGear::WornStolenTimeCopy();
+        f.stolenTime.submitted = false;
+    }
     if (id == TESS_RECRUIT_NABOORU && f.solarWard.ticks) f.solarWard = {};
     f.guardSweep = {};
     if (id == TESS_RECRUIT_RUTO) f.spellWard = {};

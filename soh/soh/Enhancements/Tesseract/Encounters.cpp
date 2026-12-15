@@ -34,6 +34,7 @@ extern "C" {
 #include "overlays/actors/ovl_En_Firefly/z_en_firefly.h"
 #include "overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "overlays/actors/ovl_En_Wf/z_en_wf.h"
+#include "overlays/effects/ovl_Effect_Ss_KiraKira/z_eff_ss_kirakira.h"
 s32 BgCheck_SphVsFirstWall(CollisionContext* colCtx, Vec3f* center, f32 radius);
 void EnEiyer_DiveAttack(EnEiyer* thisx, PlayState* play);
 void EnFirefly_DiveAttack(EnFirefly* thisx, PlayState* play);
@@ -99,6 +100,8 @@ constexpr u16 CreatureAfterimageRules = 85;
 constexpr u16 CreatureEchoingRules = 87;
 constexpr u16 CreatureOpenSeamRules = 87;
 constexpr u16 CreatureVeiledRules = 89;
+constexpr u16 CreatureGlassHallRules = 91;
+constexpr u16 CreatureHoardedSparkRules = 91;
 constexpr f32 BrokenPatternStep = 36.0f;
 constexpr u32 BrokenPatternMoveTicks = 12;
 constexpr u32 SpentShellOpeningTicks = 56;
@@ -143,6 +146,7 @@ constexpr s16 TwinLaneOffset = 0x0900;
 constexpr u32 UnspentWrathTicks = 150;
 constexpr u8 UnspentWrathCap = 2;
 constexpr Color_RGBA8 UnspentWrathColor{ 255, 92, 73, 255 };
+constexpr Color_RGBA8 HoardedSparkColor{ 255, 108, 34, 255 };
 constexpr f32 RicochetSpeed = 7.5f;
 constexpr f32 ThreadSpeed = 8.0f;
 constexpr f32 SiphonSpeed = 10.0f;
@@ -434,6 +438,10 @@ constexpr CreatureAffix Affixes[] = {
       "A heavy block briefly exposes one flank.", "After a heavy block, strike its exposed side!" },
     { TESS_CREATURE_VEILED, Forest, "Veiled",
       "Fades during a sidestep and leaves a trail.", "Follow the glints when it sidesteps!" },
+    { TESS_CREATURE_GLASS_HALL, Forest, "of the Glass Hall",
+      "Breaking its spell ward releases a ring of slow shards", "Step between the shards when the ward breaks!" },
+    { TESS_CREATURE_HOARDED_SPARK, Forest, "of the Hoarded Spark",
+      "Stores a spark to add fire to its next bolt.", "Orange sparks warn of a fiery bolt!" },
 };
 
 struct Member {
@@ -443,6 +451,7 @@ struct Member {
     bool prepared = false;
     bool defeated = false;
 };
+enum class SparkFlight : u8 { Unregistered, Plain, Fire };
 struct CreatureHazard {
     ColliderCylinder collider{};
     Vec3f point{};
@@ -453,6 +462,8 @@ struct CreatureHazard {
     s16 contactCooldown = 0;
     bool returning = false;
     bool registered = false;
+    SparkFlight spark = SparkFlight::Unregistered;
+    u8 sparkTarget = TESS_RECRUIT_COUNT;
     bool accepted = false;
     f32 rise = 0.0f;
 };
@@ -562,6 +573,10 @@ struct Encounter {
     u8 spentShellOpeningTicks = 0;
     bool spentShellConnected = false;
     CreatureHazard hazards[3]{};
+    struct GlassShard {
+        CreatureHazard shot{};
+        u8 fighter = TESS_RECRUIT_COUNT;
+    } glassShards[8]{};
     Rootcall rootcall{};
     u32 maskWardUntil = 0;
     u32 unspentWrathFrame = 0;
@@ -577,6 +592,7 @@ struct Encounter {
     const ColliderInfo* suddenSilenceSwordElement = nullptr;
     bool suddenSilenceGuard = false;
     bool suddenSilenceActive = false;
+    bool hoardedSpark = false;
     Vec3f drumNeedleOrigin{};
     f32 needleRise = 0.0f;
     bool drumNeedleDart = false;
@@ -669,7 +685,8 @@ struct Encounter {
 
 bool IsFollowupCast(TesseractCreatureAffix id) {
     return id == TESS_CREATURE_THREADCASTING || id == TESS_CREATURE_SIPHONING ||
-           id == TESS_CREATURE_SPARKTHROWING || id == TESS_CREATURE_SUDDEN_SILENCE;
+           id == TESS_CREATURE_SPARKTHROWING || id == TESS_CREATURE_SUDDEN_SILENCE ||
+           id == TESS_CREATURE_HOARDED_SPARK;
 }
 
 bool IsCreatureFieldCast(TesseractCreatureAffix id) {
@@ -832,6 +849,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureEchoingRules && affix.id == TESS_CREATURE_ECHOING) continue;
         if (save.rulesVersion < CreatureOpenSeamRules && affix.id == TESS_CREATURE_OPEN_SEAM) continue;
         if (save.rulesVersion < CreatureVeiledRules && affix.id == TESS_CREATURE_VEILED) continue;
+        if (save.rulesVersion < CreatureGlassHallRules && affix.id == TESS_CREATURE_GLASS_HALL) continue;
+        if (save.rulesVersion < CreatureHoardedSparkRules && affix.id == TESS_CREATURE_HOARDED_SPARK) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1252,7 +1271,11 @@ void Register() {
             }
             if (m == &current.members[0]) {
                 current.stingerDive = {};
+                if (current.affix && current.affix->id == TESS_CREATURE_GLASS_HALL) {
+                    for (auto& shard : current.glassShards) shard = {};
+                }
                 current.patientPoisonArmed = false;
+                current.hoardedSpark = false;
                 current.waitingBlade = {};
                 current.markedPrey = {};
                 current.openSeamSide = 0;
@@ -2490,7 +2513,9 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
             hazard.ticks = 0;
             return;
         }
-        const auto color = thread ? Color_RGBA8{ 150, 205, 255, 255 } :
+        const bool fiery = id == TESS_CREATURE_HOARDED_SPARK &&
+            (hazard.spark == SparkFlight::Unregistered ? current.hoardedSpark : hazard.spark == SparkFlight::Fire);
+        const auto color = fiery ? HoardedSparkColor : thread ? Color_RGBA8{ 150, 205, 255, 255 } :
             siphon ? Color_RGBA8{ 114, 235, 133, 255 } : Color_RGBA8{ 255, 245, 108, 255 };
         Mark(play, hazard.point, color);
         if (thread) {
@@ -2507,6 +2532,11 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
         }
         hazard.collider.dim.yShift = -8;
         Strike(play, hazard, thread || siphon ? 8 : 10, 16, thread ? 2 : siphon ? 3 : 5, true);
+        // SetAT runs on every flight tick. Only the first successful registration makes or spends a charge.
+        if (id == TESS_CREATURE_HOARDED_SPARK && hazard.registered && hazard.spark == SparkFlight::Unregistered) {
+            hazard.spark = current.hoardedSpark ? SparkFlight::Fire : SparkFlight::Plain;
+            current.hoardedSpark = !current.hoardedSpark;
+        }
         return;
     }
     if (IsLaneCast(id)) {
@@ -2922,6 +2952,12 @@ extern "C" bool Tesseract_CreatureIceBolt(const Collider* attack) {
            current.affix->id == TESS_CREATURE_ICE_LENS;
 }
 
+extern "C" bool Tesseract_CreatureHoardedFire(const Collider* attack) {
+    const auto& bolt = current.hazards[0];
+    return attack == &bolt.collider.base && bolt.registered && bolt.spark == SparkFlight::Fire &&
+           Tesseract_CreatureAffix(attack->actor) == TESS_CREATURE_HOARDED_SPARK;
+}
+
 static void NoteStingerDiveContact(PlayState* play, const Collider* attack, const Collider* receiver) {
     auto& dive = current.stingerDive;
     if (!dive.stinger || dive.contacted || !attack || attack->actor != dive.stinger ||
@@ -2945,6 +2981,26 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
     const Actor* target = receiver->actor;
     // Observe real overlap before a ward, shield or later receiver can replace the native AT record.
     NoteStingerDiveContact(gPlayState, attack, receiver);
+    if (attack && current.affix && current.affix->id == TESS_CREATURE_GLASS_HALL) {
+        for (auto& shard : current.glassShards) {
+            if (attack != &shard.shot.collider.base) continue;
+            auto* play = gPlayState;
+            if (!shard.shot.registered || !target || !CastOwnerActive(play, attack->actor)) return false;
+            const auto* player = GET_PLAYER(play);
+            if (target == &player->actor && receiver != &player->cylinder.base &&
+                receiver != &player->shieldQuad.base) return false;
+            const u8 fighter = FighterId(play, target);
+            if (fighter >= TESS_RECRUIT_COUNT || RiphunterFighter(play, fighter) != target ||
+                !ClearLine(play, shard.shot.point, target->focus.pos)) return false;
+            // One shard per fighter per ring. Let the same shard reach both shield and body for native arbitration.
+            if (shard.fighter != TESS_RECRUIT_COUNT) return shard.fighter == fighter;
+            for (const auto& other : current.glassShards) {
+                if (other.fighter == fighter) return false;
+            }
+            shard.fighter = fighter;
+            return true;
+        }
+    }
     if (gPlayState && attack && attack->actor && attack->actor->id == ACTOR_EN_WF) {
         const auto* wolf = reinterpret_cast<const EnWf*>(attack->actor);
         const auto affix = Tesseract_CreatureAffix(attack->actor);
@@ -2989,7 +3045,19 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
             }
             const auto origin = IsSonicPulseCast(current.affix->id) ?
                 CastMuzzle(*attack->actor) : hazard.point;
-            return ClearLine(play, origin, target->focus.pos);
+            if (!ClearLine(play, origin, target->focus.pos)) return false;
+            if (Tesseract_CreatureHoardedFire(attack)) {
+                const auto* player = GET_PLAYER(play);
+                if (target == &player->actor && receiver != &player->cylinder.base &&
+                    receiver != &player->shieldQuad.base) return false;
+                // A ward can intercept before AT_HIT. Retire this shot even then, keeping shield arbitration.
+                auto& bolt = current.hazards[0];
+                const u8 fighter = FighterId(play, target);
+                if (bolt.sparkTarget != TESS_RECRUIT_COUNT) return bolt.sparkTarget == fighter;
+                bolt.sparkTarget = fighter;
+                bolt.ticks = 0;
+            }
+            return true;
         }
     }
     if (Tesseract_CreatureIceBolt(attack)) {
@@ -3118,10 +3186,26 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
         const float element = Tesseract_FieldGuardDamage(play, attack, target, 5.0f);
         return Tesseract_ResistDamageWithSteady(element, resist, steadyDamage);
     }
-    if (ring ? !InRoom(play, *current.room) : !MixedCreatureSlash(play, attack, target, id)) return damage;
+    const bool spark = Tesseract_CreatureHoardedFire(attack);
+    if (spark) {
+        auto& shot = current.hazards[0];
+        const auto& info = shot.collider.info;
+        const auto* receiver = info.atHit;
+        const auto* hit = info.atHitInfo;
+        if (shot.accepted || damage <= 0.0f || !(attack->atFlags & AT_HIT) || attack->at != target ||
+            !receiver || receiver->actor != target || receiver->ac != attack->actor ||
+            !(receiver->acFlags & AC_HIT) || (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) ||
+            !hit || hit->acHit != attack || hit->acHitInfo != &info ||
+            (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+            !CastOwnerActive(play, attack->actor) || RiphunterFighter(play, shot.sparkTarget) != target) return damage;
+        shot.accepted = true;
+    } else if (ring ? !InRoom(play, *current.room) : !MixedCreatureSlash(play, attack, target, id)) {
+        return damage;
+    }
     const u8 fighter = FighterId(play, target);
     if (fighter >= TESS_RECRUIT_COUNT) return damage;
-    const u8 type = ring ? TESS_AFFINITY_LIGHT : id == TESS_CREATURE_CINDERING ? TESS_AFFINITY_FIRE : TESS_AFFINITY_SHADOW;
+    const u8 type = ring ? TESS_AFFINITY_LIGHT :
+        (spark || id == TESS_CREATURE_CINDERING) ? TESS_AFFINITY_FIRE : TESS_AFFINITY_SHADOW;
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(fighter, &sheet);
     const int summit = type == TESS_AFFINITY_FIRE ? TesseractGear::SummitResistance(play, fighter, *target) : 0;
@@ -4709,7 +4793,8 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
     const auto affix = Tesseract_CreatureAffix(actor);
     const bool lens = affix == TESS_CREATURE_ICE_LENS;
     const bool mask = affix == TESS_CREATURE_MASKWEAVING;
-    if ((affix != TESS_CREATURE_PLATED && affix != TESS_CREATURE_WARDED && !lens && !mask &&
+    const bool glass = affix == TESS_CREATURE_GLASS_HALL;
+    if ((affix != TESS_CREATURE_PLATED && affix != TESS_CREATURE_WARDED && !glass && !lens && !mask &&
          affix != TESS_CREATURE_STOLEN_LIGHT) || !InRoom(play, *current.room)) return false;
     const u32 flags = attackInfo->toucher.dmgFlags;
     auto* source = attack->actor;
@@ -4750,9 +4835,10 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
     if (!(flags & (lens ? IceDamage : (FireDamage | IceDamage | LightDamage))) || !damaging) {
         return false;
     }
-    if (mask) {
+    if (glass && (!source || actor->id != ACTOR_EN_WF || actor != LivePackMember(current.members[0]))) return false;
+    if (mask || glass) {
         const auto* wolf = reinterpret_cast<const EnWf*>(actor);
-        if (!MaskWardActive(play, actor) ||
+        if ((mask && !MaskWardActive(play, actor)) ||
             (receiver != &wolf->colliderCylinderBody.base && receiver != &wolf->colliderCylinderTail.base)) return false;
     }
     // A second hurtbox can report the same hit. Din's Fire can also overlap the ward over many ticks.
@@ -4772,6 +4858,16 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
     } else if (!mask) {
         current.wardReady = false;
         current.wardCooldown = 110;
+        if (glass) {
+            // Fix all eight lanes at the break. The ring finishes well before the next ward can form.
+            Tesseract_CreatureTell(play, actor);
+            for (size_t i = 0; i < ARRAY_COUNT(current.glassShards); ++i) {
+                auto& shard = current.glassShards[i];
+                shard.fighter = TESS_RECRUIT_COUNT;
+                const s16 yaw = static_cast<s16>(actor->shape.rot.y + i * 0x2000);
+                StartHazard(play, actor, shard.shot, CastMuzzle(*actor), yaw, 48);
+            }
+        }
         Tesseract_FieldLightWardDispelled(play, attack, actor);
     }
     current.blockedAttack = attack;
@@ -4791,7 +4887,8 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
 }
 
 extern "C" void Tesseract_CreatureWardUpdate(PlayState* play, Actor* actor) {
-    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_WARDED || !InRoom(play, *current.room)) return;
+    const auto affix = Tesseract_CreatureAffix(actor);
+    if ((affix != TESS_CREATURE_WARDED && affix != TESS_CREATURE_GLASS_HALL) || !InRoom(play, *current.room)) return;
     if (current.wardCooldown > 0 && --current.wardCooldown > 0) return;
     const Color_RGBA8 blue{ 117, 206, 255, 255 };
     if (!current.wardReady) {
@@ -5717,6 +5814,44 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
 }
 
 extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
+    if (actor && current.affix && current.affix->id == TESS_CREATURE_GLASS_HALL && actor == current.members[0].actor) {
+        const bool live = current.room && InRoom(play, *current.room) && actor == LivePackMember(current.members[0]);
+        for (auto& shard : current.glassShards) {
+            if (!live) {
+                shard = {};
+                continue;
+            }
+            auto& shot = shard.shot;
+            shot.registered = false;
+            if (!shot.ticks) continue;
+            const auto next = Along(shot.point, shot.yaw, 4.0f);
+            if (shard.fighter != TESS_RECRUIT_COUNT || !NeedleStepClear(play, shot.point, next)) {
+                shot.ticks = 0;
+                continue;
+            }
+            shot.point = next;
+            --shot.ticks;
+            // Telegraph the first 48 units. Retire any shard that cannot register.
+            if (shot.elapsed++ >= 12) {
+                shot.collider.dim.yShift = -6;
+                Strike(play, shot, 6, 12, 2, true);
+                if (!shot.registered) {
+                    shot.ticks = 0;
+                    continue;
+                }
+            }
+            // Effects tick after the Wolfos. A fixed two-tick pulse peaks here, then scales to zero.
+            EffectSsKiraKiraInitParams glint{};
+            glint.pos = next;
+            glint.primColor = { 174, 234, 255, 255 };
+            glint.envColor = { 47, 140, 222, 255 };
+            glint.scale = 1700;
+            glint.life = -2;
+            glint.yaw = shot.yaw;
+            EffectSs_Spawn(play, EFFECT_SS_KIRAKIRA, 128, &glint);
+        }
+        return;
+    }
     if (current.affix && IsCreatureCast(current.affix->id) && actor == current.members[0].actor &&
         !CastOwnerActive(play, actor)) {
         for (auto& hazard : current.hazards) hazard = {};
@@ -5785,6 +5920,8 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
                 Mark(play, Along(start, lane, distance), color);
             }
         }
+    } else if (id == TESS_CREATURE_HOARDED_SPARK && current.hoardedSpark && play->gameplayFrames % 6 == 0) {
+        DefenseSparks(play, actor, HoardedSparkColor);
     } else if (id == TESS_CREATURE_UNSPENT_WRATH && UnspentWrathBonus(play) && play->gameplayFrames % 8 == 0) {
         DefenseSparks(play, actor, UnspentWrathColor);
     }
@@ -5824,6 +5961,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             case TESS_CREATURE_THREADCASTING:
             case TESS_CREATURE_SIPHONING:
             case TESS_CREATURE_SPARKTHROWING:
+            case TESS_CREATURE_HOARDED_SPARK:
             case TESS_CREATURE_SUDDEN_SILENCE:
                 TickCreatureCast(play, actor, id, hazard, elapsed);
                 break;

@@ -96,7 +96,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Returning Guard recoil", "Revive ward", "Ward recipient mana", "Counterspell ward", "Ward expiry mana",
                                    "", "Emergency Slow cleanse", "", "", "Water technique damage", "Own potion healing",
                                    "Rescue Slow skip", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal", "Cast recovery delay", "Basic strike speed", "Weakness spell mana", "", "Cure mana refund", "Rescue support windup",
-                                   "", "Healed ally ward duration", "Dispel ally spell resistance", "Light weakness Power share" };
+                                   "", "Healed ally ward duration", "Dispel ally spell resistance", "Light weakness Power share",
+                                   "Post-Undertow cast delay" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -121,7 +122,8 @@ enum class Stream : u32 {
     BossRescueLineGripPrefix = 61,
     BossEmptyHallSuffix = 62, BossFaintlightPrefix = 63,
     BossStingturnPrefix = 64, BossEarlyParryPrefix = 65, BossMarkedFocusPrefix = 66, BossSecondBreathSuffix = 68, BossAnsweredCallSuffix = 69,
-    BossSharedWellSuffix = 71, BossLightReturnsPrefix = 72, BossDawnRelayPrefix = 73
+    BossSharedWellSuffix = 71, BossLightReturnsPrefix = 72, BossDawnRelayPrefix = 73,
+    BossStolenTimeSuffix = 74
 };
 constexpr u8 MarkedFocusId = 50;
 constexpr u8 EarlyParryId = 55;
@@ -165,6 +167,8 @@ constexpr u8 QuenchedPrefix = 94;
 constexpr u8 LateReliefSuffix = 92;
 constexpr u16 NarrowLedgeRules = 74;
 constexpr u8 NarrowLedgeSuffix = 93;
+constexpr u16 StolenTimeRules = 92;
+constexpr u8 StolenTimeSuffix = 94;
 constexpr u16 FirstAidRules = 24;
 constexpr int FacetsetResistance = 15;
 constexpr int FirstNamedClaim = 64;
@@ -258,6 +262,8 @@ constexpr NamedDrawback NamedDrawbacks[] = {
       BaseBit(TESS_FIELD_COAT), RemedyTechniqueDrawbackRules },
     { NarrowLedgeSuffix, "of the Narrow Ledge", "Roll or hop: for 90f, the first enemy hit adds 4f to grounded stagger",
       PostEvasionStagger, Rare, NarrowLedgeStaggerFrames, BaseBit(TESS_FIELD_COAT), NarrowLedgeRules },
+    { StolenTimeSuffix, "of Stolen Time", "Undertow hold: next Rescue Line or Water Guard takes 3 extra ticks",
+      StolenTimeWindup, Rare, StolenTimeTicks, BaseBit(TESS_WATER_TETHER), StolenTimeRules },
 };
 
 static const NamedDrawback* FindNamedDrawback(u8 id, bool prefix) {
@@ -787,6 +793,7 @@ static bool CompensatesPenalty(Effect penalty, int benefit) {
 }
 
 static bool ValidNamedDrawback(const TesseractGearCopy& copy, const NamedDrawback& drawback) {
+    if (drawback.effect == StolenTimeWindup && (copy.tier[0] != Rare || copy.affix[2])) return false;
     if (!copy.id || !copy.base || copy.base >= TESS_GEAR_BASE_COUNT || copy.artifact ||
         !(drawback.bases & BaseBit(copy.base)) || copy.tier[0] > drawback.tier ||
         (copy.affix[2] && (drawback.prefix ? copy.suffix != 0 : copy.prefix != 0))) return false;
@@ -828,7 +835,8 @@ bool ValidSignedAffix(s64 effect) {
            effect == -LightResistance || effect == -SpellMitigation || effect == -SlowResistance ||
            effect == -GroundMovement || effect == -TargetedAim || effect == -SpellDamage || effect == -AttackManaCost ||
            effect == -BasicCutDamage || effect == -GuardHitStagger || effect == -HeavyWindupPushback
-           || effect == -WaterTechniqueDamage || effect == -OwnPotionHealing || effect == -PostEvasionStagger;
+           || effect == -WaterTechniqueDamage || effect == -OwnPotionHealing || effect == -PostEvasionStagger ||
+           effect == -StolenTimeWindup;
 }
 
 bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete) {
@@ -1014,6 +1022,12 @@ bool WornSafePassage() {
     const auto* tether = Worn(TESS_RECRUIT_RUTO, TESS_MAIN_HAND);
     return tether && tether->suffix == SafePassageId && ValidSuffix(*tether, SafePassageId);
 }
+u32 WornStolenTimeCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < StolenTimeRules) return 0;
+    const auto* tether = Worn(TESS_RECRUIT_RUTO, TESS_MAIN_HAND);
+    return tether && tether->suffix == StolenTimeSuffix && ValidSuffix(*tether, StolenTimeSuffix) ? tether->id : 0;
+}
+
 u32 WornAnsweredCallCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < AnsweredCallRules) return 0;
     const auto* tether = Worn(TESS_RECRUIT_RUTO, TESS_MAIN_HAND);
@@ -1143,6 +1157,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->prefix == LightReturnsId) Tesseract_InvalidateLightReturns(prior->id);
         if (prior != c && prior->suffix == SharedWellId) InvalidateSharedWellCopy(prior->id);
         if (prior != c && prior->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(prior->id);
+        if (prior != c && prior->suffix == StolenTimeSuffix) ClearStolenTime();
         if (prior != c && prior->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(prior->id);
         prior->wearer = 0;
     }
@@ -1158,6 +1173,7 @@ bool Unequip(u32 id) {
     if (c->prefix == LightReturnsId) Tesseract_InvalidateLightReturns(c->id);
     if (c->suffix == SharedWellId) InvalidateSharedWellCopy(c->id);
     if (c->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(c->id);
+    if (c->suffix == StolenTimeSuffix) ClearStolenTime();
     if (c->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(c->id);
     c->wearer = 0;
     return true;
@@ -1290,7 +1306,7 @@ s32 ImpactArmorBonus(u8 fighter, u8 hitEffect) {
 bool PurePhysicalContact(PlayState* play, const Collider& attack, const Actor& target, u8 hitEffect) {
     if (!attack.actor || IncomingAffinity(*attack.actor, hitEffect) != TESS_AFFINITY_PHYSICAL ||
         attack.actor->id == ACTOR_BOSS_MO || Tesseract_CreatureLightRing(&attack) ||
-        Tesseract_CreatureIceBolt(&attack)) return false;
+        Tesseract_CreatureIceBolt(&attack) || Tesseract_CreatureHoardedFire(&attack)) return false;
     return !Tesseract_CreatureMixedSlash(play, &attack, &target);
 }
 
@@ -1566,7 +1582,7 @@ static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng, bool 
     };
     for (const auto& drawback : NamedDrawbacks) {
         if (rules < drawback.rules || (count && drawback.rules != selectedRules)) break;
-        if (drawback.id == NarrowLedgeSuffix && !drawback.prefix) continue;
+        if (!drawback.prefix && (drawback.id == NarrowLedgeSuffix || drawback.id == StolenTimeSuffix)) continue;
         if (boss != (drawback.rules == RemedyTechniqueDrawbackRules)) continue;
         if (drawback.prefix ? copy.prefix && !competesWithPrefix(drawback.id) : copy.suffix != 0) continue;
         for (int i = 0; i < 2 && copy.affix[i] < 0; ++i) {
@@ -1931,6 +1947,15 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= DawnRelayRules &&
         !copy.prefix && ValidPrefix(copy, DawnRelayId) && Dice(Stream::BossDawnRelayPrefix, claim)() % 3 == 0) {
         copy.prefix = DawnRelayId;
+    }
+    // Rename only a rolled Rare penalty. Preserve its original Legendary compensation and any earlier name.
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= StolenTimeRules &&
+        copy.base == TESS_WATER_TETHER && !copy.suffix && copy.tier[0] == Rare && copy.affix[0] == -Wisdom &&
+        Dice(Stream::BossStolenTimeSuffix, claim)() % 3 == 0) {
+        auto named = copy;
+        named.affix[0] = -StolenTimeWindup;
+        named.suffix = StolenTimeSuffix;
+        if (ValidNamedDrawbackRoll(named, true)) copy = named;
     }
     Grant(copy, claim);
     Play_PerformSave(play);
