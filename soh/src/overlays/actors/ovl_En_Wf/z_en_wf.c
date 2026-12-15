@@ -3361,7 +3361,7 @@ static void EnWf_DrawFog(EnWf* this, PlayState* play) {
 }
 
 static void EnWf_DrawRune(EnWf* this, PlayState* play) {
-    // Downward ice and upward fire. Keep the open center and offset clear of the targeting reticle.
+    // Keep the rune below the pack label, beside the lock arrows. Switch flanks near the right edge.
     static Vtx rune[] = {
         {{{-12,  8, 0}, 0, {0,0}, {255,255,255,255}}}, {{{12, 8, 0}, 0, {0,0}, {255,255,255,255}}},
         {{{  0,-13, 0}, 0, {0,0}, {255,255,255,255}}}, {{{-6, 4, 0}, 0, {0,0}, {255,255,255,255}}},
@@ -3369,17 +3369,19 @@ static void EnWf_DrawRune(EnWf* this, PlayState* play) {
     };
     const Vec3f* p = &this->actor.world.pos;
     const bool fire = this->fireRune;
+    const bool left = this->actor.projectedPos.x > 0.5f * this->actor.projectedW;
     OPEN_DISPS(play->state.gfxCtx);
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     gSPClearGeometryMode(POLY_OPA_DISP++, G_LIGHTING | G_FOG | G_CULL_BACK);
     gDPSetRenderMode(POLY_OPA_DISP++, G_RM_PASS, G_RM_AA_ZB_OPA_SURF2);
     gDPSetCombineMode(POLY_OPA_DISP++, G_CC_PRIMITIVE, G_CC_PASS2);
     gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, fire ? 255 : 75, fire ? 119 : 239, fire ? 25 : 255, 255);
-    FrameInterpolation_RecordOpenChild(&this->fireRune, (s32)fire);
+    FrameInterpolation_RecordOpenChild(&this->fireRune, (s32)fire | (left ? 2 : 0));
     Matrix_Push();
     Matrix_Translate(p->x, p->y + 64.0f, p->z, MTXMODE_NEW);
     Matrix_Mult(&play->billboardMtxF, MTXMODE_APPLY);
-    Matrix_Translate(-27.0f, 0.0f, 0.0f, MTXMODE_APPLY);
+    Matrix_Translate(left ? -40.0f : 40.0f, -32.0f, 0.0f, MTXMODE_APPLY);
+    Matrix_Scale(0.6f, 0.6f, 1.0f, MTXMODE_APPLY);
     if (fire) Matrix_RotateZ((f32)M_PI, MTXMODE_APPLY);
     gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
     gSPVertex(POLY_OPA_DISP++, (uintptr_t)rune, 6, 0);
