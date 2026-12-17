@@ -1,5 +1,21 @@
 # Tesseract Windows RC progress and ETA
 
+## 2026-12-17 · America/Toronto
+
+**285/400 verified (71.25%)** at resume. **115 remain**. The December 15 checkpoint `1f80a03a7` contains unfinished drafts. The last verified affix is Circle Guard in `f35d97896`.
+
+| Affix pool | Opening | Verified | Remaining |
+| --- | ---: | ---: | ---: |
+| Creature prefixes | 93 | 93/100 | 7 |
+| Creature suffixes | 61 | 61/100 | 39 |
+| Equipment prefixes | 60 | 60/100 | 40 |
+| Equipment suffixes | 71 | 71/100 | 29 |
+| **Total** | **285** | **285/400** | **115** |
+
+**Windows 141** remains usable. The source inputs, executable and symbol pairs match the earlier build. The first Forest check is Overwatcher’s, followed by Ward Needle on the same disposable profile. Both passed focused checks. Neither has verified live combat yet. Wound Collector still needs a second sting from the same enemy while its first Poison is active.
+
+**Estimated time to the Windows RC** remains 13–16 active development days at the previous planning rate of 12 verified entries per active day. That allows about 10 days for affixes and 3–6 days for remaining field checks, regressions and integrated acceptance. There is no new full day of work to recalibrate that rate. Four of six RC stages have passed. The estimate excludes Stage 6 modeling, animation and visual approval. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+
 ## 2026-12-15 · America/Toronto
 
 **285/400 verified and committed** (71.25%). The day opened at 279, so **6 completed today** and **115 remain**. The latest affix commit is `f35d97896`. December 14 closed with 27 newly verified entries.

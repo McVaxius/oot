@@ -3128,6 +3128,24 @@ Next assign `01a27722-76b8` the sole age 108 field-mastery profile for QA141 `th
 
 **First unfinished check on explicit resume.** Reconcile the tree, workers and protected profiles. Check the private-window input path at line 9608 against the working QA141 Temple path before another Forest launch. Preserve private ownership and leave the user’s desktop untouched. Verify actual entry, Saria’s interruption and a real second fighter’s arrow against that mark on OTESS 9157447. Ward Needle uses the same profile separately with the line 6766 Sheik route. Wound Collector’s repeat bonus, the separate physical riposte, Motespun visual timing and the other earlier gaps remain open. Recheck the exact selected patches against the new tip before staging any later slice.
 
+**RESUMED · December 17, 2026, 18:14 Toronto · `1f80a03a7`.** David resumed the existing autonomous workflow. The feature branch started clean and matched its upstream. The intervening 119-file checkpoint includes unfinished work. Preserve it and count only verified slices. The baseline remains **285/400**. David's new one-time pause applies at **0% weekly remaining**. Let the current build or game settle there, reconcile all workers and preserve unverified work. The 10,080-minute reading at 23:14 UTC was 79% used and 21% left, resetting December 21 at 18:45:38 Toronto. The earlier December 15 pause was completed.
+
+**Dispatch.** The current codex-lb coordinator reports GPT-6.3 Astra with inherited xhigh effort. No in-session effort change was exposed. Use explicit Astra High for all new assignments. The existing project launch instructions already select Astra High and up to 15 workers. Keep shared defaults unchanged. This host exposes seven worker slots. Only the coordinator was present on resume, with no active Sol, build, game or recovery. OOT2 remains closed. All seven new turn records confirm `gpt-6.3-astra`, High, on codex-lb with no inherited conversation.
+
+| Worker | Assignment |
+| --- | --- |
+| `01a28646-500d-7912-bede-28e9198762de` | Overwatcher’s and private Forest input |
+| `01a28646-6d8c-7121-941d-4774689ef1a9` | Release 141 source and build verification |
+| `01a28646-8c80-78e1-8e9c-f47774e2b086` | Ward Needle preparation |
+| `01a28646-af0e-7ba1-9b6f-a59aa995bdbd` | Wound Collector route and timing |
+| `01a28646-cc3d-7cd0-92b7-8878e48be01e` | Physical Stalfos counter preparation |
+| `01a28648-9f84-7871-9c59-6a172052db67` | Next creature effect, rules 104 |
+| `01a28648-be46-76d2-b114-ca45d1234d3e` | Next equipment effect, rules 105 |
+
+**Windows reuse.** The 11 watched inputs match the December 14 build record at `01a2771e-60bb` line 7053. The 22 compiled units still have all 311 project and 199 external inputs. The trace stamps and frozen production changes match. All 40 diagnostic templates occur only in the private build. The coordinator rechecked sizes, timestamps and both executable and symbol identities for stock 141, QA141 and original profiles 109, 108 and 95. Reuse `x64/Release` and `%TEMP%/tesseract-native-r102-r103-qa141-mrid_08y` for these checks.
+
+**Next Windows check.** Reserve only `basic-prefix-test` for one fitted EP062 attempt, OTESS 9157447 rules 102. The December 15 failure came from a cross-desktop GUI thread query before the first key. Reuse the Temple input method with the original process handle, exact PID, unique visible private DX11 game window and unchanged Default desktop checked before each message. Require separate visible File 1 and Yes confirmations, rendered Forest and real combat. Restore all 39 entries and verify ownership before another release. All other starts are held.
+
 ### Stage 6 on the Windows review host · 2026-12-04
 
 - **Linkle head prototype.** Tested the head-only asset revision with the existing native Windows Release executable in the disposable `D:\temp\tesseract-linkle-stage6` profile. Linkle uses the native age-specific Link head and its expression textures, with the custom hood, braids and upper-lash overlays. The approved character-select art remains the target for the next visual comparison. The packaged archive's other resources matched the baseline. See the [child in Link's House](tesseract-linkle-stage6-child-head.png) and [adult in the Temple of Time](tesseract-linkle-stage6-adult-head.png) from playable save slots. The user accepted this as a starting point. The December 5 v4 review superseded this prototype.
