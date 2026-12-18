@@ -170,6 +170,7 @@ typedef enum {
     TESS_CREATURE_MOTESPUN = 201,
     TESS_CREATURE_SNARELINE = 202,
     TESS_CREATURE_WOUND_COLLECTOR = 203,
+    TESS_CREATURE_BORROWED_MOMENT = 204,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -304,6 +305,8 @@ void Tesseract_BrokenPatternSlash(PlayState* play, Actor* actor, const Actor* ta
 bool Tesseract_SpentShellOpening(PlayState* play, const Actor* actor);
 void Tesseract_SpentShellReceiverRegistered(PlayState* play, const Actor* actor);
 bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw);
+void Tesseract_BorrowedMomentShot(PlayState* play, const Actor* shot);
+bool Tesseract_SpendBorrowedMoment(const Actor* actor);
 bool Tesseract_AdvanceWolfosChannel(PlayState* play, Actor* actor);
 bool Tesseract_MotespunStep(PlayState* play, Actor* actor);
 bool Tesseract_AdvanceMotespun(PlayState* play, Actor* actor);

@@ -2048,7 +2048,7 @@ static void EnWf_TickHollowStepDecoy(EnWf* this, PlayState* play) {
 
 static bool EnWf_IsSparkCast(TesseractCreatureAffix affix) {
     return affix == TESS_CREATURE_SPARKTHROWING || affix == TESS_CREATURE_SUDDEN_SILENCE ||
-           affix == TESS_CREATURE_HOARDED_SPARK;
+           affix == TESS_CREATURE_HOARDED_SPARK || affix == TESS_CREATURE_BORROWED_MOMENT;
 }
 
 static void EnWf_AffixAction(EnWf* this, PlayState* play) {
@@ -2072,6 +2072,7 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
     }
     if (left > this->affixActiveTicks) {
         if (EnWf_IsSparkCast(affix) && left % 4 == 0) {
+            // A shortened charge skips the first two rings but keeps the final warning size and sound.
             const f32 radius = 16.0f + (this->affixActiveTicks + 34 - left) * 1.5f;
             Actor_SpawnFloorDustRing(play, actor, &actor->world.pos, radius, 8, 3.5f, 210, 14, false);
             if (left == this->affixActiveTicks + 15) Audio_PlayActorSound2(actor, NA_SE_IT_SWORD_CHARGE);
@@ -2414,10 +2415,12 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
         case TESS_CREATURE_SIPHONING:
         case TESS_CREATURE_SPARKTHROWING:
         case TESS_CREATURE_HOARDED_SPARK:
+        case TESS_CREATURE_BORROWED_MOMENT:
         case TESS_CREATURE_SUDDEN_SILENCE:
             if (Tesseract_CreatureCastReady(play, actor, toward)) {
                 const bool spark = EnWf_IsSparkCast(affix);
-                EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, spark ? 34 : 20, 13);
+                const bool quick = affix == TESS_CREATURE_BORROWED_MOMENT && Tesseract_SpendBorrowedMoment(actor);
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, quick ? 26 : spark ? 34 : 20, 13);
             }
             break;
         case TESS_CREATURE_BRISTLING:

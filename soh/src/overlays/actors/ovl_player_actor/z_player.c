@@ -3039,6 +3039,9 @@ s32 func_808350A4(PlayState* play, Player* this) {
         }
         this->unk_A73 = 4;
         this->heldActor->parent = NULL;
+        if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+            Tesseract_BorrowedMomentShot(play, this->heldActor);
+        }
         this->actor.child = NULL;
         this->heldActor = NULL;
 

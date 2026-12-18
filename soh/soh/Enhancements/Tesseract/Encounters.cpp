@@ -121,6 +121,7 @@ constexpr u16 CreatureMotespunRules = 101;
 constexpr u8 MotespunWarningTicks = 8;
 constexpr u16 CreatureSnarelineRules = 101;
 constexpr u16 CreatureWoundCollectorRules = 103;
+constexpr u16 CreatureBorrowedMomentRules = 104;
 constexpr u32 BellTollFrames = 60;
 constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
 constexpr Color_RGBA8 ReformingColor{ 192, 132, 255, 255 };
@@ -494,6 +495,8 @@ constexpr CreatureAffix Affixes[] = {
       "Throws a rope that snaps shut on the marked line", "Move off the rope before the knots meet!" },
     { TESS_CREATURE_WOUND_COLLECTOR, Jabu, "of the Wound Collector",
       "Stings inflict mild Poison and deal +1 to Slowed or Poisoned targets", "Block its next dive while Poisoned!" },
+    { TESS_CREATURE_BORROWED_MOMENT, Forest, "of the Borrowed Moment",
+      "Failed lock-on shots shorten its next bolt charge", "Interrupt early with a bow, slingshot or Hookshot!" },
 };
 
 struct Member {
@@ -504,6 +507,7 @@ struct Member {
     bool defeated = false;
 };
 enum class SparkFlight : u8 { Unregistered, Plain, Fire };
+enum class BorrowedMoment : u8 { Idle, Challenged, Released, Ready };
 struct CreatureHazard {
     ColliderCylinder collider{};
     Vec3f point{};
@@ -686,6 +690,7 @@ struct Encounter {
     bool suddenSilenceGuard = false;
     bool suddenSilenceActive = false;
     bool hoardedSpark = false;
+    BorrowedMoment borrowedMoment = BorrowedMoment::Idle;
     Vec3f drumNeedleOrigin{};
     f32 needleRise = 0.0f;
     bool drumNeedleDart = false;
@@ -784,7 +789,7 @@ struct Encounter {
 bool IsFollowupCast(TesseractCreatureAffix id) {
     return id == TESS_CREATURE_THREADCASTING || id == TESS_CREATURE_SIPHONING ||
            id == TESS_CREATURE_SPARKTHROWING || id == TESS_CREATURE_SUDDEN_SILENCE ||
-           id == TESS_CREATURE_HOARDED_SPARK;
+           id == TESS_CREATURE_HOARDED_SPARK || id == TESS_CREATURE_BORROWED_MOMENT;
 }
 
 bool IsWolfosChannel(TesseractCreatureAffix id) {
@@ -967,6 +972,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureMotespunRules && affix.id == TESS_CREATURE_MOTESPUN) continue;
         if (save.rulesVersion < CreatureSnarelineRules && affix.id == TESS_CREATURE_SNARELINE) continue;
         if (save.rulesVersion < CreatureWoundCollectorRules && affix.id == TESS_CREATURE_WOUND_COLLECTOR) continue;
+        if (save.rulesVersion < CreatureBorrowedMomentRules && affix.id == TESS_CREATURE_BORROWED_MOMENT) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1315,6 +1321,7 @@ void Defeat(void* ptr) {
             current.reviversBaneActive = false;
             current.snareline.owner = nullptr;
             current.patientPoisonArmed = false;
+            current.borrowedMoment = BorrowedMoment::Idle;
             current.waitingBlade = {};
         }
         if (current.splitMember && (namedLead || member == &current.members[current.splitMember])) {
@@ -1407,6 +1414,7 @@ void Register() {
                 }
                 current.patientPoisonArmed = false;
                 current.hoardedSpark = false;
+                current.borrowedMoment = BorrowedMoment::Idle;
                 current.waitingBlade = {};
                 current.markedPrey = {};
                 current.openSeamSide = 0;
@@ -1442,6 +1450,12 @@ void Register() {
             ward.target = nullptr;
             ward.copy = 0;
             if (!ward.pendingCopy) ward.wearer = nullptr;
+        }
+        if (current.borrowedMoment != BorrowedMoment::Idle &&
+            (gSaveContext.health <= 0 || !GET_PLAYER(gPlayState) ||
+             (GET_PLAYER(gPlayState)->stateFlags1 & PLAYER_STATE1_DEAD) || gPlayState->roomCtx.status ||
+             gPlayState->transitionTrigger || gPlayState->transitionMode || Tesseract_TrialRunning())) {
+            current.borrowedMoment = BorrowedMoment::Idle;
         }
         if (current.reviversBaneActive &&
             (gPlayState->gameplayFrames - current.reviversBaneFrame > ReviversBaneFrames ||
@@ -2671,7 +2685,10 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
         const bool thread = id == TESS_CREATURE_THREADCASTING;
         const bool siphon = id == TESS_CREATURE_SIPHONING;
         const f32 speed = thread ? ThreadSpeed : siphon ? SiphonSpeed : SparkSpeed;
+        const bool challenged = id == TESS_CREATURE_BORROWED_MOMENT &&
+                                current.borrowedMoment == BorrowedMoment::Released;
         if (!AdvanceCast(play, hazard, speed, false, owner)) {
+            if (challenged) current.borrowedMoment = BorrowedMoment::Idle;
             hazard.ticks = 0;
             return;
         }
@@ -2694,6 +2711,11 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
         }
         hazard.collider.dim.yShift = -8;
         Strike(play, hazard, thread || siphon ? 8 : 10, 16, thread ? 2 : siphon ? 3 : 5, true);
+        if (challenged) {
+            // A full AT list can reject an early step of this same bolt.
+            if (hazard.registered) current.borrowedMoment = BorrowedMoment::Ready;
+            else if (!hazard.ticks) current.borrowedMoment = BorrowedMoment::Idle;
+        }
         // SetAT runs on every flight tick. Only the first successful registration makes or spends a charge.
         if (id == TESS_CREATURE_HOARDED_SPARK && hazard.registered && hazard.spark == SparkFlight::Unregistered) {
             hazard.spark = current.hoardedSpark ? SparkFlight::Fire : SparkFlight::Plain;
@@ -6470,6 +6492,29 @@ extern "C" bool Tesseract_SnarelineMarker(PlayState* play, Actor* actor, Vec3f* 
     return true;
 }
 
+extern "C" void Tesseract_BorrowedMomentShot(PlayState* play, const Actor* shot) {
+    if (!play || !GET_PLAYER(play)) return;
+    auto* player = GET_PLAYER(play);
+    auto* target = player->focusActor;
+    if (Tesseract_CreatureAffix(target) != TESS_CREATURE_BORROWED_MOMENT || !Player_CheckHostileLockOn(player) ||
+        !Tesseract_CreatureCastWindingUp(target) || !FormationCombatLive(play)) return;
+    // The Lead just detached this projectile. A nock, a dry click and a companion shot do not qualify.
+    if (!shot || shot != player->heldActor || shot->parent || !shot->update) return;
+    if (shot->id == ACTOR_ARMS_HOOK ||
+        (shot->id == ACTOR_EN_ARROW && ((shot->params >= ARROW_NORMAL && shot->params <= ARROW_LIGHT) ||
+                                        shot->params == ARROW_SEED))) {
+        current.borrowedMoment = BorrowedMoment::Challenged;
+    }
+}
+
+extern "C" bool Tesseract_SpendBorrowedMoment(const Actor* actor) {
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_BORROWED_MOMENT) return false;
+    // Called only as a new brace starts. A canceled cast cannot carry an attempt into this one.
+    const bool ready = current.borrowedMoment == BorrowedMoment::Ready;
+    current.borrowedMoment = BorrowedMoment::Idle;
+    return ready;
+}
+
 extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
     if (!IsCreatureCast(id) || !CastOwnerActive(play, actor) || actor->freezeTimer ||
@@ -6522,6 +6567,7 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
         const bool thread = id == TESS_CREATURE_THREADCASTING;
         const bool siphon = id == TESS_CREATURE_SIPHONING;
         const bool silence = id == TESS_CREATURE_SUDDEN_SILENCE;
+        if (id == TESS_CREATURE_BORROWED_MOMENT && !FormationCombatLive(play)) return false;
         if (silence && SuddenSilenceMuted(play)) return false;
         const f32 min = thread ? 42.0f : siphon ? 55.0f : silence ? 58.0f : 100.0f;
         const f32 max = thread ? 92.0f : siphon ? 116.0f : silence ? 118.0f : 194.0f;
@@ -6754,7 +6800,10 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
             StartHazard(play, actor, hazards[0], origin, lane, LaneCastFlightTicks);
         } else if (IsFollowupCast(id)) {
             const bool thread = id == TESS_CREATURE_THREADCASTING;
-            StartHazard(play, actor, hazards[0], origin, yaw, thread ? 12 : 14);
+            const bool started = StartHazard(play, actor, hazards[0], origin, yaw, thread ? 12 : 14);
+            if (id == TESS_CREATURE_BORROWED_MOMENT && current.borrowedMoment == BorrowedMoment::Challenged) {
+                current.borrowedMoment = started ? BorrowedMoment::Released : BorrowedMoment::Idle;
+            }
         } else if (id == TESS_CREATURE_SHARDCAST) {
             for (int i = 0; i < 3; ++i) {
                 const s16 direction = static_cast<s16>(yaw + (i - 1) * 0x0D00);
@@ -6939,6 +6988,10 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         !CastOwnerActive(play, actor)) {
         for (auto& hazard : current.hazards) hazard = {};
         current.rootcall = {};
+        // Suspending combat cancels the shot, but does not spend an earned charge.
+        if (current.borrowedMoment != BorrowedMoment::Ready || !actor || !actor->colChkInfo.health) {
+            current.borrowedMoment = BorrowedMoment::Idle;
+        }
         current.maskWardUntil = 0;
         current.fadingCrestOpen = false;
         return;
@@ -6950,6 +7003,10 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
     }
     if ((id < TESS_CREATURE_SECOND_BELL && id != TESS_CREATURE_BRISTLING && !HasElementHazard(id)) ||
         !InRoom(play, *current.room)) return;
+    if (id == TESS_CREATURE_BORROWED_MOMENT && current.borrowedMoment == BorrowedMoment::Challenged &&
+        !Tesseract_CreatureCastWindingUp(actor)) {
+        current.borrowedMoment = BorrowedMoment::Idle;
+    }
     if (id == TESS_CREATURE_FAIR_FIGHT) {
         auto& fight = current.fairFight;
         if (fight.spent || fight.lastFighter == TESS_RECRUIT_COUNT) return;
@@ -7056,6 +7113,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             case TESS_CREATURE_SIPHONING:
             case TESS_CREATURE_SPARKTHROWING:
             case TESS_CREATURE_HOARDED_SPARK:
+            case TESS_CREATURE_BORROWED_MOMENT:
             case TESS_CREATURE_SUDDEN_SILENCE:
                 TickCreatureCast(play, actor, id, hazard, elapsed);
                 break;

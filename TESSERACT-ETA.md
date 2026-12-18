@@ -2,23 +2,23 @@
 
 ## 2026-12-17 · America/Toronto
 
-**289/400 verified (72.25%).** 4 affixes passed today. **111 remain**. The count excludes unfinished drafts, including those in the December 15 checkpoint `1f80a03a7`.
+**290/400 verified (72.5%).** 5 affixes passed today. **110 remain**. The count excludes unfinished drafts, including those in the December 15 checkpoint `1f80a03a7`.
 
 | Affix pool | Opening | Verified | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 93 | 93/100 | 7 |
-| Creature suffixes | 61 | 61/100 | 39 |
+| Creature suffixes | 61 | 62/100 | 38 |
 | Equipment prefixes | 60 | 61/100 | 39 |
 | Equipment suffixes | 71 | 74/100 | 26 |
-| **Total** | **285** | **289/400** | **111** |
+| **Total** | **285** | **290/400** | **110** |
 
-**Windows 143** passed the Release build, deployment and private diagnostic link. Winter Door shortened the first freeze from 98 to 74 neutral updates. Link thawed with 299 HP wearing the suffix and 292 HP in the control. Both runs used the same Leather Wraps and took 8 initial Ice damage. Hollow Guard delayed recovery by six updates after blocking Ice. Broken Rhythm added six only after an unused guard expired. The shared control took 57 updates in both cases. Riven Tether remains open because both Water hits struck an ordinary packmate.
+**Windows 143** passed the Release build, deployment and private diagnostic link. Winter Door shortened the first freeze from 98 to 74 neutral updates. Link thawed with 299 HP wearing the suffix and 292 HP in the control. Both runs used the same Leather Wraps and took 8 initial Ice damage. Hollow Guard delayed recovery by six updates after blocking Ice. Broken Rhythm added six only after an unused guard expired. The shared control took 57 updates in both cases. Riven Tether remains open because the paid Water hits in both attempts struck ordinary packmates.
 
 **Windows 142** passed the Release build, deployment and private diagnostic link. Watchful Friend passed its live comparison. Nabooru blocked the first Ice hit in both runs. The second hit took 6 HP with the ward and 8 without it. The ward lasted 60 active updates. The separate selection compiled with both Spirit Mirror descriptions corrected to avoid revealing a recruit’s name.
 
-Borrowed Moment passed 7,601 focused checks. Two live runs showed ordinary casts. The warning came early on the first, and the lock moved to another enemy on the second. The faster follow-up still needs live proof. On **Windows 141**, Overwatcher’s and Ward Needle each produced real interrupts. Their follow-up arrows did not register on the intended enemy in time. Wound Collector still needs a second damaging sting during the original Poison window.
+Borrowed Moment passed 7,601 focused checks and all 17 isolated Release compilations. In the third live run a locked Hookshot failed to interrupt the original Wolfos. Its bolt charges took 34, 26 and 34 updates. The operator left one visual check unset. Review of the saved gameplay confirmed the later charge under lock. On **Windows 141**, Overwatcher’s and Ward Needle each produced real interrupts. Their follow-up arrows did not register on the intended enemy in time. Wound Collector still needs a second damaging sting during the original Poison window.
 
-**Estimated time to the Windows RC** remains 13–16 active development days at the previous planning rate of 12 verified entries per active day. That allows about 10 days for affixes and 3–6 days for remaining field checks, regressions and integrated acceptance. There is no new full day of work to recalibrate that rate. Four of six RC stages have passed. The estimate excludes Stage 6 modeling, animation and visual approval. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
+**Estimated time to the Windows RC** remains 13–16 active development days at the previous planning rate of 12 verified entries per active day. That allows about 9–10 days for affixes and 3–6 days for remaining field checks, regressions and integrated acceptance. There is no new full day of work to recalibrate that rate. Four of six RC stages have passed. The estimate excludes Stage 6 modeling, animation and visual approval. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 
 ## 2026-12-15 · America/Toronto
 
