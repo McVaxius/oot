@@ -171,6 +171,7 @@ typedef enum {
     TESS_CREATURE_SNARELINE = 202,
     TESS_CREATURE_WOUND_COLLECTOR = 203,
     TESS_CREATURE_BORROWED_MOMENT = 204,
+    TESS_CREATURE_RIVEN_TETHER = 205,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -263,6 +264,7 @@ void Tesseract_CreatureCastCommitted(PlayState* play, u8 fighter);
 void Tesseract_CreatureLeadCastEnded(PlayState* play, bool recovered);
 void Tesseract_CreatureLightAttack(PlayState* play, u8 fighter, const Actor* attack);
 void Tesseract_CreatureWaterHit(PlayState* play, Actor* target);
+f32 Tesseract_RivenTetherBonus(PlayState* play, const Collider* attack, const Collider* receiver);
 void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor);
 void Tesseract_AshenPackmateDefeated(PlayState* play, Actor* keese, const ColliderInfo* hit);
 void Tesseract_CreaturePackmateParried(PlayState* play, const Collider* attack, const ColliderInfo* element);

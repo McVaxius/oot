@@ -2,17 +2,17 @@
 
 ## 2026-12-17 · America/Toronto
 
-**290/400 verified (72.5%).** 5 affixes passed today. **110 remain**. The count excludes unfinished drafts, including those in the December 15 checkpoint `1f80a03a7`.
+**291/400 verified (72.75%).** 6 affixes passed today. **109 remain**. The count excludes unfinished drafts, including those in the December 15 checkpoint `1f80a03a7`.
 
 | Affix pool | Opening | Verified | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 93 | 93/100 | 7 |
-| Creature suffixes | 61 | 62/100 | 38 |
+| Creature suffixes | 61 | 63/100 | 37 |
 | Equipment prefixes | 60 | 61/100 | 39 |
 | Equipment suffixes | 71 | 74/100 | 26 |
-| **Total** | **285** | **290/400** | **110** |
+| **Total** | **285** | **291/400** | **109** |
 
-**Windows 143** passed the Release build, deployment and private diagnostic link. Winter Door shortened the first freeze from 98 to 74 neutral updates. Link thawed with 299 HP wearing the suffix and 292 HP in the control. Both runs used the same Leather Wraps and took 8 initial Ice damage. Hollow Guard delayed recovery by six updates after blocking Ice. Broken Rhythm added six only after an unused guard expired. The shared control took 57 updates in both cases. Riven Tether remains open because the paid Water hits in both attempts struck ordinary packmates.
+**Windows 143** passed the Release build, deployment and private diagnostic link. Winter Door shortened the first freeze from 98 to 74 neutral updates. Link thawed with 299 HP wearing the suffix and 292 HP in the control. Both runs used the same Leather Wraps and took 8 initial Ice damage. Hollow Guard delayed recovery by six updates after blocking Ice. Broken Rhythm added six only after an unused guard expired. The shared control took 57 updates in both cases. Riven Tether passed on the third approach. Ruto broke two fresh tethers on the same named Wolfos for 2 and 3 damage. The game log showed 13, 11 and 8 HP. The scorer rejected an earlier harmless contact. Independent review confirmed that the reaction flag it checked can be set when damage is zero.
 
 **Windows 142** passed the Release build, deployment and private diagnostic link. Watchful Friend passed its live comparison. Nabooru blocked the first Ice hit in both runs. The second hit took 6 HP with the ward and 8 without it. The ward lasted 60 active updates. The separate selection compiled with both Spirit Mirror descriptions corrected to avoid revealing a recruit’s name.
 

@@ -6304,6 +6304,10 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
             damage += 1.0f;
         }
         *tether = nullptr;
+        // Only a Water hit that spent this receiver's tether can break it or exploit an earlier break.
+        if (age && age <= f.tetherWindow && LivingAlly(play, id) == &f.actor) {
+            damage += Tesseract_RivenTetherBonus(play, attack, target);
+        }
         if (f.action == TESS_ACTION_L100 && attack == &f.attack.base &&
             TesseractGear::EquippedMagicPrefix(id, TesseractGear::MagicPrefix::Riverchannel)) {
             damage += TesseractGear::MagicChannelDamage;

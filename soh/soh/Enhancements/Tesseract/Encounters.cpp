@@ -122,6 +122,7 @@ constexpr u8 MotespunWarningTicks = 8;
 constexpr u16 CreatureSnarelineRules = 101;
 constexpr u16 CreatureWoundCollectorRules = 103;
 constexpr u16 CreatureBorrowedMomentRules = 104;
+constexpr u16 CreatureRivenTetherRules = 106;
 constexpr u32 BellTollFrames = 60;
 constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
 constexpr Color_RGBA8 ReformingColor{ 192, 132, 255, 255 };
@@ -497,6 +498,8 @@ constexpr CreatureAffix Affixes[] = {
       "Stings inflict mild Poison and deal +1 to Slowed or Poisoned targets", "Block its next dive while Poisoned!" },
     { TESS_CREATURE_BORROWED_MOMENT, Forest, "of the Borrowed Moment",
       "Failed lock-on shots shorten its next bolt charge", "Interrupt early with a bow, slingshot or Hookshot!" },
+    { TESS_CREATURE_RIVEN_TETHER, Forest, "of the Riven Tether",
+      "Water breaks a tether. Later tether breaks deal +1 damage", "Tether it again and land another Water Follow-up!" },
 };
 
 struct Member {
@@ -743,6 +746,7 @@ struct Encounter {
     const Actor* ashFire = nullptr;
     bool temperedAsh = false;
     bool floodReleased = false;
+    bool rivenTetherBroken = false;
     bool smokeReleased = false;
     bool iceAbsorbed = false;
     Vec3f projectileImpact{};
@@ -973,6 +977,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureSnarelineRules && affix.id == TESS_CREATURE_SNARELINE) continue;
         if (save.rulesVersion < CreatureWoundCollectorRules && affix.id == TESS_CREATURE_WOUND_COLLECTOR) continue;
         if (save.rulesVersion < CreatureBorrowedMomentRules && affix.id == TESS_CREATURE_BORROWED_MOMENT) continue;
+        if (save.rulesVersion < CreatureRivenTetherRules && affix.id == TESS_CREATURE_RIVEN_TETHER) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1320,6 +1325,7 @@ void Defeat(void* ptr) {
             current.bellPeers = 0;
             current.reviversBaneActive = false;
             current.snareline.owner = nullptr;
+            current.rivenTetherBroken = false;
             current.patientPoisonArmed = false;
             current.borrowedMoment = BorrowedMoment::Idle;
             current.waitingBlade = {};
@@ -1409,6 +1415,7 @@ void Register() {
                 current.bellPeers = 0;
                 current.reviversBaneActive = false;
                 current.snareline.owner = nullptr;
+                current.rivenTetherBroken = false;
                 if (current.affix && current.affix->id == TESS_CREATURE_GLASS_HALL) {
                     for (auto& shard : current.glassShards) shard = {};
                 }
@@ -5147,6 +5154,26 @@ f32 CrossedWardDamage(PlayState* play, const Collider* attack, const Collider* r
     // Scale only this receiver's magical contribution before the engine pools body and tail damage.
     return std::max(1.0f, std::floor(damage * 0.5f));
 }
+}
+
+extern "C" f32 Tesseract_RivenTetherBonus(PlayState* play, const Collider* attack, const Collider* receiver) {
+    Actor* lead = receiver ? receiver->actor : nullptr;
+    if (Tesseract_CreatureAffix(lead) != TESS_CREATURE_RIVEN_TETHER || lead->id != ACTOR_EN_WF ||
+        !CastOwnerActive(play, lead)) return 0.0f;
+
+    // A sweep may touch several enemies. Read this Wolfos's own contact.
+    const auto& wolf = *reinterpret_cast<const EnWf*>(lead);
+    const auto& hit = receiver == &wolf.colliderCylinderBody.base ? wolf.colliderCylinderBody.info
+                                                                : wolf.colliderCylinderTail.info;
+    if (WolfosSoftReceiver(attack, receiver, &hit) < 0 || hit.acHitInfo->toucher.dmgFlags != DMG_ARROW_NORMAL ||
+        !Tesseract_FieldWaterSpell(attack, hit.acHitInfo)) {
+        return 0.0f;
+    }
+
+    if (current.rivenTetherBroken) return 1.0f;
+    current.rivenTetherBroken = true;
+    DefenseSparks(play, lead, { 132, 224, 255, 255 });
+    return 0.0f;
 }
 
 extern "C" void Tesseract_ObserveCrossedWardDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
