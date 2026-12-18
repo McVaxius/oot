@@ -154,6 +154,7 @@ struct AllyWard {
     u32 secondWatchCopy;
     u32 openPalmCopy;
     u32 breakwaterCopy;
+    bool hollowGuardSpent;
 };
 
 bool WardChargeActive(const AllyWard& ward, const AllyWard::Charge& charge) {
@@ -282,6 +283,12 @@ struct Fighter {
         u32 frame;
         u8 ticks;
     } keptVow;
+    struct {
+        u32 hollow, broken;
+        const Collider* contact;
+        u32 frame, shieldFrame;
+        bool lead;
+    } guardDrawback;
     AllyWard naviWard;
     AllyWard spellWard;
     std::array<Actor*, 2> tethered;
@@ -3116,6 +3123,8 @@ void Fire(PlayState* play, Fighter& f) {
     Vec3f aim = f.target->focus.pos;
     f.actor.shape.rot.y = Math_Vec3f_Yaw(&from, &aim);
     f.inspectionRecovery = false;
+    // An older Sun Mirror can still be visible when a new action replaces its recovery.
+    f.guardDrawback = {};
     f.cooldown = f.kit->cooldown - (f.cleanLanding ? 8 : 0);
     f.protectRecovery = false;
     f.cleanLanding = false;
@@ -3250,6 +3259,9 @@ void Fire(PlayState* play, Fighter& f) {
         } else {
             f.guarding = f.burst ? 58 : shieldStance ? f.shieldStance.ticks : 23;
             if (id == TESS_RECRUIT_NABOORU && !Tesseract_TrialRunning()) {
+                f.guardDrawback.hollow = TesseractGear::WornHollowGuardCopy();
+                f.guardDrawback.broken = TesseractGear::WornBrokenRhythmCopy();
+                f.guardDrawback.shieldFrame = play->gameplayFrames - 1;
                 const auto copy = TesseractGear::WornWatchfulFriendCopy();
                 if (copy && !LiveWatchfulFriend(play)) {
                     watchfulFriend = {};
@@ -3447,12 +3459,38 @@ bool LeadOpeningBlocked(const Actor* target) {
     }
 }
 
+void ExtendGuardRecovery(Fighter& f) {
+    // Both action clocks tick before Fight below. A ready clock would allow a start this update.
+    f.cooldown = std::max(1, f.cooldown) + TesseractGear::GuardDrawbackTicks;
+    f.signatureCooldown = std::max(1, f.signatureCooldown) + TesseractGear::GuardDrawbackTicks;
+    f.guardDrawback = {};
+}
+
+void ResolveGuardDrawbacks(PlayState* play, Fighter& f) {
+    auto& guard = f.guardDrawback;
+    if (!guard.hollow && !guard.broken) return;
+    if ((regrouping && !f.burst) || Tesseract_TrialRunning() || LivingAlly(play, TESS_RECRUIT_NABOORU) != &f.actor ||
+        (guard.hollow && guard.hollow != TesseractGear::WornHollowGuardCopy()) ||
+        (guard.broken && guard.broken != TesseractGear::WornBrokenRhythmCopy())) {
+        guard = {};
+        return;
+    }
+    // The generic guard was consumed at collision. Check its stop after all shield contacts.
+    if (guard.contact && guard.frame == play->gameplayFrames && f.blockFrame == guard.frame &&
+        !f.guarding && f.recentBlock == 18 && (!guard.lead || guard.shieldFrame != guard.frame)) {
+        ExtendGuardRecovery(f);
+    } else if (!f.guarding) {
+        guard = {};
+    }
+}
+
 void ResolveShieldStance(PlayState* play, Fighter& f) {
     auto& stance = f.shieldStance;
     if (!stance.ticks) return;
     if (!f.guarding || f.burst || regrouping || Tesseract_TrialRunning() ||
         !Tesseract_CanUseTechnique(TESS_RECRUIT_NABOORU, TESS_ACTION_L70)) {
         stance = {};
+        f.guardDrawback = {};
         return;
     }
     const u32 frame = play->gameplayFrames;
@@ -3478,6 +3516,12 @@ void ResolveShieldStance(PlayState* play, Fighter& f) {
                 Tesseract_RecordContribution(TESS_RECRUIT_NABOORU, TESS_OUTCOME_GUARD);
                 Tesseract_DimmingWardStrike(play, charge.contact, charge.ally, nullptr);
                 FinishWatchfulBlock(play, f, charge.contact, charge.id);
+                // A committed stance charge makes this guard used, even if its other charge expires.
+                f.guardDrawback.broken = 0;
+                if (charge.spell && f.guardDrawback.hollow) {
+                    ExtendGuardRecovery(f);
+                    stance.hollowGuardSpent = true;
+                }
                 Tesseract_RecordRedoubtProtection(play, &f.actor, charge.id, charge.ally);
             }
         }
@@ -3739,6 +3783,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.wardNeedleShotCopy = 0;
     f.crazegrip.intentCopy = f.crazegrip.shotCopy = 0;
     if (!keepFieldEffects || !f.keptVow.ticks) f.keptVow = {};
+    f.guardDrawback = {};
     f.brightchannelTarget = nullptr;
     f.riposteSwing = {};
     f.counterpartStagger = {};
@@ -4307,6 +4352,7 @@ void Update(Actor* actor, PlayState* play) {
         Tesseract_UpdateCompanionTalk(play, actor, id);
     }
     if (id == TESS_RECRUIT_NABOORU) FinishWatchfulBlock(play, f);
+    ResolveGuardDrawbacks(play, f);
     ResolveShieldStance(play, f);
     if (id == TESS_RECRUIT_BIGGORON) ResolveForgeDoor(play, f);
     u8 thirdBeatStagger = 0;
@@ -4360,6 +4406,13 @@ void Update(Actor* actor, PlayState* play) {
     ResolveMirrorReturn(play, f);
     UpdateKeptVow(play, f);
     if (f.guarding && --f.guarding == 0) {
+        if (f.guardDrawback.broken) ExtendGuardRecovery(f);
+        // Stance holds Basic until this update. Preserve the spent delay beyond that hold,
+        // without adding it twice for a late block or lengthening a canceled stance.
+        if (f.shieldStance.hollowGuardSpent) {
+            f.cooldown = std::max<int>(f.cooldown, TesseractGear::GuardDrawbackTicks + 1);
+        }
+        f.guardDrawback = {};
         f.mirrorProjectile = nullptr;
         f.shieldStance = {};
     } else if (f.shieldStance.ticks) {
@@ -5157,6 +5210,10 @@ void TesseractGear::ClearStolenTime() {
     if (auto* ruto = active[TESS_RECRUIT_RUTO]) ruto->stolenTime = {};
 }
 
+void TesseractGear::ClearGuardDrawbacks() {
+    if (auto* nabooru = active[TESS_RECRUIT_NABOORU]) nabooru->guardDrawback = {};
+}
+
 void TesseractGear::ClearKeptVow() {
     if (auto* nabooru = active[TESS_RECRUIT_NABOORU]) nabooru->keptVow = {};
 }
@@ -5340,6 +5397,7 @@ void Tesseract_ClearGearDefense(u8 fighter) {
         active[fighter]->lightReturnsBubble = nullptr;
     }
     if (fighter == TESS_RECRUIT_NAVI) dawnRelayMarks.clear();
+    if (fighter == TESS_RECRUIT_NABOORU) TesseractGear::ClearGuardDrawbacks();
     if (fighter == TESS_RECRUIT_NABOORU) TesseractGear::ClearKeptVow();
     if (fighter == TESS_RECRUIT_IMPA) TesseractGear::ClearOathweight();
     if (fighter == TESS_RECRUIT_SHEIK) TesseractGear::ClearWardNeedle();
@@ -5973,6 +6031,8 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
     }
     if (id == TESS_RECRUIT_NABOORU) {
         f.keptVow = {};
+        // The paid order replaces the old cooldown, but a consumed stop still needs to settle.
+        if (f.guarding) f.guardDrawback = {};
         if (!Tesseract_TrialRunning()) f.keptVow.copy = TesseractGear::WornKeptVowCopy();
     }
     if (id == TESS_RECRUIT_NABOORU && f.solarWard.ticks) f.solarWard = {};
@@ -6342,6 +6402,45 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     return damage;
 }
 
+bool GuardBodyContact(PlayState* play, Fighter& f, const Collider* attack, const ColliderInfo* attackInfo,
+                      const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit, bool peerShield = false) {
+    if ((!peerShield && (attack->atFlags & AT_BOUNCED)) || !attack->actor->update || attack->actor->init ||
+        (attack->actor->room >= 0 && attack->actor->room != play->roomCtx.curRoom.num) ||
+        receiver->shape != COLSHAPE_CYLINDER || receiverInfo != &reinterpret_cast<const ColliderCylinder*>(receiver)->info ||
+        !Clear(play, Origin(f), hit)) return false;
+    if (attack->actor->id == ACTOR_EN_ANUBICE_FIRE) {
+        const auto& fire = *reinterpret_cast<const EnAnubiceFire*>(attack->actor);
+        if (attack != &fire.cylinder.base || attackInfo != &fire.cylinder.info ||
+            fire.actor.params != 0 || !fire.unk_15A || (!peerShield && (attack->atFlags & AT_HIT))) return false;
+    }
+    const Player* player = GET_PLAYER(play);
+    if (receiver->actor == &player->actor) {
+        return receiver == &player->cylinder.base && !player->invincibilityTimer &&
+               LivingAlly(play, TESS_RECRUIT_NONE) == receiver->actor;
+    }
+    for (u8 id : gSaveContext.ship.tesseract.activeParty) {
+        if (id && id < TESS_RECRUIT_COUNT && LivingAlly(play, id) == receiver->actor) {
+            return active[id] ? receiver == &active[id]->body.base : Tesseract_IsPilotAlly(receiver->actor);
+        }
+    }
+    return false;
+}
+
+bool HollowGuardSpell(PlayState* play, Fighter& f, const Collider* attack, const ColliderInfo* attackInfo,
+                      const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit) {
+    if (!f.guardDrawback.hollow) return false;
+    // A native shield also stamps AT_HIT. Only the actual stance peer can still be protected.
+    const auto& stance = f.shieldStance;
+    const bool peerShield = stance.ticks && receiver->actor != &GET_PLAYER(play)->actor &&
+                            stance.shieldFrame == play->gameplayFrames && stance.shieldContact == attack;
+    if (!GuardBodyContact(play, f, attack, attackInfo, receiver, receiverInfo, hit, peerShield) ||
+        Tesseract_CreatureMixedSlash(play, attack, receiver->actor)) return false;
+    const u8 affinity = TesseractGear::IncomingAffinity(*attack->actor, attackInfo->toucher.effect);
+    return affinity == TESS_AFFINITY_FIRE || affinity == TESS_AFFINITY_ICE || affinity == TESS_AFFINITY_MAGIC ||
+           Tesseract_CreatureLightRing(attack) || Tesseract_CreatureIceBolt(attack) ||
+           Tesseract_CreatureHoardedFire(attack);
+}
+
 bool AbsorbShieldStance(PlayState* play, Fighter& f, const Collider* attack, const ColliderInfo* attackInfo,
                        const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit) {
     auto& stance = f.shieldStance;
@@ -6379,6 +6478,7 @@ bool AbsorbShieldStance(PlayState* play, Fighter& f, const Collider* attack, con
     charge->contactFrame = frame;
     charge->hit = hit;
     charge->pending = true;
+    charge->spell = HollowGuardSpell(play, f, attack, attackInfo, receiver, receiverInfo, hit);
     NoteWatchfulBlock(play, f, attack, attackInfo, receiver, receiverInfo, true);
     return true;
 }
@@ -6395,27 +6495,8 @@ extern "C" void Tesseract_AnubisFireballSpawned(PlayState* play, const Actor* ca
 
 bool KeptVowContact(PlayState* play, Fighter& f, const Collider* attack, const ColliderInfo* attackInfo,
                     const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit) {
-    if (!f.keptVow.installed || !f.guarding || !LiveKeptVow(play, f) ||
-        (attack->atFlags & AT_BOUNCED) || !attack->actor->update || attack->actor->init ||
-        (attack->actor->room >= 0 && attack->actor->room != play->roomCtx.curRoom.num) ||
-        receiver->shape != COLSHAPE_CYLINDER || receiverInfo != &reinterpret_cast<const ColliderCylinder*>(receiver)->info ||
-        !Clear(play, Origin(f), hit)) return false;
-    if (attack->actor->id == ACTOR_EN_ANUBICE_FIRE) {
-        const auto& fire = *reinterpret_cast<const EnAnubiceFire*>(attack->actor);
-        if (attack != &fire.cylinder.base || attackInfo != &fire.cylinder.info ||
-            fire.actor.params != 0 || !fire.unk_15A || (attack->atFlags & AT_HIT)) return false;
-    }
-    const Player* player = GET_PLAYER(play);
-    if (receiver->actor == &player->actor) {
-        return receiver == &player->cylinder.base && !player->invincibilityTimer &&
-               LivingAlly(play, TESS_RECRUIT_NONE) == receiver->actor;
-    }
-    for (u8 id : gSaveContext.ship.tesseract.activeParty) {
-        if (id && id < TESS_RECRUIT_COUNT && LivingAlly(play, id) == receiver->actor) {
-            return active[id] ? receiver == &active[id]->body.base : Tesseract_IsPilotAlly(receiver->actor);
-        }
-    }
-    return false;
+    return f.keptVow.installed && f.guarding && LiveKeptVow(play, f) &&
+           GuardBodyContact(play, f, attack, attackInfo, receiver, receiverInfo, hit);
 }
 
 extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
@@ -6428,6 +6509,17 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
     Fighter* rauru = active[TESS_RECRUIT_RAURU];
     Fighter* nabooru = active[TESS_RECRUIT_NABOORU];
     if (receiver->acFlags & AC_HARD) {
+        if (nabooru && nabooru->guardDrawback.hollow) {
+            auto& guard = nabooru->guardDrawback;
+            if (receiver == &GET_PLAYER(play)->shieldQuad.base) guard.shieldFrame = play->gameplayFrames;
+            if (guard.contact == attack && guard.frame == play->gameplayFrames) guard.contact = nullptr;
+            // NoteWardShieldContact below vetoes the lead alone. Other hard surfaces veto both.
+            if (receiver != &GET_PLAYER(play)->shieldQuad.base) {
+                for (auto& charge : nabooru->shieldStance.charges) {
+                    if (charge.contact == attack && charge.contactFrame == play->gameplayFrames) charge.spell = false;
+                }
+            }
+        }
         // A later hard receiver on this very attack supersedes a provisional soft stop.
         if (nabooru && nabooru->keptVow.contact == attack && nabooru->keptVow.frame == play->gameplayFrames) {
             nabooru->keptVow = {};
@@ -6629,6 +6721,11 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                 }
             } else if (id == TESS_RECRUIT_NABOORU) {
                 NoteWatchfulBlock(play, f, attack, attackInfo, receiver, receiverInfo, false);
+                if (realContact && HollowGuardSpell(play, f, attack, attackInfo, receiver, receiverInfo, *hit)) {
+                    f.guardDrawback.contact = attack;
+                    f.guardDrawback.frame = play->gameplayFrames;
+                    f.guardDrawback.lead = target == &GET_PLAYER(play)->actor;
+                }
             }
             if (vowed) {
                 f.keptVow.contact = attack;

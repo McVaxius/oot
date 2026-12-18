@@ -27,7 +27,8 @@ enum Effect {
     BurstStride = 87, MissedInterruptWindup = 88,
     RevealedHitDamage = 89, RangedRevealTime = 90, RipplingLineDamage = 91,
     TetherSlowReduction = 92, CircleGuardSpellWard = 93, GuardWindupResistance = 94, WardNeedleSpellResistance = 95,
-    OverwatcherFollowup = 96, WatchfulFriendSpellWard = 97, IceEscapeProgress = 98, AllEffectCount
+    OverwatcherFollowup = 96, WatchfulFriendSpellWard = 97, IceEscapeProgress = 98,
+    HollowGuardRecovery = 99, BrokenRhythmRecovery = 100, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -197,6 +198,10 @@ constexpr int KeptVowRecoveryTicks = 8;
 constexpr u8 KeptVowActiveTicks = 60;
 u32 WornKeptVowCopy();
 void ClearKeptVow();
+constexpr u8 GuardDrawbackTicks = 6;
+u32 WornHollowGuardCopy();
+u32 WornBrokenRhythmCopy();
+void ClearGuardDrawbacks();
 s32 EmptyHallAimBonus();
 bool WornWardingBell(u8 fighter);
 bool WornSafePassage();

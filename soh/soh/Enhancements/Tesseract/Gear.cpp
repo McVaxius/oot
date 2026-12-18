@@ -102,7 +102,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Burst movement", "Missed interrupt delay",
                                    "Revealed damage", "Distant reveal", "Displaced tether damage", "Tether Slow reduction",
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
-                                   "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape" };
+                                   "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape",
+                                   "Spell block recovery", "Unused guard recovery" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -133,7 +134,7 @@ enum class Stream : u32 {
     BossVeilsunderPrefix = 78, BossFarLanternSuffix = 79,
     BossRipplingLinePrefix = 80, BossRushingWaterSuffix = 81, BossCircleGuardPrefix = 82, BossGuardedThoughtSuffix = 83,
     BossWardNeedlePrefix = 84, BossOverwatcherPrefix = 85, BossWatchfulFriendSuffix = 86,
-    BossWinterDoorSuffix = 87
+    BossWinterDoorSuffix = 87, BossHollowGuardPrefix = 88, BossBrokenRhythmSuffix = 89
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -246,6 +247,9 @@ constexpr u16 OathweightRules = 94;
 constexpr u8 OathweightPrefix = 91;
 constexpr u16 CrazegripRules = 94;
 constexpr u8 CrazegripPrefix = 92;
+constexpr u16 GuardDrawbackRules = 108;
+constexpr u8 HollowGuardPrefix = 90;
+constexpr u8 BrokenRhythmSuffix = 91;
 
 struct NamedDrawback {
     u8 id;
@@ -302,6 +306,10 @@ constexpr NamedDrawback NamedDrawbacks[] = {
       BurstStride, Rare, 33, BaseBit(TESS_SHADOW_TREADS), OathweightRules, true },
     { CrazegripPrefix, "Crazegrip", "Missed needle interrupt: next basic takes 4 extra ticks",
       MissedInterruptWindup, Rare, CrazegripTicks, BaseBit(TESS_NEEDLE_SET), CrazegripRules, true },
+    { HollowGuardPrefix, "Hollow Guard", "Spell recoil +6t", HollowGuardRecovery, Magic, GuardDrawbackTicks,
+      BaseBit(TESS_SPIRIT_MIRROR), GuardDrawbackRules, true },
+    { BrokenRhythmSuffix, "of Broken Rhythm", "Unused guard +6t", BrokenRhythmRecovery, Magic, GuardDrawbackTicks,
+      BaseBit(TESS_SPIRIT_MIRROR), GuardDrawbackRules },
 };
 
 static const NamedDrawback* FindNamedDrawback(u8 id, bool prefix) {
@@ -752,6 +760,9 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
         return compact ? "Windup resist +25%" :
                          "Nabooru gains 25% spell resistance while winding up a guard.";
     }
+    if (copy.suffix == BrokenRhythmSuffix && !compact) {
+        return "A guard that expires unused takes 6 extra ticks to recover.";
+    }
     if (copy.suffix == WinterDoorId) {
         return compact ? "Ice escape +25%" :
                          "When an enemy hit freezes the lead, escape starts 25% complete.";
@@ -935,6 +946,10 @@ static bool CompensatesPenalty(Effect penalty, int benefit) {
 }
 
 static bool ValidNamedDrawback(const TesseractGearCopy& copy, const NamedDrawback& drawback) {
+    if (drawback.effect == HollowGuardRecovery || drawback.effect == BrokenRhythmRecovery) {
+        if (copy.tier[0] != Magic || copy.affix[2] || (copy.affix[1] != Stamina && copy.affix[1] != Armor) ||
+            (drawback.prefix ? copy.suffix != 0 : copy.prefix != 0)) return false;
+    }
     if (drawback.effect == StolenTimeWindup && (copy.tier[0] != Rare || copy.affix[2])) return false;
     if ((drawback.effect == BurstStride || drawback.effect == MissedInterruptWindup) &&
         (copy.tier[0] != Rare || copy.affix[2])) return false;
@@ -981,7 +996,8 @@ bool ValidSignedAffix(s64 effect) {
            effect == -BasicCutDamage || effect == -GuardHitStagger || effect == -HeavyWindupPushback
            || effect == -WaterTechniqueDamage || effect == -OwnPotionHealing || effect == -PostEvasionStagger ||
            effect == -StolenTimeWindup ||
-           effect == -BurstStride || effect == -MissedInterruptWindup;
+           effect == -BurstStride || effect == -MissedInterruptWindup ||
+           effect == -HollowGuardRecovery || effect == -BrokenRhythmRecovery;
 }
 
 bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete) {
@@ -1268,6 +1284,18 @@ u32 WornWatchfulFriendCopy() {
     return mirror && mirror->suffix == WatchfulFriendId && ValidSuffix(*mirror, WatchfulFriendId) ? mirror->id : 0;
 }
 
+u32 WornHollowGuardCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < GuardDrawbackRules) return 0;
+    const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
+    return mirror && mirror->prefix == HollowGuardPrefix && ValidPrefix(*mirror, HollowGuardPrefix) ? mirror->id : 0;
+}
+
+u32 WornBrokenRhythmCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < GuardDrawbackRules) return 0;
+    const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
+    return mirror && mirror->suffix == BrokenRhythmSuffix && ValidSuffix(*mirror, BrokenRhythmSuffix) ? mirror->id : 0;
+}
+
 u32 WornKeptVowCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < KeptVowRules) return 0;
     const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
@@ -1415,6 +1443,11 @@ bool EquippedArtifact(u8 fighter, ArtifactEffect effect) {
     }
     return false;
 }
+static bool HasGuardDrawback(const TesseractGearCopy& copy) {
+    return copy.base == TESS_SPIRIT_MIRROR &&
+           (copy.prefix == HollowGuardPrefix || copy.suffix == BrokenRhythmSuffix);
+}
+
 bool Equip(u32 id, u8 fighter, u8 slot) {
     auto* c = Find(id);
     if (!c || !Recruited(fighter) || !Eligible(fighter, *c) || slot >= TESS_GEAR_SLOT_COUNT) return false;
@@ -1436,6 +1469,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(prior->id);
         if (prior != c && prior->prefix == RipplingLineId) ClearRipplingLine();
         if (prior != c && prior->prefix == CircleGuardId) ClearCircleGuard();
+        if (prior != c && HasGuardDrawback(*prior)) ClearGuardDrawbacks();
         if (prior != c && prior->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
         if (prior != c && prior->prefix == OverwatcherId) ClearOverwatcher();
         if (prior != c && prior->suffix == StolenTimeSuffix) ClearStolenTime();
@@ -1449,6 +1483,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
     if (base.twoHanded) {
         if (auto* off = Worn(fighter, TESS_OFF_HAND)) {
             if (off->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(off->id);
+            if (HasGuardDrawback(*off)) ClearGuardDrawbacks();
             if (off->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
             off->wearer = 0;
         }
@@ -1469,6 +1504,7 @@ bool Unequip(u32 id) {
     if (c->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(c->id);
     if (c->prefix == RipplingLineId) ClearRipplingLine();
     if (c->prefix == CircleGuardId) ClearCircleGuard();
+    if (HasGuardDrawback(*c)) ClearGuardDrawbacks();
     if (c->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
     if (c->prefix == OverwatcherId) ClearOverwatcher();
     if (c->suffix == StolenTimeSuffix) ClearStolenTime();
@@ -1680,6 +1716,9 @@ std::string Detail(const TesseractGearCopy& c) {
         const char* value = c.prefix == MarkedFocusId
                                 ? "Paid Rauru Light or Din's Fire on revealed weakness: restores 2 spent Mana"
                                 : PrefixValue(c);
+        if (c.prefix == HollowGuardPrefix) {
+            value = "A guard that absorbs a spell takes 6 extra ticks to recover.";
+        }
         if (c.prefix == OverwatcherId) {
             value = "When Saria's aimed arrow interrupts a windup, the next hit on that foe by another "
                     "fighter deals +1 damage within 80 ticks.";
@@ -1915,6 +1954,7 @@ static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng, bool 
         if (rules < drawback.rules || (count && drawback.rules != selectedRules)) break;
         if (!drawback.prefix && (drawback.id == NarrowLedgeSuffix || drawback.id == StolenTimeSuffix)) continue;
         if (drawback.prefix && (drawback.id == OathweightPrefix || drawback.id == CrazegripPrefix)) continue;
+        if (drawback.effect == HollowGuardRecovery || drawback.effect == BrokenRhythmRecovery) continue;
         if (boss != (drawback.rules == RemedyTechniqueDrawbackRules)) continue;
         if (drawback.prefix ? copy.prefix && !competesWithPrefix(drawback.id) : copy.suffix != 0) continue;
         for (int i = 0; i < 2 && copy.affix[i] < 0; ++i) {
@@ -2367,6 +2407,20 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= WinterDoorRules &&
         !copy.suffix && ValidSuffix(copy, WinterDoorId) && Dice(Stream::BossWinterDoorSuffix, claim)() % 3 == 0) {
         copy.suffix = WinterDoorId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= GuardDrawbackRules &&
+        copy.base == TESS_SPIRIT_MIRROR && !copy.prefix && !copy.suffix && !copy.artifact &&
+        copy.tier[0] == Magic && copy.affix[0] == -SpellWard && copy.tier[1] == Rare &&
+        (copy.affix[1] == Stamina || copy.affix[1] == Armor) && !copy.affix[2]) {
+        auto named = copy;
+        if (Dice(Stream::BossHollowGuardPrefix, claim)() % 3 == 0) {
+            named.prefix = HollowGuardPrefix;
+            named.affix[0] = -HollowGuardRecovery;
+        } else if (Dice(Stream::BossBrokenRhythmSuffix, claim)() % 3 == 0) {
+            named.suffix = BrokenRhythmSuffix;
+            named.affix[0] = -BrokenRhythmRecovery;
+        }
+        if (ValidNamedDrawbackRoll(named, true)) copy = named;
     }
     Grant(copy, claim);
     Play_PerformSave(play);
