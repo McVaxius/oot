@@ -102,7 +102,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Burst movement", "Missed interrupt delay",
                                    "Revealed damage", "Distant reveal", "Displaced tether damage", "Tether Slow reduction",
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
-                                   "Interrupted foe follow-up" };
+                                   "Interrupted foe follow-up", "Protected ally spell ward" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -132,7 +132,7 @@ enum class Stream : u32 {
     BossOathweightPrefix = 76, BossCrazegripPrefix = 77,
     BossVeilsunderPrefix = 78, BossFarLanternSuffix = 79,
     BossRipplingLinePrefix = 80, BossRushingWaterSuffix = 81, BossCircleGuardPrefix = 82, BossGuardedThoughtSuffix = 83,
-    BossWardNeedlePrefix = 84, BossOverwatcherPrefix = 85
+    BossWardNeedlePrefix = 84, BossOverwatcherPrefix = 85, BossWatchfulFriendSuffix = 86
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -596,6 +596,8 @@ constexpr u8 SecondWatchId = 64;
 constexpr u8 SharedTorchId = 67;
 constexpr u8 OpenPalmId = 70;
 constexpr u8 SecondBreathId = 41;
+constexpr u8 WatchfulFriendId = 42;
+constexpr u16 WatchfulFriendRules = 105;
 constexpr u8 SmallMercyId = 71;
 constexpr u8 AnsweredCallId = 80;
 constexpr u16 AnsweredCallRules = 86;
@@ -664,6 +666,9 @@ constexpr SuffixEntry SharedTorch = {
 constexpr SuffixEntry OpenPalm = {
     "of the Open Palm", OpenPalmMana, 0, 0, BaseBit(TESS_PRISM_FOCUS), Legendary,
 };
+constexpr SuffixEntry WatchfulFriend = {
+    "of the Watchful Friend", WatchfulFriendSpellWard, 0, 0, BaseBit(TESS_SPIRIT_MIRROR), Rare,
+};
 constexpr SuffixEntry SecondBreath = {
     "of the Second Breath", SecondBreathCureRefund, SecondBreathManaRefund, 0, BaseBit(TESS_FIELD_BEAD), Rare,
 };
@@ -715,6 +720,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == SharedTorchId) return &SharedTorch;
     if (suffix == OpenPalmId) return &OpenPalm;
     if (suffix == SecondBreathId) return &SecondBreath;
+    if (suffix == WatchfulFriendId) return &WatchfulFriend;
     if (suffix == SmallMercyId) return &SmallMercy;
     if (suffix == KeptVowId) return &KeptVow;
     if (suffix == AnsweredCallId) return &AnsweredCall;
@@ -813,6 +819,10 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
                "-frame weakness reveal: the first ally to hurt that foe with a matching arrow or companion hit " +
                "gains a " + std::to_string(SharedTorchWardFrames) + "-frame one-hit ward.";
     }
+    if (copy.suffix == WatchfulFriendId) {
+        return compact ? "Ally ward +20%" :
+                         "Block for a nearby ally to give them +20% spell resistance for 60 field ticks.";
+    }
     if (copy.suffix == SecondBreathId) {
         const auto mana = std::to_string(SecondBreathManaRefund);
         return compact ? "Small Mercy cure restores " + mana + " MP" :
@@ -875,6 +885,7 @@ Effect SuffixStat(const TesseractGearCopy& copy) {
 }
 
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
+    if (suffix == WatchfulFriendId && copy.tier[0] != Rare) return false;
     if ((suffix == FarLanternId || suffix == RushingWaterId || suffix == GuardedThoughtId) &&
         copy.tier[0] != Magic) return false;
     if (const auto* drawback = FindNamedDrawback(suffix, false)) return ValidNamedDrawback(copy, *drawback);
@@ -1232,6 +1243,12 @@ u32 WornStolenTimeCopy() {
     return tether && tether->suffix == StolenTimeSuffix && ValidSuffix(*tether, StolenTimeSuffix) ? tether->id : 0;
 }
 
+u32 WornWatchfulFriendCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < WatchfulFriendRules) return 0;
+    const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
+    return mirror && mirror->suffix == WatchfulFriendId && ValidSuffix(*mirror, WatchfulFriendId) ? mirror->id : 0;
+}
+
 u32 WornKeptVowCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < KeptVowRules) return 0;
     const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
@@ -1400,6 +1417,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(prior->id);
         if (prior != c && prior->prefix == RipplingLineId) ClearRipplingLine();
         if (prior != c && prior->prefix == CircleGuardId) ClearCircleGuard();
+        if (prior != c && prior->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
         if (prior != c && prior->prefix == OverwatcherId) ClearOverwatcher();
         if (prior != c && prior->suffix == StolenTimeSuffix) ClearStolenTime();
         if (prior != c && prior->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(prior->id);
@@ -1412,6 +1430,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
     if (base.twoHanded) {
         if (auto* off = Worn(fighter, TESS_OFF_HAND)) {
             if (off->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(off->id);
+            if (off->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
             off->wearer = 0;
         }
     }
@@ -1431,6 +1450,7 @@ bool Unequip(u32 id) {
     if (c->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(c->id);
     if (c->prefix == RipplingLineId) ClearRipplingLine();
     if (c->prefix == CircleGuardId) ClearCircleGuard();
+    if (c->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
     if (c->prefix == OverwatcherId) ClearOverwatcher();
     if (c->suffix == StolenTimeSuffix) ClearStolenTime();
     if (c->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(c->id);
@@ -1619,6 +1639,7 @@ s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const Col
         if (affinity != TESS_AFFINITY_MAGIC) resistance += sheet.effective[TESS_AFFINITY_MAGIC];
         resistance += Tesseract_CircleGuardResistance(play, fighter, &target);
         resistance += Tesseract_LightReturnsResistance(play, fighter, &target);
+        resistance += Tesseract_WatchfulFriendResistance(play, fighter, &target);
         resistance += Tesseract_GuardedThoughtResistance(play, fighter, &target);
         if (affinity == TESS_AFFINITY_FIRE) resistance += SummitResistance(play, fighter, target);
     }
@@ -1649,7 +1670,7 @@ std::string Detail(const TesseractGearCopy& c) {
                     "by 25 points for 60 frames.";
         }
         if (c.prefix == CircleGuardId) {
-            value = "Land a shield counter to give Nabooru +20% spell resistance for 60 field ticks.";
+            value = "A shield counter grants the wearer +20% spell resistance for 60 field ticks.";
         }
         if (c.prefix == RipplingLineId) {
             value = "Push, pull or carry a tethered foe. Water Follow-up or Current Sweep deals +1 damage "
@@ -2319,6 +2340,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= OverwatcherRules &&
         !copy.prefix && ValidPrefix(copy, OverwatcherId) && Dice(Stream::BossOverwatcherPrefix, claim)() % 3 == 0) {
         copy.prefix = OverwatcherId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= WatchfulFriendRules &&
+        !copy.suffix && ValidSuffix(copy, WatchfulFriendId) && Dice(Stream::BossWatchfulFriendSuffix, claim)() % 3 == 0) {
+        copy.suffix = WatchfulFriendId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

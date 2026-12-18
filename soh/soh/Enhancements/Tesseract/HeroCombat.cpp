@@ -583,6 +583,7 @@ static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* 
         resistance += sheet.effective[TESS_AFFINITY_MAGIC];
     if (gPlayState && (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE || type == TESS_AFFINITY_MAGIC)) {
         resistance += Tesseract_LightReturnsResistance(gPlayState, 0, &GET_PLAYER(gPlayState)->actor);
+        resistance += Tesseract_WatchfulFriendResistance(gPlayState, 0, &GET_PLAYER(gPlayState)->actor);
     }
     if (type == TESS_AFFINITY_FIRE && gPlayState)
         resistance += TesseractGear::SummitResistance(gPlayState, 0, GET_PLAYER(gPlayState)->actor);

@@ -2950,6 +2950,7 @@ void TickSuffixField(PlayState* play) {
         const int resistance = std::clamp(sheet.effective[TESS_AFFINITY_FIRE] + sheet.effective[TESS_AFFINITY_MAGIC] +
                                           Tesseract_CircleGuardResistance(play, fighter, actor) +
                                           Tesseract_LightReturnsResistance(play, fighter, actor) +
+                                          Tesseract_WatchfulFriendResistance(play, fighter, actor) +
                                           Tesseract_GuardedThoughtResistance(play, fighter, actor) +
                                           TesseractGear::SummitResistance(play, fighter, *actor) +
                                           Tesseract_BreakwaterResistance(play, fighter, actor, TESS_AFFINITY_FIRE),
@@ -3552,6 +3553,7 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
         const int resist = std::clamp(sheet.effective[TESS_AFFINITY_ICE] + sheet.effective[TESS_AFFINITY_MAGIC] +
                                           Tesseract_CircleGuardResistance(play, fighter, target) +
                                           Tesseract_LightReturnsResistance(play, fighter, target) +
+                                          Tesseract_WatchfulFriendResistance(play, fighter, target) +
                                           Tesseract_GuardedThoughtResistance(play, fighter, target), -50, 75);
         const float element = Tesseract_FieldGuardDamage(play, attack, target, 5.0f);
         return Tesseract_ResistDamageWithSteady(element, resist, steadyDamage);
@@ -3585,6 +3587,7 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
                                       summit + bell + breakwater +
                                       Tesseract_CircleGuardResistance(play, fighter, target) +
                                       Tesseract_LightReturnsResistance(play, fighter, target) +
+                                      Tesseract_WatchfulFriendResistance(play, fighter, target) +
                                       Tesseract_GuardedThoughtResistance(play, fighter, target), -50, 75);
     const float element = ring ? Tesseract_FieldGuardDamage(play, attack, target, damage) : 4.0f;
     const float adjusted = Tesseract_ResistDamageWithSteady(element, resistance, ring ? steadyDamage : nullptr);

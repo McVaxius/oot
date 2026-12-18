@@ -2,17 +2,19 @@
 
 ## 2026-12-17 · America/Toronto
 
-**285/400 verified (71.25%)** at resume. **115 remain**. The December 15 checkpoint `1f80a03a7` contains unfinished drafts. The last verified affix is Circle Guard in `f35d97896`.
+**286/400 verified (71.5%).** One equipment suffix passed today. **114 remain**. The December 15 checkpoint `1f80a03a7` contains unfinished drafts. They stay outside the verified count.
 
 | Affix pool | Opening | Verified | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 93 | 93/100 | 7 |
 | Creature suffixes | 61 | 61/100 | 39 |
 | Equipment prefixes | 60 | 60/100 | 40 |
-| Equipment suffixes | 71 | 71/100 | 29 |
-| **Total** | **285** | **285/400** | **115** |
+| Equipment suffixes | 71 | 72/100 | 28 |
+| **Total** | **285** | **286/400** | **114** |
 
-**Windows 141** remains usable. The source inputs, executable and symbol pairs match the earlier build. The first Forest check is Overwatcher’s, followed by Ward Needle on the same disposable profile. Both passed focused checks. Neither has verified live combat yet. Wound Collector still needs a second sting from the same enemy while its first Poison is active.
+**Windows 142** passed the Release build, deployment and private diagnostic link. Watchful Friend passed its live comparison. Nabooru blocked the first Ice hit in both runs. The second hit took 6 HP with the ward and 8 without it. The ward lasted 60 active updates. The separate selection compiled with both Spirit Mirror descriptions corrected to avoid revealing a recruit’s name.
+
+Borrowed Moment passed 7,601 focused checks. The first live run showed the ordinary 34-update cast but the warning came before the Hookshot input. The faster follow-up still needs live proof. On **Windows 141**, Overwatcher’s and Ward Needle each produced real interrupts. Their follow-up arrows did not register on the intended enemy in time. Wound Collector still needs a second damaging sting during the original Poison window.
 
 **Estimated time to the Windows RC** remains 13–16 active development days at the previous planning rate of 12 verified entries per active day. That allows about 10 days for affixes and 3–6 days for remaining field checks, regressions and integrated acceptance. There is no new full day of work to recalibrate that rate. Four of six RC stages have passed. The estimate excludes Stage 6 modeling, animation and visual approval. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 

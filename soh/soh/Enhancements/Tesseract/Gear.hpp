@@ -27,7 +27,7 @@ enum Effect {
     BurstStride = 87, MissedInterruptWindup = 88,
     RevealedHitDamage = 89, RangedRevealTime = 90, RipplingLineDamage = 91,
     TetherSlowReduction = 92, CircleGuardSpellWard = 93, GuardWindupResistance = 94, WardNeedleSpellResistance = 95,
-    OverwatcherFollowup = 96, AllEffectCount
+    OverwatcherFollowup = 96, WatchfulFriendSpellWard = 97, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -213,6 +213,9 @@ constexpr u8 CircleGuardTicks = 60;
 constexpr int CircleGuardResistancePercent = 20;
 u32 WornCircleGuardCopy();
 void ClearCircleGuard();
+constexpr u8 WatchfulFriendTicks = 60;
+constexpr int WatchfulFriendResistancePercent = 20;
+u32 WornWatchfulFriendCopy();
 u32 WornOverwatcherCopy();
 void ClearOverwatcher();
 u32 WornStolenTimeCopy();

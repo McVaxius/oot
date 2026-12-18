@@ -432,6 +432,20 @@ struct CircleGuard {
     u32 copy;
     s16 scene;
 } circleGuard;
+struct WatchfulFriend {
+    Actor* wearer;
+    u32 copy;
+    s16 scene;
+    s8 room;
+    u32 shieldFrame;
+    struct Ally {
+        FieldResistanceGrant ward;
+        Actor* pending;
+        const Collider* confirmation;
+        u32 frame;
+    };
+    std::array<Ally, TESS_RECRUIT_COUNT> allies;
+} watchfulFriend;
 struct BreakwaterGrant {
     FieldResistanceGrant protection;
     const Actor* caster;
@@ -517,6 +531,14 @@ bool LiveCircleGuard(PlayState* play) {
            play->roomCtx.curRoom.num == circleGuard.protection.room &&
            LivingAlly(play, TESS_RECRUIT_NABOORU) == circleGuard.protection.recipient &&
            TesseractGear::WornCircleGuardCopy() == circleGuard.copy;
+}
+
+bool LiveWatchfulFriend(PlayState* play) {
+    const auto& guard = watchfulFriend;
+    return guard.copy && !Tesseract_TrialRunning() && !play->roomCtx.status && !play->transitionTrigger &&
+           !play->transitionMode && guard.scene == play->sceneNum && guard.room == play->roomCtx.curRoom.num &&
+           guard.wearer == LivingAlly(play, TESS_RECRUIT_NABOORU) &&
+           TesseractGear::WornWatchfulFriendCopy() == guard.copy;
 }
 
 bool LiveLightReturns(PlayState* play) {
@@ -1383,6 +1405,59 @@ Actor* NearbyWardAlly(PlayState* play, Fighter& f, u8 id, TesseractFighterSheet&
     return Clear(play, Origin(f), body) ? ally : nullptr;
 }
 
+// Snapshot the actual denied body hit. A guard pose, the guard's target and later
+// duplicate contacts suppressed by blockedThreat do not establish a protected ally.
+void NoteWatchfulBlock(PlayState* play, Fighter& f, const Collider* attack, const ColliderInfo* attackInfo,
+                       const Collider* receiver, const ColliderInfo* receiverInfo, bool deferred) {
+    if (!watchfulFriend.copy || !f.guarding || watchfulFriend.wearer != &f.actor ||
+        receiver->actor == &f.actor || regrouping || !LiveWatchfulFriend(play) ||
+        receiver->shape != COLSHAPE_CYLINDER || receiverInfo != &reinterpret_cast<const ColliderCylinder*>(receiver)->info ||
+        (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) || (receiverInfo->bumperFlags & BUMP_NO_DAMAGE) ||
+        attackInfo->toucher.damage <= receiverInfo->bumper.defense) return;
+
+    const auto& party = gSaveContext.ship.tesseract.activeParty;
+    for (u8 id : { static_cast<u8>(TESS_RECRUIT_NONE), party[0], party[1] }) {
+        if (id >= TESS_RECRUIT_COUNT || LivingAlly(play, id) != receiver->actor) continue;
+        if (id == TESS_RECRUIT_NONE) {
+            const auto* player = GET_PLAYER(play);
+            if (receiver != &player->cylinder.base || player->invincibilityTimer ||
+                (attack->atFlags & AT_BOUNCED)) return;
+        } else if (active[id] ? receiver != &active[id]->body.base : !Tesseract_IsPilotAlly(receiver->actor)) {
+            return;
+        }
+        // Each admission site already checked the guard's native ally range.
+        // A single reflected projectile may overlap Nabooru before the protected body.
+        if (deferred && !f.shieldStance.ticks &&
+            std::any_of(watchfulFriend.allies.begin(), watchfulFriend.allies.end(), [&](const auto& prior) {
+                return prior.pending && prior.frame == play->gameplayFrames && prior.confirmation == attack;
+            })) return;
+
+        auto& ally = watchfulFriend.allies[id];
+        ally.pending = receiver->actor;
+        ally.confirmation = deferred ? attack : nullptr;
+        ally.frame = play->gameplayFrames;
+        return;
+    }
+}
+
+// Resolve after the full collision pass. Mirror returns and Shield Stance must
+// also have committed this exact attack through their native guard paths.
+void FinishWatchfulBlock(PlayState* play, Fighter& f, const Collider* confirmed = nullptr,
+                         u8 protectedId = TESS_RECRUIT_COUNT) {
+    if (watchfulFriend.wearer != &f.actor || !LiveWatchfulFriend(play)) return;
+    for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+        auto& ally = watchfulFriend.allies[id];
+        if (!ally.pending || ally.confirmation != confirmed || ally.frame != play->gameplayFrames ||
+            (protectedId != TESS_RECRUIT_COUNT && protectedId != id)) continue;
+        Actor* target = ally.pending;
+        ally.pending = nullptr;
+        if ((id == TESS_RECRUIT_NONE && watchfulFriend.shieldFrame == ally.frame) ||
+            LivingAlly(play, id) != target) continue;
+        ally.ward = { target, ally.frame, watchfulFriend.room, TesseractGear::WatchfulFriendTicks };
+        Spark(play, target->focus.pos, f.kit->color);
+    }
+}
+
 bool IsMirrorReturn(u8 action) {
     return action == TESS_ACTION_L40 || action == TESS_ACTION_L100;
 }
@@ -1534,6 +1609,7 @@ void ResolveMirrorReturn(PlayState* play, Fighter& f) {
         }
     }
     if (Mastered(id)) f.temperedGuard = 180;
+    FinishWatchfulBlock(play, f, &fire.cylinder.base);
     GiveSolarWard(play, f);
     if (aimed) Audio_PlayActorSound2(ball, NA_SE_IT_SHIELD_REFLECT_SW);
     Spark(play, f.mirrorHit, f.kit->color);
@@ -3173,6 +3249,17 @@ void Fire(PlayState* play, Fighter& f) {
             f.ward = f.action == TESS_ACTION_L100 ? 110 : 65;
         } else {
             f.guarding = f.burst ? 58 : shieldStance ? f.shieldStance.ticks : 23;
+            if (id == TESS_RECRUIT_NABOORU && !Tesseract_TrialRunning()) {
+                const auto copy = TesseractGear::WornWatchfulFriendCopy();
+                if (copy && !LiveWatchfulFriend(play)) {
+                    watchfulFriend = {};
+                    watchfulFriend.wearer = &f.actor;
+                    watchfulFriend.copy = copy;
+                    watchfulFriend.scene = play->sceneNum;
+                    watchfulFriend.room = play->roomCtx.curRoom.num;
+                    watchfulFriend.shieldFrame = play->gameplayFrames - 1;
+                }
+            }
             if (f.keptVow.copy && !f.keptVow.ticks) {
                 if (f.burst && LiveKeptVow(play, f)) f.keptVow.installed = true;
                 else f.keptVow = {};
@@ -3390,6 +3477,7 @@ void ResolveShieldStance(PlayState* play, Fighter& f) {
                 Spark(play, charge.hit, f.kit->color);
                 Tesseract_RecordContribution(TESS_RECRUIT_NABOORU, TESS_OUTCOME_GUARD);
                 Tesseract_DimmingWardStrike(play, charge.contact, charge.ally, nullptr);
+                FinishWatchfulBlock(play, f, charge.contact, charge.id);
                 Tesseract_RecordRedoubtProtection(play, &f.actor, charge.id, charge.ally);
             }
         }
@@ -4218,6 +4306,7 @@ void Update(Actor* actor, PlayState* play) {
     } else {
         Tesseract_UpdateCompanionTalk(play, actor, id);
     }
+    if (id == TESS_RECRUIT_NABOORU) FinishWatchfulBlock(play, f);
     ResolveShieldStance(play, f);
     if (id == TESS_RECRUIT_BIGGORON) ResolveForgeDoor(play, f);
     u8 thirdBeatStagger = 0;
@@ -4697,6 +4786,10 @@ void ForgetSharedTorchActor(void* ref) {
 }
 
 void Forget(void* ref) {
+    if (watchfulFriend.wearer == ref) watchfulFriend = {};
+    for (auto& ally : watchfulFriend.allies) {
+        if (ally.pending == ref || ally.ward.recipient == ref) ally = {};
+    }
     if (ref == circleGuard.protection.recipient) circleGuard = {};
     if (ref == lightReturns.caster || ref == lightReturns.protection.recipient) lightReturns = {};
     if (auto* rauru = active[TESS_RECRUIT_RAURU]; rauru && ref == rauru->lightReturnsBubble) {
@@ -4949,6 +5042,19 @@ void Register() {
         if (auto* f = active[TESS_RECRUIT_NABOORU]; f && f->circleReply.copy &&
             (f->blockedThreat != f->circleReply.attacker || !f->recentBlock ||
              (f->circleReply.released && frame + 1 != f->circleReply.impactFrame))) f->circleReply = {};
+        if (watchfulFriend.copy) {
+            if (!LiveWatchfulFriend(gPlayState)) {
+                watchfulFriend = {};
+            } else {
+                for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+                    auto& ally = watchfulFriend.allies[id];
+                    if (ally.frame != frame) ally.pending = nullptr;
+                    auto& ward = ally.ward;
+                    if (ward.recipient && (!LiveFieldResistance(gPlayState, id, ward) ||
+                        (resistanceTick && frame != ward.frame && --ward.ticks == 0))) ward = {};
+                }
+            }
+        }
         if (circleGuard.protection.recipient &&
             (!LiveCircleGuard(gPlayState) || (resistanceTick && frame != circleGuard.protection.frame &&
                                              --circleGuard.protection.ticks == 0))) circleGuard = {};
@@ -4986,6 +5092,7 @@ void Register() {
         }
     });
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
+        watchfulFriend = {};
         lightReturns = {};
         circleGuard = {};
         markedFocusReveals.clear();
@@ -5105,6 +5212,17 @@ void TesseractGear::ClearCircleGuard() {
     circleGuard = {};
 }
 
+int Tesseract_WatchfulFriendResistance(PlayState* play, u8 fighter, const Actor* recipient) {
+    return watchfulFriend.copy && fighter < TESS_RECRUIT_COUNT &&
+           FieldResistanceActive(play, fighter, recipient, watchfulFriend.allies[fighter].ward) &&
+           LiveWatchfulFriend(play) ? TesseractGear::WatchfulFriendResistancePercent : 0;
+}
+
+void Tesseract_ClearWatchfulFriend(u8 fighter) {
+    if (fighter == TESS_RECRUIT_NABOORU) watchfulFriend = {};
+    else if (fighter < TESS_RECRUIT_COUNT) watchfulFriend.allies[fighter] = {};
+}
+
 int Tesseract_CircleGuardResistance(PlayState* play, u8 fighter, const Actor* recipient) {
     return fighter == TESS_RECRUIT_NABOORU && play &&
            FieldResistanceActive(play, fighter, recipient, circleGuard.protection) && LiveCircleGuard(play)
@@ -5213,6 +5331,7 @@ void Tesseract_ClearSharedWell(u8 fighter) {
 }
 
 void Tesseract_ClearGearDefense(u8 fighter) {
+    Tesseract_ClearWatchfulFriend(fighter);
     if (fighter == TESS_RECRUIT_SARIA) TesseractGear::ClearOverwatcher();
     if (fighter == TESS_RECRUIT_NABOORU) TesseractGear::ClearCircleGuard();
     if (fighter == TESS_RECRUIT_RAURU || fighter == lightReturns.recipient) lightReturns = {};
@@ -6260,6 +6379,7 @@ bool AbsorbShieldStance(PlayState* play, Fighter& f, const Collider* attack, con
     charge->contactFrame = frame;
     charge->hit = hit;
     charge->pending = true;
+    NoteWatchfulBlock(play, f, attack, attackInfo, receiver, receiverInfo, true);
     return true;
 }
 
@@ -6333,6 +6453,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             }
             if (nabooru) {
                 NoteWardShieldContact(play, nabooru->shieldStance, attack);
+                if (watchfulFriend.copy) watchfulFriend.shieldFrame = play->gameplayFrames;
                 auto& solar = nabooru->solarWard;
                 if (solar.ticks) {
                     NoteWardShieldContact(play, solar, attack);
@@ -6401,6 +6522,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                 f.mirrorDamage = attackInfo->toucher.damage;
                 f.mirrorPending = true;
             }
+            NoteWatchfulBlock(play, f, attack, attackInfo, receiver, receiverInfo, true);
             return true;
         }
         if (id == TESS_RECRUIT_NABOORU && f.mirrorPending && threat != f.mirrorProjectile) continue;
@@ -6482,13 +6604,17 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                     if (!eligibleReflection || (attack->atFlags & AT_HIT) || !VisibleInRoom(play, threat) ||
                         (target == &GET_PLAYER(play)->actor && GET_PLAYER(play)->invincibilityTimer)) continue;
                     if (f.mirrorPending) {
-                        if (f.mirrorProjectile == threat) return true;
+                        if (f.mirrorProjectile == threat) {
+                            NoteWatchfulBlock(play, f, attack, attackInfo, receiver, receiverInfo, true);
+                            return true;
+                        }
                         continue;
                     }
                     // Keep the projectile enemy-aligned until Link's shield has also been checked.
                     f.mirrorProjectile = threat;
                     f.mirrorHit = *hit;
                     f.mirrorPending = true;
+                    NoteWatchfulBlock(play, f, attack, attackInfo, receiver, receiverInfo, true);
                     if (vowed) {
                         f.keptVow.contact = attack;
                         f.keptVow.frame = play->gameplayFrames;
@@ -6497,7 +6623,12 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                 }
                 const auto velocity = fire.actor.velocity;
                 ReflectAnubisFireball(fire, { -velocity.x, -velocity.y, -velocity.z });
-                if (eligibleReflection) GiveSolarWard(play, f);
+                if (eligibleReflection) {
+                    GiveSolarWard(play, f);
+                    NoteWatchfulBlock(play, f, attack, attackInfo, receiver, receiverInfo, false);
+                }
+            } else if (id == TESS_RECRUIT_NABOORU) {
+                NoteWatchfulBlock(play, f, attack, attackInfo, receiver, receiverInfo, false);
             }
             if (vowed) {
                 f.keptVow.contact = attack;
