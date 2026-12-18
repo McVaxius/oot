@@ -102,7 +102,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Burst movement", "Missed interrupt delay",
                                    "Revealed damage", "Distant reveal", "Displaced tether damage", "Tether Slow reduction",
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
-                                   "Interrupted foe follow-up", "Protected ally spell ward" };
+                                   "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -132,7 +132,8 @@ enum class Stream : u32 {
     BossOathweightPrefix = 76, BossCrazegripPrefix = 77,
     BossVeilsunderPrefix = 78, BossFarLanternSuffix = 79,
     BossRipplingLinePrefix = 80, BossRushingWaterSuffix = 81, BossCircleGuardPrefix = 82, BossGuardedThoughtSuffix = 83,
-    BossWardNeedlePrefix = 84, BossOverwatcherPrefix = 85, BossWatchfulFriendSuffix = 86
+    BossWardNeedlePrefix = 84, BossOverwatcherPrefix = 85, BossWatchfulFriendSuffix = 86,
+    BossWinterDoorSuffix = 87
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -232,6 +233,8 @@ constexpr u64 GroundFootGear =
 
 constexpr u16 RevealHoodRules = 96;
 constexpr u8 VeilsunderId = static_cast<u8>(MagicPrefix::Veilsunder);
+constexpr u8 WinterDoorId = 33;
+constexpr u16 WinterDoorRules = 107;
 constexpr u8 FarLanternId = 34;
 constexpr u16 RipplingLineRules = 98;
 constexpr u8 RipplingLineId = 46;
@@ -613,6 +616,9 @@ constexpr SuffixEntry RushingWater = {
 constexpr SuffixEntry GuardedThought = {
     "of Guarded Thought", GuardWindupResistance, 25, 0, BaseBit(TESS_FORGE_GAUNTLETS), Magic,
 };
+constexpr SuffixEntry WinterDoor = {
+    "of the Winter Door", IceEscapeProgress, 25, 0, BaseBit(TESS_LEATHER_WRAPS), Magic,
+};
 constexpr SuffixEntry FarLantern = {
     "of the Far Lantern", RangedRevealTime, 15, 0, BaseBit(TESS_TRAVELER_HOOD), Magic,
 };
@@ -700,6 +706,7 @@ constexpr SuffixEntry LastRemedy = {
 static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == RushingWaterId) return &RushingWater;
     if (suffix == GuardedThoughtId) return &GuardedThought;
+    if (suffix == WinterDoorId) return &WinterDoor;
     if (suffix == FarLanternId) return &FarLantern;
     if (suffix == static_cast<u8>(PouchSuffix::RescueBow)) return &RescueBow;
     if (suffix == static_cast<u8>(PouchSuffix::FirstAid)) return &FirstAid;
@@ -744,6 +751,10 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
     if (copy.suffix == GuardedThoughtId) {
         return compact ? "Windup resist +25%" :
                          "Nabooru gains 25% spell resistance while winding up a guard.";
+    }
+    if (copy.suffix == WinterDoorId) {
+        return compact ? "Ice escape +25%" :
+                         "When an enemy hit freezes the lead, escape starts 25% complete.";
     }
     if (copy.suffix == FarLanternId) {
         return compact ? "Far lock +15 ticks" :
@@ -886,7 +897,7 @@ Effect SuffixStat(const TesseractGearCopy& copy) {
 
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
     if (suffix == WatchfulFriendId && copy.tier[0] != Rare) return false;
-    if ((suffix == FarLanternId || suffix == RushingWaterId || suffix == GuardedThoughtId) &&
+    if ((suffix == WinterDoorId || suffix == FarLanternId || suffix == RushingWaterId || suffix == GuardedThoughtId) &&
         copy.tier[0] != Magic) return false;
     if (const auto* drawback = FindNamedDrawback(suffix, false)) return ValidNamedDrawback(copy, *drawback);
     const auto* entry = SuffixFor(suffix);
@@ -1029,6 +1040,7 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
+    if (copy.suffix == WinterDoorId && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == OverwatcherId && fighter != TESS_RECRUIT_SARIA) return false;
     if (copy.suffix == GuardedThoughtId && fighter != TESS_RECRUIT_NABOORU) return false;
     if ((copy.prefix == VeilsunderId || copy.suffix == FarLanternId) && fighter != TESS_RECRUIT_NONE) return false;
@@ -1160,6 +1172,13 @@ int GuardedThoughtBonus() {
     const auto* gloves = Worn(TESS_RECRUIT_NABOORU, TESS_HANDS);
     return gloves && gloves->suffix == GuardedThoughtId && Eligible(TESS_RECRUIT_NABOORU, *gloves) &&
            ValidSuffix(*gloves, GuardedThoughtId) ? GuardedThought.points : 0;
+}
+
+int WinterDoorBonus() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < WinterDoorRules) return 0;
+    const auto* wraps = Worn(TESS_RECRUIT_NONE, TESS_HANDS);
+    return wraps && wraps->suffix == WinterDoorId && Eligible(TESS_RECRUIT_NONE, *wraps) &&
+           ValidSuffix(*wraps, WinterDoorId) ? WinterDoor.points : 0;
 }
 
 u8 WornFarLanternTicks() {
@@ -2344,6 +2363,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= WatchfulFriendRules &&
         !copy.suffix && ValidSuffix(copy, WatchfulFriendId) && Dice(Stream::BossWatchfulFriendSuffix, claim)() % 3 == 0) {
         copy.suffix = WatchfulFriendId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= WinterDoorRules &&
+        !copy.suffix && ValidSuffix(copy, WinterDoorId) && Dice(Stream::BossWinterDoorSuffix, claim)() % 3 == 0) {
+        copy.suffix = WinterDoorId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

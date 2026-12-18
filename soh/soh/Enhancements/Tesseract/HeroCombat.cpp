@@ -410,6 +410,25 @@ extern "C" s32 Tesseract_HeroIceThreshold() {
                                                 : 100;
 }
 
+extern "C" void Tesseract_HeroWinterDoor(PlayState* play, Player* player) {
+    if (!play || !player || player != GET_PLAYER(play) || player->av2.actionVar2 != 0) return;
+    const auto& body = player->cylinder;
+    const Actor* source = body.base.ac;
+    const auto* hit = body.info.acHitInfo;
+    if (!hit || body.base.actor != &player->actor || !Hostile(source) ||
+        (source->room >= 0 && source->room != play->roomCtx.curRoom.num) ||
+        (body.base.acFlags & (AC_HARD | AC_NO_DAMAGE)) || (body.info.bumperFlags & BUMP_NO_DAMAGE) ||
+        hit->toucher.effect != HIT_SPECIAL_EFFECT_ICE || hit->toucher.damage <= body.info.bumper.defense ||
+        player->actor.category != ACTORCAT_PLAYER || gSaveContext.health <= 0 ||
+        (player->stateFlags1 & PLAYER_STATE1_DEAD) || play->roomCtx.status || play->transitionTrigger ||
+        play->transitionMode || Player_InCsMode(play) || Tesseract_TrialRunning()) return;
+
+    // Native escape breaks the ice when progress exceeds the threshold.
+    if (const int bonus = TesseractGear::WinterDoorBonus()) {
+        player->av2.actionVar2 = static_cast<s16>((Tesseract_HeroIceThreshold() + 1) * bonus / 100);
+    }
+}
+
 extern "C" f32 Tesseract_HeroKnockbackScale(bool hammerWindup, bool acceptedHit) {
     const f32 footing = 1.0f - SuffixBonus(0, CommonSuffix::FirmGround) * 0.01f;
     if (!hammerWindup || Tesseract_TrialRunning()) return footing;

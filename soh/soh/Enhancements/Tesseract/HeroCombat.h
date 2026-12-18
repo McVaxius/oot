@@ -33,6 +33,7 @@ void Tesseract_HeroLandEvasion(PlayState* play, Player* player);
 s8 Tesseract_HeroEvasionStagger(PlayState* play, Player* player);
 f32 Tesseract_HeroCombatSpeed(Player* player);
 s32 Tesseract_HeroIceThreshold(void);
+void Tesseract_HeroWinterDoor(PlayState* play, Player* player);
 f32 Tesseract_HeroKnockbackScale(bool hammerWindup, bool acceptedHit);
 s32 Tesseract_HeroLandingPace(void);
 void Tesseract_HeroShieldHit(PlayState* play, Collider* attacker, Collider* shield);

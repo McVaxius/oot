@@ -4979,6 +4979,8 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 const u32 hpSpentBefore = gSaveContext.ship.tesseract.fighters[0].hpSpent;
                 const bool wasGuarding = this->currentShield != PLAYER_SHIELD_NONE &&
                                          (this->stateFlags1 & PLAYER_STATE1_SHIELDING);
+                const bool newFreeze =
+                    sp4C == PLAYER_HIT_RESPONSE_FROZEN && this->actionFunc != Player_Action_8084FB10;
                 func_80837C0C(play, this, sp4C, knockbackSpeed, 5.0f, Actor_WorldYawTowardActor(ac, &this->actor), 20);
                 if (gSaveContext.health < healthBefore ||
                     gSaveContext.ship.tesseract.fighters[0].hpSpent > hpSpentBefore) {
@@ -4991,6 +4993,8 @@ s32 func_808382DC(Player* this, PlayState* play) {
                             const s8 staggerFrames = Tesseract_HeroEvasionStagger(play, this);
                             if (this->actionFunc == Player_Action_8084370C) {
                                 this->av2.actionVar2 = staggerFrames;
+                            } else if (newFreeze && this->actionFunc == Player_Action_8084FB10) {
+                                Tesseract_HeroWinterDoor(play, this);
                             }
                         }
                         Tesseract_CreatureCastAcceptedHit(play, &this->cylinder.base,

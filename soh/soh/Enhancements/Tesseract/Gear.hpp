@@ -27,7 +27,7 @@ enum Effect {
     BurstStride = 87, MissedInterruptWindup = 88,
     RevealedHitDamage = 89, RangedRevealTime = 90, RipplingLineDamage = 91,
     TetherSlowReduction = 92, CircleGuardSpellWard = 93, GuardWindupResistance = 94, WardNeedleSpellResistance = 95,
-    OverwatcherFollowup = 96, WatchfulFriendSpellWard = 97, AllEffectCount
+    OverwatcherFollowup = 96, WatchfulFriendSpellWard = 97, IceEscapeProgress = 98, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -187,6 +187,7 @@ u32 WornDawnRelayCopy();
 constexpr float OathweightSpeed = 0.67f;
 constexpr u8 OathweightRecoveryTicks = 6;
 u32 WornVeilsunderCopy();
+int WinterDoorBonus();
 u8 WornFarLanternTicks();
 u8 RushingWaterTicks(u8 fighter);
 int GuardedThoughtBonus();
