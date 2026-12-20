@@ -124,6 +124,7 @@ constexpr u16 CreatureWoundCollectorRules = 103;
 constexpr u16 CreatureBorrowedMomentRules = 104;
 constexpr u16 CreatureRivenTetherRules = 106;
 constexpr u16 CreatureRunningTrackRules = 112;
+constexpr u16 CreaturePathcuttingRules = 112;
 constexpr u16 CreatureBuriedHookRules = 117;
 constexpr u16 CreatureGuardRules = 119;
 constexpr u32 BellTollFrames = 60;
@@ -505,6 +506,8 @@ constexpr CreatureAffix Affixes[] = {
       "Water breaks a tether. Later tether breaks deal +1 damage", "Tether it again and land another Water Follow-up!" },
     { TESS_CREATURE_RUNNING_TRACK, Forest, "of the Running Track",
       "Runs one lap around four marked corners", "Watch the corners and meet it on the way back!" },
+    { TESS_CREATURE_PATHCUTTING, Forest, "Pathcutting",
+      "Cuts across your escape route after a missed dash", "Change direction when it turns after a miss!" },
     { TESS_CREATURE_BURIED_HOOK, Forest, "of the Buried Hook",
       "Fires a low hook that pulls one grounded fighter closer", "Block or sidestep the low hook!" },
     { TESS_CREATURE_LINKED_GUARD, Forest, "of the Linked Guard",
@@ -754,6 +757,7 @@ struct Encounter {
     RecentBurst riphunterBurst{};
     decltype(riphunterBurst) grudgingStagger{};
     ChaserDodge chaser{};
+    u32 pathcuttingFrame = 0;
     decltype(riphunterBurst) pouchSupply{};
     bool reviversBaneActive = false;
     u32 reviversBaneFrame = 0;
@@ -1007,6 +1011,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureBorrowedMomentRules && affix.id == TESS_CREATURE_BORROWED_MOMENT) continue;
         if (save.rulesVersion < CreatureRivenTetherRules && affix.id == TESS_CREATURE_RIVEN_TETHER) continue;
         if (save.rulesVersion < CreatureRunningTrackRules && affix.id == TESS_CREATURE_RUNNING_TRACK) continue;
+        if (save.rulesVersion < CreaturePathcuttingRules && affix.id == TESS_CREATURE_PATHCUTTING) continue;
         if (save.rulesVersion < CreatureBuriedHookRules && affix.id == TESS_CREATURE_BURIED_HOOK) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_LINKED_GUARD) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_IRON_RING) continue;
@@ -6549,6 +6554,66 @@ TesseractPackOrder OpenfieldOrder(PlayState* play, Actor* actor, bool ready, Vec
     return TESS_PACK_NO_ORDER;
 }
 } // namespace
+
+extern "C" bool Tesseract_PathcuttingStep(PlayState* play, Actor* wolf, s16 yaw, bool starting, bool cutting) {
+    if (Tesseract_CreatureAffix(wolf) != TESS_CREATURE_PATHCUTTING || !CastOwnerActive(play, wolf) ||
+        !FormationCombatLive(play) || !PackLeadStanding(wolf) ||
+        (wolf->bgCheckFlags & BGCHECKFLAG_WALL) || wolf->freezeTimer ||
+        (!starting && play->gameplayFrames - current.pathcuttingFrame != 1)) return false;
+
+    auto* target = &GET_PLAYER(play)->actor;
+    if (std::fabs(wolf->world.pos.y - target->world.pos.y) > OpenfieldMaxHeight ||
+        !ClearLine(play, CastMuzzle(*wolf), CastMuzzle(*target))) return false;
+    const f32 rate = R_UPDATE_RATE * 0.5f;
+    if (rate <= 0.0f) return false;
+    if (starting) {
+        if (!OpenfieldCorridor(play, wolf->world.pos, yaw, OpenfieldDashTravel * rate)) return false;
+    } else {
+        // Actor_UpdatePos adds the collision displacement to this update's committed velocity.
+        const auto& push = wolf->colChkInfo.displacement;
+        auto end = Along(wolf->world.pos, yaw, wolf->speedXZ * rate);
+        end.x += push.x;
+        end.z += push.z;
+        const f32 travel = Math_Vec3f_DistXZ(&wolf->world.pos, &end);
+        if (cutting && (!RootcallGrounded(play, target) || Actor_OtherIsTargeted(play, wolf) ||
+                        Actor_WorldDistXZToActor(wolf, target) < 40.0f + travel)) return false;
+        if (travel > 0.0f &&
+            !OpenfieldCorridor(play, wolf->world.pos, Math_Vec3f_Yaw(&wolf->world.pos, &end), travel)) return false;
+    }
+    current.pathcuttingFrame = play->gameplayFrames;
+    return true;
+}
+
+extern "C" bool Tesseract_PathcuttingTurn(PlayState* play, Actor* wolf, s16* yaw) {
+    if (Tesseract_CreatureAffix(wolf) != TESS_CREATURE_PATHCUTTING || !CastOwnerActive(play, wolf) ||
+        current.pathcuttingFrame != play->gameplayFrames) return false;
+    auto* target = &GET_PLAYER(play)->actor;
+    // The dash has no hitbox. Only an out-of-reach finish missed the ordinary slash opportunity.
+    const f32 range = Actor_WorldDistXZToActor(wolf, target);
+    if (wolf->xzDistToPlayer < 94.0f || range < 94.0f || range > 220.0f || Actor_OtherIsTargeted(play, wolf) ||
+        !RootcallGrounded(play, target) || !PackLeadStanding(wolf) || (wolf->bgCheckFlags & BGCHECKFLAG_WALL) ||
+        !ClearLine(play, CastMuzzle(*wolf), CastMuzzle(*target))) return false;
+
+    // Extrapolate one visible, lateral or receding stride. No input reads or mid-run retargeting.
+    auto& feet = target->world.pos;
+    auto& prev = target->prevPos;
+    const f32 stride = Math_Vec3f_DistXZ(&prev, &feet);
+    if (stride < 1.5f || stride > 14.0f || Math_Vec3f_DistXZ(&wolf->world.pos, &prev) > range + 0.25f) return false;
+    auto previousChest = prev;
+    previousChest.y += 32.0f;
+    if (!ClearLine(play, CastMuzzle(*wolf), previousChest)) return false;
+    const s16 escape = Math_Vec3f_Yaw(&prev, &feet);
+    if (target->speedXZ * Math_CosS(static_cast<s16>(target->world.rot.y - escape)) < 0.5f) return false;
+    const f32 lead = std::min(48.0f, stride * 8.0f);
+    auto goal = Along(feet, escape, lead);
+    if (!StableWolfosLane(play, feet, escape, lead) || !SafeFloor(play, goal, true)) return false;
+    const s16 turn = Math_Vec3f_Yaw(&wolf->world.pos, &goal);
+    if (!OpenfieldCorridor(play, wolf->world.pos, turn, Math_Vec3f_DistXZ(&wolf->world.pos, &goal))) return false;
+    goal.y += 32.0f;
+    if (!ClearLine(play, CastMuzzle(*wolf), goal)) return false;
+    *yaw = turn;
+    return true;
+}
 
 extern "C" bool Tesseract_OpenfieldChargeReady(PlayState* play, const Actor* wolf, s16 yaw) {
     return OpenfieldActive(play, wolf) && OpenfieldChargeFrom(play, wolf->world.pos, GET_PLAYER(play)->actor, yaw);

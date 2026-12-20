@@ -1992,6 +1992,8 @@ typedef enum {
     WOLFOS_AFFIX_CHANNEL,
     WOLFOS_AFFIX_MOTESPUN,
     WOLFOS_AFFIX_SNARELINE,
+    WOLFOS_AFFIX_PATH_DASH,
+    WOLFOS_AFFIX_PATHCUT,
 } EnWfAffixMotion;
 
 bool EnWf_IsEscaping(const EnWf* this) {
@@ -2082,8 +2084,30 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(actor);
     EnWfAffixMotion motion = this->affixMode;
     s16 left = --this->affixTicks;
+    const bool pathDash = motion == WOLFOS_AFFIX_PATH_DASH;
+    const bool completedDash = pathDash && left == 0;
+    if (pathDash) motion = WOLFOS_AFFIX_DASH;
 
     SkelAnime_Update(&this->skelAnime);
+    if ((pathDash || motion == WOLFOS_AFFIX_PATHCUT) && left < this->affixActiveTicks) {
+        // Require forward progress on every actual step, including the thirteenth.
+        const f32 advance = (actor->world.pos.x - actor->prevPos.x) * Math_SinS(this->affixYaw) +
+                            (actor->world.pos.z - actor->prevPos.z) * Math_CosS(this->affixYaw);
+        if (actor->speedXZ <= 0.0f || advance < actor->speedXZ * (R_UPDATE_RATE * 0.5f) * 0.75f ||
+            (actor->bgCheckFlags & (BGCHECKFLAG_GROUND | BGCHECKFLAG_WALL)) != BGCHECKFLAG_GROUND) {
+            EnWf_SetupWait(this);
+            return;
+        }
+    }
+    if (motion == WOLFOS_AFFIX_PATHCUT) {
+        Math_ScaledStepToS(&actor->shape.rot.y, this->affixYaw, 0x1800);
+        if (left > this->affixActiveTicks) return;
+        if (left == this->affixActiveTicks) Animation_MorphToLoop(&this->skelAnime, &gWolfosRunningAnim, -3.0f);
+        actor->world.rot.y = this->affixYaw;
+        actor->speedXZ = 5.0f;
+        if (left == 0) EnWf_SetupWait(this);
+        return;
+    }
     if (motion == WOLFOS_AFFIX_SNARELINE) {
         if (!Tesseract_AdvanceSnareline(play, actor)) EnWf_SetupWait(this);
         return;
@@ -2202,6 +2226,16 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
     if (affix != TESS_CREATURE_OPEN_GRATE && motion != WOLFOS_AFFIX_RETREAT && motion != WOLFOS_AFFIX_SKITTER &&
                actor->xzDistToPlayer < 94 && !Actor_OtherIsTargeted(play, actor)) {
         EnWf_SetupSlash(this);
+        return;
+    }
+    if (completedDash && Tesseract_PathcuttingTurn(play, actor, &this->affixYaw)) {
+        // Keep the original charge cooldown. Show the committed heading for six updates before running.
+        this->affixMode = WOLFOS_AFFIX_PATHCUT;
+        this->affixActiveTicks = 8;
+        this->affixTicks = 6 + this->affixActiveTicks;
+        Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -3.0f);
+        Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_CRY);
+        Actor_SpawnFloorDustRing(play, actor, &actor->world.pos, 24, 4, 2.4f, 150, 15, false);
         return;
     }
     EnWf_SetupRunAtPlayer(this, play);
@@ -2497,6 +2531,11 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
             if (Tesseract_OpenfieldChargeReady(play, actor, angle)) {
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_DASH, angle, 15, 13);
                 actor->shape.rot.y = angle;
+            }
+            break;
+        case TESS_CREATURE_PATHCUTTING:
+            if (distance > 100 && distance < 175 && Tesseract_PathcuttingStep(play, actor, toward, true, false)) {
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_PATH_DASH, toward, 15, 13);
             }
             break;
         case TESS_CREATURE_AFTERIMAGE:
@@ -3068,6 +3107,14 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
             }
             EnWf_SetupRecoilFromBlockedSlash(this);
         }
+    }
+
+    if (this->action == WOLFOS_ACTION_AFFIX &&
+        (this->affixMode == WOLFOS_AFFIX_PATH_DASH || this->affixMode == WOLFOS_AFFIX_PATHCUT) &&
+        (this->actor.colChkInfo.damageEffect == ENWF_DMGEFF_ICE_MAGIC ||
+         !Tesseract_PathcuttingStep(play, &this->actor, this->affixYaw, false,
+                                  this->affixMode == WOLFOS_AFFIX_PATHCUT))) {
+        EnWf_SetupWait(this);
     }
 
     if (affix == TESS_CREATURE_SPENT_SHELL && this->action >= WOLFOS_ACTION_WAIT &&
