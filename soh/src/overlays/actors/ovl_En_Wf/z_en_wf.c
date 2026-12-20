@@ -2647,7 +2647,7 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
         const bool straightRetreat = order == TESS_PACK_RETREAT &&
             (affix == TESS_CREATURE_CROWDSHY || affix == TESS_CREATURE_BROKEN_PATTERN ||
              affix == TESS_CREATURE_OPENFIELD);
-        if (straightRetreat) {
+        if (straightRetreat || order == TESS_PACK_TRACK) {
             // These validated routes steer straight and stop at the requested endpoint.
             const f32 speedRate = R_UPDATE_RATE * 0.5f;
             if (distance > 1.0f && speedRate > 0.0f) {

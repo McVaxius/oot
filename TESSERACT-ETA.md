@@ -2,27 +2,35 @@
 
 ## 2026-12-20 · America/Toronto
 
-**294/400 verified (73.5%).** Three more since December 17. **106 remain.** Four of six Windows RC stages have passed. Stage 3 is active.
+**295/400 verified (73.75%).** Four more since December 17. **105 remain.** Four of six Windows RC stages have passed. Stage 3 is active.
 
 | Affix pool | Opening | Verified | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 93 | 93/100 | 7 |
-| Creature suffixes | 63 | 63/100 | 37 |
+| Creature suffixes | 63 | 64/100 | 36 |
 | Equipment prefixes | 61 | 64/100 | 36 |
 | Equipment suffixes | 74 | 74/100 | 26 |
-| **Total** | **291** | **294/400** | **106** |
+| **Total** | **291** | **295/400** | **105** |
 
 **Windows 144 · 2/2 verified in gameplay.** Release, deployment and the private diagnostic build passed. Both effects were tested with a Spirit Mirror and one Freezard in the Temple. With Runeplated, Nabooru took 22, 17 and 17 damage. The same three hits dealt 22 each without the prefix and under the previous rules. With Warden’s Answer, her counter protected Link against the next Ice hit. He lost 6 HP versus 8 in both controls. Two earlier attempts stopped in menus and earned no credit. All six completed cases restored their original profiles.
 
 The focused checks passed 920 cases for Runeplated and 554 for Warden’s Answer. Each gear reader passed 80 cases. Of 60 records tested in each direction, seven lost their new prefix when saved again by the older reader. Existing Kept Vow data survived.
 
-**Windows 145 · Forest tests · 0/2 verified in gameplay.** Short Fuse and Vanishing Ring passed 2,546 focused checks. The field tests still need to show a faster charge after two guard breaks by the same fighter and cancellation of only the lead’s tether.
+**Windows 145 · Forest tests · 0/2 verified in gameplay.** Short Fuse and Vanishing Ring passed 2,546 focused checks. Ruto tethered two enemies seven times in the first fight and twice in the second. The first had no confirmed guard break. In the second, Link readied the Hammer but locked onto a different Wolfos. Vanishing Ring still needs to cancel only the named enemy’s tether. Short Fuse needs a faster charge after two guard breaks by one fighter.
 
-**Windows 145 · Forge Hammer tests · 1/2 verified.** Opening Cut added 1 damage to Darunia’s first landed hit after breaking a Stalfos guard. He dealt 3, then 2. Without the prefix and under the prior rules, each hit dealt 2. The fitted and prefix-free cases required manual review of the recorded gameplay and damage events. Hammersong still needs a guard break followed by a hit on an ally inside its protection window.
+**Windows 145 · Forge Hammer tests · 1/2 verified.** Opening Cut added 1 damage to Darunia’s first landed hit after breaking a Stalfos guard. He dealt 3, then 2. Without the prefix and under the prior rules, each hit dealt 2. The fitted and prefix-free cases required manual review of the recorded gameplay and damage events. Darunia triggered Hammersong on three Stalfos guard breaks. No ally received protection in that fight, so the movement effect remains open.
 
 Release, deployment, the private diagnostic build and the isolated Opening Cut compile passed. Opening Cut passed 2,519 focused checks and Hammersong passed 440. Both gear readers passed 164 cases each. Of 123 records transferred each way, saving through the older reader removed 12 new prefixes from 11 records.
 
-**Movement tests · 0/2 verified in gameplay.** Running Track and Pathcutting passed 1,853 focused checks. The tests covered a four-corner loop, a turn after a missed dash and stopping before a collision. The Windows game still needs to show both movements.
+**Windows 146 · 1/8 verified in gameplay.** Release, deployment and the private diagnostic build passed. All 24 affected units rebuilt. Running Track also passed all 17 isolated compile checks.
+
+**Movement tests · 1/2 verified.** In the Forest, the Running Track Wolfos took five steps along each of four 45-unit sides and returned to its starting point. Under the previous rules, the Motespun Wolfos moved under lock without starting a lap. Both logs reached their limits, so the comparison covers the completed lap and 168 consecutive control frames. Running Track and Pathcutting passed 1,853 focused checks. Pathcutting still needs a visible turn toward Link’s escape path after a missed dash.
+
+**Ward tests · 0/2 verified in gameplay.** The first Temple test stopped before the encounter because Link’s sword stayed sheathed. Borrowed Shield passed 1,601 focused checks and Sheltered Flame passed 39,221. The corrected test uses separate wearers for two off-hand items. Each gear reader passed 402 cases. Of 268 records transferred each way, 11 lost a total of 12 new suffixes when saved by the older reader.
+
+**Wall Bounce and Crossfire · 0/2 verified in gameplay.** Both passed 3,734 focused checks on native Windows. Tests covered a single rebound off a wall, a registered bolt and two reasons to cancel a shot when the packmate moves. The live fight and visual cues remain open.
+
+**Hammerbeat and Last Slag · 0/2 verified in gameplay.** The 2,279 focused checks passed. Hammerbeat cuts eight ticks from the next heavy attack’s recovery. Last Slag gives one close shockwave after Darunia drops below half health and staggers an enemy. Live timing, nearby targets and the visible effect still need confirmation. Both gear readers passed 552 cases. Of 207 records tested in each direction, five lost a total of six new prefixes when saved by the older reader. All existing fields survived both trips.
 
 **Estimated time to the Windows RC** remains 13–16 active development days at the previous planning rate of 12 verified affixes per day. This includes time for field checks, regressions and integrated acceptance. Today’s partial batch does not establish a new rate. Stage 6 modeling, animation and visual approval are separate. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 

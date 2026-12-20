@@ -123,6 +123,7 @@ constexpr u16 CreatureSnarelineRules = 101;
 constexpr u16 CreatureWoundCollectorRules = 103;
 constexpr u16 CreatureBorrowedMomentRules = 104;
 constexpr u16 CreatureRivenTetherRules = 106;
+constexpr u16 CreatureRunningTrackRules = 112;
 constexpr u32 BellTollFrames = 60;
 constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
 constexpr Color_RGBA8 ReformingColor{ 192, 132, 255, 255 };
@@ -500,6 +501,8 @@ constexpr CreatureAffix Affixes[] = {
       "Failed lock-on shots shorten its next bolt charge", "Interrupt early with a bow, slingshot or Hookshot!" },
     { TESS_CREATURE_RIVEN_TETHER, Forest, "of the Riven Tether",
       "Water breaks a tether. Later tether breaks deal +1 damage", "Tether it again and land another Water Follow-up!" },
+    { TESS_CREATURE_RUNNING_TRACK, Forest, "of the Running Track",
+      "Runs one lap around four marked corners", "Watch the corners and meet it on the way back!" },
 };
 
 struct Member {
@@ -775,6 +778,12 @@ struct Encounter {
     u32 retreatUntil = 0;
     RetreatPhase retreatPhase = RetreatPhase::Ready;
     Vec3f retreatOrigin{}, retreatGoal{};
+    struct {
+        Vec3f corners[4]{};
+        u32 frame = 0;
+        u8 leg = 0; // 1 through 4, zero while idle.
+        u8 tell = 0;
+    } runningTrack{};
     u32 callUntil = 0;
     u32 signalUntil = 0;
     u32 interceptUntil = 0;
@@ -978,6 +987,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureWoundCollectorRules && affix.id == TESS_CREATURE_WOUND_COLLECTOR) continue;
         if (save.rulesVersion < CreatureBorrowedMomentRules && affix.id == TESS_CREATURE_BORROWED_MOMENT) continue;
         if (save.rulesVersion < CreatureRivenTetherRules && affix.id == TESS_CREATURE_RIVEN_TETHER) continue;
+        if (save.rulesVersion < CreatureRunningTrackRules && affix.id == TESS_CREATURE_RUNNING_TRACK) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -5960,6 +5970,111 @@ bool OpenfieldRange(Vec3f feet, const Actor& target) {
            std::fabs(feet.y - target.world.pos.y) <= OpenfieldMaxHeight;
 }
 
+// Screen the entire leg before committing and again from the actual feet before each movement.
+bool RunningTrackLane(PlayState* play, Actor* wolf, Vec3f from, Vec3f to) {
+    const f32 length = Math_Vec3f_DistXZ(&from, &to);
+    const s16 yaw = Math_Vec3f_Yaw(&from, &to);
+    if (length <= 1.0f || !OpenfieldCorridor(play, from, yaw, length)) return false;
+    const s32 samples = static_cast<s32>(std::ceil(length / 8.0f));
+    for (s32 i = 0; i <= samples; ++i) {
+        auto point = Along(from, yaw, length * i / samples);
+        if (!RootcallFloor(play, point)) return false;
+        f32 surface = point.y;
+        WaterBox* water = nullptr;
+        if (WaterBox_GetSurface1(play, &play->colCtx, point.x, point.z, &surface, &water) && surface >= point.y) {
+            return false;
+        }
+    }
+
+    // Dynamic actors can occupy an otherwise clear stretch of static floor.
+    const f32 dx = to.x - from.x;
+    const f32 dz = to.z - from.z;
+    for (const auto category : { ACTORCAT_PLAYER, ACTORCAT_NPC, ACTORCAT_ENEMY, ACTORCAT_PROP, ACTORCAT_BG,
+                                 ACTORCAT_DOOR, ACTORCAT_CHEST, ACTORCAT_EXPLOSIVE, ACTORCAT_BOSS }) {
+        for (const auto* other = play->actorCtx.actorLists[category].head; other; other = other->next) {
+            if (other == wolf || !other->update || (other->room >= 0 && other->room != wolf->room) ||
+                std::fabs(other->world.pos.y - from.y) > 80.0f) continue;
+            const f32 x = other->world.pos.x - from.x;
+            const f32 z = other->world.pos.z - from.z;
+            const f32 t = std::clamp((x * dx + z * dz) / (dx * dx + dz * dz), 0.0f, 1.0f);
+            const f32 clearance = 30.0f + std::max(18.0f, static_cast<f32>(other->colChkInfo.cylRadius));
+            if (SQ(x - dx * t) + SQ(z - dz * t) < SQ(clearance)) return false;
+        }
+    }
+    return true;
+}
+
+TesseractPackOrder RunningTrackOrder(PlayState* play, Actor* wolf, bool ready, Vec3f& destination) {
+    auto& track = current.runningTrack;
+    auto& native = *reinterpret_cast<EnWf*>(wolf);
+    const auto& push = wolf->colChkInfo.displacement;
+    if (!ready || !CastOwnerActive(play, wolf) || !FormationCombatLive(play) || play->roomCtx.status ||
+        wolf->freezeTimer || (wolf->bgCheckFlags & (BGCHECKFLAG_WATER | BGCHECKFLAG_WALL)) ||
+        push.x != 0.0f || push.z != 0.0f || R_UPDATE_RATE <= 0) {
+        track = {};
+        return TESS_PACK_NO_ORDER;
+    }
+
+    const u32 frame = play->gameplayFrames;
+    if (!track.leg) {
+        const auto& target = GET_PLAYER(play)->actor;
+        if (native.affixCooldown || native.action == WOLFOS_ACTION_PACK_MOVE ||
+            !OpenfieldRange(wolf->world.pos, target) || !ClearLine(play, wolf->focus.pos, target.focus.pos) ||
+            !CreatureCueVisible(play, wolf->focus.pos, 1.0f)) return TESS_PACK_NO_ORDER;
+
+        // Pick a clear side once. The last corner is the exact starting point, independent of later target motion.
+        constexpr f32 Side = 45.0f;
+        const s16 toward = wolf->yawTowardsPlayer;
+        for (s16 side : { s16(toward - 0x4000), s16(toward + 0x4000) }) {
+            auto& point = track.corners;
+            point[3] = wolf->world.pos;
+            point[0] = Along(point[3], side, Side);
+            point[1] = Along(point[0], toward, Side);
+            point[2] = Along(point[3], toward, Side);
+            if (!RunningTrackLane(play, wolf, point[3], point[0]) || !RunningTrackLane(play, wolf, point[0], point[1]) ||
+                !RunningTrackLane(play, wolf, point[1], point[2]) || !RunningTrackLane(play, wolf, point[2], point[3])) {
+                continue;
+            }
+            track.leg = 1;
+            track.tell = 8;
+            native.affixCooldown = 85;
+            Tesseract_CreatureTell(play, wolf);
+            Audio_PlayActorSound2(wolf, NA_SE_EN_WOLFOS_CRY);
+            break;
+        }
+        if (!track.leg) return TESS_PACK_NO_ORDER;
+    } else if (native.action != WOLFOS_ACTION_PACK_MOVE || frame - track.frame != 1 || !native.affixCooldown) {
+        track = {};
+        return TESS_PACK_NO_ORDER;
+    }
+    track.frame = frame;
+    if (track.tell) {
+        if (track.tell-- % 4 == 0) {
+            for (auto point : track.corners) {
+                point.y += 8.0f;
+                Mark(play, point, { 255, 200, 75, 255 });
+            }
+        }
+        return TESS_PACK_HOLD;
+    }
+
+    if (Actor_WorldDistXZToPoint(wolf, &track.corners[track.leg - 1]) <= 1.0f) {
+        auto spark = wolf->world.pos;
+        spark.y += 8.0f;
+        Mark(play, spark, { 255, 200, 75, 255 });
+        if (++track.leg > ARRAY_COUNT(track.corners)) {
+            track = {};
+            return TESS_PACK_NO_ORDER;
+        }
+    }
+    destination = track.corners[track.leg - 1];
+    if (!RunningTrackLane(play, wolf, wolf->world.pos, destination)) {
+        track = {};
+        return TESS_PACK_NO_ORDER;
+    }
+    return TESS_PACK_TRACK;
+}
+
 bool OpenfieldChargeFrom(PlayState* play, Vec3f feet, const Actor& target, s16 yaw) {
     Vec3f aim = target.world.pos;
     const s16 error = Math_Vec3f_Yaw(&feet, &aim) - yaw;
@@ -6023,6 +6138,9 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
     const auto affix = PackAffix(play);
     Actor* named = current.members[0].actor;
     const auto terrainAffix = Tesseract_CreatureAffix(named);
+    if (actor && actor == named && actor->id == ACTOR_EN_WF && terrainAffix == TESS_CREATURE_RUNNING_TRACK) {
+        return RunningTrackOrder(play, actor, ready, *destination);
+    }
     if (actor && actor == named && terrainAffix == TESS_CREATURE_OPENFIELD) {
         return OpenfieldOrder(play, actor, ready, *destination);
     }
