@@ -519,6 +519,7 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
     if (shieldBlock && shield.acHit->at == &player->actor &&
         shield.acHitInfo->atHit == &player->shieldQuad.base && shield.acHitInfo->atHitInfo == &shield) {
         Tesseract_RecordEarlyParry(play);
+        Tesseract_BorrowedShieldGuard(play);
     }
     if (Tesseract_CanUseTechnique(TESS_RECRUIT_NONE, TESS_ACTION_L10)) {
         Tesseract_SuddenSilenceGuard(play, shieldBlock ? shield.acHit : nullptr,

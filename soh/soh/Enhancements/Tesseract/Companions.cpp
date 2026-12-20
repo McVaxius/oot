@@ -131,6 +131,15 @@ const Kit kits[] = {
       gPlayerAnim_link_fighter_normal_kiru, nullptr, nullptr, 65, 6, 26, DMG_SLASH_MASTER, {120,220,120,255} },
 };
 
+// Keep the shield's eligibility on the individual ward, so replacing or spending it
+// cannot pass time to a new grant. Party clocks never take part.
+struct BorrowedShieldGrant {
+    u32 copy;
+    u32 frame;
+    s8 room;
+    bool extended;
+};
+
 struct AllyWard {
     struct Charge {
         Actor* ally;
@@ -155,6 +164,7 @@ struct AllyWard {
     u32 openPalmCopy;
     u32 breakwaterCopy;
     bool hollowGuardSpent;
+    BorrowedShieldGrant borrowed;
 };
 
 bool WardChargeActive(const AllyWard& ward, const AllyWard::Charge& charge) {
@@ -405,6 +415,7 @@ struct SharedTorchWard {
     const Actor* threat;
     u32 contactFrame;
     u32 shieldFrame;
+    BorrowedShieldGrant borrowed;
 };
 std::array<SharedTorchWard, TESS_RECRUIT_COUNT> sharedTorchWards{};
 struct CounterspellWard {
@@ -446,6 +457,7 @@ struct WardensAnswer {
     u32 lastTick;
     const Collider* attack;
     u32 hitFrame;
+    BorrowedShieldGrant borrowed;
 } wardensAnswer;
 struct CircleGuard {
     FieldResistanceGrant protection;
@@ -788,10 +800,16 @@ bool LiveSharedTorchReveal(PlayState* play, const SharedTorchReveal& reveal, u32
            LivingAlly(play, TESS_RECRUIT_NAVI) == reveal.navi && !Tesseract_TrialRunning();
 }
 
+BorrowedShieldGrant BorrowedShieldFor(PlayState* play, u8 recipient) {
+    if (recipient != TESS_RECRUIT_NONE || Tesseract_TrialRunning()) return {};
+    return { TesseractGear::WornBorrowedShieldCopy(), play->gameplayFrames, play->roomCtx.curRoom.num, false };
+}
+
 bool LiveSharedTorchWard(PlayState* play, u8 id, const SharedTorchWard& ward, u32 copy) {
     return ward.grant.copy == copy && !Tesseract_TrialRunning() &&
            LivingAlly(play, TESS_RECRUIT_NAVI) == ward.navi && LivingAlly(play, id) == ward.grant.recipient &&
-           LiveGearDefense(play, id, ward.grant, TesseractGear::SharedTorchWardFrames) &&
+           LiveGearDefense(play, id, ward.grant, TesseractGear::SharedTorchWardFrames +
+                           (ward.borrowed.extended ? TesseractGear::BorrowedShieldTicks : 0)) &&
            (!ward.contact || play->gameplayFrames - ward.contactFrame <= 1);
 }
 
@@ -809,6 +827,7 @@ void FinishSharedTorchHit(PlayState* play, const Actor* enemy) {
     ward = {};
     ward.grant = { fighter, play->gameplayFrames, reveal->copy, reveal->room, TESS_RECRUIT_NAVI };
     ward.navi = reveal->navi;
+    ward.borrowed = BorrowedShieldFor(play, reveal->fighterId);
     sharedTorchReveals.erase(reveal);
     Spark(play, fighter->focus.pos, { 105, 210, 255, 255 });
 }
@@ -1661,6 +1680,7 @@ void GiveSolarWard(PlayState* play, Fighter& f) {
         closest = distance;
     }
     if (ward.ticks) {
+        ward.borrowed = BorrowedShieldFor(play, ward.charges[0].id);
         f.solarWard = ward;
         Spark(play, ward.charges[0].ally->focus.pos, f.kit->color);
     }
@@ -2174,6 +2194,7 @@ void GiveWardensAnswer(PlayState* play, Fighter& f, u32 copy) {
     if (!recipient) return;
     wardensAnswer = { { recipient, play->gameplayFrames, play->roomCtx.curRoom.num, TesseractGear::WardensAnswerTicks },
                       &f.actor, copy, play->sceneNum, fighter };
+    wardensAnswer.borrowed = BorrowedShieldFor(play, fighter);
     Spark(play, recipient->focus.pos, f.kit->color);
 }
 
@@ -3296,6 +3317,7 @@ void Fire(PlayState* play, Fighter& f) {
                 ward.openPalmCopy = copy;
             }
         }
+        if (!ward.aegis) ward.borrowed = BorrowedShieldFor(play, ward.charges[0].id);
         if (id == TESS_RECRUIT_RAURU) f.spellWard = ward;
         else f.naviWard = ward;
         for (const auto& charge : ward.charges) {
@@ -5200,6 +5222,8 @@ void Register() {
             if (cast.source && !LiveMarkedFocusCast(gPlayState, id, cast)) cast = {};
         }
         const bool fieldActive = FieldActive(gPlayState);
+        if (Tesseract_TrialRunning() || gPlayState->roomCtx.status || gPlayState->transitionTrigger ||
+            gPlayState->transitionMode) Tesseract_ClearBorrowedShield(TESS_RECRUIT_NONE);
         if (auto* ruto = active[TESS_RECRUIT_RUTO]; ruto && ruto->answeredCall.ticks && !LiveAnsweredCall(gPlayState, *ruto)) {
             ruto->answeredCall = {};
         }
@@ -5466,6 +5490,85 @@ void Tesseract_RuneplatedSpellLoss(PlayState* play, Actor* target) {
                    copy, play->sceneNum };
 }
 
+// The caller has verified a fresh timed guard and reciprocal native shield bounce.
+// At most one unspent, individually assigned ward wins, in the order below.
+void Tesseract_BorrowedShieldGuard(PlayState* play) {
+    const u32 copy = TesseractGear::WornBorrowedShieldCopy();
+    if (!copy || !FieldActive(play) || regrouping || Tesseract_TrialRunning()) return;
+    Actor* lead = LivingAlly(play, TESS_RECRUIT_NONE);
+    if (!lead) return;
+    const auto extend = [&](BorrowedShieldGrant& grant) {
+        if (grant.copy != copy || grant.extended || grant.frame == play->gameplayFrames ||
+            grant.room != play->roomCtx.curRoom.num) return false;
+        grant.extended = true;
+        return true;
+    };
+    const auto protect = [&](Fighter& caster, AllyWard& ward) {
+        const auto& charge = ward.charges[0];
+        const u8 id = caster.kit->id;
+        if (ward.aegis || !WardChargeActive(ward, charge) || charge.id != TESS_RECRUIT_NONE ||
+            charge.ally != lead || charge.pending || charge.contact || LivingAlly(play, id) != &caster.actor ||
+            caster.actor.room != play->roomCtx.curRoom.num) return false;
+        if (id == TESS_RECRUIT_NABOORU) {
+            if (!EquippedArtifact(id, ArtifactEffect::SolarAegis)) return false;
+        } else {
+            TesseractFighterSheet sheet{};
+            if ((id == TESS_RECRUIT_NAVI && !VisibleInRoom(play, GET_PLAYER(play)->naviActor)) ||
+                NearbyWardAlly(play, caster, TESS_RECRUIT_NONE, sheet) != lead) return false;
+        }
+        if (!extend(ward.borrowed)) return false;
+        ward.ticks += TesseractGear::BorrowedShieldTicks;
+        return true;
+    };
+    if (auto* f = active[TESS_RECRUIT_RAURU]; f && protect(*f, f->spellWard)) return;
+    if (auto* f = active[TESS_RECRUIT_NAVI]; f && protect(*f, f->naviWard)) return;
+    if (auto* f = active[TESS_RECRUIT_NABOORU]; f && protect(*f, f->solarWard)) return;
+
+    auto& answer = wardensAnswer;
+    if (answer.protection.recipient == lead && answer.recipient == TESS_RECRUIT_NONE &&
+        answer.protection.ticks && answer.hitFrame != play->gameplayFrames && LiveWardensAnswer(play) &&
+        extend(answer.borrowed)) {
+        answer.protection.ticks = static_cast<u8>(answer.protection.ticks + TesseractGear::BorrowedShieldTicks);
+        return;
+    }
+    auto& torch = sharedTorchWards[TESS_RECRUIT_NONE];
+    if (torch.grant.recipient == lead && !torch.contact &&
+        LiveSharedTorchWard(play, TESS_RECRUIT_NONE, torch, TesseractGear::WornSharedTorchCopy())) {
+        extend(torch.borrowed);
+    }
+}
+
+void Tesseract_ClearBorrowedShield(u8 fighter, bool gearOnly) {
+    // Removing the copy also cancels unspent eligibility. Preserve any base time left.
+    constexpr int bonus = TesseractGear::BorrowedShieldTicks;
+    const auto clear = [](AllyWard& ward) {
+        if (ward.borrowed.extended) {
+            if (ward.ticks <= bonus) ward = {};
+            else ward.ticks -= bonus;
+        }
+        ward.borrowed = {};
+    };
+    const bool all = fighter == TESS_RECRUIT_NONE;
+    if (all || fighter == TESS_RECRUIT_NAVI) {
+        auto& torch = sharedTorchWards[TESS_RECRUIT_NONE];
+        torch.borrowed = {};
+        if (auto* f = active[TESS_RECRUIT_NAVI]; f && !gearOnly) clear(f->naviWard);
+    }
+    if (all || fighter == TESS_RECRUIT_RAURU) {
+        if (auto* f = active[TESS_RECRUIT_RAURU]) clear(f->spellWard);
+    }
+    if (all || fighter == TESS_RECRUIT_NABOORU) {
+        if (auto* f = active[TESS_RECRUIT_NABOORU]) clear(f->solarWard);
+        if (gearOnly) return;
+        if (wardensAnswer.borrowed.extended) {
+            auto& ticks = wardensAnswer.protection.ticks;
+            if (ticks <= bonus) wardensAnswer = {};
+            else ticks = static_cast<u8>(ticks - bonus);
+        }
+        wardensAnswer.borrowed = {};
+    }
+}
+
 void TesseractGear::ClearWardensAnswer() {
     if (auto* f = active[TESS_RECRUIT_NABOORU]) {
         f->answerGuardCopy = 0;
@@ -5622,6 +5725,7 @@ void Tesseract_ClearSharedWell(u8 fighter) {
 }
 
 void Tesseract_ClearGearDefense(u8 fighter) {
+    Tesseract_ClearBorrowedShield(fighter);
     Tesseract_ClearWatchfulFriend(fighter);
     Tesseract_ClearWardensAnswer(fighter);
     if (fighter == TESS_RECRUIT_SARIA) TesseractGear::ClearOverwatcher();

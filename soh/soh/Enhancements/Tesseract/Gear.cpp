@@ -104,7 +104,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
                                    "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape",
                                    "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
-                                  "Guard break follow-up", "", "Fire resist duration", "", "Hammer recovery", "", "Next ally stagger", "Stationary block",
+                                  "Guard break follow-up", "", "Fire resist duration", "Individual ward duration", "Hammer recovery", "", "Next ally stagger", "Stationary block",
                                    "", "Counter impact" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
@@ -138,7 +138,7 @@ enum class Stream : u32 {
     BossWardNeedlePrefix = 84, BossOverwatcherPrefix = 85, BossWatchfulFriendSuffix = 86,
     BossWinterDoorSuffix = 87, BossHollowGuardPrefix = 88, BossBrokenRhythmSuffix = 89,
     BossRuneplatedPrefix = 90, BossWardensAnswerPrefix = 91, BossOpeningCutPrefix = 92,
-    BossShelteredFlameSuffix = 94,
+    BossShelteredFlameSuffix = 94, BossBorrowedShieldSuffix = 95,
     BossHammerbeatPrefix = 96,
     BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99,
     BossTremorMailPrefix = 101
@@ -663,6 +663,8 @@ constexpr u8 OpenPalmId = 70;
 constexpr u8 SecondBreathId = 41;
 constexpr u8 WatchfulFriendId = 42;
 constexpr u16 WatchfulFriendRules = 105;
+constexpr u8 BorrowedShieldId = 51;
+constexpr u16 BorrowedShieldRules = 113;
 constexpr u8 SmallMercyId = 71;
 constexpr u8 AnsweredCallId = 80;
 constexpr u16 AnsweredCallRules = 86;
@@ -743,6 +745,9 @@ constexpr SuffixEntry WatchfulFriend = {
 constexpr SuffixEntry SlowAndSure = {
     "of Slow and Sure", SlowAndSureGuard, 0, 0, BaseBit(TESS_SURESTEP_GREAVES), Rare,
 };
+constexpr SuffixEntry BorrowedShield = {
+    "of the Borrowed Shield", BorrowedShieldDuration, 0, 0, BaseBit(TESS_KITE_SHIELD), Rare,
+};
 constexpr SuffixEntry SecondBreath = {
     "of the Second Breath", SecondBreathCureRefund, SecondBreathManaRefund, 0, BaseBit(TESS_FIELD_BEAD), Rare,
 };
@@ -798,6 +803,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == SecondBreathId) return &SecondBreath;
     if (suffix == WatchfulFriendId) return &WatchfulFriend;
     if (suffix == SlowAndSureId) return &SlowAndSure;
+    if (suffix == BorrowedShieldId) return &BorrowedShield;
     if (suffix == SmallMercyId) return &SmallMercy;
     if (suffix == KeptVowId) return &KeptVow;
     if (suffix == AnsweredCallId) return &AnsweredCall;
@@ -920,6 +926,12 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
                          "Stand still through a Stalfos sword windup. Brace takes 1 less damage from that attack, "
                          "to a minimum of 1.";
     }
+    if (copy.suffix == BorrowedShieldId) {
+        const auto ticks = std::to_string(BorrowedShieldTicks);
+        if (compact) return "Timed guard +" + ticks + "t";
+        return "A timed guard adds " + ticks + " ticks to one unused ward protecting only the lead. "
+               "Once per ward. Keep this shield equipped from the ward's start.";
+    }
     if (copy.suffix == SecondBreathId) {
         const auto mana = std::to_string(SecondBreathManaRefund);
         return compact ? "Small Mercy cure restores " + mana + " MP" :
@@ -982,7 +994,8 @@ Effect SuffixStat(const TesseractGearCopy& copy) {
 }
 
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
-    if ((suffix == WatchfulFriendId || suffix == SlowAndSureId) && copy.tier[0] != Rare) return false;
+    if ((suffix == WatchfulFriendId || suffix == BorrowedShieldId || suffix == SlowAndSureId) &&
+        copy.tier[0] != Rare) return false;
     if ((suffix == WinterDoorId || suffix == FarLanternId || suffix == RushingWaterId ||
          suffix == GuardedThoughtId || suffix == ShelteredFlameId) && copy.tier[0] != Magic) return false;
     if (const auto* drawback = FindNamedDrawback(suffix, false)) return ValidNamedDrawback(copy, *drawback);
@@ -1157,7 +1170,9 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if (copy.suffix == RedoubtId && fighter != TESS_RECRUIT_NABOORU) return false;
     if (copy.suffix == SharedTorchId && fighter != TESS_RECRUIT_NAVI) return false;
     if (copy.suffix == SecondBreathId && fighter != TESS_RECRUIT_RAURU) return false;
-    if (copy.suffix == ReturningGuardId && fighter != TESS_RECRUIT_NONE) return false;
+    if ((copy.suffix == ReturningGuardId || copy.suffix == BorrowedShieldId) && fighter != TESS_RECRUIT_NONE) {
+        return false;
+    }
     return Eligible(fighter, copy.base) &&
            (fighter == TESS_RECRUIT_NONE || fighter == TESS_RECRUIT_SARIA ||
             (copy.prefix != WarpedPrefix && copy.suffix != ColdFingersSuffix));
@@ -1516,6 +1531,15 @@ u32 WornCounterspellBellCopy() {
                    ValidSuffix(*needles, CounterspellBellId) ? needles->id : 0;
 }
 
+u32 WornBorrowedShieldCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < BorrowedShieldRules) return 0;
+    const auto* shield = Worn(TESS_RECRUIT_NONE, TESS_OFF_HAND);
+    return shield && shield->slot == TESS_OFF_HAND && shield->suffix == BorrowedShieldId &&
+                   Eligible(TESS_RECRUIT_NONE, *shield) && ValidSuffix(*shield, BorrowedShieldId) &&
+                   (!shield->prefix || ValidPrefix(*shield, shield->prefix)) && ValidNamedDrawbackRoll(*shield, true)
+               ? shield->id : 0;
+}
+
 u32 WornReturningGuardCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ReturningGuardRules) return 0;
     const auto* shield = Worn(TESS_RECRUIT_NONE, TESS_OFF_HAND);
@@ -1575,6 +1599,13 @@ static bool HasGuardDrawback(const TesseractGearCopy& copy) {
            (copy.prefix == HollowGuardPrefix || copy.suffix == BrokenRhythmSuffix);
 }
 
+static void RemoveBorrowedShieldSource(const TesseractGearCopy& copy) {
+    if (copy.suffix == BorrowedShieldId) Tesseract_ClearBorrowedShield(TESS_RECRUIT_NONE);
+    if (copy.wearer && (copy.suffix == SharedTorchId || copy.artifact == static_cast<u8>(ArtifactEffect::SolarAegis))) {
+        Tesseract_ClearBorrowedShield(static_cast<u8>(copy.wearer - 1), true);
+    }
+}
+
 bool Equip(u32 id, u8 fighter, u8 slot) {
     auto* c = Find(id);
     if (!c || !Recruited(fighter) || !Eligible(fighter, *c) || slot >= TESS_GEAR_SLOT_COUNT) return false;
@@ -1593,6 +1624,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
     if (c->prefix == OverwatcherId && (c->wearer != fighter + 1 || c->slot != slot)) ClearOverwatcher();
     if (c->wearer && c->wearer != fighter + 1) Tesseract_InvalidateMarkedFocusCopy(c->id);
     if (auto* prior = Worn(fighter, slot)) {
+        if (prior != c) RemoveBorrowedShieldSource(*prior);
         if (prior != c) Tesseract_InvalidateMarkedFocusCopy(prior->id);
         if (prior != c && prior->prefix == LightReturnsId) Tesseract_InvalidateLightReturns(prior->id);
         if (prior != c && prior->suffix == SharedWellId) InvalidateSharedWellCopy(prior->id);
@@ -1618,6 +1650,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
     }
     if (base.twoHanded) {
         if (auto* off = Worn(fighter, TESS_OFF_HAND)) {
+            RemoveBorrowedShieldSource(*off);
             if (off->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(off->id);
             if (HasGuardDrawback(*off)) ClearGuardDrawbacks();
             if (off->prefix == RuneplatedId) ClearRuneplated();
@@ -1635,6 +1668,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
 bool Unequip(u32 id) {
     auto* c = Find(id);
     if (!c || !c->wearer) return false;
+    RemoveBorrowedShieldSource(*c);
     Tesseract_InvalidateMarkedFocusCopy(c->id);
     if (c->prefix == LightReturnsId) Tesseract_InvalidateLightReturns(c->id);
     if (c->suffix == SharedWellId) InvalidateSharedWellCopy(c->id);
@@ -2613,6 +2647,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= ShelteredFlameRules &&
         !copy.suffix && ValidSuffix(copy, ShelteredFlameId) && Dice(Stream::BossShelteredFlameSuffix, claim)() % 3 == 0) {
         copy.suffix = ShelteredFlameId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= BorrowedShieldRules &&
+        !copy.suffix && ValidSuffix(copy, BorrowedShieldId) && Dice(Stream::BossBorrowedShieldSuffix, claim)() % 3 == 0) {
+        copy.suffix = BorrowedShieldId;
     }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= HammerbeatRules &&
         !copy.prefix && ValidPrefix(copy, HammerbeatId) && Dice(Stream::BossHammerbeatPrefix, claim)() % 3 == 0) {

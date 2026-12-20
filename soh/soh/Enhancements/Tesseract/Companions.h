@@ -11,6 +11,8 @@ void Tesseract_ClearGearDefense(u8 fighter);
 void Tesseract_ClearSharedWell(u8 fighter);
 void Tesseract_ClearWatchfulFriend(u8 fighter);
 void Tesseract_ClearWardensAnswer(u8 fighter);
+void Tesseract_BorrowedShieldGuard(PlayState* play);
+void Tesseract_ClearBorrowedShield(u8 fighter, bool gearOnly = false);
 int Tesseract_WardensAnswerResistance(PlayState* play, u8 fighter, const Actor* target, const Collider* attack);
 void Tesseract_SpendWardensAnswer(PlayState* play, const Actor* target, const Collider* attack);
 int Tesseract_WatchfulFriendResistance(PlayState* play, u8 fighter, const Actor* recipient);
