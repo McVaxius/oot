@@ -174,6 +174,7 @@ typedef enum {
     TESS_CREATURE_RIVEN_TETHER = 205,
     TESS_CREATURE_RUNNING_TRACK = 208,
     TESS_CREATURE_PATHCUTTING = 209,
+    TESS_CREATURE_SHADOW_TWIN = 212,
     TESS_CREATURE_BURIED_HOOK = 213,
     TESS_CREATURE_LINKED_GUARD = 214,
     TESS_CREATURE_IRON_RING = 215,
@@ -320,6 +321,7 @@ void Tesseract_BrokenPatternSlash(PlayState* play, Actor* actor, const Actor* ta
 bool Tesseract_SpentShellOpening(PlayState* play, const Actor* actor);
 void Tesseract_SpentShellReceiverRegistered(PlayState* play, const Actor* actor);
 bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw);
+bool Tesseract_ShadowTwinVisible(PlayState* play, Actor* wolf, const Vec3f* feet);
 void Tesseract_BorrowedMomentShot(PlayState* play, const Actor* shot);
 bool Tesseract_SpendBorrowedMoment(const Actor* actor);
 bool Tesseract_AdvanceWolfosChannel(PlayState* play, Actor* actor);

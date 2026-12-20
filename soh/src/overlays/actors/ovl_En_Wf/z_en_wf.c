@@ -2009,9 +2009,7 @@ static bool EnWf_AfterimageRoom(PlayState* play, const Actor* actor) {
 
 enum { WOLFOS_AFTERIMAGE_FRAMES = 16 };
 
-static void EnWf_LeaveAfterimage(EnWf* this, PlayState* play, Vec3f origin) {
-    this->afterimagePosition = origin;
-    this->afterimagePosition.y += this->actor.shape.yOffset * this->actor.scale.y;
+static void EnWf_CopyDecoyPose(EnWf* this) {
     this->afterimageRotation = this->actor.shape.rot;
     this->afterimageScale = this->actor.scale;
     memcpy(this->afterimageJoints, this->jointTable, sizeof(this->afterimageJoints));
@@ -2019,6 +2017,12 @@ static void EnWf_LeaveAfterimage(EnWf* this, PlayState* play, Vec3f origin) {
     this->afterimageJoints[WOLFOS_LIMB_HEAD].y -= this->unk_4D4.y;
     this->afterimageJoints[WOLFOS_LIMB_EYES].y -= this->unk_4D4.y;
     this->afterimageEyeIndex = this->eyeIndex;
+}
+
+static void EnWf_LeaveAfterimage(EnWf* this, PlayState* play, Vec3f origin) {
+    this->afterimagePosition = origin;
+    this->afterimagePosition.y += this->actor.shape.yOffset * this->actor.scale.y;
+    EnWf_CopyDecoyPose(this);
     this->afterimageFrame = play->gameplayFrames;
     this->afterimageActive = true;
 }
@@ -2076,7 +2080,8 @@ static void EnWf_TickHollowStepDecoy(EnWf* this, PlayState* play) {
 
 static bool EnWf_IsSparkCast(TesseractCreatureAffix affix) {
     return affix == TESS_CREATURE_SPARKTHROWING || affix == TESS_CREATURE_SUDDEN_SILENCE ||
-           affix == TESS_CREATURE_HOARDED_SPARK || affix == TESS_CREATURE_BORROWED_MOMENT;
+           affix == TESS_CREATURE_HOARDED_SPARK || affix == TESS_CREATURE_BORROWED_MOMENT ||
+           affix == TESS_CREATURE_SHADOW_TWIN;
 }
 
 static void EnWf_AffixAction(EnWf* this, PlayState* play) {
@@ -2487,6 +2492,21 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
             if (duration) EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, duration, 1);
             break;
         }
+        case TESS_CREATURE_SHADOW_TWIN:
+            if (EnWf_AfterimageRoom(play, actor) && Tesseract_CreatureCastReady(play, actor, toward)) {
+                // Pick one flank before committing. The image cannot jump sides during this charge.
+                for (s32 side = -1; side <= 1; side += 2) {
+                    Vec3f spot = actor->world.pos;
+                    spot.x += side * 76.0f * Math_CosS(toward);
+                    spot.z -= side * 76.0f * Math_SinS(toward);
+                    if (!Tesseract_ShadowTwinVisible(play, actor, &spot)) continue;
+                    this->afterimagePosition = spot;
+                    this->afterimageFrame = play->gameplayFrames;
+                    EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, 34, 13);
+                    break;
+                }
+            }
+            break;
         case TESS_CREATURE_BURIED_HOOK:
         case TESS_CREATURE_THREADCASTING:
         case TESS_CREATURE_SIPHONING:
@@ -3323,6 +3343,9 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     } else {
         this->eyeIndex = (this->eyeIndex + 1) & 3;
     }
+    if (affix == TESS_CREATURE_SHADOW_TWIN && Tesseract_CreatureCastWindingUp(&this->actor)) {
+        EnWf_CopyDecoyPose(this);
+    }
 }
 
 static f32 EnWf_RearingClawBlend(const EnWf* this) {
@@ -3544,21 +3567,67 @@ static void* sWolfosNormalEyeTextures[] = { gWolfosNormalEyeOpenTex, gWolfosNorm
 static void* sWolfosWhiteEyeTextures[] = { gWolfosWhiteEyeOpenTex, gWolfosWhiteEyeHalfTex, gWolfosWhiteEyeNarrowTex,
                                            gWolfosWhiteEyeHalfTex };
 
+// One draw-local echo of the eight-point charge rings. It leaves no dust or collision after a cancel.
+static void EnWf_DrawTwinRing(EnWf* this, PlayState* play, u8 pulse) {
+    static Vtx ring[] = {
+        {{{ 26,0,  0}, 0, {0,0}, {255,255,255,255}}}, {{{ 23,0,  0}, 0, {0,0}, {255,255,255,255}}},
+        {{{ 18,0, 18}, 0, {0,0}, {255,255,255,255}}}, {{{ 16,0, 16}, 0, {0,0}, {255,255,255,255}}},
+        {{{  0,0, 26}, 0, {0,0}, {255,255,255,255}}}, {{{  0,0, 23}, 0, {0,0}, {255,255,255,255}}},
+        {{{-18,0, 18}, 0, {0,0}, {255,255,255,255}}}, {{{-16,0, 16}, 0, {0,0}, {255,255,255,255}}},
+        {{{-26,0,  0}, 0, {0,0}, {255,255,255,255}}}, {{{-23,0,  0}, 0, {0,0}, {255,255,255,255}}},
+        {{{-18,0,-18}, 0, {0,0}, {255,255,255,255}}}, {{{-16,0,-16}, 0, {0,0}, {255,255,255,255}}},
+        {{{  0,0,-26}, 0, {0,0}, {255,255,255,255}}}, {{{  0,0,-23}, 0, {0,0}, {255,255,255,255}}},
+        {{{ 18,0,-18}, 0, {0,0}, {255,255,255,255}}}, {{{ 16,0,-16}, 0, {0,0}, {255,255,255,255}}},
+    };
+    const Vec3f* p = &this->afterimagePosition;
+    const f32 scale = (16.0f + (this->affixActiveTicks + 34 - this->affixTicks) * 1.5f) / 66.0f;
+    OPEN_DISPS(play->state.gfxCtx);
+    Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+    gSPClearGeometryMode(POLY_XLU_DISP++, G_LIGHTING | G_FOG | G_CULL_BACK);
+    gDPSetRenderMode(POLY_XLU_DISP++, G_RM_PASS, G_RM_AA_ZB_XLU_SURF2);
+    gDPSetCombineMode(POLY_XLU_DISP++, G_CC_PRIMITIVE, G_CC_PASS2);
+    FrameInterpolation_RecordOpenChild(&this->afterimagePosition, (s32)this->afterimageFrame);
+    Matrix_Push();
+    Matrix_Translate(p->x, p->y + 3.0f, p->z, MTXMODE_NEW);
+    Matrix_Scale(scale, 1.0f, scale, MTXMODE_APPLY);
+    gSPMatrix(POLY_XLU_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gSPVertex(POLY_XLU_DISP++, (uintptr_t)ring, 16, 0);
+    gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 190, 110, 255, pulse);
+    for (s32 i = 0; i < 16; i += 2) {
+        const s32 j = (i + 2) % 16;
+        gSP2Triangles(POLY_XLU_DISP++, i, i + 1, j, 0, j, i + 1, j + 1, 0);
+    }
+    Matrix_Pop();
+    FrameInterpolation_RecordCloseChild();
+    Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+
 static void EnWf_DrawAfterimage(EnWf* this, PlayState* play) {
     const TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
     const bool hollowStep = affix == TESS_CREATURE_HOLLOW_STEP;
     const u32 age = play->gameplayFrames - this->afterimageFrame;
-    if (!this->afterimageActive || age >= EnWf_DecoyLifetime(affix) || !EnWf_AfterimageRoom(play, &this->actor) ||
-        (hollowStep && !EnWf_HollowStepVisible(this, play))) return;
+    const bool twin = affix == TESS_CREATURE_SHADOW_TWIN;
+    if (twin) {
+        if (this->affixMode != WOLFOS_AFFIX_BRACE || !EnWf_AfterimageRoom(play, &this->actor) ||
+            !Tesseract_CreatureCastWindingUp(&this->actor) ||
+            !Tesseract_ShadowTwinVisible(play, &this->actor, &this->afterimagePosition)) return;
+    } else if (!this->afterimageActive || age >= EnWf_DecoyLifetime(affix) ||
+               !EnWf_AfterimageRoom(play, &this->actor) || (hollowStep && !EnWf_HollowStepVisible(this, play))) {
+        return;
+    }
 
     // The grayscale command tints the textured model independently of its native limb materials.
     // Dim the tint toward the end of the afterimage's lifetime.
-    const u8 brightness = hollowStep ? 220 : (u8)(255 - age * 12);
+    // Mirror the four-update dust beats of the true caster without emitting particles or sound.
+    const u8 brightness = twin ? (u8)(255 - ((-this->affixTicks) & 3) * 24) :
+                          hollowStep ? 220 : (u8)(255 - age * 12);
+    if (twin) EnWf_DrawTwinRing(this, play, brightness);
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     OPEN_DISPS(play->state.gfxCtx);
     gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(sWolfosNormalEyeTextures[this->afterimageEyeIndex]));
-    gDPSetGrayscaleColor(POLY_OPA_DISP++, hollowStep ? 172 : brightness / 2,
-                         hollowStep ? 122 : brightness * 4 / 5, brightness, 255);
+    gDPSetGrayscaleColor(POLY_OPA_DISP++, twin ? brightness * 3 / 4 : hollowStep ? 172 : brightness / 2,
+                         twin ? brightness / 3 : hollowStep ? 122 : brightness * 4 / 5, brightness, 255);
     gSPGrayscale(POLY_OPA_DISP++, true);
 
     FrameInterpolation_RecordOpenChild(&this->afterimageFrame, (s32)this->afterimageFrame);

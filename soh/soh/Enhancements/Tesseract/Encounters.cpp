@@ -125,6 +125,7 @@ constexpr u16 CreatureBorrowedMomentRules = 104;
 constexpr u16 CreatureRivenTetherRules = 106;
 constexpr u16 CreatureRunningTrackRules = 112;
 constexpr u16 CreaturePathcuttingRules = 112;
+constexpr u16 CreatureShadowTwinRules = 116;
 constexpr u16 CreatureBuriedHookRules = 117;
 constexpr u16 CreatureGuardRules = 119;
 constexpr u32 BellTollFrames = 60;
@@ -508,6 +509,8 @@ constexpr CreatureAffix Affixes[] = {
       "Runs one lap around four marked corners", "Watch the corners and meet it on the way back!" },
     { TESS_CREATURE_PATHCUTTING, Forest, "Pathcutting",
       "Cuts across your escape route after a missed dash", "Change direction when it turns after a miss!" },
+    { TESS_CREATURE_SHADOW_TWIN, Forest, "of the Shadow Twin",
+      "A violet twin copies the charge", "Only the named wolf fires a bolt!" },
     { TESS_CREATURE_BURIED_HOOK, Forest, "of the Buried Hook",
       "Fires a low hook that pulls one grounded fighter closer", "Block or sidestep the low hook!" },
     { TESS_CREATURE_LINKED_GUARD, Forest, "of the Linked Guard",
@@ -825,7 +828,8 @@ bool IsFollowupCast(TesseractCreatureAffix id) {
     if (id == TESS_CREATURE_BURIED_HOOK) return true;
     return id == TESS_CREATURE_THREADCASTING || id == TESS_CREATURE_SIPHONING ||
            id == TESS_CREATURE_SPARKTHROWING || id == TESS_CREATURE_SUDDEN_SILENCE ||
-           id == TESS_CREATURE_HOARDED_SPARK || id == TESS_CREATURE_BORROWED_MOMENT;
+           id == TESS_CREATURE_HOARDED_SPARK || id == TESS_CREATURE_BORROWED_MOMENT ||
+           id == TESS_CREATURE_SHADOW_TWIN;
 }
 
 bool IsWolfosChannel(TesseractCreatureAffix id) {
@@ -1012,6 +1016,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureRivenTetherRules && affix.id == TESS_CREATURE_RIVEN_TETHER) continue;
         if (save.rulesVersion < CreatureRunningTrackRules && affix.id == TESS_CREATURE_RUNNING_TRACK) continue;
         if (save.rulesVersion < CreaturePathcuttingRules && affix.id == TESS_CREATURE_PATHCUTTING) continue;
+        if (save.rulesVersion < CreatureShadowTwinRules && affix.id == TESS_CREATURE_SHADOW_TWIN) continue;
         if (save.rulesVersion < CreatureBuriedHookRules && affix.id == TESS_CREATURE_BURIED_HOOK) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_LINKED_GUARD) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_IRON_RING) continue;
@@ -6400,6 +6405,8 @@ bool OpenfieldRange(Vec3f feet, const Actor& target) {
            std::fabs(feet.y - target.world.pos.y) <= OpenfieldMaxHeight;
 }
 
+bool WolfosLaneUnoccupied(PlayState* play, Actor* wolf, Vec3f from, Vec3f to);
+
 // Screen the entire leg before committing and again from the actual feet before each movement.
 bool RunningTrackLane(PlayState* play, Actor* wolf, Vec3f from, Vec3f to) {
     const f32 length = Math_Vec3f_DistXZ(&from, &to);
@@ -6416,6 +6423,10 @@ bool RunningTrackLane(PlayState* play, Actor* wolf, Vec3f from, Vec3f to) {
         }
     }
 
+    return WolfosLaneUnoccupied(play, wolf, from, to);
+}
+
+bool WolfosLaneUnoccupied(PlayState* play, Actor* wolf, Vec3f from, Vec3f to) {
     // Dynamic actors can occupy an otherwise clear stretch of static floor.
     const f32 dx = to.x - from.x;
     const f32 dz = to.z - from.z;
@@ -6554,6 +6565,43 @@ TesseractPackOrder OpenfieldOrder(PlayState* play, Actor* actor, bool ready, Vec
     return TESS_PACK_NO_ORDER;
 }
 } // namespace
+
+// The twin is a stationary image. Reject an obscured or occupied site without moving anyone.
+extern "C" bool Tesseract_ShadowTwinVisible(PlayState* play, Actor* wolf, const Vec3f* feet) {
+    if (!play || !wolf || !feet || wolf->id != ACTOR_EN_WF || play->roomCtx.status ||
+        Tesseract_CreatureAffix(wolf) != TESS_CREATURE_SHADOW_TWIN || !CastOwnerActive(play, wolf) ||
+        !FormationCombatLive(play) || !PackLeadStanding(wolf) || wolf->freezeTimer) return false;
+
+    auto center = *feet;
+    center.y += 32.0f;
+    auto source = CastMuzzle(*wolf);
+    if (!CreatureCueVisible(play, source, 12.0f) || !CreatureCueVisible(play, center, 20.0f) ||
+        !ClearLine(play, play->view.eye, source) || !ClearLine(play, play->view.eye, center) ||
+        !ClearLine(play, source, center)) return false;
+
+    // Keep the two silhouettes apart even if the camera turns down the line between them.
+    Vec3f real{}, copy{};
+    f32 realW, copyW;
+    SkinMatrix_Vec3fMtxFMultXYZW(&play->viewProjectionMtxF, &source, &real, &realW);
+    SkinMatrix_Vec3fMtxFMultXYZW(&play->viewProjectionMtxF, &center, &copy, &copyW);
+    const f32 width = (play->view.viewport.rightX - play->view.viewport.leftX) * 0.5f;
+    if (std::fabs(real.x / realW - copy.x / copyW) * width < 36.0f) return false;
+
+    if (BgCheck_SphVsFirstWall(&play->colCtx, &center, 30.0f)) return false;
+    CollisionPoly* wall = nullptr;
+    s32 bg;
+    if (BgCheck_SphVsFirstDynaPoly(&play->colCtx, 0, &wall, &bg, &center, 30.0f, wolf, 0)) return false;
+    for (int i = 0; i <= 8; ++i) {
+        auto point = i == 8 ? *feet : Along(*feet, static_cast<s16>(i * 0x2000), 26.0f);
+        if (!RootcallFloor(play, point) || std::fabs(point.y - feet->y) > 1.0f) return false;
+        f32 waterY = point.y;
+        WaterBox* water = nullptr;
+        if (WaterBox_GetSurface1(play, &play->colCtx, point.x, point.z, &waterY, &water) &&
+            waterY >= point.y) return false;
+    }
+    return WolfosLaneUnoccupied(play, wolf, Along(*feet, wolf->shape.rot.y, -10.0f),
+                               Along(*feet, wolf->shape.rot.y, 10.0f));
+}
 
 extern "C" bool Tesseract_PathcuttingStep(PlayState* play, Actor* wolf, s16 yaw, bool starting, bool cutting) {
     if (Tesseract_CreatureAffix(wolf) != TESS_CREATURE_PATHCUTTING || !CastOwnerActive(play, wolf) ||
@@ -7228,7 +7276,8 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
         const bool thread = id == TESS_CREATURE_THREADCASTING;
         const bool siphon = id == TESS_CREATURE_SIPHONING;
         const bool silence = id == TESS_CREATURE_SUDDEN_SILENCE;
-        if (id == TESS_CREATURE_BORROWED_MOMENT && !FormationCombatLive(play)) return false;
+        if ((id == TESS_CREATURE_BORROWED_MOMENT || id == TESS_CREATURE_SHADOW_TWIN) &&
+            !FormationCombatLive(play)) return false;
         if (silence && SuddenSilenceMuted(play)) return false;
         const f32 min = thread ? 42.0f : siphon ? 55.0f : silence ? 58.0f : 100.0f;
         const f32 max = thread ? 92.0f : siphon ? 116.0f : silence ? 118.0f : 194.0f;
@@ -7790,6 +7839,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             case TESS_CREATURE_THREADCASTING:
             case TESS_CREATURE_SIPHONING:
             case TESS_CREATURE_SPARKTHROWING:
+            case TESS_CREATURE_SHADOW_TWIN:
             case TESS_CREATURE_HOARDED_SPARK:
             case TESS_CREATURE_BORROWED_MOMENT:
             case TESS_CREATURE_SUDDEN_SILENCE:
