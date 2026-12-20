@@ -174,6 +174,7 @@ typedef enum {
     TESS_CREATURE_RIVEN_TETHER = 205,
     TESS_CREATURE_RUNNING_TRACK = 208,
     TESS_CREATURE_PATHCUTTING = 209,
+    TESS_CREATURE_WALL_BOUNCE = 210,
     TESS_CREATURE_SHADOW_TWIN = 212,
     TESS_CREATURE_BURIED_HOOK = 213,
     TESS_CREATURE_LINKED_GUARD = 214,
@@ -311,6 +312,9 @@ bool Tesseract_OpenfieldChargeReady(PlayState* play, const Actor* wolf, s16 yaw)
 bool Tesseract_OpenfieldStepClear(PlayState* play, const Actor* wolf, s16 yaw, f32 distance);
 bool Tesseract_PathcuttingStep(PlayState* play, Actor* wolf, s16 yaw, bool starting, bool cutting);
 bool Tesseract_PathcuttingTurn(PlayState* play, Actor* wolf, s16* yaw);
+bool Tesseract_StartWallBounce(PlayState* play, Actor* wolf, s16* yaw);
+bool Tesseract_WallBounceStep(PlayState* play, Actor* wolf);
+bool Tesseract_AdvanceWallBounce(PlayState* play, Actor* wolf);
 bool Tesseract_CreatureFlightLane(PlayState* play, const Vec3f* origin, s16 yaw, f32 distance);
 bool Tesseract_CreatureSwingClear(PlayState* play, const Actor* actor, const Sphere16* sphere);
 void Tesseract_HollowStepProjectile(PlayState* play, const ColliderQuad* quad);

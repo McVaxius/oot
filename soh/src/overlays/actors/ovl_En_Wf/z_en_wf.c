@@ -1994,6 +1994,7 @@ typedef enum {
     WOLFOS_AFFIX_SNARELINE,
     WOLFOS_AFFIX_PATH_DASH,
     WOLFOS_AFFIX_PATHCUT,
+    WOLFOS_AFFIX_WALL_BOUNCE,
 } EnWfAffixMotion;
 
 bool EnWf_IsEscaping(const EnWf* this) {
@@ -2094,6 +2095,18 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
     if (pathDash) motion = WOLFOS_AFFIX_DASH;
 
     SkelAnime_Update(&this->skelAnime);
+    if (motion == WOLFOS_AFFIX_WALL_BOUNCE) {
+        if (!Tesseract_AdvanceWallBounce(play, actor)) {
+            EnWf_SetupWait(this);
+            return;
+        }
+        Math_ScaledStepToS(&actor->shape.rot.y, this->affixYaw, 0x2000);
+        if (left == this->affixActiveTicks) {
+            Animation_MorphToLoop(&this->skelAnime, &gWolfosRunningAnim, -3.0f);
+        }
+        actor->world.rot.y = this->affixYaw;
+        return;
+    }
     if ((pathDash || motion == WOLFOS_AFFIX_PATHCUT) && left < this->affixActiveTicks) {
         // Require forward progress on every actual step, including the thirteenth.
         const f32 advance = (actor->world.pos.x - actor->prevPos.x) * Math_SinS(this->affixYaw) +
@@ -2551,6 +2564,11 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
             if (Tesseract_OpenfieldChargeReady(play, actor, angle)) {
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_DASH, angle, 15, 13);
                 actor->shape.rot.y = angle;
+            }
+            break;
+        case TESS_CREATURE_WALL_BOUNCE:
+            if (distance > 78 && distance < 180 && Tesseract_StartWallBounce(play, actor, &angle)) {
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_WALL_BOUNCE, angle, 15, 13);
             }
             break;
         case TESS_CREATURE_PATHCUTTING:
@@ -3127,6 +3145,12 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
             }
             EnWf_SetupRecoilFromBlockedSlash(this);
         }
+    }
+
+    if (this->action == WOLFOS_ACTION_AFFIX && this->affixMode == WOLFOS_AFFIX_WALL_BOUNCE &&
+        (this->actor.colChkInfo.damageEffect == ENWF_DMGEFF_ICE_MAGIC ||
+         !Tesseract_WallBounceStep(play, &this->actor))) {
+        EnWf_SetupWait(this);
     }
 
     if (this->action == WOLFOS_ACTION_AFFIX &&

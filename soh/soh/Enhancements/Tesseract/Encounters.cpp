@@ -125,6 +125,7 @@ constexpr u16 CreatureBorrowedMomentRules = 104;
 constexpr u16 CreatureRivenTetherRules = 106;
 constexpr u16 CreatureRunningTrackRules = 112;
 constexpr u16 CreaturePathcuttingRules = 112;
+constexpr u16 CreatureWallBounceRules = 114;
 constexpr u16 CreatureShadowTwinRules = 116;
 constexpr u16 CreatureBuriedHookRules = 117;
 constexpr u16 CreatureGuardRules = 119;
@@ -509,6 +510,8 @@ constexpr CreatureAffix Affixes[] = {
       "Runs one lap around four marked corners", "Watch the corners and meet it on the way back!" },
     { TESS_CREATURE_PATHCUTTING, Forest, "Pathcutting",
       "Cuts across your escape route after a missed dash", "Change direction when it turns after a miss!" },
+    { TESS_CREATURE_WALL_BOUNCE, Forest, "of the Wall Bounce",
+      "Rebounds once off the marked wall", "Step clear of the return path or interrupt the charge!" },
     { TESS_CREATURE_SHADOW_TWIN, Forest, "of the Shadow Twin",
       "A violet twin copies the charge", "Only the named wolf fires a bolt!" },
     { TESS_CREATURE_BURIED_HOOK, Forest, "of the Buried Hook",
@@ -809,6 +812,14 @@ struct Encounter {
         u8 leg = 0; // 1 through 4, zero while idle.
         u8 tell = 0;
     } runningTrack{};
+    struct {
+        CollisionPoly* wall = nullptr;
+        Vec3f contact{};
+        u32 frame = 0;
+        f32 step = 0.0f;
+        bool returning = false;
+        bool atFace = false;
+    } wallBounce{};
     u32 callUntil = 0;
     u32 signalUntil = 0;
     u32 interceptUntil = 0;
@@ -1016,6 +1027,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureRivenTetherRules && affix.id == TESS_CREATURE_RIVEN_TETHER) continue;
         if (save.rulesVersion < CreatureRunningTrackRules && affix.id == TESS_CREATURE_RUNNING_TRACK) continue;
         if (save.rulesVersion < CreaturePathcuttingRules && affix.id == TESS_CREATURE_PATHCUTTING) continue;
+        if (save.rulesVersion < CreatureWallBounceRules && affix.id == TESS_CREATURE_WALL_BOUNCE) continue;
         if (save.rulesVersion < CreatureShadowTwinRules && affix.id == TESS_CREATURE_SHADOW_TWIN) continue;
         if (save.rulesVersion < CreatureBuriedHookRules && affix.id == TESS_CREATURE_BURIED_HOOK) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_LINKED_GUARD) continue;
@@ -6516,6 +6528,80 @@ TesseractPackOrder RunningTrackOrder(PlayState* play, Actor* wolf, bool ready, V
     return TESS_PACK_TRACK;
 }
 
+constexpr f32 BounceSpeed = 8.0f;
+constexpr f32 BounceRadius = 30.0f; // EnWf_Update's native wall sphere, centered 32 units above the feet.
+constexpr s16 BounceReturnTicks = 5;
+
+bool BounceActive(PlayState* play, Actor* wolf) {
+    if (!wolf || wolf->id != ACTOR_EN_WF) return false;
+    const auto& push = wolf->colChkInfo.displacement;
+    return Tesseract_CreatureAffix(wolf) == TESS_CREATURE_WALL_BOUNCE && CastOwnerActive(play, wolf) &&
+           FormationCombatLive(play) && PackLeadStanding(wolf) && !play->roomCtx.status && !wolf->freezeTimer &&
+           !(wolf->bgCheckFlags & BGCHECKFLAG_WATER) && wolf->floorBgId == BGCHECK_SCENE &&
+           push.x == 0.0f && push.y == 0.0f && push.z == 0.0f;
+}
+
+f32 BounceDistance(const CollisionPoly& wall, const Vec3f& p) {
+    return COLPOLY_GET_NORMAL(wall.normal.x) * p.x + COLPOLY_GET_NORMAL(wall.normal.z) * p.z + wall.dist;
+}
+
+bool BounceFace(CollisionPoly* wall, CollisionPoly* poly) {
+    // Either triangle of a continuous face is fine. Reject a corner, edge or a different parallel wall.
+    return poly && poly->normal.y == 0 && poly->normal.x == wall->normal.x && poly->normal.z == wall->normal.z &&
+           poly->dist == wall->dist && poly->type == wall->type;
+}
+
+s16 BounceReflection(const CollisionPoly& wall, s16 yaw) {
+    const s16 normal = Math_Atan2S(wall.normal.z, wall.normal.x);
+    return static_cast<s16>(2 * normal - yaw + 0x8000);
+}
+
+bool BounceContactClear(PlayState* play, Vec3f point, CollisionPoly* wall) {
+    const s16 normal = Math_Atan2S(wall->normal.z, wall->normal.x);
+    for (f32 offset : { -10.0f, 0.0f, 10.0f }) {
+        auto center = Along(point, static_cast<s16>(normal + 0x4000), offset);
+        auto end = Along(center, normal, -BounceRadius - 2.0f);
+        Vec3f hit;
+        CollisionPoly* face = nullptr;
+        s32 bg;
+        if (!BgCheck_EntityLineTest1(&play->colCtx, &center, &end, &hit, &face, true, true, true, false, &bg) ||
+            bg != BGCHECK_SCENE || !BounceFace(wall, face)) return false;
+    }
+    return true;
+}
+
+bool BounceRoute(PlayState* play, Actor* wolf, Vec3f from, Vec3f to, CollisionPoly* wall) {
+    const f32 length = Math_Vec3f_DistXZ(&from, &to);
+    if (!(length > 0.0f) || !WolfosLaneUnoccupied(play, wolf, from, to)) return false;
+    const s16 yaw = Math_Vec3f_Yaw(&from, &to);
+    const s32 samples = static_cast<s32>(std::ceil(length / 6.0f));
+    for (s32 i = 0; i <= samples; ++i) {
+        auto center = i == samples ? to : Along(from, yaw, length * i / samples);
+        for (f32 side : { -15.0f, 0.0f, 15.0f }) {
+            auto p = Along(center, static_cast<s16>(yaw + 0x4000), side);
+            if (!RootcallFloor(play, p) || std::fabs(p.y - from.y) > 0.5f) return false;
+            f32 surface = p.y;
+            WaterBox* water = nullptr;
+            if (WaterBox_GetSurface1(play, &play->colCtx, p.x, p.z, &surface, &water) && surface >= p.y) return false;
+        }
+        center.y += 32.0f;
+        CollisionPoly* obstacle = nullptr;
+        s32 bg;
+        if (BgCheck_SphVsFirstDynaPoly(&play->colCtx, 0, &obstacle, &bg, &center, BounceRadius, wolf, 0)) return false;
+        // Allow tangency only to the checked face. The actual collision response is always the engine's.
+        const f32 gap = BounceDistance(*wall, center);
+        if (gap < BounceRadius - 0.25f || (gap < BounceRadius + 1.0f && !BounceContactClear(play, center, wall))) {
+            return false;
+        }
+        if (gap < BounceRadius + 1.0f) {
+            center.x += 2.0f * COLPOLY_GET_NORMAL(wall->normal.x);
+            center.z += 2.0f * COLPOLY_GET_NORMAL(wall->normal.z);
+        }
+        if (BgCheck_SphVsFirstWall(&play->colCtx, &center, BounceRadius)) return false;
+    }
+    return true;
+}
+
 bool OpenfieldChargeFrom(PlayState* play, Vec3f feet, const Actor& target, s16 yaw) {
     Vec3f aim = target.world.pos;
     const s16 error = Math_Vec3f_Yaw(&feet, &aim) - yaw;
@@ -6601,6 +6687,121 @@ extern "C" bool Tesseract_ShadowTwinVisible(PlayState* play, Actor* wolf, const 
     }
     return WolfosLaneUnoccupied(play, wolf, Along(*feet, wolf->shape.rot.y, -10.0f),
                                Along(*feet, wolf->shape.rot.y, 10.0f));
+}
+
+extern "C" bool Tesseract_StartWallBounce(PlayState* play, Actor* wolf, s16* yaw) {
+    if (!BounceActive(play, wolf) || (wolf->bgCheckFlags & BGCHECKFLAG_WALL) || R_UPDATE_RATE <= 0 ||
+        !CreatureCueVisible(play, wolf->focus.pos, 1.0f) ||
+        !ClearLine(play, CastMuzzle(*wolf), CastMuzzle(GET_PLAYER(play)->actor))) return false;
+
+    auto start = CastMuzzle(*wolf);
+    const f32 step = BounceSpeed * (R_UPDATE_RATE * 0.5f);
+    // Commit to a bank behind the Wolfos once. No retargeting when Link moves.
+    for (s32 offset : { 0, -0x1000, 0x1000, -0x2000, 0x2000, -0x3000, 0x3000 }) {
+        const s16 heading = static_cast<s16>(wolf->yawTowardsPlayer + 0x8000 + offset);
+        auto end = Along(start, heading, 13 * step + 48.0f);
+        Vec3f hit;
+        CollisionPoly* wall = nullptr;
+        s32 bg;
+        if (!BgCheck_EntityLineTest1(&play->colCtx, &start, &end, &hit, &wall, true, true, true, false, &bg) ||
+            !wall || bg != BGCHECK_SCENE || wall->normal.y || SurfaceType_IsWallDamage(&play->colCtx, wall, bg) ||
+            SurfaceType_GetSceneExitIndex(&play->colCtx, wall, bg)) continue;
+        const f32 nx = COLPOLY_GET_NORMAL(wall->normal.x);
+        const f32 nz = COLPOLY_GET_NORMAL(wall->normal.z);
+        const f32 closing = -(nx * Math_SinS(heading) + nz * Math_CosS(heading));
+        if (closing < 0.65f) continue;
+        // Predict a normal-only correction on the first overlapping step. Never move the wolf here.
+        const f32 steps = std::ceil((BounceDistance(*wall, start) - BounceRadius) / (closing * step));
+        if (steps < 5 || steps > 13) continue;
+        auto contact = Along(wolf->world.pos, heading, steps * step);
+        const f32 correction = BounceRadius - BounceDistance(*wall, contact);
+        contact.x += correction * nx;
+        contact.z += correction * nz;
+        auto mark = contact;
+        mark.y += 32.0f;
+        auto goal = Along(contact, BounceReflection(*wall, heading), BounceReturnTicks * step);
+        if (!CreatureCueVisible(play, mark, 1.0f) || !BounceContactClear(play, mark, wall) ||
+            !BounceRoute(play, wolf, wolf->world.pos, contact, wall) || !BounceRoute(play, wolf, contact, goal, wall)) {
+            continue;
+        }
+        *yaw = heading;
+        current.wallBounce = { wall, contact, play->gameplayFrames, step, false, false };
+        return true;
+    }
+    return false;
+}
+
+extern "C" bool Tesseract_WallBounceStep(PlayState* play, Actor* wolf) {
+    auto& bank = current.wallBounce;
+    auto& native = *reinterpret_cast<EnWf*>(wolf);
+    if (!BounceActive(play, wolf) || !bank.wall || play->gameplayFrames - bank.frame != 1 ||
+        bank.step != BounceSpeed * (R_UPDATE_RATE * 0.5f)) return false;
+    bank.frame = play->gameplayFrames;
+    if (native.affixTicks > native.affixActiveTicks) return wolf->speedXZ == 0.0f;
+    if (wolf->speedXZ != BounceSpeed || wolf->world.rot.y != native.affixYaw) return false;
+
+    auto next = Along(wolf->world.pos, native.affixYaw, bank.step);
+    const f32 gap = BounceDistance(*bank.wall, next);
+    bank.atFace = !bank.returning && gap <= BounceRadius;
+    if (bank.returning) {
+        if (gap <= BounceDistance(*bank.wall, wolf->world.pos)) return false;
+    } else if (bank.atFace) {
+        auto chest = next;
+        chest.y += 32.0f;
+        CollisionPoly* obstacle = nullptr;
+        s32 bg;
+        if (BgCheck_SphVsFirstDynaPoly(&play->colCtx, 0, &obstacle, &bg, &chest, BounceRadius, wolf, 0) ||
+            !WolfosLaneUnoccupied(play, wolf, wolf->world.pos, next)) return false;
+        next.x += (BounceRadius - gap) * COLPOLY_GET_NORMAL(bank.wall->normal.x);
+        next.z += (BounceRadius - gap) * COLPOLY_GET_NORMAL(bank.wall->normal.z);
+        if (Math_Vec3f_DistXZ(&next, &bank.contact) > 0.25f) return false;
+    }
+    return BounceRoute(play, wolf, wolf->world.pos, next, bank.wall);
+}
+
+extern "C" bool Tesseract_AdvanceWallBounce(PlayState* play, Actor* wolf) {
+    auto& bank = current.wallBounce;
+    auto& native = *reinterpret_cast<EnWf*>(wolf);
+    if (!BounceActive(play, wolf) || !bank.wall || bank.frame != play->gameplayFrames) return false;
+    if (native.affixTicks >= native.affixActiveTicks) {
+        if (wolf->bgCheckFlags & BGCHECKFLAG_WALL) return false;
+        if (native.affixTicks == native.affixActiveTicks) wolf->speedXZ = BounceSpeed;
+        if (native.affixTicks % 4 == 0) {
+            auto mark = bank.contact;
+            mark.y += 12.0f;
+            for (f32 fraction : { 0.5f, 1.0f }) {
+                Mark(play, Along(mark, BounceReflection(*bank.wall, native.affixYaw),
+                                 bank.step * BounceReturnTicks * fraction), { 109, 237, 255, 255 });
+            }
+            Mark(play, mark, { 255, 162, 48, 255 });
+            mark.y += 20.0f;
+            mark.x -= 27.0f * COLPOLY_GET_NORMAL(bank.wall->normal.x);
+            mark.z -= 27.0f * COLPOLY_GET_NORMAL(bank.wall->normal.z);
+            Mark(play, mark, { 255, 162, 48, 255 });
+        }
+        return true;
+    }
+
+    if (wolf->bgCheckFlags & BGCHECKFLAG_WALL) {
+        // Only the first real, same-plane static collision can turn this dash.
+        if (!bank.atFace || bank.returning || wolf->wallBgId != BGCHECK_SCENE || !BounceFace(bank.wall, wolf->wallPoly) ||
+            Math_Vec3f_DistXZ(&wolf->world.pos, &bank.contact) > 0.5f ||
+            BounceDistance(*bank.wall, wolf->prevPos) <= BounceRadius ||
+            !BounceContactClear(play, CastMuzzle(*wolf), bank.wall)) return false;
+        const s16 reflected = BounceReflection(*wolf->wallPoly, native.affixYaw);
+        auto goal = Along(wolf->world.pos, reflected, bank.step * BounceReturnTicks);
+        if (!BounceRoute(play, wolf, wolf->world.pos, goal, bank.wall)) return false;
+        native.affixYaw = reflected;
+        native.affixTicks = BounceReturnTicks;
+        bank.returning = true;
+        Mark(play, CastMuzzle(*wolf), { 109, 237, 255, 255 });
+        Audio_PlayActorSound2(wolf, NA_SE_EV_STONE_BOUND);
+        return true;
+    }
+    auto expected = Along(wolf->prevPos, native.affixYaw, bank.step);
+    return !bank.atFace && Math_Vec3f_DistXZ(&wolf->world.pos, &expected) < 0.25f && native.affixTicks > 0 &&
+           (bank.returning ? BounceDistance(*bank.wall, wolf->world.pos) > BounceDistance(*bank.wall, wolf->prevPos)
+                           : BounceDistance(*bank.wall, wolf->world.pos) > BounceRadius);
 }
 
 extern "C" bool Tesseract_PathcuttingStep(PlayState* play, Actor* wolf, s16 yaw, bool starting, bool cutting) {
