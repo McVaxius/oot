@@ -30,6 +30,7 @@ enum Effect {
     OverwatcherFollowup = 96, WatchfulFriendSpellWard = 97, IceEscapeProgress = 98,
     HollowGuardRecovery = 99, BrokenRhythmRecovery = 100, RuneplatedSpellWard = 101,
     WardensAnswerSpellWard = 102, OpeningCutDamage = 103,
+    ShelteredFlameDuration = 105,
     HammerbeatRecovery = 107,
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     TremorMailImpact = 112, AllEffectCount
@@ -282,5 +283,8 @@ u32 WornCounterspellBellCopy();
 constexpr int BreakwaterResistancePercent = 30;
 constexpr u8 BreakwaterTicks = 90;
 u32 WornBreakwaterCopy(u8 fighter);
+constexpr u8 ShelteredFlameTicks = 20;
+u32 WornShelteredFlameCopy(u8 fighter);
+void InvalidateShelteredFlameCopy(u32 copy);
 const char* LastReward();
 } // namespace TesseractGear

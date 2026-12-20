@@ -104,7 +104,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
                                    "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape",
                                    "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
-                                  "Guard break follow-up", "", "", "", "Hammer recovery", "", "Next ally stagger", "Stationary block",
+                                  "Guard break follow-up", "", "Fire resist duration", "", "Hammer recovery", "", "Next ally stagger", "Stationary block",
                                    "", "Counter impact" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
@@ -138,6 +138,7 @@ enum class Stream : u32 {
     BossWardNeedlePrefix = 84, BossOverwatcherPrefix = 85, BossWatchfulFriendSuffix = 86,
     BossWinterDoorSuffix = 87, BossHollowGuardPrefix = 88, BossBrokenRhythmSuffix = 89,
     BossRuneplatedPrefix = 90, BossWardensAnswerPrefix = 91, BossOpeningCutPrefix = 92,
+    BossShelteredFlameSuffix = 94,
     BossHammerbeatPrefix = 96,
     BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99,
     BossTremorMailPrefix = 101
@@ -150,6 +151,8 @@ constexpr u8 MarkedFocusId = 50;
 constexpr u32 GearRules = 2;
 constexpr u16 BreakwaterRules = 83;
 constexpr u8 BreakwaterId = 70;
+constexpr u16 ShelteredFlameRules = 113;
+constexpr u8 ShelteredFlameId = 32;
 constexpr u8 EarlyParryId = 55;
 constexpr u16 WardNeedleRules = 102;
 constexpr u8 WardNeedleId = 47;
@@ -669,6 +672,9 @@ constexpr u8 RedoubtId = 72;
 constexpr u16 RevealWardRules = 61;
 constexpr u8 CounterspellBellId = 69;
 constexpr u16 CounterspellBellRules = 59;
+constexpr SuffixEntry ShelteredFlame = {
+    "of the Sheltered Flame", ShelteredFlameDuration, ShelteredFlameTicks, 0, BaseBit(TESS_FORGE_PLATE), Magic,
+};
 constexpr SuffixEntry RushingWater = {
     "of Rushing Water", TetherSlowReduction, 10, 0, BaseBit(TESS_REED_SANDALS), Magic,
 };
@@ -766,6 +772,7 @@ constexpr SuffixEntry LastRemedy = {
 };
 
 static const SuffixEntry* SuffixFor(u8 suffix) {
+    if (suffix == ShelteredFlameId) return &ShelteredFlame;
     if (suffix == RushingWaterId) return &RushingWater;
     if (suffix == GuardedThoughtId) return &GuardedThought;
     if (suffix == WinterDoorId) return &WinterDoor;
@@ -808,6 +815,10 @@ const char* SuffixName(const TesseractGearCopy& copy) {
 }
 
 std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
+    if (copy.suffix == ShelteredFlameId) {
+        return compact ? "Breakwater +20t" :
+                         "While worn, Fire resistance granted to you by an ally's Breakwater lasts 20 ticks longer.";
+    }
     if (copy.suffix == RushingWaterId) {
         return compact ? "Tether -10 ticks" : "Enemy tethers slow you for 10 fewer ticks before Slow resistance.";
     }
@@ -972,8 +983,8 @@ Effect SuffixStat(const TesseractGearCopy& copy) {
 
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
     if ((suffix == WatchfulFriendId || suffix == SlowAndSureId) && copy.tier[0] != Rare) return false;
-    if ((suffix == WinterDoorId || suffix == FarLanternId || suffix == RushingWaterId || suffix == GuardedThoughtId) &&
-        copy.tier[0] != Magic) return false;
+    if ((suffix == WinterDoorId || suffix == FarLanternId || suffix == RushingWaterId ||
+         suffix == GuardedThoughtId || suffix == ShelteredFlameId) && copy.tier[0] != Magic) return false;
     if (const auto* drawback = FindNamedDrawback(suffix, false)) return ValidNamedDrawback(copy, *drawback);
     const auto* entry = SuffixFor(suffix);
     if (!entry || !copy.id || !copy.affix[0] || copy.artifact ||
@@ -1198,6 +1209,13 @@ u32 WornBreakwaterCopy(u8 fighter) {
         (fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_RUTO)) return 0;
     const auto* focus = Worn(fighter, TESS_OFF_HAND);
     return focus && focus->prefix == BreakwaterId && ValidPrefix(*focus, BreakwaterId) ? focus->id : 0;
+}
+u32 WornShelteredFlameCopy(u8 fighter) {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ShelteredFlameRules ||
+        fighter >= TESS_RECRUIT_COUNT) return 0;
+    const auto* plate = Worn(fighter, TESS_BODY);
+    return plate && plate->suffix == ShelteredFlameId && Eligible(fighter, *plate) &&
+           ValidSuffix(*plate, ShelteredFlameId) ? plate->id : 0;
 }
 u32 WornNarrowLedgeCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < NarrowLedgeRules) return 0;
@@ -1567,6 +1585,9 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
     if (c->prefix == BreakwaterId && c->wearer && (c->wearer != fighter + 1 || c->slot != slot)) {
         Tesseract_InvalidateBreakwater(c->id);
     }
+    if (c->suffix == ShelteredFlameId && c->wearer && c->wearer != fighter + 1) {
+        InvalidateShelteredFlameCopy(c->id);
+    }
     const u32 priorVow = fighter == TESS_RECRUIT_NABOORU && (slot == TESS_OFF_HAND || base.twoHanded)
                              ? WornKeptVowCopy() : 0;
     if (c->prefix == OverwatcherId && (c->wearer != fighter + 1 || c->slot != slot)) ClearOverwatcher();
@@ -1588,6 +1609,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->prefix == OverwatcherId) ClearOverwatcher();
         if (prior != c && prior->suffix == StolenTimeSuffix) ClearStolenTime();
         if (prior != c && prior->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(prior->id);
+        if (prior != c && prior->suffix == ShelteredFlameId) InvalidateShelteredFlameCopy(prior->id);
         if (prior != c && prior->prefix == OathweightPrefix) ClearOathweight();
         if (prior != c && prior->prefix == WardNeedleId) ClearWardNeedle();
         if (prior != c && prior->prefix == CrazegripPrefix) ClearCrazegrip();
@@ -1630,6 +1652,7 @@ bool Unequip(u32 id) {
     if (c->prefix == OverwatcherId) ClearOverwatcher();
     if (c->suffix == StolenTimeSuffix) ClearStolenTime();
     if (c->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(c->id);
+    if (c->suffix == ShelteredFlameId) InvalidateShelteredFlameCopy(c->id);
     if (c->prefix == OathweightPrefix) ClearOathweight();
     if (c->prefix == WardNeedleId) ClearWardNeedle();
     if (c->prefix == CrazegripPrefix) ClearCrazegrip();
@@ -2586,6 +2609,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= OpeningCutRules &&
         !copy.prefix && ValidPrefix(copy, OpeningCutId) && Dice(Stream::BossOpeningCutPrefix, claim)() % 3 == 0) {
         copy.prefix = OpeningCutId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= ShelteredFlameRules &&
+        !copy.suffix && ValidSuffix(copy, ShelteredFlameId) && Dice(Stream::BossShelteredFlameSuffix, claim)() % 3 == 0) {
+        copy.suffix = ShelteredFlameId;
     }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= HammerbeatRules &&
         !copy.prefix && ValidPrefix(copy, HammerbeatId) && Dice(Stream::BossHammerbeatPrefix, claim)() % 3 == 0) {

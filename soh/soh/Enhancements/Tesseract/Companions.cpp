@@ -486,6 +486,7 @@ struct BreakwaterGrant {
     u32 copy;
     u8 casterId;
     u8 affinity;
+    u32 shelteredCopy;
 };
 std::array<BreakwaterGrant, TESS_RECRUIT_COUNT> breakwater{};
 u32 fieldResistanceTick{};
@@ -660,7 +661,20 @@ bool FieldResistanceActive(PlayState* play, u8 id, const Actor* recipient, const
            play->gameplayFrames != grant.frame && LiveFieldResistance(play, id, grant);
 }
 
-bool LiveBreakwater(PlayState* play, u8 id, const BreakwaterGrant& grant) {
+void RemoveShelteredFlame(BreakwaterGrant& grant) {
+    // Keep the original expiry. If only the bonus ticks remain, the protection ends now.
+    if (grant.protection.ticks <= TesseractGear::ShelteredFlameTicks) {
+        grant = {};
+    } else {
+        grant.protection.ticks -= TesseractGear::ShelteredFlameTicks;
+        grant.shelteredCopy = 0;
+    }
+}
+
+bool LiveBreakwater(PlayState* play, u8 id, BreakwaterGrant& grant) {
+    if (grant.shelteredCopy && TesseractGear::WornShelteredFlameCopy(id) != grant.shelteredCopy) {
+        RemoveShelteredFlame(grant);
+    }
     return LiveFieldResistance(play, id, grant.protection) &&
            LivingAlly(play, grant.casterId) == grant.caster &&
            TesseractGear::WornBreakwaterCopy(grant.casterId) == grant.copy;
@@ -1851,11 +1865,16 @@ void GrantBreakwater(PlayState* play, const Fighter& caster, const AllyWard& war
         !FieldActive(play) || Tesseract_TrialRunning() ||
         TesseractGear::WornBreakwaterCopy(casterId) != ward.breakwaterCopy) return;
 
-    const BreakwaterGrant grant{
+    BreakwaterGrant grant{
         { charge.ally, play->gameplayFrames, play->roomCtx.curRoom.num, TesseractGear::BreakwaterTicks },
-        &caster.actor, ward.breakwaterCopy, casterId, charge.breakwaterAffinity,
+        &caster.actor, ward.breakwaterCopy, casterId, charge.breakwaterAffinity, 0,
     };
-    if (LiveBreakwater(play, charge.id, grant)) breakwater[charge.id] = grant;
+    if (!LiveBreakwater(play, charge.id, grant)) return;
+    if (grant.affinity == TESS_AFFINITY_FIRE) {
+        grant.shelteredCopy = TesseractGear::WornShelteredFlameCopy(charge.id);
+        if (grant.shelteredCopy) grant.protection.ticks += TesseractGear::ShelteredFlameTicks;
+    }
+    breakwater[charge.id] = grant;
 }
 
 bool AbsorbRauruWard(PlayState* play, Fighter& rauru, const Collider* attack, const ColliderInfo* attackInfo,
@@ -5387,10 +5406,17 @@ void TesseractGear::InvalidateAnsweredCallCopy(u32 copy) {
 int Tesseract_BreakwaterResistance(PlayState* play, u8 fighter, const Actor* recipient, u8 affinity) {
     if (fighter >= TESS_RECRUIT_COUNT || affinity == TESS_AFFINITY_PHYSICAL || !FieldActive(play) ||
         Tesseract_TrialRunning()) return 0;
-    const auto& grant = breakwater[fighter];
+    auto& grant = breakwater[fighter];
     return grant.protection.recipient == recipient && grant.affinity == affinity &&
                    grant.protection.frame != play->gameplayFrames && LiveBreakwater(play, fighter, grant)
                ? TesseractGear::BreakwaterResistancePercent : 0;
+}
+
+void TesseractGear::InvalidateShelteredFlameCopy(u32 copy) {
+    if (!copy) return;
+    for (auto& grant : breakwater) {
+        if (grant.shelteredCopy == copy) RemoveShelteredFlame(grant);
+    }
 }
 
 void Tesseract_InvalidateBreakwater(u32 copy) {
