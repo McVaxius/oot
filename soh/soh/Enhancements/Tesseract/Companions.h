@@ -56,6 +56,7 @@ void Tesseract_RecordPaidDinsFire(PlayState* play, const Actor* spell, u16 cost)
 void Tesseract_ObserveMarkedFocusDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
                                        u8 accumulated);
 void Tesseract_MarkedFocusDamageLanded(Actor* target, u8 healthBefore);
+void Tesseract_BeginRelayCollision(PlayState* play);
 bool Tesseract_FieldCanTarget(PlayState* play, const Actor* target);
 bool Tesseract_FieldHasWard(PlayState* play, u8 fighter);
 bool Tesseract_FieldIsGuarding(PlayState* play, u8 fighter);

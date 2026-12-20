@@ -201,6 +201,7 @@ bool Tesseract_SetPartySlot(u8 slot, u8 recruit) {
         Tesseract_ClearWardensAnswer(previous);
         Tesseract_ClearBorrowedShield(previous);
         if (previous == TESS_RECRUIT_RUTO) TesseractGear::ClearRipplingLine();
+        if (previous == TESS_RECRUIT_BIGGORON) TesseractGear::ClearRelayCleave();
         if (previous == TESS_RECRUIT_NABOORU) TesseractGear::ClearCircleGuard();
         if (previous == TESS_RECRUIT_NABOORU) TesseractGear::ClearRuneplated();
         if (previous == TESS_RECRUIT_SARIA) TesseractGear::ClearOverwatcher();
@@ -358,6 +359,7 @@ bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
     if (fighter == TESS_RECRUIT_DARUNIA || (!fighter && gSaveContext.health <= 0)) TesseractGear::ClearTremorMail();
     if (!fighter && gSaveContext.health <= 0) {
         Tesseract_ClearBreakwater(fighter);
+        TesseractGear::ClearRelayCleave();
         TesseractGear::ClearWardNeedle();
         Tesseract_ClearSharedWell(fighter);
         Tesseract_ClearWatchfulFriend(fighter);

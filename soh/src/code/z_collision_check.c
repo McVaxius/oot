@@ -3271,6 +3271,9 @@ static ColChkApplyFunc sApplyDamageFuncs[4] = {
 void CollisionCheck_Damage(PlayState* play, CollisionCheckContext* colChkCtx) {
     s32 i;
 
+    if (gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx) {
+        Tesseract_BeginRelayCollision(play);
+    }
     sLeadSteadyHit.body = NULL;
     for (i = 0; i < colChkCtx->colACCount; i++) {
         Collider* collider = colChkCtx->colAC[i];

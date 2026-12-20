@@ -2868,6 +2868,140 @@ void Spark(PlayState* play, Vec3f point, Color_RGBA8 color) {
     EffectSsKiraKira_SpawnFocused(play, &point, &vel, &accel, &white, &color, 900, 8);
 }
 
+// One registered swing can admit several colliders for each foe. Keep only one
+// positive pool per actor, then count the native HP debits, including lethal hits.
+enum class RelayPhase { Idle, Cleave, Ready, Single, Stagger };
+struct RelayCleave {
+    struct Hit {
+        const Actor* target;
+        u8 health;
+    };
+    RelayPhase phase{};
+    const Actor* owner{};
+    const Actor* selected{};
+    u32 copy{}, frame{};
+    s32 slot{};
+    s16 scene{};
+    s8 room{};
+    bool resolving{}, first{};
+    std::vector<Hit> hits;
+} relayCleave;
+
+bool LiveRelayCleave(PlayState* play) {
+    const auto& relay = relayCleave;
+    return play && relay.owner && !Tesseract_TrialRunning() && !play->roomCtx.status && !play->transitionTrigger &&
+           !play->transitionMode && play->sceneNum == relay.scene && play->roomCtx.curRoom.num == relay.room &&
+           gSaveContext.health > 0 && LivingAlly(play, TESS_RECRUIT_BIGGORON) == relay.owner &&
+           TesseractGear::WornRelayCleaveCopy() == relay.copy;
+}
+
+void RegisterRelayCleave(PlayState* play, const Fighter& f, s32 slot) {
+    if (slot < 0) return;
+    auto& relay = relayCleave;
+    // A new submission reuses the same collider, never the old registration.
+    if (relay.owner && (relay.phase != RelayPhase::Ready || !LiveRelayCleave(play))) relay = {};
+    // The automatic Forge Follow-through belongs to the previous order.
+    if (f.forge.phase == ForgePhase::Swing || Tesseract_TrialRunning()) return;
+    const bool single = !f.burst && (f.action == TESS_ACTION_L40 || BiggoronReaction(f.action) ||
+                                     f.action == TESS_ACTION_L100);
+    if (single) {
+        if (relay.phase != RelayPhase::Ready) return;
+        // Spend on registration even if the single-target use misses or bounces.
+        relay.phase = RelayPhase::Single;
+        relay.selected = f.target;
+    } else {
+        if (relay.phase == RelayPhase::Ready || f.attack.info.toucher.dmgFlags != DMG_SLASH_GIANT) return;
+        const u32 copy = TesseractGear::WornRelayCleaveCopy();
+        if (!copy) return;
+        relay = {};
+        relay.phase = RelayPhase::Cleave;
+        relay.owner = &f.actor;
+        relay.copy = copy;
+        relay.scene = play->sceneNum;
+        relay.room = play->roomCtx.curRoom.num;
+    }
+    relay.resolving = false;
+    relay.slot = slot;
+}
+
+void ObserveRelayCleave(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated) {
+    auto& relay = relayCleave;
+    Actor* foe = receiver->actor;
+    if ((relay.phase != RelayPhase::Cleave && relay.phase != RelayPhase::Single) ||
+        !relay.resolving || relay.frame != play->gameplayFrames ||
+        (relay.phase == RelayPhase::Single && relay.selected != foe)) return;
+    const auto* owner = active[TESS_RECRUIT_BIGGORON];
+    const auto& ctx = play->colChkCtx;
+    if (!owner || &owner->actor != relay.owner || relay.slot >= ctx.colATCount ||
+        ctx.colAT[relay.slot] != &owner->attack.base) return;
+    // AT's last receiver and bounce are shared across the swing. Use this AC's own contact.
+    const bool ours = hit->acHit == &owner->attack.base && hit->acHitInfo == &owner->attack.info &&
+                      receiver->ac == relay.owner && hit->acHit->actor == relay.owner &&
+                      (receiver->acFlags & (AC_HIT | AC_HARD | AC_BOUNCED | AC_NO_DAMAGE)) == AC_HIT &&
+                      (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT;
+    const auto prior = std::find_if(relay.hits.begin(), relay.hits.end(),
+                                    [foe](const RelayCleave::Hit& h) { return h.target == foe; });
+    if (prior != relay.hits.end()) {
+        if (!ours) prior->health = 0; // A second positive contributor makes this foe ambiguous.
+        return;
+    }
+    if (ours && !accumulated && foe->colChkInfo.health && Tesseract_FieldCanTarget(play, foe) &&
+        FieldActive(play) && LiveRelayCleave(play)) {
+        relay.hits.push_back({ foe, foe->colChkInfo.health });
+    }
+}
+
+void RelayCleaveLanded(Actor* target, u8 healthBefore, u8 healthAfter) {
+    auto& relay = relayCleave;
+    if (relay.hits.empty() || !gPlayState || relay.frame != gPlayState->gameplayFrames ||
+        healthAfter >= healthBefore) return;
+    const auto hit = std::find_if(relay.hits.begin(), relay.hits.end(),
+                                  [target](const RelayCleave::Hit& h) { return h.target == target; });
+    if (hit == relay.hits.end() || !hit->health || hit->health != healthBefore || !LiveRelayCleave(gPlayState)) return;
+    hit->health = 0;
+    if (relay.phase == RelayPhase::Single) {
+        if (healthAfter) relay.phase = RelayPhase::Stagger;
+    } else if (relay.phase == RelayPhase::Cleave) {
+        if (relay.first) {
+            relay.phase = RelayPhase::Ready;
+            relay.resolving = false;
+            relay.hits.clear();
+        } else {
+            relay.first = true;
+        }
+    }
+}
+
+// These two enemies consume their own AC hit without calling Actor_ApplyDamage.
+// OnActorUpdate runs after the native reaction and before CollisionCheck_ResetDamage.
+void FinishManualRelayCleave(Actor* target) {
+    const auto& relay = relayCleave;
+    if (relay.hits.empty() || (target->id != ACTOR_EN_DEKUBABA && target->id != ACTOR_EN_GOMA) ||
+        !target->colChkInfo.damage || !gPlayState || relay.frame != gPlayState->gameplayFrames) return;
+    const auto hit = std::find_if(relay.hits.begin(), relay.hits.end(),
+                                  [target](const RelayCleave::Hit& h) { return h.target == target; });
+    if (hit == relay.hits.end() || !hit->health) return;
+    u8 after = target->colChkInfo.health;
+    // Gohma larvae subtract sword damage in a byte and test the result as signed.
+    // A lethal overkill can wrap to 254. Egg destruction alone never debits HP.
+    if (target->id == ACTOR_EN_GOMA) {
+        if (static_cast<s8>(hit->health) <= 0) return;
+        if (static_cast<s8>(after) <= 0) after = 0;
+    }
+    RelayCleaveLanded(target, hit->health, after);
+}
+
+void FinishRelayCleave(Actor* target) {
+    FinishManualRelayCleave(target);
+    if (relayCleave.phase != RelayPhase::Stagger || relayCleave.selected != target) return;
+    if (FieldActive(gPlayState) && relayCleave.frame == gPlayState->gameplayFrames &&
+        LiveRelayCleave(gPlayState) && target->colChkInfo.health && Tesseract_FieldCanTarget(gPlayState, target)) {
+        // Actor_UpdateAll decrements before testing. Add four skips after the native hit reaction.
+        target->freezeTimer = static_cast<u16>(std::min<u32>(0xFFFF, std::max<u16>(1, target->freezeTimer) + 4));
+    }
+    relayCleave = {};
+}
+
 void SubmitHit(PlayState* play, Fighter& f, Vec3f pos, int radius,
                StrikeBearing bearing = StrikeBearing::Unknown) {
     auto& dim = f.attack.dim;
@@ -2878,6 +3012,9 @@ void SubmitHit(PlayState* play, Fighter& f, Vec3f pos, int radius,
     const s32 slot = CollisionCheck_SetAT(play, &play->colChkCtx, &f.attack.base);
     f.strikeBearing = slot >= 0 ? bearing : StrikeBearing::Unknown;
     f.strikeBearingFrame = play->gameplayFrames + 1;
+    if (f.kit->id == TESS_RECRUIT_BIGGORON && bearing == StrikeBearing::Melee) {
+        RegisterRelayCleave(play, f, slot);
+    }
     if (f.stolenTime.burstCopy && f.burst && f.kit->id == TESS_RECRUIT_RUTO) {
         f.stolenTime.submitted = slot >= 0 && f.action == TESS_ACTION_SIGNATURE &&
                                  f.attack.info.toucher.dmgFlags == DMG_HOOKSHOT;
@@ -5012,6 +5149,8 @@ void ForgetSharedTorchActor(void* ref) {
 }
 
 void Forget(void* ref) {
+    if (relayCleave.owner == ref || relayCleave.selected == ref) relayCleave = {};
+    else std::erase_if(relayCleave.hits, [ref](const RelayCleave::Hit& hit) { return hit.target == ref; });
     if (watchfulFriend.wearer == ref) watchfulFriend = {};
     for (auto& ally : watchfulFriend.allies) {
         if (ally.pending == ref || ally.ward.recipient == ref) ally = {};
@@ -5180,6 +5319,7 @@ void Register() {
         FinishSharedTorchHit(gPlayState, foe);
         FinishNabooruRiposte(foe);
         FinishCounterpartStagger(foe);
+        FinishRelayCleave(foe);
         FinishGuardSweep(foe);
         ConfirmForgedHorizon(foe);
         FinishImpaFlank(foe);
@@ -5208,6 +5348,10 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if (!gPlayState) return;
         FinishForgedHorizon(gPlayState);
+        if (relayCleave.owner && (!LiveRelayCleave(gPlayState) ||
+            (relayCleave.resolving && gPlayState->gameplayFrames != relayCleave.frame))) {
+            relayCleave = {};
+        }
         std::erase_if(dawnRelayMarks, [](const DawnRelayMark& mark) {
             return !LiveDawnRelay(gPlayState, mark, TesseractGear::WornDawnRelayCopy());
         });
@@ -5336,6 +5480,7 @@ void Register() {
         TesseractGear::ClearRuneplated();
         watchfulFriend = {};
         lightReturns = {};
+        relayCleave = {};
         circleGuard = {};
         wardensAnswer = {};
         markedFocusReveals.clear();
@@ -5366,6 +5511,26 @@ void Register() {
 }
 static RegisterShipInitFunc registerFieldCompanions(Register);
 } // namespace
+
+extern "C" void Tesseract_BeginRelayCollision(PlayState* play) {
+    auto& relay = relayCleave;
+    if (relay.phase != RelayPhase::Cleave && relay.phase != RelayPhase::Single) return;
+    // Freeze flash can advance gameplayFrames while preserving the AT list. Bind to
+    // the first real damage pass, then accept only its matching native HP updates.
+    const auto* owner = active[TESS_RECRUIT_BIGGORON];
+    const auto& ctx = play->colChkCtx;
+    if (relay.resolving || !owner || &owner->actor != relay.owner || relay.slot >= ctx.colATCount ||
+        ctx.colAT[relay.slot] != &owner->attack.base || !LiveRelayCleave(play)) {
+        relay = {};
+        return;
+    }
+    relay.resolving = true;
+    relay.frame = play->gameplayFrames;
+}
+
+void TesseractGear::ClearRelayCleave() {
+    relayCleave = {};
+}
 
 void TesseractGear::ClearRipplingLine() {
     if (auto* ruto = active[TESS_RECRUIT_RUTO]) ruto->ripplingCopy = 0;
@@ -5743,6 +5908,7 @@ void Tesseract_ClearGearDefense(u8 fighter) {
     if (fighter == TESS_RECRUIT_SHEIK) TesseractGear::ClearWardNeedle();
     if (fighter == TESS_RECRUIT_SHEIK) TesseractGear::ClearCrazegrip();
     Tesseract_ClearSharedWell(fighter);
+    if (fighter == TESS_RECRUIT_BIGGORON) TesseractGear::ClearRelayCleave();
     if (fighter == TESS_RECRUIT_RUTO && active[fighter]) {
         active[fighter]->answeredCall = {};
         TesseractGear::ClearRipplingLine();
@@ -5850,6 +6016,7 @@ Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {
 }
 
 void Tesseract_EndTrialTechniques(u8 fighter) {
+    relayCleave = {};
     TesseractGear::ClearWardensAnswer();
     sharedTorchReveals.clear();
     sharedTorchWards.fill({});
@@ -6137,6 +6304,7 @@ extern "C" void Tesseract_ObserveSharedTorchDamage(PlayState* play, const Collid
 
 extern "C" void Tesseract_MarkedFocusDamageLanded(Actor* target, u8 healthBefore) {
     FinishCircleGuard(gPlayState, target, false);
+    RelayCleaveLanded(target, healthBefore, target->colChkInfo.health);
     if (!dawnRelayMarks.empty()) FinishDawnRelayDamage(gPlayState, target, healthBefore);
     if (markedFocusHits.empty()) return;
     const auto hit = std::find_if(markedFocusHits.begin(), markedFocusHits.end(),
@@ -6166,6 +6334,7 @@ extern "C" void Tesseract_ObserveMarkedFocusDamage(PlayState* play, const Collid
                                                   const ColliderInfo* hit, u8 accumulated) {
     Tesseract_ObserveOverwatcherDamage(play, receiver, hit, accumulated);
     ObserveCircleGuardDamage(play, receiver, hit, accumulated);
+    ObserveRelayCleave(play, receiver, hit, accumulated);
     ObserveRuneplatedHit(play, receiver, hit, accumulated);
     if (!dawnRelayMarks.empty()) ObserveDawnRelayDamage(play, receiver, hit, accumulated);
     if (!MarkedFocusField(play)) return;

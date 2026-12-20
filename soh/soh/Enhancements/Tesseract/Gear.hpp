@@ -33,7 +33,7 @@ enum Effect {
     ShelteredFlameDuration = 105, BorrowedShieldDuration = 106,
     HammerbeatRecovery = 107,
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
-    TremorMailImpact = 112, AllEffectCount
+    RelayCleaveStagger = 111, TremorMailImpact = 112, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -216,6 +216,8 @@ u32 WornHammerbeatCopy();
 u32 WornSplitGuardCopy();
 u32 WornSlowAndSureCopy();
 void ClearSlowAndSure();
+u32 WornRelayCleaveCopy();
+void ClearRelayCleave();
 u32 WornTremorMailCopy();
 void ClearTremorMail();
 s32 TremorMailArmor();
