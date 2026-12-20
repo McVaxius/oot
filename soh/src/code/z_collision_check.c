@@ -3165,6 +3165,7 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
             collider->actor->colChkInfo.damage = normal;
             if (normal > accumulated || (accumulated == 255 && damage >= 1.0f)) {
                 Tesseract_ObserveMarkedFocusDamage(play, collider, info, accumulated);
+                Tesseract_ObserveForgeDamage(play, collider, info);
                 if (Tesseract_CreatureAffix(collider->actor) == TESS_CREATURE_FAIR_FIGHT) {
                     Tesseract_ObserveFairFightDamage(play, collider, info, accumulated);
                 }

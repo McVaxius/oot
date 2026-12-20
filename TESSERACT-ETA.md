@@ -2,23 +2,27 @@
 
 ## 2026-12-20 · America/Toronto
 
-**293/400 verified (73.25%).** Two more since December 17. **107 remain.** Four of six Windows RC stages have passed. Stage 3 is active.
+**294/400 verified (73.5%).** Three more since December 17. **106 remain.** Four of six Windows RC stages have passed. Stage 3 is active.
 
 | Affix pool | Opening | Verified | Remaining |
 | --- | ---: | ---: | ---: |
 | Creature prefixes | 93 | 93/100 | 7 |
 | Creature suffixes | 63 | 63/100 | 37 |
-| Equipment prefixes | 61 | 63/100 | 37 |
+| Equipment prefixes | 61 | 64/100 | 36 |
 | Equipment suffixes | 74 | 74/100 | 26 |
-| **Total** | **291** | **293/400** | **107** |
+| **Total** | **291** | **294/400** | **106** |
 
 **Windows 144 · 2/2 verified in gameplay.** Release, deployment and the private diagnostic build passed. Both effects were tested with a Spirit Mirror and one Freezard in the Temple. With Runeplated, Nabooru took 22, 17 and 17 damage. The same three hits dealt 22 each without the prefix and under the previous rules. With Warden’s Answer, her counter protected Link against the next Ice hit. He lost 6 HP versus 8 in both controls. Two earlier attempts stopped in menus and earned no credit. All six completed cases restored their original profiles.
 
 The focused checks passed 920 cases for Runeplated and 554 for Warden’s Answer. Each gear reader passed 80 cases. Of 60 records tested in each direction, seven lost their new prefix when saved again by the older reader. Existing Kept Vow data survived.
 
-**Next Forest tests · 0/2 affixes verified.** Short Fuse and Vanishing Ring passed 2,546 focused Windows checks after a correction to the test’s collision simulation. The field tests must still show a faster charge after two guard breaks by the same fighter and cancellation of one active tether.
+**Windows 145 · Forest tests · 0/2 verified in gameplay.** Short Fuse and Vanishing Ring passed 2,546 focused checks. The field tests still need to show a faster charge after two guard breaks by the same fighter and cancellation of only the lead’s tether.
 
-**Next Forge Hammer tests · 0/2 affixes verified.** Opening Cut passed 2,519 focused Windows checks. Hammersong and the gear transfer checks are next. Both effects still need gameplay evidence.
+**Windows 145 · Forge Hammer tests · 1/2 verified.** Opening Cut added 1 damage to Darunia’s first landed hit after breaking a Stalfos guard. He dealt 3, then 2. Without the prefix and under the prior rules, each hit dealt 2. The fitted and prefix-free cases required manual review of the recorded gameplay and damage events. Hammersong still needs a guard break followed by a hit on an ally inside its protection window.
+
+Release, deployment, the private diagnostic build and the isolated Opening Cut compile passed. Opening Cut passed 2,519 focused checks and Hammersong passed 440. Both gear readers passed 164 cases each. Of 123 records transferred each way, saving through the older reader removed 12 new prefixes from 11 records.
+
+**Movement tests · 0/2 verified in gameplay.** Running Track and Pathcutting passed 1,853 focused checks. The tests covered a four-corner loop, a turn after a missed dash and stopping before a collision. The Windows game still needs to show both movements.
 
 **Estimated time to the Windows RC** remains 13–16 active development days at the previous planning rate of 12 verified affixes per day. This includes time for field checks, regressions and integrated acceptance. Today’s partial batch does not establish a new rate. Stage 6 modeling, animation and visual approval are separate. [Execution checkpoint](docs/tesseract-plan.md#execution-checkpoint)
 

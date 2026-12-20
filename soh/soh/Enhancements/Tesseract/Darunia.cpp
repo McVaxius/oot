@@ -19,6 +19,7 @@ extern "C" {
 #include "objects/object_du/object_du.h"
 #include "objects/object_gi_hammer/object_gi_hammer.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
+#include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
 void EnTest_SetupStunned(EnTest* stalfos);
 void EnTest_SlashDown(EnTest* stalfos, PlayState* play);
 void EnTest_Stunned(EnTest* stalfos, PlayState* play);
@@ -44,6 +45,14 @@ constexpr int MaxStrikeTargets = 12;
 enum class Wave : u8 { None, Forward, Arc, Shockwave, Fault };
 enum class HitEffect : u8 { None, Stagger, Tremor, Push, Counter, LineStagger, FaultStagger };
 
+// Each actual receiver can keep a break until the next distinct swing lands on it.
+struct ForgeContact {
+    Actor* target;
+    u32 frame;
+    u8 guard, damage;
+    bool opened, ready;
+};
+
 struct Darunia {
     Actor actor;
     SkelAnime skeleton;
@@ -52,6 +61,8 @@ struct Darunia {
     ColliderCylinder hammer;
     Actor* target;
     Actor* opening;
+    ForgeContact forge[MaxStrikeTargets];
+    u32 forgeCopy;
     const char* label;
     const char* hitLabel;
     s16 cooldown;
@@ -100,6 +111,55 @@ ColliderCylinderInit hammerInit = {
     { 25, 44, 12, { 0, 0, 0 } },
 };
 
+constexpr u8 OwnHammer = 1;
+constexpr u8 OtherHit = 2;
+
+ForgeContact* ForgeTarget(Darunia& d, Actor* target, u32 frame, bool create) {
+    ForgeContact* available = nullptr;
+    for (auto& contact : d.forge) {
+        if (contact.target == target) {
+            if (contact.frame != frame) {
+                contact.frame = frame;
+                contact.guard = contact.damage = 0;
+            }
+            return &contact;
+        }
+        if (!available && (!contact.target || (!contact.opened && contact.frame != frame))) available = &contact;
+    }
+    if (!create || !available) return nullptr;
+    *available = {};
+    available->target = target;
+    available->frame = frame;
+    return available;
+}
+
+bool ForgeActive(PlayState* play, Darunia& d, Actor* target) {
+    return d.forgeCopy && !d.body.down && Tesseract_FieldActive(play) && !Tesseract_TrialRunning() &&
+           Tesseract_IsInParty(TESS_RECRUIT_DARUNIA) && d.actor.room == play->roomCtx.curRoom.num &&
+           Tesseract_FieldCanTarget(play, target);
+}
+
+u8 ForgeSource(PlayState* play, Darunia& d, const Collider* attack, const ColliderInfo* element) {
+    if (attack != &d.hammer.base || attack->actor != &d.actor || element != &d.hammer.info || !d.pendingHit ||
+        element->toucher.dmgFlags != DMG_HAMMER_SWING || !(attack->atFlags & AT_TYPE_PLAYER)) return OtherHit;
+    const auto& ctx = play->colChkCtx;
+    for (s32 i = 0; i < ctx.colATCount; ++i) {
+        if (ctx.colAT[i] == attack) return OwnHammer;
+    }
+    return OtherHit;
+}
+
+void ForgeBreak(PlayState* play, Darunia& d, Actor* target) {
+    if (!ForgeActive(play, d, target)) return;
+    auto* contact = ForgeTarget(d, target, play->gameplayFrames, false);
+    if (!contact || contact->guard != OwnHammer) return;
+    contact->guard = 0;
+    if (d.forgeCopy == TesseractGear::WornOpeningCutCopy()) {
+        contact->opened = true;
+        contact->ready = false;
+    }
+}
+
 void StopSwing(Darunia& darunia) {
     if (darunia.swinging) {
         Animation_MorphToLoop(&darunia.skeleton, (AnimationHeader*)gDaruniaIdleAnim, -2.0f);
@@ -121,6 +181,7 @@ void ClearBrace(Darunia& darunia) {
 }
 
 void Suspend(Darunia& darunia) {
+    TesseractGear::ClearForgeBreak();
     darunia.body.thirdBeatStagger = 0;
     StopSwing(darunia);
     ClearBrace(darunia);
@@ -291,6 +352,7 @@ void ResolveHit(PlayState* play, Darunia& darunia) {
             stalfos->actor.colorFilterTimer = (strong ? StrongGuardBreakTicks : GuardBreakTicks) +
                                              (guardbreakers ? GuardbreakersStagger : 0);
             darunia.opening = foe;
+            ForgeBreak(play, darunia, foe);
             Tesseract_CompanionSawGuardBreak(play, foe);
             CreditStrike(play, darunia, foe, TESS_OUTCOME_INTERRUPT, false);
             QueueShockwave(darunia, *foe);
@@ -354,6 +416,12 @@ void StepWave(PlayState* play, Darunia& d) {
 }
 
 void StartSwing(PlayState* play, Darunia& d, bool burst) {
+    const u32 copy = Tesseract_TrialRunning() ? 0 : TesseractGear::WornOpeningCutCopy();
+    for (auto& contact : d.forge) {
+        if (contact.opened && copy && copy == d.forgeCopy) contact.ready = true;
+        else contact = {};
+    }
+    d.forgeCopy = copy;
     d.actor.shape.rot.y = Actor_WorldYawTowardPoint(&d.actor, &d.target->world.pos);
     d.waveYaw = d.actor.shape.rot.y;
     d.burst = burst;
@@ -619,6 +687,9 @@ void ForgetActor(void* ref) {
     if (!companion) {
         return;
     }
+    for (auto& contact : companion->forge) {
+        if (contact.target == ref) contact = {};
+    }
     if (companion->opening == ref) {
         companion->opening = nullptr;
     }
@@ -652,6 +723,14 @@ void ForgetActor(void* ref) {
 void ApplyHammerEffect(void* ref) {
     if (!companion) return;
     auto& darunia = *companion;
+    if (darunia.forgeCopy && ref) {
+        const auto* actor = static_cast<const Actor*>(ref);
+        if ((actor->id == ACTOR_EN_TEST || actor->id == ACTOR_EN_WF) && !actor->colChkInfo.health) {
+            for (auto& contact : darunia.forge) {
+                if (contact.target == actor) contact = {};
+            }
+        }
+    }
     for (u8 i = 0; i < darunia.struckCount; ++i) {
         const bool molten = darunia.moltenHitSlot == i + 1;
         if (darunia.struck[i] != ref ||
@@ -721,12 +800,82 @@ void RegisterDarunia() {
     hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if (companion && !Tesseract_FieldActive(gPlayState)) {
             Suspend(*companion);
+        } else if (companion && companion->forgeCopy && Tesseract_TrialRunning()) {
+            TesseractGear::ClearForgeBreak();
         }
     });
 }
 static RegisterShipInitFunc registerDarunia(RegisterDarunia);
 
 } // namespace
+
+void TesseractGear::ClearForgeBreak() {
+    if (!companion) return;
+    companion->forgeCopy = 0;
+    for (auto& contact : companion->forge) contact = {};
+}
+
+// Called after the final heavy contact, including nearest-quad arbitration. A simultaneous
+// break by another fighter cannot be attributed to this hammer.
+void Tesseract_ObserveForgeGuard(PlayState* play, const Collider* attack, const ColliderInfo* element,
+                                 const Collider* receiver, const ColliderInfo* hit) {
+    Actor* target = receiver->actor;
+    if (!companion || !companion->forgeCopy || !target ||
+        (target->id != ACTOR_EN_WF && target->id != ACTOR_EN_TEST) ||
+        (receiver->acFlags & (AC_HARD | AC_HIT | AC_BOUNCED | AC_NO_DAMAGE)) != (AC_HARD | AC_HIT | AC_BOUNCED) ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE | BUMP_NO_AT_INFO)) != BUMP_HIT ||
+        (attack->atFlags & (AT_TYPE_PLAYER | AT_HIT | AT_BOUNCED)) != (AT_TYPE_PLAYER | AT_HIT | AT_BOUNCED) ||
+        !(element->toucherFlags & TOUCH_HIT) || attack->at != target || element->atHit != receiver ||
+        element->atHitInfo != hit || receiver->ac != attack->actor || hit->acHit != attack || hit->acHitInfo != element)
+        return;
+    if (target->id == ACTOR_EN_TEST) {
+        const auto& shield = reinterpret_cast<const EnTest*>(target)->shieldCollider;
+        if (receiver != &shield.base || hit != &shield.info) return;
+    } else {
+        const auto& wolf = *reinterpret_cast<const EnWf*>(target);
+        if (wolf.action != WOLFOS_ACTION_BLOCKING || receiver != &wolf.colliderSpheres.base ||
+            (hit != &wolf.colliderSpheresElements[2].info && hit != &wolf.colliderSpheresElements[3].info)) return;
+    }
+    if (auto* contact = ForgeTarget(*companion, target, play->gameplayFrames, true)) {
+        contact->guard |= ForgeSource(play, *companion, attack, element);
+    }
+}
+
+extern "C" void Tesseract_ForgeGuardDropped(PlayState* play, Actor* target) {
+    if (companion) ForgeBreak(play, *companion, target);
+}
+
+extern "C" void Tesseract_ObserveForgeDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    Actor* target = receiver->actor;
+    if (!companion || !companion->forgeCopy || (target->id != ACTOR_EN_WF && target->id != ACTOR_EN_TEST)) return;
+    if (auto* contact = ForgeTarget(*companion, target, play->gameplayFrames, true)) {
+        const bool soft = (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE)) == AC_HIT &&
+                          (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
+                          receiver->ac == &companion->actor;
+        contact->damage |= soft ? ForgeSource(play, *companion, hit->acHit, hit->acHitInfo) : OtherHit;
+    }
+}
+
+void Tesseract_ForgeIronhide(PlayState* play, Actor* target, const ColliderInfo* hit) {
+    if (!companion || !companion->forgeCopy || hit->acHit != &companion->hammer.base ||
+        hit->acHitInfo != &companion->hammer.info) return;
+    auto* contact = ForgeTarget(*companion, target, play->gameplayFrames, false);
+    if (contact && contact->damage == OwnHammer) {
+        contact->guard = OwnHammer;
+        ForgeBreak(play, *companion, target);
+    }
+}
+
+extern "C" bool Tesseract_OpeningCutBonus(Actor* target) {
+    if (!companion || !companion->forgeCopy || !gPlayState || !target->colChkInfo.damage ||
+        !target->colChkInfo.health || (target->id != ACTOR_EN_WF && target->id != ACTOR_EN_TEST)) return false;
+    auto* contact = ForgeTarget(*companion, target, gPlayState->gameplayFrames, false);
+    if (!contact || !contact->ready || !(contact->damage & OwnHammer)) return false;
+    // Spend at the native HP sink even if another positive contribution prevents the bonus.
+    contact->opened = contact->ready = false;
+    return contact->damage == OwnHammer && ForgeActive(gPlayState, *companion, target) &&
+           companion->forgeCopy == TesseractGear::WornOpeningCutCopy();
+}
 
 const char* Tesseract_DaruniaFeedback() {
     return companion ? companion->label : nullptr;

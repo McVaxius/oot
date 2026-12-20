@@ -4888,6 +4888,7 @@ extern "C" void Tesseract_ObserveWolfosHeavyGuard(PlayState* play, const Collide
                                                const ColliderInfo* attackInfo, const Collider* receiver,
                                                const ColliderInfo* receiverInfo) {
     auto* actor = receiver->actor;
+    Tesseract_ObserveForgeGuard(play, attack, attackInfo, receiver, receiverInfo);
     if (!CastOwnerActive(play, actor) || actor->id != ACTOR_EN_WF) return;
 
     const auto affix = Tesseract_CreatureAffix(actor);
@@ -5518,6 +5519,7 @@ extern "C" void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, co
         case TESS_CREATURE_IRONHIDE:
             if (!current.ironhideBroken && (flags & ArmorBreakImpact)) {
                 current.ironhideBroken = true;
+                Tesseract_ForgeIronhide(play, actor, hit);
                 DefenseSparks(play, actor, { 255, 191, 110, 255 });
                 Audio_PlayActorSound2(actor, NA_SE_IT_SHIELD_BOUND);
             }

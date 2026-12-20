@@ -26,11 +26,17 @@ void Tesseract_InitPartyBody(PlayState* play, Actor& actor, TesseractPartyBody& 
 bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, u8 fighter, bool brace,
                               s32 chipResistance = 0);
 
+void Tesseract_ObserveForgeGuard(PlayState* play, const Collider* attack, const ColliderInfo* element,
+                                 const Collider* receiver, const ColliderInfo* hit);
+void Tesseract_ForgeIronhide(PlayState* play, Actor* target, const ColliderInfo* hit);
 extern "C" {
 #endif
 
 bool Tesseract_DaruniaAllowsHit(PlayState* play, const Collider* attacker, const Collider* receiver);
 void Tesseract_DaruniaShieldContact(const Collider* attacker, const Collider* receiver);
+void Tesseract_ForgeGuardDropped(PlayState* play, Actor* target);
+void Tesseract_ObserveForgeDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
+bool Tesseract_OpeningCutBonus(Actor* target);
 
 #ifdef __cplusplus
 }

@@ -191,6 +191,7 @@ bool Tesseract_SetPartySlot(u8 slot, u8 recruit) {
         if (previous == TESS_RECRUIT_NABOORU) TesseractGear::ClearKeptVow();
         if (previous == TESS_RECRUIT_NABOORU) TesseractGear::ClearGuardDrawbacks();
         if (previous == TESS_RECRUIT_IMPA) TesseractGear::ClearOathweight();
+        if (previous == TESS_RECRUIT_DARUNIA) TesseractGear::ClearForgeBreak();
         if (previous == TESS_RECRUIT_SHEIK) TesseractGear::ClearWardNeedle();
         if (previous == TESS_RECRUIT_SHEIK) TesseractGear::ClearCrazegrip();
         Tesseract_ClearSharedWell(previous);
@@ -349,6 +350,7 @@ bool Tesseract_AssignFairy(u8 fighter, bool assigned) {
 
 bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
     if (!play || !gSaveContext.ship.tesseractEnabled || (fighter && !Tesseract_IsInParty(fighter))) return false;
+    if (fighter == TESS_RECRUIT_DARUNIA || (!fighter && gSaveContext.health <= 0)) TesseractGear::ClearForgeBreak();
     if (!fighter && gSaveContext.health <= 0) {
         Tesseract_ClearBreakwater(fighter);
         TesseractGear::ClearWardNeedle();

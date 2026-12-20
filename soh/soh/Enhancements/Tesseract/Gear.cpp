@@ -103,7 +103,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Revealed damage", "Distant reveal", "Displaced tether damage", "Tether Slow reduction",
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
                                    "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape",
-                                   "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward" };
+                                   "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
+                                  "Guard break follow-up" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -135,7 +136,7 @@ enum class Stream : u32 {
     BossRipplingLinePrefix = 80, BossRushingWaterSuffix = 81, BossCircleGuardPrefix = 82, BossGuardedThoughtSuffix = 83,
     BossWardNeedlePrefix = 84, BossOverwatcherPrefix = 85, BossWatchfulFriendSuffix = 86,
     BossWinterDoorSuffix = 87, BossHollowGuardPrefix = 88, BossBrokenRhythmSuffix = 89,
-    BossRuneplatedPrefix = 90, BossWardensAnswerPrefix = 91
+    BossRuneplatedPrefix = 90, BossWardensAnswerPrefix = 91, BossOpeningCutPrefix = 92
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -255,6 +256,8 @@ constexpr u16 RuneplatedRules = 109;
 constexpr u8 RuneplatedId = static_cast<u8>(MagicPrefix::Runeplated);
 constexpr u16 WardensAnswerRules = 109;
 constexpr u8 WardensAnswerId = 61;
+constexpr u16 OpeningCutRules = 111;
+constexpr u8 OpeningCutId = 41;
 
 struct NamedDrawback {
     u8 id;
@@ -394,6 +397,10 @@ constexpr PrefixEntry Prefixes[] = {
 static_assert(ARRAY_COUNT(Prefixes) == RuneplatedId);
 
 static const PrefixEntry* PrefixFor(u8 prefix) {
+    static constexpr PrefixEntry openingCut{
+        "Opening Cut", "Next hit +1", OpeningCutDamage, BaseBit(TESS_FORGE_HAMMER), Rare,
+    };
+    if (prefix == OpeningCutId) return &openingCut;
     static constexpr PrefixEntry wardensAnswer{
         "Warden's Answer", "Ally resist +20%", WardensAnswerSpellWard, BaseBit(TESS_SPIRIT_MIRROR), Legendary,
     };
@@ -503,6 +510,7 @@ static bool HigherAffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 }
 
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
+    if (prefix == OpeningCutId && copy.tier[0] != Rare) return false;
     if (prefix == RuneplatedId || prefix == WardensAnswerId) {
         if (prefix == WardensAnswerId && copy.tier[0] != Legendary) return false;
         const auto stat = copy.affix[0];
@@ -1304,6 +1312,12 @@ u32 WornWatchfulFriendCopy() {
     return mirror && mirror->suffix == WatchfulFriendId && ValidSuffix(*mirror, WatchfulFriendId) ? mirror->id : 0;
 }
 
+u32 WornOpeningCutCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < OpeningCutRules) return 0;
+    const auto* hammer = Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
+    return hammer && hammer->prefix == OpeningCutId && ValidPrefix(*hammer, OpeningCutId) ? hammer->id : 0;
+}
+
 u32 WornRuneplatedCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RuneplatedRules) return 0;
     const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
@@ -1504,6 +1518,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->prefix == CircleGuardId) ClearCircleGuard();
         if (prior != c && HasGuardDrawback(*prior)) ClearGuardDrawbacks();
         if (prior != c && prior->prefix == RuneplatedId) ClearRuneplated();
+        if (prior != c && prior->base == TESS_FORGE_HAMMER) ClearForgeBreak();
         if (prior != c && prior->prefix == WardensAnswerId) ClearWardensAnswer();
         if (prior != c && prior->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
         if (prior != c && prior->prefix == OverwatcherId) ClearOverwatcher();
@@ -1543,6 +1558,7 @@ bool Unequip(u32 id) {
     if (c->prefix == CircleGuardId) ClearCircleGuard();
     if (HasGuardDrawback(*c)) ClearGuardDrawbacks();
     if (c->prefix == RuneplatedId) ClearRuneplated();
+    if (c->base == TESS_FORGE_HAMMER) ClearForgeBreak();
     if (c->prefix == WardensAnswerId) ClearWardensAnswer();
     if (c->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
     if (c->prefix == OverwatcherId) ClearOverwatcher();
@@ -1757,6 +1773,9 @@ std::string Detail(const TesseractGearCopy& c) {
         const char* value = c.prefix == MarkedFocusId
                                 ? "Paid Rauru Light or Din's Fire on revealed weakness: restores 2 spent Mana"
                                 : PrefixValue(c);
+        if (c.prefix == OpeningCutId) {
+            value = "After the wearer breaks a guard, their next landed attack on that foe deals +1 damage.";
+        }
         if (c.prefix == RuneplatedId) {
             value = "After taking spell damage, the wearer gains +20% spell resistance against the next damaging "
                     "spell within 40 active ticks. Losing HP to a non-spell hit breaks the chain.";
@@ -2480,6 +2499,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= WardensAnswerRules &&
         !copy.prefix && ValidPrefix(copy, WardensAnswerId) && Dice(Stream::BossWardensAnswerPrefix, claim)() % 3 == 0) {
         copy.prefix = WardensAnswerId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= OpeningCutRules &&
+        !copy.prefix && ValidPrefix(copy, OpeningCutId) && Dice(Stream::BossOpeningCutPrefix, claim)() % 3 == 0) {
+        copy.prefix = OpeningCutId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

@@ -6,6 +6,7 @@
 
 #include "z_en_wf.h"
 #include "soh/Enhancements/Tesseract/Companions.h"
+#include "soh/Enhancements/Tesseract/Darunia.h"
 #include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/Enhancements/Tesseract/Progression.h"
 #include "soh/Enhancements/Tesseract/Saria.h"
@@ -1789,6 +1790,7 @@ static bool EnWf_HasDamageEffectHit(const ColliderCylinder* receiver) {
 
 void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix) {
     const bool shellBreak = affix == TESS_CREATURE_THREE_SHELLS && Tesseract_ThreeShellsGuardBreak(play, &this->actor);
+    if (shellBreak) Tesseract_ForgeGuardDropped(play, &this->actor);
     if (this->colliderSpheres.base.acFlags & AC_BOUNCED) {
         this->colliderSpheres.base.acFlags &= ~(AC_HIT | AC_BOUNCED);
         if (affix == TESS_CREATURE_LUMINOUS && this->action == WOLFOS_ACTION_BLOCKING) {
@@ -1796,6 +1798,7 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                 const ColliderInfo* guard = &this->colliderSpheresElements[i].info;
                 if ((guard->bumperFlags & BUMP_HIT) && guard->acHitInfo &&
                     (guard->acHitInfo->toucher.dmgFlags & (DMG_HAMMER | DMG_EXPLOSIVE))) {
+                    Tesseract_ForgeGuardDropped(play, &this->actor);
                     Tesseract_CreatureHazard(play, &this->actor, this->actor.shape.rot.y);
                     EnWf_SetupDamaged(this);
                     break;
