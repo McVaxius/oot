@@ -4308,7 +4308,10 @@ extern "C" void Tesseract_ObserveVeilsunderHit(PlayState* play, const Collider* 
 }
 
 extern "C" void Tesseract_FairFightLeadSpell(const Actor* spell) {
-    if (!spell || !current.affix || current.affix->id != TESS_CREATURE_FAIR_FIGHT) return;
+    if (!spell) return;
+    if ((!current.affix || current.affix->id != TESS_CREATURE_FAIR_FIGHT) && !TesseractGear::WornSplitGuardCopy()) {
+        return;
+    }
     if (spell->id == ACTOR_MAGIC_FIRE) current.fairFight.fire = spell;
     if (spell->id == ACTOR_EN_M_THUNDER) current.fairFight.spin = spell;
 }
@@ -4325,6 +4328,8 @@ static bool FairFightActive(u32 frame) {
     return !fight.spent && fight.lastFighter < TESS_RECRUIT_COUNT && frame - fight.startFrame < FairFightDuration;
 }
 
+static u8 PartyHitFighter(PlayState* play, const ColliderInfo* hit);
+
 static u8 FairFightFighter(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
     const auto& wolf = *reinterpret_cast<const EnWf*>(receiver->actor);
     const auto* attack = hit->acHit;
@@ -4339,6 +4344,13 @@ static u8 FairFightFighter(PlayState* play, const Collider* receiver, const Coll
         !((receiver == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info) ||
           (receiver == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info))) return TESS_RECRUIT_COUNT;
 
+    return PartyHitFighter(play, hit);
+}
+
+static u8 PartyHitFighter(PlayState* play, const ColliderInfo* hit) {
+    const auto* attack = hit->acHit;
+    const auto* element = hit->acHitInfo;
+    const auto* source = attack->actor;
     const auto* player = GET_PLAYER(play);
     if (source == &player->actor) {
         for (const auto& quad : player->meleeWeaponQuads) {
@@ -4368,6 +4380,18 @@ static u8 FairFightFighter(PlayState* play, const Collider* receiver, const Coll
         element != &reinterpret_cast<const ColliderCylinder*>(attack)->info) return TESS_RECRUIT_COUNT;
     const u8 fighter = FighterId(play, source);
     return fighter != TESS_RECRUIT_SARIA && source == RiphunterFighter(play, fighter) ? fighter : TESS_RECRUIT_COUNT;
+}
+
+const Actor* Tesseract_SplitGuardAttacker(PlayState* play, const ColliderInfo* hit) {
+    const u8 id = PartyHitFighter(play, hit);
+    if (id == TESS_RECRUIT_DARUNIA) return nullptr;
+    const auto* owner = RiphunterFighter(play, id);
+    if (id == TESS_RECRUIT_SARIA && owner != Tesseract_SariaArrowOwner(hit->acHit->actor)) return nullptr;
+    return owner;
+}
+
+bool Tesseract_SplitGuardFighterLive(PlayState* play, const Actor* actor) {
+    return actor && actor == RiphunterFighter(play, FighterId(play, actor));
 }
 
 extern "C" void Tesseract_ObserveFairFightDamage(PlayState* play, const Collider* receiver,

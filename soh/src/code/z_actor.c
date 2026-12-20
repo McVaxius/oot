@@ -4800,6 +4800,7 @@ u8 Actor_ApplyDamage(Actor* actor) {
 
     if (gSaveContext.ship.tesseractEnabled && actor->colChkInfo.health < healthBefore) {
         Tesseract_MarkedFocusDamageLanded(actor, healthBefore);
+        Tesseract_SplitGuardDamageLanded(actor, healthBefore);
     }
     return actor->colChkInfo.health;
 }

@@ -336,7 +336,7 @@ void Tesseract_InitPartyBody(PlayState* play, Actor& actor, TesseractPartyBody& 
 }
 
 bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, u8 fighter, bool brace,
-                              s32 chipResistance) {
+                              s32 chipResistance, bool slowAndSure) {
     const bool wasDown = body.down != 0;
     TesseractFighterSheet sheet{};
     if (!Tesseract_UpdatePartyHealth(actor, fighter, body.down, sheet)) {
@@ -359,6 +359,7 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
                 Tesseract_RecordContribution(fighter, TESS_OUTCOME_GUARD);
             }
             damage = TesseractGear::ResistGearDamage(play, fighter, actor, body.collider.info, sheet, damage);
+            if (brace && slowAndSure && damage > 1) --damage;
             bool fairyConsumed;
             const int hp = Tesseract_ChangeFighterHealth(play, fighter, -damage, fairyConsumed);
             actor.colChkInfo.health = std::clamp(hp, 0, 255);

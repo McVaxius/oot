@@ -251,6 +251,7 @@ static InitChainEntry sInitChain[] = {
 };
 
 void EnTest_SetupAction(EnTest* this, EnTestActionFunc actionFunc) {
+    this->swordATFrame = this->swordTellFrame; // No registration carries into another action.
     this->actionFunc = actionFunc;
 }
 
@@ -1705,6 +1706,7 @@ void EnTest_UpdateDamage(EnTest* this, PlayState* play) {
 
 void EnTest_Update(Actor* thisx, PlayState* play) {
     EnTest* this = (EnTest*)thisx;
+    EnTestActionFunc previousAction = this->actionFunc;
     f32 oldWeight;
     u32 floorProperty;
     s32 pad;
@@ -1807,9 +1809,17 @@ void EnTest_Update(Actor* thisx, PlayState* play) {
         }
     }
 
+    // Stamp the actual start, including a chained upswing and the jump before the aerial strike.
+    if (this->actionFunc != previousAction) {
+        this->swordTellFrame = play->gameplayFrames;
+    }
     if (this->meleeWeaponState >= 1) {
         if (!(this->swordCollider.base.atFlags & AT_BOUNCED)) {
-            CollisionCheck_SetAT(play, &play->colChkCtx, &this->swordCollider.base);
+            if (CollisionCheck_SetAT(play, &play->colChkCtx, &this->swordCollider.base) >= 0 &&
+                (this->actionFunc == EnTest_SlashDown || this->actionFunc == EnTest_SlashUp ||
+                 (this->actionFunc == EnTest_Jumpslash && this->timer != 0))) {
+                this->swordATFrame = play->gameplayFrames;
+            }
         } else {
             this->swordCollider.base.atFlags &= ~AT_BOUNCED;
             EnTest_SetupRecoil(this);

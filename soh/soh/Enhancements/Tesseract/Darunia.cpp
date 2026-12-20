@@ -53,6 +53,9 @@ struct ForgeContact {
     bool opened, ready;
     bool dropped, alreadyStunned;
     u8 priorHealth;
+    bool split, followUp, paid;
+    u32 breakFrame;
+    const Actor* attacker;
 };
 
 struct Darunia {
@@ -82,6 +85,8 @@ struct Darunia {
     Actor* braceTarget;
     Actor* counterTarget;
     s16 braceTicks;
+    Vec3f planted;
+    u32 plantedCopy, plantedSince, plantedFrame;
     s16 counterTicks;
     bool burst;
     bool credited;
@@ -129,10 +134,14 @@ ForgeContact* ForgeTarget(Darunia& d, Actor* target, u32 frame, bool create) {
                 contact.guard = contact.damage = 0;
                 contact.dropped = contact.alreadyStunned = false;
                 contact.priorHealth = 0;
+                contact.attacker = nullptr;
+                contact.followUp = contact.paid = false;
             }
             return &contact;
         }
-        if (!available && (!contact.target || (!contact.opened && contact.frame != frame))) available = &contact;
+        if (!available && (!contact.target || (!contact.opened && !contact.split && contact.frame != frame))) {
+            available = &contact;
+        }
     }
     if (!create || !available) return nullptr;
     *available = {};
@@ -180,7 +189,7 @@ void HammerStagger(PlayState* play, Darunia& d, Actor* target, bool guard) {
     }
 }
 
-void ForgeBreak(PlayState* play, Darunia& d, Actor* target) {
+void ForgeBreak(PlayState* play, Darunia& d, Actor* target, bool fresh = true) {
     if (!ForgeActive(play, d, target)) return;
     auto* contact = ForgeTarget(d, target, play->gameplayFrames, false);
     if (!contact || contact->guard != OwnHammer) return;
@@ -189,6 +198,11 @@ void ForgeBreak(PlayState* play, Darunia& d, Actor* target) {
     if (d.forgeCopy == TesseractGear::WornOpeningCutCopy()) {
         contact->opened = true;
         contact->ready = false;
+    } else if (fresh && d.forgeCopy == TesseractGear::WornSplitGuardCopy() && LivingHammerOwner(play, d) &&
+               !(contact->damage & OtherHit)) {
+        // A single mark on this enemy, even if two shield elements broke together.
+        contact->split = true;
+        contact->breakFrame = play->gameplayFrames;
     }
 }
 
@@ -213,12 +227,21 @@ void ClearBrace(Darunia& darunia) {
     darunia.perfectBrace = false;
 }
 
+bool KeepSplitGuard(PlayState* play, const Darunia& d) {
+    return d.forgeCopy && play && play == gPlayState && !play->transitionTrigger && !play->transitionMode &&
+           !play->roomCtx.status && play->roomCtx.curRoom.num == d.actor.room && gSaveContext.health > 0 &&
+           !Tesseract_TrialRunning() && !d.body.down && d.forgeCopy == TesseractGear::WornSplitGuardCopy() &&
+           Tesseract_SplitGuardFighterLive(play, &d.actor);
+}
+
 void Suspend(Darunia& darunia) {
+    darunia.plantedCopy = 0;
     // A pause alone need not erase an unused grant. Unequipping and party changes still clear it.
     const bool paused = gPlayState && gPlayState->pauseCtx.state && !Tesseract_TrialRunning() &&
                         !darunia.body.down && gPlayState->roomCtx.curRoom.num == darunia.actor.room;
     const u32 recovery = paused ? darunia.nextRecovery : 0;
-    TesseractGear::ClearForgeBreak();
+    // A menu or a Lead spell can temporarily suspend Darunia without ending the fight.
+    if (!KeepSplitGuard(gPlayState, darunia)) TesseractGear::ClearForgeBreak();
     darunia.nextRecovery = recovery;
     darunia.body.thirdBeatStagger = 0;
     StopSwing(darunia);
@@ -328,6 +351,33 @@ bool BracedContact(PlayState* play, Darunia& darunia) {
            body.info.acHitInfo == &stalfos->swordCollider.info && body.info.acHitInfo->toucher.damage >= 16;
 }
 
+bool StillPlanted(const Darunia& d) {
+    const auto& p = d.actor.world.pos;
+    return p.x == d.planted.x && p.y == d.planted.y && p.z == d.planted.z;
+}
+
+// NPC movement finishes before the enemy sets up its attack. A turn or raising Brace in place is fine.
+void TrackFooting(PlayState* play, Darunia& d) {
+    const u32 copy = Tesseract_TrialRunning() ? 0 : TesseractGear::WornSlowAndSureCopy();
+    if (copy && (copy != d.plantedCopy || d.plantedFrame + 1 != play->gameplayFrames ||
+                 d.walking || !StillPlanted(d))) {
+        d.plantedSince = play->gameplayFrames;
+        d.planted = d.actor.world.pos;
+    }
+    d.plantedCopy = copy;
+    d.plantedFrame = play->gameplayFrames;
+}
+
+// BracedContact has matched Darunia's sole body receiver to this exact Stalfos sword and element.
+// The previous update registered AT. The current collision resolves before either actor moves again.
+bool HeldThroughTell(PlayState* play, Darunia& d) {
+    if (!d.plantedCopy || d.plantedFrame + 1 != play->gameplayFrames ||
+        d.plantedCopy != TesseractGear::WornSlowAndSureCopy() || Tesseract_TrialRunning()) return false;
+    const auto& enemy = *Stalfos(d.braceTarget);
+    return enemy.swordATFrame == d.plantedFrame && enemy.swordTellFrame != enemy.swordATFrame &&
+           d.plantedFrame - enemy.swordTellFrame <= d.plantedFrame - d.plantedSince;
+}
+
 bool WalkToward(PlayState* play, Darunia& darunia, Vec3f point, float stopDistance) {
     Vec3f& pos = darunia.actor.world.pos;
     float distance = Math_Vec3f_DistXZ(&pos, &point);
@@ -392,7 +442,7 @@ void ResolveHit(PlayState* play, Darunia& darunia) {
                                              (guardbreakers ? GuardbreakersStagger : 0);
             darunia.opening = foe;
             if (fresh) HammerStagger(play, darunia, foe, true);
-            ForgeBreak(play, darunia, foe);
+            ForgeBreak(play, darunia, foe, fresh);
             Tesseract_CompanionSawGuardBreak(play, foe);
             CreditStrike(play, darunia, foe, TESS_OUTCOME_INTERRUPT, false);
             QueueShockwave(darunia, *foe);
@@ -462,8 +512,10 @@ void StartSwing(PlayState* play, Darunia& d, bool burst) {
     d.quickRecovery = beat && d.nextRecovery == beat;
     d.nextRecovery = 0;
     u32 copy = Tesseract_TrialRunning() ? 0 : TesseractGear::WornOpeningCutCopy();
+    if (!copy && !Tesseract_TrialRunning()) copy = TesseractGear::WornSplitGuardCopy();
     if (!copy) copy = d.staggerCopy;
     for (auto& contact : d.forge) {
+        if (contact.split && copy && copy == d.forgeCopy) continue;
         if (contact.opened && copy && copy == d.forgeCopy) contact.ready = true;
         else contact = {};
     }
@@ -547,11 +599,14 @@ void Update(Actor* actor, PlayState* play) {
         Suspend(darunia);
         return;
     }
+    if (darunia.plantedCopy && !StillPlanted(darunia)) darunia.plantedCopy = 0;
     const bool braced = BracedContact(play, darunia);
     const bool perfectBrace = braced && darunia.braceTicks >= BraceTicks - 8;
     const int chipResistance = perfectBrace && !Tesseract_TrialRunning() ?
         TesseractGear::SuffixBonus(TESS_RECRUIT_DARUNIA, TesseractGear::UncommonSuffix::SturdySole) : 0;
-    if (!Tesseract_UpdatePartyBody(play, *actor, darunia.body, TESS_RECRUIT_DARUNIA, braced, chipResistance)) {
+    const bool slowAndSure = braced && HeldThroughTell(play, darunia);
+    if (!Tesseract_UpdatePartyBody(play, *actor, darunia.body, TESS_RECRUIT_DARUNIA, braced, chipResistance,
+                                   slowAndSure)) {
         Suspend(darunia);
         darunia.label = "Darunia: Downed";
         actor->draw = nullptr;
@@ -654,6 +709,7 @@ void Update(Actor* actor, PlayState* play) {
     } else {
         darunia.label = darunia.target && darunia.walking ? "Darunia: Closing in" : nullptr;
     }
+    TrackFooting(play, darunia);
     Actor_SetFocus(actor, 68.0f);
 }
 
@@ -740,6 +796,7 @@ void ForgetActor(void* ref) {
     }
     for (auto& contact : companion->forge) {
         if (contact.target == ref) contact = {};
+        if (contact.attacker == ref) contact.attacker = nullptr;
     }
     if (companion->opening == ref) {
         companion->opening = nullptr;
@@ -843,12 +900,37 @@ void ApplyHammerEffect(void* ref) {
     }
 }
 
+ForgeContact* CurrentSplitGuard(Actor* target) {
+    if (!companion || !companion->forgeCopy || !gPlayState) return nullptr;
+    for (auto& hit : companion->forge) {
+        if (hit.target == target && hit.frame == gPlayState->gameplayFrames && (hit.split || hit.paid)) return &hit;
+    }
+    return nullptr;
+}
+
+void FinishSplitGuard(void* ref) {
+    auto* target = static_cast<Actor*>(ref);
+    auto* hit = CurrentSplitGuard(target);
+    if (!hit || !hit->paid) return;
+    hit->paid = false;
+    if (!hit->attacker || !target->colChkInfo.health || !Tesseract_FieldCanTarget(gPlayState, target) ||
+        !KeepSplitGuard(gPlayState, *companion) || !Tesseract_SplitGuardFighterLive(gPlayState, hit->attacker)) return;
+    // Actor_UpdateAll decrements before testing. From rest, seven skips six updates.
+    target->freezeTimer = static_cast<u16>(std::min<u32>(0xFFFF, std::max<u16>(1, target->freezeTimer) + 6));
+}
+
 void RegisterDarunia() {
     auto* hooks = GameInteractor::Instance;
     hooks->RegisterGameHook<GameInteractor::OnPlayerUpdate>(EnsureDarunia);
     hooks->RegisterGameHook<GameInteractor::OnActorKill>(ForgetActor);
     hooks->RegisterGameHook<GameInteractor::OnActorDestroy>(ForgetActor);
     hooks->RegisterGameHook<GameInteractor::OnActorUpdate>(ApplyHammerEffect);
+    // Filters run after ordinary hit reactions, including Saria's pin and the counterpart's stagger.
+    hooks->RegisterGameHookForFilter<GameInteractor::OnActorUpdate>([](void* ref) {
+        const auto* actor = static_cast<const Actor*>(ref);
+        return companion && companion->forgeCopy && gPlayState &&
+               (actor->id == ACTOR_EN_TEST || actor->id == ACTOR_EN_WF);
+    }, FinishSplitGuard);
     hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>([] { companion = nullptr; regrouping = false; });
     hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if (companion && !Tesseract_FieldActive(gPlayState)) {
@@ -863,8 +945,13 @@ static RegisterShipInitFunc registerDarunia(RegisterDarunia);
 
 } // namespace
 
+void TesseractGear::ClearSlowAndSure() {
+    if (companion) companion->plantedCopy = 0;
+}
+
 void Tesseract_ResetHammerEncounter() {
-    if (companion && (companion->staggerCopy || companion->nextRecovery)) {
+    if (companion && (companion->staggerCopy || companion->nextRecovery ||
+                      (companion->forgeCopy && companion->forgeCopy == TesseractGear::WornSplitGuardCopy()))) {
         TesseractGear::ClearForgeBreak();
     }
 }
@@ -919,13 +1006,59 @@ extern "C" void Tesseract_ForgeWolfosStagger(PlayState* play, Actor* target, u8 
     else if (target->colChkInfo.health < previousHealth) HammerStagger(play, *companion, target, false);
 }
 
-extern "C" void Tesseract_ObserveForgeDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+static const Actor* SplitGuardSource(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    const Actor* target = receiver->actor;
+    if (!hit->acHit || !hit->acHitInfo || !receiver->ac || hit->acHit->actor != receiver->ac ||
+        (hit->acHit->atFlags & (AT_HIT | AT_TYPE_PLAYER)) != (AT_HIT | AT_TYPE_PLAYER) ||
+        (receiver->acFlags & (AC_HIT | AC_BOUNCED | AC_NO_DAMAGE | AC_HARD)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT) return nullptr;
+    // Only this enemy's own bounce can veto the hit. A different receiver can change AT_BOUNCED.
+    if (target->id == ACTOR_EN_TEST) {
+        const auto& foe = *reinterpret_cast<const EnTest*>(target);
+        if ((foe.shieldCollider.base.acFlags & AC_BOUNCED) ||
+            receiver != &foe.bodyCollider.base || hit != &foe.bodyCollider.info) return nullptr;
+    } else {
+        const auto& foe = *reinterpret_cast<const EnWf*>(target);
+        if ((foe.colliderSpheres.base.acFlags & AC_BOUNCED) ||
+            !((receiver == &foe.colliderCylinderBody.base && hit == &foe.colliderCylinderBody.info) ||
+              (receiver == &foe.colliderCylinderTail.base && hit == &foe.colliderCylinderTail.info))) return nullptr;
+    }
+    const auto& ctx = play->colChkCtx;
+    for (s32 i = 0; i < ctx.colATCount; ++i) {
+        if (ctx.colAT[i] == hit->acHit) return Tesseract_SplitGuardAttacker(play, hit);
+    }
+    return nullptr;
+}
+
+extern "C" void Tesseract_SplitGuardDamageLanded(Actor* target, u8 previousHealth) {
+    if (target->id != ACTOR_EN_TEST && target->id != ACTOR_EN_WF) return;
+    auto* hit = CurrentSplitGuard(target);
+    if (!hit || !hit->split || hit->breakFrame == gPlayState->gameplayFrames ||
+        !hit->followUp || target->colChkInfo.health >= previousHealth) return;
+    // An ambiguous positive pool spends the opportunity without attributing it to anyone.
+    hit->split = false;
+    hit->paid = hit->attacker && hit->damage == OtherHit && !hit->guard && hit->priorHealth == previousHealth &&
+                target->colChkInfo.health && KeepSplitGuard(gPlayState, *companion);
+}
+
+extern "C" void Tesseract_ObserveForgeDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
+                                              u8 accumulated) {
     Actor* target = receiver->actor;
     if (!companion || !companion->forgeCopy || (target->id != ACTOR_EN_WF && target->id != ACTOR_EN_TEST)) return;
     if (auto* contact = ForgeTarget(*companion, target, play->gameplayFrames, true)) {
         const bool soft = (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE)) == AC_HIT &&
                           (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
                           receiver->ac == &companion->actor;
+        if (contact->split && contact->breakFrame != play->gameplayFrames) {
+            const Actor* fighter = SplitGuardSource(play, receiver, hit);
+            if (fighter) contact->followUp = true;
+            if (!accumulated && !contact->damage) {
+                contact->attacker = fighter;
+                contact->priorHealth = target->colChkInfo.health;
+            } else if (accumulated == 255 || contact->attacker != fighter) {
+                contact->attacker = nullptr;
+            }
+        }
         contact->damage |= soft ? ForgeSource(play, *companion, hit->acHit, hit->acHitInfo) : OtherHit;
         if (companion->staggerCopy) {
             contact->priorHealth = target->colChkInfo.health;

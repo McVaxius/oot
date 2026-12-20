@@ -100,7 +100,9 @@ typedef struct EnTest {
     /* 0x810 */ ColliderCylinder bodyCollider;
     /* 0x85C */ ColliderQuad swordCollider;
     /* 0x8DC */ ColliderCylinder shieldCollider;
-} EnTest; // size = 0x928
+    u32 swordTellFrame;
+    u32 swordATFrame;
+} EnTest;
 
 typedef enum {
     /* 0 */ STALFOS_TYPE_INVISIBLE,

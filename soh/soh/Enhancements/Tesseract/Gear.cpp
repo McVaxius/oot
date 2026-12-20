@@ -104,7 +104,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
                                    "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape",
                                    "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
-                                  "Guard break follow-up", "", "", "", "Hammer recovery" };
+                                  "Guard break follow-up", "", "", "", "Hammer recovery", "", "Next ally stagger", "Stationary block" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -137,7 +137,8 @@ enum class Stream : u32 {
     BossWardNeedlePrefix = 84, BossOverwatcherPrefix = 85, BossWatchfulFriendSuffix = 86,
     BossWinterDoorSuffix = 87, BossHollowGuardPrefix = 88, BossBrokenRhythmSuffix = 89,
     BossRuneplatedPrefix = 90, BossWardensAnswerPrefix = 91, BossOpeningCutPrefix = 92,
-    BossHammerbeatPrefix = 96
+    BossHammerbeatPrefix = 96,
+    BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -257,6 +258,9 @@ constexpr u16 RuneplatedRules = 109;
 constexpr u8 RuneplatedId = static_cast<u8>(MagicPrefix::Runeplated);
 constexpr u16 HammerbeatRules = 115;
 constexpr u8 HammerbeatId = 45;
+constexpr u16 GuardFollowupRules = 118;
+constexpr u8 SplitGuardId = 51;
+constexpr u8 SlowAndSureId = 60;
 constexpr u16 WardensAnswerRules = 109;
 constexpr u8 WardensAnswerId = 61;
 constexpr u16 OpeningCutRules = 111;
@@ -408,6 +412,10 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         "Hammerbeat", "Recovery -8 ticks", HammerbeatRecovery, BaseBit(TESS_FORGE_HAMMER), Rare,
     };
     if (prefix == HammerbeatId) return &hammerbeat;
+    static constexpr PrefixEntry splitGuard{
+        "Split Guard", "Ally stagger +6t", SplitGuardStagger, BaseBit(TESS_FORGE_HAMMER), Rare,
+    };
+    if (prefix == SplitGuardId) return &splitGuard;
     static constexpr PrefixEntry wardensAnswer{
         "Warden's Answer", "Ally resist +20%", WardensAnswerSpellWard, BaseBit(TESS_SPIRIT_MIRROR), Legendary,
     };
@@ -524,7 +532,7 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
         if (copy.affix[1] || copy.affix[2] ||
             (stat != Stamina && stat != Armor && stat != FireWard && stat != SpellWard)) return false;
     }
-    if (prefix == HammerbeatId && copy.tier[0] != Rare) return false;
+    if ((prefix == HammerbeatId || prefix == SplitGuardId) && copy.tier[0] != Rare) return false;
     if (prefix == CircleGuardId && copy.tier[0] != Rare) return false;
     if (prefix == RipplingLineId && copy.tier[0] != Rare) return false;
     if (prefix == VeilsunderId && copy.suffix && copy.affix[2]) return false;
@@ -715,6 +723,9 @@ constexpr SuffixEntry OpenPalm = {
 constexpr SuffixEntry WatchfulFriend = {
     "of the Watchful Friend", WatchfulFriendSpellWard, 0, 0, BaseBit(TESS_SPIRIT_MIRROR), Rare,
 };
+constexpr SuffixEntry SlowAndSure = {
+    "of Slow and Sure", SlowAndSureGuard, 0, 0, BaseBit(TESS_SURESTEP_GREAVES), Rare,
+};
 constexpr SuffixEntry SecondBreath = {
     "of the Second Breath", SecondBreathCureRefund, SecondBreathManaRefund, 0, BaseBit(TESS_FIELD_BEAD), Rare,
 };
@@ -768,6 +779,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == OpenPalmId) return &OpenPalm;
     if (suffix == SecondBreathId) return &SecondBreath;
     if (suffix == WatchfulFriendId) return &WatchfulFriend;
+    if (suffix == SlowAndSureId) return &SlowAndSure;
     if (suffix == SmallMercyId) return &SmallMercy;
     if (suffix == KeptVowId) return &KeptVow;
     if (suffix == AnsweredCallId) return &AnsweredCall;
@@ -881,6 +893,11 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
         return compact ? "Ally ward +20%" :
                          "Block for a nearby ally to give them +20% spell resistance for 60 field ticks.";
     }
+    if (copy.suffix == SlowAndSureId) {
+        return compact ? "Still Brace -1" :
+                         "Stand still through a Stalfos sword windup. Brace takes 1 less damage from that attack, "
+                         "to a minimum of 1.";
+    }
     if (copy.suffix == SecondBreathId) {
         const auto mana = std::to_string(SecondBreathManaRefund);
         return compact ? "Small Mercy cure restores " + mana + " MP" :
@@ -943,7 +960,7 @@ Effect SuffixStat(const TesseractGearCopy& copy) {
 }
 
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
-    if (suffix == WatchfulFriendId && copy.tier[0] != Rare) return false;
+    if ((suffix == WatchfulFriendId || suffix == SlowAndSureId) && copy.tier[0] != Rare) return false;
     if ((suffix == WinterDoorId || suffix == FarLanternId || suffix == RushingWaterId || suffix == GuardedThoughtId) &&
         copy.tier[0] != Magic) return false;
     if (const auto* drawback = FindNamedDrawback(suffix, false)) return ValidNamedDrawback(copy, *drawback);
@@ -1092,6 +1109,7 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
+    if (copy.suffix == SlowAndSureId && fighter != TESS_RECRUIT_DARUNIA) return false;
     if (copy.suffix == WinterDoorId && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == OverwatcherId && fighter != TESS_RECRUIT_SARIA) return false;
     if (copy.suffix == GuardedThoughtId && fighter != TESS_RECRUIT_NABOORU) return false;
@@ -1332,6 +1350,18 @@ u32 WornHammerbeatCopy() {
     return hammer && hammer->prefix == HammerbeatId && ValidPrefix(*hammer, HammerbeatId) ? hammer->id : 0;
 }
 
+u32 WornSplitGuardCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < GuardFollowupRules) return 0;
+    const auto* hammer = Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
+    return hammer && hammer->prefix == SplitGuardId && ValidPrefix(*hammer, SplitGuardId) ? hammer->id : 0;
+}
+
+u32 WornSlowAndSureCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < GuardFollowupRules) return 0;
+    const auto* boots = Worn(TESS_RECRUIT_DARUNIA, TESS_FEET);
+    return boots && boots->suffix == SlowAndSureId && ValidSuffix(*boots, SlowAndSureId) ? boots->id : 0;
+}
+
 u32 WornRuneplatedCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RuneplatedRules) return 0;
     const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
@@ -1532,6 +1562,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->prefix == CircleGuardId) ClearCircleGuard();
         if (prior != c && HasGuardDrawback(*prior)) ClearGuardDrawbacks();
         if (prior != c && prior->prefix == RuneplatedId) ClearRuneplated();
+        if (prior != c && prior->suffix == SlowAndSureId) ClearSlowAndSure();
         if (prior != c && prior->base == TESS_FORGE_HAMMER) ClearForgeBreak();
         if (prior != c && prior->prefix == WardensAnswerId) ClearWardensAnswer();
         if (prior != c && prior->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
@@ -1572,6 +1603,7 @@ bool Unequip(u32 id) {
     if (c->prefix == CircleGuardId) ClearCircleGuard();
     if (HasGuardDrawback(*c)) ClearGuardDrawbacks();
     if (c->prefix == RuneplatedId) ClearRuneplated();
+    if (c->suffix == SlowAndSureId) ClearSlowAndSure();
     if (c->base == TESS_FORGE_HAMMER) ClearForgeBreak();
     if (c->prefix == WardensAnswerId) ClearWardensAnswer();
     if (c->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
@@ -1797,6 +1829,10 @@ std::string Detail(const TesseractGearCopy& c) {
         if (c.prefix == HammerbeatId) {
             value = "Stun a Stalfos or stagger a Wolfos with the hammer. The next hammer swing recovers 8 ticks "
                     "sooner. Does not stack. Keep equipped.";
+        }
+        if (c.prefix == SplitGuardId) {
+            value = "Break a guard or Ironhide armor. The next other fighter to wound that foe adds 6 stagger ticks. "
+                    "Keep equipped.";
         }
         if (c.prefix == WardensAnswerId) {
             value = c.suffix == KeptVowId
@@ -2525,6 +2561,14 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= HammerbeatRules &&
         !copy.prefix && ValidPrefix(copy, HammerbeatId) && Dice(Stream::BossHammerbeatPrefix, claim)() % 3 == 0) {
         copy.prefix = HammerbeatId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= GuardFollowupRules &&
+        !copy.prefix && ValidPrefix(copy, SplitGuardId) && Dice(Stream::BossSplitGuardPrefix, claim)() % 3 == 0) {
+        copy.prefix = SplitGuardId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= GuardFollowupRules &&
+        !copy.suffix && ValidSuffix(copy, SlowAndSureId) && Dice(Stream::BossSlowAndSureSuffix, claim)() % 3 == 0) {
+        copy.suffix = SlowAndSureId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

@@ -30,7 +30,8 @@ enum Effect {
     OverwatcherFollowup = 96, WatchfulFriendSpellWard = 97, IceEscapeProgress = 98,
     HollowGuardRecovery = 99, BrokenRhythmRecovery = 100, RuneplatedSpellWard = 101,
     WardensAnswerSpellWard = 102, OpeningCutDamage = 103,
-    HammerbeatRecovery = 107, AllEffectCount
+    HammerbeatRecovery = 107,
+    SplitGuardStagger = 109, SlowAndSureGuard = 110, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -210,6 +211,9 @@ constexpr int RuneplatedResistancePercent = 20;
 u32 WornRuneplatedCopy();
 void ClearRuneplated();
 u32 WornHammerbeatCopy();
+u32 WornSplitGuardCopy();
+u32 WornSlowAndSureCopy();
+void ClearSlowAndSure();
 constexpr u8 WardensAnswerTicks = 60;
 constexpr int WardensAnswerResistancePercent = 20;
 u32 WornWardensAnswerCopy();

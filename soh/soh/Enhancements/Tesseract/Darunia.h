@@ -24,8 +24,10 @@ struct TesseractPartyBody {
 };
 void Tesseract_InitPartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, s16 radius, s16 height);
 bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody& body, u8 fighter, bool brace,
-                              s32 chipResistance = 0);
+                              s32 chipResistance = 0, bool slowAndSure = false);
 
+const Actor* Tesseract_SplitGuardAttacker(PlayState* play, const ColliderInfo* hit);
+bool Tesseract_SplitGuardFighterLive(PlayState* play, const Actor* actor);
 void Tesseract_ResetHammerEncounter();
 void Tesseract_ObserveForgeGuard(PlayState* play, const Collider* attack, const ColliderInfo* element,
                                  const Collider* receiver, const ColliderInfo* hit);
@@ -37,7 +39,9 @@ bool Tesseract_DaruniaAllowsHit(PlayState* play, const Collider* attacker, const
 void Tesseract_DaruniaShieldContact(const Collider* attacker, const Collider* receiver);
 void Tesseract_ForgeGuardDropped(PlayState* play, Actor* target);
 void Tesseract_ForgeWolfosStagger(PlayState* play, Actor* target, u8 previousHealth);
-void Tesseract_ObserveForgeDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
+void Tesseract_SplitGuardDamageLanded(Actor* target, u8 previousHealth);
+void Tesseract_ObserveForgeDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
+                                   u8 accumulated);
 bool Tesseract_OpeningCutBonus(Actor* target);
 
 #ifdef __cplusplus
