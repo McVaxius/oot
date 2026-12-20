@@ -2414,6 +2414,7 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
             if (duration) EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, duration, 1);
             break;
         }
+        case TESS_CREATURE_BURIED_HOOK:
         case TESS_CREATURE_THREADCASTING:
         case TESS_CREATURE_SIPHONING:
         case TESS_CREATURE_SPARKTHROWING:

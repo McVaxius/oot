@@ -4964,13 +4964,17 @@ s32 func_808382DC(Player* this, PlayState* play) {
                     gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) &&
                     sp4C == PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE && !Player_InCsMode(play) &&
                     this->cylinder.info.acHit != NULL && (this->cylinder.info.acHit->atFlags & AT_TYPE_ENEMY);
-                if (combatKnockup) {
+                const bool hook = gSaveContext.ship.tesseractEnabled && canTakeHit && this == GET_PLAYER(play) &&
+                                  sp4C == PLAYER_HIT_RESPONSE_NONE &&
+                                  Tesseract_CreatureAffix(ac) == TESS_CREATURE_BURIED_HOOK;
+                bool hammerWindup = false;
+                if (combatKnockup || hook) {
                     const s32 motion = this->meleeWeaponAnimation;
-                    const bool hammerWindup = this->heldItemAction == PLAYER_IA_HAMMER &&
+                    hammerWindup = this->heldItemAction == PLAYER_IA_HAMMER &&
                         this->actionFunc == Player_Action_808502D0 &&
                         (motion == PLAYER_MWA_HAMMER_FORWARD || motion == PLAYER_MWA_HAMMER_SIDE) &&
                         this->skelAnime.curFrame < D_80854190[motion].unk_0C;
-                    knockbackSpeed *= Tesseract_HeroKnockbackScale(hammerWindup, canTakeHit);
+                    if (combatKnockup) knockbackSpeed *= Tesseract_HeroKnockbackScale(hammerWindup, canTakeHit);
                 }
                 u32 steadyGrantFrame = 0;
                 const Actor* steadySource = NULL;
@@ -5002,6 +5006,9 @@ s32 func_808382DC(Player* this, PlayState* play) {
                         }
                         Tesseract_CreatureCastAcceptedHit(play, &this->cylinder.base,
                                                          &this->cylinder.info, wasGuarding);
+                        if (hook && this->actionFunc == Player_Action_8084370C && gSaveContext.health > 0) {
+                            Tesseract_BuriedHookFlinch(play, this, hammerWindup);
+                        }
                         if (gSaveContext.health > 0) {
                             const s32 loss = healthBefore - gSaveContext.health +
                                              (s32)gSaveContext.ship.tesseract.fighters[0].hpSpent - (s32)hpSpentBefore;
@@ -12167,7 +12174,11 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
                 this->actor.velocity.z += this->pushedSpeed * Math_CosS(this->pushedYaw);
             }
 
+            const Vec3f nativeDisplacement = this->actor.colChkInfo.displacement;
+            const bool pulled = this == GET_PLAYER(play) && this->actionFunc == Player_Action_8084370C &&
+                                Tesseract_BuriedHookPull(play, this);
             Actor_UpdatePos(&this->actor);
+            if (pulled) this->actor.colChkInfo.displacement = nativeDisplacement;
             Player_ProcessSceneCollision(play, this);
         } else {
             if (GameInteractor_Should(VB_SET_STATIC_FLOOR_TYPE, true, this)) {

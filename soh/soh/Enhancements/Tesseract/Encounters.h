@@ -173,6 +173,7 @@ typedef enum {
     TESS_CREATURE_BORROWED_MOMENT = 204,
     TESS_CREATURE_RIVEN_TETHER = 205,
     TESS_CREATURE_RUNNING_TRACK = 208,
+    TESS_CREATURE_BURIED_HOOK = 213,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -322,6 +323,8 @@ bool Tesseract_BeginDrumNeedle(PlayState* play, Actor* actor, s16* yaw);
 bool Tesseract_CreatureCastWindingUp(const Actor* actor);
 s16 Tesseract_BeginCreatureFieldCast(PlayState* play, Actor* actor, s16 yaw);
 bool Tesseract_CreatureGroundRooted(PlayState* play, const Actor* actor);
+void Tesseract_BuriedHookFlinch(PlayState* play, Player* player, bool hammerWindup);
+bool Tesseract_BuriedHookPull(PlayState* play, Player* player);
 void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw);
 void Tesseract_FadingCrestPause(PlayState* play, const Actor* actor);
 void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor);
