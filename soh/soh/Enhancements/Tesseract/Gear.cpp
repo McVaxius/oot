@@ -104,7 +104,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
                                    "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape",
                                    "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
-                                  "Guard break follow-up" };
+                                  "Guard break follow-up", "", "", "", "Hammer recovery" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -136,7 +136,8 @@ enum class Stream : u32 {
     BossRipplingLinePrefix = 80, BossRushingWaterSuffix = 81, BossCircleGuardPrefix = 82, BossGuardedThoughtSuffix = 83,
     BossWardNeedlePrefix = 84, BossOverwatcherPrefix = 85, BossWatchfulFriendSuffix = 86,
     BossWinterDoorSuffix = 87, BossHollowGuardPrefix = 88, BossBrokenRhythmSuffix = 89,
-    BossRuneplatedPrefix = 90, BossWardensAnswerPrefix = 91, BossOpeningCutPrefix = 92
+    BossRuneplatedPrefix = 90, BossWardensAnswerPrefix = 91, BossOpeningCutPrefix = 92,
+    BossHammerbeatPrefix = 96
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -254,6 +255,8 @@ constexpr u8 HollowGuardPrefix = 90;
 constexpr u8 BrokenRhythmSuffix = 91;
 constexpr u16 RuneplatedRules = 109;
 constexpr u8 RuneplatedId = static_cast<u8>(MagicPrefix::Runeplated);
+constexpr u16 HammerbeatRules = 115;
+constexpr u8 HammerbeatId = 45;
 constexpr u16 WardensAnswerRules = 109;
 constexpr u8 WardensAnswerId = 61;
 constexpr u16 OpeningCutRules = 111;
@@ -401,6 +404,10 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         "Opening Cut", "Next hit +1", OpeningCutDamage, BaseBit(TESS_FORGE_HAMMER), Rare,
     };
     if (prefix == OpeningCutId) return &openingCut;
+    static constexpr PrefixEntry hammerbeat{
+        "Hammerbeat", "Recovery -8 ticks", HammerbeatRecovery, BaseBit(TESS_FORGE_HAMMER), Rare,
+    };
+    if (prefix == HammerbeatId) return &hammerbeat;
     static constexpr PrefixEntry wardensAnswer{
         "Warden's Answer", "Ally resist +20%", WardensAnswerSpellWard, BaseBit(TESS_SPIRIT_MIRROR), Legendary,
     };
@@ -517,6 +524,7 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
         if (copy.affix[1] || copy.affix[2] ||
             (stat != Stamina && stat != Armor && stat != FireWard && stat != SpellWard)) return false;
     }
+    if (prefix == HammerbeatId && copy.tier[0] != Rare) return false;
     if (prefix == CircleGuardId && copy.tier[0] != Rare) return false;
     if (prefix == RipplingLineId && copy.tier[0] != Rare) return false;
     if (prefix == VeilsunderId && copy.suffix && copy.affix[2]) return false;
@@ -1318,6 +1326,12 @@ u32 WornOpeningCutCopy() {
     return hammer && hammer->prefix == OpeningCutId && ValidPrefix(*hammer, OpeningCutId) ? hammer->id : 0;
 }
 
+u32 WornHammerbeatCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < HammerbeatRules) return 0;
+    const auto* hammer = Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
+    return hammer && hammer->prefix == HammerbeatId && ValidPrefix(*hammer, HammerbeatId) ? hammer->id : 0;
+}
+
 u32 WornRuneplatedCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RuneplatedRules) return 0;
     const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
@@ -1779,6 +1793,10 @@ std::string Detail(const TesseractGearCopy& c) {
         if (c.prefix == RuneplatedId) {
             value = "After taking spell damage, the wearer gains +20% spell resistance against the next damaging "
                     "spell within 40 active ticks. Losing HP to a non-spell hit breaks the chain.";
+        }
+        if (c.prefix == HammerbeatId) {
+            value = "Stun a Stalfos or stagger a Wolfos with the hammer. The next hammer swing recovers 8 ticks "
+                    "sooner. Does not stack. Keep equipped.";
         }
         if (c.prefix == WardensAnswerId) {
             value = c.suffix == KeptVowId
@@ -2503,6 +2521,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= OpeningCutRules &&
         !copy.prefix && ValidPrefix(copy, OpeningCutId) && Dice(Stream::BossOpeningCutPrefix, claim)() % 3 == 0) {
         copy.prefix = OpeningCutId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= HammerbeatRules &&
+        !copy.prefix && ValidPrefix(copy, HammerbeatId) && Dice(Stream::BossHammerbeatPrefix, claim)() % 3 == 0) {
+        copy.prefix = HammerbeatId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

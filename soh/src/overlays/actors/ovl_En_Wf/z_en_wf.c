@@ -2960,6 +2960,11 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         this->coldShoulderTurning = false;
     }
     EnWf_UpdateDamage(this, play, affix);
+    // Damaged may choose another action later in this update. A renewed flinch is not a new stagger.
+    if (before != WOLFOS_ACTION_DAMAGED && before != WOLFOS_ACTION_STUNNED &&
+        this->action == WOLFOS_ACTION_DAMAGED && this->actor.colChkInfo.health) {
+        Tesseract_ForgeWolfosStagger(play, &this->actor, health);
+    }
     if (this->echoingPhase != WOLFOS_ECHOING_NONE &&
         (health != this->actor.colChkInfo.health || this->action == WOLFOS_ACTION_DAMAGED ||
          this->action == WOLFOS_ACTION_STUNNED)) {

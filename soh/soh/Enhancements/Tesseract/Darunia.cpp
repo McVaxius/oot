@@ -51,6 +51,8 @@ struct ForgeContact {
     u32 frame;
     u8 guard, damage;
     bool opened, ready;
+    bool dropped, alreadyStunned;
+    u8 priorHealth;
 };
 
 struct Darunia {
@@ -63,6 +65,9 @@ struct Darunia {
     Actor* opening;
     ForgeContact forge[MaxStrikeTargets];
     u32 forgeCopy;
+    u32 staggerCopy;
+    u32 nextRecovery;
+    bool quickRecovery;
     const char* label;
     const char* hitLabel;
     s16 cooldown;
@@ -105,6 +110,7 @@ struct Darunia {
 Darunia* companion = nullptr;
 s16 actorId = -1;
 bool regrouping;
+constexpr int HammerbeatTicks = 8;
 ColliderCylinderInit hammerInit = {
     { COLTYPE_NONE, AT_ON | AT_TYPE_PLAYER, AC_NONE, OC1_NONE, OC2_NONE, COLSHAPE_CYLINDER },
     { ELEMTYPE_UNK0, { DMG_HAMMER_SWING, 0, 0 }, { 0, 0, 0 }, TOUCH_ON | TOUCH_SFX_NORMAL, BUMP_NONE, OCELEM_NONE },
@@ -121,6 +127,8 @@ ForgeContact* ForgeTarget(Darunia& d, Actor* target, u32 frame, bool create) {
             if (contact.frame != frame) {
                 contact.frame = frame;
                 contact.guard = contact.damage = 0;
+                contact.dropped = contact.alreadyStunned = false;
+                contact.priorHealth = 0;
             }
             return &contact;
         }
@@ -149,10 +157,34 @@ u8 ForgeSource(PlayState* play, Darunia& d, const Collider* attack, const Collid
     return OtherHit;
 }
 
+bool LivingHammerOwner(PlayState* play, const Darunia& d) {
+    TesseractFighterSheet sheet{};
+    return Tesseract_FieldActive(play) && !Tesseract_TrialRunning() && d.actor.update &&
+           !d.body.down && d.actor.room == play->roomCtx.curRoom.num && Tesseract_IsInParty(TESS_RECRUIT_DARUNIA) &&
+           Tesseract_GetFighterSheet(TESS_RECRUIT_DARUNIA, &sheet) && sheet.currentHp > 0;
+}
+
+void HammerStagger(PlayState* play, Darunia& d, Actor* target, bool guard) {
+    if (!d.staggerCopy || d.staggerCopy != d.forgeCopy || !ForgeActive(play, d, target) ||
+        !target->colChkInfo.health || !LivingHammerOwner(play, d)) return;
+    const auto* hit = ForgeTarget(d, target, play->gameplayFrames, false);
+    if (!hit || (!guard && hit->alreadyStunned) || (hit->damage & OtherHit) || (hit->guard & OtherHit)) return;
+    if (guard) {
+        if (hit->guard != OwnHammer) return;
+    } else if (hit->damage != OwnHammer || target->colChkInfo.health >= hit->priorHealth) {
+        return;
+    }
+
+    if (d.staggerCopy == TesseractGear::WornHammerbeatCopy()) {
+        d.nextRecovery = d.staggerCopy;
+    }
+}
+
 void ForgeBreak(PlayState* play, Darunia& d, Actor* target) {
     if (!ForgeActive(play, d, target)) return;
     auto* contact = ForgeTarget(d, target, play->gameplayFrames, false);
     if (!contact || contact->guard != OwnHammer) return;
+    if (d.staggerCopy) return; // Keep the receipt until the enemy's reaction is known.
     contact->guard = 0;
     if (d.forgeCopy == TesseractGear::WornOpeningCutCopy()) {
         contact->opened = true;
@@ -161,6 +193,7 @@ void ForgeBreak(PlayState* play, Darunia& d, Actor* target) {
 }
 
 void StopSwing(Darunia& darunia) {
+    darunia.quickRecovery = false;
     if (darunia.swinging) {
         Animation_MorphToLoop(&darunia.skeleton, (AnimationHeader*)gDaruniaIdleAnim, -2.0f);
         darunia.swinging = false;
@@ -181,7 +214,12 @@ void ClearBrace(Darunia& darunia) {
 }
 
 void Suspend(Darunia& darunia) {
+    // A pause alone need not erase an unused grant. Unequipping and party changes still clear it.
+    const bool paused = gPlayState && gPlayState->pauseCtx.state && !Tesseract_TrialRunning() &&
+                        !darunia.body.down && gPlayState->roomCtx.curRoom.num == darunia.actor.room;
+    const u32 recovery = paused ? darunia.nextRecovery : 0;
     TesseractGear::ClearForgeBreak();
+    darunia.nextRecovery = recovery;
     darunia.body.thirdBeatStagger = 0;
     StopSwing(darunia);
     ClearBrace(darunia);
@@ -344,6 +382,7 @@ void ResolveHit(PlayState* play, Darunia& darunia) {
             }
         } else if (auto* stalfos = Stalfos(foe); stalfos && darunia.wave != Wave::Shockwave &&
                    darunia.action != TESS_ACTION_L40 && darunia.action != TESS_ACTION_L55 && darunia.action != TESS_ACTION_L70) {
+            const bool fresh = stalfos->actionFunc != EnTest_Stunned && !foe->freezeTimer;
             stalfos->lastDamageEffect = 1; // STALFOS_DMGEFF_STUN
             EnTest_SetupStunned(stalfos);
             const bool strong = darunia.burst || darunia.megaton || Tesseract_FullPower(TESS_RECRUIT_DARUNIA);
@@ -352,6 +391,7 @@ void ResolveHit(PlayState* play, Darunia& darunia) {
             stalfos->actor.colorFilterTimer = (strong ? StrongGuardBreakTicks : GuardBreakTicks) +
                                              (guardbreakers ? GuardbreakersStagger : 0);
             darunia.opening = foe;
+            if (fresh) HammerStagger(play, darunia, foe, true);
             ForgeBreak(play, darunia, foe);
             Tesseract_CompanionSawGuardBreak(play, foe);
             CreditStrike(play, darunia, foe, TESS_OUTCOME_INTERRUPT, false);
@@ -416,7 +456,13 @@ void StepWave(PlayState* play, Darunia& d) {
 }
 
 void StartSwing(PlayState* play, Darunia& d, bool burst) {
-    const u32 copy = Tesseract_TrialRunning() ? 0 : TesseractGear::WornOpeningCutCopy();
+    const u32 beat = Tesseract_TrialRunning() ? 0 : TesseractGear::WornHammerbeatCopy();
+    d.staggerCopy = beat;
+    // Spend only on a distinct committed hammer swing. Brace never enters this path.
+    d.quickRecovery = beat && d.nextRecovery == beat;
+    d.nextRecovery = 0;
+    u32 copy = Tesseract_TrialRunning() ? 0 : TesseractGear::WornOpeningCutCopy();
+    if (!copy) copy = d.staggerCopy;
     for (auto& contact : d.forge) {
         if (contact.opened && copy && copy == d.forgeCopy) contact.ready = true;
         else contact = {};
@@ -476,8 +522,13 @@ void Swing(PlayState* play, Darunia& darunia) {
     }
     if (darunia.wave == Wave::Forward || darunia.wave == Wave::Fault) StepWave(play, darunia);
     if (darunia.skeleton.curFrame == darunia.skeleton.endFrame && darunia.wave == Wave::None && !darunia.pendingHit) {
-        darunia.cooldown = 37;
-        if (darunia.action != TESS_ACTION_BASIC) darunia.signatureCooldown = TechniqueCooldown;
+        const int saved = darunia.quickRecovery && darunia.staggerCopy &&
+                          darunia.staggerCopy == TesseractGear::WornHammerbeatCopy() &&
+                          LivingHammerOwner(play, darunia) ? HammerbeatTicks : 0;
+        darunia.cooldown = static_cast<s16>(37 - saved);
+        if (darunia.action != TESS_ACTION_BASIC) {
+            darunia.signatureCooldown = static_cast<s16>(TechniqueCooldown - saved);
+        }
         darunia.burst = false;
         StopSwing(darunia);
     }
@@ -781,9 +832,11 @@ void ApplyHammerEffect(void* ref) {
             const u8 ticks = static_cast<u8>((effect == HitEffect::Counter ? 30 : effect == HitEffect::Tremor ? 24 : 12) +
                                              stagger);
             if (stalfos->actionFunc != EnTest_Stunned || foe->colorFilterTimer < ticks) {
+                const bool fresh = stalfos->actionFunc != EnTest_Stunned;
                 stalfos->lastDamageEffect = 1; // STALFOS_DMGEFF_STUN
                 EnTest_SetupStunned(stalfos);
                 foe->colorFilterTimer = ticks;
+                if (fresh) HammerStagger(play, darunia, foe, false);
             }
         }
         return;
@@ -800,7 +853,8 @@ void RegisterDarunia() {
     hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if (companion && !Tesseract_FieldActive(gPlayState)) {
             Suspend(*companion);
-        } else if (companion && companion->forgeCopy && Tesseract_TrialRunning()) {
+        } else if (companion && (companion->forgeCopy || companion->nextRecovery) &&
+                   Tesseract_TrialRunning()) {
             TesseractGear::ClearForgeBreak();
         }
     });
@@ -809,9 +863,17 @@ static RegisterShipInitFunc registerDarunia(RegisterDarunia);
 
 } // namespace
 
+void Tesseract_ResetHammerEncounter() {
+    if (companion && (companion->staggerCopy || companion->nextRecovery)) {
+        TesseractGear::ClearForgeBreak();
+    }
+}
+
 void TesseractGear::ClearForgeBreak() {
     if (!companion) return;
     companion->forgeCopy = 0;
+    companion->staggerCopy = companion->nextRecovery = 0;
+    companion->quickRecovery = false;
     for (auto& contact : companion->forge) contact = {};
 }
 
@@ -842,7 +904,19 @@ void Tesseract_ObserveForgeGuard(PlayState* play, const Collider* attack, const 
 }
 
 extern "C" void Tesseract_ForgeGuardDropped(PlayState* play, Actor* target) {
+    if (companion && companion->staggerCopy) {
+        auto* hit = ForgeTarget(*companion, target, play->gameplayFrames, false);
+        if (hit && hit->guard == OwnHammer) hit->dropped = true;
+    }
     if (companion) ForgeBreak(play, *companion, target);
+}
+
+extern "C" void Tesseract_ForgeWolfosStagger(PlayState* play, Actor* target, u8 previousHealth) {
+    if (!companion || !companion->staggerCopy) return;
+    auto* hit = ForgeTarget(*companion, target, play->gameplayFrames, false);
+    if (!hit) return;
+    if (hit->dropped) HammerStagger(play, *companion, target, true);
+    else if (target->colChkInfo.health < previousHealth) HammerStagger(play, *companion, target, false);
 }
 
 extern "C" void Tesseract_ObserveForgeDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
@@ -853,6 +927,13 @@ extern "C" void Tesseract_ObserveForgeDamage(PlayState* play, const Collider* re
                           (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
                           receiver->ac == &companion->actor;
         contact->damage |= soft ? ForgeSource(play, *companion, hit->acHit, hit->acHitInfo) : OtherHit;
+        if (companion->staggerCopy) {
+            contact->priorHealth = target->colChkInfo.health;
+            if (const auto* stalfos = Stalfos(target)) {
+                contact->alreadyStunned = stalfos->actionFunc == EnTest_Stunned ||
+                                          (stalfos->shieldCollider.base.acFlags & AC_BOUNCED);
+            }
+        }
     }
 }
 

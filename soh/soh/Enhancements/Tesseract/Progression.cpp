@@ -602,6 +602,7 @@ void Tick() {
         trackedEncounter = 0;
         quietFrames = 0;
         encounterArtifactUsers = encounterPaidRevivers = 0;
+        Tesseract_ResetHammerEncounter();
         redoubt = {};
         std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
     }
@@ -609,6 +610,7 @@ void Tick() {
     const u16 encounterKey = gSaveContext.ship.tesseract.encounterKey;
     // Leaving the room clears tracking above. A tracked pack that ends in place has resolved.
     if (trackedEncounter && !encounterKey) {
+        Tesseract_ResetHammerEncounter();
         RecoverDowned();
         redoubt = {};
     }
@@ -624,6 +626,7 @@ void Tick() {
             ordinaryParticipants = 0;
             quietFrames = 0;
             encounterArtifactUsers = encounterPaidRevivers = 0;
+            Tesseract_ResetHammerEncounter();
             redoubt = {};
             earlyParry = {};
         }
@@ -692,6 +695,7 @@ void ResetRuntime() {
     earlyParry = {};
     std::fill_n(contributionFrame, TESS_RECRUIT_COUNT, UINT32_MAX);
     encounterArtifactUsers = encounterPaidRevivers = 0;
+    Tesseract_ResetHammerEncounter();
     redoubt = {};
     std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
 }
@@ -732,6 +736,7 @@ void Tesseract_BeginEncounter(u16 participants) {
     if (!gSaveContext.ship.tesseractEnabled) return;
     earlyParry = {};
     encounterArtifactUsers = encounterPaidRevivers = 0;
+    Tesseract_ResetHammerEncounter();
     redoubt = {};
     auto& campaign = gSaveContext.ship.tesseract;
     campaign.encounterParticipants = (participants | 1u) & ActiveMask();
