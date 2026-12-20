@@ -104,7 +104,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
                                    "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape",
                                    "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
-                                  "Guard break follow-up", "", "", "", "Hammer recovery", "", "Next ally stagger", "Stationary block" };
+                                  "Guard break follow-up", "", "", "", "Hammer recovery", "", "Next ally stagger", "Stationary block",
+                                   "", "Counter impact" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -138,7 +139,8 @@ enum class Stream : u32 {
     BossWinterDoorSuffix = 87, BossHollowGuardPrefix = 88, BossBrokenRhythmSuffix = 89,
     BossRuneplatedPrefix = 90, BossWardensAnswerPrefix = 91, BossOpeningCutPrefix = 92,
     BossHammerbeatPrefix = 96,
-    BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99
+    BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99,
+    BossTremorMailPrefix = 101
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -261,6 +263,8 @@ constexpr u8 HammerbeatId = 45;
 constexpr u16 GuardFollowupRules = 118;
 constexpr u8 SplitGuardId = 51;
 constexpr u8 SlowAndSureId = 60;
+constexpr u16 ForgeFollowupRules = 120;
+constexpr u8 TremorMailId = 56;
 constexpr u16 WardensAnswerRules = 109;
 constexpr u8 WardensAnswerId = 61;
 constexpr u16 OpeningCutRules = 111;
@@ -416,6 +420,10 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         "Split Guard", "Ally stagger +6t", SplitGuardStagger, BaseBit(TESS_FORGE_HAMMER), Rare,
     };
     if (prefix == SplitGuardId) return &splitGuard;
+    static constexpr PrefixEntry tremorMail{
+        "Tremor Mail", "Counter damage +1", TremorMailImpact, BaseBit(TESS_FORGE_PLATE), Rare,
+    };
+    if (prefix == TremorMailId) return &tremorMail;
     static constexpr PrefixEntry wardensAnswer{
         "Warden's Answer", "Ally resist +20%", WardensAnswerSpellWard, BaseBit(TESS_SPIRIT_MIRROR), Legendary,
     };
@@ -534,6 +542,9 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
     }
     if ((prefix == HammerbeatId || prefix == SplitGuardId) && copy.tier[0] != Rare) return false;
     if (prefix == CircleGuardId && copy.tier[0] != Rare) return false;
+    if (prefix == TremorMailId && (copy.tier[0] != Rare || copy.affix[0] != Armor || copy.affix[1] || copy.affix[2])) {
+        return false;
+    }
     if (prefix == RipplingLineId && copy.tier[0] != Rare) return false;
     if (prefix == VeilsunderId && copy.suffix && copy.affix[2]) return false;
     if (const auto* drawback = FindNamedDrawback(prefix, true)) return ValidNamedDrawback(copy, *drawback);
@@ -1109,6 +1120,7 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
+    if (copy.prefix == TremorMailId && fighter != TESS_RECRUIT_DARUNIA) return false;
     if (copy.suffix == SlowAndSureId && fighter != TESS_RECRUIT_DARUNIA) return false;
     if (copy.suffix == WinterDoorId && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == OverwatcherId && fighter != TESS_RECRUIT_SARIA) return false;
@@ -1362,6 +1374,12 @@ u32 WornSlowAndSureCopy() {
     return boots && boots->suffix == SlowAndSureId && ValidSuffix(*boots, SlowAndSureId) ? boots->id : 0;
 }
 
+u32 WornTremorMailCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ForgeFollowupRules) return 0;
+    const auto* copy = Worn(TESS_RECRUIT_DARUNIA, TESS_BODY);
+    return copy && copy->prefix == TremorMailId && ValidPrefix(*copy, TremorMailId) ? copy->id : 0;
+}
+
 u32 WornRuneplatedCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RuneplatedRules) return 0;
     const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
@@ -1563,6 +1581,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && HasGuardDrawback(*prior)) ClearGuardDrawbacks();
         if (prior != c && prior->prefix == RuneplatedId) ClearRuneplated();
         if (prior != c && prior->suffix == SlowAndSureId) ClearSlowAndSure();
+        if (prior != c && prior->prefix == TremorMailId) ClearTremorMail();
         if (prior != c && prior->base == TESS_FORGE_HAMMER) ClearForgeBreak();
         if (prior != c && prior->prefix == WardensAnswerId) ClearWardensAnswer();
         if (prior != c && prior->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
@@ -1604,6 +1623,7 @@ bool Unequip(u32 id) {
     if (HasGuardDrawback(*c)) ClearGuardDrawbacks();
     if (c->prefix == RuneplatedId) ClearRuneplated();
     if (c->suffix == SlowAndSureId) ClearSlowAndSure();
+    if (c->prefix == TremorMailId) ClearTremorMail();
     if (c->base == TESS_FORGE_HAMMER) ClearForgeBreak();
     if (c->prefix == WardensAnswerId) ClearWardensAnswer();
     if (c->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
@@ -1636,6 +1656,11 @@ static int Modifier(const TesseractGearCopy& c, int effect) {
         sum += drawback ? -drawback->points : (c.affix[i] > 0 ? 1 : -1) * Magnitude(c.tier[i]);
     }
     return sum;
+}
+s32 TremorMailArmor() {
+    if (!WornTremorMailCopy()) return 0;
+    const auto* plate = Worn(TESS_RECRUIT_DARUNIA, TESS_BODY);
+    return Modifier(*plate, Armor) + Modifier(*plate, PhysicalArmor);
 }
 static int TotalModifier(u8 fighter, int effect) {
     int sum = 0;
@@ -1833,6 +1858,10 @@ std::string Detail(const TesseractGearCopy& c) {
         if (c.prefix == SplitGuardId) {
             value = "Break a guard or Ironhide armor. The next other fighter to wound that foe adds 6 stagger ticks. "
                     "Keep equipped.";
+        }
+        if (c.prefix == TremorMailId) {
+            value = "When this plate absorbs part of a heavy physical hit, your next Counter Slam deals 1 extra "
+                    "damage. Keep equipped.";
         }
         if (c.prefix == WardensAnswerId) {
             value = c.suffix == KeptVowId
@@ -2569,6 +2598,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= GuardFollowupRules &&
         !copy.suffix && ValidSuffix(copy, SlowAndSureId) && Dice(Stream::BossSlowAndSureSuffix, claim)() % 3 == 0) {
         copy.suffix = SlowAndSureId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= ForgeFollowupRules &&
+        !copy.prefix && ValidPrefix(copy, TremorMailId) && Dice(Stream::BossTremorMailPrefix, claim)() % 3 == 0) {
+        copy.prefix = TremorMailId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

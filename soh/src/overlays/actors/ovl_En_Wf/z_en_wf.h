@@ -183,6 +183,8 @@ typedef struct EnWf {
     bool previouslyFocused;
     bool lanternHit;
     bool lanternBroken;
+    bool nockBrace;
+    bool ironRingSpent;
 } EnWf;
 
 typedef enum {

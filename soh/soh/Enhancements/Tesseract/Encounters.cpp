@@ -125,6 +125,7 @@ constexpr u16 CreatureBorrowedMomentRules = 104;
 constexpr u16 CreatureRivenTetherRules = 106;
 constexpr u16 CreatureRunningTrackRules = 112;
 constexpr u16 CreatureBuriedHookRules = 117;
+constexpr u16 CreatureGuardRules = 119;
 constexpr u32 BellTollFrames = 60;
 constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
 constexpr Color_RGBA8 ReformingColor{ 192, 132, 255, 255 };
@@ -506,6 +507,12 @@ constexpr CreatureAffix Affixes[] = {
       "Runs one lap around four marked corners", "Watch the corners and meet it on the way back!" },
     { TESS_CREATURE_BURIED_HOOK, Forest, "of the Buried Hook",
       "Fires a low hook that pulls one grounded fighter closer", "Block or sidestep the low hook!" },
+    { TESS_CREATURE_LINKED_GUARD, Forest, "of the Linked Guard",
+      "Shares 1 HP of a braced frontal hit with its nearest ready packmate",
+      "Separate the pack or strike from the side!" },
+    { TESS_CREATURE_IRON_RING, Forest, "of the Iron Ring",
+      "Holds its guard through the first light stagger without reducing damage",
+      "Strike again before the guard drops!" },
 };
 
 struct Member {
@@ -777,6 +784,8 @@ struct Encounter {
     bool reformingBroken = false;
     u16 bellPeers = 0;
     u32 bellFrame = 0;
+    u32 linkedGuardFrame = 0;
+    u8 linkedGuardHealth = 0;
     s16 wardCooldown = 0;
     u32 prismaticElement = 0;
     const Actor* absorbedFire = nullptr;
@@ -999,6 +1008,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureRivenTetherRules && affix.id == TESS_CREATURE_RIVEN_TETHER) continue;
         if (save.rulesVersion < CreatureRunningTrackRules && affix.id == TESS_CREATURE_RUNNING_TRACK) continue;
         if (save.rulesVersion < CreatureBuriedHookRules && affix.id == TESS_CREATURE_BURIED_HOOK) continue;
+        if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_LINKED_GUARD) continue;
+        if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_IRON_RING) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1435,6 +1446,7 @@ void Register() {
                 current.motespun = {};
                 current.buriedHook = {};
                 current.bellPeers = 0;
+                current.linkedGuardHealth = 0;
                 current.reviversBaneActive = false;
                 current.snareline.owner = nullptr;
                 current.rivenTetherBroken = false;
@@ -4578,6 +4590,115 @@ static bool SoundingBearing(PlayState* play, const Collider* receiver, const Col
     return CreatureHitBearing(receiver, hit, owner, bearing);
 }
 
+static bool LinkedGuardBraced(PlayState* play, const Actor* lead) {
+    if (!play || !FairFightOwner(play, lead) || play->roomCtx.status || !PackLeadStanding(lead)) return false;
+    const auto& wolf = *reinterpret_cast<const EnWf*>(lead);
+    return wolf.action == WOLFOS_ACTION_BLOCKING && wolf.actionTimer > 0 &&
+           !(wolf.colliderSpheres.base.acFlags & AC_BOUNCED);
+}
+
+static bool LinkedGuardBearing(PlayState* play, const Collider* receiver, const ColliderInfo* hit, s16* bearing) {
+    const auto* attack = hit->acHit;
+    const auto* element = hit->acHitInfo;
+    const auto* source = receiver->ac;
+    const auto& ctx = play->colChkCtx;
+    if (!source || !source->update || source == receiver->actor || !attack || !element || attack->actor != source ||
+        (source->room >= 0 && source->room != play->roomCtx.curRoom.num) ||
+        (attack->atFlags & (AT_ON | AT_HIT | AT_TYPE_PLAYER)) != (AT_ON | AT_HIT | AT_TYPE_PLAYER) ||
+        (element->toucherFlags & (TOUCH_ON | TOUCH_HIT)) != (TOUCH_ON | TOUCH_HIT) ||
+        std::find(ctx.colAT, ctx.colAT + ctx.colATCount, attack) == ctx.colAT + ctx.colATCount) return false;
+
+    // Resolve incoming direction before the attacker can update, turn or disappear.
+    if (Tesseract_DaruniaWaveBearing(attack, element, bearing)) {
+        return source == RiphunterFighter(play, TESS_RECRUIT_DARUNIA);
+    }
+    if (Tesseract_DaruniaMeleeContact(attack, element)) {
+        return source == RiphunterFighter(play, TESS_RECRUIT_DARUNIA) &&
+               CreatureHitBearing(receiver, hit, source, bearing);
+    }
+    if (SoundingBearing(play, receiver, hit, bearing)) return true;
+
+    // Area attacks use the registered center. A centered blast has no frontal bearing.
+    Vec3f origin;
+    if (source->id == ACTOR_EN_BOM || source->id == ACTOR_EN_BOMBF) {
+        if (attack->shape != COLSHAPE_JNTSPH) return false;
+        const auto& blast = *reinterpret_cast<const ColliderJntSph*>(attack);
+        if (blast.count != 1 || !blast.elements || element != &blast.elements[0].info) return false;
+        Math_Vec3s_ToVec3f(&origin, &blast.elements[0].dim.worldSphere.center);
+    } else if (source->category == ACTORCAT_NPC) {
+        if (source != RiphunterFighter(play, FighterId(play, source)) || attack->shape != COLSHAPE_CYLINDER) return false;
+        const auto& ring = *reinterpret_cast<const ColliderCylinder*>(attack);
+        if (element != &ring.info) return false;
+        // Only area casts lack a strike vector. Never infer a bearing from a missed or vertical projectile.
+        if (source != Tesseract_DaruniaActor() &&
+            (ring.dim.radius != 84 || (!Tesseract_FieldWaterSpell(attack, element) &&
+                                       !Tesseract_FieldLightHit(attack, element)))) return false;
+        Vec3s center = ring.dim.pos;
+        Math_Vec3s_ToVec3f(&origin, &center);
+    } else {
+        // Thrown objects and reflected projectiles can carry native player-aligned damage.
+        if (source == &GET_PLAYER(play)->actor || source->id == ACTOR_EN_ARROW ||
+            source->id == ACTOR_MAGIC_FIRE || source->id == ACTOR_EN_M_THUNDER) return false;
+        Vec3f from = source->prevPos;
+        Vec3f to = source->world.pos;
+        if (Math_Vec3f_DistXZ(&from, &to) <= 0.01f) return false;
+        *bearing = Math_Vec3f_Yaw(&to, &from);
+        return true;
+    }
+    auto& target = receiver->actor->world.pos;
+    if (Math_Vec3f_DistXZ(&target, &origin) <= 1.0f) return false;
+    *bearing = Math_Vec3f_Yaw(&target, &origin);
+    return true;
+}
+
+extern "C" void Tesseract_ObserveLinkedGuard(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
+                                              u8 accumulated) {
+    if (!play || !receiver || !hit) return;
+    const auto* lead = receiver->actor;
+    const bool continuing = current.linkedGuardHealth && current.linkedGuardFrame == play->gameplayFrames;
+    current.linkedGuardHealth = 0;
+    if ((accumulated && !continuing) || accumulated == 255 || !LinkedGuardBraced(play, lead)) return;
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(lead);
+    const bool body = receiver == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info;
+    const bool tail = receiver == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info;
+    if ((!body && !tail) || (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT) return;
+
+    // The cylinders share one native damage pool. Never split it between unrelated contacts.
+    const auto& other = body ? wolf.colliderCylinderTail : wolf.colliderCylinderBody;
+    if ((other.base.acFlags & AC_HIT) &&
+        (other.info.acHit != hit->acHit || other.info.acHitInfo != hit->acHitInfo)) return;
+    s16 bearing;
+    if (!LinkedGuardBearing(play, receiver, hit, &bearing) ||
+        std::abs(static_cast<int>(static_cast<s16>(bearing - lead->shape.rot.y))) > 0x2AAA) return;
+    current.linkedGuardFrame = play->gameplayFrames;
+    current.linkedGuardHealth = lead->colChkInfo.health;
+}
+
+extern "C" void Tesseract_RedirectLinkedGuard(PlayState* play, Actor* lead) {
+    const u8 before = current.linkedGuardHealth;
+    current.linkedGuardHealth = 0;
+    // Preserve at least one point on the lead. Overkill cannot be reduced by one real HP.
+    if (!before || !play || current.linkedGuardFrame != play->gameplayFrames || lead->colChkInfo.health != before ||
+        lead->colChkInfo.damage < 2 || lead->colChkInfo.damage > before || !LinkedGuardBraced(play, lead)) return;
+    Actor* closest = nullptr;
+    f32 range = 150.0f;
+    for (u8 i = 1; i < current.count; ++i) {
+        auto* peer = LivePackMember(current.members[i]);
+        // Skip both pending damage and recently hurt peers that already restarted their guard.
+        if (!peer || peer == lead || !peer->draw || peer->colorFilterTimer || peer->colChkInfo.health <= 1 ||
+            peer->colChkInfo.damage || !FormationPeer(play, lead, peer, range)) continue;
+        closest = peer;
+        range = Actor_WorldDistXZToActor(lead, peer);
+    }
+    if (!closest) return;
+    // Passive HP transfer only. No second attack, hurt response, contribution or kill.
+    --lead->colChkInfo.damage;
+    --closest->colChkInfo.health;
+    Tesseract_CreatureTell(play, lead);
+}
+
 static void ObserveSounding(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
     if (!Tesseract_FieldActive(play) || Tesseract_TrialRunning() || !current.room || !InRoom(play, *current.room)) return;
     auto& wolf = *reinterpret_cast<EnWf*>(receiver->actor);
@@ -5873,6 +5994,41 @@ extern "C" void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, co
             break;
     }
     actor->colChkInfo.damage = static_cast<u8>(std::clamp(damage, 0, 255));
+}
+
+extern "C" bool Tesseract_NockBracePassesArrow(PlayState* play, const ColliderQuad* attack, const ColliderJntSph* guard,
+                                                const ColliderJntSphElement* part) {
+    const auto* source = attack->base.actor;
+    const auto* target = guard->base.actor;
+    if (!source || source->id != ACTOR_EN_ARROW || source->params != ARROW_NORMAL || !source->update ||
+        !target || target->id != ACTOR_EN_WF || !(guard->base.acFlags & AC_HARD) ||
+        attack->info.toucher.dmgFlags != DMG_ARROW_NORMAL || !(attack->base.atFlags & AT_TYPE_PLAYER)) return false;
+    const auto affix = Tesseract_CreatureAffix(target);
+    if (affix != TESS_CREATURE_LINKED_GUARD && affix != TESS_CREATURE_IRON_RING) return false;
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(target);
+    const auto& arrow = *reinterpret_cast<const EnArrow*>(source);
+    return guard == &wolf.colliderSpheres && (part == &wolf.colliderSpheresElements[2] ||
+                                             part == &wolf.colliderSpheresElements[3]) &&
+           wolf.nockBrace && wolf.action == WOLFOS_ACTION_BLOCKING && wolf.actionTimer > 0 &&
+           (target->bgCheckFlags & BGCHECKFLAG_GROUND) && Tesseract_IsEncounterMember(target) &&
+           Tesseract_FieldActive(play) && !Tesseract_TrialRunning() && !arrow.isCsNut && !arrow.isSariaArrow &&
+           Tesseract_HeroOwnsArrowHit(&attack->base, &attack->info);
+}
+
+extern "C" bool Tesseract_IronRingLightHit(const Collider* attack, const ColliderInfo* element) {
+    const u32 flags = element->toucher.dmgFlags;
+    // Ruto's Water spells borrow the physical arrow entry, as do some of Sheik's needles.
+    if (flags == DMG_ARROW_NORMAL) {
+        const auto* source = attack->actor;
+        if (!source) return false;
+        if (source->id != ACTOR_EN_ARROW) return Tesseract_FieldFighterId(source) == TESS_RECRUIT_SHEIK;
+        const auto& arrow = *reinterpret_cast<const EnArrow*>(source);
+        return !arrow.isCsNut && source->params == ARROW_NORMAL && attack == &arrow.collider.base &&
+               element == &arrow.collider.info;
+    }
+    constexpr u32 light = DMG_DEKU_STICK | DMG_SLINGSHOT | DMG_SLASH_KOKIRI | DMG_SLASH_MASTER;
+    return (flags & light) && !(flags & ~light);
 }
 
 extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* attack, ColliderInfo* attackInfo,

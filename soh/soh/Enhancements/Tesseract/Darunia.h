@@ -9,6 +9,7 @@ bool Tesseract_SafePartyAnchor(PlayState* play, const Player& player);
 Actor* Tesseract_SelectPartyTarget(PlayState* play, Actor& actor, u8 fighter, u8& action, bool signatureReady);
 bool Tesseract_DaruniaTechniqueMatches(PlayState* play, Actor* target, u8 action);
 bool Tesseract_DaruniaMeleeContact(const Collider* attack, const ColliderInfo* element);
+bool Tesseract_DaruniaWaveBearing(const Collider* attack, const ColliderInfo* element, s16* bearing);
 bool Tesseract_DaruniaOpenedGuard(Actor* target);
 bool Tesseract_StartDaruniaBurst(PlayState* play, Actor* target);
 f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const Collider* receiver, f32 damage);
@@ -29,6 +30,7 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
 const Actor* Tesseract_SplitGuardAttacker(PlayState* play, const ColliderInfo* hit);
 bool Tesseract_SplitGuardFighterLive(PlayState* play, const Actor* actor);
 void Tesseract_ResetHammerEncounter();
+void Tesseract_TremorMailPaid(PlayState* play, const Actor& actor, s32 armor, s32 armored);
 void Tesseract_ObserveForgeGuard(PlayState* play, const Collider* attack, const ColliderInfo* element,
                                  const Collider* receiver, const ColliderInfo* hit);
 void Tesseract_ForgeIronhide(PlayState* play, Actor* target, const ColliderInfo* hit);

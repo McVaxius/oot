@@ -11,6 +11,7 @@
 #include "soh/Enhancements/Tesseract/Progression.h"
 #include "soh/Enhancements/Tesseract/Saria.h"
 #include "vt.h"
+#include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "overlays/actors/ovl_En_Encount1/z_en_encount1.h"
 #include "overlays/effects/ovl_Effect_Ss_KiraKira/z_eff_ss_kirakira.h"
 #include "objects/object_wf/object_wf.h"
@@ -264,6 +265,8 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->lanternHitFrame = 0;
     this->fadeTicks = this->revealTicks = 0;
     this->previouslyFocused = this->lanternHit = this->lanternBroken = false;
+    this->nockBrace = false;
+    this->ironRingSpent = false;
     this->veiledUsed = this->veiledActive = false;
 
     Collider_InitJntSph(play, &this->colliderSpheres);
@@ -1430,12 +1433,20 @@ void EnWf_SomersaultAndAttack(EnWf* this, PlayState* play) {
 
 void EnWf_SetupBlocking(EnWf* this) {
     f32 lastFrame = Animation_GetLastFrame(&gWolfosBlockingAnim);
-    bool plated = Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_PLATED;
+    const TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
+    bool plated = affix == TESS_CREATURE_PLATED;
+
+    // The native guard animation can restart in place without leaving the stance.
+    if (affix == TESS_CREATURE_IRON_RING && this->action != WOLFOS_ACTION_BLOCKING) {
+        this->ironRingSpent = false;
+    }
 
     if (this->slashStatus != 0) {
         this->slashStatus = -1;
     }
 
+    // A normal guard can start on the very update that ends a nock brace.
+    this->nockBrace = false;
     if (plated && this->action != WOLFOS_ACTION_BLOCKING) {
         for (s32 i = 2; i < ARRAY_COUNT(this->colliderSpheresElements); ++i) {
             u32 flags = sJntSphItemsInit[i].info.bumper.dmgFlags;
@@ -1826,7 +1837,11 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
             const bool sideHit = splitTell && this->actor.colChkInfo.damage > 0 &&
                                  (!other || (other->acHit == incoming->acHit && other->acHitInfo == incoming->acHitInfo)) &&
                                  Tesseract_SplitTellSideHit(play, receiver, incoming);
-            const bool freshDebt = affix == TESS_CREATURE_STAGGER_DEBT && this->action != WOLFOS_ACTION_DAMAGED &&
+            const bool freshDebt = affix == TESS_CREATURE_STAGGER_DEBT && this->action != WOLFOS_ACTION_DAMAGED;
+            const bool ringReady = affix == TESS_CREATURE_IRON_RING && this->action == WOLFOS_ACTION_BLOCKING &&
+                                   !this->ironRingSpent && this->actor.colChkInfo.damageEffect == ENWF_DMGEFF_NONE &&
+                                   Tesseract_IsEncounterMember(&this->actor);
+            const bool softHit = (freshDebt || ringReady) &&
                                    Tesseract_FieldActive(play) && !Tesseract_TrialRunning() &&
                                    (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) == AC_HIT &&
                                    (incoming->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
@@ -1835,6 +1850,9 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                                    (incoming->acHit->atFlags & AT_TYPE_PLAYER) &&
                                    (!other || (other->acHit == incoming->acHit &&
                                                other->acHitInfo == incoming->acHitInfo));
+
+            const bool lightGuardHit = ringReady && softHit &&
+                                       Tesseract_IronRingLightHit(incoming->acHit, incoming->acHitInfo);
 
             const ColliderCylinder* crossedWardStunReceiver = NULL;
             if (affix == TESS_CREATURE_CROSSED_WARD && this->action != WOLFOS_ACTION_STUNNED &&
@@ -1913,6 +1931,11 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                     if (health == 0) {
                         EnWf_SetupDie(this);
                         Enemy_StartFinishingBlow(play, &this->actor);
+                    } else if (lightGuardHit && health < healthBefore && healthBefore - health <= 2) {
+                        // The native damage and red invulnerability have already been applied.
+                        this->ironRingSpent = true;
+                        Audio_PlayActorSound2(&this->actor, NA_SE_IT_SHIELD_BOUND);
+                        Tesseract_CreatureTell(play, &this->actor);
                     } else if (!splitTell || brokeFeint) {
                         EnWf_SetupDamaged(this);
                         if (affix == TESS_CREATURE_CROSSED_WARD && health < healthBefore) {
@@ -1924,7 +1947,7 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
                             this->soundingYaw = this->soundingHitYaw;
                             Tesseract_CreatureTell(play, &this->actor);
                         }
-                        if (freshDebt && health < healthBefore && healthBefore - health <= 2 &&
+                        if (freshDebt && softHit && health < healthBefore && healthBefore - health <= 2 &&
                             ++this->staggerDebt == 3) {
                             this->staggerDebt = 0;
                             this->staggerDebtRecovery = 12;
@@ -2367,6 +2390,22 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
             if (Tesseract_BeginDrumNeedle(play, actor, &angle)) {
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, angle, 20, 13);
                 actor->shape.rot.y = angle;
+            }
+            break;
+        case TESS_CREATURE_LINKED_GUARD:
+        case TESS_CREATURE_IRON_RING:
+            if (distance > 64 && distance < 175 && player->heldActor && player->heldActor->id == ACTOR_EN_ARROW &&
+                player->heldActor->params == ARROW_NORMAL && player->heldActor->parent == &player->actor &&
+                (player->stateFlags1 & PLAYER_STATE1_READY_TO_FIRE) && Player_IsFacingActor(actor, 0x2800, play) &&
+                Tesseract_FieldActive(play) && Tesseract_IsEncounterMember(actor) && !Tesseract_TrialRunning()) {
+                actor->shape.rot.y = Actor_WorldYawTowardActor(actor, &player->actor);
+                this->affixCooldown = 85;
+                EnWf_SetupBlocking(this);
+                // Blocking runs immediately, leaving 32 planted collision passes.
+                this->actionTimer = 33;
+                this->nockBrace = true;
+                Audio_PlayActorSound2(actor, NA_SE_EN_WOLFOS_CRY);
+                Tesseract_CreatureTell(play, actor);
             }
             break;
         case TESS_CREATURE_PLATED:
@@ -3156,6 +3195,13 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
                 guard ? (i < 2 ? BUMP_ON : BUMP_NONE) : sJntSphItemsInit[i].info.bumperFlags;
         }
         if (guard) CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderSpheres.base);
+    }
+    if (this->nockBrace && (this->action != WOLFOS_ACTION_BLOCKING || this->actionTimer <= 0 ||
+                            !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ||
+                            (affix != TESS_CREATURE_LINKED_GUARD && affix != TESS_CREATURE_IRON_RING) ||
+                            !Tesseract_FieldActive(play) || !Tesseract_IsEncounterMember(&this->actor) ||
+                            Tesseract_TrialRunning())) {
+        this->nockBrace = false;
     }
     if (this->action == WOLFOS_ACTION_BLOCKING && affix != TESS_CREATURE_PLATED) {
         if (affix == TESS_CREATURE_IRONHIDE || affix == TESS_CREATURE_EMBERCLAD) {

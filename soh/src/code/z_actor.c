@@ -16,6 +16,7 @@
 #include "soh/Enhancements/nametag.h"
 #include "soh/Enhancements/Tesseract/Appearance.h"
 #include "soh/Enhancements/Tesseract/Darunia.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/Enhancements/Tesseract/Companions.h"
 #include "soh/Enhancements/Tesseract/Saria.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
@@ -4790,6 +4791,9 @@ u8 Actor_ApplyDamage(Actor* actor) {
         // Survivor-only reactions must see the final damage, including the ally's follow-up.
         if (Tesseract_OverwatcherBonus(actor) && actor->colChkInfo.damage < 255) ++actor->colChkInfo.damage;
         if (Tesseract_OpeningCutBonus(actor) && actor->colChkInfo.damage < 255) ++actor->colChkInfo.damage;
+        if (actor->id == ACTOR_EN_WF && Tesseract_CreatureAffix(actor) == TESS_CREATURE_LINKED_GUARD) {
+            Tesseract_RedirectLinkedGuard(gPlayState, actor);
+        }
         Tesseract_HeroDamageLanded(actor);
     }
     if (actor->colChkInfo.damage >= actor->colChkInfo.health) {

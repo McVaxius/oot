@@ -58,6 +58,14 @@ struct ForgeContact {
     const Actor* attacker;
 };
 
+// A collision is a candidate until the same body actually pays HP. A new hit during a
+// committed slam can charge the next counter without changing the one already in flight.
+struct TremorMail {
+    u32 contactCopy, frame;
+    u8 damage;
+    u32 ready, impact;
+};
+
 struct Darunia {
     Actor actor;
     SkelAnime skeleton;
@@ -87,6 +95,7 @@ struct Darunia {
     s16 braceTicks;
     Vec3f planted;
     u32 plantedCopy, plantedSince, plantedFrame;
+    TremorMail mail;
     s16 counterTicks;
     bool burst;
     bool credited;
@@ -207,6 +216,7 @@ void ForgeBreak(PlayState* play, Darunia& d, Actor* target, bool fresh = true) {
 }
 
 void StopSwing(Darunia& darunia) {
+    darunia.mail.impact = 0;
     darunia.quickRecovery = false;
     if (darunia.swinging) {
         Animation_MorphToLoop(&darunia.skeleton, (AnimationHeader*)gDaruniaIdleAnim, -2.0f);
@@ -240,6 +250,8 @@ void Suspend(Darunia& darunia) {
     const bool paused = gPlayState && gPlayState->pauseCtx.state && !Tesseract_TrialRunning() &&
                         !darunia.body.down && gPlayState->roomCtx.curRoom.num == darunia.actor.room;
     const u32 recovery = paused ? darunia.nextRecovery : 0;
+    if (!paused || gPlayState->roomCtx.status || gPlayState->transitionTrigger || gPlayState->transitionMode ||
+        gSaveContext.health <= 0) darunia.mail = {};
     // A menu or a Lead spell can temporarily suspend Darunia without ending the fight.
     if (!KeepSplitGuard(gPlayState, darunia)) TesseractGear::ClearForgeBreak();
     darunia.nextRecovery = recovery;
@@ -533,7 +545,15 @@ void StartSwing(PlayState* play, Darunia& d, bool burst) {
     const bool reaction = d.action == TESS_ACTION_L55 || d.action == TESS_ACTION_L70;
     d.moltenCounter = d.action == TESS_ACTION_L70 && d.perfectBrace && d.target == d.counterTarget &&
                       !Tesseract_TrialRunning() && EquippedArtifact(TESS_RECRUIT_DARUNIA, ArtifactEffect::MoltenStep);
-    if (d.action == TESS_ACTION_L70) ClearBrace(d);
+    if (d.action == TESS_ACTION_L70) {
+        // Commit before releasing the hammer. Cancelling, missing or striking a shield spends it.
+        if (d.mail.ready && !burst && d.counterTicks && d.target && d.target == d.counterTarget &&
+            d.mail.ready == TesseractGear::WornTremorMailCopy() && LivingHammerOwner(play, d)) {
+            d.mail.impact = d.mail.ready;
+            d.mail.ready = 0;
+        }
+        ClearBrace(d);
+    }
     Animation_Change(&d.skeleton, (AnimationHeader*)gDaruniaHitLinkAnim, 1.5f, reaction ? 29.0f : 17.0f, 38.0f,
                      ANIMMODE_ONCE, -2.0f);
     d.swinging = true;
@@ -600,6 +620,11 @@ void Update(Actor* actor, PlayState* play) {
         return;
     }
     if (darunia.plantedCopy && !StillPlanted(darunia)) darunia.plantedCopy = 0;
+    if (darunia.mail.ready || darunia.mail.impact) {
+        const u32 copy = TesseractGear::WornTremorMailCopy();
+        if (Tesseract_TrialRunning() || (darunia.mail.ready && darunia.mail.ready != copy) ||
+            (darunia.mail.impact && darunia.mail.impact != copy)) darunia.mail = {};
+    }
     const bool braced = BracedContact(play, darunia);
     const bool perfectBrace = braced && darunia.braceTicks >= BraceTicks - 8;
     const int chipResistance = perfectBrace && !Tesseract_TrialRunning() ?
@@ -933,6 +958,9 @@ void RegisterDarunia() {
     }, FinishSplitGuard);
     hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>([] { companion = nullptr; regrouping = false; });
     hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
+        if (companion && (companion->mail.ready || companion->mail.impact) && Tesseract_TrialRunning()) {
+            companion->mail = {};
+        }
         if (companion && !Tesseract_FieldActive(gPlayState)) {
             Suspend(*companion);
         } else if (companion && (companion->forgeCopy || companion->nextRecovery) &&
@@ -949,7 +977,12 @@ void TesseractGear::ClearSlowAndSure() {
     if (companion) companion->plantedCopy = 0;
 }
 
+void TesseractGear::ClearTremorMail() {
+    if (companion) companion->mail = {};
+}
+
 void Tesseract_ResetHammerEncounter() {
+    TesseractGear::ClearTremorMail();
     if (companion && (companion->staggerCopy || companion->nextRecovery ||
                       (companion->forgeCopy && companion->forgeCopy == TesseractGear::WornSplitGuardCopy()))) {
         TesseractGear::ClearForgeBreak();
@@ -1041,9 +1074,55 @@ extern "C" void Tesseract_SplitGuardDamageLanded(Actor* target, u8 previousHealt
                 target->colChkInfo.health && KeepSplitGuard(gPlayState, *companion);
 }
 
+// This runs in native damage accumulation, before either fighter updates. Darunia has
+// one body cylinder. A second positive contribution invalidates the whole attribution.
+static void ObserveTremorMail(PlayState* play, Darunia& d, const Collider* receiver, const ColliderInfo* hit,
+                              u8 accumulated) {
+    auto& mail = d.mail;
+    mail.contactCopy = 0;
+    const auto* attack = hit->acHit;
+    const auto* element = hit->acHitInfo;
+    if (accumulated || receiver != &d.body.collider.base || hit != &d.body.collider.info ||
+        (receiver->acFlags & (AC_HIT | AC_BOUNCED | AC_HARD | AC_NO_DAMAGE)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT || !attack || !element ||
+        !receiver->ac || attack->actor != receiver->ac || element->toucher.damage < 16 ||
+        (attack->atFlags & (AT_TYPE_ENEMY | AT_HIT)) != (AT_TYPE_ENEMY | AT_HIT) ||
+        !(element->toucherFlags & TOUCH_HIT)) return;
+    const u32 copy = TesseractGear::WornTremorMailCopy();
+    const auto* source = attack->actor;
+    const auto& ctx = play->colChkCtx;
+    const auto end = ctx.colAT + ctx.colATCount;
+    if (!copy || std::find(ctx.colAT, end, attack) == end || !source->update ||
+        (source->room >= 0 && source->room != d.actor.room) ||
+        (source->category != ACTORCAT_ENEMY && source->category != ACTORCAT_BOSS) ||
+        !LivingHammerOwner(play, d) ||
+        !TesseractGear::PurePhysicalContact(play, *attack, d.actor, element->toucher.effect)) return;
+    mail.contactCopy = copy;
+    mail.frame = play->gameplayFrames;
+    mail.damage = d.actor.colChkInfo.damage;
+}
+
+void Tesseract_TremorMailPaid(PlayState* play, const Actor& actor, s32 armor, s32 armored) {
+    if (!companion || &actor != &companion->actor) return;
+    auto& mail = companion->mail;
+    const u32 copy = mail.contactCopy;
+    mail.contactCopy = 0;
+    if (!copy || mail.frame != play->gameplayFrames || mail.damage != actor.colChkInfo.damage ||
+        copy != TesseractGear::WornTremorMailCopy() || !LivingHammerOwner(play, *companion)) return;
+    // Compare at the armor step, before Brace, resistance or Slow and Sure round the loss.
+    const s32 plate = TesseractGear::TremorMailArmor();
+    if (plate > 0 && armored < mail.damage && armored < std::max(1, mail.damage - (armor - plate) / 3)) {
+        mail.ready = copy;
+    }
+}
+
 extern "C" void Tesseract_ObserveForgeDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
                                               u8 accumulated) {
     Actor* target = receiver->actor;
+    if (companion && target == &companion->actor) {
+        ObserveTremorMail(play, *companion, receiver, hit, accumulated);
+        return;
+    }
     if (!companion || !companion->forgeCopy || (target->id != ACTOR_EN_WF && target->id != ACTOR_EN_TEST)) return;
     if (auto* contact = ForgeTarget(*companion, target, play->gameplayFrames, true)) {
         const bool soft = (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE)) == AC_HIT &&
@@ -1155,9 +1234,18 @@ f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const 
 
     HitEffect effect = HitEffect::None;
     bool molten = false;
+    bool tremor = false;
     if ((field || fault) && stalfosBody && damage > 0.0f && Tesseract_FieldCleaveBodyTakesDamage(receiver) &&
         stalfos->bodyCollider.info.acHit == attacker && stalfos->bodyCollider.info.acHitInfo == &d.hammer.info) {
         molten = field && d.moltenCounter && direct && d.action == TESS_ACTION_L70;
+        if (field && direct && d.action == TESS_ACTION_L70 && d.mail.impact && d.swinging &&
+            d.mail.impact == TesseractGear::WornTremorMailCopy() && LivingHammerOwner(play, d) &&
+            receiver->ac == &d.actor &&
+            (stalfos->bodyCollider.info.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
+            ForgeSource(play, d, attacker, &d.hammer.info) == OwnHammer) {
+            tremor = true;
+            d.mail.impact = 0;
+        }
         if (fault && !foe->freezeTimer) {
             effect = HitEffect::FaultStagger;
         } else if (hammerLine) {
@@ -1209,8 +1297,16 @@ f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const 
     const bool heavy = !d.burst && d.action == TESS_ACTION_BASIC && d.wave == Wave::None &&
                        !(attacker->atFlags & AT_BOUNCED) &&
                        TesseractGear::EquippedBasicPrefix(TESS_RECRUIT_DARUNIA, TesseractGear::BasicPrefix::Heavy);
-    return damage + static_cast<f32>(std::min(8, sheet.melee / 15) + bonus + heavy +
+    return damage + static_cast<f32>(std::min(8, sheet.melee / 15) + bonus + heavy + tremor +
                                      (groundsplit ? GroundsplitDamage : 0));
+}
+
+bool Tesseract_DaruniaWaveBearing(const Collider* attack, const ColliderInfo* element, s16* bearing) {
+    if (!companion || companion->body.down || !companion->pendingHit ||
+        (companion->wave != Wave::Forward && companion->wave != Wave::Fault) ||
+        attack != &companion->hammer.base || element != &companion->hammer.info) return false;
+    *bearing = static_cast<s16>(companion->waveYaw + 0x8000);
+    return true;
 }
 
 bool Tesseract_DaruniaMeleeContact(const Collider* attack, const ColliderInfo* element) {

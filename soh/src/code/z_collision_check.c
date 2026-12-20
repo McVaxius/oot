@@ -2110,6 +2110,10 @@ void CollisionCheck_AC_QuadVsJntSph(PlayState* play, CollisionCheckContext* colC
             }
             if (Math3D_TriVsSphIntersect(&acElem->dim.worldSphere, &D_8015E2A0, &hitPos) == 1 ||
                 Math3D_TriVsSphIntersect(&acElem->dim.worldSphere, &D_8015E2D8, &hitPos) == 1) {
+                // Skip the hard pair before nearest-quad selection can erase a prior body or tail hit.
+                if (gSaveContext.ship.tesseractEnabled && Tesseract_NockBracePassesArrow(play, at, ac, acElem)) {
+                    continue;
+                }
                 if (Collider_QuadSetNearestAC(play, at, &hitPos)) {
                     Vec3f atPos;
                     Vec3f acPos;
@@ -3166,8 +3170,11 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
             if (normal > accumulated || (accumulated == 255 && damage >= 1.0f)) {
                 Tesseract_ObserveMarkedFocusDamage(play, collider, info, accumulated);
                 Tesseract_ObserveForgeDamage(play, collider, info, accumulated);
-                if (Tesseract_CreatureAffix(collider->actor) == TESS_CREATURE_FAIR_FIGHT) {
+                const TesseractCreatureAffix affix = Tesseract_CreatureAffix(collider->actor);
+                if (affix == TESS_CREATURE_FAIR_FIGHT) {
                     Tesseract_ObserveFairFightDamage(play, collider, info, accumulated);
+                } else if (affix == TESS_CREATURE_LINKED_GUARD) {
+                    Tesseract_ObserveLinkedGuard(play, collider, info, accumulated);
                 }
             }
             if (normal > accumulated && Tesseract_CreatureAffix(collider->actor) == TESS_CREATURE_MARKED) {

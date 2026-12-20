@@ -31,7 +31,8 @@ enum Effect {
     HollowGuardRecovery = 99, BrokenRhythmRecovery = 100, RuneplatedSpellWard = 101,
     WardensAnswerSpellWard = 102, OpeningCutDamage = 103,
     HammerbeatRecovery = 107,
-    SplitGuardStagger = 109, SlowAndSureGuard = 110, AllEffectCount
+    SplitGuardStagger = 109, SlowAndSureGuard = 110,
+    TremorMailImpact = 112, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -214,6 +215,9 @@ u32 WornHammerbeatCopy();
 u32 WornSplitGuardCopy();
 u32 WornSlowAndSureCopy();
 void ClearSlowAndSure();
+u32 WornTremorMailCopy();
+void ClearTremorMail();
+s32 TremorMailArmor();
 constexpr u8 WardensAnswerTicks = 60;
 constexpr int WardensAnswerResistancePercent = 20;
 u32 WornWardensAnswerCopy();

@@ -174,6 +174,8 @@ typedef enum {
     TESS_CREATURE_RIVEN_TETHER = 205,
     TESS_CREATURE_RUNNING_TRACK = 208,
     TESS_CREATURE_BURIED_HOOK = 213,
+    TESS_CREATURE_LINKED_GUARD = 214,
+    TESS_CREATURE_IRON_RING = 215,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -218,6 +220,8 @@ bool Tesseract_OverwatcherAlly(PlayState* play, const ColliderInfo* hit);
 void Tesseract_FairFightLeadSpell(const Actor* spell);
 void Tesseract_ObserveFairFightDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated);
 void Tesseract_FairFightDamageLanded(PlayState* play, Actor* actor);
+void Tesseract_ObserveLinkedGuard(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated);
+void Tesseract_RedirectLinkedGuard(PlayState* play, Actor* lead);
 void Tesseract_CreatureLowHealthHit(PlayState* play, Actor* actor, u8 previousHealth);
 void Tesseract_ApplyCreaturePressureArmor(PlayState* play, Actor* actor);
 void Tesseract_RecordCreatureArmorStagger(PlayState* play, Actor* actor, u8 previousHealth, bool singleHit);
@@ -283,6 +287,9 @@ bool Tesseract_ThreeShellsGuardBreak(PlayState* play, Actor* actor);
 f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                    const ColliderInfo* hit, f32 damage, f32* steadyDamage);
 void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, const ColliderInfo* hit, bool tailOnly);
+bool Tesseract_NockBracePassesArrow(PlayState* play, const ColliderQuad* attack, const ColliderJntSph* guard,
+                                     const ColliderJntSphElement* part);
+bool Tesseract_IronRingLightHit(const Collider* attack, const ColliderInfo* element);
 bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* attack, ColliderInfo* attackInfo,
                                      Collider* receiver, ColliderInfo* receiverInfo);
 void Tesseract_CreatureWardUpdate(PlayState* play, Actor* actor);

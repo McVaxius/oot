@@ -352,7 +352,8 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
     if (body.collider.base.acFlags & AC_HIT) {
         body.collider.base.acFlags &= ~AC_HIT;
         if (actor.colChkInfo.damage > 0) {
-            int damage = std::max(1, actor.colChkInfo.damage - sheet.armor / 3);
+            const int armored = std::max(1, actor.colChkInfo.damage - sheet.armor / 3);
+            int damage = armored;
             if (brace) {
                 damage = std::max(1, damage / 3);
                 damage = std::max(1, damage * (100 - chipResistance) / 100);
@@ -363,6 +364,10 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
             bool fairyConsumed;
             const int hp = Tesseract_ChangeFighterHealth(play, fighter, -damage, fairyConsumed);
             actor.colChkInfo.health = std::clamp(hp, 0, 255);
+            if (fighter == TESS_RECRUIT_DARUNIA && !fairyConsumed && hp > 0 && damage > 0 &&
+                hp == sheet.currentHp - damage) {
+                Tesseract_TremorMailPaid(play, actor, sheet.armor, armored);
+            }
             if (hp >= 0 && hp < sheet.currentHp) {
                 Tesseract_CreatureCastAcceptedHit(play, &body.collider.base, &body.collider.info, false);
             } else if (fairyConsumed) {
