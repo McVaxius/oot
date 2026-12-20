@@ -103,7 +103,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Revealed damage", "Distant reveal", "Displaced tether damage", "Tether Slow reduction",
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
                                    "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape",
-                                   "Spell block recovery", "Unused guard recovery" };
+                                   "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -134,7 +134,8 @@ enum class Stream : u32 {
     BossVeilsunderPrefix = 78, BossFarLanternSuffix = 79,
     BossRipplingLinePrefix = 80, BossRushingWaterSuffix = 81, BossCircleGuardPrefix = 82, BossGuardedThoughtSuffix = 83,
     BossWardNeedlePrefix = 84, BossOverwatcherPrefix = 85, BossWatchfulFriendSuffix = 86,
-    BossWinterDoorSuffix = 87, BossHollowGuardPrefix = 88, BossBrokenRhythmSuffix = 89
+    BossWinterDoorSuffix = 87, BossHollowGuardPrefix = 88, BossBrokenRhythmSuffix = 89,
+    BossRuneplatedPrefix = 90, BossWardensAnswerPrefix = 91
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -250,6 +251,10 @@ constexpr u8 CrazegripPrefix = 92;
 constexpr u16 GuardDrawbackRules = 108;
 constexpr u8 HollowGuardPrefix = 90;
 constexpr u8 BrokenRhythmSuffix = 91;
+constexpr u16 RuneplatedRules = 109;
+constexpr u8 RuneplatedId = static_cast<u8>(MagicPrefix::Runeplated);
+constexpr u16 WardensAnswerRules = 109;
+constexpr u8 WardensAnswerId = 61;
 
 struct NamedDrawback {
     u8 id;
@@ -384,10 +389,15 @@ constexpr PrefixEntry Prefixes[] = {
       RevealedHitDamage, BaseBit(TESS_TRAVELER_HOOD), Magic },
     { "Warmetal", "Armor +12 at full Power", None, BodyGear, Magic, 1u << Armor },
     { "Ironroot", "Slow resist +25% while guarding", None, BodyGear, Magic },
+    { "Runeplated", "Repeat resist +20%", RuneplatedSpellWard, BaseBit(TESS_SPIRIT_MIRROR), Magic },
 };
-static_assert(ARRAY_COUNT(Prefixes) == static_cast<u8>(MagicPrefix::Ironroot));
+static_assert(ARRAY_COUNT(Prefixes) == RuneplatedId);
 
 static const PrefixEntry* PrefixFor(u8 prefix) {
+    static constexpr PrefixEntry wardensAnswer{
+        "Warden's Answer", "Ally resist +20%", WardensAnswerSpellWard, BaseBit(TESS_SPIRIT_MIRROR), Legendary,
+    };
+    if (prefix == WardensAnswerId) return &wardensAnswer;
     static constexpr PrefixEntry lightReturns{
         "Light Returns", "Rauru's dispel: nearest ally +25% spell resist for 65 field ticks",
         LightReturnsSpellGuard, BaseBit(TESS_PRISM_FOCUS), Legendary,
@@ -493,6 +503,12 @@ static bool HigherAffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 }
 
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
+    if (prefix == RuneplatedId || prefix == WardensAnswerId) {
+        if (prefix == WardensAnswerId && copy.tier[0] != Legendary) return false;
+        const auto stat = copy.affix[0];
+        if (copy.affix[1] || copy.affix[2] ||
+            (stat != Stamina && stat != Armor && stat != FireWard && stat != SpellWard)) return false;
+    }
     if (prefix == CircleGuardId && copy.tier[0] != Rare) return false;
     if (prefix == RipplingLineId && copy.tier[0] != Rare) return false;
     if (prefix == VeilsunderId && copy.suffix && copy.affix[2]) return false;
@@ -805,10 +821,14 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
         return "After Spell Ward absorbs a hit, its recipient gains +" + std::to_string(WardingBellResistance) +
                "% Light resistance for " + std::to_string(WardingBellTicks) + " field ticks";
     }
+    if (copy.suffix == KeptVowId && copy.prefix == WardensAnswerId && !compact) {
+        return "Block with Sun Mirror. Next Mirror Guard or upgrade can start up to " +
+               std::to_string(KeptVowRecoveryTicks) + " ticks early for " + std::to_string(KeptVowActiveTicks) + " ticks.";
+    }
     if (copy.suffix == KeptVowId) {
         const auto ticks = std::to_string(KeptVowRecoveryTicks);
         if (compact) return "Guard up to -" + ticks + "f";
-        return "When Sun Mirror blocks a hit, Nabooru can start her next Mirror Guard or regular upgrade up to " +
+        return "When Sun Mirror blocks a hit, the wearer can start their next Mirror Guard or regular upgrade up to " +
                ticks + " ticks early. Spent at guard start. Expires after " +
                std::to_string(KeptVowActiveTicks) + " active ticks.";
     }
@@ -1284,6 +1304,18 @@ u32 WornWatchfulFriendCopy() {
     return mirror && mirror->suffix == WatchfulFriendId && ValidSuffix(*mirror, WatchfulFriendId) ? mirror->id : 0;
 }
 
+u32 WornRuneplatedCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RuneplatedRules) return 0;
+    const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
+    return mirror && mirror->prefix == RuneplatedId && ValidPrefix(*mirror, RuneplatedId) ? mirror->id : 0;
+}
+
+u32 WornWardensAnswerCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < WardensAnswerRules) return 0;
+    const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
+    return mirror && mirror->prefix == WardensAnswerId && ValidPrefix(*mirror, WardensAnswerId) ? mirror->id : 0;
+}
+
 u32 WornHollowGuardCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < GuardDrawbackRules) return 0;
     const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
@@ -1420,6 +1452,7 @@ bool EquippedUncommonPrefix(u8 fighter, UncommonPrefix prefix) {
            EquippedPrefix(fighter, static_cast<u8>(prefix));
 }
 bool EquippedMagicPrefix(u8 fighter, MagicPrefix prefix) {
+    if (prefix == MagicPrefix::Runeplated) return fighter == TESS_RECRUIT_NABOORU && WornRuneplatedCopy();
     if (prefix == MagicPrefix::Veilsunder) return fighter == TESS_RECRUIT_NONE && WornVeilsunderCopy();
     const u16 rules = prefix == MagicPrefix::Ironroot ? IronrootRules :
                       prefix == MagicPrefix::Warmetal ? WarmetalRules :
@@ -1470,6 +1503,8 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->prefix == RipplingLineId) ClearRipplingLine();
         if (prior != c && prior->prefix == CircleGuardId) ClearCircleGuard();
         if (prior != c && HasGuardDrawback(*prior)) ClearGuardDrawbacks();
+        if (prior != c && prior->prefix == RuneplatedId) ClearRuneplated();
+        if (prior != c && prior->prefix == WardensAnswerId) ClearWardensAnswer();
         if (prior != c && prior->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
         if (prior != c && prior->prefix == OverwatcherId) ClearOverwatcher();
         if (prior != c && prior->suffix == StolenTimeSuffix) ClearStolenTime();
@@ -1484,6 +1519,8 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (auto* off = Worn(fighter, TESS_OFF_HAND)) {
             if (off->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(off->id);
             if (HasGuardDrawback(*off)) ClearGuardDrawbacks();
+            if (off->prefix == RuneplatedId) ClearRuneplated();
+            if (off->prefix == WardensAnswerId) ClearWardensAnswer();
             if (off->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
             off->wearer = 0;
         }
@@ -1505,6 +1542,8 @@ bool Unequip(u32 id) {
     if (c->prefix == RipplingLineId) ClearRipplingLine();
     if (c->prefix == CircleGuardId) ClearCircleGuard();
     if (HasGuardDrawback(*c)) ClearGuardDrawbacks();
+    if (c->prefix == RuneplatedId) ClearRuneplated();
+    if (c->prefix == WardensAnswerId) ClearWardensAnswer();
     if (c->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
     if (c->prefix == OverwatcherId) ClearOverwatcher();
     if (c->suffix == StolenTimeSuffix) ClearStolenTime();
@@ -1695,6 +1734,8 @@ s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const Col
         resistance += Tesseract_CircleGuardResistance(play, fighter, &target);
         resistance += Tesseract_LightReturnsResistance(play, fighter, &target);
         resistance += Tesseract_WatchfulFriendResistance(play, fighter, &target);
+        resistance += Tesseract_RuneplatedResistance(play, fighter, &target, &hit);
+        if (damage > 0) resistance += Tesseract_WardensAnswerResistance(play, fighter, &target, hit.acHit);
         resistance += Tesseract_GuardedThoughtResistance(play, fighter, &target);
         if (affinity == TESS_AFFINITY_FIRE) resistance += SummitResistance(play, fighter, target);
     }
@@ -1716,6 +1757,16 @@ std::string Detail(const TesseractGearCopy& c) {
         const char* value = c.prefix == MarkedFocusId
                                 ? "Paid Rauru Light or Din's Fire on revealed weakness: restores 2 spent Mana"
                                 : PrefixValue(c);
+        if (c.prefix == RuneplatedId) {
+            value = "After taking spell damage, the wearer gains +20% spell resistance against the next damaging "
+                    "spell within 40 active ticks. Losing HP to a non-spell hit breaks the chain.";
+        }
+        if (c.prefix == WardensAnswerId) {
+            value = c.suffix == KeptVowId
+                        ? "Spell counter grants nearest other ally +20% resist on next spell hit in 60 ticks."
+                        : "After a successful counter against a spell, the nearest other ally gains +20% spell resistance "
+                          "against their next spell hit within 60 active ticks.";
+        }
         if (c.prefix == HollowGuardPrefix) {
             value = "A guard that absorbs a spell takes 6 extra ticks to recover.";
         }
@@ -2421,6 +2472,14 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
             named.affix[0] = -BrokenRhythmRecovery;
         }
         if (ValidNamedDrawbackRoll(named, true)) copy = named;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= RuneplatedRules &&
+        !copy.prefix && ValidPrefix(copy, RuneplatedId) && Dice(Stream::BossRuneplatedPrefix, claim)() % 3 == 0) {
+        copy.prefix = RuneplatedId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= WardensAnswerRules &&
+        !copy.prefix && ValidPrefix(copy, WardensAnswerId) && Dice(Stream::BossWardensAnswerPrefix, claim)() % 3 == 0) {
+        copy.prefix = WardensAnswerId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

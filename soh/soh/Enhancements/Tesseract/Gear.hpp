@@ -28,7 +28,8 @@ enum Effect {
     RevealedHitDamage = 89, RangedRevealTime = 90, RipplingLineDamage = 91,
     TetherSlowReduction = 92, CircleGuardSpellWard = 93, GuardWindupResistance = 94, WardNeedleSpellResistance = 95,
     OverwatcherFollowup = 96, WatchfulFriendSpellWard = 97, IceEscapeProgress = 98,
-    HollowGuardRecovery = 99, BrokenRhythmRecovery = 100, AllEffectCount
+    HollowGuardRecovery = 99, BrokenRhythmRecovery = 100, RuneplatedSpellWard = 101,
+    WardensAnswerSpellWard = 102, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -72,7 +73,8 @@ enum class UncommonPrefix : u8 {
     Needlewound = 21, Serrated, Longbite, Goblinwise, Rookguard, Sparkguard, Lowcenter, Fletched, Surechoke, Runners
 };
 enum class MagicPrefix : u8 {
-    Guardbreakers = 31, Groundsplit = 33, Braidbound, Brightchannel, Riverchannel, Veilsunder = 37, Warmetal = 38, Ironroot
+    Guardbreakers = 31, Groundsplit = 33, Braidbound, Brightchannel, Riverchannel, Veilsunder = 37, Warmetal = 38, Ironroot,
+    Runeplated = 40
 };
 constexpr int MagicChannelDamage = 3;
 enum class CommonSuffix : u8 {
@@ -202,6 +204,14 @@ constexpr u8 GuardDrawbackTicks = 6;
 u32 WornHollowGuardCopy();
 u32 WornBrokenRhythmCopy();
 void ClearGuardDrawbacks();
+constexpr u8 RuneplatedTicks = 40;
+constexpr int RuneplatedResistancePercent = 20;
+u32 WornRuneplatedCopy();
+void ClearRuneplated();
+constexpr u8 WardensAnswerTicks = 60;
+constexpr int WardensAnswerResistancePercent = 20;
+u32 WornWardensAnswerCopy();
+void ClearWardensAnswer();
 s32 EmptyHallAimBonus();
 bool WornWardingBell(u8 fighter);
 bool WornSafePassage();

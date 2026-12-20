@@ -587,7 +587,8 @@ extern "C" f32 Tesseract_ResistDamageWithSteady(f32 damage, s32 resistance, f32*
     return resist(damage);
 }
 
-static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* steadyDamage, s32 woundKnotArmor = 0) {
+static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* steadyDamage,
+                            s32 woundKnotArmor = 0, const Collider* attack = nullptr) {
     TesseractFighterSheet sheet{};
     if (!Tesseract_GetFighterSheet(0, &sheet)) {
         if (steadyDamage) *steadyDamage = LeadSteadyRawDamage(damage);
@@ -603,6 +604,10 @@ static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* 
     if (gPlayState && (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE || type == TESS_AFFINITY_MAGIC)) {
         resistance += Tesseract_LightReturnsResistance(gPlayState, 0, &GET_PLAYER(gPlayState)->actor);
         resistance += Tesseract_WatchfulFriendResistance(gPlayState, 0, &GET_PLAYER(gPlayState)->actor);
+        if (attack && damage > 0.0f && !Tesseract_CreatureHoardedFire(attack) &&
+            !Tesseract_CreatureMixedSlash(gPlayState, attack, &GET_PLAYER(gPlayState)->actor)) {
+            resistance += Tesseract_WardensAnswerResistance(gPlayState, 0, &GET_PLAYER(gPlayState)->actor, attack);
+        }
     }
     if (type == TESS_AFFINITY_FIRE && gPlayState)
         resistance += TesseractGear::SummitResistance(gPlayState, 0, GET_PLAYER(gPlayState)->actor);
@@ -640,7 +645,8 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
     if (target == &player->actor && (info->acHit->atFlags & AT_TYPE_ENEMY)) {
         const s32 armor = Tesseract_WoundKnotArmor(play, TESS_RECRUIT_NONE, target);
         return HeroResistDamage(source, touch.effect, damage, steadyDamage,
-                                armor && TesseractGear::PurePhysicalContact(play, *info->acHit, *target, touch.effect) ? armor : 0);
+                                armor && TesseractGear::PurePhysicalContact(play, *info->acHit, *target, touch.effect) ? armor : 0,
+                                receiver == &player->cylinder.base ? info->acHit : nullptr);
     }
     if (!Hostile(target) || !(info->acHit->atFlags & AT_TYPE_PLAYER))
         return damage;

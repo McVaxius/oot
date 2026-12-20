@@ -10,7 +10,14 @@ s32 Tesseract_WoundKnotArmor(PlayState* play, u8 fighter, const Actor* target);
 void Tesseract_ClearGearDefense(u8 fighter);
 void Tesseract_ClearSharedWell(u8 fighter);
 void Tesseract_ClearWatchfulFriend(u8 fighter);
+void Tesseract_ClearWardensAnswer(u8 fighter);
+int Tesseract_WardensAnswerResistance(PlayState* play, u8 fighter, const Actor* target, const Collider* attack);
+void Tesseract_SpendWardensAnswer(PlayState* play, const Actor* target, const Collider* attack);
 int Tesseract_WatchfulFriendResistance(PlayState* play, u8 fighter, const Actor* recipient);
+int Tesseract_RuneplatedResistance(PlayState* play, u8 fighter, const Actor* recipient,
+                                 const ColliderInfo* body = nullptr);
+void Tesseract_RuneplatedElement(PlayState* play, Actor* target, const Collider* attack, u8 physical);
+void Tesseract_RuneplatedSpellLoss(PlayState* play, Actor* target);
 bool Tesseract_FieldLightHit(const Collider* attack, const ColliderInfo* element);
 bool Tesseract_FieldLightShotYaw(PlayState* play, const Collider* attack, const ColliderInfo* element, s16* yaw);
 bool Tesseract_FieldAttackBearing(PlayState* play, const Collider* attack, const ColliderInfo* element,

@@ -195,8 +195,10 @@ bool Tesseract_SetPartySlot(u8 slot, u8 recruit) {
         if (previous == TESS_RECRUIT_SHEIK) TesseractGear::ClearCrazegrip();
         Tesseract_ClearSharedWell(previous);
         Tesseract_ClearWatchfulFriend(previous);
+        Tesseract_ClearWardensAnswer(previous);
         if (previous == TESS_RECRUIT_RUTO) TesseractGear::ClearRipplingLine();
         if (previous == TESS_RECRUIT_NABOORU) TesseractGear::ClearCircleGuard();
+        if (previous == TESS_RECRUIT_NABOORU) TesseractGear::ClearRuneplated();
         if (previous == TESS_RECRUIT_SARIA) TesseractGear::ClearOverwatcher();
         if (previous == TESS_RECRUIT_RUTO) TesseractGear::ClearStolenTime();
     }
@@ -352,6 +354,7 @@ bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
         TesseractGear::ClearWardNeedle();
         Tesseract_ClearSharedWell(fighter);
         Tesseract_ClearWatchfulFriend(fighter);
+        Tesseract_ClearWardensAnswer(fighter);
     }
     u8 available = SLOT_NONE;
     for (u8 slot = SLOT_BOTTLE_1; slot <= SLOT_BOTTLE_4; ++slot) {

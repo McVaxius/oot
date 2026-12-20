@@ -2976,18 +2976,32 @@ void TickSuffixField(PlayState* play) {
         if (!actor || !actor->update || !InSuffixField(actor->world.pos, radius, 15.0f) ||
             (!fighter && (player->invincibilityTimer || !(lead.bgCheckFlags & BGCHECKFLAG_GROUND))) ||
             !Tesseract_GetFighterSheet(fighter, &sheet) || !sheet.currentHp) continue;
+        const int answer = Tesseract_WardensAnswerResistance(play, fighter, actor, nullptr);
         const int resistance = std::clamp(sheet.effective[TESS_AFFINITY_FIRE] + sheet.effective[TESS_AFFINITY_MAGIC] +
+                                          answer +
                                           Tesseract_CircleGuardResistance(play, fighter, actor) +
                                           Tesseract_LightReturnsResistance(play, fighter, actor) +
                                           Tesseract_WatchfulFriendResistance(play, fighter, actor) +
+                                          Tesseract_RuneplatedResistance(play, fighter, actor) +
                                           Tesseract_GuardedThoughtResistance(play, fighter, actor) +
                                           TesseractGear::SummitResistance(play, fighter, *actor) +
                                           Tesseract_BreakwaterResistance(play, fighter, actor, TESS_AFFINITY_FIRE),
                                           -50, 75);
         const int damage = (4 * (100 - resistance) + 50) / 100;
         DefenseSparks(play, actor, { 255, 126, 49, 255 });
-        if (fighter) Tesseract_ChangeFighterHealth(play, fighter, -damage);
-        else Health_ChangeBy(play, static_cast<s16>(-damage));
+        const s32 before = sheet.currentHp;
+        if (fighter == TESS_RECRUIT_NABOORU) {
+            bool fairyConsumed;
+            const int hp = Tesseract_ChangeFighterHealth(play, fighter, -damage, fairyConsumed);
+            if (!fairyConsumed && hp > 0 && hp < sheet.currentHp) Tesseract_RuneplatedSpellLoss(play, actor);
+        } else if (fighter) {
+            Tesseract_ChangeFighterHealth(play, fighter, -damage);
+        } else {
+            Health_ChangeBy(play, static_cast<s16>(-damage));
+        }
+        if (answer && Tesseract_GetFighterSheet(fighter, &sheet) && sheet.currentHp < before) {
+            Tesseract_SpendWardensAnswer(play, actor, nullptr);
+        }
     }
 }
 
@@ -3583,8 +3597,11 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
                                           Tesseract_CircleGuardResistance(play, fighter, target) +
                                           Tesseract_LightReturnsResistance(play, fighter, target) +
                                           Tesseract_WatchfulFriendResistance(play, fighter, target) +
+                                          Tesseract_RuneplatedResistance(play, fighter, target) +
+                                          Tesseract_WardensAnswerResistance(play, fighter, target, attack) +
                                           Tesseract_GuardedThoughtResistance(play, fighter, target), -50, 75);
         const float element = Tesseract_FieldGuardDamage(play, attack, target, 5.0f);
+        if (fighter == TESS_RECRUIT_NABOORU && element > 0.0f) Tesseract_RuneplatedElement(play, target, attack, 0);
         return Tesseract_ResistDamageWithSteady(element, resist, steadyDamage);
     }
     const bool spark = Tesseract_CreatureHoardedFire(attack);
@@ -3617,9 +3634,14 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
                                       Tesseract_CircleGuardResistance(play, fighter, target) +
                                       Tesseract_LightReturnsResistance(play, fighter, target) +
                                       Tesseract_WatchfulFriendResistance(play, fighter, target) +
+                                      Tesseract_RuneplatedResistance(play, fighter, target) +
+                                      Tesseract_WardensAnswerResistance(play, fighter, target, attack) +
                                       Tesseract_GuardedThoughtResistance(play, fighter, target), -50, 75);
     const float element = ring ? Tesseract_FieldGuardDamage(play, attack, target, damage) : 4.0f;
     const float adjusted = Tesseract_ResistDamageWithSteady(element, resistance, ring ? steadyDamage : nullptr);
+    if (fighter == TESS_RECRUIT_NABOORU && adjusted > 0.0f) {
+        Tesseract_RuneplatedElement(play, target, attack, ring ? 0 : static_cast<u8>(damage));
+    }
     if (ring) return adjusted;
     if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += adjusted;
     return damage + adjusted;
@@ -3849,6 +3871,7 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
 
 extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
                                                 const ColliderInfo* info, bool leadWasGuarding) {
+    if (info->acHit) Tesseract_SpendWardensAnswer(play, receiver->actor, info->acHit);
     CreatureCastAcceptedHit(play, receiver, info, leadWasGuarding, false);
 }
 
