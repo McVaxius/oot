@@ -29,6 +29,8 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
 
 const Actor* Tesseract_SplitGuardAttacker(PlayState* play, const ColliderInfo* hit);
 bool Tesseract_SplitGuardFighterLive(PlayState* play, const Actor* actor);
+void Tesseract_RookInjury(PlayState* play, u8 fighter, const Collider& body, const ColliderInfo& hit, bool survived);
+void Tesseract_ForgetRookVictim(u8 fighter);
 void Tesseract_ResetHammerEncounter();
 void Tesseract_TremorMailPaid(PlayState* play, const Actor& actor, s32 armor, s32 armored);
 void Tesseract_ObserveForgeGuard(PlayState* play, const Collider* attack, const ColliderInfo* element,

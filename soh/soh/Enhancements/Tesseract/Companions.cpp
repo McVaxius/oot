@@ -4669,6 +4669,9 @@ void Update(Actor* actor, PlayState* play) {
                 play, id, *actor, f.body.info, sheet, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12));
             bool fairyConsumed;
             const int hp = Tesseract_ChangeFighterHealth(play, id, -loss, fairyConsumed);
+            if (fairyConsumed || (hp >= 0 && hp < sheet.currentHp)) {
+                Tesseract_RookInjury(play, id, f.body.base, f.body.info, !fairyConsumed && hp > 0);
+            }
             actor->colChkInfo.health = std::clamp(hp, 0, 255);
             if (hp >= 0 && hp < sheet.currentHp) {
                 Tesseract_CreatureCastAcceptedHit(play, &f.body.base, &f.body.info, false);
@@ -5890,6 +5893,7 @@ void Tesseract_ClearSharedWell(u8 fighter) {
 }
 
 void Tesseract_ClearGearDefense(u8 fighter) {
+    Tesseract_ForgetRookVictim(fighter);
     Tesseract_ClearBorrowedShield(fighter);
     Tesseract_ClearWatchfulFriend(fighter);
     Tesseract_ClearWardensAnswer(fighter);

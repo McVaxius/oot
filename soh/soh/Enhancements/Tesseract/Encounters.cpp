@@ -4154,6 +4154,9 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
 
 extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
                                                 const ColliderInfo* info, bool leadWasGuarding) {
+    if (receiver == &GET_PLAYER(play)->cylinder.base) {
+        Tesseract_RookInjury(play, TESS_RECRUIT_NONE, *receiver, *info, gSaveContext.health > 0);
+    }
     if (info->acHit) Tesseract_SpendWardensAnswer(play, receiver->actor, info->acHit);
     CreatureCastAcceptedHit(play, receiver, info, leadWasGuarding, false);
 }

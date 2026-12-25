@@ -1,4 +1,5 @@
 #include "Campaign.h"
+#include "Darunia.h"
 #include "Companions.h"
 #include "Encounters.h"
 #include "soh/util.h"
@@ -194,6 +195,7 @@ bool Tesseract_SetPartySlot(u8 slot, u8 recruit) {
         if (previous == TESS_RECRUIT_DARUNIA) TesseractGear::ClearForgeBreak();
         if (previous == TESS_RECRUIT_DARUNIA) TesseractGear::ClearSlowAndSure();
         if (previous == TESS_RECRUIT_DARUNIA) TesseractGear::ClearTremorMail();
+        Tesseract_ForgetRookVictim(previous);
         if (previous == TESS_RECRUIT_SHEIK) TesseractGear::ClearWardNeedle();
         if (previous == TESS_RECRUIT_SHEIK) TesseractGear::ClearCrazegrip();
         Tesseract_ClearSharedWell(previous);
@@ -359,6 +361,7 @@ bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
     if (fighter == TESS_RECRUIT_DARUNIA || (!fighter && gSaveContext.health <= 0)) TesseractGear::ClearTremorMail();
     if (!fighter && gSaveContext.health <= 0) {
         Tesseract_ClearBreakwater(fighter);
+        TesseractGear::ClearRooksTrade();
         TesseractGear::ClearRelayCleave();
         TesseractGear::ClearWardNeedle();
         Tesseract_ClearSharedWell(fighter);

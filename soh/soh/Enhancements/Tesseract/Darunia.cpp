@@ -66,6 +66,19 @@ struct TremorMail {
     u32 ready, impact;
 };
 
+struct RookTrade {
+    Actor* foe;
+    Actor* victim;
+    u8 fighter;
+    u32 copy;
+    bool braced, swinging, landed;
+    u32 landedFrame;
+    const Actor* source;
+    u32 contactFrame;
+    u8 priorHealth;
+    bool counter;
+};
+
 struct Darunia {
     Actor actor;
     SkelAnime skeleton;
@@ -96,6 +109,8 @@ struct Darunia {
     Vec3f planted;
     u32 plantedCopy, plantedSince, plantedFrame;
     TremorMail mail;
+    RookTrade trades[2];
+    u32 rookBraceCopy;
     s16 counterTicks;
     bool burst;
     bool credited;
@@ -124,6 +139,8 @@ struct Darunia {
 Darunia* companion = nullptr;
 s16 actorId = -1;
 bool regrouping;
+bool rookSpent;
+constexpr u32 TradeWindow = 60;
 constexpr int HammerbeatTicks = 8;
 ColliderCylinderInit hammerInit = {
     { COLTYPE_NONE, AT_ON | AT_TYPE_PLAYER, AC_NONE, OC1_NONE, OC2_NONE, COLSHAPE_CYLINDER },
@@ -216,6 +233,7 @@ void ForgeBreak(PlayState* play, Darunia& d, Actor* target, bool fresh = true) {
 }
 
 void StopSwing(Darunia& darunia) {
+    for (auto& trade : darunia.trades) trade.swinging = false;
     darunia.mail.impact = 0;
     darunia.quickRecovery = false;
     if (darunia.swinging) {
@@ -232,6 +250,7 @@ void StopSwing(Darunia& darunia) {
 }
 
 void ClearBrace(Darunia& darunia) {
+    darunia.rookBraceCopy = 0;
     darunia.braceTicks = darunia.counterTicks = 0;
     darunia.braceTarget = darunia.counterTarget = nullptr;
     darunia.perfectBrace = false;
@@ -251,7 +270,10 @@ void Suspend(Darunia& darunia) {
                         !darunia.body.down && gPlayState->roomCtx.curRoom.num == darunia.actor.room;
     const u32 recovery = paused ? darunia.nextRecovery : 0;
     if (!paused || gPlayState->roomCtx.status || gPlayState->transitionTrigger || gPlayState->transitionMode ||
-        gSaveContext.health <= 0) darunia.mail = {};
+        gSaveContext.health <= 0) {
+        darunia.mail = {};
+        TesseractGear::ClearRooksTrade();
+    }
     // A menu or a Lead spell can temporarily suspend Darunia without ending the fight.
     if (!KeepSplitGuard(gPlayState, darunia)) TesseractGear::ClearForgeBreak();
     darunia.nextRecovery = recovery;
@@ -546,6 +568,13 @@ void StartSwing(PlayState* play, Darunia& d, bool burst) {
     d.moltenCounter = d.action == TESS_ACTION_L70 && d.perfectBrace && d.target == d.counterTarget &&
                       !Tesseract_TrialRunning() && EquippedArtifact(TESS_RECRUIT_DARUNIA, ArtifactEffect::MoltenStep);
     if (d.action == TESS_ACTION_L70) {
+        for (auto& trade : d.trades) {
+            if (trade.braced && !burst && d.counterTicks && d.target == d.counterTarget && d.target == trade.foe &&
+                trade.copy == TesseractGear::WornRooksTradeCopy() && LivingHammerOwner(play, d)) {
+                trade.swinging = true;
+            }
+            trade.braced = false;
+        }
         // Commit before releasing the hammer. Cancelling, missing or striking a shield spends it.
         if (d.mail.ready && !burst && d.counterTicks && d.target && d.target == d.counterTarget &&
             d.mail.ready == TesseractGear::WornTremorMailCopy() && LivingHammerOwner(play, d)) {
@@ -650,7 +679,10 @@ void Update(Actor* actor, PlayState* play) {
     } else if (darunia.braceTicks) {
         --darunia.braceTicks;
     }
-    if (!darunia.braceTicks) darunia.braceTarget = nullptr;
+    if (!darunia.braceTicks) {
+        darunia.braceTarget = nullptr;
+        darunia.rookBraceCopy = 0;
+    }
     if (darunia.signatureCooldown) --darunia.signatureCooldown;
     ResolveHit(play, darunia);
     const bool staggered = darunia.body.thirdBeatStagger != 0;
@@ -696,6 +728,9 @@ void Update(Actor* actor, PlayState* play) {
                     darunia.walking = false;
                     darunia.braceTarget = darunia.target;
                     darunia.braceTicks = BraceTicks;
+                    if (LivingHammerOwner(play, darunia)) {
+                        darunia.rookBraceCopy = TesseractGear::WornRooksTradeCopy();
+                    }
                     darunia.signatureCooldown = TechniqueCooldown;
                 } else {
                     StartSwing(play, darunia, false);
@@ -819,6 +854,11 @@ void ForgetActor(void* ref) {
     if (!companion) {
         return;
     }
+    for (auto& trade : companion->trades) {
+        if (trade.foe == ref) trade = {};
+        if (trade.victim == ref) trade.victim = nullptr;
+        if (trade.source == ref) trade.source = nullptr;
+    }
     for (auto& contact : companion->forge) {
         if (contact.target == ref) contact = {};
         if (contact.attacker == ref) contact.attacker = nullptr;
@@ -856,6 +896,11 @@ void ForgetActor(void* ref) {
 void ApplyHammerEffect(void* ref) {
     if (!companion) return;
     auto& darunia = *companion;
+    if (ref) {
+        for (auto& trade : darunia.trades) {
+            if (trade.foe == ref && !trade.foe->colChkInfo.health) trade = {};
+        }
+    }
     if (darunia.forgeCopy && ref) {
         const auto* actor = static_cast<const Actor*>(ref);
         if ((actor->id == ACTOR_EN_TEST || actor->id == ACTOR_EN_WF) && !actor->colChkInfo.health) {
@@ -958,6 +1003,9 @@ void RegisterDarunia() {
     }, FinishSplitGuard);
     hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>([] { companion = nullptr; regrouping = false; });
     hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
+        if (companion && Tesseract_TrialRunning()) {
+            TesseractGear::ClearRooksTrade();
+        }
         if (companion && (companion->mail.ready || companion->mail.impact) && Tesseract_TrialRunning()) {
             companion->mail = {};
         }
@@ -981,7 +1029,62 @@ void TesseractGear::ClearTremorMail() {
     if (companion) companion->mail = {};
 }
 
+void TesseractGear::ClearRooksTrade() {
+    if (!companion) return;
+    companion->rookBraceCopy = 0;
+    for (auto& trade : companion->trades) trade = {};
+}
+
+void Tesseract_ForgetRookVictim(u8 fighter) {
+    if (!companion) return;
+    if (fighter == TESS_RECRUIT_DARUNIA) TesseractGear::ClearRooksTrade();
+    for (auto& trade : companion->trades) {
+        if (trade.fighter == fighter) trade.victim = nullptr;
+    }
+}
+
+// Called only after the party HP debit. A lethal hit supersedes the prior victim even on a Fairy save.
+void Tesseract_RookInjury(PlayState* play, u8 fighter, const Collider& body, const ColliderInfo& hit, bool survived) {
+    if (!companion || rookSpent || !body.ac || body.ac->id != ACTOR_EN_TEST || !body.ac->update ||
+        (body.ac->room >= 0 && body.ac->room != play->roomCtx.curRoom.num)) return;
+    auto& d = *companion;
+    const auto& sword = Stalfos(body.ac)->swordCollider;
+    if (hit.acHit != &sword.base || hit.acHitInfo != &sword.info || sword.base.actor != body.ac ||
+        !(sword.base.atFlags & AT_TYPE_ENEMY) || !(hit.bumperFlags & BUMP_HIT) ||
+        (body.acFlags & (AC_HARD | AC_BOUNCED | AC_NO_DAMAGE)) || !LivingHammerOwner(play, d)) return;
+    const u32 copy = TesseractGear::WornRooksTradeCopy();
+    if (!copy) return;
+    RookTrade* record = nullptr;
+    for (auto& trade : d.trades) {
+        if (trade.foe == body.ac) record = &trade;
+    }
+    // Every qualifying counter starts with a paid sword hit on Darunia. Keep the previous
+    // foe's follow-up window independent if a new Brace starts as that window ends.
+    if (fighter == TESS_RECRUIT_DARUNIA && survived && d.rookBraceCopy == copy &&
+        d.braceTicks && d.braceTarget == body.ac && sword.info.toucher.damage >= 16) {
+        if (!record) {
+            for (auto& trade : d.trades) {
+                if (!trade.landed || play->gameplayFrames - trade.landedFrame > TradeWindow) {
+                    trade = {};
+                    record = &trade;
+                    break;
+                }
+            }
+        }
+        if (record) {
+            record->copy = copy;
+            record->foe = body.ac;
+            record->braced = true;
+        }
+    }
+    if (!record || record->copy != copy) return;
+    record->victim = survived ? body.actor : nullptr;
+    record->fighter = fighter;
+}
+
 void Tesseract_ResetHammerEncounter() {
+    rookSpent = false;
+    TesseractGear::ClearRooksTrade();
     TesseractGear::ClearTremorMail();
     if (companion && (companion->staggerCopy || companion->nextRecovery ||
                       (companion->forgeCopy && companion->forgeCopy == TesseractGear::WornSplitGuardCopy()))) {
@@ -1039,7 +1142,8 @@ extern "C" void Tesseract_ForgeWolfosStagger(PlayState* play, Actor* target, u8 
     else if (target->colChkInfo.health < previousHealth) HammerStagger(play, *companion, target, false);
 }
 
-static const Actor* SplitGuardSource(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+static const Actor* SplitGuardSource(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
+                                     bool includeHammer = false) {
     const Actor* target = receiver->actor;
     if (!hit->acHit || !hit->acHitInfo || !receiver->ac || hit->acHit->actor != receiver->ac ||
         (hit->acHit->atFlags & (AT_HIT | AT_TYPE_PLAYER)) != (AT_HIT | AT_TYPE_PLAYER) ||
@@ -1056,6 +1160,9 @@ static const Actor* SplitGuardSource(PlayState* play, const Collider* receiver, 
             !((receiver == &foe.colliderCylinderBody.base && hit == &foe.colliderCylinderBody.info) ||
               (receiver == &foe.colliderCylinderTail.base && hit == &foe.colliderCylinderTail.info))) return nullptr;
     }
+    if (includeHammer && companion && ForgeSource(play, *companion, hit->acHit, hit->acHitInfo) == OwnHammer) {
+        return &companion->actor;
+    }
     const auto& ctx = play->colChkCtx;
     for (s32 i = 0; i < ctx.colATCount; ++i) {
         if (ctx.colAT[i] == hit->acHit) return Tesseract_SplitGuardAttacker(play, hit);
@@ -1063,7 +1170,61 @@ static const Actor* SplitGuardSource(PlayState* play, const Collider* receiver, 
     return nullptr;
 }
 
+// A collision alone cannot certify a Slam or its follow-up. Keep only unmixed registered
+// body contributions for the same native HP pass, independently of the weapon prefix.
+static void ObserveTrade(PlayState* play, Darunia& d, const Collider* receiver, const ColliderInfo* hit, u8 accumulated) {
+    for (auto& trade : d.trades) {
+        if (trade.foe != receiver->actor || (!trade.swinging && !trade.landed)) continue;
+        trade.source = accumulated ? nullptr : SplitGuardSource(play, receiver, hit, true);
+        trade.contactFrame = play->gameplayFrames;
+        trade.priorHealth = trade.foe->colChkInfo.health;
+        trade.counter = trade.source == &d.actor && trade.swinging && d.swinging && d.wave == Wave::None &&
+                        d.action == TESS_ACTION_L70 && !d.burst && d.target == trade.foe;
+    }
+}
+
+static void FinishTrade(PlayState* play, Darunia& d, Actor* foe, u8 previousHealth) {
+    for (auto& trade : d.trades) {
+        if (trade.foe != foe || !trade.source || trade.contactFrame != play->gameplayFrames ||
+            previousHealth != trade.priorHealth || foe->colChkInfo.health >= previousHealth) continue;
+        const auto* source = trade.source;
+        trade.source = nullptr;
+        if (!LivingHammerOwner(play, d) || trade.copy != TesseractGear::WornRooksTradeCopy() ||
+            !Tesseract_SplitGuardFighterLive(play, source)) continue;
+        const u32 age = play->gameplayFrames - trade.landedFrame;
+        if (trade.landed && age && age <= TradeWindow) {
+            // The first distinct follow-up spends this opportunity even if no healing is possible.
+            trade.landed = false;
+            const u8 id = trade.fighter;
+            TesseractFighterSheet sheet{};
+            if (Tesseract_SplitGuardFighterLive(play, trade.victim) &&
+                trade.victim == (id ? Tesseract_ActiveCompanion(id) : &GET_PLAYER(play)->actor) &&
+                Tesseract_GetFighterSheet(id, &sheet) && sheet.currentHp > 0 && sheet.currentHp < sheet.hp) {
+                const s32 before = sheet.currentHp;
+                if (id) {
+                    Tesseract_ChangeFighterHealth(play, id, 4);
+                } else {
+                    Health_ChangeBy(play, 4);
+                }
+                if (Tesseract_GetFighterSheet(id, &sheet) && sheet.currentHp > before) {
+                    rookSpent = true;
+                    TesseractGear::ClearRooksTrade();
+                    return;
+                }
+            }
+        }
+        if (trade.counter && foe->colChkInfo.health) {
+            trade.swinging = false;
+            trade.landed = true;
+            trade.landedFrame = play->gameplayFrames;
+        }
+    }
+}
+
 extern "C" void Tesseract_SplitGuardDamageLanded(Actor* target, u8 previousHealth) {
+    if (companion && target->id == ACTOR_EN_TEST && gPlayState && !rookSpent) {
+        FinishTrade(gPlayState, *companion, target, previousHealth);
+    }
     if (target->id != ACTOR_EN_TEST && target->id != ACTOR_EN_WF) return;
     auto* hit = CurrentSplitGuard(target);
     if (!hit || !hit->split || hit->breakFrame == gPlayState->gameplayFrames ||
@@ -1122,6 +1283,9 @@ extern "C" void Tesseract_ObserveForgeDamage(PlayState* play, const Collider* re
     if (companion && target == &companion->actor) {
         ObserveTremorMail(play, *companion, receiver, hit, accumulated);
         return;
+    }
+    if (companion && target->id == ACTOR_EN_TEST && !rookSpent) {
+        ObserveTrade(play, *companion, receiver, hit, accumulated);
     }
     if (!companion || !companion->forgeCopy || (target->id != ACTOR_EN_WF && target->id != ACTOR_EN_TEST)) return;
     if (auto* contact = ForgeTarget(*companion, target, play->gameplayFrames, true)) {

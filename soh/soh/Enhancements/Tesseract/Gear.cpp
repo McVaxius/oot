@@ -105,7 +105,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape",
                                    "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
                                   "Guard break follow-up", "", "Fire resist duration", "Individual ward duration", "Hammer recovery", "", "Next ally stagger", "Stationary block",
-                                   "Greatblade stagger", "Counter impact" };
+                                   "Greatblade stagger", "Counter impact",
+                                   "Counter heal" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -141,7 +142,8 @@ enum class Stream : u32 {
     BossShelteredFlameSuffix = 94, BossBorrowedShieldSuffix = 95,
     BossHammerbeatPrefix = 96,
     BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99,
-    BossRelayCleavePrefix = 100, BossTremorMailPrefix = 101
+    BossRelayCleavePrefix = 100, BossTremorMailPrefix = 101,
+    BossRooksTradeSuffix = 102
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -269,6 +271,8 @@ constexpr u8 SlowAndSureId = 60;
 constexpr u16 ForgeFollowupRules = 120;
 constexpr u8 RelayCleaveId = 52;
 constexpr u8 TremorMailId = 56;
+constexpr u16 ForgeDefenseRules = 122;
+constexpr u8 RooksTradeId = 76;
 constexpr u16 WardensAnswerRules = 109;
 constexpr u8 WardensAnswerId = 61;
 constexpr u16 OpeningCutRules = 111;
@@ -751,6 +755,9 @@ constexpr SuffixEntry WatchfulFriend = {
 constexpr SuffixEntry SlowAndSure = {
     "of Slow and Sure", SlowAndSureGuard, 0, 0, BaseBit(TESS_SURESTEP_GREAVES), Rare,
 };
+constexpr SuffixEntry RooksTrade = {
+    "of the Rook's Trade", RooksTradeHeal, 0, 0, BaseBit(TESS_FORGE_HAMMER), Legendary,
+};
 constexpr SuffixEntry BorrowedShield = {
     "of the Borrowed Shield", BorrowedShieldDuration, 0, 0, BaseBit(TESS_KITE_SHIELD), Rare,
 };
@@ -809,6 +816,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == SecondBreathId) return &SecondBreath;
     if (suffix == WatchfulFriendId) return &WatchfulFriend;
     if (suffix == SlowAndSureId) return &SlowAndSure;
+    if (suffix == RooksTradeId) return &RooksTrade;
     if (suffix == BorrowedShieldId) return &BorrowedShield;
     if (suffix == SmallMercyId) return &SmallMercy;
     if (suffix == KeptVowId) return &KeptVow;
@@ -932,6 +940,11 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
                          "Stand still through a Stalfos sword windup. Brace takes 1 less damage from that attack, "
                          "to a minimum of 1.";
     }
+    if (copy.suffix == RooksTradeId) {
+        return compact ? "Counter heal +4" :
+                         "Once per encounter, follow a landed Counter Slam with another party hit on that foe "
+                         "within 60 ticks. Restore 4 HP to its last victim.";
+    }
     if (copy.suffix == BorrowedShieldId) {
         const auto ticks = std::to_string(BorrowedShieldTicks);
         if (compact) return "Timed guard +" + ticks + "t";
@@ -1000,6 +1013,7 @@ Effect SuffixStat(const TesseractGearCopy& copy) {
 }
 
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
+    if (suffix == RooksTradeId && copy.tier[0] != Legendary) return false;
     if ((suffix == WatchfulFriendId || suffix == BorrowedShieldId || suffix == SlowAndSureId) &&
         copy.tier[0] != Rare) return false;
     if ((suffix == WinterDoorId || suffix == FarLanternId || suffix == RushingWaterId ||
@@ -1151,7 +1165,8 @@ bool Eligible(u8 fighter, u8 base) {
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if (copy.prefix == TremorMailId && fighter != TESS_RECRUIT_DARUNIA) return false;
-    if (copy.suffix == SlowAndSureId && fighter != TESS_RECRUIT_DARUNIA) return false;
+    if ((copy.suffix == SlowAndSureId || copy.suffix == RooksTradeId) &&
+        fighter != TESS_RECRUIT_DARUNIA) return false;
     if (copy.suffix == WinterDoorId && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == OverwatcherId && fighter != TESS_RECRUIT_SARIA) return false;
     if (copy.suffix == GuardedThoughtId && fighter != TESS_RECRUIT_NABOORU) return false;
@@ -1425,6 +1440,12 @@ u32 WornTremorMailCopy() {
     return copy && copy->prefix == TremorMailId && ValidPrefix(*copy, TremorMailId) ? copy->id : 0;
 }
 
+u32 WornRooksTradeCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ForgeDefenseRules) return 0;
+    const auto* hammer = Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
+    return hammer && hammer->suffix == RooksTradeId && ValidSuffix(*hammer, RooksTradeId) ? hammer->id : 0;
+}
+
 u32 WornRuneplatedCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RuneplatedRules) return 0;
     const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
@@ -1648,6 +1669,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->suffix == SlowAndSureId) ClearSlowAndSure();
         if (prior != c && prior->prefix == RelayCleaveId) ClearRelayCleave();
         if (prior != c && prior->prefix == TremorMailId) ClearTremorMail();
+        if (prior != c && prior->suffix == RooksTradeId) ClearRooksTrade();
         if (prior != c && prior->base == TESS_FORGE_HAMMER) ClearForgeBreak();
         if (prior != c && prior->prefix == WardensAnswerId) ClearWardensAnswer();
         if (prior != c && prior->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
@@ -1694,6 +1716,7 @@ bool Unequip(u32 id) {
     if (c->suffix == SlowAndSureId) ClearSlowAndSure();
     if (c->prefix == RelayCleaveId) ClearRelayCleave();
     if (c->prefix == TremorMailId) ClearTremorMail();
+    if (c->suffix == RooksTradeId) ClearRooksTrade();
     if (c->base == TESS_FORGE_HAMMER) ClearForgeBreak();
     if (c->prefix == WardensAnswerId) ClearWardensAnswer();
     if (c->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
@@ -2689,6 +2712,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= ForgeFollowupRules &&
         !copy.prefix && ValidPrefix(copy, TremorMailId) && Dice(Stream::BossTremorMailPrefix, claim)() % 3 == 0) {
         copy.prefix = TremorMailId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= ForgeDefenseRules &&
+        !copy.suffix && ValidSuffix(copy, RooksTradeId) && Dice(Stream::BossRooksTradeSuffix, claim)() % 3 == 0) {
+        copy.suffix = RooksTradeId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

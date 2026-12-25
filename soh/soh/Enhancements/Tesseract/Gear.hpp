@@ -33,7 +33,8 @@ enum Effect {
     ShelteredFlameDuration = 105, BorrowedShieldDuration = 106,
     HammerbeatRecovery = 107,
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
-    RelayCleaveStagger = 111, TremorMailImpact = 112, AllEffectCount
+    RelayCleaveStagger = 111, TremorMailImpact = 112,
+    RooksTradeHeal = 113, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -221,6 +222,8 @@ void ClearRelayCleave();
 u32 WornTremorMailCopy();
 void ClearTremorMail();
 s32 TremorMailArmor();
+u32 WornRooksTradeCopy();
+void ClearRooksTrade();
 constexpr u8 WardensAnswerTicks = 60;
 constexpr int WardensAnswerResistancePercent = 20;
 u32 WornWardensAnswerCopy();

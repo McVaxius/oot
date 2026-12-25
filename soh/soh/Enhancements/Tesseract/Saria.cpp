@@ -363,6 +363,9 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
             if (brace && slowAndSure && damage > 1) --damage;
             bool fairyConsumed;
             const int hp = Tesseract_ChangeFighterHealth(play, fighter, -damage, fairyConsumed);
+            if (fairyConsumed || (hp >= 0 && hp < sheet.currentHp)) {
+                Tesseract_RookInjury(play, fighter, body.collider.base, body.collider.info, !fairyConsumed && hp > 0);
+            }
             actor.colChkInfo.health = std::clamp(hp, 0, 255);
             if (fighter == TESS_RECRUIT_DARUNIA && !fairyConsumed && hp > 0 && damage > 0 &&
                 hp == sheet.currentHp - damage) {
