@@ -34,7 +34,7 @@ enum Effect {
     HammerbeatRecovery = 107,
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     RelayCleaveStagger = 111, TremorMailImpact = 112,
-    RooksTradeHeal = 113, AllEffectCount
+    RooksTradeHeal = 113, BracedVolleyStagger = 115, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -253,6 +253,7 @@ constexpr u8 WatchfulFriendTicks = 60;
 constexpr int WatchfulFriendResistancePercent = 20;
 u32 WornWatchfulFriendCopy();
 u32 WornOverwatcherCopy();
+u32 WornBracedVolleyCopy();
 void ClearOverwatcher();
 u32 WornStolenTimeCopy();
 void ClearStolenTime();

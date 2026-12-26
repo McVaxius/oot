@@ -106,7 +106,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
                                   "Guard break follow-up", "", "Fire resist duration", "Individual ward duration", "Hammer recovery", "", "Next ally stagger", "Stationary block",
                                    "Greatblade stagger", "Counter impact",
-                                   "Counter heal" };
+                                   "Counter heal", "", "Stationary shot stagger" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -143,7 +143,7 @@ enum class Stream : u32 {
     BossHammerbeatPrefix = 96,
     BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99,
     BossRelayCleavePrefix = 100, BossTremorMailPrefix = 101,
-    BossRooksTradeSuffix = 102
+    BossRooksTradeSuffix = 102, BossBracedVolleyPrefix = 104
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -273,6 +273,8 @@ constexpr u8 RelayCleaveId = 52;
 constexpr u8 TremorMailId = 56;
 constexpr u16 ForgeDefenseRules = 122;
 constexpr u8 RooksTradeId = 76;
+constexpr u16 BracedVolleyRules = 123;
+constexpr u8 BracedVolleyId = 53;
 constexpr u16 WardensAnswerRules = 109;
 constexpr u8 WardensAnswerId = 61;
 constexpr u16 OpeningCutRules = 111;
@@ -416,6 +418,10 @@ constexpr PrefixEntry Prefixes[] = {
 static_assert(ARRAY_COUNT(Prefixes) == RuneplatedId);
 
 static const PrefixEntry* PrefixFor(u8 prefix) {
+    static constexpr PrefixEntry bracedVolley{
+        "Braced Volley", "Stationary Long Pin stagger +4 ticks", BracedVolleyStagger, BaseBit(TESS_FAIRY_BOW), Rare,
+    };
+    if (prefix == BracedVolleyId) return &bracedVolley;
     static constexpr PrefixEntry openingCut{
         "Opening Cut", "Next hit +1", OpeningCutDamage, BaseBit(TESS_FORGE_HAMMER), Rare,
     };
@@ -545,7 +551,7 @@ static bool HigherAffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 }
 
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
-    if (prefix == OpeningCutId && copy.tier[0] != Rare) return false;
+    if ((prefix == OpeningCutId || prefix == BracedVolleyId) && copy.tier[0] != Rare) return false;
     if (prefix == RuneplatedId || prefix == WardensAnswerId) {
         if (prefix == WardensAnswerId && copy.tier[0] != Legendary) return false;
         const auto stat = copy.affix[0];
@@ -1372,6 +1378,12 @@ bool WornSafePassage() {
     const auto* tether = Worn(TESS_RECRUIT_RUTO, TESS_MAIN_HAND);
     return tether && tether->suffix == SafePassageId && ValidSuffix(*tether, SafePassageId);
 }
+u32 WornBracedVolleyCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < BracedVolleyRules) return 0;
+    const auto* bow = Worn(TESS_RECRUIT_SARIA, TESS_MAIN_HAND);
+    return bow && bow->prefix == BracedVolleyId && ValidPrefix(*bow, BracedVolleyId) ? bow->id : 0;
+}
+
 u32 WornOverwatcherCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < OverwatcherRules) return 0;
     for (const auto slot : { TESS_ACCESSORY_ONE, TESS_ACCESSORY_TWO }) {
@@ -1969,6 +1981,10 @@ std::string Detail(const TesseractGearCopy& c) {
         }
         if (c.prefix == HollowGuardPrefix) {
             value = "A guard that absorbs a spell takes 6 extra ticks to recover.";
+        }
+        if (c.prefix == BracedVolleyId) {
+            value = "Stand still for six ticks before aiming Long Pin. On a damaging hit, the surviving target "
+                    "is staggered four extra ticks.";
         }
         if (c.prefix == OverwatcherId) {
             value = "When Saria's aimed arrow interrupts a windup, the next hit on that foe by another "
@@ -2716,6 +2732,11 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= ForgeDefenseRules &&
         !copy.suffix && ValidSuffix(copy, RooksTradeId) && Dice(Stream::BossRooksTradeSuffix, claim)() % 3 == 0) {
         copy.suffix = RooksTradeId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= BracedVolleyRules &&
+        (!copy.prefix || copy.prefix == static_cast<u8>(UncommonPrefix::Surechoke)) &&
+        ValidPrefix(copy, BracedVolleyId) && Dice(Stream::BossBracedVolleyPrefix, claim)() % 3 == 0) {
+        copy.prefix = BracedVolleyId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

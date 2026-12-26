@@ -46,6 +46,8 @@ constexpr float BowRange = 450.0f;
 constexpr int ArrowCooldown = 28;
 constexpr int BowReleaseTicks = 12;
 constexpr s16 LongPinTicks = 28;
+constexpr s16 BracedVolleyStaggerTicks = 4;
+constexpr int BracedVolleyFootingTicks = 6;
 constexpr s16 SlowTicks = 40;
 constexpr float SlowedAdvanceSpeed = 3.0f;
 
@@ -79,6 +81,9 @@ struct Saria {
     int signatureCooldown;
     TesseractPartyBody body;
     BowOpening canopyPin, canopyPath;
+    Vec3f footingPosition;
+    u32 footingFrame, footingCopy, bracedAimCopy;
+    int stillTicks;
 };
 
 Saria* companion = nullptr;
@@ -98,8 +103,18 @@ struct Shot {
     bool cover, canopyPin, artifactImpact;
     u32 overwatcherCopy;
     Actor* owner;
+    u32 bracedVolleyCopy;
 };
-struct ArrowControl { Actor* enemy; Control effect; s16 ticks; };
+struct ArrowControl {
+    Actor* enemy;
+    Control effect;
+    s16 ticks;
+    const Collider* bracedAttack = nullptr;
+    const Collider* bracedReceiver = nullptr;
+    u32 bracedFrame = 0;
+    u32 bracedCopy = 0;
+    u8 bracedHealth = 0;
+};
 std::vector<Shot> shots;
 std::vector<ArrowControl> arrowControls;
 unsigned volley;
@@ -127,6 +142,7 @@ void CancelShot(Saria& saria) {
     saria.windup = 0;
     saria.drawTicks = 0;
     saria.interrupt = false;
+    saria.bracedAimCopy = 0;
 }
 
 Vec3f Muzzle(const Saria& saria, s16 yaw) {
@@ -471,7 +487,8 @@ bool Shoot(PlayState* play, Saria& saria, Actor* foe, u8 action, bool burst, uns
         const bool cover = action == TESS_ACTION_SIGNATURE ||
                            (action == TESS_ACTION_BASIC && Tesseract_DaruniaOpenedGuard(foe));
         shots.push_back({ arrow, foe, group, action, burst, false, start, cover, canopyPin, false,
-                          trial ? 0u : TesseractGear::WornOverwatcherCopy(), &saria.actor });
+                          trial ? 0u : TesseractGear::WornOverwatcherCopy(), &saria.actor,
+                          primary && !burst && !trial && action == TESS_ACTION_L40 ? saria.bracedAimCopy : 0u });
         if (canopyPin) saria.canopyPin = {};
     }
     return arrow != nullptr;
@@ -533,6 +550,7 @@ void Update(Actor* actor, PlayState* play) {
     if (!Tesseract_SariaCombatActive(play)) {
         saria.body.thirdBeatStagger = 0;
         CancelShot(saria);
+        saria.footingCopy = 0;
         saria.releaseTicks = 0;
         saria.canopyPin = saria.canopyPath = {};
         saria.label = nullptr;
@@ -540,6 +558,7 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (!Tesseract_UpdatePartyBody(play, *actor, saria.body, TESS_RECRUIT_SARIA, false)) {
         CancelShot(saria);
+        saria.footingCopy = 0;
         saria.releaseTicks = 0;
         saria.canopyPin = saria.canopyPath = {};
         saria.commandTicks = 0;
@@ -565,10 +584,21 @@ void Update(Actor* actor, PlayState* play) {
     if (saria.cooldown > 0) {
         --saria.cooldown;
     }
+    Vec3f beforeFollow = actor->world.pos;
     bool walking = false;
     if (!staggered && saria.windup == 0) {
         walking = Follow(play, saria, player);
     }
+    const u32 bracedBow = !staggered && !Tesseract_TrialRunning() ? TesseractGear::WornBracedVolleyCopy() : 0;
+    const bool steady = bracedBow && bracedBow == saria.footingCopy &&
+        play->gameplayFrames - saria.footingFrame == 1 &&
+        Math_Vec3f_DistXYZ(&saria.footingPosition, &beforeFollow) == 0.0f &&
+        Math_Vec3f_DistXYZ(&beforeFollow, &actor->world.pos) == 0.0f;
+    if (!steady) saria.stillTicks = 0;
+    if (!steady || saria.bracedAimCopy != bracedBow) saria.bracedAimCopy = 0;
+    saria.footingPosition = actor->world.pos;
+    saria.footingFrame = play->gameplayFrames;
+    saria.footingCopy = bracedBow;
     if (chosen && saria.cooldown == 0 &&
         (saria.windup || Tesseract_TrialReady(TESS_RECRUIT_SARIA, chosen, 4))) {
         actor->shape.rot.y = Actor_WorldYawTowardPoint(actor, &chosen->focus.pos);
@@ -582,13 +612,18 @@ void Update(Actor* actor, PlayState* play) {
                            (action == TESS_ACTION_L40 || action == TESS_ACTION_L55 || interrupt ||
                             Tesseract_DaruniaOpenedGuard(chosen)) ? 3 : 9;
             saria.drawTicks = saria.windup;
+            saria.bracedAimCopy = action == TESS_ACTION_L40 && saria.stillTicks >= BracedVolleyFootingTicks ?
+                bracedBow : 0;
         }
+        saria.stillTicks = 0;
         SetPose(saria, Pose::Wait);
         if (--saria.windup == 0) {
             FireVolley(play, saria, chosen, saria.action, false);
             saria.interrupt = false;
+            saria.bracedAimCopy = 0;
         }
     } else {
+        if (steady) saria.stillTicks = std::min(saria.stillTicks + 1, BracedVolleyFootingTicks);
         SetPose(saria, walking ? Pose::Run : Pose::Wait);
     }
     if (saria.commandTicks > 0) {
@@ -989,7 +1024,14 @@ void RegisterSaria() {
             if (it->enemy != ref) { ++it; continue; }
             if (Tesseract_FieldCanTarget(gPlayState, it->enemy)) {
                 if (it->effect == Control::Pin) {
-                    it->enemy->freezeTimer = std::max<s16>(it->enemy->freezeTimer, it->ticks);
+                    s16 ticks = it->ticks;
+                    if (it->bracedHealth > it->enemy->colChkInfo.health && it->bracedCopy &&
+                        it->bracedFrame == gPlayState->gameplayFrames && !Tesseract_TrialRunning() && companion &&
+                        !companion->body.down && companion->actor.room == gPlayState->roomCtx.curRoom.num &&
+                        Tesseract_SariaCombatActive(gPlayState) && it->bracedCopy == TesseractGear::WornBracedVolleyCopy()) {
+                        ticks += BracedVolleyStaggerTicks;
+                    }
+                    it->enemy->freezeTimer = std::max<s16>(it->enemy->freezeTimer, ticks);
                 } else if (it->ticks > 0) {
                     if (it->enemy->id == ACTOR_EN_WF && AdvancingFast(*it->enemy, it->enemy->speedXZ)) {
                         it->enemy->speedXZ = SlowedAdvanceSpeed;
@@ -1014,6 +1056,8 @@ void RegisterSaria() {
         if (feedbackTicks && Tesseract_FieldActive(gPlayState)) --feedbackTicks;
         if (companion && !Tesseract_SariaCombatActive(gPlayState)) {
             CancelShot(*companion);
+            companion->footingCopy = 0;
+            for (auto& shot : shots) shot.bracedVolleyCopy = 0;
             companion->label = nullptr;
         }
     });
@@ -1053,6 +1097,10 @@ void Tesseract_ObserveOverwatcherDamage(PlayState* play, const Collider* receive
                       (receiver->acFlags & (AC_HIT | AC_NO_DAMAGE | AC_HARD | AC_BOUNCED)) == AC_HIT &&
                       (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT;
     if (accumulated) {
+        // Braced Volley needs an unambiguous native debit from the aimed arrow.
+        for (auto& control : arrowControls) {
+            if (control.enemy == target && control.bracedFrame == play->gameplayFrames) control.bracedHealth = 0;
+        }
         // Multiple cylinders can belong to one arrow. Mixed sources cannot earn or spend the mark.
         if (it != overwatchers.end() && (!soft || it->attack != attack)) it->attack = nullptr;
         return;
@@ -1073,8 +1121,16 @@ void Tesseract_ObserveOverwatcherDamage(PlayState* play, const Collider* receive
         const auto& arrow = *reinterpret_cast<const EnArrow*>(source);
         // TOUCH_NEAREST can replace a harder, farther overlap without clearing the shared AT bounce.
         if (attack != &arrow.collider.base || element != &arrow.collider.info || attack->at != target ||
-            element->atHit != receiver || element->atHitInfo != hit ||
-            !Tesseract_SariaCombatActive(play) || !OverwatcherWindup(target)) return;
+            element->atHit != receiver || element->atHitInfo != hit || !Tesseract_SariaCombatActive(play)) return;
+        if (!(attack->atFlags & AT_BOUNCED)) {
+            for (auto& control : arrowControls) {
+                if (control.enemy == target && control.bracedFrame == play->gameplayFrames &&
+                    control.bracedAttack == attack && control.bracedReceiver == receiver) {
+                    control.bracedHealth = target->colChkInfo.health;
+                }
+            }
+        }
+        if (!OverwatcherWindup(target)) return;
         const auto shot = std::find_if(shots.begin(), shots.end(), [source](const Shot& s) { return s.arrow == source; });
         if (shot == shots.end() || shot->target != target || !shot->overwatcherCopy ||
             shot->overwatcherCopy != TesseractGear::WornOverwatcherCopy()) return;
@@ -1300,7 +1356,17 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
             companion->canopyPath = { target, shot->origin, play->gameplayFrames };
         }
     }
-    if (pin > 0) arrowControls.push_back({target, Control::Pin, static_cast<s16>(pin + std::min(5, sheet.stagger / 5))});
+    if (pin > 0) {
+        ArrowControl control{target, Control::Pin, static_cast<s16>(pin + std::min(5, sheet.stagger / 5))};
+        if (shot->bracedVolleyCopy && shot->owner && shot->target == target &&
+            shot->bracedVolleyCopy == TesseractGear::WornBracedVolleyCopy()) {
+            control.bracedAttack = attacker;
+            control.bracedReceiver = receiver;
+            control.bracedFrame = play->gameplayFrames;
+            control.bracedCopy = shot->bracedVolleyCopy;
+        }
+        arrowControls.push_back(control);
+    }
     return damage + std::min(8, sheet.total[TESS_STAT_DEXTERITY] / 18);
 }
 
