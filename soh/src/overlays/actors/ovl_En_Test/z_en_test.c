@@ -251,6 +251,9 @@ static InitChainEntry sInitChain[] = {
 };
 
 void EnTest_SetupAction(EnTest* this, EnTestActionFunc actionFunc) {
+    if (this->paleNotchWindup >= STALFOS_PALE_NOTCH_WINDUP) {
+        this->paleNotchWindup = STALFOS_PALE_NOTCH_NONE;
+    }
     this->swordATFrame = this->swordTellFrame; // No registration carries into another action.
     this->actionFunc = actionFunc;
 }
@@ -285,6 +288,7 @@ void EnTest_Init(Actor* thisx, PlayState* play) {
 
     this->actor.colChkInfo.mass = MASS_HEAVY;
     this->actor.colChkInfo.health = 10;
+    this->paleNotchWindup = STALFOS_PALE_NOTCH_NONE;
 
     slashBlure.p1StartColor[0] = slashBlure.p1StartColor[1] = slashBlure.p1StartColor[2] = slashBlure.p1StartColor[3] =
         slashBlure.p2StartColor[0] = slashBlure.p2StartColor[1] = slashBlure.p2StartColor[2] =
@@ -925,7 +929,29 @@ void EnTest_SlashDown(EnTest* this, PlayState* play) {
         this->meleeWeaponState = 0;
     }
 
-    if (SkelAnime_Update(&this->skelAnime)) {
+    const f32 playSpeed = this->skelAnime.playSpeed;
+    if (this->paleNotchWindup != STALFOS_PALE_NOTCH_NONE) {
+        const bool grounded = (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && this->actor.floorPoly != NULL &&
+                              fabsf(this->actor.world.pos.y - this->actor.floorHeight) <= 1.0f;
+        if (grounded && R_UPDATE_RATE == 3 && playSpeed == 1.0f) {
+            if (this->paleNotchWindup == STALFOS_PALE_NOTCH_PENDING && this->skelAnime.curFrame == 0.0f) {
+                this->paleNotchWindup = STALFOS_PALE_NOTCH_WINDUP;
+            }
+            // Hold each of the two pre-cue poses for one update. This preserves the native frame grid.
+            if (this->paleNotchWindup == STALFOS_PALE_NOTCH_WINDUP && this->skelAnime.curFrame == 4.0f) {
+                this->paleNotchWindup = STALFOS_PALE_NOTCH_HELD_FIRST_POSE;
+                this->skelAnime.playSpeed = 0.0f;
+            } else if (this->paleNotchWindup == STALFOS_PALE_NOTCH_HELD_FIRST_POSE && this->skelAnime.curFrame == 5.0f) {
+                this->paleNotchWindup = STALFOS_PALE_NOTCH_NONE;
+                this->skelAnime.playSpeed = 0.0f;
+            }
+        } else if (this->paleNotchWindup >= STALFOS_PALE_NOTCH_WINDUP) {
+            this->paleNotchWindup = STALFOS_PALE_NOTCH_NONE;
+        }
+    }
+    const s32 finished = SkelAnime_Update(&this->skelAnime);
+    this->skelAnime.playSpeed = playSpeed;
+    if (finished) {
         if ((play->gameplayFrames % 2) != 0) {
             EnTest_SetupSlashDownEnd(this);
         } else {
@@ -1712,6 +1738,9 @@ void EnTest_Update(Actor* thisx, PlayState* play) {
     s32 pad;
 
     EnTest_UpdateDamage(this, play);
+    if (!this->actor.colChkInfo.health || this->actor.room != play->roomCtx.curRoom.num) {
+        this->paleNotchWindup = STALFOS_PALE_NOTCH_NONE;
+    }
 
     if (this->actor.colChkInfo.damageEffect != STALFOS_DMGEFF_FIREMAGIC) {
         const f32 speed = this->actor.speedXZ;

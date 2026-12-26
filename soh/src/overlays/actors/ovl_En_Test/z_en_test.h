@@ -73,6 +73,13 @@ typedef enum {
     /* 0x3D */ STALFOS_LIMB_MAX
 } StalfosLimb;
 
+typedef enum {
+    STALFOS_PALE_NOTCH_NONE,
+    STALFOS_PALE_NOTCH_PENDING,
+    STALFOS_PALE_NOTCH_WINDUP,
+    STALFOS_PALE_NOTCH_HELD_FIRST_POSE,
+} StalfosPaleNotch;
+
 typedef struct EnTest {
     /* 0x000 */ Actor actor;
     /* 0x14C */ Vec3s bodyPartsPos[10];
@@ -102,6 +109,7 @@ typedef struct EnTest {
     /* 0x8DC */ ColliderCylinder shieldCollider;
     u32 swordTellFrame;
     u32 swordATFrame;
+    u8 paleNotchWindup;
 } EnTest;
 
 typedef enum {
