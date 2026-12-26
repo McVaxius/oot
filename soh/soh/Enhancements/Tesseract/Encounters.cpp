@@ -129,6 +129,7 @@ constexpr u16 CreatureWallBounceRules = 114;
 constexpr u16 CreatureShadowTwinRules = 116;
 constexpr u16 CreatureBuriedHookRules = 117;
 constexpr u16 CreatureGuardRules = 119;
+constexpr u16 CreatureRestlessRules = 127;
 constexpr u32 BellTollFrames = 60;
 constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
 constexpr Color_RGBA8 ReformingColor{ 192, 132, 255, 255 };
@@ -522,6 +523,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_IRON_RING, Forest, "of the Iron Ring",
       "Holds its guard through the first light stagger without reducing damage",
       "Strike again before the guard drops!" },
+    { TESS_CREATURE_RESTLESS, Forest, "Restless",
+      "Recovers stamina faster while moving and slower while stationary",
+      "It can slash again sooner if you let it keep moving!" },
 };
 
 struct Member {
@@ -1032,6 +1036,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureBuriedHookRules && affix.id == TESS_CREATURE_BURIED_HOOK) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_LINKED_GUARD) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_IRON_RING) continue;
+        if (save.rulesVersion < CreatureRestlessRules && affix.id == TESS_CREATURE_RESTLESS) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.

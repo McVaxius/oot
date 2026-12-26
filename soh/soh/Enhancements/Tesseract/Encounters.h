@@ -179,6 +179,7 @@ typedef enum {
     TESS_CREATURE_BURIED_HOOK = 213,
     TESS_CREATURE_LINKED_GUARD = 214,
     TESS_CREATURE_IRON_RING = 215,
+    TESS_CREATURE_RESTLESS = 218,
 } TesseractCreatureAffix;
 
 typedef enum {

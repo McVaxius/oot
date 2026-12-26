@@ -324,6 +324,10 @@ void EnWf_Destroy(Actor* thisx, PlayState* play) {
     }
 }
 
+static bool EnWf_CanChooseSlash(const EnWf* this) {
+    return this->affixCooldown == 0 || Tesseract_CreatureAffix(&this->actor) != TESS_CREATURE_RESTLESS;
+}
+
 s32 EnWf_ChangeAction(PlayState* play, EnWf* this, s16 mustChoose) {
     Player* player = GET_PLAYER(play);
     s32 pad;
@@ -399,7 +403,8 @@ s32 EnWf_ChangeAction(PlayState* play, EnWf* this, s16 mustChoose) {
         playerFacingAngleDiff = player->actor.shape.rot.y - this->actor.shape.rot.y;
 
         if ((this->actor.xzDistToPlayer <= 80.0f) && !Actor_OtherIsTargeted(play, &this->actor) &&
-            (((play->gameplayFrames % 8) != 0) || (ABS(playerFacingAngleDiff) < 0x38E0))) {
+            (((play->gameplayFrames % 8) != 0) || (ABS(playerFacingAngleDiff) < 0x38E0)) &&
+            EnWf_CanChooseSlash(this)) {
             EnWf_SetupSlash(this);
             return true;
         }
@@ -620,7 +625,8 @@ void EnWf_RunAtPlayer(EnWf* this, PlayState* play) {
             s16 temp_v1 = player->actor.shape.rot.y - this->actor.shape.rot.y;
 
             if (!Actor_OtherIsTargeted(play, &this->actor) &&
-                ((Rand_ZeroOne() > 0.03f) || ((this->actor.xzDistToPlayer <= 80.0f) && (ABS(temp_v1) < 0x38E0)))) {
+                ((Rand_ZeroOne() > 0.03f) || ((this->actor.xzDistToPlayer <= 80.0f) && (ABS(temp_v1) < 0x38E0))) &&
+                EnWf_CanChooseSlash(this)) {
                 EnWf_SetupSlash(this);
             } else if (Actor_OtherIsTargeted(play, &this->actor) && (Rand_ZeroOne() > 0.5f)) {
                 EnWf_SetupBackflipAway(this);
@@ -774,7 +780,7 @@ void EnWf_RunAroundPlayer(EnWf* this, PlayState* play) {
         }
 
         if ((Math_CosS(angle1 - this->actor.shape.rot.y) < -0.85f) && !Actor_OtherIsTargeted(play, &this->actor) &&
-            (this->actor.xzDistToPlayer <= 80.0f)) {
+            (this->actor.xzDistToPlayer <= 80.0f) && EnWf_CanChooseSlash(this)) {
             EnWf_SetupSlash(this);
         } else {
             this->actionTimer--;
@@ -838,6 +844,8 @@ static void EnWf_SetupSlashRecovery(EnWf* this, s32 ticks) {
     EnWf_SetupAction(this, EnWf_SlashRecovery);
 }
 
+enum { WOLFOS_RESTLESS_STAMINA = 36 };
+
 void EnWf_SetupSlash(EnWf* this) {
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
     Animation_PlayOnce(&this->skelAnime, &gWolfosSlashingAnim);
@@ -857,6 +865,7 @@ void EnWf_SetupSlash(EnWf* this) {
         return;
     }
     this->action = WOLFOS_ACTION_SLASH;
+    if (affix == TESS_CREATURE_RESTLESS) this->affixCooldown = WOLFOS_RESTLESS_STAMINA;
     this->dimmingSlashSpent = false;
     if (affix == TESS_CREATURE_ECHOING) {
         if (this->echoingPhase != WOLFOS_ECHOING_PURSUIT) this->echoingPhase = WOLFOS_ECHOING_TRACKING;
@@ -1618,7 +1627,8 @@ void EnWf_Sidestep(EnWf* this, PlayState* play) {
                 this->actor.world.rot.y = this->actor.shape.rot.y;
 
                 if ((this->actor.xzDistToPlayer <= 80.0f) && !Actor_OtherIsTargeted(play, &this->actor) &&
-                    (((play->gameplayFrames % 4) == 0) || (ABS(angleDiff2) < 0x38E0))) {
+                    (((play->gameplayFrames % 4) == 0) || (ABS(angleDiff2) < 0x38E0)) &&
+                    EnWf_CanChooseSlash(this)) {
                     EnWf_SetupSlash(this);
                 } else {
                     EnWf_SetupRunAtPlayer(this, play);
@@ -3029,6 +3039,25 @@ static bool EnWf_InFog(const EnWf* this, PlayState* play) {
            SQ(pos->x - this->fogCenter.x) + SQ(pos->z - this->fogCenter.z) <= SQ(42.0f);
 }
 
+static void EnWf_RecoverRestlessStamina(EnWf* this, s32 motion, bool wasGrounded) {
+    if (this->affixCooldown == 0 || !this->actor.colChkInfo.health || motion == WOLFOS_ACTION_SLASH ||
+        this->action == WOLFOS_ACTION_SLASH) {
+        return;
+    }
+
+    const Actor* actor = &this->actor;
+    const bool traveling = motion == WOLFOS_ACTION_RUN_AT_PLAYER || motion == WOLFOS_ACTION_RUN_AROUND_PLAYER ||
+                           motion == WOLFOS_ACTION_SIDESTEP;
+    const f32 dx = actor->world.pos.x - actor->prevPos.x;
+    const f32 dz = actor->world.pos.z - actor->prevPos.z;
+    // Use actual grounded travel, excluding contact displacement and attack movement.
+    const bool moving = traveling && wasGrounded && (actor->bgCheckFlags & BGCHECKFLAG_GROUND) &&
+                        actor->colChkInfo.displacement.x == 0.0f && actor->colChkInfo.displacement.z == 0.0f &&
+                        SQ(dx) + SQ(dz) >= 1.0f;
+    const s16 recovered = moving ? 3 : 1;
+    this->affixCooldown = CLAMP_MIN(this->affixCooldown - recovered, 0);
+}
+
 void EnWf_Update(Actor* thisx, PlayState* play) {
     s32 pad;
     EnWf* this = (EnWf*)thisx;
@@ -3119,7 +3148,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     if (affix != TESS_CREATURE_ORDINARY && this->actor.colChkInfo.health) {
         bool stagger = (this->action == WOLFOS_ACTION_DAMAGED || this->action == WOLFOS_ACTION_STUNNED) &&
                        (before != this->action || health != this->actor.colChkInfo.health);
-        if (this->affixCooldown > 0) --this->affixCooldown;
+        if (affix != TESS_CREATURE_RESTLESS && this->affixCooldown > 0) --this->affixCooldown;
         if (stagger && affix == TESS_CREATURE_RELENTLESS && before == WOLFOS_ACTION_AFFIX &&
             this->affixMode == WOLFOS_AFFIX_DASH && this->affixTicks < this->affixActiveTicks) {
             this->affixRetryDash = true;
@@ -3198,6 +3227,8 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
                 speed = 0.0f;
             }
         }
+        const s32 motion = this->action;
+        const bool wasGrounded = this->actor.bgCheckFlags & BGCHECKFLAG_GROUND;
         Actor_MoveXZGravity(&this->actor);
         this->actor.speedXZ = speed;
         const f32 size = affix == TESS_CREATURE_DIMINUTIVE ? TESS_CREATURE_DIMINUTIVE_SCALE : 1.0f;
@@ -3224,6 +3255,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
             }
         }
         func_80B36F40(this, play);
+        if (affix == TESS_CREATURE_RESTLESS) EnWf_RecoverRestlessStamina(this, motion, wasGrounded);
     }
 
     if (this->actor.bgCheckFlags & (1 | 2)) {
