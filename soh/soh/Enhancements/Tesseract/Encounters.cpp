@@ -126,6 +126,7 @@ constexpr u16 CreatureRivenTetherRules = 106;
 constexpr u16 CreatureRunningTrackRules = 112;
 constexpr u16 CreaturePathcuttingRules = 112;
 constexpr u16 CreatureWallBounceRules = 114;
+constexpr u16 CreatureCrossfireRules = 114;
 constexpr u16 CreatureShadowTwinRules = 116;
 constexpr u16 CreatureBuriedHookRules = 117;
 constexpr u16 CreatureGuardRules = 119;
@@ -513,6 +514,8 @@ constexpr CreatureAffix Affixes[] = {
       "Cuts across your escape route after a missed dash", "Change direction when it turns after a miss!" },
     { TESS_CREATURE_WALL_BOUNCE, Forest, "of the Wall Bounce",
       "Rebounds once off the marked wall", "Step clear of the return path or interrupt the charge!" },
+    { TESS_CREATURE_CROSSFIRE, Forest, "Crossfire",
+      "Flanks an advancing packmate to fire a bolt", "Watch where it stops and interrupt the charge!" },
     { TESS_CREATURE_SHADOW_TWIN, Forest, "of the Shadow Twin",
       "A violet twin copies the charge", "Only the named wolf fires a bolt!" },
     { TESS_CREATURE_BURIED_HOOK, Forest, "of the Buried Hook",
@@ -824,6 +827,16 @@ struct Encounter {
         bool returning = false;
         bool atFace = false;
     } wallBounce{};
+    struct {
+        Actor* peer = nullptr;
+        Vec3f origin{}, goal{};
+        f32 remaining = 0.0f;
+        u32 frame = 0;
+        u8 slot = 0;
+        bool braced = false;
+    } crossfire{};
+    Vec3f crossfireStep{};
+    u32 crossfireFlightFrame = 0;
     u32 callUntil = 0;
     u32 signalUntil = 0;
     u32 interceptUntil = 0;
@@ -842,6 +855,7 @@ struct Encounter {
 bool IsFollowupCast(TesseractCreatureAffix id) {
     if (id == TESS_CREATURE_BURIED_HOOK) return true;
     return id == TESS_CREATURE_THREADCASTING || id == TESS_CREATURE_SIPHONING ||
+           id == TESS_CREATURE_CROSSFIRE ||
            id == TESS_CREATURE_SPARKTHROWING || id == TESS_CREATURE_SUDDEN_SILENCE ||
            id == TESS_CREATURE_HOARDED_SPARK || id == TESS_CREATURE_BORROWED_MOMENT ||
            id == TESS_CREATURE_SHADOW_TWIN;
@@ -1032,6 +1046,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureRunningTrackRules && affix.id == TESS_CREATURE_RUNNING_TRACK) continue;
         if (save.rulesVersion < CreaturePathcuttingRules && affix.id == TESS_CREATURE_PATHCUTTING) continue;
         if (save.rulesVersion < CreatureWallBounceRules && affix.id == TESS_CREATURE_WALL_BOUNCE) continue;
+        if (save.rulesVersion < CreatureCrossfireRules && affix.id == TESS_CREATURE_CROSSFIRE) continue;
         if (save.rulesVersion < CreatureShadowTwinRules && affix.id == TESS_CREATURE_SHADOW_TWIN) continue;
         if (save.rulesVersion < CreatureBuriedHookRules && affix.id == TESS_CREATURE_BURIED_HOOK) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_LINKED_GUARD) continue;
@@ -2588,12 +2603,12 @@ Vec3f NeedleNextPoint(Vec3f point, s16 yaw, f32 rise) {
     return point;
 }
 
-bool NeedleStepClear(PlayState* play, const Vec3f& from, const Vec3f& to) {
+bool NeedleStepClear(PlayState* play, const Vec3f& from, const Vec3f& to, s16 halfWidth = NeedleRadius) {
     // Match Strike's integer collider centers. Two overlapping spheres cover the entire swept cylinder,
     // including its upper and lower rims. Allow two units for the dynamic poly query's rounded center.
     const Vec3f start{ f32(s16(from.x)), f32(s16(from.y)), f32(s16(from.z)) };
     const Vec3f step{ f32(s16(to.x)) - start.x, f32(s16(to.y)) - start.y, f32(s16(to.z)) - start.z };
-    const f32 cylinderBound = std::sqrt(f32(NeedleRadius * NeedleRadius + NeedleHalfHeight * NeedleHalfHeight));
+    const f32 cylinderBound = std::sqrt(f32(halfWidth * halfWidth + NeedleHalfHeight * NeedleHalfHeight));
     const f32 radius = std::ceil(cylinderBound + 0.25f * std::sqrt(SQ(step.x) + SQ(step.y) + SQ(step.z)) + 2.0f);
     for (const f32 fraction : { 0.25f, 0.75f }) {
         Vec3f center{ start.x + fraction * step.x, start.y + fraction * step.y, start.z + fraction * step.z };
@@ -2621,6 +2636,10 @@ bool CrossfireSpace(PlayState* play, const Actor* wolf, const Vec3f& from, const
         }
     }
     return true;
+}
+
+bool CrossfireStepClear(PlayState* play, const Actor* owner, const Vec3f& from, const Vec3f& to) {
+    return NeedleStepClear(play, from, to, 10) && CrossfireSpace(play, owner, from, to);
 }
 
 bool HookStepClear(PlayState* play, Vec3f from, Vec3f to) {
@@ -2855,6 +2874,26 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
         for (int i = 1; i <= 3; ++i) {
             HookGlint(play, Along(next, hazard.yaw, -i * ThreadSpeed * (elapsed + 1) / 4), hazard.yaw, 900);
         }
+        return;
+    }
+    if (id == TESS_CREATURE_CROSSFIRE) {
+        const auto next = Along(hazard.point, hazard.yaw, SparkSpeed);
+        if (play->gameplayFrames - current.crossfireFlightFrame != 1u || !FormationCombatLive(play) ||
+            play->roomCtx.status || !CrossfireStepClear(play, owner, hazard.point, next)) {
+            hazard.ticks = 0;
+            return;
+        }
+        current.crossfireStep = hazard.point;
+        current.crossfireFlightFrame = play->gameplayFrames;
+        hazard.point = next;
+        hazard.collider.dim.yShift = -8;
+        Strike(play, hazard, 10, 16, 5, true);
+        if (!hazard.registered) {
+            hazard.ticks = 0;
+            return;
+        }
+        Mark(play, next, { 255, 245, 108, 255 });
+        Mark(play, Along(next, hazard.yaw, -7.0f), { 255, 245, 108, 255 });
         return;
     }
     if (IsFollowupCast(id)) {
@@ -3632,6 +3671,13 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
                 return false;
             }
             if (current.affix->id == TESS_CREATURE_BURIED_HOOK && !HookRecipient(play, target)) return false;
+            if (current.affix->id == TESS_CREATURE_CROSSFIRE &&
+                (play->gameplayFrames - current.crossfireFlightFrame != 1u || play->roomCtx.status ||
+                 !FormationCombatLive(play) ||
+                 !CrossfireStepClear(play, attack->actor, current.crossfireStep, hazard.point))) {
+                current.hazards[0].ticks = 0;
+                return false;
+            }
             if ((current.affix->id == TESS_CREATURE_THREADCASTING || current.affix->id == TESS_CREATURE_BURIED_HOOK) &&
                 !(receiver->acFlags & AC_HARD)) {
                 if (receiver->acFlags & AC_NO_DAMAGE) return false;
@@ -3655,7 +3701,7 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
             const auto origin = IsSonicPulseCast(current.affix->id) ?
                 CastMuzzle(*attack->actor) : hazard.point;
             if (!ClearLine(play, origin, target->focus.pos)) return false;
-            if (current.affix->id == TESS_CREATURE_BURIED_HOOK ||
+            if (current.affix->id == TESS_CREATURE_BURIED_HOOK || current.affix->id == TESS_CREATURE_CROSSFIRE ||
                 Tesseract_CreatureHoardedFire(attack)) {
                 const auto* player = GET_PLAYER(play);
                 if (target == &player->actor && receiver != &player->cylinder.base &&
@@ -6465,6 +6511,121 @@ bool WolfosLaneUnoccupied(PlayState* play, Actor* wolf, Vec3f from, Vec3f to) {
     return true;
 }
 
+// Compare both shooting positions against the same live approach, so movement of the
+// target or the packmate alone cannot earn the shot.
+bool CrossfireAngle(Vec3f target, Vec3f peer, Vec3f origin, Vec3f goal) {
+    const s16 approach = Math_Vec3f_Yaw(&target, &peer);
+    const int before = std::abs(int(s16(Math_Vec3f_Yaw(&target, &origin) - approach)));
+    const int after = std::abs(int(s16(Math_Vec3f_Yaw(&target, &goal) - approach)));
+    return after >= 0x1C72 && after >= before + 0x071C; // At least 40 degrees apart, improved by ten.
+}
+
+bool CrossfireLane(PlayState* play, Actor* wolf, Vec3f feet, s16 yaw) {
+    auto& target = GET_PLAYER(play)->actor;
+    const f32 range = Math_Vec3f_DistXZ(&feet, &target.world.pos);
+    if (range < 100.0f || range > 194.0f || std::fabs(feet.y - target.world.pos.y) > 20.0f ||
+        std::abs(int(s16(Math_Vec3f_Yaw(&feet, &target.world.pos) - yaw))) > 0x0400) return false;
+    auto point = feet;
+    point.y += 32.0f;
+    if (!CreatureCueVisible(play, point, 1.0f) || !ClearLine(play, point, target.focus.pos)) return false;
+    for (f32 left = range; left > 0.0f; left -= SparkSpeed) {
+        auto next = Along(point, yaw, SparkSpeed);
+        if (!CrossfireStepClear(play, wolf, point, next)) return false;
+        point = next;
+    }
+    return true;
+}
+
+TesseractPackOrder CrossfireOrder(PlayState* play, Actor* wolf, bool ready, Vec3f& destination) {
+    auto& flank = current.crossfire;
+    auto& native = *reinterpret_cast<EnWf*>(wolf);
+    const auto& push = wolf->colChkInfo.displacement;
+    const u32 frame = play->gameplayFrames;
+    if (!CastOwnerActive(play, wolf) || !FormationCombatLive(play) || play->roomCtx.status || !PackLeadStanding(wolf) ||
+        wolf->freezeTimer || (wolf->bgCheckFlags & (BGCHECKFLAG_WALL | BGCHECKFLAG_WATER)) ||
+        push.x != 0.0f || push.z != 0.0f || R_UPDATE_RATE <= 0) {
+        flank = {};
+        return TESS_PACK_NO_ORDER;
+    }
+
+    auto& target = GET_PLAYER(play)->actor;
+    if (flank.peer) {
+        auto* peer = flank.slot < current.count ? LivePackMember(current.members[flank.slot]) : nullptr;
+        if (peer != flank.peer || frame - flank.frame != 1u || !FormationPeer(play, wolf, peer, 235.0f) ||
+            !native.affixCooldown) {
+            flank = {};
+            return TESS_PACK_NO_ORDER;
+        }
+        flank.frame = frame;
+        if (flank.braced) {
+            if (native.action != WOLFOS_ACTION_AFFIX || native.affixTicks <= native.affixActiveTicks) flank = {};
+            return TESS_PACK_NO_ORDER;
+        }
+
+        const f32 left = Actor_WorldDistXZToPoint(wolf, &flank.goal);
+        if (!ready || native.action != WOLFOS_ACTION_PACK_MOVE || native.packOrder != TESS_PACK_TRACK ||
+            left >= flank.remaining || flank.remaining - left > R_UPDATE_RATE * 3.0f + 0.5f ||
+            !CrossfireAngle(target.world.pos, peer->world.pos, flank.origin, flank.goal)) {
+            flank = {};
+            return TESS_PACK_NO_ORDER;
+        }
+        if (left <= 1.0f) {
+            if (Actor_WorldDistXZToPoint(wolf, &flank.origin) >= 46.0f &&
+                CrossfireAngle(target.world.pos, peer->world.pos, flank.origin, wolf->world.pos) &&
+                CrossfireLane(play, wolf, wolf->world.pos, Actor_WorldYawTowardActor(wolf, &target))) {
+                flank.braced = true;
+                return TESS_PACK_CROSSFIRE;
+            }
+            flank = {};
+            return TESS_PACK_NO_ORDER;
+        }
+        if (!RunningTrackLane(play, wolf, wolf->world.pos, flank.goal)) {
+            flank = {};
+            return TESS_PACK_NO_ORDER;
+        }
+        flank.remaining = left;
+        destination = flank.goal;
+        return TESS_PACK_TRACK;
+    }
+
+    if (!ready || native.affixCooldown || native.action == WOLFOS_ACTION_PACK_MOVE ||
+        !OpenfieldRange(wolf->world.pos, target) || !CreatureCueVisible(play, wolf->focus.pos, 1.0f) ||
+        !ClearLine(play, wolf->focus.pos, target.focus.pos)) return TESS_PACK_NO_ORDER;
+    for (u8 i = 1; i < current.count; ++i) {
+        auto* peer = LivePackMember(current.members[i]);
+        if (!peer || !FormationPeer(play, wolf, peer, 235.0f) ||
+            reinterpret_cast<EnWf*>(peer)->action != WOLFOS_ACTION_RUN_AT_PLAYER ||
+            !CreatureCueVisible(play, peer->focus.pos, 1.0f) || !ClearLine(play, peer->focus.pos, target.focus.pos))
+            continue;
+        const s16 heading = Actor_WorldYawTowardActor(peer, &target);
+        const f32 advance = (peer->world.pos.x - peer->prevPos.x) * Math_SinS(heading) +
+                            (peer->world.pos.z - peer->prevPos.z) * Math_CosS(heading);
+        if (peer->speedXZ <= 0.0f || advance < 1.0f ||
+            std::abs(int(s16(peer->world.rot.y - heading))) >= 0x2000) continue;
+        const s16 toward = Actor_WorldYawTowardActor(wolf, &target);
+        // A diagonal flank can clear a rear packmate that obstructs a pure sidestep.
+        for (s16 side : { s16(toward - 0x4000), s16(toward + 0x4000),
+                          s16(toward - 0x2000), s16(toward + 0x2000) }) {
+            auto goal = Along(wolf->world.pos, side, 48.0f);
+            if (!CrossfireAngle(target.world.pos, peer->world.pos, wolf->world.pos, goal) ||
+                !RootcallFloor(play, goal) || !RunningTrackLane(play, wolf, wolf->world.pos, goal) ||
+                !CrossfireLane(play, wolf, goal, Math_Vec3f_Yaw(&goal, &target.world.pos))) continue;
+            flank.peer = peer;
+            flank.slot = i;
+            flank.frame = frame;
+            flank.origin = wolf->world.pos;
+            flank.goal = goal;
+            flank.remaining = Actor_WorldDistXZToPoint(wolf, &goal);
+            native.affixCooldown = 85;
+            Tesseract_CreatureTell(play, wolf);
+            Mark(play, CastMuzzle(*peer), { 255, 245, 108, 255 });
+            destination = goal;
+            return TESS_PACK_TRACK;
+        }
+    }
+    return TESS_PACK_NO_ORDER;
+}
+
 TesseractPackOrder RunningTrackOrder(PlayState* play, Actor* wolf, bool ready, Vec3f& destination) {
     auto& track = current.runningTrack;
     auto& native = *reinterpret_cast<EnWf*>(wolf);
@@ -6885,6 +7046,9 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
     const auto affix = PackAffix(play);
     Actor* named = current.members[0].actor;
     const auto terrainAffix = Tesseract_CreatureAffix(named);
+    if (actor && actor == named && actor->id == ACTOR_EN_WF && terrainAffix == TESS_CREATURE_CROSSFIRE) {
+        return CrossfireOrder(play, actor, ready, *destination);
+    }
     if (actor && actor == named && actor->id == ACTOR_EN_WF && terrainAffix == TESS_CREATURE_RUNNING_TRACK) {
         return RunningTrackOrder(play, actor, ready, *destination);
     }
@@ -7481,6 +7645,20 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
     if (id == TESS_CREATURE_MASKWEAVING) {
         return distance >= 45.0f && distance <= 145.0f && ClearLine(play, start, aim);
     }
+    if (id == TESS_CREATURE_CROSSFIRE) {
+        auto& flank = current.crossfire;
+        const auto& native = *reinterpret_cast<const EnWf*>(actor);
+        if (!flank.braced || flank.frame != play->gameplayFrames || native.action != WOLFOS_ACTION_AFFIX ||
+            native.affixYaw != yaw || native.affixTicks < native.affixActiveTicks ||
+            Actor_WorldDistXZToPoint(actor, &flank.goal) > 1.0f) return false;
+        if (native.affixTicks > native.affixActiveTicks) return true;
+        // A packmate can leave the firing angle or slip behind cover during the windup.
+        auto* peer = flank.slot < current.count ? LivePackMember(current.members[flank.slot]) : nullptr;
+        return peer && peer == flank.peer && FormationPeer(play, actor, peer, 235.0f) &&
+               ClearLine(play, peer->focus.pos, lead.focus.pos) &&
+               CrossfireAngle(lead.world.pos, peer->world.pos, flank.origin, actor->world.pos) &&
+               CrossfireLane(play, actor, actor->world.pos, yaw);
+    }
     if (IsFollowupCast(id)) {
         const bool thread = id == TESS_CREATURE_THREADCASTING;
         const bool siphon = id == TESS_CREATURE_SIPHONING;
@@ -7693,6 +7871,10 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
     const auto id = Tesseract_CreatureAffix(actor);
     if (id == TESS_CREATURE_MOTESPUN) return;
     if (id == TESS_CREATURE_SNARELINE) return;
+    if (id == TESS_CREATURE_CROSSFIRE) {
+        const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+        if (wolf.affixTicks != wolf.affixActiveTicks) return;
+    }
     if ((id < TESS_CREATURE_SECOND_BELL && id != TESS_CREATURE_BRISTLING && !HasElementHazard(id)) ||
         !InRoom(play, *current.room)) return;
     auto point = actor->world.pos;
@@ -7724,6 +7906,7 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
         } else if (IsFollowupCast(id)) {
             const bool thread = id == TESS_CREATURE_THREADCASTING;
             const bool started = StartHazard(play, actor, hazards[0], origin, yaw, thread ? 12 : 14);
+            if (id == TESS_CREATURE_CROSSFIRE && started) current.crossfireFlightFrame = play->gameplayFrames;
             if (id == TESS_CREATURE_BORROWED_MOMENT && current.borrowedMoment == BorrowedMoment::Challenged) {
                 current.borrowedMoment = started ? BorrowedMoment::Released : BorrowedMoment::Idle;
             }
@@ -8047,6 +8230,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             case TESS_CREATURE_BURIED_HOOK:
             case TESS_CREATURE_THREADCASTING:
             case TESS_CREATURE_SIPHONING:
+            case TESS_CREATURE_CROSSFIRE:
             case TESS_CREATURE_SPARKTHROWING:
             case TESS_CREATURE_SHADOW_TWIN:
             case TESS_CREATURE_HOARDED_SPARK:

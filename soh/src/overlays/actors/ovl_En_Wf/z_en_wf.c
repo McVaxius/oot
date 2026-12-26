@@ -2091,6 +2091,7 @@ static void EnWf_TickHollowStepDecoy(EnWf* this, PlayState* play) {
 
 static bool EnWf_IsSparkCast(TesseractCreatureAffix affix) {
     return affix == TESS_CREATURE_SPARKTHROWING || affix == TESS_CREATURE_SUDDEN_SILENCE ||
+           affix == TESS_CREATURE_CROSSFIRE ||
            affix == TESS_CREATURE_HOARDED_SPARK || affix == TESS_CREATURE_BORROWED_MOMENT ||
            affix == TESS_CREATURE_SHADOW_TWIN;
 }
@@ -2146,6 +2147,11 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
     }
     if (motion == WOLFOS_AFFIX_MOTESPUN) {
         if (!Tesseract_AdvanceMotespun(play, actor)) EnWf_SetupWait(this);
+        return;
+    }
+    if (affix == TESS_CREATURE_CROSSFIRE && left >= this->affixActiveTicks &&
+        !Tesseract_CreatureCastReady(play, actor, this->affixYaw)) {
+        EnWf_SetupWait(this);
         return;
     }
     if (left > this->affixActiveTicks) {
@@ -2739,6 +2745,12 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
 
     if (order == TESS_PACK_NO_ORDER) {
         if (moving) EnWf_SetupWait(this);
+        return;
+    }
+    if (order == TESS_PACK_CROSSFIRE) {
+        const s16 yaw = Actor_WorldYawTowardActor(actor, &GET_PLAYER(play)->actor);
+        EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, yaw, 34, 13);
+        actor->shape.rot.y = yaw;
         return;
     }
     if (order == TESS_PACK_BLOCK || order == TESS_PACK_SHIELD_LINE) {
