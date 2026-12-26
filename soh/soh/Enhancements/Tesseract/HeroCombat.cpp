@@ -430,7 +430,10 @@ extern "C" void Tesseract_HeroWinterDoor(PlayState* play, Player* player) {
 }
 
 extern "C" f32 Tesseract_HeroKnockbackScale(bool hammerWindup, bool acceptedHit) {
-    const f32 footing = 1.0f - SuffixBonus(0, CommonSuffix::FirmGround) * 0.01f;
+    f32 footing = 1.0f - SuffixBonus(0, CommonSuffix::FirmGround) * 0.01f;
+    if (acceptedHit && gPlayState) {
+        footing *= 1.0f - Tesseract_HammersongResistance(gPlayState, 0, &GET_PLAYER(gPlayState)->actor) * 0.01f;
+    }
     if (!hammerWindup || Tesseract_TrialRunning()) return footing;
     const f32 heavy = acceptedHit ? TesseractGear::HeavyWindupPushbackPercent() * 0.01f : 0.0f;
     return footing * (EquippedUncommonPrefix(0, UncommonPrefix::Lowcenter) ? 0.6f : 1.0f) * (1.0f + heavy);

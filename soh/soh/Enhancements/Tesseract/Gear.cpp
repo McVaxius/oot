@@ -104,7 +104,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
                                    "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape",
                                    "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
-                                  "Guard break follow-up", "", "Fire resist duration", "Individual ward duration", "Hammer recovery", "", "Next ally stagger", "Stationary block",
+                                  "Guard break follow-up", "Guard break stability", "Fire resist duration", "Individual ward duration", "Hammer recovery", "", "Next ally stagger", "Stationary block",
                                    "Greatblade stagger", "Counter impact",
                                    "Counter heal", "", "Stationary shot stagger", "", "", "", "", "Stalfos windup" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
@@ -138,7 +138,7 @@ enum class Stream : u32 {
     BossRipplingLinePrefix = 80, BossRushingWaterSuffix = 81, BossCircleGuardPrefix = 82, BossGuardedThoughtSuffix = 83,
     BossWardNeedlePrefix = 84, BossOverwatcherPrefix = 85, BossWatchfulFriendSuffix = 86,
     BossWinterDoorSuffix = 87, BossHollowGuardPrefix = 88, BossBrokenRhythmSuffix = 89,
-    BossRuneplatedPrefix = 90, BossWardensAnswerPrefix = 91, BossOpeningCutPrefix = 92,
+    BossRuneplatedPrefix = 90, BossWardensAnswerPrefix = 91, BossOpeningCutPrefix = 92, BossHammersongPrefix = 93,
     BossShelteredFlameSuffix = 94, BossBorrowedShieldSuffix = 95,
     BossHammerbeatPrefix = 96,
     BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99,
@@ -263,6 +263,8 @@ constexpr u8 HollowGuardPrefix = 90;
 constexpr u8 BrokenRhythmSuffix = 91;
 constexpr u16 RuneplatedRules = 109;
 constexpr u8 RuneplatedId = static_cast<u8>(MagicPrefix::Runeplated);
+constexpr u16 HammersongRules = 111;
+constexpr u8 HammersongId = 74;
 constexpr u16 HammerbeatRules = 115;
 constexpr u8 HammerbeatId = 45;
 constexpr u16 GuardFollowupRules = 118;
@@ -432,6 +434,10 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         "Opening Cut", "Next hit +1", OpeningCutDamage, BaseBit(TESS_FORGE_HAMMER), Rare,
     };
     if (prefix == OpeningCutId) return &openingCut;
+    static constexpr PrefixEntry hammersong{
+        "Hammersong", "Ally steadied 60t", HammersongMovement, BaseBit(TESS_FORGE_HAMMER), Legendary,
+    };
+    if (prefix == HammersongId) return &hammersong;
     static constexpr PrefixEntry hammerbeat{
         "Hammerbeat", "Recovery -8 ticks", HammerbeatRecovery, BaseBit(TESS_FORGE_HAMMER), Rare,
     };
@@ -557,7 +563,7 @@ static bool HigherAffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 }
 
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
-    if (prefix == PaleNotchId && copy.tier[0] != Legendary) return false;
+    if ((prefix == HammersongId || prefix == PaleNotchId) && copy.tier[0] != Legendary) return false;
     if ((prefix == OpeningCutId || prefix == BracedVolleyId) && copy.tier[0] != Rare) return false;
     if (prefix == RuneplatedId || prefix == WardensAnswerId) {
         if (prefix == WardensAnswerId && copy.tier[0] != Legendary) return false;
@@ -1435,6 +1441,12 @@ u32 WornOpeningCutCopy() {
     return hammer && hammer->prefix == OpeningCutId && ValidPrefix(*hammer, OpeningCutId) ? hammer->id : 0;
 }
 
+u32 WornHammersongCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < HammersongRules) return 0;
+    const auto* hammer = Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
+    return hammer && hammer->prefix == HammersongId && ValidPrefix(*hammer, HammersongId) ? hammer->id : 0;
+}
+
 u32 WornHammerbeatCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < HammerbeatRules) return 0;
     const auto* hammer = Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
@@ -1696,6 +1708,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->prefix == TremorMailId) ClearTremorMail();
         if (prior != c && prior->suffix == RooksTradeId) ClearRooksTrade();
         if (prior != c && prior->base == TESS_FORGE_HAMMER) ClearForgeBreak();
+        if (prior != c && prior->prefix == HammersongId) Tesseract_ClearHammersong(TESS_RECRUIT_DARUNIA);
         if (prior != c && prior->prefix == WardensAnswerId) ClearWardensAnswer();
         if (prior != c && prior->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
         if (prior != c && prior->prefix == OverwatcherId) ClearOverwatcher();
@@ -1743,6 +1756,7 @@ bool Unequip(u32 id) {
     if (c->prefix == TremorMailId) ClearTremorMail();
     if (c->suffix == RooksTradeId) ClearRooksTrade();
     if (c->base == TESS_FORGE_HAMMER) ClearForgeBreak();
+    if (c->prefix == HammersongId) Tesseract_ClearHammersong(TESS_RECRUIT_DARUNIA);
     if (c->prefix == WardensAnswerId) ClearWardensAnswer();
     if (c->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
     if (c->prefix == OverwatcherId) ClearOverwatcher();
@@ -1969,6 +1983,10 @@ std::string Detail(const TesseractGearCopy& c) {
         if (c.prefix == RuneplatedId) {
             value = "After taking spell damage, the wearer gains +20% spell resistance against the next damaging "
                     "spell within 40 active ticks. Losing HP to a non-spell hit breaks the chain.";
+        }
+        if (c.prefix == HammersongId) {
+            value = "A hammer guard break reduces movement penalties and heavy knockback by 25% for the nearest "
+                    "adjacent ally for 60 active ticks.";
         }
         if (c.prefix == HammerbeatId) {
             value = "Stun a Stalfos or stagger a Wolfos with the hammer. The next hammer swing recovers 8 ticks "
@@ -2717,6 +2735,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= OpeningCutRules &&
         !copy.prefix && ValidPrefix(copy, OpeningCutId) && Dice(Stream::BossOpeningCutPrefix, claim)() % 3 == 0) {
         copy.prefix = OpeningCutId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= HammersongRules &&
+        !copy.prefix && ValidPrefix(copy, HammersongId) && Dice(Stream::BossHammersongPrefix, claim)() % 3 == 0) {
+        copy.prefix = HammersongId;
     }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= ShelteredFlameRules &&
         !copy.suffix && ValidSuffix(copy, ShelteredFlameId) && Dice(Stream::BossShelteredFlameSuffix, claim)() % 3 == 0) {

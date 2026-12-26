@@ -130,6 +130,7 @@ constexpr u16 CreatureCrossfireRules = 114;
 constexpr u16 CreatureShadowTwinRules = 116;
 constexpr u16 CreatureBuriedHookRules = 117;
 constexpr u16 CreatureGuardRules = 119;
+constexpr u16 CreatureSightRules = 121;
 constexpr u16 CreatureRestlessRules = 127;
 constexpr u32 BellTollFrames = 60;
 constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
@@ -526,6 +527,8 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_IRON_RING, Forest, "of the Iron Ring",
       "Holds its guard through the first light stagger without reducing damage",
       "Strike again before the guard drops!" },
+    { TESS_CREATURE_LOST_TRAIL, Forest, "of the Lost Trail",
+      "Loses sight of you behind obstacles", "Slip out of sight to make it stop and search!" },
     { TESS_CREATURE_RESTLESS, Forest, "Restless",
       "Recovers stamina faster while moving and slower while stationary",
       "It can slash again sooner if you let it keep moving!" },
@@ -666,6 +669,11 @@ struct Encounter {
     float strength = 1.0f;
     BrokenPattern brokenPattern{};
     FairFight fairFight{};
+    struct {
+        s16 bearing = 0;
+        u8 ticks = 0;
+        bool seen = false;
+    } sight;
     u32 spentShellStoneFrame = 0;
     bool fadingCrestOpen = false;
     CrossedWardHit crossedWardPhysicalHits[2]{};
@@ -1051,6 +1059,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureBuriedHookRules && affix.id == TESS_CREATURE_BURIED_HOOK) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_LINKED_GUARD) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_IRON_RING) continue;
+        if (save.rulesVersion < CreatureSightRules && affix.id == TESS_CREATURE_LOST_TRAIL) continue;
         if (save.rulesVersion < CreatureRestlessRules && affix.id == TESS_CREATURE_RESTLESS) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
@@ -1644,6 +1653,12 @@ bool ClearLine(PlayState* play, Vec3f from, Vec3f to) {
     CollisionPoly* poly;
     s32 bg;
     return !BgCheck_EntityLineTest1(&play->colCtx, &from, &to, &hit, &poly, true, true, true, true, &bg);
+}
+
+bool WolfosSight(PlayState* play, const Actor& wolf, const Actor& target) {
+    auto focus = wolf.world.pos;
+    focus.y += 25.0f;
+    return ClearLine(play, focus, target.focus.pos) && ClearLine(play, target.focus.pos, focus);
 }
 
 bool SafeFloor(PlayState* play, Vec3f& point, bool stableTerrain = false) {
@@ -3644,6 +3659,13 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
         const auto* wolf = reinterpret_cast<const EnWf*>(attack->actor);
         const auto affix = Tesseract_CreatureAffix(attack->actor);
         const u32 frame = gPlayState->gameplayFrames;
+        // Claws registered on the last visible update still need a clear path at contact.
+        if (affix == TESS_CREATURE_LOST_TRAIL && attack == &wolf->colliderSpheres.base) {
+            auto* play = gPlayState;
+            return target && CastOwnerActive(play, attack->actor) && FormationCombatLive(play) &&
+                   !play->roomCtx.status && WolfosSight(play, *attack->actor, GET_PLAYER(play)->actor) &&
+                   (target == &GET_PLAYER(play)->actor || WolfosSight(play, *attack->actor, *target));
+        }
         if (attack == &wolf->colliderSpheres.base &&
             ((affix == TESS_CREATURE_REARING && !EnWf_RearingClawsFresh(wolf, frame)) ||
              (affix == TESS_CREATURE_MOONSTRUCK && frame - wolf->affixClawFrame != 1u))) {
@@ -6511,6 +6533,42 @@ bool WolfosLaneUnoccupied(PlayState* play, Actor* wolf, Vec3f from, Vec3f to) {
     return true;
 }
 
+TesseractPackOrder WolfosSightOrder(PlayState* play, Actor* wolf, Vec3f& destination) {
+    auto& sight = current.sight;
+    auto& native = *reinterpret_cast<EnWf*>(wolf);
+    const bool jumping = native.action == WOLFOS_ACTION_TURN_TOWARDS_PLAYER &&
+                         !(wolf->flags & ACTOR_FLAG_ATTACHED_TO_ARROW);
+    if (!CastOwnerActive(play, wolf) || !FormationCombatLive(play) || play->roomCtx.status || wolf->freezeTimer ||
+        (!PackLeadStanding(wolf) && !jumping) || native.action == WOLFOS_ACTION_WAIT_TO_APPEAR) {
+        sight = {};
+        return TESS_PACK_NO_ORDER;
+    }
+    auto& player = GET_PLAYER(play)->actor;
+    if (WolfosSight(play, *wolf, player)) {
+        sight.bearing = Actor_WorldYawTowardActor(wolf, &player);
+        sight.seen = true;
+        sight.ticks = 0;
+        return TESS_PACK_NO_ORDER;
+    }
+    // An airborne somersault retains its momentum. Start the sweep only on landing.
+    if (jumping && !(wolf->bgCheckFlags & BGCHECKFLAG_GROUND)) return TESS_PACK_LOOK;
+    // A single sweep around the last visible bearing. Stay still until sight returns.
+    if (sight.seen) {
+        sight.seen = false;
+        sight.ticks = 32;
+        Tesseract_CreatureTell(play, wolf);
+    } else if (!sight.ticks && native.action != WOLFOS_ACTION_PACK_MOVE) {
+        sight.bearing = wolf->shape.rot.y;
+    }
+    s16 yaw = sight.bearing;
+    if (sight.ticks) {
+        --sight.ticks;
+        yaw += static_cast<s16>(Math_SinS((32 - sight.ticks) * 0x800) * 0x2000);
+    }
+    destination = Along(wolf->world.pos, yaw, 40.0f);
+    return TESS_PACK_LOOK;
+}
+
 // Compare both shooting positions against the same live approach, so movement of the
 // target or the packmate alone cannot earn the shot.
 bool CrossfireAngle(Vec3f target, Vec3f peer, Vec3f origin, Vec3f goal) {
@@ -7046,6 +7104,10 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
     const auto affix = PackAffix(play);
     Actor* named = current.members[0].actor;
     const auto terrainAffix = Tesseract_CreatureAffix(named);
+    if (actor && actor == named && actor->id == ACTOR_EN_WF &&
+        terrainAffix == TESS_CREATURE_LOST_TRAIL) {
+        return WolfosSightOrder(play, actor, *destination);
+    }
     if (actor && actor == named && actor->id == ACTOR_EN_WF && terrainAffix == TESS_CREATURE_CROSSFIRE) {
         return CrossfireOrder(play, actor, ready, *destination);
     }
@@ -8396,8 +8458,11 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
 }
 
 static f32 ResistMovementSlow(PlayState* play, const Actor* fighter, f32 speed) {
-    const int resistance = Tesseract_SafePassageResistance(play, FighterId(play, fighter), fighter);
-    return speed + (1.0f - speed) * (resistance * 0.01f);
+    const u8 id = FighterId(play, fighter);
+    const int resistance = Tesseract_SafePassageResistance(play, id, fighter);
+    const f32 adjusted = speed + (1.0f - speed) * (resistance * 0.01f);
+    const int stability = Tesseract_HammersongResistance(play, id, fighter);
+    return adjusted + (1.0f - adjusted) * (stability * 0.01f);
 }
 
 extern "C" f32 Tesseract_CreatureElementSpeed(PlayState* play, const Actor* fighter) {

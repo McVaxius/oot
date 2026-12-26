@@ -441,6 +441,14 @@ struct FieldResistanceGrant {
     u8 ticks;
 };
 std::array<FieldResistanceGrant, TESS_RECRUIT_COUNT> wardingBell{}, safePassage{};
+struct HammersongGrant {
+    FieldResistanceGrant protection;
+    Actor* darunia;
+    u32 copy;
+    s16 scene;
+    u8 recipient;
+    u32 lastTick;
+} hammersong;
 struct LightReturnsGrant {
     FieldResistanceGrant protection;
     const Actor* caster;
@@ -650,6 +658,17 @@ bool LiveWardensAnswer(PlayState* play) {
            LivingAlly(play, grant.recipient) == grant.protection.recipient &&
            (grant.recipient != TESS_RECRUIT_NONE || !(GET_PLAYER(play)->stateFlags1 & PLAYER_STATE1_DEAD)) &&
            TesseractGear::WornWardensAnswerCopy() == grant.copy;
+}
+
+bool LiveHammersong(PlayState* play) {
+    const auto& grant = hammersong;
+    return grant.copy && !Tesseract_TrialRunning() && !play->roomCtx.status && !play->transitionTrigger &&
+           !play->transitionMode && grant.scene == play->sceneNum && grant.protection.room == play->roomCtx.curRoom.num &&
+           (grant.protection.ticks || grant.lastTick == play->gameplayFrames) &&
+           LivingAlly(play, TESS_RECRUIT_DARUNIA) == grant.darunia &&
+           LivingAlly(play, grant.recipient) == grant.protection.recipient &&
+           (grant.recipient != TESS_RECRUIT_NONE || !(GET_PLAYER(play)->stateFlags1 & PLAYER_STATE1_DEAD)) &&
+           TesseractGear::WornHammersongCopy() == grant.copy;
 }
 
 bool LiveLightReturns(PlayState* play) {
@@ -5159,6 +5178,7 @@ void Forget(void* ref) {
         if (ally.pending == ref || ally.ward.recipient == ref) ally = {};
     }
     if (ref == circleGuard.protection.recipient) circleGuard = {};
+    if (ref == hammersong.darunia || ref == hammersong.protection.recipient) hammersong = {};
     if (ref == wardensAnswer.wearer || ref == wardensAnswer.protection.recipient) wardensAnswer = {};
     if (ref == lightReturns.caster || ref == lightReturns.protection.recipient) lightReturns = {};
     if (auto* rauru = active[TESS_RECRUIT_RAURU]; rauru && ref == rauru->lightReturnsBubble) {
@@ -5446,6 +5466,11 @@ void Register() {
         if (circleGuard.protection.recipient &&
             (!LiveCircleGuard(gPlayState) || (resistanceTick && frame != circleGuard.protection.frame &&
                                              --circleGuard.protection.ticks == 0))) circleGuard = {};
+        if (hammersong.copy) {
+            auto& grant = hammersong.protection;
+            if (!LiveHammersong(gPlayState)) hammersong = {};
+            else if (resistanceTick && frame != grant.frame && grant.ticks && !--grant.ticks) hammersong.lastTick = frame;
+        }
         if (lightReturns.protection.recipient &&
             (!LiveLightReturns(gPlayState) || (resistanceTick && frame != lightReturns.protection.frame &&
                                              --lightReturns.protection.ticks == 0))) lightReturns = {};
@@ -5482,6 +5507,7 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
         TesseractGear::ClearRuneplated();
         watchfulFriend = {};
+        hammersong = {};
         lightReturns = {};
         relayCleave = {};
         circleGuard = {};
@@ -5896,6 +5922,7 @@ void Tesseract_ClearGearDefense(u8 fighter) {
     Tesseract_ForgetRookVictim(fighter);
     Tesseract_ClearBorrowedShield(fighter);
     Tesseract_ClearWatchfulFriend(fighter);
+    Tesseract_ClearHammersong(fighter);
     Tesseract_ClearWardensAnswer(fighter);
     if (fighter == TESS_RECRUIT_SARIA) TesseractGear::ClearOverwatcher();
     if (fighter == TESS_RECRUIT_NABOORU) TesseractGear::ClearCircleGuard();
@@ -6021,6 +6048,7 @@ Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {
 
 void Tesseract_EndTrialTechniques(u8 fighter) {
     relayCleave = {};
+    hammersong = {};
     TesseractGear::ClearWardensAnswer();
     sharedTorchReveals.clear();
     sharedTorchWards.fill({});
@@ -6040,18 +6068,13 @@ void Tesseract_EndTrialTechniques(u8 fighter) {
     }
 }
 
-void Tesseract_SteadyDaruniaAlly(PlayState* play, Actor& darunia) {
-    if (!FieldActive(play) || regrouping || !Mastered(TESS_RECRUIT_DARUNIA) ||
-        LivingAlly(play, TESS_RECRUIT_DARUNIA) != &darunia) {
-        return;
-    }
+static Actor* AdjacentDaruniaAlly(PlayState* play, Actor& darunia, u8& recipientId) {
     const auto& party = gSaveContext.ship.tesseract.activeParty;
     const u8 ids[] = { TESS_RECRUIT_NONE, party[0], party[1] };
     Vec3f from = darunia.world.pos;
     from.y += 36.0f;
     float closest = 70.0f;
     Actor* recipient = nullptr;
-    u8 recipientId = TESS_RECRUIT_NONE;
     for (u8 id : ids) {
         if (id == TESS_RECRUIT_DARUNIA || id == TESS_RECRUIT_NAVI) continue;
         Actor* ally = LivingAlly(play, id);
@@ -6065,10 +6088,42 @@ void Tesseract_SteadyDaruniaAlly(PlayState* play, Actor& darunia) {
             recipientId = id;
         }
     }
+    return recipient;
+}
+
+void Tesseract_SteadyDaruniaAlly(PlayState* play, Actor& darunia) {
+    if (!FieldActive(play) || regrouping || !Mastered(TESS_RECRUIT_DARUNIA) ||
+        LivingAlly(play, TESS_RECRUIT_DARUNIA) != &darunia) {
+        return;
+    }
+    u8 recipientId = TESS_RECRUIT_NONE;
+    Actor* recipient = AdjacentDaruniaAlly(play, darunia, recipientId);
     if (recipient) {
         steadyAlly = { &darunia, recipient, play->gameplayFrames, recipientId };
         Spark(play, recipient->focus.pos, { 255, 165, 70, 255 });
     }
+}
+
+void Tesseract_HammersongBreak(PlayState* play, Actor& darunia) {
+    if (!FieldActive(play) || Tesseract_TrialRunning() || LivingAlly(play, TESS_RECRUIT_DARUNIA) != &darunia) return;
+    const u32 copy = TesseractGear::WornHammersongCopy();
+    if (!copy) return;
+    u8 id = TESS_RECRUIT_NONE;
+    if (Actor* ally = AdjacentDaruniaAlly(play, darunia, id)) {
+        hammersong = { { ally, play->gameplayFrames, play->roomCtx.curRoom.num, TesseractGear::HammersongTicks },
+                       &darunia, copy, play->sceneNum, id, 0 };
+        Spark(play, ally->focus.pos, { 255, 210, 94, 255 });
+    }
+}
+
+void Tesseract_ClearHammersong(u8 fighter) {
+    if (fighter == TESS_RECRUIT_DARUNIA || fighter == hammersong.recipient) hammersong = {};
+}
+
+int Tesseract_HammersongResistance(PlayState* play, u8 fighter, const Actor* recipient) {
+    return recipient && hammersong.protection.recipient == recipient && hammersong.recipient == fighter &&
+           FieldActive(play) && play->gameplayFrames != hammersong.protection.frame && LiveHammersong(play)
+               ? TesseractGear::HammersongPercent : 0;
 }
 
 extern "C" const Actor* Tesseract_PeekLeadSteady(PlayState* play, u32* grantFrame) {

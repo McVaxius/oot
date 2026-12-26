@@ -30,7 +30,7 @@ enum Effect {
     OverwatcherFollowup = 96, WatchfulFriendSpellWard = 97, IceEscapeProgress = 98,
     HollowGuardRecovery = 99, BrokenRhythmRecovery = 100, RuneplatedSpellWard = 101,
     WardensAnswerSpellWard = 102, OpeningCutDamage = 103,
-    ShelteredFlameDuration = 105, BorrowedShieldDuration = 106,
+    HammersongMovement = 104, ShelteredFlameDuration = 105, BorrowedShieldDuration = 106,
     HammerbeatRecovery = 107,
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     RelayCleaveStagger = 111, TremorMailImpact = 112,
@@ -213,6 +213,9 @@ constexpr u8 RuneplatedTicks = 40;
 constexpr int RuneplatedResistancePercent = 20;
 u32 WornRuneplatedCopy();
 void ClearRuneplated();
+constexpr u8 HammersongTicks = 60;
+constexpr int HammersongPercent = 25;
+u32 WornHammersongCopy();
 u32 WornHammerbeatCopy();
 u32 WornSplitGuardCopy();
 u32 WornSlowAndSureCopy();

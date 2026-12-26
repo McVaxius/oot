@@ -224,6 +224,8 @@ void ForgeBreak(PlayState* play, Darunia& d, Actor* target, bool fresh = true) {
     if (d.forgeCopy == TesseractGear::WornOpeningCutCopy()) {
         contact->opened = true;
         contact->ready = false;
+    } else if (d.forgeCopy == TesseractGear::WornHammersongCopy()) {
+        Tesseract_HammersongBreak(play, d.actor);
     } else if (fresh && d.forgeCopy == TesseractGear::WornSplitGuardCopy() && LivingHammerOwner(play, d) &&
                !(contact->damage & OtherHit)) {
         // A single mark on this enemy, even if two shield elements broke together.
@@ -546,6 +548,7 @@ void StartSwing(PlayState* play, Darunia& d, bool burst) {
     d.quickRecovery = beat && d.nextRecovery == beat;
     d.nextRecovery = 0;
     u32 copy = Tesseract_TrialRunning() ? 0 : TesseractGear::WornOpeningCutCopy();
+    if (!copy && !Tesseract_TrialRunning()) copy = TesseractGear::WornHammersongCopy();
     if (!copy && !Tesseract_TrialRunning()) copy = TesseractGear::WornSplitGuardCopy();
     if (!copy) copy = d.staggerCopy;
     for (auto& contact : d.forge) {

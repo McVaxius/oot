@@ -1703,6 +1703,10 @@ void EnWf_Die(EnWf* this, PlayState* play) {
 }
 
 void func_80B36F40(EnWf* this, PlayState* play) {
+    if (this->action == WOLFOS_ACTION_PACK_MOVE && this->packOrder == TESS_PACK_LOOK) {
+        this->unk_4D4.y = 0;
+        return;
+    }
     if ((this->action == WOLFOS_ACTION_WAIT) && (this->unk_2E2 != 0)) {
         this->unk_4D4.y = Math_SinS(this->unk_2E2 * 4200) * 8920.0f;
     } else if (this->action != WOLFOS_ACTION_STUNNED) {
@@ -2781,7 +2785,9 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
 
     f32 speed = 0.0f;
     s16 yaw = actor->yawTowardsPlayer;
-    if (order != TESS_PACK_HOLD && order != TESS_PACK_WALLGUARD) {
+    if (order == TESS_PACK_LOOK) {
+        yaw = Actor_WorldYawTowardPoint(actor, &destination);
+    } else if (order != TESS_PACK_HOLD && order != TESS_PACK_WALLGUARD) {
         const f32 distance = Math_Vec3f_DistXZ(&actor->world.pos, &destination);
         const bool straightRetreat = order == TESS_PACK_RETREAT &&
             (affix == TESS_CREATURE_CROWDSHY || affix == TESS_CREATURE_BROKEN_PATTERN ||
@@ -2829,9 +2835,9 @@ static void EnWf_TryPackOrder(EnWf* this, PlayState* play) {
     this->slashStatus = 0;
     actor->speedXZ = speed;
     actor->world.rot.y = yaw;
-    const s16 facing = speed == 0.0f || order == TESS_PACK_COVER || order == TESS_PACK_RETREAT ||
-                               order == TESS_PACK_HURRIED_RETREAT
-                           ? actor->yawTowardsPlayer : yaw;
+    const bool facePlayer = (speed == 0.0f && order != TESS_PACK_LOOK) || order == TESS_PACK_COVER ||
+                            order == TESS_PACK_RETREAT || order == TESS_PACK_HURRIED_RETREAT;
+    const s16 facing = facePlayer ? actor->yawTowardsPlayer : yaw;
     Math_ScaledStepToS(&actor->shape.rot.y, facing, 0x1800);
     EnWf_SetupAction(this, EnWf_PackMove);
 }
@@ -3215,7 +3221,8 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
 
     if (this->actor.colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC) {
-        EnWf_TryPackOrder(this, play);
+        const bool trailLeap = affix == TESS_CREATURE_LOST_TRAIL && this->action == WOLFOS_ACTION_TURN_TOWARDS_PLAYER;
+        if (!trailLeap) EnWf_TryPackOrder(this, play);
         if (this->action == WOLFOS_ACTION_HAUNTBOUND_DRIFT) EnWf_SteerHauntbound(this, play, affix);
         if (affix == TESS_CREATURE_RIPHUNTER || affix == TESS_CREATURE_GRUDGING || affix == TESS_CREATURE_POUCHSNIFF) {
             EnWf_UpdateDirectedHunt(this, play, affix);
@@ -3245,8 +3252,23 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         this->actor.speedXZ = speed;
         const f32 size = affix == TESS_CREATURE_DIMINUTIVE ? TESS_CREATURE_DIMINUTIVE_SCALE : 1.0f;
         Actor_UpdateBgCheckInfo(play, &this->actor, 32.0f * size, 30.0f * size, 60.0f * size, 0x1D);
-        if (affix != TESS_CREATURE_ORDINARY && this->actor.colChkInfo.health) EnWf_TryAffix(this, play, affix);
-        this->actionFunc(this, play);
+        // Check the actual landing before the native somersault can face Link or start a slash.
+        bool blindLeap = false;
+        if (trailLeap) {
+            if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
+                EnWf_TryPackOrder(this, play);
+            } else {
+                Vec3f unused;
+                blindLeap = Tesseract_CreaturePackOrder(play, &this->actor, false, false, &unused) == TESS_PACK_LOOK;
+            }
+        }
+        if (blindLeap) {
+            this->slashStatus = 0;
+            SkelAnime_Update(&this->skelAnime);
+        } else {
+            if (affix != TESS_CREATURE_ORDINARY && this->actor.colChkInfo.health) EnWf_TryAffix(this, play, affix);
+            this->actionFunc(this, play);
+        }
         if (this->echoingPhase == WOLFOS_ECHOING_PURSUIT && this->action == WOLFOS_ACTION_SLASH) {
             if (EnWf_EchoingReady(this, play) && EnWf_EchoingInReach(this, play)) {
                 EnWf_StartEchoingTell(this, play);
@@ -3266,7 +3288,11 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
                 Audio_PlayActorSound2(&this->actor, NA_SE_EN_WOLFOS_CRY);
             }
         }
-        func_80B36F40(this, play);
+        if (blindLeap) {
+            this->unk_4D4.y = 0;
+        } else {
+            func_80B36F40(this, play);
+        }
         if (affix == TESS_CREATURE_RESTLESS) EnWf_RecoverRestlessStamina(this, motion, wasGrounded);
     }
 
