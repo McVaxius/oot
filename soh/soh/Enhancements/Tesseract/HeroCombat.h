@@ -26,6 +26,7 @@ void Tesseract_HeroDamageLanded(Actor* target);
 bool Tesseract_HeroQuickCast(PlayState* play, Player* player);
 void Tesseract_HeroUpdateHandling(PlayState* play, Player* player, Input* input);
 bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* recoilPlaySpeed);
+bool Tesseract_HeroSpendCounterweight(PlayState* play, Player* player);
 void Tesseract_HeroEarlyParryStrike(PlayState* play, Player* player);
 bool Tesseract_HeroShieldCounterReady(const PlayState* play, const Actor* target);
 void Tesseract_HeroEvaded(PlayState* play, Player* player);

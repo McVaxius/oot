@@ -34,7 +34,8 @@ enum Effect {
     HammerbeatRecovery = 107,
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     RelayCleaveStagger = 111, TremorMailImpact = 112,
-    RooksTradeHeal = 113, BracedVolleyStagger = 115, PaleNotchWindup = 120, AllEffectCount
+    RooksTradeHeal = 113, BracedVolleyStagger = 115, CounterweightWindup = 116, PaleNotchWindup = 120,
+    CityWallGuardDuration = 121, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -233,7 +234,12 @@ u32 WornWardensAnswerCopy();
 void ClearWardensAnswer();
 constexpr u8 BorrowedShieldTicks = 20;
 u32 WornBorrowedShieldCopy();
+constexpr u32 CityWallWindow = 120;
+constexpr int CityWallGuardTicks = 12;
+u32 WornCityWallCopy();
 u32 WornOpeningCutCopy();
+u32 WornCounterweightCopy();
+void ClearCounterweight(u32 copy);
 void ClearForgeBreak();
 s32 EmptyHallAimBonus();
 bool WornWardingBell(u8 fighter);

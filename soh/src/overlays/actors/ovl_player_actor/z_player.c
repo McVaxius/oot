@@ -4760,11 +4760,15 @@ int func_8083816C(s32 arg0) {
     return (arg0 == 4) || (arg0 == 7) || (arg0 == 12);
 }
 
-void func_8083819C(Player* this, PlayState* play) {
-    if (GameInteractor_Should(VB_BURN_SHIELD, this->currentShield == PLAYER_SHIELD_DEKU, this)) {
+void func_8083819C(Player* this, PlayState* play, s32 shieldContact) {
+    s32 dekuShield = this->currentShield == PLAYER_SHIELD_DEKU;
+    if (GameInteractor_Should(VB_BURN_SHIELD, dekuShield, this)) {
         Actor_Spawn(&play->actorCtx, play, ACTOR_ITEM_SHIELD, this->actor.world.pos.x, this->actor.world.pos.y,
                     this->actor.world.pos.z, 0, 0, 0, 1);
-        Inventory_DeleteEquipment(play, EQUIP_TYPE_SHIELD);
+        u8 removed = Inventory_DeleteEquipment(play, EQUIP_TYPE_SHIELD);
+        if (shieldContact && dekuShield && removed == EQUIP_VALUE_SHIELD_DEKU) {
+            Tesseract_CityWallShieldBroken(play, this);
+        }
         Message_StartTextbox(play, 0x305F, NULL);
     }
 }
@@ -4911,7 +4915,7 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 }
 
                 if (sp64 && (this->shieldQuad.info.acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_FIRE)) {
-                    func_8083819C(this, play);
+                    func_8083819C(this, play, true);
                 }
 
                 if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && sp64 &&
@@ -11842,7 +11846,7 @@ void Player_UpdateBodyBurn(PlayState* play, Player* this) {
     spawnedFlame = false;
     timerPtr = this->bodyFlameTimers;
 
-    func_8083819C(this, play);
+    func_8083819C(this, play, false);
 
     for (i = 0; i < PLAYER_BODYPART_MAX; i++, timerPtr++) {
         timerStep = sp58 + sp54;
@@ -15322,7 +15326,16 @@ void Player_Action_808502D0(Player* this, PlayState* play) {
         if (gSaveContext.ship.tesseractEnabled && this->skelAnime.curFrame == 0.0f) {
             Tesseract_HeroEarlyParryStrike(play, this);
         }
-        if (LinkAnimation_Update(play, &this->skelAnime)) {
+        const f32 playSpeed = this->skelAnime.playSpeed;
+        const f32 step = playSpeed * (R_UPDATE_RATE * 0.5f);
+        const s32 motion = this->meleeWeaponAnimation;
+        const bool shortenWindup = gSaveContext.ship.tesseractEnabled && this->skelAnime.curFrame == 0.0f &&
+            (motion == PLAYER_MWA_HAMMER_FORWARD || motion == PLAYER_MWA_HAMMER_SIDE) &&
+            step > 0.0f && step < sp44->unk_0C && Tesseract_HeroSpendCounterweight(play, this);
+        if (shortenWindup) this->skelAnime.playSpeed = playSpeed * 2.0f;
+        const s32 animDone = LinkAnimation_Update(play, &this->skelAnime);
+        if (shortenWindup) this->skelAnime.playSpeed = playSpeed;
+        if (animDone) {
             if (!Player_ActionHandler_7(this, play)) {
                 u8 sp43 = this->skelAnime.movementFlags;
                 LinkAnimationHeader* sp3C;

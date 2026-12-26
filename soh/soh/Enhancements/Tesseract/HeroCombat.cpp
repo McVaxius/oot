@@ -93,6 +93,21 @@ struct NarrowLedgeState {
 };
 NarrowLedgeState narrowLedge;
 
+struct CounterweightState {
+    u32 copy;
+    s8 room;
+};
+CounterweightState counterweight;
+
+bool CounterweightLive(PlayState* play) {
+    const auto* player = play ? GET_PLAYER(play) : nullptr;
+    return counterweight.copy && player && gSaveContext.health > 0 &&
+        !(player->stateFlags1 & PLAYER_STATE1_DEAD) && !play->roomCtx.status &&
+        !play->transitionTrigger && !play->transitionMode && !Tesseract_TrialRunning() &&
+        counterweight.room == play->roomCtx.curRoom.num &&
+        counterweight.copy == TesseractGear::WornCounterweightCopy();
+}
+
 bool NarrowLedgePlayable(PlayState* play, const Player* player) {
     return player && player == GET_PLAYER(play) && gSaveContext.health > 0 &&
            !(player->stateFlags1 & PLAYER_STATE1_DEAD) && !play->roomCtx.status &&
@@ -113,6 +128,27 @@ void PruneNarrowLedge(PlayState* play) {
 bool Hostile(const Actor* actor) {
     return actor && actor->update && actor->colChkInfo.health && (actor->flags & ACTOR_FLAG_HOSTILE) &&
            (actor->category == ACTORCAT_ENEMY || actor->category == ACTORCAT_BOSS);
+}
+
+void RecordCounterweight(PlayState* play, Player& player, const ColliderInfo& shield) {
+    const u32 copy = TesseractGear::WornCounterweightCopy();
+    if (!copy || !Tesseract_FieldActive(play) || !(player.actor.bgCheckFlags & BGCHECKFLAG_GROUND)) return;
+
+    const auto* attack = shield.acHit;
+    const auto* contact = shield.acHitInfo;
+    const auto* enemy = attack->actor;
+    if (enemy->id != ACTOR_EN_WF || !Hostile(enemy) || enemy->room != play->roomCtx.curRoom.num ||
+        Tesseract_CreatureAffix(enemy) != TESS_CREATURE_HULKING ||
+        contact->toucher.effect != HIT_SPECIAL_EFFECT_KNOCKBACK ||
+        (attack->atFlags & (AT_HIT | AT_BOUNCED)) != (AT_HIT | AT_BOUNCED) ||
+        attack->at != &player.actor || contact->atHit != &player.shieldQuad.base ||
+        contact->atHitInfo != &shield || !(contact->toucherFlags & TOUCH_HIT)) return;
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(enemy);
+    if (attack == &wolf.colliderSpheres.base &&
+        (contact == &wolf.colliderSpheresElements[0].info || contact == &wolf.colliderSpheresElements[1].info)) {
+        counterweight = { copy, play->roomCtx.curRoom.num };
+    }
 }
 
 void PruneReturningGuard(PlayState* play) {
@@ -241,6 +277,7 @@ void Reset() {
     comboHits = 0;
     returningGuard = {};
     narrowLedge = {};
+    counterweight = {};
 }
 
 void RegisterHero() {
@@ -251,6 +288,7 @@ void RegisterHero() {
     hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         PruneReturningGuard(gPlayState);
         PruneNarrowLedge(gPlayState);
+        if (counterweight.copy && !CounterweightLive(gPlayState)) counterweight = {};
     });
 }
 static RegisterShipInitFunc registerHero(RegisterHero);
@@ -481,6 +519,7 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
     if (recoilPlaySpeed && shieldBlock) {
         const f32 extra = TesseractGear::GuardHitStaggerPercent() * 0.01f;
         if (player->linearVelocity < 0.0f) {
+            RecordCounterweight(play, *player, shield);
             const f32 pressure = Tesseract_WaitingBladeGuardScale(play, shield.acHit, shield.acHitInfo);
             player->linearVelocity *= (1.0f + extra) * pressure;
         }
@@ -535,6 +574,17 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
         Tesseract_CreaturePackmateParried(play, shield.acHit, shield.acHitInfo);
     }
     return Tesseract_CanUseTechnique(0, TESS_ACTION_MASTERY);
+}
+
+void TesseractGear::ClearCounterweight(u32 copy) {
+    if (counterweight.copy == copy) counterweight = {};
+}
+
+extern "C" bool Tesseract_HeroSpendCounterweight(PlayState* play, Player* player) {
+    if (!CounterweightLive(play) || player != GET_PLAYER(play) || !Tesseract_FieldActive(play) ||
+        player->heldItemAction != PLAYER_IA_HAMMER || !(player->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) return false;
+    counterweight = {};
+    return true;
 }
 
 extern "C" void Tesseract_HeroEarlyParryStrike(PlayState* play, Player* player) {

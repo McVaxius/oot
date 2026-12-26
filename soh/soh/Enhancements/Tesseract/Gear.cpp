@@ -106,7 +106,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
                                   "Guard break follow-up", "Guard break stability", "Fire resist duration", "Individual ward duration", "Hammer recovery", "", "Next ally stagger", "Stationary block",
                                    "Greatblade stagger", "Counter impact",
-                                   "Counter heal", "", "Stationary shot stagger", "", "", "", "", "Stalfos windup" };
+                                   "Counter heal", "", "Stationary shot stagger", "Hammer windup", "", "", "", "Stalfos windup",
+                                   "Guard duration" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -143,7 +144,8 @@ enum class Stream : u32 {
     BossHammerbeatPrefix = 96,
     BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99,
     BossRelayCleavePrefix = 100, BossTremorMailPrefix = 101,
-    BossRooksTradeSuffix = 102, BossBracedVolleyPrefix = 104, BossPaleNotchPrefix = 108
+    BossRooksTradeSuffix = 102, BossBracedVolleyPrefix = 104, BossCounterweightPrefix = 105, BossPaleNotchPrefix = 108,
+    BossCityWallSuffix = 110
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -275,6 +277,8 @@ constexpr u8 RelayCleaveId = 52;
 constexpr u8 TremorMailId = 56;
 constexpr u16 ForgeDefenseRules = 122;
 constexpr u8 RooksTradeId = 76;
+constexpr u16 CounterweightRules = 124;
+constexpr u8 CounterweightId = 57;
 constexpr u16 BracedVolleyRules = 123;
 constexpr u8 BracedVolleyId = 53;
 constexpr u16 PaleNotchRules = 129;
@@ -422,6 +426,10 @@ constexpr PrefixEntry Prefixes[] = {
 static_assert(ARRAY_COUNT(Prefixes) == RuneplatedId);
 
 static const PrefixEntry* PrefixFor(u8 prefix) {
+    static constexpr PrefixEntry counterweight{
+        "Counterweight", "After shove: shorter hammer windup", CounterweightWindup, BaseBit(TESS_GUARD_HAMMER), Rare,
+    };
+    if (prefix == CounterweightId) return &counterweight;
     static constexpr PrefixEntry bracedVolley{
         "Braced Volley", "Stationary Long Pin stagger +4 ticks", BracedVolleyStagger, BaseBit(TESS_FAIRY_BOW), Rare,
     };
@@ -563,6 +571,7 @@ static bool HigherAffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 }
 
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
+    if (prefix == CounterweightId && copy.tier[0] != Rare) return false;
     if ((prefix == HammersongId || prefix == PaleNotchId) && copy.tier[0] != Legendary) return false;
     if ((prefix == OpeningCutId || prefix == BracedVolleyId) && copy.tier[0] != Rare) return false;
     if (prefix == RuneplatedId || prefix == WardensAnswerId) {
@@ -694,6 +703,8 @@ constexpr u8 WatchfulFriendId = 42;
 constexpr u16 WatchfulFriendRules = 105;
 constexpr u8 BorrowedShieldId = 51;
 constexpr u16 BorrowedShieldRules = 113;
+constexpr u8 CityWallId = 78;
+constexpr u16 CityWallRules = 130;
 constexpr u8 SmallMercyId = 71;
 constexpr u8 AnsweredCallId = 80;
 constexpr u16 AnsweredCallRules = 86;
@@ -786,6 +797,9 @@ constexpr SuffixEntry SecondBreath = {
 constexpr SuffixEntry SmallMercy = {
     "of the Small Mercy", SmallMercyCleanse, 0, 0, BaseBit(TESS_PRISM_FOCUS), Legendary,
 };
+constexpr SuffixEntry CityWall = {
+    "of the City Wall", CityWallGuardDuration, 0, 0, BaseBit(TESS_KITE_SHIELD), Legendary,
+};
 constexpr SuffixEntry Redoubt = {
     "of the Redoubt", RedoubtImpactArmor, 0, 0, BaseBit(TESS_KITE_SHIELD), Legendary,
 };
@@ -841,6 +855,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == KeptVowId) return &KeptVow;
     if (suffix == AnsweredCallId) return &AnsweredCall;
     if (suffix == RedoubtId) return &Redoubt;
+    if (suffix == CityWallId) return &CityWall;
     if (suffix == CounterspellBellId) return &CounterspellBell;
     if (!suffix || suffix > ARRAY_COUNT(Suffixes)) return nullptr;
     const auto& entry = Suffixes[suffix - 1];
@@ -964,6 +979,12 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
                          "Once per encounter, follow a landed Counter Slam with another party hit on that foe "
                          "within 60 ticks. Restore 4 HP to its last victim.";
     }
+    if (copy.suffix == CityWallId) {
+        const auto bonus = std::to_string(CityWallGuardTicks);
+        if (compact) return "Shield burns: ally guard +" + bonus + "t";
+        return "When a blocked fire attack burns Link's Deku Shield, nearby allies have " +
+               std::to_string(CityWallWindow) + " ticks to start a guard that lasts " + bonus + " ticks longer.";
+    }
     if (copy.suffix == BorrowedShieldId) {
         const auto ticks = std::to_string(BorrowedShieldTicks);
         if (compact) return "Timed guard +" + ticks + "t";
@@ -1032,7 +1053,8 @@ Effect SuffixStat(const TesseractGearCopy& copy) {
 }
 
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
-    if (suffix == RooksTradeId && copy.tier[0] != Legendary) return false;
+    if ((suffix == RooksTradeId || suffix == CityWallId) &&
+        copy.tier[0] != Legendary) return false;
     if ((suffix == WatchfulFriendId || suffix == BorrowedShieldId || suffix == SlowAndSureId) &&
         copy.tier[0] != Rare) return false;
     if ((suffix == WinterDoorId || suffix == FarLanternId || suffix == RushingWaterId ||
@@ -1183,6 +1205,7 @@ bool Eligible(u8 fighter, u8 base) {
     return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
+    if (copy.prefix == CounterweightId && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == TremorMailId && fighter != TESS_RECRUIT_DARUNIA) return false;
     if ((copy.suffix == SlowAndSureId || copy.suffix == RooksTradeId) &&
         fighter != TESS_RECRUIT_DARUNIA) return false;
@@ -1210,7 +1233,8 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if (copy.suffix == RedoubtId && fighter != TESS_RECRUIT_NABOORU) return false;
     if (copy.suffix == SharedTorchId && fighter != TESS_RECRUIT_NAVI) return false;
     if (copy.suffix == SecondBreathId && fighter != TESS_RECRUIT_RAURU) return false;
-    if ((copy.suffix == ReturningGuardId || copy.suffix == BorrowedShieldId) && fighter != TESS_RECRUIT_NONE) {
+    if ((copy.suffix == ReturningGuardId || copy.suffix == BorrowedShieldId || copy.suffix == CityWallId) &&
+        fighter != TESS_RECRUIT_NONE) {
         return false;
     }
     return Eligible(fighter, copy.base) &&
@@ -1435,6 +1459,12 @@ u32 WornWatchfulFriendCopy() {
     return mirror && mirror->suffix == WatchfulFriendId && ValidSuffix(*mirror, WatchfulFriendId) ? mirror->id : 0;
 }
 
+u32 WornCounterweightCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < CounterweightRules) return 0;
+    const auto* hammer = Worn(TESS_RECRUIT_NONE, TESS_MAIN_HAND);
+    return hammer && hammer->prefix == CounterweightId && ValidPrefix(*hammer, CounterweightId) ? hammer->id : 0;
+}
+
 u32 WornOpeningCutCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < OpeningCutRules) return 0;
     const auto* hammer = Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
@@ -1610,6 +1640,14 @@ u32 WornBorrowedShieldCopy() {
                ? shield->id : 0;
 }
 
+u32 WornCityWallCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < CityWallRules) return 0;
+    const auto* shield = Worn(TESS_RECRUIT_NONE, TESS_OFF_HAND);
+    return shield && shield->suffix == CityWallId && shield->wearer == TESS_RECRUIT_NONE + 1 &&
+                   shield->slot == TESS_OFF_HAND && Eligible(TESS_RECRUIT_NONE, *shield) && ValidSuffix(*shield, CityWallId)
+               ? shield->id : 0;
+}
+
 u32 WornReturningGuardCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ReturningGuardRules) return 0;
     const auto* shield = Worn(TESS_RECRUIT_NONE, TESS_OFF_HAND);
@@ -1669,7 +1707,8 @@ static bool HasGuardDrawback(const TesseractGearCopy& copy) {
            (copy.prefix == HollowGuardPrefix || copy.suffix == BrokenRhythmSuffix);
 }
 
-static void RemoveBorrowedShieldSource(const TesseractGearCopy& copy) {
+static void InvalidateShieldSource(const TesseractGearCopy& copy) {
+    if (copy.suffix == CityWallId) Tesseract_InvalidateCityWall(copy.id);
     if (copy.suffix == BorrowedShieldId) Tesseract_ClearBorrowedShield(TESS_RECRUIT_NONE);
     if (copy.wearer && (copy.suffix == SharedTorchId || copy.artifact == static_cast<u8>(ArtifactEffect::SolarAegis))) {
         Tesseract_ClearBorrowedShield(static_cast<u8>(copy.wearer - 1), true);
@@ -1694,7 +1733,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
     if (c->prefix == OverwatcherId && (c->wearer != fighter + 1 || c->slot != slot)) ClearOverwatcher();
     if (c->wearer && c->wearer != fighter + 1) Tesseract_InvalidateMarkedFocusCopy(c->id);
     if (auto* prior = Worn(fighter, slot)) {
-        if (prior != c) RemoveBorrowedShieldSource(*prior);
+        if (prior != c) InvalidateShieldSource(*prior);
         if (prior != c) Tesseract_InvalidateMarkedFocusCopy(prior->id);
         if (prior != c && prior->prefix == LightReturnsId) Tesseract_InvalidateLightReturns(prior->id);
         if (prior != c && prior->suffix == SharedWellId) InvalidateSharedWellCopy(prior->id);
@@ -1719,11 +1758,12 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->prefix == WardNeedleId) ClearWardNeedle();
         if (prior != c && prior->prefix == CrazegripPrefix) ClearCrazegrip();
         if (prior != c && prior->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(prior->id);
+        if (prior != c && prior->prefix == CounterweightId) ClearCounterweight(prior->id);
         prior->wearer = 0;
     }
     if (base.twoHanded) {
         if (auto* off = Worn(fighter, TESS_OFF_HAND)) {
-            RemoveBorrowedShieldSource(*off);
+            InvalidateShieldSource(*off);
             if (off->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(off->id);
             if (HasGuardDrawback(*off)) ClearGuardDrawbacks();
             if (off->prefix == RuneplatedId) ClearRuneplated();
@@ -1741,7 +1781,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
 bool Unequip(u32 id) {
     auto* c = Find(id);
     if (!c || !c->wearer) return false;
-    RemoveBorrowedShieldSource(*c);
+    InvalidateShieldSource(*c);
     Tesseract_InvalidateMarkedFocusCopy(c->id);
     if (c->prefix == LightReturnsId) Tesseract_InvalidateLightReturns(c->id);
     if (c->suffix == SharedWellId) InvalidateSharedWellCopy(c->id);
@@ -1767,6 +1807,7 @@ bool Unequip(u32 id) {
     if (c->prefix == WardNeedleId) ClearWardNeedle();
     if (c->prefix == CrazegripPrefix) ClearCrazegrip();
     if (c->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(c->id);
+    if (c->prefix == CounterweightId) ClearCounterweight(c->id);
     if (c->wearer == TESS_RECRUIT_NABOORU + 1 && c->suffix == RedoubtId) Tesseract_InvalidateRedoubt();
     c->wearer = 0;
     return true;
@@ -2020,6 +2061,10 @@ std::string Detail(const TesseractGearCopy& c) {
         if (c.prefix == PaleNotchId) {
             value = "When Saria's Long Pin damages a grounded Stalfos that survives, its next grounded "
                     "downward slash takes two extra ticks to wind up.";
+        }
+        if (c.prefix == CounterweightId) {
+            value = "Shield a Hulking Wolfos shove with this hammer equipped. The next grounded Megaton Hammer "
+                    "swing skips one windup update.";
         }
         if (c.prefix == OverwatcherId) {
             value = "When Saria's aimed arrow interrupts a windup, the next hit on that foe by another "
@@ -2777,10 +2822,19 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         ValidPrefix(copy, BracedVolleyId) && Dice(Stream::BossBracedVolleyPrefix, claim)() % 3 == 0) {
         copy.prefix = BracedVolleyId;
     }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= CounterweightRules &&
+        (!copy.prefix || copy.prefix == static_cast<u8>(UncommonPrefix::Lowcenter)) &&
+        ValidPrefix(copy, CounterweightId) && Dice(Stream::BossCounterweightPrefix, claim)() % 3 == 0) {
+        copy.prefix = CounterweightId;
+    }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= PaleNotchRules &&
         (!copy.prefix || copy.prefix == static_cast<u8>(UncommonPrefix::Surechoke)) &&
         ValidPrefix(copy, PaleNotchId) && Dice(Stream::BossPaleNotchPrefix, claim)() % 3 == 0) {
         copy.prefix = PaleNotchId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= CityWallRules &&
+        !copy.suffix && ValidSuffix(copy, CityWallId) && Dice(Stream::BossCityWallSuffix, claim)() % 3 == 0) {
+        copy.suffix = CityWallId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

@@ -16,6 +16,8 @@ int Tesseract_HammersongResistance(PlayState* play, u8 fighter, const Actor* rec
 void Tesseract_ClearWardensAnswer(u8 fighter);
 void Tesseract_BorrowedShieldGuard(PlayState* play);
 void Tesseract_ClearBorrowedShield(u8 fighter, bool gearOnly = false);
+void Tesseract_InvalidateCityWall(u32 copy);
+int Tesseract_TakeCityWallGuard(PlayState* play, u8 fighter, Actor& recipient);
 int Tesseract_WardensAnswerResistance(PlayState* play, u8 fighter, const Actor* target, const Collider* attack);
 void Tesseract_SpendWardensAnswer(PlayState* play, const Actor* target, const Collider* attack);
 int Tesseract_WatchfulFriendResistance(PlayState* play, u8 fighter, const Actor* recipient);
@@ -63,6 +65,7 @@ void Tesseract_BeginRelayCollision(PlayState* play);
 bool Tesseract_FieldCanTarget(PlayState* play, const Actor* target);
 bool Tesseract_FieldHasWard(PlayState* play, u8 fighter);
 bool Tesseract_FieldIsGuarding(PlayState* play, u8 fighter);
+void Tesseract_CityWallShieldBroken(PlayState* play, Player* player);
 bool Tesseract_FieldActive(PlayState* play);
 bool Tesseract_FieldWindingUp(Actor* target);
 bool Tesseract_FieldTacticMatches(PlayState* play, Actor* target, u8 tactic, u32 attackDamageFlags);

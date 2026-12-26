@@ -106,6 +106,7 @@ struct Darunia {
     Actor* braceTarget;
     Actor* counterTarget;
     s16 braceTicks;
+    s16 cityWallBraceBonus;
     Vec3f planted;
     u32 plantedCopy, plantedSince, plantedFrame;
     TremorMail mail;
@@ -253,7 +254,7 @@ void StopSwing(Darunia& darunia) {
 
 void ClearBrace(Darunia& darunia) {
     darunia.rookBraceCopy = 0;
-    darunia.braceTicks = darunia.counterTicks = 0;
+    darunia.braceTicks = darunia.cityWallBraceBonus = darunia.counterTicks = 0;
     darunia.braceTarget = darunia.counterTarget = nullptr;
     darunia.perfectBrace = false;
 }
@@ -658,10 +659,11 @@ void Update(Actor* actor, PlayState* play) {
             (darunia.mail.impact && darunia.mail.impact != copy)) darunia.mail = {};
     }
     const bool braced = BracedContact(play, darunia);
-    const bool perfectBrace = braced && darunia.braceTicks >= BraceTicks - 8;
+    const s16 ordinaryBraceTicks = darunia.braceTicks - darunia.cityWallBraceBonus;
+    const bool perfectBrace = braced && ordinaryBraceTicks >= BraceTicks - 8;
     const int chipResistance = perfectBrace && !Tesseract_TrialRunning() ?
         TesseractGear::SuffixBonus(TESS_RECRUIT_DARUNIA, TesseractGear::UncommonSuffix::SturdySole) : 0;
-    const bool slowAndSure = braced && HeldThroughTell(play, darunia);
+    const bool slowAndSure = braced && ordinaryBraceTicks > 0 && HeldThroughTell(play, darunia);
     if (!Tesseract_UpdatePartyBody(play, *actor, darunia.body, TESS_RECRUIT_DARUNIA, braced, chipResistance,
                                    slowAndSure)) {
         Suspend(darunia);
@@ -683,6 +685,7 @@ void Update(Actor* actor, PlayState* play) {
         --darunia.braceTicks;
     }
     if (!darunia.braceTicks) {
+        darunia.cityWallBraceBonus = 0;
         darunia.braceTarget = nullptr;
         darunia.rookBraceCopy = 0;
     }
@@ -692,7 +695,7 @@ void Update(Actor* actor, PlayState* play) {
     if (staggered) {
         --darunia.body.thirdBeatStagger;
         if (darunia.braceTicks) {
-            darunia.braceTicks = 0;
+            darunia.braceTicks = darunia.cityWallBraceBonus = 0;
             darunia.braceTarget = nullptr;
         }
         // A released wave continues; an unreleased hammer swing cannot resume afterward.
@@ -731,8 +734,13 @@ void Update(Actor* actor, PlayState* play) {
                     darunia.walking = false;
                     darunia.braceTarget = darunia.target;
                     darunia.braceTicks = BraceTicks;
+                    darunia.cityWallBraceBonus = 0;
                     if (LivingHammerOwner(play, darunia)) {
                         darunia.rookBraceCopy = TesseractGear::WornRooksTradeCopy();
+                        if (!darunia.burst && !regrouping && !darunia.rookBraceCopy) {
+                            darunia.cityWallBraceBonus = Tesseract_TakeCityWallGuard(play, TESS_RECRUIT_DARUNIA, *actor);
+                            darunia.braceTicks += darunia.cityWallBraceBonus;
+                        }
                     }
                     darunia.signatureCooldown = TechniqueCooldown;
                 } else {
@@ -871,7 +879,7 @@ void ForgetActor(void* ref) {
     }
     if (companion->braceTarget == ref) {
         companion->braceTarget = nullptr;
-        companion->braceTicks = 0;
+        companion->braceTicks = companion->cityWallBraceBonus = 0;
     }
     if (companion->counterTarget == ref) {
         companion->counterTarget = nullptr;

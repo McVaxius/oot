@@ -371,6 +371,7 @@ struct Fighter {
         u8 health;
     } pivotHit{};
     Actor* brightchannelTarget{};
+    u8 cityWallGuardBonus{};
 };
 
 s16 actorId = -1;
@@ -570,6 +571,59 @@ Actor* LivingAlly(PlayState* play, u8 id) {
                  Tesseract_IsInParty(id) ? Tesseract_ActiveCompanion(id) : nullptr;
     return ally && !ally->init && ally->update && (ally->room < 0 || ally->room == play->roomCtx.curRoom.num) &&
                    (id == TESS_RECRUIT_NONE ? gSaveContext.health > 0 : ally->colChkInfo.health > 0) ? ally : nullptr;
+}
+
+constexpr u8 CityWallRecipients[] = {
+    TESS_RECRUIT_DARUNIA, TESS_RECRUIT_NABOORU, TESS_RECRUIT_BIGGORON, TESS_RECRUIT_COUNTERPART,
+};
+struct CityWallGrant {
+    Actor* wearer;
+    Actor* recipient;
+    u32 copy;
+    u32 frame;
+    u32 cycle;
+    s32 file;
+    s16 scene;
+    s8 room;
+};
+std::array<CityWallGrant, TESS_RECRUIT_COUNT> cityWallGrants{};
+
+bool CityWallAdjacent(PlayState* play, Actor& wearer, Actor& recipient) {
+    Vec3f end = recipient.world.pos;
+    end.y += 31.0f;
+    return Actor_WorldDistXZToActor(&wearer, &recipient) <= 64.0f &&
+           std::fabs(wearer.world.pos.y - recipient.world.pos.y) <= 32.0f &&
+           Clear(play, wearer.focus.pos, end);
+}
+
+bool LiveCityWall(PlayState* play, u8 id, const CityWallGrant& grant) {
+    return grant.copy && grant.wearer && grant.recipient && play && play == gPlayState && !Tesseract_TrialRunning() &&
+           !play->roomCtx.status && !play->transitionTrigger && !play->transitionMode &&
+           grant.scene == play->sceneNum && grant.room == play->roomCtx.curRoom.num &&
+           grant.cycle == gSaveContext.ship.tesseract.cycle && grant.file == gSaveContext.fileNum &&
+           play->gameplayFrames - grant.frame < TesseractGear::CityWallWindow &&
+           grant.wearer == LivingAlly(play, TESS_RECRUIT_NONE) &&
+           !(GET_PLAYER(play)->stateFlags1 & PLAYER_STATE1_DEAD) &&
+           LivingAlly(play, id) == grant.recipient && TesseractGear::WornCityWallCopy() == grant.copy;
+}
+
+bool PlainCityWallGuard(const Fighter& f) {
+    if (f.burst || f.ward || f.shieldStance.ticks) return false;
+    switch (f.kit->id) {
+        case TESS_RECRUIT_BIGGORON:
+            return f.action == TESS_ACTION_L10 && !f.forgeBarrierTicks;
+        case TESS_RECRUIT_COUNTERPART:
+            return f.action == TESS_ACTION_SIGNATURE;
+        case TESS_RECRUIT_NABOORU:
+            return f.action == TESS_ACTION_SIGNATURE && !f.mirrorProjectile && !f.mirrorPending && !f.solarWard.ticks &&
+                   !Tesseract_CanUseTechnique(TESS_RECRUIT_NABOORU, TESS_ACTION_PERSONAL) &&
+                   !(f.temperedGuard && Mastered(TESS_RECRUIT_NABOORU)) &&
+                   !TesseractGear::GuardedThoughtBonus() && !TesseractGear::WornCircleGuardCopy() &&
+                   !TesseractGear::WornWardensAnswerCopy() && !TesseractGear::WornWatchfulFriendCopy() &&
+                   !TesseractGear::WornHollowGuardCopy() && !TesseractGear::WornBrokenRhythmCopy();
+        default:
+            return false;
+    }
 }
 
 bool LiveAnsweredCall(PlayState* play, const Fighter& ruto) {
@@ -3580,6 +3634,9 @@ void Fire(PlayState* play, Fighter& f) {
             f.ward = f.action == TESS_ACTION_L100 ? 110 : 65;
         } else {
             f.guarding = f.burst ? 58 : shieldStance ? f.shieldStance.ticks : 23;
+            f.cityWallGuardBonus = !shieldStance && !mirrorReturn && PlainCityWallGuard(f) ?
+                                       Tesseract_TakeCityWallGuard(play, id, f.actor) : 0;
+            f.guarding += f.cityWallGuardBonus;
             if (id == TESS_RECRUIT_NABOORU && !Tesseract_TrialRunning()) {
                 f.answerGuardCopy = TesseractGear::WornWardensAnswerCopy();
                 f.guardDrawback.hollow = TesseractGear::WornHollowGuardCopy();
@@ -4118,6 +4175,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.lastInspected = nullptr;
     f.focusedMarkLocked = false;
     f.windup = f.flight = f.guarding = 0;
+    f.cityWallGuardBonus = 0;
     f.burst = false;
     f.protectRecovery = false;
     if (f.quickCounter && !f.follow) f.attack.base.atFlags &= ~AT_ON;
@@ -4164,6 +4222,7 @@ void ClearMastery(Fighter& f) {
 
 void Incapacitate(Fighter& f) {
     Cancel(f);
+    cityWallGrants[f.kit->id] = {};
     f.oathweight = {};
     f.crazegrip = {};
     f.answeredCall = {};
@@ -4736,6 +4795,7 @@ void Update(Actor* actor, PlayState* play) {
     ResolveMirrorReturn(play, f);
     UpdateKeptVow(play, f);
     if (f.guarding && --f.guarding == 0) {
+        f.cityWallGuardBonus = 0;
         if (f.guardDrawback.broken) ExtendGuardRecovery(f);
         // Stance holds Basic until this update. Preserve the spent delay beyond that hold,
         // without adding it twice for a late block or lengthening a canceled stance.
@@ -5171,6 +5231,10 @@ void ForgetSharedTorchActor(void* ref) {
 }
 
 void Forget(void* ref) {
+    for (u8 id : CityWallRecipients) {
+        auto& grant = cityWallGrants[id];
+        if (grant.wearer == ref || grant.recipient == ref) grant = {};
+    }
     if (relayCleave.owner == ref || relayCleave.selected == ref) relayCleave = {};
     else std::erase_if(relayCleave.hits, [ref](const RelayCleave::Hit& hit) { return hit.target == ref; });
     if (watchfulFriend.wearer == ref) watchfulFriend = {};
@@ -5371,6 +5435,11 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if (!gPlayState) return;
         FinishForgedHorizon(gPlayState);
+        // The stock shield-burn textbox can temporarily suspend ordinary guards.
+        for (u8 id : CityWallRecipients) {
+            auto& grant = cityWallGrants[id];
+            if (grant.copy && !LiveCityWall(gPlayState, id, grant)) grant = {};
+        }
         if (relayCleave.owner && (!LiveRelayCleave(gPlayState) ||
             (relayCleave.resolving && gPlayState->gameplayFrames != relayCleave.frame))) {
             relayCleave = {};
@@ -5507,6 +5576,7 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
         TesseractGear::ClearRuneplated();
         watchfulFriend = {};
+        cityWallGrants.fill({});
         hammersong = {};
         lightReturns = {};
         relayCleave = {};
@@ -5540,6 +5610,49 @@ void Register() {
 }
 static RegisterShipInitFunc registerFieldCompanions(Register);
 } // namespace
+
+extern "C" void Tesseract_CityWallShieldBroken(PlayState* play, Player* player) {
+    if (!FieldActive(play) || player != GET_PLAYER(play) || Tesseract_TrialRunning() ||
+        LivingAlly(play, TESS_RECRUIT_NONE) != &player->actor || player->currentShield != PLAYER_SHIELD_NONE) return;
+    const u32 copy = TesseractGear::WornCityWallCopy();
+    if (!copy) return;
+
+    const auto& shield = player->shieldQuad;
+    const Collider* attack = shield.info.acHit;
+    const ColliderInfo* element = shield.info.acHitInfo;
+    const Actor* threat = attack ? attack->actor : nullptr;
+    if (!threat || threat->init || !threat->update ||
+        (threat->room >= 0 && threat->room != play->roomCtx.curRoom.num) ||
+        shield.base.actor != &player->actor || shield.base.ac != threat ||
+        (shield.base.acFlags & (AC_HARD | AC_HIT | AC_BOUNCED)) != (AC_HARD | AC_HIT | AC_BOUNCED) ||
+        (shield.info.bumperFlags & BUMP_HIT) == 0 ||
+        (attack->atFlags & (AT_TYPE_ENEMY | AT_HIT | AT_BOUNCED)) != (AT_TYPE_ENEMY | AT_HIT | AT_BOUNCED) ||
+        attack->at != &player->actor || !element || element->toucher.effect != HIT_SPECIAL_EFFECT_FIRE ||
+        element->atHit != &shield.base || element->atHitInfo != &shield.info) return;
+
+    for (u8 id : CityWallRecipients) {
+        Actor* ally = LivingAlly(play, id);
+        if (!ally || !CityWallAdjacent(play, player->actor, *ally)) continue;
+        cityWallGrants[id] = { &player->actor, ally, copy, play->gameplayFrames, gSaveContext.ship.tesseract.cycle,
+                               gSaveContext.fileNum, play->sceneNum, play->roomCtx.curRoom.num };
+    }
+}
+
+int Tesseract_TakeCityWallGuard(PlayState* play, u8 fighter, Actor& recipient) {
+    if (fighter >= TESS_RECRUIT_COUNT || regrouping || !FieldActive(play)) return 0;
+    auto& grant = cityWallGrants[fighter];
+    if (grant.recipient != &recipient || !LiveCityWall(play, fighter, grant) ||
+        !CityWallAdjacent(play, *grant.wearer, recipient)) return 0;
+    grant = {};
+    return TesseractGear::CityWallGuardTicks;
+}
+
+void Tesseract_InvalidateCityWall(u32 copy) {
+    for (u8 id : CityWallRecipients) {
+        auto& grant = cityWallGrants[id];
+        if (grant.copy == copy) grant = {};
+    }
+}
 
 extern "C" void Tesseract_BeginRelayCollision(PlayState* play) {
     auto& relay = relayCleave;
@@ -5919,6 +6032,7 @@ void Tesseract_ClearSharedWell(u8 fighter) {
 }
 
 void Tesseract_ClearGearDefense(u8 fighter) {
+    if (fighter < TESS_RECRUIT_COUNT) cityWallGrants[fighter] = {};
     Tesseract_ForgetRookVictim(fighter);
     Tesseract_ClearBorrowedShield(fighter);
     Tesseract_ClearWatchfulFriend(fighter);
@@ -7249,6 +7363,8 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             if (std::abs(static_cast<int>(angle)) > 0x4800) continue;
             const bool realContact = !(receiver->acFlags & AC_NO_DAMAGE) && !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE) &&
                 attackInfo->toucher.damage > receiverInfo->bumper.defense;
+            if (f.cityWallGuardBonus && f.guarding <= f.cityWallGuardBonus &&
+                (projectile || !realContact || !PlainCityWallGuard(f))) continue;
             const bool setFeet = BiggoronField(f) && f.action == TESS_ACTION_L10;
             if (setFeet) {
                 if (!realContact || !Tesseract_CanUseTechnique(id, TESS_ACTION_L10)) continue;
@@ -7317,8 +7433,9 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                 f.keptVow.contact = attack;
                 f.keptVow.frame = play->gameplayFrames;
             }
-            const bool earlyGuard = id == TESS_RECRUIT_COUNTERPART && f.guarding >= 16;
+            const bool earlyGuard = id == TESS_RECRUIT_COUNTERPART && f.guarding >= 16 + f.cityWallGuardBonus;
             f.guarding = 0;
+            f.cityWallGuardBonus = 0;
             f.recentBlock = 18;
             if (!setFeet && Tesseract_FieldCanTarget(play, threat)) {
                 const bool cleanBlock = earlyGuard && realContact && !f.recovery && !projectile &&
