@@ -1737,9 +1737,9 @@ s32 CollisionCheck_SetATvsAC(PlayState* play, Collider* at, ColliderInfo* atInfo
         Tesseract_FieldDefends(play, at, atInfo, ac, acInfo, hitPos)) {
         return 0;
     }
-    if (gSaveContext.ship.tesseractEnabled && (at->atFlags & AT_TYPE_PLAYER) &&
-        Tesseract_CreatureDefenseContact(play, at, atInfo, ac, acInfo)) {
-        return 1;
+    if (gSaveContext.ship.tesseractEnabled && (at->atFlags & AT_TYPE_PLAYER)) {
+        Tesseract_HeroSpinContact(play, at, ac->actor);
+        if (Tesseract_CreatureDefenseContact(play, at, atInfo, ac, acInfo)) return 1;
     }
     if (ac->acFlags & AC_HARD && at->actor != NULL && ac->actor != NULL) {
         CollisionCheck_SetBounce(at, ac);

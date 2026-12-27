@@ -4345,7 +4345,10 @@ void func_80837530(PlayState* play, Player* this, s32 arg2) {
         Actor* spin = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_M_THUNDER,
                                   this->bodyPartsPos[PLAYER_BODYPART_WAIST].x, this->bodyPartsPos[PLAYER_BODYPART_WAIST].y,
                                   this->bodyPartsPos[PLAYER_BODYPART_WAIST].z, 0, 0, 0, Player_GetMeleeWeaponHeld(this) | arg2);
-        if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) Tesseract_FairFightLeadSpell(spin);
+        if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+            Tesseract_FairFightLeadSpell(spin);
+            Tesseract_HeroSpinCreated(spin);
+        }
     }
 }
 
@@ -12348,7 +12351,17 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
 
         if (GameInteractor_Should(VB_EXECUTE_PLAYER_ACTION_FUNC, !(this->stateFlags3 & PLAYER_STATE3_PAUSE_ACTION_FUNC),
                                   this, input)) {
-            this->actionFunc(this, play);
+            // The stock return is interruptible. A new swing clears the old miss and
+            // Player_SetupAction clears FINISHED_ATTACKING on any other interruption.
+            const bool spinReturn = gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) &&
+                                    (this->stateFlags3 & PLAYER_STATE3_FINISHED_ATTACKING) &&
+                                    this->meleeWeaponAnimation >= PLAYER_MWA_SPIN_ATTACK_1H;
+            if (spinReturn && Tesseract_HeroSpinRecovery(play, this) == TESS_SPIN_HOLD) {
+                func_80832318(this);
+                Player_DecelerateToZero(this);
+            } else {
+                this->actionFunc(this, play);
+            }
         }
 
         Player_UpdateCamAndSeqModes(play, this);
@@ -15334,7 +15347,15 @@ void Player_Action_808502D0(Player* this, PlayState* play) {
     this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET;
 
     if (!func_80842DF4(play, this)) {
-        func_8084285C(this, 0.0f, sp44->unk_0C, sp44->unk_0D);
+        const TesseractSpinRecovery recovery =
+            gSaveContext.ship.tesseractEnabled && this->skelAnime.curFrame == this->skelAnime.endFrame
+                ? Tesseract_HeroSpinRecovery(play, this) : TESS_SPIN_NORMAL;
+        if (recovery == TESS_SPIN_NORMAL) {
+            func_8084285C(this, 0.0f, sp44->unk_0C, sp44->unk_0D);
+        } else {
+            // Hold the finished pose without reactivating the blade, even on the release tick.
+            func_80832318(this);
+        }
 
         if ((this->stateFlags2 & PLAYER_STATE2_SWORD_LUNGE) && (this->heldItemAction != PLAYER_IA_HAMMER) &&
             LinkAnimation_OnFrame(&this->skelAnime, 0.0f)) {
@@ -15362,6 +15383,7 @@ void Player_Action_808502D0(Player* this, PlayState* play) {
         const s32 animDone = LinkAnimation_Update(play, &this->skelAnime);
         if (shortenWindup) this->skelAnime.playSpeed = playSpeed;
         if (animDone) {
+            if (recovery == TESS_SPIN_HOLD) return;
             if (!Player_ActionHandler_7(this, play)) {
                 u8 sp43 = this->skelAnime.movementFlags;
                 LinkAnimationHeader* sp3C;

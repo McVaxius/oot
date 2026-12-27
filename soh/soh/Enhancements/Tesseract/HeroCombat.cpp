@@ -58,6 +58,9 @@ struct Projectile {
 std::unordered_map<Actor*, Projectile> projectiles;
 bool swingCredited = false;
 bool chargedSwing = false;
+Actor* spinRing = nullptr;
+u32 overhungCopy = 0;
+u8 overhungTicks = 0;
 bool guardArmed = false;
 bool guardMagicSpent = false;
 bool bowGroundMoving = false;
@@ -277,6 +280,7 @@ bool BowStationary(const Player& player) {
 
 void Forget(void* ptr) {
     Actor* actor = static_cast<Actor*>(ptr);
+    if (spinRing == actor) spinRing = nullptr;
     contacts.erase(actor);
     projectiles.erase(actor);
     for (auto it = contacts.begin(); it != contacts.end();) {
@@ -304,6 +308,8 @@ void Reset() {
     guarded = evaded = comboTarget = nullptr;
     quickStepTarget = nullptr;
     swingCredited = chargedSwing = guardArmed = false;
+    spinRing = nullptr;
+    overhungCopy = 0;
     guardMagicSpent = bowGroundMoving = bowStopPending = false;
     comboHits = 0;
     returningGuard = {};
@@ -346,11 +352,50 @@ extern "C" bool Tesseract_TektiteBodyTakesDamage(const Collider* receiver) {
 extern "C" void Tesseract_HeroBeginSwing(PlayState* play, Player* player) {
     if (player == GET_PLAYER(play)) {
         swingCredited = chargedSwing = false;
+        overhungCopy = 0;
     }
 }
 
 extern "C" void Tesseract_HeroChargeReleased(PlayState* play, Player* player) {
-    if (player == GET_PLAYER(play)) chargedSwing = player->unk_858 > 0.15f;
+    if (player != GET_PLAYER(play)) return;
+    chargedSwing = player->unk_858 > 0.15f;
+    if (chargedSwing && player->heldItemAction >= PLAYER_IA_SWORD_MASTER &&
+        player->heldItemAction <= PLAYER_IA_SWORD_BIGGORON && !Tesseract_TrialRunning()) {
+        overhungCopy = TesseractGear::WornOverhungCopy();
+        overhungTicks = TesseractGear::OverhungTicks;
+    }
+}
+
+extern "C" void Tesseract_HeroSpinCreated(Actor* spin) {
+    spinRing = spin;
+}
+
+extern "C" void Tesseract_HeroSpinContact(PlayState* play, const Collider* attack, const Actor* target) {
+    if (!overhungCopy || !Hostile(target)) return;
+    const auto* player = GET_PLAYER(play);
+    // A blocked spin still connected. The charged ring can also reach beyond both blade quads.
+    if (attack == &player->meleeWeaponQuads[0].base || attack == &player->meleeWeaponQuads[1].base ||
+        (spinRing && attack->actor == spinRing)) overhungCopy = 0;
+}
+
+extern "C" TesseractSpinRecovery Tesseract_HeroSpinRecovery(PlayState* play, Player* player) {
+    if (!overhungCopy || player != GET_PLAYER(play)) return TESS_SPIN_NORMAL;
+    if (!chargedSwing || player->meleeWeaponAnimation < PLAYER_MWA_SPIN_ATTACK_1H ||
+        !NarrowLedgePlayable(play, player) || overhungCopy != TesseractGear::WornOverhungCopy()) {
+        overhungCopy = 0;
+        return TESS_SPIN_NORMAL;
+    }
+    // A short spin can enter its return animation before the last ring collision.
+    // Let that animation run normally until the outcome is known.
+    if (spinRing && spinRing->update && reinterpret_cast<EnMThunder*>(spinRing)->spinAttackTimer > 1.0f / 16.0f) {
+        return TESS_SPIN_NORMAL;
+    }
+    if (overhungTicks) {
+        --overhungTicks;
+        return TESS_SPIN_HOLD;
+    }
+    overhungCopy = 0;
+    return TESS_SPIN_RESUME;
 }
 
 extern "C" void Tesseract_HeroNockArrow(PlayState* play, Player* player) {

@@ -7,6 +7,10 @@ extern "C" {
 
 void Tesseract_HeroBeginSwing(PlayState* play, Player* player);
 void Tesseract_HeroChargeReleased(PlayState* play, Player* player);
+void Tesseract_HeroSpinCreated(Actor* spin);
+void Tesseract_HeroSpinContact(PlayState* play, const Collider* attack, const Actor* target);
+typedef enum { TESS_SPIN_NORMAL, TESS_SPIN_HOLD, TESS_SPIN_RESUME } TesseractSpinRecovery;
+TesseractSpinRecovery Tesseract_HeroSpinRecovery(PlayState* play, Player* player);
 void Tesseract_HeroNockArrow(PlayState* play, Player* player);
 bool Tesseract_HeroOwnsArrowHit(const Collider* attack, const ColliderInfo* element);
 bool Tesseract_HeroOwnsElementalHit(const Collider* attack, const ColliderInfo* element);

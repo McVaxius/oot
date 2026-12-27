@@ -95,7 +95,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Heavy windup pushback", "Ward recipient Light resistance", "Safe Passage movement resistance",
                                    "Returning Guard recoil", "Revive ward", "Ward recipient mana", "Counterspell ward", "Ward expiry mana",
                                    "Shared Torch ward", "Emergency Slow cleanse", "Redoubt impact armor",
-                                   "", "Water technique damage", "Own potion healing",
+                                   "Charged miss recovery", "Water technique damage", "Own potion healing",
                                    "Rescue Slow skip", "Post-evasion stagger", "Isolated target aim", "Dispel weakness reveal", "Cast recovery delay", "Basic strike speed", "Weakness spell mana", "Ward recipient elemental resistance", "Cure mana refund", "Rescue support windup",
                                    "Cure Slow shortening", "Healed ally ward duration", "Dispel ally spell resistance", "Light weakness Power share",
                                    "Post-Undertow cast delay", "Mirror Guard recovery",
@@ -202,6 +202,8 @@ constexpr u8 BluntPrefix = 81;
 constexpr u8 FlimsyPrefix = 85;
 constexpr u16 HeavyDrawbackRules = 44;
 constexpr u8 UnbracedPrefix = 86;
+constexpr u8 OverhungPrefix = 87;
+constexpr u16 OverhungRules = 141;
 constexpr u16 RemedyTechniqueDrawbackRules = 70;
 constexpr u8 QuenchedPrefix = 94;
 constexpr u8 LateReliefSuffix = 92;
@@ -355,6 +357,8 @@ constexpr NamedDrawback NamedDrawbacks[] = {
       BaseBit(TESS_SPIRIT_MIRROR), GuardDrawbackRules, true },
     { BrokenRhythmSuffix, "of Broken Rhythm", "Unused guard +6t", BrokenRhythmRecovery, Magic, GuardDrawbackTicks,
       BaseBit(TESS_SPIRIT_MIRROR), GuardDrawbackRules },
+    { OverhungPrefix, "Overhung", "Missed charged spin: +2 recovery ticks", ChargedMissRecovery, Common,
+      OverhungTicks, BaseBit(TESS_FIELD_SWORD) | BaseBit(TESS_SCOUT_BLADE), OverhungRules, true },
 };
 
 static const NamedDrawback* FindNamedDrawback(u8 id, bool prefix) {
@@ -1224,7 +1228,7 @@ bool ValidSignedAffix(s64 effect) {
            || effect == -WaterTechniqueDamage || effect == -OwnPotionHealing || effect == -PostEvasionStagger ||
            effect == -StolenTimeWindup ||
            effect == -BurstStride || effect == -MissedInterruptWindup ||
-           effect == -HollowGuardRecovery || effect == -BrokenRhythmRecovery;
+           effect == -HollowGuardRecovery || effect == -BrokenRhythmRecovery || effect == -ChargedMissRecovery;
 }
 
 bool ValidNamedDrawbackRoll(const TesseractGearCopy& copy, bool complete) {
@@ -1302,7 +1306,8 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if ((copy.prefix == FaintlightId || copy.prefix == LightReturnsId) && fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.suffix == NarrowLedgeSuffix && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.suffix == LateReliefSuffix && fighter != TESS_RECRUIT_NONE) return false;
-    if ((copy.prefix == BluntPrefix || copy.prefix == FlimsyPrefix || copy.prefix == UnbracedPrefix) &&
+    if ((copy.prefix == BluntPrefix || copy.prefix == FlimsyPrefix || copy.prefix == UnbracedPrefix ||
+         copy.prefix == OverhungPrefix) &&
         fighter != TESS_RECRUIT_NONE) return false;
     if ((copy.prefix == ChokedChannelPrefix || copy.suffix == ThirdCupId) &&
         fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_RUTO) return false;
@@ -1451,6 +1456,12 @@ u32 WornOathweightCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < OathweightRules) return 0;
     const auto* item = Worn(TESS_RECRUIT_IMPA, TESS_FEET);
     return item && item->prefix == OathweightPrefix && ValidPrefix(*item, OathweightPrefix) ? item->id : 0;
+}
+
+u32 WornOverhungCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < OverhungRules) return 0;
+    const auto* blade = Worn(TESS_RECRUIT_NONE, TESS_MAIN_HAND);
+    return blade && blade->prefix == OverhungPrefix && ValidPrefix(*blade, OverhungPrefix) ? blade->id : 0;
 }
 
 u32 WornCrazegripCopy() {
@@ -2436,7 +2447,7 @@ static void NameRolledDrawback(TesseractGearCopy& copy, std::mt19937& rng, bool 
     u16 selectedRules = 0;
     const auto competesWithPrefix = [](u8 id) {
         return id == WarpedPrefix || id == DullcorePrefix || id == BluntPrefix || id == FlimsyPrefix ||
-               id == UnbracedPrefix;
+               id == UnbracedPrefix || id == OverhungPrefix;
     };
     for (const auto& drawback : NamedDrawbacks) {
         if (rules < drawback.rules || (count && drawback.rules != selectedRules)) break;

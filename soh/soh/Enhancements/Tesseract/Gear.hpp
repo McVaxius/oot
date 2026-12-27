@@ -17,7 +17,7 @@ enum Effect {
     LowHealthRemedy, LastAssignedRemedy, RevivedRemedy, GroundMovement, TargetedAim, SpellDamage, AttackManaCost, SlowRecovery,
     SupportManaCost, BasicCutDamage, GuardHitStagger, HeavyWindupPushback, WardingBellLightResistance, SafePassageMovementResistance,
     ReturningGuardStrength, CarefulReviveDefense, SecondWatchMana, CounterspellWardDefense, OpenPalmMana, SharedTorchDefense,
-    SmallMercyCleanse = 66, RedoubtImpactArmor,
+    SmallMercyCleanse = 66, RedoubtImpactArmor, ChargedMissRecovery,
     WaterTechniqueDamage = 69, OwnPotionHealing,
     RescueLineGripSlowSkip = 71,
     PostEvasionStagger = 72, IsolatedTargetAim, DispelWeaknessReveal,
@@ -260,6 +260,8 @@ constexpr u8 AnsweredCallActiveTicks = 120;
 u32 WornAnsweredCallCopy();
 void InvalidateAnsweredCallCopy(u32 copy);
 constexpr int CrazegripTicks = 4;
+constexpr u8 OverhungTicks = 2;
+u32 WornOverhungCopy();
 u32 WornCrazegripCopy();
 void ClearCrazegrip();
 constexpr s8 StolenTimeTicks = 3;
