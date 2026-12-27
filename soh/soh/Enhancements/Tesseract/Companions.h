@@ -12,6 +12,7 @@ void Tesseract_ClearGearDefense(u8 fighter);
 void Tesseract_ClearSharedWell(u8 fighter);
 void Tesseract_ClearWatchfulFriend(u8 fighter);
 void Tesseract_ClearShieldRelay(u8 fighter);
+s16 Tesseract_UseDuskThread(PlayState* play, const Actor* target);
 void Tesseract_HammersongBreak(PlayState* play, Actor& darunia);
 void Tesseract_ClearHammersong(u8 fighter);
 int Tesseract_HammersongResistance(PlayState* play, u8 fighter, const Actor* recipient);
@@ -58,6 +59,8 @@ const Actor* Tesseract_PeekLeadSteady(PlayState* play, u32* grantFrame);
 void Tesseract_ConsumeLeadSteady(PlayState* play, const Actor* source, u32 grantFrame);
 void Tesseract_RecordWoundKnot(PlayState* play, u8 fighter, const Collider* body, const ColliderInfo* hit, s32 loss);
 void Tesseract_AnubisFireballSpawned(PlayState* play, const Actor* caster, const Actor* fireball);
+void Tesseract_ObserveLeadFromFlank(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
+                                   u8 accumulated);
 void Tesseract_ObserveSharedTorchDamage(PlayState* play, const Collider* receiver, const ColliderInfo* info,
                                        u8 accumulated);
 void Tesseract_RecordPaidDinsFire(PlayState* play, const Actor* spell, u16 cost);

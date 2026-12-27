@@ -1785,9 +1785,13 @@ s32 CollisionCheck_SetATvsAC(PlayState* play, Collider* at, ColliderInfo* atInfo
     acInfo->bumper.hitPos.y = hitPos->y;
     acInfo->bumper.hitPos.z = hitPos->z;
     if (gSaveContext.ship.tesseractEnabled && (ac->acFlags & AC_HARD) &&
-        (atInfo->toucher.dmgFlags & (DMG_HAMMER | DMG_EXPLOSIVE)) &&
         (at->shape != COLSHAPE_QUAD || !(atInfo->toucherFlags & TOUCH_NEAREST))) {
-        Tesseract_ObserveWolfosHeavyGuard(play, at, atInfo, ac, acInfo);
+        if (atInfo->toucher.dmgFlags & (DMG_HAMMER | DMG_EXPLOSIVE)) {
+            Tesseract_ObserveWolfosHeavyGuard(play, at, atInfo, ac, acInfo);
+        }
+        if (atInfo->toucher.dmgFlags & (DMG_SWORD | DMG_HAMMER)) {
+            Tesseract_ObserveOffbeatGuard(play, at, atInfo, ac, acInfo);
+        }
     }
     if (!(atInfo->toucherFlags & TOUCH_AT_HITMARK) && ac->colType != COLTYPE_METAL && ac->colType != COLTYPE_WOOD &&
         ac->colType != COLTYPE_HARD) {
@@ -2700,9 +2704,13 @@ void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collid
     if (gSaveContext.ship.tesseractEnabled && colAT->shape == COLSHAPE_QUAD) {
         const ColliderInfo* info = &((ColliderQuad*)colAT)->info;
         // A nearer contact can clear an earlier guard hit during this attack's scan.
-        if ((info->toucherFlags & TOUCH_NEAREST) && (info->toucher.dmgFlags & (DMG_HAMMER | DMG_EXPLOSIVE)) &&
-            info->atHit && info->atHitInfo) {
-            Tesseract_ObserveWolfosHeavyGuard(play, colAT, info, info->atHit, info->atHitInfo);
+        if ((info->toucherFlags & TOUCH_NEAREST) && info->atHit && info->atHitInfo) {
+            if (info->toucher.dmgFlags & (DMG_HAMMER | DMG_EXPLOSIVE)) {
+                Tesseract_ObserveWolfosHeavyGuard(play, colAT, info, info->atHit, info->atHitInfo);
+            }
+            if (info->toucher.dmgFlags & (DMG_SWORD | DMG_HAMMER)) {
+                Tesseract_ObserveOffbeatGuard(play, colAT, info, info->atHit, info->atHitInfo);
+            }
         }
         Tesseract_HollowStepProjectile(play, (const ColliderQuad*)colAT);
     }
@@ -3281,6 +3289,7 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
                 Tesseract_ObserveVeilsunderHit(play, collider, info);
                 if (colChkCtx == &play->colChkCtx) {
                     Tesseract_HeroObserveClearShot(play, collider, info, accumulated);
+                    Tesseract_ObserveLeadFromFlank(play, collider, info, accumulated);
                 }
                 Tesseract_ObserveWolfosStingturn(play, collider, info, accumulated);
                 Tesseract_ObserveSuddenSilenceDamage(play, collider, info);

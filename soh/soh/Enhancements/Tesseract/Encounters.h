@@ -196,6 +196,8 @@ typedef enum {
     TESS_CREATURE_SILENT_HUNT = 227,
     TESS_CREATURE_FALLEN_CROWN = 228,
     TESS_CREATURE_SECOND_THRUST = 229,
+    TESS_CREATURE_OFFBEAT = 230,
+    TESS_CREATURE_WOVEN_CAGE = 231,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -279,6 +281,9 @@ void Tesseract_DimmingWardStrike(PlayState* play, const Collider* attack, const 
                                const ColliderInfo* element);
 s16 Tesseract_CreatureSpellSurcharge(PlayState* play);
 void Tesseract_CreatureSpellSurchargePaid(PlayState* play);
+bool Tesseract_OffbeatOwnerActive(PlayState* play, const Actor* actor);
+void Tesseract_ObserveOffbeatGuard(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
+                                   const Collider* receiver, const ColliderInfo* receiverInfo);
 void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
                                        const ColliderInfo* info, bool leadWasGuarding);
 void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target, bool wasGuarding);

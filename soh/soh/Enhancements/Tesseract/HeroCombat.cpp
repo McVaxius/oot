@@ -13,6 +13,7 @@
 
 extern "C" {
 #include "global.h"
+#include "src/overlays/actors/ovl_Boss_Mo/z_boss_mo.h"
 #include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "src/overlays/actors/ovl_En_Ik/z_en_ik.h"
 #include "src/overlays/actors/ovl_En_M_Thunder/z_en_m_thunder.h"
@@ -92,6 +93,15 @@ struct ClearShotReward {
     s8 room = 0;
 } clearShotReward;
 
+constexpr u32 OffbeatWindow = 80;
+constexpr u8 OffbeatRecoveryTicks = 4;
+struct OffbeatRecovery {
+    const Actor* source;
+    u32 frame, heldFrame;
+    u8 remaining;
+    bool holding;
+} offbeat;
+
 bool swingCredited = false;
 bool chargedSwing = false;
 Actor* spinRing = nullptr;
@@ -146,6 +156,15 @@ struct StormBraceState {
     u8 shield;
 };
 StormBraceState stormBrace;
+struct TideguardState {
+    const Player* player;
+    u32 copy;
+    u32 frame;
+    s16 scene;
+    s8 room;
+    u8 shield;
+};
+TideguardState tideguard{};
 struct StormBracePreview {
     u32 copy;
     u32 frame;
@@ -175,6 +194,14 @@ bool NarrowLedgePlayable(PlayState* play, const Player* player) {
            !(player->stateFlags1 & PLAYER_STATE1_DEAD) && !play->roomCtx.status &&
            !play->transitionTrigger && !play->transitionMode && !Player_InCsMode(play) &&
            !Tesseract_TrialRunning();
+}
+
+bool TideguardLive(PlayState* play, const Player* player) {
+    return tideguard.copy && play && player == tideguard.player && NarrowLedgePlayable(play, player) &&
+           play->sceneNum == tideguard.scene && play->roomCtx.curRoom.num == tideguard.room &&
+           player->currentShield == tideguard.shield &&
+           play->gameplayFrames - tideguard.frame <= TesseractGear::TideguardTicks &&
+           TesseractGear::WornTideguardCopy() == tideguard.copy;
 }
 
 void PruneNarrowLedge(PlayState* play) {
@@ -400,6 +427,55 @@ void PruneDuellingMantle(PlayState* play) {
     }
 }
 
+bool TideguardWetContact(PlayState* play, const Collider& attack, const ColliderInfo& element) {
+    const auto* enemy = attack.actor;
+    if (!Hostile(enemy) || enemy->init || (enemy->room >= 0 && enemy->room != play->roomCtx.curRoom.num)) {
+        return false;
+    }
+    if (enemy->id == ACTOR_BOSS_MO) {
+        if (play->sceneNum != SCENE_WATER_TEMPLE_BOSS) return false;
+        const auto& morpha = *reinterpret_cast<const BossMo*>(enemy);
+        // The native core carries water and sheds droplets even on dry platforms.
+        return enemy->params != BOSSMO_TENTACLE && morpha.drawActor &&
+               &attack == &morpha.coreCollider.base && &element == &morpha.coreCollider.info;
+    }
+    return (enemy->bgCheckFlags & BGCHECKFLAG_WATER) || Tesseract_CreatureAffix(enemy) == TESS_CREATURE_DRENCHED;
+}
+
+void RecordTideguardBlock(PlayState* play, const Player& player, const ColliderInfo& shield) {
+    if (!play || player.currentShield == PLAYER_SHIELD_NONE) return;
+    const u32 copy = TesseractGear::WornTideguardCopy();
+    if (!copy || !NarrowLedgePlayable(play, &player) || TideguardLive(play, &player)) return;
+    const auto& receiver = player.shieldQuad.base;
+    const auto* attack = shield.acHit;
+    const auto* element = shield.acHitInfo;
+    // The caller has already seen Link's actual shield recoil. Bind the exact reciprocal contact.
+    if (receiver.actor != &player.actor || &shield != &player.shieldQuad.info ||
+        (receiver.acFlags & (AC_ON | AC_HIT | AC_HARD | AC_BOUNCED | AC_NO_DAMAGE)) !=
+            (AC_ON | AC_HIT | AC_HARD | AC_BOUNCED) ||
+        (shield.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        !attack || !element || receiver.ac != attack->actor ||
+        (attack->atFlags & (AT_TYPE_ENEMY | AT_HIT | AT_BOUNCED)) != (AT_TYPE_ENEMY | AT_HIT | AT_BOUNCED) ||
+        attack->at != &player.actor || element->atHit != &receiver || element->atHitInfo != &shield ||
+        !(element->toucherFlags & TOUCH_HIT) || element->toucher.damage <= shield.bumper.defense ||
+        !TideguardWetContact(play, *attack, *element)) return;
+    tideguard = { &player, copy, play->gameplayFrames, play->sceneNum, play->roomCtx.curRoom.num,
+                  static_cast<u8>(player.currentShield) };
+}
+
+int TideguardResistance(PlayState* play, const Actor& source, const Collider* attack) {
+    if (!attack || source.id != ACTOR_BOSS_MO || attack->actor != &source ||
+        (attack->atFlags & (AT_TYPE_ENEMY | AT_BOUNCED)) != AT_TYPE_ENEMY ||
+        !play || play->sceneNum != SCENE_WATER_TEMPLE_BOSS || !Hostile(&source) || source.init ||
+        (source.room >= 0 && source.room != play->roomCtx.curRoom.num) ||
+        !TideguardLive(play, GET_PLAYER(play)) || play->gameplayFrames == tideguard.frame) return 0;
+
+    const auto& morpha = reinterpret_cast<const BossMo&>(source);
+    const bool waterContact = source.params == BOSSMO_TENTACLE ? attack == &morpha.tentCollider.base
+                                                               : morpha.drawActor && attack == &morpha.coreCollider.base;
+    return waterContact ? TesseractGear::TideguardWaterResistance : 0;
+}
+
 // Both prefixes use the stock shield recoil and this reciprocal named claw receipt.
 void RecordHeavyNamedGuard(PlayState* play, Player& player, const ColliderInfo& shield) {
     const u32 hammerCopy = TesseractGear::WornCounterweightCopy();
@@ -610,6 +686,7 @@ void Forget(void* ptr) {
     contacts.erase(actor);
     projectiles.erase(actor);
     if (clearShot.target == actor || clearShot.arrow == actor) clearShot = {};
+    if (offbeat.source == actor) offbeat = {};
     for (auto it = contacts.begin(); it != contacts.end();) {
         if (it->second.source == actor) {
             it = contacts.erase(it);
@@ -635,6 +712,7 @@ void Forget(void* ptr) {
 }
 
 void Reset() {
+    offbeat = {};
     contacts.clear();
     projectiles.clear();
     clearShot = {};
@@ -651,6 +729,7 @@ void Reset() {
     counterweight = {};
     stormBrace = {};
     pivot = {};
+    tideguard = {};
     pendingPivotCopy = 0;
     pivotCrouched = false;
     stormBracePreview = {};
@@ -669,6 +748,7 @@ void RegisterHero() {
         if (counterweight.copy && !CounterweightLive(gPlayState)) counterweight = {};
         const auto* player = gPlayState ? GET_PLAYER(gPlayState) : nullptr;
         if (stormBrace.copy && !StormBraceLive(gPlayState, player)) stormBrace = {};
+        if (tideguard.copy && !TideguardLive(gPlayState, player)) tideguard = {};
         if (pivot.copy && !PivotLive(gPlayState, player)) pivot = {};
         EdgeKeeperReady(gPlayState);
         PruneDuellingMantle(gPlayState);
@@ -735,8 +815,52 @@ extern "C" void Tesseract_HeroFinishSwing(PlayState* play, Player* player) {
     pivot.swinging = pivot.bonus = false;
 }
 
+extern "C" bool Tesseract_HeroMarkOffbeat(PlayState* play, const Actor* source) {
+    if (!Tesseract_OffbeatOwnerActive(play, source)) return false;
+    if (offbeat.source && (offbeat.holding || play->gameplayFrames - offbeat.frame <= OffbeatWindow)) {
+        return false;
+    }
+    offbeat = { .source = source, .frame = play->gameplayFrames };
+    return true;
+}
+
+extern "C" TesseractOffbeatRecovery Tesseract_HeroOffbeatRecovery(PlayState* play, Player* player) {
+    if (player != GET_PLAYER(play) || !offbeat.source) return TESS_OFFBEAT_NORMAL;
+    const u32 frame = play->gameplayFrames;
+    const s32 motion = player->meleeWeaponAnimation;
+    const bool basic = motion <= PLAYER_MWA_STAB_COMBO_2H ||
+                       motion == PLAYER_MWA_BACKSLASH_RIGHT || motion == PLAYER_MWA_BACKSLASH_LEFT;
+    const bool valid = Tesseract_OffbeatOwnerActive(play, offbeat.source) && gSaveContext.health > 0 &&
+                       player->skelAnime.curFrame == player->skelAnime.endFrame &&
+                       (player->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && basic &&
+                       player->heldItemAction >= PLAYER_IA_SWORD_MASTER &&
+                       player->heldItemAction <= PLAYER_IA_SWORD_BIGGORON;
+    if (!offbeat.holding) {
+        if (frame - offbeat.frame > OffbeatWindow || !Tesseract_OffbeatOwnerActive(play, offbeat.source)) {
+            offbeat = {};
+            return TESS_OFFBEAT_NORMAL;
+        }
+        if (!valid) return TESS_OFFBEAT_NORMAL;
+        offbeat.holding = true;
+        offbeat.remaining = OffbeatRecoveryTicks;
+    } else if (valid && frame == offbeat.heldFrame) {
+        return TESS_OFFBEAT_HOLD;
+    } else if (!valid || frame - offbeat.heldFrame != 1 || !offbeat.remaining) {
+        offbeat = {};
+        return TESS_OFFBEAT_RESUME;
+    }
+    --offbeat.remaining;
+    offbeat.heldFrame = frame;
+    return TESS_OFFBEAT_HOLD;
+}
+
+extern "C" void Tesseract_HeroInterruptOffbeatRecovery(void) {
+    if (offbeat.holding) offbeat = {};
+}
+
 extern "C" void Tesseract_HeroBeginSwing(PlayState* play, Player* player) {
     if (player == GET_PLAYER(play)) {
+        Tesseract_HeroInterruptOffbeatRecovery();
         swingCredited = chargedSwing = false;
         pivotCrouched = false;
         if (pivot.swinging) pivot = {}; // Interrupted thrusts never count as misses.
@@ -884,6 +1008,7 @@ extern "C" void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow) {
     if (fieldBow && player->zTargetActiveTimer >= 5 && player->autoLockOnActor != lock && !Tesseract_TrialRunning()) {
         correction -= correction * TesseractGear::TargetedAimPenalty(TESS_RECRUIT_NONE) / 100;
         if (shot->second.leadNocked) correction += Tesseract_UseMovingMark(play, lock);
+        if (shot->second.leadNocked) correction += Tesseract_UseDuskThread(play, lock);
     }
     if (Tesseract_CanUseTechnique(0, TESS_ACTION_L70))
         correction += 140;
@@ -1004,7 +1129,10 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
         }
         *recoilPlaySpeed *= 1.0f - extra;
     }
-    if (shieldBlock) ApplyReturningGuard(play, *player, *shield.acHit->actor);
+    if (shieldBlock) {
+        ApplyReturningGuard(play, *player, *shield.acHit->actor);
+        RecordTideguardBlock(play, *player, shield);
+    }
     if (shield.acHit && (shield.acHit->atFlags & AT_TYPE_ENEMY) && shield.acHitInfo &&
         (shield.acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_NONE ||
          shield.acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_KNOCKBACK) &&
@@ -1057,6 +1185,10 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
 
 void TesseractGear::ClearCounterweight(u32 copy) {
     if (counterweight.copy == copy) counterweight = {};
+}
+
+void TesseractGear::ClearTideguard(u32 copy) {
+    if (tideguard.copy == copy) tideguard = {};
 }
 
 void TesseractGear::ClearStormBrace(u32 copy) {
@@ -1432,6 +1564,7 @@ static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* 
     }
     const u8 type = TesseractGear::IncomingAffinity(*source, hitEffect);
     int resistance = sheet.effective[type] + WaterContactResistance(0, *source);
+    resistance += TideguardResistance(gPlayState, *source, attack);
     if (type == TESS_AFFINITY_POISON && gPlayState && GET_PLAYER(gPlayState)) {
         resistance += Tesseract_HearthGiftPoisonResistance(gPlayState, 0, &GET_PLAYER(gPlayState)->actor);
     }

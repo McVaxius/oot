@@ -347,6 +347,11 @@ struct Fighter {
         u32 copy;
         u8 ticks;
     } oathweight;
+    struct {
+        const Actor* target;
+        u32 copy;
+        u32 frame;
+    } duskThread;
     Actor* mirrorProjectile;
     Vec3f mirrorHit;
     bool mirrorPending;
@@ -421,6 +426,21 @@ struct CarefulReviveWard {
     u32 contactFrame;
     u8 recipient;
 } carefulReviveWard{};
+struct LeadFlankSequence {
+    Actor* target;
+    const Actor* lead;
+    const Actor* impa;
+    const Actor* first = nullptr;
+    const Actor* pending = nullptr;
+    u32 copy;
+    u32 firstFrame = 0;
+    u32 hitFrame = 0;
+    s16 scene;
+    s8 room;
+    u8 health = 0;
+};
+std::vector<LeadFlankSequence> leadFlankSequences;
+
 struct SharedTorchReveal {
     Actor* enemy;
     const Actor* navi;
@@ -3514,6 +3534,14 @@ void TickShadowPass(PlayState* play, Fighter& impa) {
     impa.credited = false;
     impa.attack.info.toucher.dmgFlags = DMG_SLASH_MASTER;
     ImpaIntercept(play, impa, destination);
+    // The flank is the trigger. A pinned actor need not register a damage receiver until it thaws.
+    if (approach && impa.duskThread.copy && impa.strikeBearing == StrikeBearing::Melee &&
+        impa.target->freezeTimer && !regrouping && FieldActive(play) &&
+        !Tesseract_TrialRunning() && LivingAlly(play, TESS_RECRUIT_IMPA) == &impa.actor &&
+        impa.duskThread.copy == TesseractGear::WornDuskThreadCopy()) {
+        impa.duskThread.target = impa.target;
+        impa.duskThread.frame = play->gameplayFrames;
+    }
 }
 
 void MarkTarget(Actor* enemy, int ticks) {
@@ -4571,6 +4599,7 @@ void Incapacitate(Fighter& f) {
     cityWallGrants[f.kit->id] = {};
     f.oathweight = {};
     f.crazegrip = {};
+    f.duskThread = {};
     f.answeredCall = {};
     f.stolenTime = {};
     ClearMastery(f);
@@ -5076,6 +5105,11 @@ void Update(Actor* actor, PlayState* play) {
     if (id == TESS_RECRUIT_RUTO && (f.stolenTime.pendingCopy || f.stolenTime.burstCopy) &&
         (Tesseract_TrialRunning() || play->roomCtx.status || play->transitionTrigger || play->transitionMode)) {
         f.stolenTime = {};
+    }
+    if (id == TESS_RECRUIT_IMPA && f.duskThread.copy) {
+        const bool expired = f.duskThread.target ? play->gameplayFrames - f.duskThread.frame > 45u : !IsShadowPass(f);
+        if (expired || regrouping || f.down || Tesseract_TrialRunning() || play->roomCtx.status ||
+            play->transitionTrigger || play->transitionMode) f.duskThread = {};
     }
     if (id == TESS_RECRUIT_IMPA && f.oathweight.copy &&
         (Tesseract_TrialRunning() || play->roomCtx.status || play->transitionTrigger || play->transitionMode)) {
@@ -5667,6 +5701,9 @@ void ForgetSharedTorchActor(void* ref) {
 }
 
 void Forget(void* ref) {
+    std::erase_if(leadFlankSequences, [ref](const LeadFlankSequence& sequence) {
+        return sequence.target == ref || sequence.lead == ref || sequence.impa == ref;
+    });
     if (guardbrand.wearer == ref || guardbrand.target == ref) guardbrand = {};
     if (guardbrandCounter.target == ref) guardbrandCounter = {};
     for (auto& cast : guardbrand.casts) {
@@ -5777,6 +5814,7 @@ void Forget(void* ref) {
         }
         if (f->opening == ref) f->opening = nullptr;
         if (f->flanked == ref) f->flanked = nullptr;
+        if (f->duskThread.target == ref) f->duskThread = {};
         if (f->mirrorProjectile == ref) {
             f->mirrorProjectile = nullptr;
             f->mirrorPending = false;
@@ -5810,6 +5848,36 @@ void Forget(void* ref) {
     }
     marks.erase(std::remove_if(marks.begin(), marks.end(), [ref](const Mark& m) { return m.enemy == ref; }), marks.end());
     std::erase(warnedWindups, static_cast<Actor*>(ref));
+}
+
+bool LiveLeadFlank(PlayState* play, const LeadFlankSequence& sequence, u32 copy) {
+    return copy && copy == sequence.copy && FieldActive(play) && !regrouping && !Tesseract_TrialRunning() &&
+           play->sceneNum == sequence.scene && play->roomCtx.curRoom.num == sequence.room &&
+           LivingAlly(play, TESS_RECRUIT_NONE) == sequence.lead &&
+           LivingAlly(play, TESS_RECRUIT_IMPA) == sequence.impa &&
+           Tesseract_FieldCanTarget(play, sequence.target);
+}
+
+void FinishLeadFlank(Actor* target) {
+    const auto sequence = std::find_if(leadFlankSequences.begin(), leadFlankSequences.end(),
+                                       [target](const LeadFlankSequence& entry) { return entry.target == target; });
+    if (sequence == leadFlankSequences.end() || !sequence->pending) return;
+
+    const auto* source = sequence->pending;
+    sequence->pending = nullptr;
+    PlayState* play = gPlayState;
+    if (!LiveLeadFlank(play, *sequence, TesseractGear::WornLeadFromFlankCopy()) ||
+        play->gameplayFrames != sequence->hitFrame || !target->colChkInfo.health ||
+        target->colChkInfo.health >= sequence->health) return;
+
+    const u32 age = play->gameplayFrames - sequence->firstFrame;
+    if (!sequence->first || age > TesseractGear::LeadFromFlankWindow) {
+        sequence->first = source;
+        sequence->firstFrame = play->gameplayFrames;
+    } else if (age && sequence->first != source) {
+        target->freezeTimer = std::max<u16>(target->freezeTimer, TesseractGear::LeadFromFlankStaggerTicks);
+        leadFlankSequences.erase(sequence);
+    }
 }
 
 void FinishImpaFlank(Actor* target) {
@@ -5860,6 +5928,7 @@ void Register() {
         FinishGuardSweep(foe);
         ConfirmForgedHorizon(foe);
         FinishImpaFlank(foe);
+        FinishLeadFlank(foe);
         FinishTwinIntercept(foe);
         if (foe->id == ACTOR_EN_TEST) {
             for (u8 id : { TESS_RECRUIT_IMPA, TESS_RECRUIT_SHEIK }) {
@@ -5910,6 +5979,15 @@ void Register() {
             if (cast.source && !LiveMarkedFocusCast(gPlayState, id, cast)) cast = {};
         }
         const bool fieldActive = FieldActive(gPlayState);
+        if (!leadFlankSequences.empty()) {
+            const u32 copy = TesseractGear::WornLeadFromFlankCopy();
+            const u32 frame = gPlayState->gameplayFrames;
+            std::erase_if(leadFlankSequences, [copy, frame](const LeadFlankSequence& sequence) {
+                return !LiveLeadFlank(gPlayState, sequence, copy) ||
+                       ((!sequence.first || frame - sequence.firstFrame > TesseractGear::LeadFromFlankWindow) &&
+                        (!sequence.pending || sequence.hitFrame != frame));
+            });
+        }
         if (Tesseract_TrialRunning() || gPlayState->roomCtx.status || gPlayState->transitionTrigger ||
             gPlayState->transitionMode) Tesseract_ClearBorrowedShield(TESS_RECRUIT_NONE);
         if (auto* ruto = active[TESS_RECRUIT_RUTO]; ruto && ruto->answeredCall.ticks && !LiveAnsweredCall(gPlayState, *ruto)) {
@@ -6049,6 +6127,7 @@ void Register() {
         steadyAlly = {};
         borrowedCourage.fill({});
         carefulReviveWard = {};
+        leadFlankSequences.clear();
         sharedTorchReveals.clear();
         sharedTorchWards.fill({});
         counterspellWards.clear();
@@ -6206,6 +6285,20 @@ void TesseractGear::ClearGuardDrawbacks() {
 
 void TesseractGear::ClearKeptVow() {
     if (auto* nabooru = active[TESS_RECRUIT_NABOORU]) nabooru->keptVow = {};
+}
+
+void TesseractGear::ClearDuskThread() {
+    if (auto* impa = active[TESS_RECRUIT_IMPA]) impa->duskThread = {};
+}
+
+s16 Tesseract_UseDuskThread(PlayState* play, const Actor* target) {
+    auto* impa = active[TESS_RECRUIT_IMPA];
+    if (!impa || !target || impa->duskThread.target != target || impa->down || regrouping || !FieldActive(play) ||
+        Tesseract_TrialRunning() || play->gameplayFrames - impa->duskThread.frame > 45u ||
+        LivingAlly(play, TESS_RECRUIT_IMPA) != &impa->actor || !ShadowPassTarget(play, target) ||
+        impa->duskThread.copy != TesseractGear::WornDuskThreadCopy()) return 0;
+    impa->duskThread = {};
+    return 192;
 }
 
 void TesseractGear::ClearOathweight() {
@@ -6612,6 +6705,7 @@ void Tesseract_ClearGearDefense(u8 fighter) {
     if (fighter == TESS_RECRUIT_NABOORU) TesseractGear::ClearGuardDrawbacks();
     if (fighter == TESS_RECRUIT_NABOORU) TesseractGear::ClearKeptVow();
     if (fighter == TESS_RECRUIT_IMPA) TesseractGear::ClearOathweight();
+    if (fighter == TESS_RECRUIT_IMPA) TesseractGear::ClearDuskThread();
     if (fighter == TESS_RECRUIT_SHEIK) TesseractGear::ClearWardNeedle();
     if (fighter == TESS_RECRUIT_SHEIK) TesseractGear::ClearCrazegrip();
     Tesseract_ClearSharedWell(fighter);
@@ -6727,6 +6821,7 @@ void Tesseract_EndTrialTechniques(u8 fighter) {
     relayCleave = {};
     hammersong = {};
     TesseractGear::ClearWardensAnswer();
+    leadFlankSequences.clear();
     sharedTorchReveals.clear();
     sharedTorchWards.fill({});
     steadyAlly = {};
@@ -7004,6 +7099,60 @@ void Tesseract_ObserveElementalHit(PlayState* play, u8 fighter, const Collider* 
     elementalHits[fighter] = { foe, play->gameplayFrames };
 }
 
+void TesseractGear::ClearLeadFromFlank() {
+    leadFlankSequences.clear();
+}
+
+extern "C" void Tesseract_ObserveLeadFromFlank(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
+                                               u8 accumulated) {
+    auto* target = receiver->actor;
+    auto sequence = std::find_if(leadFlankSequences.begin(), leadFlankSequences.end(),
+                                 [target](const LeadFlankSequence& entry) { return entry.target == target; });
+    // An enemy update can apply several contributors' damage at once.
+    if (sequence != leadFlankSequences.end()) sequence->pending = nullptr;
+    const u32 copy = TesseractGear::WornLeadFromFlankCopy();
+    if (!copy || accumulated || !FieldActive(play) || regrouping || Tesseract_TrialRunning() ||
+        target->category != ACTORCAT_ENEMY || !Tesseract_FieldCanTarget(play, target) ||
+        !Tesseract_FieldCleaveBodyTakesDamage(receiver) || (receiver->acFlags & AC_BOUNCED) ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT) return;
+
+    auto* impa = active[TESS_RECRUIT_IMPA];
+    auto* player = GET_PLAYER(play);
+    const auto* lead = LivingAlly(play, TESS_RECRUIT_NONE);
+    const auto* attack = hit->acHit;
+    const auto* touch = hit->acHitInfo;
+    const auto* source = attack->actor;
+    if (!impa || !lead || LivingAlly(play, TESS_RECRUIT_IMPA) != &impa->actor ||
+        !source || receiver->ac != source || attack->at != target ||
+        (attack->atFlags & (AT_HIT | AT_TYPE_PLAYER | AT_BOUNCED)) != (AT_HIT | AT_TYPE_PLAYER) ||
+        touch->atHit != receiver || touch->atHitInfo != hit || !(touch->toucherFlags & TOUCH_HIT) ||
+        !(touch->toucher.dmgFlags & DMG_SWORD) || !IsImpaFlank(*target, source->world.pos)) return;
+
+    if (source == lead) {
+        if (std::none_of(std::begin(player->meleeWeaponQuads), std::end(player->meleeWeaponQuads),
+                         [attack, touch](const ColliderQuad& sword) {
+                             return attack == &sword.base && touch == &sword.info;
+                         })) return;
+    } else if (source != &impa->actor || attack != &impa->attack.base || touch != &impa->attack.info) {
+        return;
+    }
+
+    const LeadFlankSequence pending{ .target = target, .lead = lead, .impa = &impa->actor, .pending = source,
+                                     .copy = copy, .hitFrame = play->gameplayFrames, .scene = play->sceneNum,
+                                     .room = play->roomCtx.curRoom.num, .health = target->colChkInfo.health };
+    if (sequence == leadFlankSequences.end()) {
+        leadFlankSequences.push_back(pending);
+        return;
+    }
+    if (!LiveLeadFlank(play, *sequence, copy)) {
+        *sequence = pending;
+        return;
+    }
+    sequence->pending = source;
+    sequence->hitFrame = play->gameplayFrames;
+    sequence->health = target->colChkInfo.health;
+}
+
 extern "C" void Tesseract_ObserveSharedTorchDamage(PlayState* play, const Collider* receiver,
                                                   const ColliderInfo* info, u8 accumulated) {
     if (sharedTorchReveals.empty()) return;
@@ -7254,6 +7403,7 @@ extern "C" bool Tesseract_NaviMarked(const Actor* target) {
 extern "C" void Tesseract_FieldOrder(bool focus, bool regroup) {
     focusing = focus;
     regrouping = regroup;
+    if (regroup) TesseractGear::ClearDuskThread();
     if (regroup) steadyAlly = {};
     for (Fighter* f : active) {
         if (f) {
@@ -7282,6 +7432,7 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
     if (!Tesseract_TrySpendPower(id)) return false;
     if (id == TESS_RECRUIT_IMPA && !Tesseract_TrialRunning()) {
         f.oathweight = {};
+        f.duskThread = { nullptr, TesseractGear::WornDuskThreadCopy(), 0 };
         if (const u32 copy = TesseractGear::WornOathweightCopy()) {
             f.oathweight = { copy, TesseractGear::OathweightRecoveryTicks };
         }

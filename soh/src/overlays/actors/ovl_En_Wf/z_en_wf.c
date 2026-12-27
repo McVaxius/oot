@@ -226,6 +226,7 @@ static InitChainEntry sInitChain[] = {
 };
 
 void EnWf_SetupAction(EnWf* this, EnWfActionFunc actionFunc) {
+    this->offbeatPhase = WOLFOS_OFFBEAT_NONE;
     this->actionFunc = actionFunc;
 }
 
@@ -1554,7 +1555,9 @@ void EnWf_Blocking(EnWf* this, PlayState* play) {
 
                 if (!Actor_OtherIsTargeted(play, &this->actor) &&
                     (((play->gameplayFrames % 2) != 0) || (ABS(angleFacingLink) < 0x38E0))) {
+                    const bool offbeat = this->offbeatPhase == WOLFOS_OFFBEAT_GUARDED;
                     EnWf_SetupSlash(this);
+                    if (offbeat) this->offbeatPhase = WOLFOS_OFFBEAT_COUNTER;
                 } else {
                     EnWf_SetupRunAroundPlayer(this);
                 }
@@ -2255,7 +2258,8 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
             actor->velocity.y = 10.0f;
             Audio_PlayActorSound2(actor, NA_SE_EN_STAL_JUMP);
         } else if (motion == WOLFOS_AFFIX_CAST || motion == WOLFOS_AFFIX_BRACE) {
-            if (affix != TESS_CREATURE_ROOTCALLING && affix != TESS_CREATURE_MASKWEAVING) {
+            if (affix != TESS_CREATURE_ROOTCALLING && affix != TESS_CREATURE_MASKWEAVING &&
+                affix != TESS_CREATURE_WOVEN_CAGE) {
                 Tesseract_CreatureHazard(play, actor, this->affixYaw);
                 if (affix != TESS_CREATURE_DRUM_NEEDLE) {
                     const bool spark = EnWf_IsSparkCast(affix);
@@ -2605,6 +2609,7 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
             break;
         }
         case TESS_CREATURE_ROOTCALLING:
+        case TESS_CREATURE_WOVEN_CAGE:
         case TESS_CREATURE_MASKWEAVING: {
             const s16 duration = Tesseract_BeginCreatureFieldCast(play, actor, toward);
             if (duration) EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, duration, 1);
@@ -3251,7 +3256,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
     if (before == WOLFOS_ACTION_AFFIX &&
         (affix == TESS_CREATURE_ROOTCALLING || affix == TESS_CREATURE_MASKWEAVING ||
-         affix == TESS_CREATURE_REFORMING || affix == TESS_CREATURE_BELL_TOLL ||
+         affix == TESS_CREATURE_WOVEN_CAGE || affix == TESS_CREATURE_REFORMING || affix == TESS_CREATURE_BELL_TOLL ||
          (unreleasedBrace && this->actor.colChkInfo.health)) &&
         (this->action == WOLFOS_ACTION_STUNNED ||
          (this->action == WOLFOS_ACTION_DAMAGED && this->actor.colChkInfo.health < health))) {

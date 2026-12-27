@@ -39,7 +39,8 @@ enum Effect {
     EdgeKeeperDamage = 128, ForecasterPower = 129, HeldLineDisplacement = 130,
     MoonlitRecoveryCleanse = 131, StormBraceMagic = 132, CinderBankFireDamage = 133, SharedBreathMana = 134, ClearShotMana = 135,
     TemperedHeartSurvival = 136, QuietFeetStepSlow = 137, MovingMarkAim = 138, IronRepriseRecovery = 139,
-    FocusedPivotStagger = 140, ShieldRelayStagger = 141, ForgeRhythmStagger = 142, AllEffectCount
+    FocusedPivotStagger = 140, ShieldRelayStagger = 141, ForgeRhythmStagger = 142, TideguardWaterWard = 143,
+    DuskThreadAim = 144, LeadFromFlankStagger = 145, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -229,6 +230,8 @@ u8 RushingWaterTicks(u8 fighter);
 int GuardedThoughtBonus();
 u32 WornOathweightCopy();
 void ClearOathweight();
+u32 WornDuskThreadCopy();
+void ClearDuskThread();
 constexpr int KeptVowRecoveryTicks = 8;
 constexpr u8 KeptVowActiveTicks = 60;
 u32 WornKeptVowCopy();
@@ -281,6 +284,10 @@ u32 WornCounterweightCopy();
 void ClearCounterweight(u32 copy);
 u32 WornStormBraceCopy();
 void ClearStormBrace(u32 copy);
+constexpr u8 TideguardWaterResistance = 20;
+constexpr u8 TideguardTicks = 60;
+u32 WornTideguardCopy();
+void ClearTideguard(u32 copy);
 void ClearForgeBreak();
 s32 EmptyHallAimBonus();
 bool WornWardingBell(u8 fighter);
@@ -310,6 +317,10 @@ u32 WornMovingMarkCopy();
 void ClearMovingMark();
 u32 WornFocusedPivotCopy();
 void ClearFocusedPivot();
+constexpr u8 LeadFromFlankWindow = 45;
+constexpr u8 LeadFromFlankStaggerTicks = 6;
+u32 WornLeadFromFlankCopy();
+void ClearLeadFromFlank();
 u32 WornForgeRhythmCopy();
 u32 WornBracedVolleyCopy();
 u32 WornPaleNotchCopy();

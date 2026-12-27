@@ -3348,6 +3348,9 @@ s32 Player_SetupAction(PlayState* play, Player* this, PlayerActionFunc actionFun
     if (actionFunc == this->actionFunc) {
         return 0;
     }
+    if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && this->actionFunc == Player_Action_808502D0) {
+        Tesseract_HeroInterruptOffbeatRecovery();
+    }
 
     if (Player_Action_8084E3C4 == this->actionFunc) {
         AudioOcarina_SetInstrument(OCARINA_INSTRUMENT_OFF);
@@ -15405,10 +15408,10 @@ void Player_Action_808502D0(Player* this, PlayState* play) {
     this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET;
 
     if (!func_80842DF4(play, this)) {
-        const TesseractSpinRecovery recovery =
-            gSaveContext.ship.tesseractEnabled && this->skelAnime.curFrame == this->skelAnime.endFrame
-                ? Tesseract_HeroSpinRecovery(play, this) : TESS_SPIN_NORMAL;
-        if (recovery == TESS_SPIN_NORMAL) {
+        const bool atEnd = gSaveContext.ship.tesseractEnabled && this->skelAnime.curFrame == this->skelAnime.endFrame;
+        const TesseractSpinRecovery recovery = atEnd ? Tesseract_HeroSpinRecovery(play, this) : TESS_SPIN_NORMAL;
+        const TesseractOffbeatRecovery offbeat = atEnd ? Tesseract_HeroOffbeatRecovery(play, this) : TESS_OFFBEAT_NORMAL;
+        if (recovery == TESS_SPIN_NORMAL && offbeat == TESS_OFFBEAT_NORMAL) {
             func_8084285C(this, 0.0f, sp44->unk_0C, sp44->unk_0D);
         } else {
             // Hold the finished pose without reactivating the blade, even on the release tick.
@@ -15441,7 +15444,7 @@ void Player_Action_808502D0(Player* this, PlayState* play) {
         const s32 animDone = LinkAnimation_Update(play, &this->skelAnime);
         if (shortenWindup) this->skelAnime.playSpeed = playSpeed;
         if (animDone) {
-            if (recovery == TESS_SPIN_HOLD) return;
+            if (recovery == TESS_SPIN_HOLD || offbeat == TESS_OFFBEAT_HOLD) return;
             if (gSaveContext.ship.tesseractEnabled) Tesseract_HeroFinishSwing(play, this);
             if (!Player_ActionHandler_7(this, play)) {
                 u8 sp43 = this->skelAnime.movementFlags;

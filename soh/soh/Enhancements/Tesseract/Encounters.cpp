@@ -134,8 +134,10 @@ constexpr u16 CreatureBuriedHookRules = 117;
 constexpr u16 CreatureGuardRules = 119;
 constexpr u16 CreatureSplitShieldRules = 144;
 constexpr u16 CreatureSightRules = 121;
+constexpr u16 CreatureWovenCageRules = 165;
 constexpr u16 CreatureFallenCrownRules = 160;
 constexpr u16 CreatureSecondThrustRules = 162;
+constexpr u16 CreatureOffbeatRules = 164;
 constexpr s16 FallenCrownTelegraphTicks = 4;
 constexpr u16 CreatureSilentHuntRules = 156;
 constexpr u16 CreatureShelteringRules = 138;
@@ -182,6 +184,10 @@ constexpr f32 LastStepCloseRange = 96.0f;
 constexpr Color_RGBA8 LastStepColor{ 113, 225, 164, 255 };
 constexpr f32 RootcallRadius = 32.0f;
 constexpr s16 MaskWardTicks = 42;
+constexpr s16 WovenCageTicks = 48;
+constexpr u32 WovenCageWarningTicks = 9;
+constexpr int WovenCageGapHalfWidth = 0x2000;
+constexpr f32 WovenCageRadius = 48.0f;
 constexpr Color_RGBA8 RootcallColor{ 162, 226, 110, 255 };
 constexpr Color_RGBA8 MaskWardColor{ 156, 191, 255, 255 };
 constexpr f32 CreatureStoneGravity = 0.34f;
@@ -379,6 +385,8 @@ constexpr CreatureAffix Affixes[] = {
       "Leave the marked floor before its roots close!" },
     { TESS_CREATURE_MASKWEAVING, Forest, "Maskweaving", "Channels a ward against elemental attacks",
       "Interrupt the cast with a weapon or Hookshot!" },
+    { TESS_CREATURE_WOVEN_CAGE, Forest, "of the Woven Cage",
+      "Raises a temporary ward with a marked opening", "Strike through the gap between the gold lights!" },
     { TESS_CREATURE_WRATHFUL, Forest, "Wrathful", "Hits harder for a short time after being wounded",
       "Guard its claws until the red sparks fade!" },
     { TESS_CREATURE_PANICKED, Forest, "Panicked", "Tries to retreat when first wounded to low health",
@@ -573,6 +581,9 @@ constexpr CreatureAffix Affixes[] = {
       "Flanks around the last sight of its marked target", "Move after breaking its line of sight!" },
     { TESS_CREATURE_SECOND_THRUST, Forest, "of the Second Thrust",
       "Follows a dodged thrust with one shorter thrust", "Stay clear after dodging the first thrust!" },
+    { TESS_CREATURE_OFFBEAT, Forest, "of the Offbeat",
+      "A landed guard counter delays the lead's next basic sword recovery",
+      "Stay clear of the claw after it guards!" },
     { TESS_CREATURE_FALLEN_CROWN, Forest, "of the Fallen Crown",
       "Drops an interrupting pulse after the lead's first landed Power Burst",
       "Clear the pulse after your first Power Burst connects!" },
@@ -794,6 +805,11 @@ struct Encounter {
     } snareline{};
     Rootcall rootcall{};
     u32 maskWardUntil = 0;
+    struct {
+        u32 start = 0;
+        s16 gap = 0;
+        bool live = false;
+    } wovenCage;
     u32 unspentWrathFrame = 0;
     u8 unspentWrath = 0;
     bool twinLaneRight = false;
@@ -985,7 +1001,8 @@ bool IsWolfosChannel(TesseractCreatureAffix id) {
 }
 
 bool IsCreatureFieldCast(TesseractCreatureAffix id) {
-    return id == TESS_CREATURE_ROOTCALLING || id == TESS_CREATURE_MASKWEAVING;
+    return id == TESS_CREATURE_ROOTCALLING || id == TESS_CREATURE_MASKWEAVING ||
+           id == TESS_CREATURE_WOVEN_CAGE;
 }
 
 bool IsLaneCast(TesseractCreatureAffix id) {
@@ -1176,8 +1193,10 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureSplitShieldRules && affix.id == TESS_CREATURE_SPLIT_SHIELD) continue;
         if (save.rulesVersion < CreatureShelteringRules && affix.id == TESS_CREATURE_SHELTERING) continue;
         if (save.rulesVersion < CreatureSightRules && affix.id == TESS_CREATURE_LOST_TRAIL) continue;
+        if (save.rulesVersion < CreatureWovenCageRules && affix.id == TESS_CREATURE_WOVEN_CAGE) continue;
         if (save.rulesVersion < CreatureFallenCrownRules && affix.id == TESS_CREATURE_FALLEN_CROWN) continue;
         if (save.rulesVersion < CreatureSecondThrustRules && affix.id == TESS_CREATURE_SECOND_THRUST) continue;
+        if (save.rulesVersion < CreatureOffbeatRules && affix.id == TESS_CREATURE_OFFBEAT) continue;
         if (save.rulesVersion < CreatureSilentHuntRules && affix.id == TESS_CREATURE_SILENT_HUNT) continue;
         if (save.rulesVersion < CreatureRestlessRules && affix.id == TESS_CREATURE_RESTLESS) continue;
         if (save.rulesVersion < CreatureQuickResetRules && affix.id == TESS_CREATURE_QUICK_RESET) continue;
@@ -2676,6 +2695,32 @@ bool MaskWardActive(PlayState* play, const Actor* actor) {
     return current.maskWardUntil && CastOwnerActive(play, actor) &&
            static_cast<s32>(current.maskWardUntil - play->gameplayFrames) > 0 &&
            reinterpret_cast<const EnWf*>(actor)->action == WOLFOS_ACTION_AFFIX;
+}
+
+bool WovenCageLive(PlayState* play, const Actor* wolf) {
+    return current.wovenCage.live && play->gameplayFrames - current.wovenCage.start < WovenCageTicks &&
+           CastOwnerActive(play, wolf) && FormationCombatLive(play) && !play->roomCtx.status &&
+           !wolf->freezeTimer && PackLeadStanding(wolf) &&
+           reinterpret_cast<const EnWf*>(wolf)->action == WOLFOS_ACTION_AFFIX;
+}
+
+bool WovenCageGap(s16 bearing) {
+    return std::abs(static_cast<s16>(bearing - current.wovenCage.gap)) <= WovenCageGapHalfWidth;
+}
+
+void MarkWovenCage(PlayState* play, const Actor& wolf) {
+    auto center = wolf.world.pos;
+    center.y += 24.0f;
+    for (s32 i = 0; i < 16; ++i) {
+        const s16 bearing = static_cast<s16>(current.wovenCage.gap + i * 0x1000);
+        if (WovenCageGap(bearing)) continue;
+        auto knot = Along(center, bearing, WovenCageRadius);
+        if (ClearLine(play, center, knot)) Mark(play, knot, { 185, 219, 255, 255 });
+    }
+    for (const int side : { -WovenCageGapHalfWidth, WovenCageGapHalfWidth }) {
+        auto edge = Along(center, static_cast<s16>(current.wovenCage.gap + side), WovenCageRadius);
+        if (ClearLine(play, center, edge)) Mark(play, edge, { 255, 218, 112, 255 });
+    }
 }
 
 bool RootcallGrounded(PlayState* play, const Actor* target) {
@@ -4381,11 +4426,64 @@ static void StolenBreathHit(PlayState* play, const Collider* receiver, const Col
     DefenseSparks(play, &player->actor, StolenBreathColor);
 }
 
+extern "C" bool Tesseract_OffbeatOwnerActive(PlayState* play, const Actor* actor) {
+    return play && CastOwnerActive(play, actor) && Tesseract_CreatureAffix(actor) == TESS_CREATURE_OFFBEAT;
+}
+
+extern "C" void Tesseract_ObserveOffbeatGuard(PlayState* play, const Collider* attack,
+                                               const ColliderInfo* attackInfo, const Collider* receiver,
+                                               const ColliderInfo* receiverInfo) {
+    auto* actor = receiver->actor;
+    const auto* player = GET_PLAYER(play);
+    if (!player || !actor || actor->id != ACTOR_EN_WF || !Tesseract_OffbeatOwnerActive(play, actor) ||
+        attack->actor != &player->actor || receiver->ac != &player->actor || attack->at != actor ||
+        !(attackInfo->toucherFlags & TOUCH_HIT) || !(attackInfo->toucher.dmgFlags & (DMG_SWORD | DMG_HAMMER)) ||
+        (attack->atFlags & (AT_TYPE_PLAYER | AT_HIT | AT_BOUNCED)) != (AT_TYPE_PLAYER | AT_HIT | AT_BOUNCED) ||
+        (receiver->acFlags & (AC_HARD | AC_HIT | AC_BOUNCED | AC_NO_DAMAGE)) != (AC_HARD | AC_HIT | AC_BOUNCED) ||
+        (receiverInfo->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE | BUMP_NO_AT_INFO)) != BUMP_HIT ||
+        attackInfo->atHit != receiver || attackInfo->atHitInfo != receiverInfo ||
+        receiverInfo->acHit != attack || receiverInfo->acHitInfo != attackInfo) return;
+
+    auto& wolf = *reinterpret_cast<EnWf*>(actor);
+    if (wolf.action != WOLFOS_ACTION_BLOCKING || receiver != &wolf.colliderSpheres.base ||
+        (receiverInfo != &wolf.colliderSpheresElements[2].info &&
+         receiverInfo != &wolf.colliderSpheresElements[3].info)) return;
+
+    for (const auto& quad : player->meleeWeaponQuads) {
+        if (attack == &quad.base && attackInfo == &quad.info) {
+            wolf.offbeatPhase = WOLFOS_OFFBEAT_GUARDED;
+            return;
+        }
+    }
+}
+
+static void OffbeatCounterLanded(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    auto* player = GET_PLAYER(play);
+    const auto* attack = hit->acHit;
+    const auto* element = hit->acHitInfo;
+    if (!player || receiver != &player->cylinder.base || receiver->actor != &player->actor ||
+        gSaveContext.health <= 0 || (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        !NativeWolfosClaw(attack, element) || !Tesseract_OffbeatOwnerActive(play, attack->actor) ||
+        (attack->atFlags & (AT_HIT | AT_BOUNCED)) != AT_HIT || receiver->ac != attack->actor ||
+        attack->at != &player->actor || element->atHit != receiver || element->atHitInfo != hit) return;
+
+    auto* wolf = reinterpret_cast<EnWf*>(attack->actor);
+    if (wolf->offbeatPhase != WOLFOS_OFFBEAT_COUNTER || wolf->action != WOLFOS_ACTION_SLASH ||
+        wolf->slashStatus <= 0) return;
+    wolf->offbeatPhase = WOLFOS_OFFBEAT_NONE;
+    if (Tesseract_HeroMarkOffbeat(play, &wolf->actor)) Tesseract_CreatureTell(play, &wolf->actor);
+}
+
 static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, const ColliderInfo* info,
                                     bool leadWasGuarding, bool fairyConsumed) {
     if (!current.affix) return;
     const auto id = current.affix->id;
     if (fairyConsumed && id != TESS_CREATURE_POWER_DRAIN) return;
+    if (id == TESS_CREATURE_OFFBEAT) {
+        OffbeatCounterLanded(play, receiver, info);
+        return;
+    }
     if (id == TESS_CREATURE_STOLEN_BREATH) {
         StolenBreathHit(play, receiver, info);
         return;
@@ -5288,6 +5386,7 @@ static bool StingturnWolfosCastPending(PlayState* play, const EnWf& wolf) {
     if (affix == TESS_CREATURE_MASKWEAVING) {
         return current.maskWardUntil && static_cast<s32>(current.maskWardUntil - frame) > 0;
     }
+    if (affix == TESS_CREATURE_WOVEN_CAGE) return WovenCageLive(play, &wolf.actor);
     const bool authoredCast = IsCreatureCast(affix) || affix == TESS_CREATURE_SECOND_BELL ||
         affix == TESS_CREATURE_LONG_SHADOW || affix == TESS_CREATURE_RETURNING_SPARKS ||
         affix == TESS_CREATURE_BROKEN_TEETH;
@@ -5685,6 +5784,10 @@ extern "C" void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor) {
     if (IsWolfosChannel(affix)) {
         // The hit already replaced the channel action, so there is no delayed release to cancel.
         DefenseSparks(play, actor, { 98, 247, 205, 255 });
+        return;
+    }
+    if (affix == TESS_CREATURE_WOVEN_CAGE) {
+        current.wovenCage = {};
         return;
     }
     if (affix == TESS_CREATURE_MASKWEAVING && current.maskWardUntil) {
@@ -6744,16 +6847,36 @@ extern "C" void Tesseract_TurnSplitShield(PlayState* play, Actor* actor) {
     actor->world.rot.y = facing;
 }
 
+bool WovenCageBlocks(PlayState* play, Actor* wolf, Collider* attack, const ColliderInfo* hit) {
+    if (play->gameplayFrames - current.wovenCage.start < WovenCageWarningTicks ||
+        !(attack->atFlags & AT_TYPE_PLAYER) || (attack->atFlags & AT_BOUNCED)) return false;
+
+    auto* source = attack->actor;
+    if (!source || !source->update || (source->room >= 0 && source->room != wolf->room)) return false;
+    const u32 flags = hit->toucher.dmgFlags;
+    if (source->id == ACTOR_EN_ARROW) {
+        constexpr u32 ranged = DMG_ARROW_NORMAL | DMG_ARROW_FIRE | DMG_ARROW_ICE | DMG_ARROW_LIGHT | DMG_SLINGSHOT;
+        if (!(flags & ranged) || (flags & ~ranged) || source->parent || source->speedXZ <= 0.0f) return false;
+        return !WovenCageGap(static_cast<s16>(source->world.rot.y + 0x8000));
+    }
+
+    constexpr u32 melee = DMG_SWORD | DMG_HAMMER | DMG_DEKU_STICK;
+    if (!(flags & melee) || (flags & ~melee) || RiphunterFighter(play, FighterId(play, source)) != source ||
+        Actor_WorldDistXZToActor(wolf, source) < 1.0f) return false;
+    return !WovenCageGap(Actor_WorldYawTowardActor(wolf, source));
+}
+
 extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* attack, ColliderInfo* attackInfo,
                                                 Collider* receiver, ColliderInfo* receiverInfo) {
     auto* actor = receiver->actor;
     const auto affix = Tesseract_CreatureAffix(actor);
     const bool lens = affix == TESS_CREATURE_ICE_LENS;
     const bool mask = affix == TESS_CREATURE_MASKWEAVING;
+    const bool cage = affix == TESS_CREATURE_WOVEN_CAGE;
     const bool glass = affix == TESS_CREATURE_GLASS_HALL;
     const bool reform = affix == TESS_CREATURE_REFORMING;
     if ((affix != TESS_CREATURE_PLATED && affix != TESS_CREATURE_WARDED && !reform && !glass && !lens && !mask &&
-         affix != TESS_CREATURE_STOLEN_LIGHT) || !InRoom(play, *current.room)) return false;
+         !cage && affix != TESS_CREATURE_STOLEN_LIGHT) || !InRoom(play, *current.room)) return false;
     const u32 flags = attackInfo->toucher.dmgFlags;
     auto* source = attack->actor;
     const bool damaging = !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) &&
@@ -6790,21 +6913,34 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
         return false;
     }
 
-    if (!(flags & (lens ? IceDamage : (FireDamage | IceDamage | LightDamage))) || !damaging) {
+    if (!damaging || (!cage && !(flags & (lens ? IceDamage : (FireDamage | IceDamage | LightDamage))))) {
         return false;
     }
     if ((glass || reform) && (!source || actor->id != ACTOR_EN_WF || actor != LivePackMember(current.members[0]))) return false;
     if (reform && !(attack->atFlags & AT_TYPE_PLAYER)) return false;
-    if (mask || glass || reform) {
+    if (mask || glass || reform || cage) {
         const auto* wolf = reinterpret_cast<const EnWf*>(actor);
         if ((mask && !MaskWardActive(play, actor)) ||
             (receiver != &wolf->colliderCylinderBody.base && receiver != &wolf->colliderCylinderTail.base)) return false;
+        if (cage) {
+            if (!WovenCageLive(play, actor)) return false;
+            // Each bounced arrow retains its own soft receiver even if another hit overwrites blockedAttack.
+            const bool stoppedHere = source && source->id == ACTOR_EN_ARROW && attack->at == actor &&
+                (attack->atFlags & (AT_HIT | AT_BOUNCED)) == (AT_HIT | AT_BOUNCED) &&
+                (attackInfo->toucherFlags & TOUCH_HIT) &&
+                ((attackInfo->atHit == &wolf->colliderCylinderBody.base &&
+                  attackInfo->atHitInfo == &wolf->colliderCylinderBody.info) ||
+                 (attackInfo->atHit == &wolf->colliderCylinderTail.base &&
+                  attackInfo->atHitInfo == &wolf->colliderCylinderTail.info));
+            if (sameContact || stoppedHere) return true;
+            if (!WovenCageBlocks(play, actor, attack, attackInfo)) return false;
+        }
     }
     // A second hurtbox can report the same hit. Din's Fire can also overlap the ward over many ticks.
     if (sameContact || (source && source == current.absorbedFire)) {
         return true;
     }
-    if (!mask && (lens ? current.iceAbsorbed : !current.wardReady)) return false;
+    if (!mask && !cage && (lens ? current.iceAbsorbed : !current.wardReady)) return false;
     if (lens) {
         current.iceAbsorbed = true;
         auto& bolt = current.hazards[0];
@@ -6814,7 +6950,7 @@ extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* atta
             bolt.rise = std::clamp((aim.y - origin.y) * 7.0f /
                                   std::max(1.0f, Math_Vec3f_DistXZ(&origin, &aim)), -3.5f, 3.5f);
         }
-    } else if (!mask) {
+    } else if (!mask && !cage) {
         current.wardReady = false;
         if (reform) current.reformingBroken = true;
         else current.wardCooldown = 110;
@@ -8501,7 +8637,7 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
     if (id == TESS_CREATURE_HARVEST_MOON) {
         return distance >= 54.0f && distance <= 150.0f && ClearLine(play, start, aim) && HarvestMoonDonor(play, actor);
     }
-    if (id == TESS_CREATURE_MASKWEAVING) {
+    if (id == TESS_CREATURE_MASKWEAVING || id == TESS_CREATURE_WOVEN_CAGE) {
         return distance >= 45.0f && distance <= 145.0f && ClearLine(play, start, aim);
     }
     if (id == TESS_CREATURE_CROSSFIRE) {
@@ -8677,9 +8813,40 @@ extern "C" bool Tesseract_AdvanceWolfosChannel(PlayState* play, Actor* actor) {
     return false;
 }
 
+bool WovenCageApproach(PlayState* play, Actor* wolf, Vec3f feet, s16 gap) {
+    auto center = wolf->world.pos;
+    center.y += 24.0f;
+    for (const int side : { -WovenCageGapHalfWidth, WovenCageGapHalfWidth }) {
+        const auto post = Along(center, static_cast<s16>(gap + side), WovenCageRadius);
+        if (!ClearLine(play, center, post)) return false;
+    }
+
+    constexpr f32 distance = WovenCageRadius + 20.0f;
+    auto entrance = Along(wolf->world.pos, gap, distance);
+    if (!RootcallFloor(play, entrance) || !OpenfieldCorridor(play, wolf->world.pos, gap, distance)) return false;
+    const f32 approach = Math_Vec3f_DistXZ(&feet, &entrance);
+    return approach <= 1.0f || OpenfieldCorridor(play, feet, Math_Vec3f_Yaw(&feet, &entrance), approach);
+}
+
 extern "C" s16 Tesseract_BeginCreatureFieldCast(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
     if (!IsCreatureFieldCast(id) || !Tesseract_CreatureCastReady(play, actor, yaw)) return 0;
+    if (id == TESS_CREATURE_WOVEN_CAGE) {
+        if (!FormationCombatLive(play) || play->roomCtx.status || !PackLeadStanding(actor)) return 0;
+        auto* target = &GET_PLAYER(play)->actor;
+        if (!RootcallGrounded(play, target)) return 0;
+        // The actor has already moved this update. Use its actual bearing to pick a reachable opening.
+        const s16 bearing = Actor_WorldYawTowardActor(actor, target);
+        for (const int offset : { 0x3000, -0x3000, 0 }) {
+            const s16 gap = static_cast<s16>(bearing + offset);
+            if (!WovenCageApproach(play, actor, target->world.pos, gap)) continue;
+            current.wovenCage = { play->gameplayFrames, gap, true };
+            MarkWovenCage(play, *actor);
+            Audio_PlayActorSound2(actor, NA_SE_EN_LIGHT_ARROW_HIT);
+            return WovenCageTicks;
+        }
+        return 0;
+    }
     if (id == TESS_CREATURE_MASKWEAVING) {
         current.maskWardUntil = play->gameplayFrames + MaskWardTicks;
         current.absorbedFire = nullptr;
@@ -8908,6 +9075,15 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
 }
 
 extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
+    if (actor && actor == current.members[0].actor && current.affix &&
+        current.affix->id == TESS_CREATURE_WOVEN_CAGE) {
+        if (!WovenCageLive(play, actor)) {
+            current.wovenCage = {};
+        } else if ((play->gameplayFrames - current.wovenCage.start) % 6 == 0) {
+            MarkWovenCage(play, *actor);
+        }
+        return;
+    }
     if (current.affix && current.affix->id == TESS_CREATURE_MOTESPUN && actor == current.members[0].actor) {
         if (!MotespunLive(play, actor) || !Tesseract_WolfosInterruptibleCast(actor)) current.motespun = {};
         return;

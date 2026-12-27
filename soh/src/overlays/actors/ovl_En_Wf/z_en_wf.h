@@ -76,6 +76,12 @@ typedef enum {
     WOLFOS_ECHOING_REPLAY,
 } EnWfEchoingPhase;
 
+typedef enum {
+    WOLFOS_OFFBEAT_NONE,
+    WOLFOS_OFFBEAT_GUARDED,
+    WOLFOS_OFFBEAT_COUNTER,
+} EnWfOffbeatPhase;
+
 typedef struct EnWf {
     /* 0x0000 */ Actor actor;
     /* 0x014C */ Vec3s bodyPartsPos[10];
@@ -172,6 +178,7 @@ typedef struct EnWf {
     u8 hollowStepPhase;
     u32 echoingFrame;
     u8 echoingPhase;
+    u8 offbeatPhase;
     u8 echoingPursuitTicks;
     Vec3f fogCenter;
     u8 fogTicks;

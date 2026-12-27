@@ -6,6 +6,10 @@ extern "C" {
 #endif
 
 void Tesseract_HeroBeginSwing(PlayState* play, Player* player);
+typedef enum { TESS_OFFBEAT_NORMAL, TESS_OFFBEAT_HOLD, TESS_OFFBEAT_RESUME } TesseractOffbeatRecovery;
+bool Tesseract_HeroMarkOffbeat(PlayState* play, const Actor* source);
+TesseractOffbeatRecovery Tesseract_HeroOffbeatRecovery(PlayState* play, Player* player);
+void Tesseract_HeroInterruptOffbeatRecovery(void);
 void Tesseract_HeroBeginCrouchStab(PlayState* play, Player* player);
 void Tesseract_HeroThrustRegistered(PlayState* play, const Collider* attack);
 void Tesseract_HeroFinishSwing(PlayState* play, Player* player);
