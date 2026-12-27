@@ -3288,6 +3288,10 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
         }
         if (gSaveContext.ship.tesseractEnabled && damage > 0 && info->acHit != NULL) {
             f32* guarded = steadyDamage > 0.0f ? &steadyDamage : NULL;
+            // Scale each resolved hit before flat suffix effects and before pooling simultaneous contacts.
+            if (colChkCtx == &play->colChkCtx && !(collider->acFlags & AC_NO_DAMAGE)) {
+                damage = Tesseract_ScaleEncounterDamage(play, info->acHit, collider->actor, damage, guarded);
+            }
             damage = Tesseract_CreatureSuffixDamage(play, info->acHit, collider, info, damage, guarded);
         }
         if (gSaveContext.ship.tesseractEnabled) {

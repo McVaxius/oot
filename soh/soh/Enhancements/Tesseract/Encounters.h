@@ -231,7 +231,8 @@ typedef enum {
 #define TESS_CREATURE_LIGHT_PROJECTILE (DMG_ARROW_NORMAL | DMG_SLINGSHOT | DMG_BOOMERANG)
 
 void Tesseract_MarkNativeDarkLink(const PlayState* play, const Actor* illusionRoom, const Actor* darkLink);
-f32 Tesseract_ScaleEncounterDamage(const Actor* attacker, const Actor* defender, f32 damage);
+f32 Tesseract_ScaleEncounterDamage(PlayState* play, const Collider* attack, const Actor* defender, f32 damage,
+                                   f32* steadyDamage);
 bool Tesseract_IsEncounterMember(const Actor* actor);
 f32 Tesseract_EncounterTravelSpeed(const Actor* actor);
 TesseractCreatureAffix Tesseract_CreatureAffix(const Actor* actor);

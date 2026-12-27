@@ -171,6 +171,7 @@ constexpr u16 CreatureWindingThreadRules = 145;
 constexpr u16 CreatureWardedFeetRules = 150;
 constexpr u16 CreatureHeavyMaskRules = 151;
 constexpr u16 CreatureLowArchRules = 154;
+constexpr u16 EncounterDamageRules = 190;
 constexpr f32 HeavyMaskLowHeight = 30.0f;
 constexpr u32 BellTollFrames = 60;
 constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
@@ -1704,6 +1705,7 @@ void Defeat(void* ptr) {
 }
 
 Actor* RiphunterFighter(PlayState* play, u8 fighter);
+u8 FighterId(PlayState* play, const Actor* actor);
 bool HearthGiftActive(PlayState* play);
 bool GripWindowLive(PlayState* play);
 bool ReviversBanePursuit(PlayState* play, Actor* wolf);
@@ -1901,10 +1903,26 @@ extern "C" void Tesseract_MarkNativeDarkLink(const PlayState* play, const Actor*
     }
 }
 
-extern "C" f32 Tesseract_ScaleEncounterDamage(const Actor* attacker, const Actor* defender, f32 damage) {
-    if (!current.room || damage <= 0.0f || !gSaveContext.ship.tesseractEnabled) return damage;
-    if (Find(attacker)) return std::clamp(std::round(damage * current.strength), 1.0f, 255.0f);
-    if (Find(defender)) return std::max(1.0f, std::round(damage / (1.0f + (current.strength - 1.0f) * 0.4f)));
+extern "C" f32 Tesseract_ScaleEncounterDamage(PlayState* play, const Collider* attack, const Actor* defender,
+                                              f32 damage, f32* steadyDamage) {
+    if (!current.room || current.strength == 1.0f || damage <= 0.0f || !attack || !attack->actor || !defender ||
+        !gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < EncounterDamageRules ||
+        !InRoom(play, *current.room)) return damage;
+
+    const auto fighting = [](const Actor* actor) {
+        const auto* member = Find(actor);
+        return member && member->prepared && !member->defeated && actor->update && actor->colChkInfo.health &&
+               actor->room == current.room->room;
+    };
+    if ((attack->atFlags & AT_TYPE_ENEMY) && fighting(attack->actor) && GET_PLAYER(play) &&
+        RiphunterFighter(play, FighterId(play, defender)) == defender) {
+        const auto scaled = [](f32 amount) { return std::clamp(std::round(amount * current.strength), 1.0f, 255.0f); };
+        if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage = scaled(*steadyDamage);
+        return scaled(damage);
+    }
+    if ((attack->atFlags & AT_TYPE_PLAYER) && fighting(defender)) {
+        return std::max(1.0f, std::round(damage / (1.0f + (current.strength - 1.0f) * 0.4f)));
+    }
     return damage;
 }
 
