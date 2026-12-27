@@ -145,6 +145,7 @@ void EnArrow_Init(Actor* thisx, PlayState* play) {
     Actor_ProcessInitChain(&this->actor, sInitChain);
 
     this->isSariaArrow = (this->actor.params == ARROW_SARIA);
+    this->tesseractMirrorCaster = NULL;
     if (this->isSariaArrow) {
         this->actor.params = ARROW_NORMAL;
     }
@@ -479,6 +480,14 @@ void EnArrow_Update(Actor* thisx, PlayState* play) {
     EnArrow* this = (EnArrow*)thisx;
     Player* player = GET_PLAYER(play);
 
+    if (this->tesseractMirrorCaster &&
+        (this->tesseractMirrorCaster != &player->actor || this->actor.room != play->roomCtx.curRoom.num ||
+         play->roomCtx.status || play->transitionTrigger != TRANS_TRIGGER_OFF ||
+         play->transitionMode != TRANS_MODE_OFF || (player->stateFlags1 & PLAYER_STATE1_DEAD) ||
+         !gSaveContext.ship.tesseractEnabled)) {
+        Actor_Kill(&this->actor);
+        return;
+    }
     if (this->isSariaArrow && (this->actor.room != play->roomCtx.curRoom.num || !Tesseract_SariaCombatActive(play))) {
         Actor_Kill(&this->actor);
         return;

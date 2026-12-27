@@ -268,7 +268,7 @@ struct Fighter {
     StrikeBearing strikeBearing;
     int windup, cooldown, flight, recovery, guarding, signatureCooldown, heroFrame;
     u8 hitProtection;
-    u8 thirdBeatStagger;
+    u8 actionStagger;
     int ward, recentBlock, recentFeint, evade, follow, recoverGuard, temperedGuard, steadyCleave;
     bool down;
     u8 action, remedyRecipient;
@@ -4606,7 +4606,7 @@ void Incapacitate(Fighter& f) {
     if (steadyAlly.recipient == &f.actor) steadyAlly = {};
     f.body.base.acFlags &= ~AC_HIT;
     f.recentBlock = f.recentFeint = f.recoverGuard = 0;
-    f.thirdBeatStagger = 0;
+    f.actionStagger = 0;
     f.baited = nullptr;
     if (f.kit->id == TESS_RECRUIT_NAVI) marks.clear();
     f.actor.draw = nullptr;
@@ -4646,7 +4646,7 @@ void ObserveQuietLens(PlayState* play, Fighter& f) {
     auto& lens = f.quietLens;
     const u8 id = f.kit->id;
     const u32 worn = TesseractGear::WornQuietLensCopy(id);
-    const u32 copy = worn && !Tesseract_TrialRunning() && !f.thirdBeatStagger &&
+    const u32 copy = worn && !Tesseract_TrialRunning() && !f.actionStagger &&
                      Tesseract_CanUseTechnique(id, TESS_ACTION_REVIVE) ? worn : 0;
     if (lens.copy != copy) lens = {};
     if (!copy) return;
@@ -4688,16 +4688,16 @@ void ObserveQuietLens(PlayState* play, Fighter& f) {
 
 void Fight(PlayState* play, Fighter& f) {
     ObserveQuietLens(play, f);
-    if (!f.thirdBeatStagger && f.interceptHit.body) {
+    if (!f.actionStagger && f.interceptHit.body) {
         if (CanContinueTwinIntercept(play, f)) return;
         f.interceptHit = {};
     }
-    if (!f.thirdBeatStagger && IsShadowPass(f)) {
+    if (!f.actionStagger && IsShadowPass(f)) {
         TickShadowPass(play, f);
         return;
     }
     const bool nabooruField = f.kit->id == TESS_RECRUIT_NABOORU && !f.burst && !Tesseract_TrialRunning();
-    if (!f.thirdBeatStagger && Tesseract_TrialNeeds(f.kit->id, TESS_TRIAL_RECOVERY) &&
+    if (!f.actionStagger && Tesseract_TrialNeeds(f.kit->id, TESS_TRIAL_RECOVERY) &&
         Tesseract_IsTrialTarget(f.lastTarget)) {
         if (!f.recoverGuard && Actor_WorldDistXZToActor(&f.actor, f.lastTarget) < 104) {
             Vec3f goal = f.actor.world.pos;
@@ -4753,7 +4753,7 @@ void Fight(PlayState* play, Fighter& f) {
         f.mirrorProjectile = nullptr;
         f.shieldStance = {};
     }
-    if (f.thirdBeatStagger) return;
+    if (f.actionStagger) return;
     if (f.windup) {
         if (f.action == TESS_ACTION_RED_POTION || f.action == TESS_ACTION_REVIVE) {
             const bool revive = f.action == TESS_ACTION_REVIVE;
@@ -5124,7 +5124,7 @@ void Update(Actor* actor, PlayState* play) {
         return;
     }
     if (!FieldActive(play)) {
-        f.thirdBeatStagger = 0;
+        f.actionStagger = 0;
         Cancel(f);
         ClearMastery(f);
         return;
@@ -5198,7 +5198,7 @@ void Update(Actor* actor, PlayState* play) {
     ResolveGuardDrawbacks(play, f);
     ResolveShieldStance(play, f);
     if (id == TESS_RECRUIT_BIGGORON) ResolveForgeDoor(play, f);
-    u8 thirdBeatStagger = 0;
+    u8 actionStagger = 0;
     if (f.body.base.acFlags & AC_HIT) {
         f.body.base.acFlags &= ~AC_HIT;
         s16 actionRecovery = 16;
@@ -5225,7 +5225,12 @@ void Update(Actor* actor, PlayState* play) {
                 }
                 actionRecovery = Tesseract_PartyHitGearRecovery(play, id, f.body.base, f.body.info, sheet.currentHp - hp);
                 if (const u8 extra = Tesseract_ThirdBeatStagger(play, &f.body.base, &f.body.info)) {
-                    thirdBeatStagger = actionRecovery + extra;
+                    actionStagger = actionRecovery + extra;
+                } else if (!fairyConsumed) {
+                    const u8 stagger = TesseractGear::UngroundedStagger(id);
+                    if (stagger && Tesseract_GroundedShockHit(play, &f.body.base, &f.body.info)) {
+                        actionStagger = stagger;
+                    }
                 }
             }
         }
@@ -5402,16 +5407,16 @@ void Update(Actor* actor, PlayState* play) {
             }
         }
     }
-    if (thirdBeatStagger) {
+    if (actionStagger) {
         // Preserve the native damage and prior-hit reactions before canceling uncommitted actions.
-        f.thirdBeatStagger = thirdBeatStagger;
+        f.actionStagger = actionStagger;
         if (f.windup && !f.flight && f.burst) f.burst = f.signature = false;
         f.windup = f.follow = 0;
     }
-    if (f.thirdBeatStagger) {
+    if (f.actionStagger) {
         f.moving = false;
         if (f.flight) Fight(play, f); // A released shot still moves and resolves normally.
-        --f.thirdBeatStagger;
+        --f.actionStagger;
     } else if (regrouping && !f.burst && !Tesseract_TrialRunning()) {
         Cancel(f);
         ClearMastery(f);
@@ -6146,12 +6151,9 @@ void Register() {
 static RegisterShipInitFunc registerFieldCompanions(Register);
 } // namespace
 
-extern "C" void Tesseract_CityWallShieldBroken(PlayState* play, Player* player) {
+extern "C" bool Tesseract_LeadShieldBurnReceipt(PlayState* play, const Player* player) {
     if (!FieldActive(play) || player != GET_PLAYER(play) || Tesseract_TrialRunning() ||
-        LivingAlly(play, TESS_RECRUIT_NONE) != &player->actor || player->currentShield != PLAYER_SHIELD_NONE) return;
-    const u32 copy = TesseractGear::WornCityWallCopy();
-    if (!copy) return;
-
+        LivingAlly(play, TESS_RECRUIT_NONE) != &player->actor || player->currentShield != PLAYER_SHIELD_NONE) return false;
     const auto& shield = player->shieldQuad;
     const Collider* attack = shield.info.acHit;
     const ColliderInfo* element = shield.info.acHitInfo;
@@ -6163,7 +6165,17 @@ extern "C" void Tesseract_CityWallShieldBroken(PlayState* play, Player* player) 
         (shield.info.bumperFlags & BUMP_HIT) == 0 ||
         (attack->atFlags & (AT_TYPE_ENEMY | AT_HIT | AT_BOUNCED)) != (AT_TYPE_ENEMY | AT_HIT | AT_BOUNCED) ||
         attack->at != &player->actor || !element || element->toucher.effect != HIT_SPECIAL_EFFECT_FIRE ||
-        element->atHit != &shield.base || element->atHitInfo != &shield.info) return;
+        element->atHit != &shield.base || element->atHitInfo != &shield.info) return false;
+    return true;
+}
+
+extern "C" void Tesseract_CityWallShieldBroken(PlayState* play, Player* player) {
+    if (!Tesseract_LeadShieldBurnReceipt(play, player)) return;
+    Tesseract_HeroArmPriceOfArmor(play, player);
+    Tesseract_HeroArmBreachworn(play, player);
+
+    const u32 copy = TesseractGear::WornCityWallCopy();
+    if (!copy) return;
 
     for (u8 id : CityWallRecipients) {
         Actor* ally = LivingAlly(play, id);
@@ -7420,7 +7432,7 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
     Fighter& f = *active[id];
     Actor* foe = GET_PLAYER(play)->focusActor;
     TesseractFighterSheet sheet{};
-    if (f.down || f.thirdBeatStagger || f.flight || f.actor.room != play->roomCtx.curRoom.num ||
+    if (f.down || f.actionStagger || f.flight || f.actor.room != play->roomCtx.curRoom.num ||
         !CanReach(play, f, foe, f.kit->range) ||
         !Tesseract_GetFighterSheet(id, &sheet) || sheet.currentHp == 0) {
         return false;
@@ -7854,7 +7866,8 @@ bool GuardedSpell(PlayState* play, Fighter& f, const Collider* attack, const Col
         Tesseract_CreatureMixedSlash(play, attack, receiver->actor)) return false;
     const u8 affinity = TesseractGear::IncomingAffinity(*attack->actor, attackInfo->toucher.effect);
     return affinity == TESS_AFFINITY_FIRE || affinity == TESS_AFFINITY_ICE || affinity == TESS_AFFINITY_MAGIC ||
-           Tesseract_CreatureLightRing(attack) || Tesseract_CreatureIceBolt(attack) ||
+           Tesseract_CreatureLightRing(attack) ||
+           Tesseract_CreatureShadowSpot(attack) || Tesseract_CreatureIceBolt(attack) ||
            Tesseract_CreatureHoardedFire(attack);
 }
 

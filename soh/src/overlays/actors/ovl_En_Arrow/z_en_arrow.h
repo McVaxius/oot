@@ -24,6 +24,7 @@ typedef struct EnArrow {
     /* 0x0250 */ Vec3f unk_250;
     /* 0x025C */ EnArrowActionFunc actionFunc;
     bool isSariaArrow;
+    const Actor* tesseractMirrorCaster;
 } EnArrow;
 
 typedef enum {

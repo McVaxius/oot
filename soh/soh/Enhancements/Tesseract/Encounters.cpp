@@ -107,6 +107,8 @@ constexpr u16 CreatureVeiledRules = 89;
 constexpr u16 CreatureHollowStepRules = 89;
 constexpr u16 CreatureGlassHallRules = 91;
 constexpr u16 CreatureHoardedSparkRules = 91;
+constexpr u16 CreatureLastLanternRules = 172;
+constexpr s16 LastLanternWarning = 16;
 constexpr u16 CreatureConcealmentRules = 93;
 constexpr u16 CreatureFogcallerRules = 95;
 constexpr u16 CreatureRunecladRules = 95;
@@ -134,10 +136,14 @@ constexpr u16 CreatureBuriedHookRules = 117;
 constexpr u16 CreatureGuardRules = 119;
 constexpr u16 CreatureSplitShieldRules = 144;
 constexpr u16 CreatureSightRules = 121;
+constexpr u16 CreatureBrokenMirrorRules = 170;
 constexpr u16 CreatureWovenCageRules = 165;
 constexpr u16 CreatureFallenCrownRules = 160;
 constexpr u16 CreatureSecondThrustRules = 162;
 constexpr u16 CreatureOffbeatRules = 164;
+constexpr u16 CreatureGripRules = 174;
+constexpr u32 GripTicks = 90;
+constexpr Color_RGBA8 GripColor{ 239, 156, 86, 255 };
 constexpr s16 FallenCrownTelegraphTicks = 4;
 constexpr u16 CreatureSilentHuntRules = 156;
 constexpr u16 CreatureShelteringRules = 138;
@@ -387,6 +393,9 @@ constexpr CreatureAffix Affixes[] = {
       "Interrupt the cast with a weapon or Hookshot!" },
     { TESS_CREATURE_WOVEN_CAGE, Forest, "of the Woven Cage",
       "Raises a temporary ward with a marked opening", "Strike through the gap between the gold lights!" },
+    { TESS_CREATURE_BROKEN_MIRROR, Forest, "of the Broken Mirror",
+      "Returns the lead's first eligible elemental arrow, then takes extra spell damage",
+      "Expect a paid Fire, Ice or Light Arrow back. Use spells after the mirror breaks!" },
     { TESS_CREATURE_WRATHFUL, Forest, "Wrathful", "Hits harder for a short time after being wounded",
       "Guard its claws until the red sparks fade!" },
     { TESS_CREATURE_PANICKED, Forest, "Panicked", "Tries to retreat when first wounded to low health",
@@ -520,6 +529,8 @@ constexpr CreatureAffix Affixes[] = {
       "Briefly reappears when targeted after fading.", "Lock on when only its eyes and glints remain!" },
     { TESS_CREATURE_LANTERN_FLARE, Forest, "of the Lantern Flare",
       "Light damage makes it flash and lose its cloak.", "Use Light to break its cloak!" },
+    { TESS_CREATURE_LAST_LANTERN, Forest, "of the Last Lantern",
+      "Light puts out its lantern and marks a Shadow burst.", "Stay outside the violet circle!" },
     { TESS_CREATURE_FOGCALLER, Forest, "Fogcaller",
       "Mist hides its outline at range.", "Close in or draw it out of the mist!" },
     { TESS_CREATURE_RUNECLAD, Forest, "Runeclad",
@@ -596,6 +607,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_STOLEN_BREATH, Forest, "of Stolen Breath",
       "Its marked claw makes the next paid lead spell cost 4 more Magic",
       "Block the purple claw or wait for the mark to fade before casting!" },
+    { TESS_CREATURE_GRIP, Forest, "of the Grip",
+      "Heavy claws briefly halve the lead's Firm Ground resistance",
+      "Guard the heavy claws to keep your footing!" },
     { TESS_CREATURE_BURNING_OATH, Forest, "of the Burning Oath",
       "Healing from a nearby packmate's fall adds Fire to its next hit",
       "Block or dodge its fiery claws after it heals!" },
@@ -739,6 +753,11 @@ struct Encounter {
     std::string label;
     float strength = 1.0f;
     BrokenPattern brokenPattern{};
+    struct {
+        u32 pendingCopy = 0;
+        u32 copy = 0;
+        u32 frame = 0;
+    } lanternWatch;
     FairFight fairFight{};
     struct {
         Vec3f goal{};
@@ -805,6 +824,7 @@ struct Encounter {
     } snareline{};
     Rootcall rootcall{};
     u32 maskWardUntil = 0;
+    bool brokenMirrorSpent = false;
     struct {
         u32 start = 0;
         s16 gap = 0;
@@ -913,6 +933,10 @@ struct Encounter {
     bool rivenTetherBroken = false;
     bool stolenBreath = false;
     u32 stolenBreathFrame = 0;
+    struct {
+        const Player* recipient = nullptr;
+        u32 frame = 0;
+    } grip;
     bool burningOath = false;
     bool smokeReleased = false;
     bool iceAbsorbed = false;
@@ -1170,6 +1194,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureHoardedSparkRules && affix.id == TESS_CREATURE_HOARDED_SPARK) continue;
         if (save.rulesVersion < CreatureConcealmentRules &&
             (affix.id == TESS_CREATURE_FADING_FOOTPRINTS || affix.id == TESS_CREATURE_LANTERN_FLARE)) continue;
+        if (save.rulesVersion < CreatureLastLanternRules && affix.id == TESS_CREATURE_LAST_LANTERN) continue;
         if (save.rulesVersion < CreatureFogcallerRules && affix.id == TESS_CREATURE_FOGCALLER) continue;
         if (save.rulesVersion < CreatureRunecladRules && affix.id == TESS_CREATURE_RUNECLAD) continue;
         if (save.rulesVersion < CreatureFairFightRules && affix.id == TESS_CREATURE_FAIR_FIGHT) continue;
@@ -1193,10 +1218,12 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureSplitShieldRules && affix.id == TESS_CREATURE_SPLIT_SHIELD) continue;
         if (save.rulesVersion < CreatureShelteringRules && affix.id == TESS_CREATURE_SHELTERING) continue;
         if (save.rulesVersion < CreatureSightRules && affix.id == TESS_CREATURE_LOST_TRAIL) continue;
+        if (save.rulesVersion < CreatureBrokenMirrorRules && affix.id == TESS_CREATURE_BROKEN_MIRROR) continue;
         if (save.rulesVersion < CreatureWovenCageRules && affix.id == TESS_CREATURE_WOVEN_CAGE) continue;
         if (save.rulesVersion < CreatureFallenCrownRules && affix.id == TESS_CREATURE_FALLEN_CROWN) continue;
         if (save.rulesVersion < CreatureSecondThrustRules && affix.id == TESS_CREATURE_SECOND_THRUST) continue;
         if (save.rulesVersion < CreatureOffbeatRules && affix.id == TESS_CREATURE_OFFBEAT) continue;
+        if (save.rulesVersion < CreatureGripRules && affix.id == TESS_CREATURE_GRIP) continue;
         if (save.rulesVersion < CreatureSilentHuntRules && affix.id == TESS_CREATURE_SILENT_HUNT) continue;
         if (save.rulesVersion < CreatureRestlessRules && affix.id == TESS_CREATURE_RESTLESS) continue;
         if (save.rulesVersion < CreatureQuickResetRules && affix.id == TESS_CREATURE_QUICK_RESET) continue;
@@ -1555,6 +1582,7 @@ void Defeat(void* ptr) {
             current.snareline.owner = nullptr;
             current.rivenTetherBroken = false;
             current.stolenBreath = false;
+            current.grip = {};
             current.burningOath = false;
             current.patientPoisonArmed = false;
             current.borrowedMoment = BorrowedMoment::Idle;
@@ -1578,6 +1606,7 @@ void Defeat(void* ptr) {
 
 Actor* RiphunterFighter(PlayState* play, u8 fighter);
 bool HearthGiftActive(PlayState* play);
+bool GripWindowLive(PlayState* play);
 bool ReviversBanePursuit(PlayState* play, Actor* wolf);
 void DefenseSparks(PlayState* play, Actor* actor, Color_RGBA8 color);
 void TickBellToll(PlayState* play);
@@ -1652,6 +1681,7 @@ void Register() {
                 current.snareline.owner = nullptr;
                 current.rivenTetherBroken = false;
                 current.stolenBreath = false;
+                current.grip = {};
                 current.burningOath = false;
                 if (current.affix && current.affix->id == TESS_CREATURE_GLASS_HALL) {
                     for (auto& shard : current.glassShards) shard = {};
@@ -1686,6 +1716,7 @@ void Register() {
             }
         }
         if (current.hearthGift.copy && !HearthGiftActive(gPlayState)) current.hearthGift = {};
+        if (current.grip.recipient && !GripWindowLive(gPlayState)) current.grip = {};
         auto& ward = current.wardNeedle;
         if (ward.wearer && (ward.wearer != RiphunterFighter(gPlayState, TESS_RECRUIT_SHEIK) ||
                             !RiphunterFighter(gPlayState, TESS_RECRUIT_NONE) || Tesseract_TrialRunning() ||
@@ -2664,6 +2695,18 @@ void Strike(PlayState* play, CreatureHazard& hazard, s16 radius, s16 height, u8 
 bool CastOwnerActive(PlayState* play, const Actor* actor) {
     return actor && current.room && InRoom(play, *current.room) && actor == LivePackMember(current.members[0]) &&
            Tesseract_FieldActive(play) && !Tesseract_TrialRunning();
+}
+
+bool GripScopeLive(PlayState* play) {
+    const auto* owner = current.members[0].actor;
+    return play && gSaveContext.ship.tesseract.rulesVersion >= CreatureGripRules && !play->roomCtx.status &&
+           Tesseract_CreatureAffix(owner) == TESS_CREATURE_GRIP && CastOwnerActive(play, owner) &&
+           FormationCombatLive(play);
+}
+
+bool GripWindowLive(PlayState* play) {
+    return current.grip.recipient && GripScopeLive(play) && current.grip.recipient == GET_PLAYER(play) &&
+           play->gameplayFrames - current.grip.frame <= GripTicks;
 }
 
 bool FallenCrownPulseLive(PlayState* play, const Actor* actor) {
@@ -3801,6 +3844,11 @@ extern "C" bool Tesseract_CreatureLightRing(const Collider* attack) {
            current.affix->id == TESS_CREATURE_LUMINOUS;
 }
 
+extern "C" bool Tesseract_CreatureShadowSpot(const Collider* attack) {
+    return attack == &current.hazards[0].collider.base && current.affix &&
+           current.affix->id == TESS_CREATURE_LAST_LANTERN;
+}
+
 extern "C" bool Tesseract_CreatureIceBolt(const Collider* attack) {
     return attack == &current.hazards[0].collider.base && current.affix &&
            current.affix->id == TESS_CREATURE_ICE_LENS;
@@ -3883,6 +3931,18 @@ extern "C" bool Tesseract_CreatureDodgeAttackReaches(PlayState* play, const Coll
 
 extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Collider* receiver) {
     const Actor* target = receiver->actor;
+    if (attack && attack->actor && attack->actor->id == ACTOR_EN_ARROW) {
+        const auto& arrow = *reinterpret_cast<const EnArrow*>(attack->actor);
+        if (arrow.tesseractMirrorCaster && attack == &arrow.collider.base) {
+            auto* play = gPlayState;
+            if (!play) return false;
+            const auto* player = GET_PLAYER(play);
+            return target == arrow.tesseractMirrorCaster && target == &player->actor &&
+                   arrow.actor.room == play->roomCtx.curRoom.num && !play->roomCtx.status &&
+                   FormationCombatLive(play) &&
+                   (receiver == &player->cylinder.base || receiver == &player->shieldQuad.base);
+        }
+    }
     auto& line = current.snareline;
     for (auto& segment : line.segments) {
         if (attack != &segment.shot.collider.base) continue;
@@ -3978,7 +4038,8 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
         if (attack == &wolf.colliderSpheres.base && wolf.slashStatus > 0) current.chaser.tracking = false;
     }
     const bool fallenCrown = current.affix && current.affix->id == TESS_CREATURE_FALLEN_CROWN;
-    if (attack && current.affix && (IsCreatureCast(current.affix->id) || fallenCrown)) {
+    const bool shadowSpot = Tesseract_CreatureShadowSpot(attack);
+    if (attack && current.affix && (IsCreatureCast(current.affix->id) || fallenCrown || shadowSpot)) {
         for (const auto& hazard : current.hazards) {
             if (attack != &hazard.collider.base) continue;
             // Keep the stock shield/body arbitration for the same receiver; do not hit a second fighter.
@@ -3988,6 +4049,18 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
             if (!hazard.registered || !target || !active ||
                 RiphunterFighter(play, FighterId(play, target)) != target ||
                 ((attack->atFlags & (AT_HIT | AT_BOUNCED)) && attack->at != target)) return false;
+            if (shadowSpot) {
+                if (!FormationCombatLive(play) || play->roomCtx.status) return false;
+                const auto* player = GET_PLAYER(play);
+                if (target == &player->actor && receiver != &player->cylinder.base &&
+                    receiver != &player->shieldQuad.base) return false;
+                auto origin = hazard.point;
+                origin.y += 8.0f;
+                const f32 dx = origin.x - target->world.pos.x;
+                const f32 dz = origin.z - target->world.pos.z;
+                return dx * dx + dz * dz <= hazard.radiusLimit * hazard.radiusLimit &&
+                       ClearLine(play, origin, target->focus.pos);
+            }
             if (current.affix->id == TESS_CREATURE_BURIED_HOOK &&
                 (play->gameplayFrames - current.buriedHook.flightFrame != 1u || !HookLive(play, attack->actor) ||
                  !HookStepClear(play, current.buriedHook.prior, hazard.point) ||
@@ -4121,32 +4194,62 @@ extern "C" bool Tesseract_CreatureMixedSlash(PlayState* play, const Collider* at
            MixedCreatureSlash(play, attack, target, Tesseract_CreatureAffix(attack->actor));
 }
 
+void TesseractGear::ClearLanternWatch() {
+    current.lanternWatch = {};
+}
+
+extern "C" void Tesseract_LanternWatchReveal(PlayState* play, Actor* actor) {
+    if (!play || !actor || actor->id != ACTOR_EN_WF || !CastOwnerActive(play, actor) ||
+        !FormationCombatLive(play) || play->roomCtx.status) return;
+    const auto id = Tesseract_CreatureAffix(actor);
+    const u32 copy = TesseractGear::WornLanternWatchCopy();
+    if (!copy) return;
+    auto& grant = current.lanternWatch;
+    if (id != TESS_CREATURE_FADING_FOOTPRINTS) {
+        const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+        if ((id != TESS_CREATURE_LANTERN_FLARE && id != TESS_CREATURE_LAST_LANTERN) ||
+            !wolf.lanternBroken || !wolf.cloakRevealed || wolf.lanternHitFrame != play->gameplayFrames ||
+            copy != grant.pendingCopy) return;
+    }
+    grant = { 0, copy, play->gameplayFrames };
+}
+
+static int LanternWatchResistance(PlayState* play, u8 fighter, u8 type) {
+    const auto& grant = current.lanternWatch;
+    if (fighter != TESS_RECRUIT_NONE || type != TESS_AFFINITY_SHADOW || !grant.copy ||
+        grant.frame == play->gameplayFrames || play->gameplayFrames - grant.frame > TesseractGear::LanternWatchFrames ||
+        grant.copy != TesseractGear::WornLanternWatchCopy() || !current.room || !InRoom(play, *current.room) ||
+        !FormationCombatLive(play) || !Tesseract_FieldActive(play) || Tesseract_TrialRunning()) return 0;
+    return TesseractGear::LanternWatchPoints;
+}
+
 static f32 CreatureElementDamage(PlayState* play, const Collider* attack, Actor* target, f32 damage,
-                                 f32* steadyDamage, u8 type, f32 element, bool ring) {
+                                 f32* steadyDamage, u8 type, f32 element, bool pureSpell) {
     const u8 fighter = FighterId(play, target);
     if (fighter >= TESS_RECRUIT_COUNT) return damage;
     TesseractFighterSheet sheet{};
     Tesseract_GetFighterSheet(fighter, &sheet);
     const int summit = type == TESS_AFFINITY_FIRE ? TesseractGear::SummitResistance(play, fighter, *target) : 0;
-    const int bell = ring ? Tesseract_WardingBellResistance(play, fighter, target) : 0;
+    const int bell = pureSpell && type == TESS_AFFINITY_LIGHT
+                         ? Tesseract_WardingBellResistance(play, fighter, target) : 0;
     const int breakwater = Tesseract_BreakwaterResistance(play, fighter, target, type);
     const int resistance = std::clamp(sheet.effective[type] + sheet.effective[TESS_AFFINITY_MAGIC] +
-                                      summit + bell + breakwater +
+                                      summit + bell + breakwater + LanternWatchResistance(play, fighter, type) +
                                       Tesseract_CircleGuardResistance(play, fighter, target) +
                                       Tesseract_LightReturnsResistance(play, fighter, target) +
                                       Tesseract_WatchfulFriendResistance(play, fighter, target) +
                                       Tesseract_RuneplatedResistance(play, fighter, target) +
                                       Tesseract_WardensAnswerResistance(play, fighter, target, attack) +
                                       Tesseract_GuardedThoughtResistance(play, fighter, target), -50, 75);
-    if (ring) element = Tesseract_FieldGuardDamage(play, attack, target, damage);
+    if (pureSpell) element = Tesseract_FieldGuardDamage(play, attack, target, damage);
     // A one-point Fire rider may be fully resisted without canceling the physical strike.
-    const float adjusted = !ring && element == 1.0f
+    const float adjusted = !pureSpell && element == 1.0f
                                ? std::round((100 - resistance) / 100.0f)
-                               : Tesseract_ResistDamageWithSteady(element, resistance, ring ? steadyDamage : nullptr);
+                               : Tesseract_ResistDamageWithSteady(element, resistance, pureSpell ? steadyDamage : nullptr);
     if (fighter == TESS_RECRUIT_NABOORU && adjusted > 0.0f) {
-        Tesseract_RuneplatedElement(play, target, attack, ring ? 0 : static_cast<u8>(damage));
+        Tesseract_RuneplatedElement(play, target, attack, pureSpell ? 0 : static_cast<u8>(damage));
     }
-    if (ring) return adjusted;
+    if (pureSpell) return adjusted;
     if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += adjusted;
     return damage + adjusted;
 }
@@ -4187,6 +4290,10 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
             if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += bonus;
             return damage + bonus;
         }
+    }
+    if (Tesseract_CreatureShadowSpot(attack)) {
+        if (!CastOwnerActive(play, attack->actor) || !current.hazards[0].registered) return 0.0f;
+        return CreatureElementDamage(play, attack, target, damage, steadyDamage, TESS_AFFINITY_SHADOW, damage, true);
     }
     const bool ring = Tesseract_CreatureLightRing(attack);
     const bool bolt = id == TESS_CREATURE_ICE_LENS && Tesseract_CreatureIceBolt(attack);
@@ -4426,6 +4533,30 @@ static void StolenBreathHit(PlayState* play, const Collider* receiver, const Col
     DefenseSparks(play, &player->actor, StolenBreathColor);
 }
 
+extern "C" bool Tesseract_CreatureGripWeakensFooting(PlayState* play) {
+    return GripWindowLive(play) && play->gameplayFrames != current.grip.frame;
+}
+
+static void GripHeavyHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    if (!GripScopeLive(play) || GripWindowLive(play)) return;
+    const auto* player = GET_PLAYER(play);
+    if (receiver != &player->cylinder.base || hit != &player->cylinder.info ||
+        (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT) return;
+
+    const auto* attack = hit->acHit;
+    const auto* claw = hit->acHitInfo;
+    if (!NativeWolfosClaw(attack, claw) || attack->actor != current.members[0].actor ||
+        receiver->ac != attack->actor || (attack->atFlags & (AT_HIT | AT_BOUNCED)) != AT_HIT ||
+        !(claw->toucherFlags & TOUCH_HIT) || claw->toucher.effect != HIT_SPECIAL_EFFECT_KNOCKBACK) return;
+    const auto& wolf = *reinterpret_cast<const EnWf*>(attack->actor);
+    if (wolf.action != WOLFOS_ACTION_SLASH || wolf.slashStatus <= 0) return;
+
+    // This callback follows the player's HP debit. The launch that opened the window has already been calculated.
+    current.grip = { player, play->gameplayFrames };
+    DefenseSparks(play, &GET_PLAYER(play)->actor, GripColor);
+}
+
 extern "C" bool Tesseract_OffbeatOwnerActive(PlayState* play, const Actor* actor) {
     return play && CastOwnerActive(play, actor) && Tesseract_CreatureAffix(actor) == TESS_CREATURE_OFFBEAT;
 }
@@ -4486,6 +4617,10 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
     }
     if (id == TESS_CREATURE_STOLEN_BREATH) {
         StolenBreathHit(play, receiver, info);
+        return;
+    }
+    if (id == TESS_CREATURE_GRIP) {
+        GripHeavyHit(play, receiver, info);
         return;
     }
     if (id == TESS_CREATURE_WOUND_COLLECTOR) {
@@ -4801,7 +4936,8 @@ extern "C" bool Tesseract_VeilsunderReady(PlayState* play, const Actor* actor, u
     if (!copy || !actor || actor->id != ACTOR_EN_WF || !(actor->flags & ACTOR_FLAG_HOSTILE) ||
         !Tesseract_FieldActive(play) || Tesseract_TrialRunning() || !current.room || !InRoom(play, *current.room)) return false;
     const auto affix = Tesseract_CreatureAffix(actor);
-    return (affix == TESS_CREATURE_FADING_FOOTPRINTS || affix == TESS_CREATURE_LANTERN_FLARE) &&
+    return (affix == TESS_CREATURE_FADING_FOOTPRINTS || affix == TESS_CREATURE_LANTERN_FLARE ||
+            affix == TESS_CREATURE_LAST_LANTERN) &&
            reinterpret_cast<const EnWf*>(actor)->cloakRevealed && TesseractGear::WornVeilsunderCopy() == copy;
 }
 
@@ -4995,19 +5131,28 @@ static bool CreatureLightHit(PlayState* play, const Collider* receiver, const Co
 extern "C" void Tesseract_ObserveLanternDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
                                                 u8 accumulated) {
     auto* actor = receiver ? receiver->actor : nullptr;
-    if (!play || !actor || !hit || actor->id != ACTOR_EN_WF ||
-        Tesseract_CreatureAffix(actor) != TESS_CREATURE_LANTERN_FLARE) return;
+    if (!play || !actor || !hit || actor->id != ACTOR_EN_WF) return;
+    const auto affix = Tesseract_CreatureAffix(actor);
+    if (affix != TESS_CREATURE_LANTERN_FLARE && affix != TESS_CREATURE_LAST_LANTERN) return;
     auto& wolf = *reinterpret_cast<EnWf*>(actor);
     if (wolf.lanternBroken) return;
     const u32 frame = play->gameplayFrames;
     const bool body = receiver == &wolf.colliderCylinderBody.base && hit == &wolf.colliderCylinderBody.info;
     const bool tail = receiver == &wolf.colliderCylinderTail.base && hit == &wolf.colliderCylinderTail.info;
     // Native damage pools the two cylinders. A later non-Light contribution cannot undo a real Light hit.
-    if (!accumulated || wolf.lanternHitFrame != frame) wolf.lanternHit = false;
+    if (!accumulated || wolf.lanternHitFrame != frame) {
+        wolf.lanternHit = false;
+        current.lanternWatch.pendingCopy = 0;
+    }
     wolf.lanternHitFrame = frame;
     if ((body || tail) && !(wolf.colliderSpheres.base.acFlags & AC_BOUNCED) &&
         hit->acHit && (hit->acHit->atFlags & AT_HIT) && CreatureLightHit(play, receiver, hit, nullptr)) {
         wolf.lanternHit = true;
+        if (FairFightFighter(play, receiver, hit) == TESS_RECRUIT_NONE &&
+            hit->acHitInfo->atHit == receiver && hit->acHitInfo->atHitInfo == hit &&
+            !(hit->acHit->atFlags & AT_BOUNCED)) {
+            current.lanternWatch.pendingCopy = TesseractGear::WornLanternWatchCopy();
+        }
     }
 }
 
@@ -5309,6 +5454,28 @@ extern "C" u8 Tesseract_ThirdBeatStagger(PlayState* play, const Collider* receiv
            NativeWolfosClaw(hit->acHit, hit->acHitInfo) && receiver->ac == hit->acHit->actor &&
            Tesseract_CreatureAffix(receiver->ac) == TESS_CREATURE_THIRD_BEAT &&
            hit->acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_KNOCKBACK ? 8 : 0;
+}
+
+extern "C" bool Tesseract_GroundedShockHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    const auto* target = receiver->actor;
+    const auto& shock = current.hazards[0];
+    if (!target || target->room != play->roomCtx.curRoom.num || play->roomCtx.status ||
+        play->transitionTrigger || play->transitionMode || !current.affix ||
+        (current.affix->id != TESS_CREATURE_CRACKED_FLOOR && current.affix->id != TESS_CREATURE_SECOND_BELL) ||
+        !shock.registered || hit->acHit != &shock.collider.base || hit->acHitInfo != &shock.collider.info ||
+        receiver->ac != shock.collider.base.actor || !CastOwnerActive(play, receiver->ac) ||
+        (shock.collider.base.atFlags & (AT_ON | AT_TYPE_ENEMY | AT_HIT)) != (AT_ON | AT_TYPE_ENEMY | AT_HIT) ||
+        (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE | BUMP_NO_AT_INFO)) != BUMP_HIT) return false;
+
+    // Companion movement snaps to floor geometry without maintaining the player's ground flag.
+    auto floor = target->world.pos;
+    if (!SafeFloor(play, floor, true) || std::fabs(floor.y - target->world.pos.y) > 4.0f ||
+        std::fabs(floor.y - shock.point.y) > 4.0f) return false;
+    auto origin = shock.point;
+    origin.y += 6.0f;
+    floor.y += 6.0f;
+    return ClearLine(play, origin, floor);
 }
 
 static bool BorrowedBladeActive(u32 frame) {
@@ -6247,6 +6414,65 @@ extern "C" void Tesseract_FallenCrownDamageLanded(PlayState* play, Actor* actor,
     }
 }
 
+extern "C" bool Tesseract_ReflectBrokenMirror(PlayState* play, Collider* receiver, ColliderInfo* hit) {
+    Actor* wolf = receiver->actor;
+    if (current.brokenMirrorSpent || Tesseract_CreatureAffix(wolf) != TESS_CREATURE_BROKEN_MIRROR ||
+        !CastOwnerActive(play, wolf) || !FormationCombatLive(play) || play->roomCtx.status ||
+        wolf->id != ACTOR_EN_WF || wolf->freezeTimer || !PackLeadStanding(wolf)) return false;
+
+    const auto& native = *reinterpret_cast<const EnWf*>(wolf);
+    Collider* attack = hit->acHit;
+    if (native.action == WOLFOS_ACTION_BLOCKING || WolfosSoftReceiver(attack, receiver, hit) < 0 ||
+        !Tesseract_HeroOwnsElementalHit(attack, hit->acHitInfo) ||
+        (attack->atFlags & (AT_ON | AT_HIT | AT_TYPE_PLAYER | AT_TYPE_ENEMY | AT_BOUNCED)) !=
+            (AT_ON | AT_HIT | AT_TYPE_PLAYER) ||
+        attack->at != wolf || hit->acHitInfo->atHit != receiver || hit->acHitInfo->atHitInfo != hit ||
+        !(hit->acHitInfo->toucherFlags & TOUCH_HIT)) return false;
+
+    auto& arrow = *reinterpret_cast<EnArrow*>(attack->actor);
+    const u32 flags = hit->acHitInfo->toucher.dmgFlags;
+    const u32 element = arrow.actor.params == ARROW_FIRE ? DMG_ARROW_FIRE
+                       : arrow.actor.params == ARROW_ICE ? DMG_ARROW_ICE : DMG_ARROW_LIGHT;
+    if (flags != element || !arrow.actor.update || !arrow.timer || arrow.touchedPoly || arrow.hitFlags ||
+        arrow.hitActor || arrow.isSariaArrow || arrow.actor.speedXZ <= 0.0f || arrow.tesseractMirrorCaster ||
+        (arrow.actor.room >= 0 && arrow.actor.room != wolf->room)) return false;
+
+    auto* player = GET_PLAYER(play);
+    if (RiphunterFighter(play, TESS_RECRUIT_NONE) != &player->actor) return false;
+    const auto& body = player->cylinder.dim;
+    if (body.height <= 0 || body.radius <= 0) return false;
+    const Vec3s& point = hit->bumper.hitPos;
+    Vec3f impact{ f32(point.x), f32(point.y), f32(point.z) };
+    Vec3f aim{ f32(body.pos.x), f32(body.pos.y) + body.yShift + body.height * 0.5f, f32(body.pos.z) };
+    const f32 range = Math_Vec3f_DistXZ(&impact, &aim);
+    const s16 yaw = Math_Vec3f_Yaw(&impact, &aim);
+    if (range < 45.0f || range > 210.0f || std::fabs(impact.y - aim.y) > 60.0f ||
+        std::abs(static_cast<s16>(yaw - arrow.actor.world.rot.y)) < 0x4000 ||
+        !ClearLine(play, impact, aim) || !ClearLine(play, aim, impact)) return false;
+
+    // AC selection has finished. Begin the same arrow's new flight at the actual contact.
+    current.brokenMirrorSpent = true;
+    arrow.actor.world.pos = arrow.actor.prevPos = arrow.unk_210 = impact;
+    arrow.actor.shape.rot.y = arrow.actor.world.rot.y = yaw;
+    arrow.actor.world.rot.x = Math_Vec3f_Pitch(&impact, &aim);
+    arrow.actor.room = play->roomCtx.curRoom.num;
+    arrow.actor.gravity = 0.0f;
+    Actor_SetProjectileSpeed(&arrow.actor, 22.0f);
+    arrow.timer = 22;
+    arrow.weaponInfo.active = false;
+    Collider_ResetQuadAT(play, &arrow.collider.base);
+    arrow.collider.base.atFlags = AT_ON | AT_TYPE_ENEMY;
+    arrow.collider.info.toucher.damage = 4;
+    arrow.collider.info.toucher.effect = flags == DMG_ARROW_FIRE ? HIT_SPECIAL_EFFECT_FIRE
+                                        : flags == DMG_ARROW_ICE ? HIT_SPECIAL_EFFECT_ICE : HIT_SPECIAL_EFFECT_NONE;
+    arrow.tesseractMirrorCaster = &player->actor;
+    Tesseract_HeroForgetReflectedArrow(&arrow.actor);
+    DefenseSparks(play, wolf, { 229, 183, 255, 255 });
+    Audio_PlayActorSound2(wolf, NA_SE_IT_SHIELD_BOUND);
+    Tesseract_CreatureTell(play, wolf);
+    return true;
+}
+
 s32 CrossedWardReceiver(PlayState* play, const Collider* attack, const Collider* receiver, const ColliderInfo* hit) {
     return CrossedWardOwner(play, receiver->actor) ? WolfosSoftReceiver(attack, receiver, hit) : -1;
 }
@@ -6551,6 +6777,14 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
         return halve(damage);
     };
     switch (current.affix->id) {
+        case TESS_CREATURE_BROKEN_MIRROR:
+            if (current.brokenMirrorSpent && damage > 0.0f && target->actor &&
+                target->actor->id == ACTOR_EN_WF && CastOwnerActive(play, target->actor) &&
+                WolfosSoftReceiver(attack, target, hit) >= 0 && CrossedWardMagic(attack, hit->acHitInfo)) {
+                if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += 1.0f;
+                return damage + 1.0f;
+            }
+            break;
         case TESS_CREATURE_WARDED_FEET: {
             const auto* actor = target->actor;
             if (!actor || actor->id != ACTOR_EN_WF || damage <= 1.0f || !CastOwnerActive(play, actor) ||
@@ -8959,6 +9193,14 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
         return;
     }
     switch (id) {
+        case TESS_CREATURE_LAST_LANTERN: {
+            if (!CastOwnerActive(play, actor) || !FormationCombatLive(play) || !SafeFloor(play, point, true)) break;
+            const s16 radius = OpenRadius(play, point, 27);
+            if (radius >= 19 && StartHazard(play, actor, hazards[0], point, yaw, LastLanternWarning + 1)) {
+                hazards[0].radiusLimit = radius;
+            }
+            break;
+        }
         case TESS_CREATURE_LUMINOUS: {
             const s16 radius = OpenRadius(play, point, 56);
             if (radius >= 24 && StartHazard(play, actor, hazards[0], point, yaw, 22)) {
@@ -9132,6 +9374,11 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         }
         return;
     }
+    if (current.affix && current.affix->id == TESS_CREATURE_LAST_LANTERN && actor == current.members[0].actor &&
+        (!CastOwnerActive(play, actor) || !FormationCombatLive(play) || play->roomCtx.status)) {
+        current.hazards[0] = {};
+        return;
+    }
     if (current.affix && IsCreatureCast(current.affix->id) && actor == current.members[0].actor &&
         !CastOwnerActive(play, actor)) {
         for (auto& hazard : current.hazards) hazard = {};
@@ -9300,6 +9547,21 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
                 if (elapsed % 2 == 0) Mark(play, hazard.point, { 156, 230, 255, 255 });
                 if (elapsed >= 9) Strike(play, hazard, 7, 14, 5);
                 break;
+            case TESS_CREATURE_LAST_LANTERN: {
+                // Keep the warning at the extinguished lamp even if the Wolfos retreats.
+                if (elapsed % 3 == 0) {
+                    point.y += 4.0f;
+                    for (int i = 0; i < 8; ++i) {
+                        Mark(play, Along(point, static_cast<s16>(i * 0x2000), hazard.radiusLimit),
+                             { 194, 106, 255, 255 });
+                    }
+                }
+                if (elapsed == LastLanternWarning && SafeFloor(play, point, true) &&
+                    OpenRadius(play, point, hazard.radiusLimit) == hazard.radiusLimit) {
+                    Strike(play, hazard, hazard.radiusLimit, 18, 5, true);
+                }
+                break;
+            }
             case TESS_CREATURE_LUMINOUS: {
                 const s16 radius = std::min<s16>(hazard.radiusLimit, 14 + std::max(0, elapsed - 10) * 5);
                 if (elapsed % 3 == 0) {

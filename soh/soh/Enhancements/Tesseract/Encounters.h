@@ -198,6 +198,9 @@ typedef enum {
     TESS_CREATURE_SECOND_THRUST = 229,
     TESS_CREATURE_OFFBEAT = 230,
     TESS_CREATURE_WOVEN_CAGE = 231,
+    TESS_CREATURE_BROKEN_MIRROR = 232,
+    TESS_CREATURE_LAST_LANTERN = 233,
+    TESS_CREATURE_GRIP = 234,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -233,6 +236,7 @@ void Tesseract_MarkedWeaknessLanded(PlayState* play, Actor* actor);
 u8 Tesseract_FarLanternTicks(PlayState* play, Actor* actor);
 void Tesseract_ObserveVeilsunderHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 bool Tesseract_VeilsunderReady(PlayState* play, const Actor* actor, u32 copy);
+void Tesseract_LanternWatchReveal(PlayState* play, Actor* actor);
 void Tesseract_ObserveLanternDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated);
 void Tesseract_ObserveCrossedWardDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 void Tesseract_CrossedWardStagger(PlayState* play, Actor* actor);
@@ -259,6 +263,7 @@ bool Tesseract_HauntboundLane(PlayState* play, const Actor* actor, s16 yaw, f32 
 bool Tesseract_LowArchLane(PlayState* play, Actor* actor, f32 speed, s16* yaw);
 bool Tesseract_IsSunderingDive(PlayState* play, const Collider* attack, const ColliderInfo* element);
 u8 Tesseract_ThirdBeatStagger(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
+bool Tesseract_GroundedShockHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit);
 bool Tesseract_PlayerDodging(const Player* player);
 bool Tesseract_TimewornDiveReady(PlayState* play, const Actor* actor);
 void Tesseract_StartStingerDive(PlayState* play, const Actor* actor);
@@ -270,7 +275,9 @@ bool Tesseract_ObserveChaserDodge(PlayState* play, Actor* wolf, bool started, f3
 void Tesseract_CreatureDashStarted(Actor* actor);
 bool Tesseract_CreatureDodgeAttackReaches(PlayState* play, const Collider* attack);
 bool Tesseract_CreatureHazardReaches(const Collider* attack, const Collider* receiver);
+bool Tesseract_ReflectBrokenMirror(PlayState* play, Collider* receiver, ColliderInfo* hit);
 bool Tesseract_CreatureLightRing(const Collider* attack);
+bool Tesseract_CreatureShadowSpot(const Collider* attack);
 bool Tesseract_CreatureIceBolt(const Collider* attack);
 bool Tesseract_CreatureHoardedFire(const Collider* attack);
 bool Tesseract_CreatureMixedSlash(PlayState* play, const Collider* attack, const Actor* target);
@@ -279,6 +286,7 @@ f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Acto
 void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target);
 void Tesseract_DimmingWardStrike(PlayState* play, const Collider* attack, const Actor* target,
                                const ColliderInfo* element);
+bool Tesseract_CreatureGripWeakensFooting(PlayState* play);
 s16 Tesseract_CreatureSpellSurcharge(PlayState* play);
 void Tesseract_CreatureSpellSurchargePaid(PlayState* play);
 bool Tesseract_OffbeatOwnerActive(PlayState* play, const Actor* actor);

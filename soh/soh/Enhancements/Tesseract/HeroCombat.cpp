@@ -142,6 +142,19 @@ struct NarrowLedgeState {
 };
 NarrowLedgeState narrowLedge;
 
+struct PriceOfArmorState {
+    const PlayState* play;
+    const Player* wearer;
+    u32 copy;
+    u32 frame;
+    int file;
+    int scene;
+    int room;
+    u8 remaining;
+    bool slowed;
+};
+PriceOfArmorState priceOfArmor;
+
 struct CounterweightState {
     u32 copy;
     s8 room;
@@ -476,6 +489,61 @@ int TideguardResistance(PlayState* play, const Actor& source, const Collider* at
     return waterContact ? TesseractGear::TideguardWaterResistance : 0;
 }
 
+struct BreachwornGrant {
+    const PlayState* play;
+    const Player* wearer;
+    u32 copy;
+    u32 frame;
+    u32 cycle;
+    s32 file;
+    s16 scene;
+    s8 room;
+    bool pending;
+};
+BreachwornGrant breachworn{};
+
+bool BreachwornLive(PlayState* play) {
+    if (!breachworn.copy) return false;
+    const auto* player = play ? GET_PLAYER(play) : nullptr;
+    if (!player || play != gPlayState || play != breachworn.play || player != breachworn.wearer ||
+        !gSaveContext.health || (player->stateFlags1 & PLAYER_STATE1_DEAD) || Tesseract_TrialRunning() ||
+        play->roomCtx.status || play->transitionTrigger || play->transitionMode ||
+        play->sceneNum != breachworn.scene || play->roomCtx.curRoom.num != breachworn.room ||
+        gSaveContext.ship.tesseract.cycle != breachworn.cycle || gSaveContext.fileNum != breachworn.file ||
+        TesseractGear::WornBreachwornCopy() != breachworn.copy) {
+        breachworn = {};
+        return false;
+    }
+
+    if (breachworn.pending) {
+        if (play->gameplayFrames == breachworn.frame || Message_GetState(&play->msgCtx) != TEXT_STATE_NONE) return false;
+        breachworn.frame = play->gameplayFrames;
+        breachworn.pending = false;
+    }
+    if (play->gameplayFrames - breachworn.frame < TesseractGear::BreachwornTicks) return true;
+    breachworn = {};
+    return false;
+}
+
+bool BreachwornContact(PlayState* play, const Player& player, const Collider& body, const ColliderInfo& hit) {
+    if (!breachworn.copy || &body != &player.cylinder.base || &hit != &player.cylinder.info ||
+        (body.acFlags & (AC_HIT | AC_BOUNCED | AC_HARD | AC_NO_DAMAGE)) != AC_HIT ||
+        (hit.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT) return false;
+
+    const auto* attack = hit.acHit;
+    const auto* element = hit.acHitInfo;
+    const auto* threat = attack ? attack->actor : nullptr;
+    if (!threat || threat->init || !threat->update || (threat->room >= 0 && threat->room != play->roomCtx.curRoom.num) ||
+        body.ac != threat || attack->at != &player.actor || !element ||
+        (attack->atFlags & (AT_TYPE_ALL | AT_HIT | AT_BOUNCED)) != (AT_TYPE_ENEMY | AT_HIT) ||
+        !(element->toucherFlags & TOUCH_HIT) || element->atHit != &body || element->atHitInfo != &hit) return false;
+
+    const u8 type = TesseractGear::IncomingAffinity(*threat, element->toucher.effect);
+    return (type == TESS_AFFINITY_FIRE || type == TESS_AFFINITY_ICE || type == TESS_AFFINITY_MAGIC) &&
+           !Tesseract_CreatureHoardedFire(attack) && !Tesseract_CreatureMixedSlash(play, attack, &player.actor) &&
+           BreachwornLive(play);
+}
+
 // Both prefixes use the stock shield recoil and this reciprocal named claw receipt.
 void RecordHeavyNamedGuard(PlayState* play, Player& player, const ColliderInfo& shield) {
     const u32 hammerCopy = TesseractGear::WornCounterweightCopy();
@@ -726,6 +794,7 @@ void Reset() {
     comboHits = 0;
     returningGuard = {};
     narrowLedge = {};
+    priceOfArmor = {};
     counterweight = {};
     stormBrace = {};
     pivot = {};
@@ -733,6 +802,7 @@ void Reset() {
     pendingPivotCopy = 0;
     pivotCrouched = false;
     stormBracePreview = {};
+    breachworn = {};
     Tesseract_ClearDodgeRewards(0);
 }
 
@@ -752,6 +822,7 @@ void RegisterHero() {
         if (pivot.copy && !PivotLive(gPlayState, player)) pivot = {};
         EdgeKeeperReady(gPlayState);
         PruneDuellingMantle(gPlayState);
+        BreachwornLive(gPlayState);
         if (dodgeRewardAttempt.target.wearer &&
             (!gPlayState || !RewardDodgeLive(gPlayState, GET_PLAYER(gPlayState)) ||
              gPlayState->gameplayFrames - dodgeRewardAttempt.registeredFrame > 1u)) dodgeRewardAttempt = {};
@@ -929,6 +1000,11 @@ constexpr u8 StillAimReady = 8;
 constexpr u8 StillAimExpires = 28;
 constexpr u32 QuickStepAimWindow = 45;
 
+extern "C" void Tesseract_HeroForgetReflectedArrow(Actor* arrow) {
+    projectiles.erase(arrow);
+    if (clearShot.arrow == arrow) clearShot = {};
+}
+
 extern "C" bool Tesseract_HeroOwnsElementalHit(const Collider* attack, const ColliderInfo* element) {
     const auto* source = attack->actor;
     return source->params >= ARROW_FIRE && source->params <= ARROW_LIGHT &&
@@ -1036,6 +1112,54 @@ extern "C" void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow) {
     Math_ScaledStepToS(&arrow->world.rot.x, Math_Vec3f_Pitch(&arrow->world.pos, &lock->focus.pos), correction);
 }
 
+void TesseractGear::ClearPriceOfArmor(u32 copy) {
+    if (priceOfArmor.copy == copy) priceOfArmor = {};
+}
+
+extern "C" void Tesseract_HeroArmPriceOfArmor(PlayState* play, const Player* player) {
+    const u32 copy = TesseractGear::WornPriceOfArmorCopy();
+    if (!copy) return;
+    priceOfArmor = { play, player, copy, play->gameplayFrames, gSaveContext.fileNum, play->sceneNum,
+                     play->roomCtx.curRoom.num, TesseractGear::PriceOfArmorTicks, false };
+}
+
+static bool PriceOfArmorGrounded(const Player* player) {
+    return (player->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+           !(player->stateFlags1 & (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_ON_HORSE | PLAYER_STATE1_DAMAGED |
+                                    PLAYER_STATE1_HANGING_OFF_LEDGE | PLAYER_STATE1_CLIMBING_LEDGE |
+                                    PLAYER_STATE1_CLIMBING_LADDER));
+}
+
+extern "C" void Tesseract_HeroTickPriceOfArmor(PlayState* play, const Player* player, bool movable) {
+    if (!priceOfArmor.copy) return;
+    if (priceOfArmor.play != play || priceOfArmor.wearer != player || priceOfArmor.file != gSaveContext.fileNum ||
+        priceOfArmor.scene != play->sceneNum || priceOfArmor.room != play->roomCtx.curRoom.num ||
+        gSaveContext.health <= 0 || (player->stateFlags1 & PLAYER_STATE1_DEAD) || Tesseract_TrialRunning() ||
+        priceOfArmor.copy != TesseractGear::WornPriceOfArmorCopy()) {
+        priceOfArmor = {};
+        return;
+    }
+    // The burn frame is already stamped. Preserve the last active result for all speed queries in that update.
+    if (priceOfArmor.frame == play->gameplayFrames) return;
+    if (!priceOfArmor.remaining) {
+        priceOfArmor = {};
+        return;
+    }
+    priceOfArmor.frame = play->gameplayFrames;
+    priceOfArmor.slowed = movable && PriceOfArmorGrounded(player) &&
+                          !(player->stateFlags1 & PLAYER_STATE1_INPUT_DISABLED) && !play->roomCtx.status &&
+                          !play->transitionMode && !Player_InCsMode(play) &&
+                          Message_GetState(&play->msgCtx) == TEXT_STATE_NONE;
+    if (priceOfArmor.slowed) --priceOfArmor.remaining;
+}
+
+extern "C" f32 Tesseract_HeroPriceOfArmorSpeed(PlayState* play, const Player* player) {
+    return priceOfArmor.slowed && priceOfArmor.play == play && priceOfArmor.wearer == player &&
+                   priceOfArmor.frame == play->gameplayFrames && PriceOfArmorGrounded(player)
+               ? (100 - TesseractGear::PriceOfArmorSpeedPenalty) / 100.0f
+               : 1.0f;
+}
+
 extern "C" f32 Tesseract_HeroCombatSpeed(Player* player) {
     if (!Hostile(player->focusActor) || !(player->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ||
         player->stateFlags1 & (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_ON_HORSE)) {
@@ -1072,7 +1196,11 @@ extern "C" void Tesseract_HeroWinterDoor(PlayState* play, Player* player) {
 }
 
 extern "C" f32 Tesseract_HeroKnockbackScale(bool hammerWindup, bool acceptedHit) {
-    f32 footing = 1.0f - SuffixBonus(0, CommonSuffix::FirmGround) * 0.01f;
+    f32 resistance = static_cast<f32>(SuffixBonus(0, CommonSuffix::FirmGround));
+    if (acceptedHit && resistance > 0.0f && Tesseract_CreatureGripWeakensFooting(gPlayState)) {
+        resistance *= 0.5f;
+    }
+    f32 footing = 1.0f - resistance * 0.01f;
     if (acceptedHit && gPlayState) {
         footing *= 1.0f - Tesseract_HammersongResistance(gPlayState, 0, &GET_PLAYER(gPlayState)->actor) * 0.01f;
     }
@@ -1153,6 +1281,7 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
             }
         } else if (!guardMagicSpent && (affinity == TESS_AFFINITY_FIRE || affinity == TESS_AFFINITY_ICE ||
                    affinity == TESS_AFFINITY_MAGIC || Tesseract_CreatureLightRing(shield.acHit) ||
+                   Tesseract_CreatureShadowSpot(shield.acHit) ||
                    Tesseract_CreatureIceBolt(shield.acHit))) {
             guardMagicSpent = true;
             // The native shield absorbs the hit. Mitigate the recoil on its first spell contact.
@@ -1589,6 +1718,17 @@ static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* 
     return Tesseract_ResistDamageWithSteady(damage, std::clamp(resistance, -50, 75), steadyDamage);
 }
 
+void TesseractGear::ClearBreachworn(u32 copy) {
+    if (breachworn.copy == copy) breachworn = {};
+}
+
+extern "C" void Tesseract_HeroArmBreachworn(PlayState* play, const Player* player) {
+    const u32 copy = TesseractGear::WornBreachwornCopy();
+    if (!copy) return;
+    breachworn = { play, player, copy, play->gameplayFrames, gSaveContext.ship.tesseract.cycle,
+                   gSaveContext.fileNum, play->sceneNum, play->roomCtx.curRoom.num, true };
+}
+
 extern "C" f32 Tesseract_HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage) {
     return HeroResistDamage(source, hitEffect, damage, nullptr);
 }
@@ -1616,9 +1756,15 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
     }
     if (target == &player->actor && (info->acHit->atFlags & AT_TYPE_ENEMY)) {
         const s32 armor = Tesseract_WoundKnotArmor(play, TESS_RECRUIT_NONE, target);
-        return HeroResistDamage(source, touch.effect, damage, steadyDamage,
-                                armor && TesseractGear::PurePhysicalContact(play, *info->acHit, *target, touch.effect) ? armor : 0,
-                                receiver == &player->cylinder.base ? info->acHit : nullptr);
+        f32 resisted = HeroResistDamage(source, touch.effect, damage, steadyDamage,
+                                        armor && TesseractGear::PurePhysicalContact(play, *info->acHit, *target,
+                                                                                   touch.effect) ? armor : 0,
+                                        receiver == &player->cylinder.base ? info->acHit : nullptr);
+        if (damage > 0.0f && BreachwornContact(play, *player, *receiver, *info)) {
+            resisted += TesseractGear::BreachwornExtraDamage;
+            if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage += TesseractGear::BreachwornExtraDamage;
+        }
+        return resisted;
     }
     if (!Hostile(target) || !(info->acHit->atFlags & AT_TYPE_PLAYER))
         return damage;

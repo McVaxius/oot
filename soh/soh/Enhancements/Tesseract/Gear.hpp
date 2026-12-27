@@ -35,18 +35,21 @@ enum Effect {
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     RelayCleaveStagger = 111, TremorMailImpact = 112,
     RooksTradeHeal = 113, HeldSparkGuard = 114, BracedVolleyStagger = 115, CounterweightWindup = 116, SkysplitStagger = 117, DuellingMantleMitigation = 118, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
-    CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123, MeasuredStormMana = 127,
+    CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123,
+    BreachwornSpellDamage = 124, GroundShockStagger = 125, PriceOfArmorRecovery = 126, MeasuredStormMana = 127,
     EdgeKeeperDamage = 128, ForecasterPower = 129, HeldLineDisplacement = 130,
     MoonlitRecoveryCleanse = 131, StormBraceMagic = 132, CinderBankFireDamage = 133, SharedBreathMana = 134, ClearShotMana = 135,
     TemperedHeartSurvival = 136, QuietFeetStepSlow = 137, MovingMarkAim = 138, IronRepriseRecovery = 139,
     FocusedPivotStagger = 140, ShieldRelayStagger = 141, ForgeRhythmStagger = 142, TideguardWaterWard = 143,
-    DuskThreadAim = 144, LeadFromFlankStagger = 145, AllEffectCount
+    DuskThreadAim = 144, LeadFromFlankStagger = 145,
+    LanternWatchShadowWard = 146, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
 constexpr u8 ShieldRelayBlockTicks = 12;
 constexpr u8 ShieldRelayTicks = 30;
 constexpr u8 ShieldRelayStaggerTicks = 4;
+u8 UngroundedStagger(u8 fighter);
 u32 WornShieldRelayCopy();
 void InvalidateShieldRelayCopy(u32 copy);
 constexpr u16 UncommonPrefixRules = 11;
@@ -223,6 +226,10 @@ constexpr u32 DawnRelayFrames = 80;
 u32 WornDawnRelayCopy();
 constexpr float OathweightSpeed = 0.67f;
 constexpr u8 OathweightRecoveryTicks = 6;
+constexpr u32 LanternWatchFrames = 60;
+constexpr u8 LanternWatchPoints = 25;
+u32 WornLanternWatchCopy();
+void ClearLanternWatch();
 u32 WornVeilsunderCopy();
 int WinterDoorBonus();
 u8 WornFarLanternTicks();
@@ -273,6 +280,14 @@ u32 WornBorrowedShieldCopy();
 constexpr u32 CityWallWindow = 120;
 constexpr int CityWallGuardTicks = 12;
 u32 WornCityWallCopy();
+constexpr u32 BreachwornTicks = 60;
+constexpr int BreachwornExtraDamage = 2;
+u32 WornBreachwornCopy();
+void ClearBreachworn(u32 copy);
+constexpr u8 PriceOfArmorTicks = 20;
+constexpr u8 PriceOfArmorSpeedPenalty = 30;
+u32 WornPriceOfArmorCopy();
+void ClearPriceOfArmor(u32 copy);
 constexpr int HeldLineReduction = 25;
 bool WornHeldLine();
 u32 WornOpeningCutCopy();

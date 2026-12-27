@@ -71,6 +71,7 @@ void Tesseract_BeginRelayCollision(PlayState* play);
 bool Tesseract_FieldCanTarget(PlayState* play, const Actor* target);
 bool Tesseract_FieldHasWard(PlayState* play, u8 fighter);
 bool Tesseract_FieldIsGuarding(PlayState* play, u8 fighter);
+bool Tesseract_LeadShieldBurnReceipt(PlayState* play, const Player* player);
 void Tesseract_CityWallShieldBroken(PlayState* play, Player* player);
 bool Tesseract_FieldActive(PlayState* play);
 bool Tesseract_FieldWindingUp(Actor* target);

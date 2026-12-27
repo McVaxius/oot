@@ -4109,6 +4109,7 @@ s32 Player_GetMovementSpeedAndYaw(Player* this, f32* outSpeedTarget, s16* outYaw
             *outSpeedTarget *= Tesseract_HeroCombatSpeed(this);
             if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
                 *outSpeedTarget *= Tesseract_CreatureTerrainSpeed(play, &this->actor);
+                *outSpeedTarget *= Tesseract_HeroPriceOfArmorSpeed(play, this);
             }
         }
         return true;
@@ -12069,6 +12070,15 @@ static Vec3f D_80854814 = { 0.0f, 0.0f, 200.0f };
 static f32 sWaterConveyorSpeeds[] = { 2.0f, 4.0f, 7.0f };
 static f32 sFloorConveyorSpeeds[] = { 0.5f, 1.0f, 3.0f };
 
+static bool Player_UsesGroundLocomotion(const Player* this) {
+    return this->actionFunc == Player_Action_Idle || this->actionFunc == Player_Action_80840450 ||
+           this->actionFunc == Player_Action_808407CC || this->actionFunc == Player_Action_80840DE4 ||
+           this->actionFunc == Player_Action_808414F8 || this->actionFunc == Player_Action_8084170C ||
+           this->actionFunc == Player_Action_8084193C || this->actionFunc == Player_Action_80842180 ||
+           this->actionFunc == Player_Action_8084227C || this->actionFunc == Player_Action_808423EC ||
+           this->actionFunc == Player_Action_8084251C;
+}
+
 void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
     s32 pad;
 
@@ -12235,12 +12245,7 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
 
             // These actions use planar speed for voluntary ground movement.
             // A negative speed is also used by native shield, weapon and bonk recoil.
-            const bool rootedLocomotion = this->actionFunc == Player_Action_Idle ||
-                this->actionFunc == Player_Action_80840450 || this->actionFunc == Player_Action_808407CC ||
-                this->actionFunc == Player_Action_80840DE4 || this->actionFunc == Player_Action_808414F8 ||
-                this->actionFunc == Player_Action_8084170C || this->actionFunc == Player_Action_8084193C ||
-                this->actionFunc == Player_Action_80842180 || this->actionFunc == Player_Action_8084227C ||
-                this->actionFunc == Player_Action_808423EC || this->actionFunc == Player_Action_8084251C ||
+            const bool rootedLocomotion = Player_UsesGroundLocomotion(this) ||
                 (this->actionFunc == Player_Action_Roll && !this->av2.bonked);
             if (rootedLocomotion && this->linearVelocity >= 0.0f && this->actor.speedXZ >= 0.0f &&
                 !Player_InCsMode(play) && Tesseract_CreatureGroundRooted(play, &this->actor)) {
@@ -12402,9 +12407,12 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
         const bool executeAction =
             GameInteractor_Should(VB_EXECUTE_PLAYER_ACTION_FUNC, !(this->stateFlags3 & PLAYER_STATE3_PAUSE_ACTION_FUNC),
                                   this, input);
-        if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
-            Tesseract_HeroRewardDodgeBeforeAction(play, this,
-                                            executeAction ? Player_DeliberateDodgeMotion(this) : TESS_DODGE_REWARD_NONE);
+        if (this == GET_PLAYER(play)) {
+            Tesseract_HeroTickPriceOfArmor(play, this, executeAction && Player_UsesGroundLocomotion(this));
+            if (gSaveContext.ship.tesseractEnabled) {
+                Tesseract_HeroRewardDodgeBeforeAction(
+                    play, this, executeAction ? Player_DeliberateDodgeMotion(this) : TESS_DODGE_REWARD_NONE);
+            }
         }
         if (executeAction) {
             // The stock return is interruptible. A new swing clears the old miss and

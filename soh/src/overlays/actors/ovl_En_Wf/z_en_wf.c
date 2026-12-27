@@ -809,6 +809,10 @@ static bool EnWf_UsesThrust(TesseractCreatureAffix affix) {
     return affix == TESS_CREATURE_NEEDLEPOINT || affix == TESS_CREATURE_SECOND_THRUST;
 }
 
+static bool EnWf_UsesHeavyClaw(TesseractCreatureAffix affix) {
+    return affix == TESS_CREATURE_HULKING || affix == TESS_CREATURE_GRIP;
+}
+
 static bool EnWf_UsesReachAttack(TesseractCreatureAffix affix) {
     return affix == TESS_CREATURE_LONGARMED || affix == TESS_CREATURE_BROADSIDE || EnWf_UsesThrust(affix);
 }
@@ -929,7 +933,7 @@ void EnWf_SetupSlash(EnWf* this) {
             this->colliderSpheresElements[1].info.toucher.damage = 6;
         }
     }
-    if (affix == TESS_CREATURE_HULKING) {
+    if (EnWf_UsesHeavyClaw(affix)) {
         this->skelAnime.playSpeed = 0.55f;
         this->colliderSpheresElements[0].info.toucher.effect = HIT_SPECIAL_EFFECT_KNOCKBACK;
         this->colliderSpheresElements[1].info.toucher.effect = HIT_SPECIAL_EFFECT_KNOCKBACK;
@@ -1104,7 +1108,7 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
     } else if (affix == TESS_CREATURE_CREEPING || heavy) {
         this->skelAnime.playSpeed = 1.0f;
     }
-    if (affix == TESS_CREATURE_HULKING || EnWf_UsesReachAttack(affix)) {
+    if (EnWf_UsesHeavyClaw(affix) || EnWf_UsesReachAttack(affix)) {
         if (affix == TESS_CREATURE_SECOND_THRUST && this->thrustPhase == WOLFOS_THRUST_REPLY && curFrame < 9) {
             Math_ScaledStepToS(&this->actor.shape.rot.y, this->affixYaw, 0x1000);
             this->actor.world.rot.y = this->actor.shape.rot.y;
@@ -1821,16 +1825,22 @@ static u8 EnWf_ApplyHitDamage(EnWf* this, PlayState* play, TesseractCreatureAffi
     if (affix == TESS_CREATURE_FALLEN_CROWN && health < healthBefore) {
         Tesseract_FallenCrownDamageLanded(play, &this->actor, healthBefore);
     }
-    if (affix == TESS_CREATURE_LANTERN_FLARE && this->lanternHit &&
+    if ((affix == TESS_CREATURE_LANTERN_FLARE || affix == TESS_CREATURE_LAST_LANTERN) && this->lanternHit &&
         this->lanternHitFrame == play->gameplayFrames && health < healthBefore) {
-        EnWf_LanternFlash(play, &this->actor);
+        if (affix == TESS_CREATURE_LANTERN_FLARE) EnWf_LanternFlash(play, &this->actor);
         if (health) {
             // An already visible Lantern can break its cloak, but it was never revealed from hiding.
             this->cloakRevealed = this->fadeTicks == WOLFOS_FADE_TICKS &&
                                   play->gameplayFrames - this->concealedDrawFrame == 1;
             this->lanternBroken = true;
+            if (this->cloakRevealed) Tesseract_LanternWatchReveal(play, &this->actor);
             this->fadeTicks = 0;
-            this->revealTicks = WOLFOS_LANTERN_FLASH;
+            if (affix == TESS_CREATURE_LAST_LANTERN) {
+                this->revealTicks = 0;
+                Tesseract_CreatureHazard(play, &this->actor, this->actor.shape.rot.y);
+            } else {
+                this->revealTicks = WOLFOS_LANTERN_FLASH;
+            }
             Tesseract_CreatureTell(play, &this->actor);
         }
     }
@@ -3105,8 +3115,18 @@ static void EnWf_UpdateCloak(EnWf* this, PlayState* play, TesseractCreatureAffix
         if (this->lanternHitFrame != play->gameplayFrames && this->revealTicks) --this->revealTicks;
         return;
     }
+    if (affix == TESS_CREATURE_LAST_LANTERN && this->action != WOLFOS_ACTION_WAIT_TO_APPEAR &&
+        play->gameplayFrames % 3 == 0) {
+        Vec3f lamp = actor->world.pos;
+        Vec3f still = { 0 };
+        Color_RGBA8 glow = { 255, 203, 71, 255 };
+        Color_RGBA8 edge = { 229, 108, 14, 255 };
+        lamp.y += 42.0f;
+        EffectSsKiraKira_SpawnSmall(play, &lamp, &still, &still, &glow, &edge);
+    }
     if (affix == TESS_CREATURE_FADING_FOOTPRINTS && acquired &&
         play->gameplayFrames - this->concealedDrawFrame == 1 && this->fadeTicks == WOLFOS_FADE_TICKS) {
+        Tesseract_LanternWatchReveal(play, actor);
         this->revealTicks = WOLFOS_FOOTPRINT_REVEAL + Tesseract_FarLanternTicks(play, actor);
         Tesseract_CreatureTell(play, actor);
     }
@@ -3425,7 +3445,8 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         this->colliderCylinderTail.dim.yShift = sTailCylinderInit.dim.yShift * height;
     }
 
-    if (affix == TESS_CREATURE_FADING_FOOTPRINTS || affix == TESS_CREATURE_LANTERN_FLARE) {
+    if (affix == TESS_CREATURE_FADING_FOOTPRINTS || affix == TESS_CREATURE_LANTERN_FLARE ||
+        affix == TESS_CREATURE_LAST_LANTERN) {
         EnWf_UpdateCloak(this, play, affix);
         this->lanternHit = false;
     }
@@ -4046,7 +4067,8 @@ void EnWf_Draw(Actor* thisx, PlayState* play) {
             Matrix_Scale(thisx->scale.x, thisx->scale.y, thisx->scale.z, MTXMODE_APPLY);
         }
         const TesseractCreatureAffix affix = Tesseract_CreatureAffix(thisx);
-        const bool cloaker = (affix == TESS_CREATURE_FADING_FOOTPRINTS || affix == TESS_CREATURE_LANTERN_FLARE) &&
+        const bool cloaker = (affix == TESS_CREATURE_FADING_FOOTPRINTS || affix == TESS_CREATURE_LANTERN_FLARE ||
+                              affix == TESS_CREATURE_LAST_LANTERN) &&
                              EnWf_AfterimageRoom(play, thisx);
         const bool flare = cloaker && this->lanternBroken && this->revealTicks;
         const bool cloak = cloaker && this->fadeTicks && !this->lanternBroken && EnWf_CloakAction(this);

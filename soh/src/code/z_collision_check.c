@@ -2697,6 +2697,11 @@ void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collid
                 if (!(colAT->atFlags & AT_SELF) && colAT->actor != NULL && colAC->actor == colAT->actor) {
                     continue;
                 }
+                // Disallowed receivers must not take the reflected arrow's nearest quad slot.
+                if (colAT->shape == COLSHAPE_QUAD && colAT->actor != NULL && colAT->actor->id == ACTOR_EN_ARROW &&
+                    ((EnArrow*)colAT->actor)->tesseractMirrorCaster && !Tesseract_CreatureHazardReaches(colAT, colAC)) {
+                    continue;
+                }
                 sACVsFuncs[colAT->shape][colAC->shape](play, colChkCtx, colAT, colAC);
             }
         }
@@ -3204,6 +3209,12 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
     }
 
     assert(info->acHitInfo != NULL);
+    if (gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx &&
+        Tesseract_ReflectBrokenMirror(play, collider, info)) {
+        Collider_ResetACBase(play, collider);
+        Collider_ResetACInfo(play, info);
+        return;
+    }
     tbl = collider->actor->colChkInfo.damageTable;
     const u8 mantleAccumulated = collider->actor->colChkInfo.damage;
     if (tbl == NULL) {
@@ -3234,7 +3245,8 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
                 steadySource = Tesseract_PeekLeadSteady(play, &steadyGrantFrame);
             }
             f32* guarded = steadySource != NULL ? &steadyDamage : NULL;
-            if (!Tesseract_CreatureLightRing(attack) && !Tesseract_CreatureIceBolt(attack)) {
+            if (!Tesseract_CreatureLightRing(attack) && !Tesseract_CreatureIceBolt(attack) &&
+                !Tesseract_CreatureShadowSpot(attack)) {
                 damage = Tesseract_HeroCollisionDamage(play, collider, info, damage, guarded);
             }
             if (!(collider->acFlags & AC_NO_DAMAGE)) {
@@ -3293,10 +3305,11 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
                 }
                 Tesseract_ObserveWolfosStingturn(play, collider, info, accumulated);
                 Tesseract_ObserveSuddenSilenceDamage(play, collider, info);
-                if (Tesseract_CreatureAffix(collider->actor) == TESS_CREATURE_LANTERN_FLARE) {
+                const TesseractCreatureAffix affix = Tesseract_CreatureAffix(collider->actor);
+                if (affix == TESS_CREATURE_LANTERN_FLARE || affix == TESS_CREATURE_LAST_LANTERN) {
                     Tesseract_ObserveLanternDamage(play, collider, info, accumulated);
                 }
-                if (Tesseract_CreatureAffix(collider->actor) == TESS_CREATURE_CROSSED_WARD) {
+                if (affix == TESS_CREATURE_CROSSED_WARD) {
                     Tesseract_ObserveCrossedWardDamage(play, collider, info);
                 }
             }
