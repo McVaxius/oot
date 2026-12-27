@@ -19,15 +19,37 @@ Saria and Darunia join the fight against Cindering Bramble, a named Wolfos with 
 </p>
 
 <details>
-<summary>More Stage 6 clips</summary>
+<summary>Child and adult Linkle</summary>
 
-| Linkle's sword handling | Impa and Nabooru in the Forest Temple |
+| Child Linkle | Adult Linkle |
 | --- | --- |
-| [![Adult Linkle draws and swings her sword in a close camera view.](docs/tesseract-stage6/forest-linkle/adult-near-sword.webp)](docs/tesseract-stage6/forest-linkle/adult-near-sword.webp) | [![Impa and Nabooru close in on the enemy alongside the player.](docs/tesseract-stage6/forest-party/nabooru-impa-pair-live-review.webp)](docs/tesseract-stage6/forest-party/nabooru-impa-pair-live-review.webp) |
+| [![Child Linkle practices a sword swing in the Temple of Time.](docs/tesseract-stage6/forest-linkle/child-near-sword.webp)](docs/tesseract-stage6/forest-linkle/child-near-sword.webp) | [![Adult Linkle draws and swings her sword in a close camera view.](docs/tesseract-stage6/forest-linkle/adult-near-sword.webp)](docs/tesseract-stage6/forest-linkle/adult-near-sword.webp) |
 
 </details>
 
-These silent clips show gameplay from the Windows development build.
+<details>
+<summary>Party tactics in combat</summary>
+
+| Impa and Nabooru close in | Sheik and Rauru attack at range |
+| --- | --- |
+| [![Impa and Nabooru close in on the enemy alongside the player.](docs/tesseract-stage6/forest-party/nabooru-impa-pair-live-review.webp)](docs/tesseract-stage6/forest-party/nabooru-impa-pair-live-review.webp) | [![Sheik and Rauru engage the Forest Temple pack from behind the player.](docs/tesseract-stage6/forest-party/sheik-rauru-ranged-live.webp)](docs/tesseract-stage6/forest-party/sheik-rauru-ranged-live.webp) |
+
+| Darunia with a hammer and kite shield | Navi's humanoid form |
+| --- | --- |
+| [![Darunia fights beside Link with a hammer and kite shield in the Temple of Time.](docs/tesseract-stage6/canopy-and-hammers/darunia-guard-kite.webp)](docs/tesseract-stage6/canopy-and-hammers/darunia-guard-kite.webp) | [![Humanoid Navi joins the party in close combat against a Wolfos pack.](docs/tesseract-stage6/forest-party/navi-humanoid-humanoid-contact-review.webp)](docs/tesseract-stage6/forest-party/navi-humanoid-humanoid-contact-review.webp) |
+
+</details>
+
+<details>
+<summary>Named enemies in Fire Temple and Jabu-Jabu</summary>
+
+| Frostbitten Cinderwing | Stinger of the Patient |
+| --- | --- |
+| [![An icy halo marks the Frostbitten Keese as it flies past Link in Fire Temple.](docs/tesseract-stage6/named-bow-followup/fire-frostbitten-continuous-wall.webp)](docs/tesseract-stage6/named-bow-followup/fire-frostbitten-continuous-wall.webp) | [![Link locks onto a named Stinger as it dives inside Jabu-Jabu.](docs/tesseract-stage6/named-bow-followup/jabu-patient-continuous-lock.webp)](docs/tesseract-stage6/named-bow-followup/jabu-patient-continuous-lock.webp) |
+
+</details>
+
+These silent clips show gameplay from the Windows development build. Select any clip to open it at full size, or [browse the full Stage 6 gallery](docs/tesseract-stage6/).
 
 ## What changes in Ocarina of Tesseract
 
