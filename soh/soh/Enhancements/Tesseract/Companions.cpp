@@ -1315,8 +1315,11 @@ bool CounterpartOpening(const PlayState* play, const Fighter& f, Actor* foe) {
            (f.opening == foe || Tesseract_DaruniaOpenedGuard(foe) || Tesseract_HeroBrokeGuard(play, foe));
 }
 
-bool CounterpartOrderTarget(PlayState* play, Fighter& f, Actor* foe, u8 action, bool dodged = false) {
-    const float range = action == TESS_ACTION_L70 ? CounterpartFocusRange : f.kit->range;
+bool CounterpartOrderTarget(PlayState* play, Fighter& f, Actor* foe, u8 action, bool dodged = false,
+                            bool approach = false) {
+    // Select a guarded foe for pursuit. Fight still requires melee range before the combo starts.
+    const float range = action == TESS_ACTION_L70 ? CounterpartFocusRange :
+                        approach && action == TESS_ACTION_L100 ? 450.0f : f.kit->range;
     if (f.recovery || f.hitProtection || f.actionStagger || f.guarding || regrouping || !VisibleInRoom(play, foe) ||
         !Tesseract_CanUseTechnique(f.kit->id, action) || !CanReach(play, f, foe, range)) return false;
     if (action == TESS_ACTION_L70) {
@@ -3262,7 +3265,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
                                    sheikTechnique ? SheikTechniqueTarget(play, f, foe, action) :
                                    waterAttack ? RutoWaterTarget(play, f, foe) :
                                    biggoron ? BiggoronOrderTarget(play, f, foe, action) :
-                                   counterpart ? CounterpartOrderTarget(play, f, foe, action) :
+                                   counterpart ? CounterpartOrderTarget(play, f, foe, action, false, true) :
                                    CanReach(play, f, foe, warning || focusedMark || inspect || allyWard ||
                                                             spellWard ? f.kit->range : 450);
             if (focusedMark && (!reachable || !FocusedMarkThreat(play, foe, false))) return;
