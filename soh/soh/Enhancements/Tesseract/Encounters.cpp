@@ -5546,9 +5546,10 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
             hook.lead = GET_PLAYER(play);
         } else {
             const f32 footing = 1.0f - TesseractGear::SuffixBonus(fighter, TesseractGear::CommonSuffix::FirmGround) * 0.01f;
+            const f32 stability = 1.0f - Tesseract_HammersongResistance(play, fighter, target) * 0.01f;
             Vec3f displacement{};
             const int protection = Tesseract_HeldLineResistance(play, fighter, target);
-            HookDestination(play, target, HookPull * footing * (1.0f - 0.01f * protection), displacement);
+            HookDestination(play, target, HookPull * footing * stability * (1.0f - 0.01f * protection), displacement);
         }
         return;
     }
