@@ -86,6 +86,7 @@ void Tesseract_RecordEarlyParry(PlayState* play);
 bool Tesseract_UseEarlyParry(PlayState* play);
 void Tesseract_InvalidateEarlyParry(u32 copy);
 bool Tesseract_UseEncounterArtifact(u8 fighter);
+bool Tesseract_UseTemperedHeart(PlayState* play, u8 fighter);
 void Tesseract_RecordRedoubtProtection(PlayState* play, const Actor* wearer, u8 recipient, const Actor* ally);
 bool Tesseract_RedoubtActive(PlayState* play, const Actor* wearer);
 void Tesseract_InvalidateRedoubt();

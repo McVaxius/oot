@@ -145,6 +145,7 @@ constexpr u16 CreatureBurningOathRules = 142;
 constexpr u16 CreatureWindingThreadRules = 145;
 constexpr u16 CreatureWardedFeetRules = 150;
 constexpr u16 CreatureHeavyMaskRules = 151;
+constexpr u16 CreatureLowArchRules = 154;
 constexpr f32 HeavyMaskLowHeight = 30.0f;
 constexpr u32 BellTollFrames = 60;
 constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
@@ -283,6 +284,8 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_LIGHTFOOT, Forest, "Lightfoot", "Recovers quickly after a leap", "Be ready as it lands!" },
     { TESS_CREATURE_LONGARMED, Forest, "Longarmed", "Reaches farther during its swing", "Give its claws more room!" },
     { TESS_CREATURE_LOWGUARD, Forest, "Lowguard", "Ducks high projectiles", "Aim low when it crouches!" },
+    { TESS_CREATURE_LOW_ARCH, Forest, "of the Low Arch",
+      "Crawls toward a visible foe under high projectiles", "Aim low while it crawls!" },
     { TESS_CREATURE_HIGHGUARD, Forest, "Highguard", "Raises a guard against overhead swings", "Strike around its raised guard!" },
     { TESS_CREATURE_BROADSIDE, Forest, "Broadside", "Sweeps a wider arc more slowly", "Back away from the wide sweep!" },
     { TESS_CREATURE_NEEDLEPOINT, Forest, "Needlepoint", "Thrusts farther in a narrow lane", "Step to the side of its thrust!" },
@@ -1152,6 +1155,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureWindingThreadRules && affix.id == TESS_CREATURE_WINDING_THREAD) continue;
         if (save.rulesVersion < CreatureWardedFeetRules && affix.id == TESS_CREATURE_WARDED_FEET) continue;
         if (save.rulesVersion < CreatureHeavyMaskRules && affix.id == TESS_CREATURE_HEAVY_MASK) continue;
+        if (save.rulesVersion < CreatureLowArchRules && affix.id == TESS_CREATURE_LOW_ARCH) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -7927,6 +7931,23 @@ extern "C" bool Tesseract_HauntboundLane(PlayState* play, const Actor* actor, s1
             if (!SafeFloor(play, floor, true)) return false;
         }
     }
+    return true;
+}
+
+extern "C" bool Tesseract_LowArchLane(PlayState* play, Actor* actor, f32 speed, s16* yaw) {
+    auto* player = GET_PLAYER(play);
+    auto& target = player->actor;
+    const f32 step = speed * (R_UPDATE_RATE * 0.5f);
+    const f32 distance = Math_Vec3f_DistXZ(&actor->world.pos, &target.world.pos);
+    const auto& push = actor->colChkInfo.displacement;
+    if (step <= 0.0f || distance < 36.0f + step || distance > 220.0f ||
+        std::fabs(actor->world.pos.y - target.world.pos.y) > 38.0f || play->roomCtx.status ||
+        Player_InCsMode(play) || (player->stateFlags1 & PLAYER_STATE1_DEAD) ||
+        push.x != 0.0f || push.z != 0.0f) return false;
+
+    const s16 heading = Actor_WorldYawTowardActor(actor, &target);
+    if (!Tesseract_HauntboundLane(play, actor, heading, step) || !WolfosSight(play, *actor, target)) return false;
+    *yaw = heading;
     return true;
 }
 

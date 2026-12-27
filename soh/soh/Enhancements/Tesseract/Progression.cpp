@@ -183,6 +183,7 @@ void TrackLeadRevival(PlayState* play) {
 }
 u16 encounterArtifactUsers;
 u16 encounterPaidRevivers;
+u16 encounterTemperedHeartUsers;
 struct EarlyParry {
     s16 scene = -1;
     s16 room = -1;
@@ -601,7 +602,7 @@ void Tick() {
         ordinaryParticipants = 0;
         trackedEncounter = 0;
         quietFrames = 0;
-        encounterArtifactUsers = encounterPaidRevivers = 0;
+        encounterArtifactUsers = encounterPaidRevivers = encounterTemperedHeartUsers = 0;
         Tesseract_ResetHammerEncounter();
         redoubt = {};
         std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
@@ -625,7 +626,7 @@ void Tick() {
             RecoverDowned();
             ordinaryParticipants = 0;
             quietFrames = 0;
-            encounterArtifactUsers = encounterPaidRevivers = 0;
+            encounterArtifactUsers = encounterPaidRevivers = encounterTemperedHeartUsers = 0;
             Tesseract_ResetHammerEncounter();
             redoubt = {};
             earlyParry = {};
@@ -694,7 +695,7 @@ void ResetRuntime() {
     trial = {};
     earlyParry = {};
     std::fill_n(contributionFrame, TESS_RECRUIT_COUNT, UINT32_MAX);
-    encounterArtifactUsers = encounterPaidRevivers = 0;
+    encounterArtifactUsers = encounterPaidRevivers = encounterTemperedHeartUsers = 0;
     Tesseract_ResetHammerEncounter();
     redoubt = {};
     std::fill_n(quickCasts, TESS_RECRUIT_COUNT, QuickCast{});
@@ -735,7 +736,7 @@ void Tesseract_AwardQuestXP(void) {
 void Tesseract_BeginEncounter(u16 participants) {
     if (!gSaveContext.ship.tesseractEnabled) return;
     earlyParry = {};
-    encounterArtifactUsers = encounterPaidRevivers = 0;
+    encounterArtifactUsers = encounterPaidRevivers = encounterTemperedHeartUsers = 0;
     Tesseract_ResetHammerEncounter();
     redoubt = {};
     auto& campaign = gSaveContext.ship.tesseract;
@@ -1014,6 +1015,15 @@ bool Tesseract_ReviveAlly(u8 caster, u8 recipient, bool quietLens) {
     fighters[recipient].hpSpent = sheet.hp - restored;
     fighters[recipient].downed = false;
     RememberRevival(gPlayState, recipient);
+    return true;
+}
+
+bool Tesseract_UseTemperedHeart(PlayState* play, u8 fighter) {
+    if (!fighter || fighter >= TESS_RECRUIT_COUNT || !InFieldEncounter(play)) return false;
+    const u16 bit = 1u << fighter;
+    if ((encounterTemperedHeartUsers & bit) || !TesseractGear::WearsTemperedHeart(fighter) ||
+        !Tesseract_FieldHasWard(play, fighter)) return false;
+    encounterTemperedHeartUsers |= bit;
     return true;
 }
 

@@ -2380,13 +2380,39 @@ static u32 EnWf_OverheadAttack(EnWf* this, PlayState* play) {
     }
 }
 
+enum {
+    WOLFOS_LOW_GUARD_TICKS = 16,
+    WOLFOS_LOW_GUARD_BLEND_TICKS = 3,
+};
+
+static const f32 sLowArchSpeed = 1.75f;
+
+static void EnWf_SteerLowArch(EnWf* this, PlayState* play) {
+    Actor* actor = &this->actor;
+    s16 yaw;
+    // Both the previous and next collision passes must already be fully crouched.
+    bool crawling = this->affixTicks <= WOLFOS_LOW_GUARD_TICKS - WOLFOS_LOW_GUARD_BLEND_TICKS &&
+                    this->affixTicks > WOLFOS_LOW_GUARD_BLEND_TICKS &&
+                    Tesseract_LowArchLane(play, actor, sLowArchSpeed, &yaw);
+    actor->speedXZ = crawling ? sLowArchSpeed : 0.0f;
+    this->skelAnime.playSpeed = crawling ? 0.45f : 0.0f;
+    if (crawling) {
+        actor->world.rot.y = yaw;
+        Math_ScaledStepToS(&actor->shape.rot.y, yaw, 0x1800);
+    }
+}
+
 static void EnWf_ShapeGuard(EnWf* this, PlayState* play) {
     SkelAnime_Update(&this->skelAnime);
     if (--this->affixTicks == 0 || !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) EnWf_SetupWait(this);
 }
 
-static void EnWf_StartShapeGuard(EnWf* this, PlayState* play, bool low) {
-    if (low) {
+static void EnWf_StartShapeGuard(EnWf* this, PlayState* play, TesseractCreatureAffix affix) {
+    const bool low = affix != TESS_CREATURE_HIGHGUARD;
+    if (affix == TESS_CREATURE_LOW_ARCH) {
+        Animation_MorphToLoop(&this->skelAnime, &gWolfosRunningAnim, -2.0f);
+        this->skelAnime.playSpeed = 0.0f;
+    } else if (low) {
         Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -2.0f);
     } else {
         Animation_Change(&this->skelAnime, &gWolfosBlockingAnim, 0.0f, 0.0f,
@@ -2396,7 +2422,7 @@ static void EnWf_StartShapeGuard(EnWf* this, PlayState* play, bool low) {
     this->slashStatus = 0;
     this->actor.speedXZ = 0.0f;
     this->affixCooldown = 42;
-    this->affixTicks = low ? 16 : 13;
+    this->affixTicks = low ? WOLFOS_LOW_GUARD_TICKS : 13;
     Audio_PlayActorSound2(&this->actor, NA_SE_EN_WOLFOS_CRY);
     Tesseract_CreatureTell(play, &this->actor);
     EnWf_SetupAction(this, EnWf_ShapeGuard);
@@ -2579,11 +2605,15 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, 14, 8);
             }
             break;
+        case TESS_CREATURE_LOW_ARCH:
         case TESS_CREATURE_LOWGUARD:
-            if (EnWf_HighProjectile(this, play)) EnWf_StartShapeGuard(this, play, true);
+            if (EnWf_HighProjectile(this, play) &&
+                (affix == TESS_CREATURE_LOWGUARD || Tesseract_LowArchLane(play, actor, sLowArchSpeed, &angle))) {
+                EnWf_StartShapeGuard(this, play, affix);
+            }
             break;
         case TESS_CREATURE_HIGHGUARD:
-            if (EnWf_OverheadAttack(this, play)) EnWf_StartShapeGuard(this, play, false);
+            if (EnWf_OverheadAttack(this, play)) EnWf_StartShapeGuard(this, play, affix);
             break;
         case TESS_CREATURE_LIGHTFOOT:
         case TESS_CREATURE_RIMECLAD:
@@ -3268,6 +3298,9 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
                 speed = 0.0f;
             }
         }
+        if (affix == TESS_CREATURE_LOW_ARCH && this->action == WOLFOS_ACTION_SHAPE_GUARD) {
+            EnWf_SteerLowArch(this, play);
+        }
         const s32 motion = this->action;
         const bool wasGrounded = this->actor.bgCheckFlags & BGCHECKFLAG_GROUND;
         Actor_MoveXZGravity(&this->actor);
@@ -3327,11 +3360,14 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
 
     if (affix == TESS_CREATURE_ANCHORFOOT) {
         this->actor.colChkInfo.mass = (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ? MASS_IMMOVABLE : MASS_HEAVY;
-    } else if (affix == TESS_CREATURE_LOWGUARD && this->action != WOLFOS_ACTION_WAIT_TO_APPEAR) {
+    } else if ((affix == TESS_CREATURE_LOWGUARD || affix == TESS_CREATURE_LOW_ARCH) &&
+               this->action != WOLFOS_ACTION_WAIT_TO_APPEAR) {
         f32 height = 1.0f;
         if (this->action == WOLFOS_ACTION_SHAPE_GUARD) {
             // Ease in and out so the AC cylinders follow the visible crouch.
-            f32 blend = CLAMP_MAX((16.0f - this->affixTicks) / 3.0f, this->affixTicks / 3.0f);
+            const f32 blendIn = (WOLFOS_LOW_GUARD_TICKS - this->affixTicks) / (f32)WOLFOS_LOW_GUARD_BLEND_TICKS;
+            const f32 blendOut = this->affixTicks / (f32)WOLFOS_LOW_GUARD_BLEND_TICKS;
+            const f32 blend = CLAMP_MAX(blendIn, blendOut);
             height -= 0.42f * CLAMP_MAX(blend, 1.0f);
         }
         this->actor.scale.y = this->actor.scale.x * height;
@@ -4015,7 +4051,8 @@ void EnWf_Draw(Actor* thisx, PlayState* play) {
 }
 
 s32 EnWf_DodgeRanged(PlayState* play, EnWf* this) {
-    if (Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_LOWGUARD) return false;
+    const TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
+    if (affix == TESS_CREATURE_LOWGUARD || affix == TESS_CREATURE_LOW_ARCH) return false;
     Actor* actor = Actor_GetProjectileActor(play, &this->actor, 600.0f);
 
     if (actor != NULL) {

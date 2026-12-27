@@ -12,6 +12,7 @@ bool Tesseract_SariaOwnsArrow(const Actor* actor);
 void Tesseract_ObserveOverwatcherDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
                                         u8 accumulated);
 const Actor* Tesseract_SariaArrowOwner(const Actor* arrow);
+s16 Tesseract_UseMovingMark(PlayState* play, const Actor* target);
 bool Tesseract_UseCanopyPath(PlayState* play, const Collider* receiver, Vec3f origin, u32 damageFlags);
 
 extern "C" {

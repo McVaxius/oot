@@ -3103,13 +3103,16 @@ bool HazardousFloor(PlayState* play, CollisionPoly* poly, s32 bg) {
     return type == FLOOR_TYPE_2 || type == FLOOR_TYPE_3 || type == FLOOR_TYPE_9;
 }
 
-bool Step(PlayState* play, Actor& actor, Vec3f goal, float speed, bool hover = false, bool* crossedStrip = nullptr) {
+bool Step(PlayState* play, Actor& actor, Vec3f goal, float speed, bool hover = false, bool* crossedStrip = nullptr,
+          int slowResistance = 0) {
     Vec3f from = actor.world.pos;
     float distance = Math_Vec3f_DistXZ(&from, &goal);
     if (distance < 5) {
         return false;
     }
-    const float ratio = std::min(1.0f, speed * Tesseract_CreatureTerrainSpeed(play, &actor) / distance);
+    const float terrainSpeed = Tesseract_CreatureTerrainSpeed(play, &actor);
+    const float pace = terrainSpeed + std::max(0.0f, 1.0f - terrainSpeed) * (slowResistance * 0.01f);
+    const float ratio = std::min(1.0f, speed * pace / distance);
     Vec3f next{ from.x + (goal.x-from.x)*ratio, from.y + 19, from.z + (goal.z-from.z)*ratio };
     from.y += 19;
     if (!Clear(play, from, next)) {
@@ -4912,7 +4915,9 @@ void Fight(PlayState* play, Fighter& f) {
         }
         if (f.signature && f.kit->id == TESS_RECRUIT_IMPA) {
             bool crossedStrip = false;
-            if (Step(play, f.actor, flank, 36.0f, true, &crossedStrip)) {
+            const int slowResistance = !Tesseract_TrialRunning() && TesseractGear::WornQuietFeet()
+                                           ? TesseractGear::QuietFeetSlowResistance : 0;
+            if (Step(play, f.actor, flank, 36.0f, true, &crossedStrip, slowResistance)) {
                 f.evade = 7;
                 f.cleanLanding = IsMasterySignature(f);
                 if (crossedStrip) Tesseract_TrialEvent(f.kit->id, TESS_TRIAL_HOVER, f.target);
@@ -4945,6 +4950,27 @@ void Fight(PlayState* play, Fighter& f) {
 }
 
 void Draw(Actor* actor, PlayState* play);
+
+int TemperedHeartLoss(PlayState* play, const Fighter& fighter, int loss, int hp) {
+    constexpr int HeavyTouchDamage = 16;
+    const auto& body = fighter.body;
+    const auto& hit = body.info;
+    const auto* attack = hit.acHit;
+    const auto* element = hit.acHitInfo;
+    if (hp <= 0 || loss < hp || !attack || !element || !attack->actor || body.base.ac != attack->actor ||
+        attack->at != &fighter.actor || (attack->atFlags & (AT_HIT | AT_TYPE_ENEMY | AT_BOUNCED)) !=
+                                             (AT_HIT | AT_TYPE_ENEMY) ||
+        (body.base.acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) ||
+        (hit.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        element->atHit != &body.base || element->atHitInfo != &hit ||
+        element->toucher.damage - hit.bumper.defense < HeavyTouchDamage) return loss;
+
+    const auto affinity = TesseractGear::IncomingAffinity(*attack->actor, element->toucher.effect);
+    if ((affinity != TESS_AFFINITY_FIRE && affinity != TESS_AFFINITY_ICE && affinity != TESS_AFFINITY_MAGIC) ||
+        Tesseract_CreatureMixedSlash(play, attack, &fighter.actor) ||
+        !Tesseract_UseTemperedHeart(play, fighter.kit->id)) return loss;
+    return hp - 1;
+}
 
 void Update(Actor* actor, PlayState* play) {
     auto& f = *reinterpret_cast<Fighter*>(actor);
@@ -5049,8 +5075,9 @@ void Update(Actor* actor, PlayState* play) {
         f.body.base.acFlags &= ~AC_HIT;
         s16 actionRecovery = 16;
         if (actor->colChkInfo.damage) {
-            const int loss = TesseractGear::ResistGearDamage(
+            const int ordinaryLoss = TesseractGear::ResistGearDamage(
                 play, id, *actor, f.body.info, sheet, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12));
+            const int loss = TemperedHeartLoss(play, f, ordinaryLoss, sheet.currentHp);
             bool fairyConsumed;
             const int hp = Tesseract_ChangeFighterHealth(play, id, -loss, fairyConsumed);
             BankCinder(play, f, sheet.currentHp, hp, fairyConsumed);

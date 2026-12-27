@@ -105,6 +105,7 @@ struct Shot {
     Actor* owner;
     u32 bracedVolleyCopy;
     u32 paleNotchCopy;
+    u32 movingMarkCopy;
 };
 struct ArrowControl {
     Actor* enemy;
@@ -501,7 +502,8 @@ bool Shoot(PlayState* play, Saria& saria, Actor* foe, u8 action, bool burst, uns
         shots.push_back({ arrow, foe, group, action, burst, false, start, cover, canopyPin, false,
                           trial ? 0u : TesseractGear::WornOverwatcherCopy(), &saria.actor,
                           longPin ? saria.bracedAimCopy : 0u,
-                          longPin && foe->id == ACTOR_EN_TEST ? TesseractGear::WornPaleNotchCopy() : 0u });
+                          longPin && foe->id == ACTOR_EN_TEST ? TesseractGear::WornPaleNotchCopy() : 0u,
+                          trial ? 0u : TesseractGear::WornMovingMarkCopy() });
         if (canopyPin) saria.canopyPin = {};
     }
     return arrow != nullptr;
@@ -947,6 +949,33 @@ struct Overwatcher {
 };
 std::vector<Overwatcher> overwatchers;
 
+struct MovingMark {
+    Actor* target;
+    u32 copy;
+    u32 frame;
+    u8 health;
+};
+MovingMark movingHit{}, movingMark{};
+
+bool MovingMarkLive(PlayState* play, const MovingMark& mark) {
+    return play && mark.target && companion && !companion->body.down && companion->actor.update &&
+           companion->actor.room == play->roomCtx.curRoom.num && mark.copy == TesseractGear::WornMovingMarkCopy() &&
+           Tesseract_SariaCombatActive(play) && Tesseract_FieldCanTarget(play, mark.target) &&
+           !Tesseract_TrialRunning() && !play->roomCtx.status && !play->transitionTrigger && !play->transitionMode;
+}
+
+void FinishMovingMark(PlayState* play, void* ref) {
+    if (movingHit.target != ref) return;
+    const auto hit = movingHit;
+    movingHit = {};
+    if (hit.frame == play->gameplayFrames && MovingMarkLive(play, hit) &&
+        hit.target->colChkInfo.health && hit.target->colChkInfo.health < hit.health) {
+        movingMark = hit;
+        companion->commandLabel = "Saria: Moving Mark";
+        companion->commandTicks = 20;
+    }
+}
+
 bool LiveOverwatcher(PlayState* play, const Overwatcher& entry) {
     return play && companion && !companion->body.down && companion->actor.update && gSaveContext.health > 0 &&
            play->sceneNum == entry.scene && play->roomCtx.curRoom.num == entry.room && !play->roomCtx.status &&
@@ -978,6 +1007,9 @@ void FinishOverwatcher(PlayState* play, void* ref, bool wolfos) {
 }
 
 void ForgetActor(void* ref) {
+    if (companion && &companion->actor == ref) TesseractGear::ClearMovingMark();
+    if (movingHit.target == ref) movingHit = {};
+    if (movingMark.target == ref) movingMark = {};
     if (companion && &companion->actor == ref) TesseractGear::ClearOverwatcher();
     for (auto& control : arrowControls) {
         if (control.paleNotchOwner == ref) control.paleNotchOwner = nullptr;
@@ -1035,6 +1067,7 @@ void RegisterSaria() {
     interactor->RegisterGameHook<GameInteractor::OnActorKill>(ForgetActor);
     interactor->RegisterGameHook<GameInteractor::OnActorDestroy>(ForgetActor);
     interactor->RegisterGameHook<GameInteractor::OnActorUpdate>([](void* ref) {
+        FinishMovingMark(gPlayState, ref);
         FinishOverwatcher(gPlayState, ref, false);
         for (auto it = arrowControls.begin(); it != arrowControls.end();) {
             if (it->enemy != ref) { ++it; continue; }
@@ -1072,6 +1105,9 @@ void RegisterSaria() {
     });
     interactor->RegisterGameHook<GameInteractor::OnPlayDrawEnd>(DrawPartyFeedback);
     interactor->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
+        if (movingHit.target && (!gPlayState || movingHit.frame != gPlayState->gameplayFrames)) movingHit = {};
+        if (movingMark.target && (!MovingMarkLive(gPlayState, movingMark) ||
+                                  gPlayState->gameplayFrames - movingMark.frame > 80)) movingMark = {};
         std::erase_if(overwatchers, [](const Overwatcher& entry) {
             return !LiveOverwatcher(gPlayState, entry) ||
                    (gPlayState->gameplayFrames != entry.frame &&
@@ -1085,6 +1121,7 @@ void RegisterSaria() {
             for (auto& shot : shots) {
                 shot.bracedVolleyCopy = 0;
                 shot.paleNotchCopy = 0;
+                shot.movingMarkCopy = 0;
             }
             companion->label = nullptr;
         }
@@ -1095,6 +1132,7 @@ void RegisterSaria() {
         claimedButtons = feedbackTicks = 0;
         shots.clear();
         arrowControls.clear();
+        movingHit = movingMark = {};
         overwatchers.clear();
     });
 }
@@ -1104,6 +1142,18 @@ static RegisterShipInitFunc registerSaria(RegisterSaria);
 
 extern "C" void Tesseract_ConfirmWolfosOverwatcher(PlayState* play, Actor* target) {
     FinishOverwatcher(play, target, true);
+}
+
+void TesseractGear::ClearMovingMark() {
+    movingHit = movingMark = {};
+    for (auto& shot : shots) shot.movingMarkCopy = 0;
+}
+
+s16 Tesseract_UseMovingMark(PlayState* play, const Actor* target) {
+    if (!target || movingMark.target != target || !MovingMarkLive(play, movingMark) ||
+        play->gameplayFrames - movingMark.frame > 80) return 0;
+    movingMark = {};
+    return 192;
 }
 
 void TesseractGear::ClearOverwatcher() {
@@ -1125,6 +1175,7 @@ void Tesseract_ObserveOverwatcherDamage(PlayState* play, const Collider* receive
                       (receiver->acFlags & (AC_HIT | AC_NO_DAMAGE | AC_HARD | AC_BOUNCED)) == AC_HIT &&
                       (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT;
     if (accumulated) {
+        if (movingHit.target == target) movingHit = {};
         // Both Long Pin affixes need an unambiguous native debit from the aimed arrow.
         for (auto& control : arrowControls) {
             if (control.enemy == target && control.pinFrame == play->gameplayFrames) control.pinHealth = 0;
@@ -1158,9 +1209,14 @@ void Tesseract_ObserveOverwatcherDamage(PlayState* play, const Collider* receive
                 }
             }
         }
-        if (!OverwatcherWindup(target)) return;
         const auto shot = std::find_if(shots.begin(), shots.end(), [source](const Shot& s) { return s.arrow == source; });
-        if (shot == shots.end() || shot->target != target || !shot->overwatcherCopy ||
+        if (shot == shots.end() || shot->target != target) return;
+        if (shot->movingMarkCopy && !(attack->atFlags & AT_BOUNCED) && shot->owner == &companion->actor &&
+            shot->movingMarkCopy == TesseractGear::WornMovingMarkCopy() &&
+            Math_Vec3f_DistXZ(&target->world.pos, &target->prevPos) > 0.5f) {
+            movingHit = { target, shot->movingMarkCopy, play->gameplayFrames, target->colChkInfo.health };
+        }
+        if (!OverwatcherWindup(target) || !shot->overwatcherCopy ||
             shot->overwatcherCopy != TesseractGear::WornOverwatcherCopy()) return;
         if (it == overwatchers.end()) {
             overwatchers.push_back({ target, shot->overwatcherCopy, gSaveContext.ship.tesseract.cycle,

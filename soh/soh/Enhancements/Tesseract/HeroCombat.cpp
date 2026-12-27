@@ -809,6 +809,7 @@ extern "C" void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow) {
     s16 correction = std::min(720, 12 + sheet.total[TESS_STAT_DEXTERITY] * 2);
     if (fieldBow && player->zTargetActiveTimer >= 5 && player->autoLockOnActor != lock && !Tesseract_TrialRunning()) {
         correction -= correction * TesseractGear::TargetedAimPenalty(TESS_RECRUIT_NONE) / 100;
+        if (shot->second.leadNocked) correction += Tesseract_UseMovingMark(play, lock);
     }
     if (Tesseract_CanUseTechnique(0, TESS_ACTION_L70))
         correction += 140;
