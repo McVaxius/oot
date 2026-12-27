@@ -1,100 +1,48 @@
-![Ship of Harkinian](docs/shiptitle.darkmode.png#gh-dark-mode-only)
-![Ship of Harkinian](docs/shiptitle.lightmode.png#gh-light-mode-only)
+<p align="center">
+  <img src="docs/tesseract-readme.svg" width="960" alt="Tesseract. An Ocarina of Time campaign built on Ship of Harkinian.">
+</p>
 
-* [Website](https://www.shipofharkinian.com)
-* [Discord](https://discord.com/invite/harbourmasters)
+Play as Link or Linkle and recruit a party to explore Hyrule. Give allies standing orders for real-time combat, hunt named enemies for gear with new effects, and bring your recruits into a seeded New Game+.
 
-If you're having any trouble after reading through this `README`, feel free to ask for help in the Support text channels. Please keep in mind that we do not condone piracy.
+[Gameplay](#gameplay) · [Playing on Windows](#playing-on-windows) · [Credits](#credits)
 
-# Quick Start
+## Gameplay
 
-The Ship does not include any copyrighted assets.  You are required to provide a supported copy of the game.
+### A named Wolfos in the Forest Temple
 
-### 1. Verify your ROM dump
-You can verify you have dumped a supported copy of the game by using the compatibility checker at https://ship.equipment/. If you'd prefer to manually validate your ROM dump, you can cross-reference its `sha1` hash with the hashes [here](docs/supportedHashes.json).
+Saria and Darunia join the fight against Cindering Bramble, a named Wolfos with fire-enhanced claws, and its pack.
 
-### 2. Download The Ship of Harkinian from [Releases](https://github.com/HarbourMasters/Shipwright/releases)
+<p align="center">
+  <a href="docs/tesseract-stage6/forest-wolfos/cindering-party-party-contact.webp">
+    <img src="docs/tesseract-stage6/forest-wolfos/cindering-party-party-contact.webp" width="780" alt="Stage 6 gameplay. The party fights Cindering Bramble and its Wolfos pack in the Forest Temple.">
+  </a>
+</p>
 
-### 3. Launch the Game!
-#### Windows
-* Extract the zip
-* Launch `soh.exe`
+<details>
+<summary>More Stage 6 clips</summary>
 
-#### Linux
-* Execute `soh.appimage`.  You may have to `chmod +x` the appimage via terminal.
-* When prompted, select your supported copy of the game.
-* Saves, settings and `oot.o2r` are stored in `~/.local/share/soh/`. If the folder you launch from already has `shipofharkinian.json`, `oot.o2r` or `oot-mq.o2r`, that folder is used instead. Set `SHIP_HOME` to choose another folder.
+| Linkle's sword handling | Impa and Nabooru in the Forest Temple |
+| --- | --- |
+| [![Adult Linkle draws and swings her sword in a close camera view.](docs/tesseract-stage6/forest-linkle/adult-near-sword.webp)](docs/tesseract-stage6/forest-linkle/adult-near-sword.webp) | [![Impa and Nabooru close in on the enemy alongside the player.](docs/tesseract-stage6/forest-party/nabooru-impa-pair-live-review.webp)](docs/tesseract-stage6/forest-party/nabooru-impa-pair-live-review.webp) |
 
-#### macOS
-* Run `soh.app`. When prompted, select your supported copy of the game.
-* You should see a notification saying `Processing OTR`, then, once the process is complete, you should get a notification saying `OTR Successfully Generated`, then the game should start.
+</details>
 
-### 4. Play!
+These silent clips show gameplay from the Windows development build.
 
-Congratulations, you are now sailing with the Ship of Harkinian! Have fun!
+## What changes in Tesseract
 
-# Configuration
+- **Party combat.** Bring up to two active recruits. Set conditions for when they attack, guard, heal, or use abilities while you control the lead.
+- **Encounters and gear.** Named enemies carry distinct traits. Weapons and equipment can roll effects that change how you fight.
+- **Seeded runs.** Enter your own seed in Observed Tesseract (OTESS), or let Unobserved Tesseract (UTESS) generate one. The first campaign follows the story route. New Game+ shuffles progression items and carries over recruits from your completed file.
 
-### Default keyboard configuration
-| N64 | A | B | Z | Start | Analog stick | C buttons | D-Pad |
-| - | - | - | - | - | - | - | - |
-| Keyboard | X | C | Z | Space | WASD | Arrow keys | TFGH |
+## Playing on Windows
 
-### Other shortcuts
-| Keys | Action |
-| - | - |
-| ESC | Toggle menu |
-| F2 | Toggle capture mouse input |
-| F5 | Save state |
-| F6 | Change state |
-| F7 | Load state |
-| F9 | Toggle Text-to-Speech |
-| F11 | Fullscreen |
-| Tab | Toggle Alternate assets |
-| Ctrl+R | Reset |
+Tesseract targets Windows and is in development.
 
-# Project Overview
-Ship of Harkinian (SOH) is built atop a custom library dubbed libultraship (LUS). Back in the N64 days, there was an SDK distributed to developers named libultra; LUS is designed to mimic the functionality of libultra on modern hardware. In addition, we are dependent on the source code provided by the OOT decompilation project.
+1. Follow the [Windows build instructions](docs/BUILDING.md#windows) from this checkout, including the Git submodules.
+2. Launch the built game and supply a legally acquired, supported dump of *Ocarina of Time* for asset extraction. You can check compatibility with [Ship Equipment](https://ship.equipment/).
+3. Create a new save in Tesseract mode. Choose Link or Linkle and whether to enter or generate your seed.
 
-In order for the game to function, you will require a **legally acquired** ROM for Ocarina of Time. Click [here](https://ship.equipment/) to check the compatibility of your specific rom. Any copyrighted assets are extracted from the ROM and reformatted as a .o2r archive file which the code uses.
+## Credits
 
-### Graphics Backends
-Currently, there are three rendering APIs supported: DirectX11 (Windows), OpenGL (all platforms), and Metal (MacOS). You can change which API to use in the `Settings` menu of the menubar, which requires a restart.  If you're having an issue with crashing, you can change the API in the `shipofharkinian.json` file by finding the line `gfxbackend:""` and changing the value to `sdl` for OpenGL. DirectX 11 is the default on Windows.
-
-# Custom Assets
-
-Custom assets are packed in `.otr` archive files. To use custom assets, place them in the `mods` folder.
-
-If you're interested in creating and/or packing your own custom asset `.otr` files, check out the following tools:
-* [**retro - OTR generator**](https://github.com/HarbourMasters64/retro)
-* [**fast64 - Blender plugin**](https://github.com/HarbourMasters/fast64)
-
-# Development
-### Building
-
-If you want to manually compile SoH, please consult the [building instructions](docs/BUILDING.md).
-
-### Playtesting
-If you want to playtest a continuous integration build, you can find them at the links below. Keep in mind that these are for playtesting only, and you will likely encounter bugs and possibly crashes. 
-
-* [Windows](https://nightly.link/HarbourMasters/Shipwright/workflows/generate-builds/develop/soh-windows.zip)
-* [macOS](https://nightly.link/HarbourMasters/Shipwright/workflows/generate-builds/develop/soh-mac.zip)
-* [Linux X86_64](https://nightly.link/HarbourMasters/Shipwright/workflows/generate-builds/develop/soh-linux-x86_64.zip)
-* [Linux ARM](https://nightly.link/HarbourMasters/Shipwright/workflows/generate-builds/develop/soh-linux-aarch64.zip)
-
-### Further Reading
-More detailed documentation can be found in the 'docs' directory, including the aforementioned [building instructions](docs/BUILDING.md).
-
-* [Credits](docs/CREDITS.md)
-* [Custom Music](docs/CUSTOM_MUSIC.md)
-* [Formatting](docs/FORMATTING.md)
-* [Controller Mapping](docs/GAME_CONTROLLER_DB.md)
-* [Modding](docs/MODDING.md)
-* [Versioning](docs/VERSIONING.md)
-
-<a href="https://github.com/Kenix3/libultraship/">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/poweredbylus.darkmode.png">
-    <img alt="Powered by libultraship" src="./docs/poweredbylus.lightmode.png">
-  </picture>
-</a>
+Tesseract is built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright), [libultraship](https://github.com/kenix3/libultraship), and the [Ocarina of Time decompilation project](https://github.com/zeldaret/oot). See the [upstream credits](docs/CREDITS.md) for the people and projects behind the port.

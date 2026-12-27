@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="328" viewBox="0 0 960 328" role="img" aria-labelledby="title description">
+  <title id="title">Tesseract</title>
+  <desc id="description">An amber wireframe tesseract above a forest at dusk. An Ocarina of Time campaign built on Ship of Harkinian.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1">
+      <stop stop-color="#101924"/>
+      <stop offset=".56" stop-color="#172b36"/>
+      <stop offset="1" stop-color="#284b49"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#fff3cd"/>
+      <stop offset="1" stop-color="#d5ad6c"/>
+    </linearGradient>
+    <radialGradient id="horizon">
+      <stop stop-color="#cfad63" stop-opacity=".28"/>
+      <stop offset=".55" stop-color="#8d9365" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#658068" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="focus">
+      <stop stop-color="#ffd685" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#e5ad5f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="canopy" x2="0" y2="1">
+      <stop stop-color="#152d2e"/>
+      <stop offset="1" stop-color="#101923"/>
+    </linearGradient>
+    <clipPath id="frame"><rect x="1" y="1" width="958" height="326" rx="16"/></clipPath>
+    <path id="fir" d="M0 0 15 28H8l15 20H12l17 19H4v11h-8V67h-25l17-19h-11l15-20h-7Z"/>
+  </defs>
+  <style>
+    .orbit-light, .ember { opacity: .65; }
+    @media (prefers-reduced-motion: no-preference) {
+      .orbit-light { animation: orbit 7s ease-in-out 2; transform-origin: 742px 150px; }
+      .ember { animation: glimmer 3s ease-in-out 4; }
+      .late { animation-delay: 1s; }
+      .later { animation-delay: 2s; }
+    }
+    @keyframes orbit {
+      0%, 100% { transform: rotate(-12deg); opacity: .65; }
+      50% { transform: rotate(17deg); opacity: 1; }
+    }
+    @keyframes glimmer {
+      0%, 100% { opacity: .65; }
+      50% { opacity: .2; }
+    }
+  </style>
+  <g clip-path="url(#frame)">
+    <rect width="960" height="328" fill="url(#sky)"/>
+    <ellipse cx="739" cy="231" rx="317" ry="179" fill="url(#horizon)"/>
+    <g fill="#e8cb8c">
+      <circle cx="92" cy="91" r="1" opacity=".46"/>
+      <circle cx="342" cy="66" r="1.4" opacity=".6"/>
+      <circle cx="408" cy="82" r="1" opacity=".38"/>
+      <circle cx="500" cy="50" r="1" opacity=".57"/>
+      <circle cx="581" cy="97" r="1.5" class="ember"/>
+      <circle cx="669" cy="46" r="1.4" class="ember late"/>
+      <circle cx="820" cy="52" r="1.2" class="ember later"/>
+      <circle cx="884" cy="105" r="1.7" class="ember"/>
+      <circle cx="931" cy="70" r="1" opacity=".5"/>
+      <circle cx="551" cy="182" r="1.5" class="ember later"/>
+      <circle cx="904" cy="190" r="1.6" class="ember late"/>
+    </g>
+    <path d="M0 260 89 240 154 254 274 238 335 250 441 237 535 251 602 240 677 251 742 238 820 251 960 232V328H0Z" fill="#294341"/>
+    <path d="M0 280 114 268 175 276 281 259 375 274 465 261 555 277 648 264 738 278 849 260 960 272V328H0Z" fill="#1c3437"/>
+    <g fill="#213c3b">
+      <use href="#fir" transform="translate(532 210) scale(.65)"/>
+      <use href="#fir" transform="translate(571 213) scale(.78)"/>
+      <use href="#fir" transform="translate(606 218) scale(.6)"/>
+      <use href="#fir" transform="translate(863 216) scale(.77)"/>
+      <use href="#fir" transform="translate(933 186) scale(1.28)"/>
+    </g>
+    <g fill="url(#canopy)">
+      <path d="M0 287C89 279 155 285 226 288S350 273 420 282 523 298 606 284 752 302 819 290 911 278 960 285V328H0Z"/>
+      <use href="#fir" transform="translate(18 218) scale(1.07)"/>
+      <use href="#fir" transform="translate(58 250) scale(.61)"/>
+      <use href="#fir" transform="translate(902 226) scale(1.1)"/>
+      <use href="#fir" transform="translate(952 208) scale(1.4)"/>
+    </g>
+    <g id="tesseract-mark">
+      <circle cx="742" cy="150" r="116" fill="url(#focus)"/>
+      <circle cx="742" cy="150" r="109" fill="none" stroke="#b3bb84" opacity=".5" stroke-dasharray="1 5"/>
+      <circle cx="742" cy="150" r="97" fill="none" stroke="#d3bc7a" opacity=".28"/>
+      <g class="orbit-light" fill="#ffe5a0">
+        <path d="M648 91l3 5-3 5-3-5zm188 109 3 5-3 5-3-5z"/>
+        <circle cx="719" cy="44" r="1.8"/>
+        <circle cx="764" cy="256" r="1.8"/>
+      </g>
+      <path d="M682 116 707 93H801V187L777 211H682Z" fill="#e6af65" opacity=".08"/>
+      <g fill="none" stroke-linejoin="round">
+        <path d="M707 93H801V187H707ZM727 123H771V167H727ZM707 93l20 30m74-30-30 30m30 64-30-20m-64 20 20-20" stroke="#b8b87d" stroke-width="1.35"/>
+        <path d="M682 116H777V211H682ZM713 145H757V189H713ZM682 116l25-23m70 23 24-23m-24 118 24-24m-119 24 25-24m6-42 14-22m30 22 14-22m-14 66 14-22m-58 22 14-22M682 116l31 29m64-29-20 29m20 66-20-22m-75 22 31-22" stroke="#f2d38a" stroke-width="1.7"/>
+      </g>
+      <g fill="#fff0b0">
+        <circle cx="682" cy="116" r="2.6"/>
+        <circle cx="801" cy="93" r="2.6"/>
+        <circle cx="777" cy="211" r="2.6"/>
+        <circle cx="757" cy="145" r="2.1"/>
+      </g>
+    </g>
+    <g id="project-title">
+      <path d="M65 102h46l6-6 6 6h21" fill="none" stroke="#d2b77c" stroke-width="1.25"/>
+      <text x="59" y="165" fill="url(#ink)" font-family="Georgia, 'Times New Roman', serif" font-size="73" letter-spacing="-1.8">Tesseract</text>
+      <text x="65" y="205" fill="#e4e4cc" font-family="'Segoe UI', Arial, sans-serif" font-size="21">An Ocarina of Time campaign</text>
+      <text x="65" y="233" fill="#b4c6bd" font-family="'Segoe UI', Arial, sans-serif" font-size="16">Built on Ship of Harkinian</text>
+    </g>
+    <path d="M27 305h397m112 0h397m-397 0-5 5-5-5 5-5zM27 29h98m710 0h98" fill="none" stroke="#cfb87b" stroke-opacity=".45"/>
+  </g>
+  <rect x="1" y="1" width="958" height="326" rx="16" fill="none" stroke="#6b756a"/>
+</svg>
