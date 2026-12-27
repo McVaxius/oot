@@ -107,7 +107,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Guard break follow-up", "Guard break stability", "Fire resist duration", "Individual ward duration", "Hammer recovery", "", "Next ally stagger", "Stationary block",
                                    "Greatblade stagger", "Counter impact",
                                    "Counter heal", "", "Stationary shot stagger", "Hammer windup", "", "", "Cure ally Poison resistance", "Stalfos windup",
-                                   "Guard duration", "Revive healing", "Spell stagger", "", "", "", "Aegis mana refund" };
+                                   "Guard duration", "Revive healing", "Spell stagger", "", "", "", "Aegis mana refund", "", "",
+                                   "Shield Stance pull resist" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -146,7 +147,7 @@ enum class Stream : u32 {
     BossRelayCleavePrefix = 100, BossTremorMailPrefix = 101,
     BossRooksTradeSuffix = 102, BossBracedVolleyPrefix = 104, BossCounterweightPrefix = 105, BossPaleNotchPrefix = 108,
     BossHearthGiftSuffix = 109, BossCityWallSuffix = 110, BossQuietLensPrefix = 111,
-    BossGuardbrandPrefix = 112, BossMeasuredStormSuffix = 116
+    BossGuardbrandPrefix = 112, BossMeasuredStormSuffix = 116, BossHeldLineSuffix = 119
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -697,6 +698,8 @@ static_assert(ARRAY_COUNT(Suffixes) == static_cast<u8>(UncommonSuffix::RestedHan
 
 constexpr u8 CleanSpringId = 23;
 constexpr u8 ClearBloodId = 31;
+constexpr u8 HeldLineId = 38;
+constexpr u16 HeldLineRules = 139;
 constexpr u8 SpareStepId = 43;
 constexpr u8 ThirdCupId = 45;
 constexpr u16 ThirdCupRules = 41;
@@ -736,6 +739,9 @@ constexpr u8 CounterspellBellId = 69;
 constexpr u16 CounterspellBellRules = 59;
 constexpr SuffixEntry ShelteredFlame = {
     "of the Sheltered Flame", ShelteredFlameDuration, ShelteredFlameTicks, 0, BaseBit(TESS_FORGE_PLATE), Magic,
+};
+constexpr SuffixEntry HeldLine = {
+    "of the Held Line", HeldLineDisplacement, HeldLineReduction, 0, BaseBit(TESS_KITE_SHIELD), Magic,
 };
 constexpr SuffixEntry RushingWater = {
     "of Rushing Water", TetherSlowReduction, 10, 0, BaseBit(TESS_REED_SANDALS), Magic,
@@ -885,6 +891,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == AnsweredCallId) return &AnsweredCall;
     if (suffix == RedoubtId) return &Redoubt;
     if (suffix == CityWallId) return &CityWall;
+    if (suffix == HeldLineId) return &HeldLine;
     if (suffix == CounterspellBellId) return &CounterspellBell;
     if (!suffix || suffix > ARRAY_COUNT(Suffixes)) return nullptr;
     const auto& entry = Suffixes[suffix - 1];
@@ -1014,6 +1021,11 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
                          "Once per encounter, follow a landed Counter Slam with another party hit on that foe "
                          "within 60 ticks. Restore 4 HP to its last victim.";
     }
+    if (copy.suffix == HeldLineId) {
+        const auto amount = std::to_string(HeldLineReduction);
+        return compact ? "Shield Stance pull resist +" + amount + "%" :
+                         "Nabooru resists " + amount + "% of hostile pull while Shield Stance covers a nearby ally.";
+    }
     if (copy.suffix == CityWallId) {
         const auto bonus = std::to_string(CityWallGuardTicks);
         if (compact) return "Shield burns: ally guard +" + bonus + "t";
@@ -1101,7 +1113,8 @@ bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
     if ((suffix == WatchfulFriendId || suffix == BorrowedShieldId || suffix == SlowAndSureId) &&
         copy.tier[0] != Rare) return false;
     if ((suffix == WinterDoorId || suffix == FarLanternId || suffix == RushingWaterId ||
-         suffix == GuardedThoughtId || suffix == ShelteredFlameId) && copy.tier[0] != Magic) return false;
+         suffix == GuardedThoughtId || suffix == ShelteredFlameId || suffix == HeldLineId) &&
+        copy.tier[0] != Magic) return false;
     if (const auto* drawback = FindNamedDrawback(suffix, false)) return ValidNamedDrawback(copy, *drawback);
     const auto* entry = SuffixFor(suffix);
     if (!entry || !copy.id || !copy.affix[0] || copy.artifact ||
@@ -1274,7 +1287,7 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if ((copy.suffix == WardingBellId || copy.suffix == CarefulReviverId || copy.suffix == SecondWatchId ||
          copy.suffix == OpenPalmId || copy.suffix == SmallMercyId || copy.suffix == HearthGiftId) &&
         fighter != TESS_RECRUIT_RAURU) return false;
-    if (copy.suffix == RedoubtId && fighter != TESS_RECRUIT_NABOORU) return false;
+    if ((copy.suffix == RedoubtId || copy.suffix == HeldLineId) && fighter != TESS_RECRUIT_NABOORU) return false;
     if (copy.suffix == MeasuredStormId && fighter != TESS_RECRUIT_NAVI) return false;
     if (copy.suffix == SharedTorchId && fighter != TESS_RECRUIT_NAVI) return false;
     if (copy.suffix == SecondBreathId && fighter != TESS_RECRUIT_RAURU) return false;
@@ -1666,6 +1679,11 @@ u32 WornHearthGiftCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < HearthGiftRules) return 0;
     const auto* circlet = Worn(TESS_RECRUIT_RAURU, TESS_HEAD);
     return circlet && circlet->suffix == HearthGiftId && ValidSuffix(*circlet, HearthGiftId) ? circlet->id : 0;
+}
+bool WornHeldLine() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < HeldLineRules) return false;
+    const auto* shield = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
+    return shield && shield->suffix == HeldLineId && ValidSuffix(*shield, HeldLineId);
 }
 u32 WornRedoubtCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < LegendaryRecoveryRules) {
@@ -2933,6 +2951,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= MeasuredStormRules &&
         !copy.suffix && ValidSuffix(copy, MeasuredStormId) && Dice(Stream::BossMeasuredStormSuffix, claim)() % 3 == 0) {
         copy.suffix = MeasuredStormId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= HeldLineRules &&
+        !copy.suffix && ValidSuffix(copy, HeldLineId) && Dice(Stream::BossHeldLineSuffix, claim)() % 3 == 0) {
+        copy.suffix = HeldLineId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

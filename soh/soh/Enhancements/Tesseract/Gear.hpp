@@ -35,7 +35,8 @@ enum Effect {
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     RelayCleaveStagger = 111, TremorMailImpact = 112,
     RooksTradeHeal = 113, BracedVolleyStagger = 115, CounterweightWindup = 116, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
-    CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123, MeasuredStormMana = 127, AllEffectCount
+    CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123, MeasuredStormMana = 127,
+    HeldLineDisplacement = 130, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -240,6 +241,8 @@ u32 WornBorrowedShieldCopy();
 constexpr u32 CityWallWindow = 120;
 constexpr int CityWallGuardTicks = 12;
 u32 WornCityWallCopy();
+constexpr int HeldLineReduction = 25;
+bool WornHeldLine();
 u32 WornOpeningCutCopy();
 u32 WornCounterweightCopy();
 void ClearCounterweight(u32 copy);

@@ -40,6 +40,7 @@ void Tesseract_InvalidateBreakwater(u32 copy);
 void Tesseract_ClearBreakwater(u8 fighter);
 int Tesseract_WardingBellResistance(PlayState* play, u8 fighter, const Actor* target);
 int Tesseract_SafePassageResistance(PlayState* play, u8 fighter, const Actor* target);
+int Tesseract_HeldLineResistance(PlayState* play, u8 fighter, const Actor* target);
 void Tesseract_InvalidateMarkedFocusCopy(u32 copy);
 void Tesseract_InvalidateLightReturns(u32 copy);
 int Tesseract_CircleGuardResistance(PlayState* play, u8 fighter, const Actor* recipient);

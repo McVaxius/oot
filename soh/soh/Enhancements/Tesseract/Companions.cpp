@@ -6231,6 +6231,25 @@ int Tesseract_SafePassageResistance(PlayState* play, u8 fighter, const Actor* ta
                ? TesseractGear::SafePassageResistance : 0;
 }
 
+int Tesseract_HeldLineResistance(PlayState* play, u8 fighter, const Actor* target) {
+    if (fighter != TESS_RECRUIT_NABOORU || !TesseractGear::WornHeldLine() || !FieldActive(play) ||
+        regrouping || Tesseract_TrialRunning()) return 0;
+    auto* nabooru = active[TESS_RECRUIT_NABOORU];
+    if (!nabooru || &nabooru->actor != target || LivingAlly(play, fighter) != target || nabooru->burst ||
+        nabooru->action != TESS_ACTION_L70 || !nabooru->guarding ||
+        !Tesseract_CanUseTechnique(fighter, TESS_ACTION_L70)) return 0;
+
+    const auto& stance = nabooru->shieldStance;
+    for (const auto& charge : stance.charges) {
+        if (!WardChargeActive(stance, charge) || charge.ally == target || charge.pending || charge.contact) continue;
+        TesseractFighterSheet sheet{};
+        if (NearbyWardAlly(play, *nabooru, charge.id, sheet) == charge.ally) {
+            return TesseractGear::HeldLineReduction;
+        }
+    }
+    return 0;
+}
+
 extern "C" void Tesseract_RecordWoundKnot(PlayState* play, u8 fighter, const Collider* body,
                                          const ColliderInfo* hit, s32 loss) {
     if (loss <= 0 || fighter >= TESS_RECRUIT_COUNT || !FieldActive(play) || Tesseract_TrialRunning() ||
