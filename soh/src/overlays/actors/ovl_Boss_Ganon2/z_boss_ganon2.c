@@ -1,4 +1,5 @@
 #include "z_boss_ganon2.h"
+#include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "soh/Enhancements/Tesseract/NewGamePlus.h"
 #include "soh/Enhancements/Tesseract/Appearance.h"
 #include "overlays/actors/ovl_Demo_Gj/z_demo_gj.h"
@@ -1985,7 +1986,8 @@ void BossGanon2_CollisionCheck(BossGanon2* this, PlayState* play) {
                     this->unk_342 = 5;
                     Audio_PlayActorSound2(&this->actor, NA_SE_EN_MGANON_DAMAGE);
                     Audio_StopSfxById(NA_SE_EN_MGANON_UNARI);
-                    this->actor.colChkInfo.health -= 2;
+                    this->actor.colChkInfo.health -= Tesseract_HeroEdgeKeeperManualDamage(
+                        play, &this->unk_424.base, &this->unk_424.elements[0].info, 2, this->actor.colChkInfo.health);
                     temp_v0_4 = this->actor.colChkInfo.health;
                     if (temp_v0_4 < 0x15 && this->unk_334 == 0) {
                         func_80900818(this, play);
@@ -2018,6 +2020,11 @@ void BossGanon2_CollisionCheck(BossGanon2* this, PlayState* play) {
                 } else {
                     phi_v1_2 = 2;
                 }
+            }
+            if (phi_v1_2 >= 2) {
+                phi_v1_2 = Tesseract_HeroEdgeKeeperManualDamage(play, &this->unk_424.base,
+                                                              &this->unk_424.elements[15].info, phi_v1_2,
+                                                              this->actor.colChkInfo.health);
             }
             this->actor.colChkInfo.health -= phi_v1_2;
             temp_v0_4 = this->actor.colChkInfo.health;

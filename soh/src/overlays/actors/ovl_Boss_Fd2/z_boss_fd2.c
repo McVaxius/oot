@@ -5,6 +5,7 @@
  */
 
 #include "z_boss_fd2.h"
+#include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "objects/object_fd2/object_fd2.h"
 #include "overlays/actors/ovl_Boss_Fd/z_boss_fd.h"
 #include "overlays/actors/ovl_Door_Warp1/z_door_warp1.h"
@@ -883,6 +884,8 @@ void BossFd2_CollisionCheck(BossFd2* this, PlayState* play) {
                 damage = 0;
             }
             if (((s8)bossFd->actor.colChkInfo.health > 2) || canKill) {
+                damage = Tesseract_HeroEdgeKeeperManualDamage(play, &this->collider.base, &this->collider.elements[0].info,
+                                                              damage, bossFd->actor.colChkInfo.health);
                 bossFd->actor.colChkInfo.health -= damage;
                 osSyncPrintf(VT_FGCOL(GREEN));
                 osSyncPrintf("damage   %d\n", damage);

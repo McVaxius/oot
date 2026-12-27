@@ -254,6 +254,8 @@ bool Tesseract_TimewornDiveReady(PlayState* play, const Actor* actor);
 void Tesseract_StartStingerDive(PlayState* play, const Actor* actor);
 void Tesseract_CancelStingerDive(const Actor* actor);
 s16 Tesseract_ObserveStingerDive(PlayState* play, const Actor* actor, u8 attackFlags, bool landing);
+void Tesseract_CreatureMarkDodgeRewardSlash(PlayState* play, Actor* actor);
+void Tesseract_ClearMoonlitSlow(PlayState* play, const Actor* source);
 bool Tesseract_ObserveChaserDodge(PlayState* play, Actor* wolf, bool started, f32 slashFrame);
 void Tesseract_CreatureDashStarted(Actor* actor);
 bool Tesseract_CreatureHazardReaches(const Collider* attack, const Collider* receiver);

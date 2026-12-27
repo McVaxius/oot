@@ -1733,6 +1733,9 @@ s32 CollisionCheck_SetATvsAC(PlayState* play, Collider* at, ColliderInfo* atInfo
     if (!Tesseract_CreatureHazardReaches(at, ac)) {
         return 0;
     }
+    if (gSaveContext.ship.tesseractEnabled && ac->actor != NULL && ac->actor->category == ACTORCAT_PLAYER) {
+        Tesseract_HeroDodgeRewardContact(play, ac);
+    }
     if (gSaveContext.ship.tesseractEnabled && (at->atFlags & AT_TYPE_ENEMY) &&
         Tesseract_FieldDefends(play, at, atInfo, ac, acInfo, hitPos)) {
         return 0;
@@ -2697,6 +2700,30 @@ void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collid
     }
 }
 
+// Match the native AT-versus-cylinder shape tests without resolving either contact.
+static bool CollisionCheck_DodgeRewardTrace(Collider* attack, ColliderCylinder* body, Cylinder16* start) {
+    if (attack->shape != COLSHAPE_JNTSPH) return false;
+    ColliderJntSph* spheres = (ColliderJntSph*)attack;
+    if (spheres->count <= 0 || spheres->elements == NULL) return false;
+    Cylinder16 live = body->dim;
+    if (live.height == 0) {
+        // A flat flip pose cannot prove a miss by itself. Test the starting stature at the new position.
+        live.height = start->height;
+        live.yShift = start->yShift;
+    }
+    bool startHit = false;
+    f32 unused;
+    for (s32 i = 0; i < spheres->count; ++i) {
+        ColliderJntSphElement* element = &spheres->elements[i];
+        ColliderInfo* at = &element->info;
+        if (CollisionCheck_SkipTouch(at) || CollisionCheck_NoSharedFlags(at, &body->info)) continue;
+        if (Math3D_SphVsCylOverlapDist(&element->dim.worldSphere, &live, &unused)) return false;
+        if (at->toucher.damage > body->info.bumper.defense &&
+            Math3D_SphVsCylOverlapDist(&element->dim.worldSphere, start, &unused)) startHit = true;
+    }
+    return startHit;
+}
+
 /**
  * Iterates through all AT colliders, testing them for AC collisions with each AC collider, setting the info regarding
  * the collision for each AC and AT collider that collided. Then spawns hitmarks and plays sound effects for each
@@ -2709,6 +2736,12 @@ void CollisionCheck_AT(PlayState* play, CollisionCheckContext* colChkCtx) {
     if (colChkCtx->colATCount == 0 || colChkCtx->colACCount == 0) {
         return;
     }
+    Cylinder16 dodgeRewardStart = { 0 };
+    const Actor* dodgeRewardTarget = gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx
+                                    ? Tesseract_HeroRewardDodgeCollisionTarget(play, colChkCtx, &dodgeRewardStart)
+                                    : NULL;
+    const Collider* dodgeRewardClaws = dodgeRewardTarget
+        ? Tesseract_HeroDodgeRewardClaws(dodgeRewardTarget) : NULL;
     for (col = colChkCtx->colAT; col < colChkCtx->colAT + colChkCtx->colATCount; col++) {
         Collider* colAT = *col;
 
@@ -2717,6 +2750,14 @@ void CollisionCheck_AT(PlayState* play, CollisionCheckContext* colChkCtx) {
                 continue;
             }
             CollisionCheck_AC(play, colChkCtx, colAT);
+            if (dodgeRewardTarget && colAT->actor == dodgeRewardTarget &&
+                (colAT->atFlags & (AT_ON | AT_TYPE_ENEMY | AT_BOUNCED)) == (AT_ON | AT_TYPE_ENEMY) &&
+                GET_PLAYER(play)->actor.colChkInfo.damageTable == NULL &&
+                CollisionCheck_DodgeRewardTrace(colAT, &GET_PLAYER(play)->cylinder, &dodgeRewardStart) &&
+                colAT == dodgeRewardClaws) {
+                Tesseract_HeroWitnessRewardDodge();
+                dodgeRewardTarget = NULL;
+            }
         }
     }
     CollisionCheck_SetHitEffects(play, colChkCtx);
@@ -3170,6 +3211,9 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
             if (normal > accumulated || (accumulated == 255 && damage >= 1.0f)) {
                 Tesseract_ObserveMarkedFocusDamage(play, collider, info, accumulated);
                 Tesseract_ObserveForgeDamage(play, collider, info, accumulated);
+                if (colChkCtx == &play->colChkCtx) {
+                    Tesseract_HeroObserveEdgeKeeper(play, collider, info, accumulated);
+                }
                 const TesseractCreatureAffix affix = Tesseract_CreatureAffix(collider->actor);
                 if (affix == TESS_CREATURE_FAIR_FIGHT) {
                     Tesseract_ObserveFairFightDamage(play, collider, info, accumulated);
@@ -3273,6 +3317,7 @@ void CollisionCheck_Damage(PlayState* play, CollisionCheckContext* colChkCtx) {
 
     if (gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx) {
         Tesseract_BeginRelayCollision(play);
+        Tesseract_HeroCaptureEdgeKeeper(play);
     }
     sLeadSteadyHit.body = NULL;
     for (i = 0; i < colChkCtx->colACCount; i++) {
@@ -3285,6 +3330,9 @@ void CollisionCheck_Damage(PlayState* play, CollisionCheckContext* colChkCtx) {
             continue;
         }
         sApplyDamageFuncs[collider->shape](play, colChkCtx, collider);
+    }
+    if (gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx) {
+        Tesseract_HeroCheckDodgeRewardCollision(play, colChkCtx);
     }
 }
 

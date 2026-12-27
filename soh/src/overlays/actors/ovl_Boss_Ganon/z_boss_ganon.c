@@ -1,4 +1,5 @@
 #include "z_boss_ganon.h"
+#include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "overlays/ovl_Boss_Ganon/ovl_Boss_Ganon.h"
 #include "overlays/actors/ovl_En_Ganon_Mant/z_en_ganon_mant.h"
 #include "overlays/actors/ovl_En_Zl3/z_en_zl3.h"
@@ -2797,6 +2798,8 @@ void BossGanon_UpdateDamage(BossGanon* this, PlayState* play) {
                 }
 
                 if (((s8)this->actor.colChkInfo.health >= 3) || hitWithSword) {
+                    damage = Tesseract_HeroEdgeKeeperManualDamage(play, &this->collider.base, &this->collider.info,
+                                                                  damage, this->actor.colChkInfo.health);
                     this->actor.colChkInfo.health -= damage;
                 }
 

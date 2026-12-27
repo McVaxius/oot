@@ -3,6 +3,7 @@
 #include "Companions.h"
 #include "Encounters.h"
 #include "GearSave.h"
+#include "HeroCombat.h"
 #include "Progression.h"
 #include "Wallet.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -107,8 +108,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Guard break follow-up", "Guard break stability", "Fire resist duration", "Individual ward duration", "Hammer recovery", "", "Next ally stagger", "Stationary block",
                                    "Greatblade stagger", "Counter impact",
                                    "Counter heal", "", "Stationary shot stagger", "Hammer windup", "", "", "Cure ally Poison resistance", "Stalfos windup",
-                                   "Guard duration", "Revive healing", "Spell stagger", "", "", "", "Aegis mana refund", "", "",
-                                   "Shield Stance pull resist", "", "Nayru Magic cost", "Banked Fire damage" };
+                                   "Guard duration", "Revive healing", "Spell stagger", "", "", "", "Aegis mana refund", "Dodge follow-up damage", "Clean dodge Power",
+                                   "Shield Stance pull resist", "Sidestep Slow cleanse", "Nayru Magic cost", "Banked Fire damage" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -147,8 +148,14 @@ enum class Stream : u32 {
     BossRelayCleavePrefix = 100, BossTremorMailPrefix = 101,
     BossRooksTradeSuffix = 102, BossBracedVolleyPrefix = 104, BossCounterweightPrefix = 105, BossPaleNotchPrefix = 108,
     BossHearthGiftSuffix = 109, BossCityWallSuffix = 110, BossQuietLensPrefix = 111,
-    BossGuardbrandPrefix = 112, BossMeasuredStormSuffix = 116, BossHeldLineSuffix = 119, BossStormBracePrefix = 121, BossCinderBankSuffix = 122
+    BossGuardbrandPrefix = 112, BossMeasuredStormSuffix = 116, BossEdgeKeeperPrefix = 117, BossForecasterSuffix = 118,
+    BossHeldLineSuffix = 119, BossMoonlitRecoverySuffix = 120, BossStormBracePrefix = 121, BossCinderBankSuffix = 122
 };
+constexpr u16 DodgeRewardRules = 137;
+constexpr u8 EdgeKeeperId = 67;
+constexpr u8 ForecasterId = 57;
+constexpr u16 MoonlitRecoveryRules = 140;
+constexpr u8 MoonlitRecoveryId = 65;
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
 constexpr u16 GuardbrandRules = 132;
@@ -457,6 +464,10 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         StormBraceMagic, BaseBit(TESS_KITE_SHIELD), Legendary,
     };
     if (prefix == StormBraceId) return &stormBrace;
+    static constexpr PrefixEntry edgeKeeper{
+        "Edge Keeper", "Dodge then strike +2", EdgeKeeperDamage, BaseBit(TESS_FIELD_SWORD), Legendary,
+    };
+    if (prefix == EdgeKeeperId) return &edgeKeeper;
     static constexpr PrefixEntry bracedVolley{
         "Braced Volley", "Stationary Long Pin stagger +4 ticks", BracedVolleyStagger, BaseBit(TESS_FAIRY_BOW), Rare,
     };
@@ -601,6 +612,7 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
     if (prefix == GuardbrandId && copy.tier[0] != Legendary) return false;
     if (prefix == StormBraceId && copy.tier[0] != Legendary) return false;
     if (prefix == CounterweightId && copy.tier[0] != Rare) return false;
+    if (prefix == EdgeKeeperId && copy.tier[0] != Legendary) return false;
     if ((prefix == HammersongId || prefix == PaleNotchId) && copy.tier[0] != Legendary) return false;
     if (prefix == QuietLensId && copy.tier[0] != Legendary) return false;
     if ((prefix == OpeningCutId || prefix == BracedVolleyId) && copy.tier[0] != Rare) return false;
@@ -865,6 +877,13 @@ constexpr SuffixEntry LastRemedy = {
     "of the Last Remedy", LastAssignedRemedy, 25, 0, BaseBit(TESS_PRISM_FOCUS), Rare,
 };
 
+constexpr SuffixEntry Forecaster = {
+    "of the Forecaster", ForecasterPower, 0, 0, BaseBit(TESS_TRAIL_BOOTS), Rare,
+};
+constexpr SuffixEntry MoonlitRecovery = {
+    "of Moonlit Recovery", MoonlitRecoveryCleanse, 0, 0, BaseBit(TESS_TRAIL_BOOTS), Legendary,
+};
+
 constexpr SuffixEntry MeasuredStorm = {
     "of the Measured Storm", MeasuredStormMana, 0, 0, BaseBit(TESS_STAR_LENS), Legendary,
 };
@@ -875,6 +894,8 @@ constexpr SuffixEntry CinderBank = {
 
 static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == CinderBankId) return &CinderBank;
+    if (suffix == ForecasterId) return &Forecaster;
+    if (suffix == MoonlitRecoveryId) return &MoonlitRecovery;
     if (suffix == MeasuredStormId) return &MeasuredStorm;
     if (suffix == ShelteredFlameId) return &ShelteredFlame;
     if (suffix == RushingWaterId) return &RushingWater;
@@ -924,6 +945,13 @@ const char* SuffixName(const TesseractGearCopy& copy) {
 }
 
 std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
+    if (copy.suffix == MoonlitRecoveryId) {
+        return compact ? "Sidestep clears Slow" :
+                         "Cleanly sidestep a marked attack to clear your active timed Slow.";
+    }
+    if (copy.suffix == ForecasterId) {
+        return compact ? "Clean dodge +4 Power" : "Dodge a marked enemy's telegraphed attack without contact to gain 4 Power, up to 100.";
+    }
     if (copy.suffix == ShelteredFlameId) {
         return compact ? "Breakwater +20t" :
                          "While worn, Fire resistance granted to you by an ally's Breakwater lasts 20 ticks longer.";
@@ -1134,6 +1162,8 @@ Effect SuffixStat(const TesseractGearCopy& copy) {
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
     if (suffix == CinderBankId && copy.tier[0] != Rare) return false;
     if (suffix == MeasuredStormId && copy.tier[0] != Legendary) return false;
+    if (suffix == ForecasterId && copy.tier[0] != Rare) return false;
+    if (suffix == MoonlitRecoveryId && copy.tier[0] != Legendary) return false;
     if ((suffix == RooksTradeId || suffix == HearthGiftId || suffix == CityWallId) &&
         copy.tier[0] != Legendary) return false;
     if ((suffix == WatchfulFriendId || suffix == BorrowedShieldId || suffix == SlowAndSureId) &&
@@ -1289,6 +1319,8 @@ bool Eligible(u8 fighter, u8 base) {
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if (copy.prefix == CounterweightId && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == StormBraceId && fighter != TESS_RECRUIT_NONE) return false;
+    if ((copy.prefix == EdgeKeeperId || copy.suffix == ForecasterId || copy.suffix == MoonlitRecoveryId) &&
+        fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == TremorMailId && fighter != TESS_RECRUIT_DARUNIA) return false;
     if ((copy.suffix == SlowAndSureId || copy.suffix == RooksTradeId) &&
         fighter != TESS_RECRUIT_DARUNIA) return false;
@@ -1722,15 +1754,15 @@ bool WornSmallMercy() {
     const auto* focus = Worn(TESS_RECRUIT_RAURU, TESS_OFF_HAND);
     return focus && focus->suffix == SmallMercyId && ValidSuffix(*focus, SmallMercyId);
 }
-u32 WornHearthGiftCopy() {
-    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < HearthGiftRules) return 0;
-    const auto* circlet = Worn(TESS_RECRUIT_RAURU, TESS_HEAD);
-    return circlet && circlet->suffix == HearthGiftId && ValidSuffix(*circlet, HearthGiftId) ? circlet->id : 0;
-}
 bool WornHeldLine() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < HeldLineRules) return false;
     const auto* shield = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
     return shield && shield->suffix == HeldLineId && ValidSuffix(*shield, HeldLineId);
+}
+u32 WornHearthGiftCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < HearthGiftRules) return 0;
+    const auto* circlet = Worn(TESS_RECRUIT_RAURU, TESS_HEAD);
+    return circlet && circlet->suffix == HearthGiftId && ValidSuffix(*circlet, HearthGiftId) ? circlet->id : 0;
 }
 u32 WornRedoubtCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < LegendaryRecoveryRules) {
@@ -1750,6 +1782,24 @@ bool WornStingturn() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < StingturnRules) return false;
     const auto* needles = Worn(TESS_RECRUIT_SHEIK, TESS_MAIN_HAND);
     return needles && needles->prefix == StingturnId && ValidPrefix(*needles, StingturnId);
+}
+
+u32 WornEdgeKeeperCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < DodgeRewardRules) return 0;
+    const auto* sword = Worn(TESS_RECRUIT_NONE, TESS_MAIN_HAND);
+    return sword && sword->prefix == EdgeKeeperId && ValidPrefix(*sword, EdgeKeeperId) ? sword->id : 0;
+}
+
+u32 WornForecasterCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < DodgeRewardRules) return 0;
+    const auto* boots = Worn(TESS_RECRUIT_NONE, TESS_FEET);
+    return boots && boots->suffix == ForecasterId && ValidSuffix(*boots, ForecasterId) ? boots->id : 0;
+}
+
+u32 WornMoonlitRecoveryCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < MoonlitRecoveryRules) return 0;
+    const auto* boots = Worn(TESS_RECRUIT_NONE, TESS_FEET);
+    return boots && boots->suffix == MoonlitRecoveryId && ValidSuffix(*boots, MoonlitRecoveryId) ? boots->id : 0;
 }
 
 u32 WornEarlyParryCopy() {
@@ -1898,6 +1948,10 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->prefix == OathweightPrefix) ClearOathweight();
         if (prior != c && prior->prefix == WardNeedleId) ClearWardNeedle();
         if (prior != c && prior->prefix == CrazegripPrefix) ClearCrazegrip();
+        if (prior != c && (prior->prefix == EdgeKeeperId || prior->suffix == ForecasterId ||
+                           prior->suffix == MoonlitRecoveryId)) {
+            Tesseract_ClearDodgeRewards(prior->id);
+        }
         if (prior != c && prior->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(prior->id);
         if (prior != c && prior->prefix == CounterweightId) ClearCounterweight(prior->id);
         if (prior != c && prior->prefix == StormBraceId) ClearStormBrace(prior->id);
@@ -1954,6 +2008,9 @@ bool Unequip(u32 id) {
     if (c->prefix == OathweightPrefix) ClearOathweight();
     if (c->prefix == WardNeedleId) ClearWardNeedle();
     if (c->prefix == CrazegripPrefix) ClearCrazegrip();
+    if (c->prefix == EdgeKeeperId || c->suffix == ForecasterId || c->suffix == MoonlitRecoveryId) {
+        Tesseract_ClearDodgeRewards(c->id);
+    }
     if (c->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(c->id);
     if (c->prefix == CounterweightId) ClearCounterweight(c->id);
     if (c->prefix == StormBraceId) ClearStormBrace(c->id);
@@ -2170,6 +2227,9 @@ std::string Detail(const TesseractGearCopy& c) {
         const char* value = c.prefix == MarkedFocusId
                                 ? "Paid Rauru Light or Din's Fire on revealed weakness: restores 2 spent Mana"
                                 : PrefixValue(c);
+        if (c.prefix == EdgeKeeperId) {
+            value = "Cleanly dodge a marked attack to add 2 damage to your next sword hit.";
+        }
         if (c.prefix == OpeningCutId) {
             value = "After the wearer breaks a guard, their next landed attack on that foe deals +1 damage.";
         }
@@ -3004,13 +3064,26 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         !copy.prefix && ValidPrefix(copy, StormBraceId) && Dice(Stream::BossStormBracePrefix, claim)() % 3 == 0) {
         copy.prefix = StormBraceId;
     }
-    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= MeasuredStormRules &&
-        !copy.suffix && ValidSuffix(copy, MeasuredStormId) && Dice(Stream::BossMeasuredStormSuffix, claim)() % 3 == 0) {
-        copy.suffix = MeasuredStormId;
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= DodgeRewardRules) {
+        if ((!copy.prefix || copy.prefix == static_cast<u8>(UncommonPrefix::Serrated)) &&
+            ValidPrefix(copy, EdgeKeeperId) && Dice(Stream::BossEdgeKeeperPrefix, claim)() % 3 == 0) {
+            copy.prefix = EdgeKeeperId;
+        }
+        if (!copy.suffix && ValidSuffix(copy, ForecasterId) && Dice(Stream::BossForecasterSuffix, claim)() % 3 == 0) {
+            copy.suffix = ForecasterId;
+        }
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= MoonlitRecoveryRules &&
+        !copy.suffix && ValidSuffix(copy, MoonlitRecoveryId) && Dice(Stream::BossMoonlitRecoverySuffix, claim)() % 3 == 0) {
+        copy.suffix = MoonlitRecoveryId;
     }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= HeldLineRules &&
         !copy.suffix && ValidSuffix(copy, HeldLineId) && Dice(Stream::BossHeldLineSuffix, claim)() % 3 == 0) {
         copy.suffix = HeldLineId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= MeasuredStormRules &&
+        !copy.suffix && ValidSuffix(copy, MeasuredStormId) && Dice(Stream::BossMeasuredStormSuffix, claim)() % 3 == 0) {
+        copy.suffix = MeasuredStormId;
     }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= CinderBankRules &&
         !copy.suffix && ValidSuffix(copy, CinderBankId) && Dice(Stream::BossCinderBankSuffix, claim)() % 3 == 0) {

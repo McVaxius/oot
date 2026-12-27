@@ -1,4 +1,5 @@
 #include "z_en_goma.h"
+#include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "objects/gameplay_dangeon_keep/gameplay_dangeon_keep.h"
 #include "objects/object_gol/object_gol.h"
 #include "overlays/actors/ovl_Boss_Goma/z_boss_goma.h"
@@ -661,6 +662,8 @@ void EnGoma_UpdateHit(EnGoma* this, PlayState* play) {
                         swordDamage = 1;
                     }
 
+                    swordDamage = Tesseract_HeroEdgeKeeperManualDamage(play, &this->colCyl2.base, &this->colCyl2.info,
+                                                                  swordDamage, this->actor.colChkInfo.health);
                     this->actor.colChkInfo.health -= swordDamage;
                     EnGoma_SetupHurt(this, play);
                     Actor_SetColorFilter(&this->actor, 0x4000, 255, 0, 5);

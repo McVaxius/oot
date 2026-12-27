@@ -36,7 +36,8 @@ enum Effect {
     RelayCleaveStagger = 111, TremorMailImpact = 112,
     RooksTradeHeal = 113, BracedVolleyStagger = 115, CounterweightWindup = 116, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
     CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123, MeasuredStormMana = 127,
-    HeldLineDisplacement = 130, StormBraceMagic = 132, CinderBankFireDamage = 133, AllEffectCount
+    EdgeKeeperDamage = 128, ForecasterPower = 129, HeldLineDisplacement = 130,
+    MoonlitRecoveryCleanse = 131, StormBraceMagic = 132, CinderBankFireDamage = 133, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -320,6 +321,9 @@ bool WornStingturn();
 constexpr u16 EarlyParryRules = 81;
 constexpr f32 EarlyParrySwordRate = 1.25f;
 u32 WornEarlyParryCopy();
+u32 WornEdgeKeeperCopy();
+u32 WornForecasterCopy();
+u32 WornMoonlitRecoveryCopy();
 u32 WornCounterspellBellCopy();
 constexpr int BreakwaterResistancePercent = 30;
 constexpr u8 BreakwaterTicks = 90;

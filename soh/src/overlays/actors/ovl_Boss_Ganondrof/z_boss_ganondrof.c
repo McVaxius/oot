@@ -5,6 +5,7 @@
  */
 
 #include "z_boss_ganondrof.h"
+#include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "objects/object_gnd/object_gnd.h"
 #include "overlays/actors/ovl_En_fHG/z_en_fhg.h"
 #include "overlays/actors/ovl_En_Fhg_Fire/z_en_fhg_fire.h"
@@ -1220,6 +1221,8 @@ void BossGanondrof_CollisionCheck(BossGanondrof* this, PlayState* play) {
                         dmg = CollisionCheck_GetSwordDamage(dmgFlags, play);
                         (dmg == 0) ? (dmg = 2) : (canKill = true);
                         if (((s8)this->actor.colChkInfo.health > 2) || canKill) {
+                            dmg = Tesseract_HeroEdgeKeeperManualDamage(play, &this->colliderBody.base, &this->colliderBody.info,
+                                                                          dmg, this->actor.colChkInfo.health);
                             this->actor.colChkInfo.health -= dmg;
                         }
 

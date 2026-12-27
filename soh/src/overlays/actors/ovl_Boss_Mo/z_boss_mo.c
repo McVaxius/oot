@@ -5,6 +5,7 @@
  */
 
 #include "z_boss_mo.h"
+#include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "textures/boss_title_cards/object_mo.h"
 #include "objects/object_mo/object_mo.h"
 #include "overlays/actors/ovl_Door_Warp1/z_door_warp1.h"
@@ -1809,6 +1810,8 @@ void BossMo_CoreCollisionCheck(BossMo* this, PlayState* play) {
                 this->actor.world.rot.y = this->actor.yawTowardsPlayer + 0x8000;
                 this->work[MO_CORE_DMG_FLASH_TIMER] = 15;
                 Audio_PlayActorSound2(&this->actor, NA_SE_EN_MOFER_CORE_DAMAGE);
+                damage = Tesseract_HeroEdgeKeeperManualDamage(play, &this->coreCollider.base, &this->coreCollider.info,
+                                                              damage, this->actor.colChkInfo.health);
                 this->actor.colChkInfo.health -= damage;
                 this->hitCount++;
                 if ((s8)this->actor.colChkInfo.health <= 0) {

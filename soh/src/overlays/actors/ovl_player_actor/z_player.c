@@ -6511,9 +6511,29 @@ void Player_SetupRoll(Player* this, PlayState* play) {
     gSaveContext.ship.stats.count[COUNT_ROLLS]++;
 }
 
+static TesseractDodgeRewardMotion Player_DeliberateDodgeMotion(const Player* player) {
+    if (player->actionFunc == Player_Action_Roll && player->av1.actionVar1 && !player->av2.bonked) {
+        return TESS_DODGE_REWARD_ROLL;
+    }
+    if (player->actionFunc == Player_Action_8084411C && (player->stateFlags2 & PLAYER_STATE2_HOPPING)) {
+        if (player->av1.actionVar1 == PLAYER_STICK_DIR_BACKWARD) return TESS_DODGE_REWARD_BACKFLIP;
+        if (player->av1.actionVar1 == PLAYER_STICK_DIR_LEFT || player->av1.actionVar1 == PLAYER_STICK_DIR_RIGHT) {
+            return TESS_DODGE_REWARD_SIDESTEP;
+        }
+    }
+    return TESS_DODGE_REWARD_NONE;
+}
+
+static void Player_SetupDeliberateRoll(Player* this, PlayState* play) {
+    if (gSaveContext.ship.tesseractEnabled && this->actionFunc != Player_Action_Roll) {
+        Tesseract_HeroBeginRewardDodge(play, this, TESS_DODGE_REWARD_ROLL);
+    }
+    Player_SetupRoll(this, play);
+}
+
 s32 Player_TryRoll(Player* this, PlayState* play) {
     if ((this->controlStickDirections[this->controlStickDataIndex] == 0) && (sFloorType != 7)) {
-        Player_SetupRoll(this, play);
+        Player_SetupDeliberateRoll(this, play);
 
         return true;
     }
@@ -6558,13 +6578,18 @@ s32 Player_ActionHandler_10(Player* this, PlayState* play) {
                     if ((Player_GetMeleeWeaponHeld(this) != 0) && Player_CanUpdateItems(this)) {
                         func_8083BA90(play, this, PLAYER_MWA_JUMPSLASH_START, 5.0f, 5.0f);
                     } else {
-                        Player_SetupRoll(this, play);
+                        Player_SetupDeliberateRoll(this, play);
                     }
                 }
 
                 return 1;
             }
         } else {
+            if (gSaveContext.ship.tesseractEnabled) {
+                Tesseract_HeroBeginRewardDodge(play, this, controlStickDirection == PLAYER_STICK_DIR_BACKWARD
+                                                             ? TESS_DODGE_REWARD_BACKFLIP
+                                                             : TESS_DODGE_REWARD_SIDESTEP);
+            }
             func_8083BCD0(this, play, controlStickDirection);
 
             if (controlStickDirection == 1 || controlStickDirection == 3) {
@@ -9984,6 +10009,13 @@ void Player_Action_8084411C(Player* this, PlayState* play) {
                 !(this->stateFlags1 & (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_DAMAGED))) {
                 Tesseract_HeroLandEvasion(play, this);
             }
+            if (gSaveContext.ship.tesseractEnabled && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND_TOUCH) &&
+                this->fallDistance <= 80) {
+                TesseractDodgeRewardMotion motion = Player_DeliberateDodgeMotion(this);
+                if (motion == TESS_DODGE_REWARD_BACKFLIP || motion == TESS_DODGE_REWARD_SIDESTEP) {
+                    Tesseract_HeroLandRewardDodge(play, this, motion);
+                }
+            }
             func_8083A098(this, anim, play);
         }
     }
@@ -10065,6 +10097,9 @@ void Player_Action_Roll(Player* this, PlayState* play) {
             }
 
             if (GameInteractor_Should(VB_PLAYER_ROLL_CHAIN, false, this, play, sControlInput, sFloorType)) {
+                if (gSaveContext.ship.tesseractEnabled) {
+                    Tesseract_HeroRewardDodgeBeforeAction(play, this, TESS_DODGE_REWARD_NONE);
+                }
                 return;
             }
 
@@ -10073,6 +10108,7 @@ void Player_Action_Roll(Player* this, PlayState* play) {
                     if (gSaveContext.ship.tesseractEnabled && this->av1.actionVar1 &&
                         (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
                         Tesseract_HeroLandEvasion(play, this);
+                        Tesseract_HeroLandRewardDodge(play, this, TESS_DODGE_REWARD_ROLL);
                     }
                     func_8083A060(this, play);
 
@@ -12349,8 +12385,14 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
         sUseHeldItem = sHeldItemButtonIsHeldDown = 0;
         sSavedCurrentMask = this->currentMask;
 
-        if (GameInteractor_Should(VB_EXECUTE_PLAYER_ACTION_FUNC, !(this->stateFlags3 & PLAYER_STATE3_PAUSE_ACTION_FUNC),
-                                  this, input)) {
+        const bool executeAction =
+            GameInteractor_Should(VB_EXECUTE_PLAYER_ACTION_FUNC, !(this->stateFlags3 & PLAYER_STATE3_PAUSE_ACTION_FUNC),
+                                  this, input);
+        if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+            Tesseract_HeroRewardDodgeBeforeAction(play, this,
+                                            executeAction ? Player_DeliberateDodgeMotion(this) : TESS_DODGE_REWARD_NONE);
+        }
+        if (executeAction) {
             // The stock return is interruptible. A new swing clears the old miss and
             // Player_SetupAction clears FINISHED_ATTACKING on any other interruption.
             const bool spinReturn = gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) &&
@@ -12425,6 +12467,7 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
 
         Collider_UpdateCylinder(&this->actor, &this->cylinder);
 
+        s32 bodyAcIndex = -1;
         if (!(this->stateFlags2 & PLAYER_STATE2_FROZEN)) {
             if (!(this->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_HANGING_OFF_LEDGE |
                                        PLAYER_STATE1_CLIMBING_LEDGE | PLAYER_STATE1_ON_HORSE))) {
@@ -12433,7 +12476,7 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
 
             if (!(this->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_DAMAGED)) &&
                 (this->invincibilityTimer <= 0)) {
-                CollisionCheck_SetAC(play, &play->colChkCtx, &this->cylinder.base);
+                bodyAcIndex = CollisionCheck_SetAC(play, &play->colChkCtx, &this->cylinder.base);
 
                 if (this->invincibilityTimer < 0) {
                     CollisionCheck_SetAT(play, &play->colChkCtx, &this->cylinder.base);
@@ -12441,6 +12484,9 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
             }
         }
 
+        if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+            Tesseract_HeroRegisterDodgeRewardBody(play, this, Player_DeliberateDodgeMotion(this), bodyAcIndex);
+        }
         AnimationContext_SetNextQueue(play);
     }
 

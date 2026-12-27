@@ -1,4 +1,5 @@
 #include "z_boss_tw.h"
+#include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "objects/gameplay_keep/gameplay_keep.h"
 #include "textures/boss_title_cards/object_tw.h"
 #include "objects/object_tw/object_tw.h"
@@ -3096,6 +3097,9 @@ void BossTw_TwinrovaUpdate(Actor* thisx, PlayState* play2) {
                     damage = 0;
                 }
 
+                damage = Tesseract_HeroEdgeKeeperManualDamage(play, &this->collider.base,
+                                                               &this->collider.info, damage,
+                                                               this->actor.colChkInfo.health);
                 BossTw_TwinrovaDamage(this, play, damage);
             }
         }

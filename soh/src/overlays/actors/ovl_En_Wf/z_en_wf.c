@@ -3442,6 +3442,10 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         this->thirdBeatRegistered = true;
         this->thirdBeatAttacks = (this->thirdBeatAttacks + 1) % 3;
     }
+    if (this->action == WOLFOS_ACTION_SLASH &&
+        (before != WOLFOS_ACTION_SLASH || this->skelAnime.curFrame < beforeSlashFrame)) {
+        Tesseract_CreatureMarkDodgeRewardSlash(play, &this->actor);
+    }
     if (affix == TESS_CREATURE_SHIELD_LINE && this->action == WOLFOS_ACTION_SLASH &&
         (before != WOLFOS_ACTION_SLASH || this->skelAnime.curFrame < beforeSlashFrame)) {
         Tesseract_SignalShieldLine(play, &this->actor);

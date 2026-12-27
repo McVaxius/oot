@@ -5433,6 +5433,29 @@ extern "C" Actor* Tesseract_PouchsniffTarget(PlayState* play, const Actor* hunte
     return target;
 }
 
+extern "C" void Tesseract_ClearMoonlitSlow(PlayState* play, const Actor* source) {
+    if (Tesseract_CreatureAffix(source) == TESS_CREATURE_ORDINARY || !current.room || !InRoom(play, *current.room)) return;
+    auto& until = current.frostSlowUntil[TESS_RECRUIT_NONE];
+    if (until && static_cast<s32>(until - play->gameplayFrames) > 0) {
+        until = 0;
+        current.spareStep[TESS_RECRUIT_NONE] = {};
+    }
+}
+
+extern "C" void Tesseract_CreatureMarkDodgeRewardSlash(PlayState* play, Actor* actor) {
+    if (!Tesseract_HeroDodgeRewardsInterested(play) || Tesseract_CreatureAffix(actor) == TESS_CREATURE_ORDINARY ||
+        !CastOwnerActive(play, actor) || !(actor->bgCheckFlags & BGCHECKFLAG_GROUND) || actor->freezeTimer) return;
+    auto* player = GET_PLAYER(play);
+    auto focus = actor->world.pos;
+    focus.y += 25.0f;
+    if (player->focusActor != actor || Tesseract_PlayerDodging(player) ||
+        std::abs(int(s16(Actor_WorldYawTowardActor(actor, &player->actor) - actor->shape.rot.y))) > 0x3000 ||
+        !PackmatesClose(play, actor, &player->actor, 110.0f) || !CreatureCueVisible(play, focus, 8.0f) ||
+        !ClearLine(play, player->actor.focus.pos, focus) || !ClearLine(play, play->view.eye, focus)) return;
+    Mark(play, focus, { 255, 190, 85, 255 });
+    Tesseract_HeroMarkDodgeRewardTell(play, actor);
+}
+
 extern "C" bool Tesseract_ObserveChaserDodge(PlayState* play, Actor* wolf, bool started, f32 slashFrame) {
     auto& chase = current.chaser;
     auto* player = GET_PLAYER(play);

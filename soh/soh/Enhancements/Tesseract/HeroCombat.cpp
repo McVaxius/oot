@@ -44,6 +44,12 @@ struct Contact {
     bool counter;
     u8 staggerTicks;
     bool hammer;
+    struct {
+        const Collider* receiver;
+        const ColliderInfo* hit;
+        u32 copy;
+        u8 health;
+    } edge{};
 };
 
 std::unordered_map<Actor*, Contact> contacts;
@@ -149,6 +155,148 @@ void PruneNarrowLedge(PlayState* play) {
         TesseractGear::WornNarrowLedgeCopy() != narrowLedge.copy) {
         narrowLedge = {};
     }
+}
+
+struct DodgeRewardCopies {
+    const Player* wearer = nullptr;
+    const Actor* attacker = nullptr;
+    u32 sword = 0;
+    u32 boots = 0;
+    u32 moonlit = 0;
+    s8 room = -1;
+};
+
+struct DodgeRewardAttempt {
+    DodgeRewardCopies target;
+    const PlayState* play = nullptr;
+    Cylinder16 start{};
+    Vec3s origin{};
+    TesseractDodgeRewardMotion motion = TESS_DODGE_REWARD_NONE;
+    u32 beginFrame = 0;
+    u32 registeredFrame = 0;
+    u32 checkedFrame = 0;
+    s32 bodyIndex = -1;
+    s16 health = 0;
+    u32 hpSpent = 0;
+    bool witnessed = false;
+    bool landed = false;
+};
+DodgeRewardAttempt dodgeRewardAttempt;
+struct EdgeKeeperGrant {
+    const Player* wearer;
+    u32 sword;
+    s8 room;
+};
+EdgeKeeperGrant edgeKeeper;
+
+struct DodgeRewardTell {
+    const PlayState* play = nullptr;
+    const Actor* source = nullptr;
+    u32 frame = 0;
+};
+DodgeRewardTell dodgeRewardTell;
+
+bool Hostile(const Actor* actor);
+
+bool DodgeRewardsActive(PlayState* play, const Player* player) {
+    return play && player && player == GET_PLAYER(play) && NarrowLedgePlayable(play, player) &&
+           Tesseract_FieldActive(play);
+}
+
+bool DodgeRewardEquipped() {
+    auto& target = dodgeRewardAttempt.target;
+    if (target.sword && target.sword != TesseractGear::WornEdgeKeeperCopy()) target.sword = 0;
+    if (target.boots && target.boots != TesseractGear::WornForecasterCopy()) target.boots = 0;
+    if (target.moonlit && target.moonlit != TesseractGear::WornMoonlitRecoveryCopy()) target.moonlit = 0;
+    return target.sword || target.boots || target.moonlit;
+}
+
+bool EdgeKeeperReady(PlayState* play) {
+    if (!edgeKeeper.sword) return false;
+    const auto* player = play ? GET_PLAYER(play) : nullptr;
+    if (!DodgeRewardsActive(play, player) || edgeKeeper.wearer != player || edgeKeeper.room != play->roomCtx.curRoom.num ||
+        edgeKeeper.sword != TesseractGear::WornEdgeKeeperCopy()) {
+        edgeKeeper = {};
+    }
+    return edgeKeeper.sword != 0;
+}
+
+bool EdgeKeeperSword(PlayState* play, const Collider& receiver, const ColliderInfo& hit) {
+    const auto& player = *GET_PLAYER(play);
+    if (player.heldItemAction < PLAYER_IA_SWORD_MASTER || player.heldItemAction > PLAYER_IA_SWORD_BIGGORON ||
+        (player.stateFlags1 & (PLAYER_STATE1_DAMAGED | PLAYER_STATE1_INPUT_DISABLED)) ||
+        !receiver.actor || !receiver.actor->update ||
+        !(receiver.actor->flags & ACTOR_FLAG_HOSTILE) ||
+        (receiver.actor->category != ACTORCAT_ENEMY && receiver.actor->category != ACTORCAT_BOSS) ||
+        receiver.ac != &player.actor || (receiver.acFlags & (AC_HARD | AC_BOUNCED)) ||
+        (hit.bumperFlags & BUMP_NO_DAMAGE)) return false;
+    return true;
+}
+
+struct EdgeSwordReceiver {
+    const Collider* receiver;
+    const ColliderInfo* hit;
+};
+EdgeSwordReceiver edgeSwords[2]{};
+u32 edgeSwordFrame;
+u32 edgeSwordCopy;
+
+bool CapturedEdgeSword(PlayState* play, const Collider* receiver, const ColliderInfo* info) {
+    if (!EdgeKeeperReady(play) || edgeSwordCopy != edgeKeeper.sword || edgeSwordFrame != play->gameplayFrames) {
+        return false;
+    }
+    for (const auto& sword : edgeSwords) {
+        if (sword.receiver == receiver && sword.hit == info) return true;
+    }
+    return false;
+}
+
+bool RewardDodgeClear(const Player& player) {
+    return !(player.stateFlags1 & (PLAYER_STATE1_DAMAGED | PLAYER_STATE1_IN_WATER | PLAYER_STATE1_INPUT_DISABLED)) &&
+           !(player.stateFlags2 & (PLAYER_STATE2_GRABBED_BY_ENEMY | PLAYER_STATE2_PAUSE_MOST_UPDATING |
+                                   PLAYER_STATE2_FROZEN)) &&
+           !(player.actor.bgCheckFlags & (BGCHECKFLAG_WALL | BGCHECKFLAG_CEILING | BGCHECKFLAG_WATER | BGCHECKFLAG_CRUSHED)) && !player.actor.parent;
+}
+
+bool RewardDodgeLive(PlayState* play, Player* player) {
+    const auto& target = dodgeRewardAttempt.target;
+    return DodgeRewardEquipped() && dodgeRewardAttempt.play == play && target.wearer == player &&
+           DodgeRewardsActive(play, player) &&
+           target.room == play->roomCtx.curRoom.num && player->focusActor == target.attacker &&
+           player->autoLockOnActor != target.attacker && player->zTargetActiveTimer >= 5 &&
+           Player_CheckHostileLockOn(player) && Hostile(target.attacker) &&
+           (target.attacker->room < 0 || target.attacker->room == target.room) &&
+           RewardDodgeClear(*player) && dodgeRewardAttempt.health == gSaveContext.health &&
+           dodgeRewardAttempt.hpSpent == gSaveContext.ship.tesseract.fighters[0].hpSpent;
+}
+
+bool RewardDodgeBodyValid(const Player& player) {
+    const auto& body = player.cylinder.dim;
+    if (body.radius <= 0) return false;
+    // During a backflip the head and feet can cross at the same integer height.
+    // Only an airborne flip with a previously recorded upright start can pass through that pose.
+    return body.height > 0 ||
+           (body.height == 0 && dodgeRewardAttempt.motion == TESS_DODGE_REWARD_BACKFLIP &&
+            dodgeRewardAttempt.start.height > 0 && (player.stateFlags2 & PLAYER_STATE2_HOPPING) &&
+            !(player.actor.bgCheckFlags & BGCHECKFLAG_GROUND));
+}
+
+bool RewardDodgeBodyRegistered(PlayState* play, const CollisionCheckContext* ctx) {
+    if (!DodgeRewardEquipped() || dodgeRewardAttempt.play != play || ctx != &play->colChkCtx) return false;
+    const auto* player = GET_PLAYER(play);
+    return player && dodgeRewardAttempt.target.wearer == player && dodgeRewardAttempt.bodyIndex >= 0 &&
+           dodgeRewardAttempt.bodyIndex < ctx->colACCount && play->gameplayFrames - dodgeRewardAttempt.registeredFrame == 1u &&
+           ctx->colAC[dodgeRewardAttempt.bodyIndex] == &player->cylinder.base &&
+           (player->cylinder.base.acFlags & (AC_ON | AC_TYPE_ENEMY | AC_HARD | AC_NO_DAMAGE)) ==
+               (AC_ON | AC_TYPE_ENEMY) &&
+           (player->cylinder.info.bumperFlags & (BUMP_ON | BUMP_NO_DAMAGE)) == BUMP_ON &&
+           RewardDodgeBodyValid(*player);
+}
+
+bool DodgeRewardBodyOrShieldContact(const Player& player) {
+    return ((player.cylinder.base.acFlags | player.shieldQuad.base.acFlags) & (AC_HIT | AC_BOUNCED)) ||
+           ((player.cylinder.info.bumperFlags | player.shieldQuad.info.bumperFlags) & BUMP_HIT) ||
+           player.actor.colChkInfo.damage;
 }
 
 bool Hostile(const Actor* actor) {
@@ -296,6 +444,8 @@ void Forget(void* ptr) {
     if (returningGuard.first == actor) returningGuard.first = nullptr;
     if (evaded == actor)
         evaded = nullptr;
+    if (dodgeRewardTell.source == actor) dodgeRewardTell = {};
+    if (dodgeRewardAttempt.target.attacker == actor) dodgeRewardAttempt = {};
     if (comboTarget == actor)
         comboTarget = nullptr;
     if (quickStepTarget == actor)
@@ -317,6 +467,7 @@ void Reset() {
     counterweight = {};
     stormBrace = {};
     stormBracePreview = {};
+    Tesseract_ClearDodgeRewards(0);
 }
 
 void RegisterHero() {
@@ -330,6 +481,10 @@ void RegisterHero() {
         if (counterweight.copy && !CounterweightLive(gPlayState)) counterweight = {};
         const auto* player = gPlayState ? GET_PLAYER(gPlayState) : nullptr;
         if (stormBrace.copy && !StormBraceLive(gPlayState, player)) stormBrace = {};
+        EdgeKeeperReady(gPlayState);
+        if (dodgeRewardAttempt.target.wearer &&
+            (!gPlayState || !RewardDodgeLive(gPlayState, GET_PLAYER(gPlayState)) ||
+             gPlayState->gameplayFrames - dodgeRewardAttempt.registeredFrame > 1u)) dodgeRewardAttempt = {};
     });
 }
 static RegisterShipInitFunc registerHero(RegisterHero);
@@ -735,6 +890,182 @@ extern "C" s8 Tesseract_HeroEvasionStagger(PlayState* play, Player* player) {
     return TesseractGear::NarrowLedgeStaggerFrames;
 }
 
+extern "C" void Tesseract_HeroBeginRewardDodge(PlayState* play, Player* player, TesseractDodgeRewardMotion motion) {
+    if (player != GET_PLAYER(play)) return;
+    dodgeRewardAttempt = {};
+    if (!DodgeRewardsActive(play, player) || !(player->actor.bgCheckFlags & BGCHECKFLAG_GROUND_STRICT) ||
+        !RewardDodgeClear(*player) || DodgeRewardBodyOrShieldContact(*player) || !Player_CheckHostileLockOn(player) ||
+        player->zTargetActiveTimer < 5 || player->focusActor == player->autoLockOnActor ||
+        !Hostile(player->focusActor)) return;
+    const auto* target = player->focusActor;
+    const s8 room = play->roomCtx.curRoom.num;
+    if (target->room >= 0 && target->room != room) return;
+    if (dodgeRewardTell.play != play || dodgeRewardTell.source != target ||
+        play->gameplayFrames - dodgeRewardTell.frame > 8u || target->id != ACTOR_EN_WF ||
+        reinterpret_cast<const EnWf*>(target)->skelAnime.curFrame >= 9.0f) return;
+    const u32 sword = TesseractGear::WornEdgeKeeperCopy();
+    const u32 boots = TesseractGear::WornForecasterCopy();
+    const u32 moonlit = motion == TESS_DODGE_REWARD_SIDESTEP ? TesseractGear::WornMoonlitRecoveryCopy() : 0;
+    if (!(sword || boots || moonlit)) return;
+    dodgeRewardAttempt.target = { player, target, sword, boots, moonlit, room };
+    dodgeRewardTell = {};
+    dodgeRewardAttempt.play = play;
+    dodgeRewardAttempt.motion = motion;
+    dodgeRewardAttempt.beginFrame = play->gameplayFrames;
+    const auto& origin = player->actor.world.pos;
+    dodgeRewardAttempt.origin = { static_cast<s16>(origin.x), static_cast<s16>(origin.y), static_cast<s16>(origin.z) };
+    dodgeRewardAttempt.health = gSaveContext.health;
+    dodgeRewardAttempt.hpSpent = gSaveContext.ship.tesseract.fighters[0].hpSpent;
+}
+
+extern "C" void Tesseract_HeroRewardDodgeBeforeAction(PlayState* play, Player* player, TesseractDodgeRewardMotion motion) {
+    if (!DodgeRewardEquipped() || dodgeRewardAttempt.target.wearer != player) return;
+    if (!RewardDodgeLive(play, player) || dodgeRewardAttempt.checkedFrame != play->gameplayFrames ||
+        (!dodgeRewardAttempt.landed && dodgeRewardAttempt.motion != motion)) {
+        dodgeRewardAttempt = {};
+        return;
+    }
+    if (dodgeRewardAttempt.landed) {
+        if (player->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
+            if (dodgeRewardAttempt.target.sword) {
+                edgeKeeper = { player, dodgeRewardAttempt.target.sword, dodgeRewardAttempt.target.room };
+            }
+            if (dodgeRewardAttempt.target.boots) {
+                auto& power = gSaveContext.ship.tesseract.fighters[TESS_RECRUIT_NONE].power;
+                power = static_cast<u8>(std::min(100, power + 4));
+            }
+            if (dodgeRewardAttempt.target.moonlit) {
+                Tesseract_ClearMoonlitSlow(play, dodgeRewardAttempt.target.attacker);
+            }
+        }
+        dodgeRewardAttempt = {};
+    }
+}
+
+extern "C" void Tesseract_HeroLandRewardDodge(PlayState* play, Player* player, TesseractDodgeRewardMotion motion) {
+    if (!DodgeRewardEquipped() || dodgeRewardAttempt.target.wearer != player) return;
+    if (!dodgeRewardAttempt.witnessed || dodgeRewardAttempt.motion != motion || !RewardDodgeLive(play, player) ||
+        !(player->actor.bgCheckFlags & BGCHECKFLAG_GROUND_STRICT)) {
+        dodgeRewardAttempt = {};
+        return;
+    }
+    dodgeRewardAttempt.landed = true;
+}
+
+extern "C" void Tesseract_HeroRegisterDodgeRewardBody(PlayState* play, Player* player, TesseractDodgeRewardMotion motion,
+                                                s32 bodyIndex) {
+    if (!DodgeRewardEquipped()) return;
+    if (bodyIndex < 0 || !RewardDodgeBodyValid(*player) ||
+        !RewardDodgeLive(play, player) ||
+        (!dodgeRewardAttempt.landed && dodgeRewardAttempt.motion != motion)) {
+        dodgeRewardAttempt = {};
+        return;
+    }
+    if (dodgeRewardAttempt.beginFrame == play->gameplayFrames) {
+        dodgeRewardAttempt.start = player->cylinder.dim;
+        dodgeRewardAttempt.start.pos = dodgeRewardAttempt.origin;
+        dodgeRewardAttempt.checkedFrame = play->gameplayFrames;
+    }
+    dodgeRewardAttempt.bodyIndex = bodyIndex;
+    dodgeRewardAttempt.registeredFrame = play->gameplayFrames;
+}
+
+extern "C" const Actor* Tesseract_HeroRewardDodgeCollisionTarget(PlayState* play, const CollisionCheckContext* ctx,
+                                                            Cylinder16* start) {
+    if (!RewardDodgeBodyRegistered(play, ctx) || dodgeRewardAttempt.landed || dodgeRewardAttempt.witnessed ||
+        !Hostile(dodgeRewardAttempt.target.attacker)) return nullptr;
+    *start = dodgeRewardAttempt.start;
+    return dodgeRewardAttempt.target.attacker;
+}
+
+extern "C" void Tesseract_HeroWitnessRewardDodge(void) {
+    if (DodgeRewardEquipped()) dodgeRewardAttempt.witnessed = true;
+}
+
+extern "C" void Tesseract_HeroCheckDodgeRewardCollision(PlayState* play, const CollisionCheckContext* ctx) {
+    if (!RewardDodgeBodyRegistered(play, ctx)) return;
+    if (DodgeRewardBodyOrShieldContact(*dodgeRewardAttempt.target.wearer)) {
+        dodgeRewardAttempt = {};
+        return;
+    }
+    dodgeRewardAttempt.checkedFrame = play->gameplayFrames;
+}
+
+extern "C" void Tesseract_HeroDodgeRewardContact(PlayState* play, const Collider* receiver) {
+    if (!RewardDodgeBodyRegistered(play, &play->colChkCtx)) return;
+    const auto* player = dodgeRewardAttempt.target.wearer;
+    if (receiver == &player->cylinder.base || receiver == &player->shieldQuad.base) dodgeRewardAttempt = {};
+}
+
+extern "C" bool Tesseract_HeroDodgeRewardsInterested(PlayState* play) {
+    return play && DodgeRewardsActive(play, GET_PLAYER(play)) &&
+           (TesseractGear::WornEdgeKeeperCopy() || TesseractGear::WornForecasterCopy() ||
+            TesseractGear::WornMoonlitRecoveryCopy());
+}
+
+extern "C" void Tesseract_HeroMarkDodgeRewardTell(PlayState* play, const Actor* source) {
+    dodgeRewardTell = { play, source, play->gameplayFrames };
+}
+
+extern "C" const Collider* Tesseract_HeroDodgeRewardClaws(const Actor* source) {
+    return &reinterpret_cast<const EnWf*>(source)->colliderSpheres.base;
+}
+
+extern "C" void Tesseract_ClearDodgeRewards(u32 copy) {
+    if (!copy) {
+        dodgeRewardAttempt = {};
+        dodgeRewardTell = {};
+        edgeKeeper = {};
+        edgeSwordCopy = 0;
+        return;
+    }
+    if (dodgeRewardAttempt.target.sword == copy) dodgeRewardAttempt.target.sword = 0;
+    if (dodgeRewardAttempt.target.boots == copy) dodgeRewardAttempt.target.boots = 0;
+    if (dodgeRewardAttempt.target.moonlit == copy) dodgeRewardAttempt.target.moonlit = 0;
+    if (edgeKeeper.sword == copy) edgeKeeper = {};
+    if (edgeSwordCopy == copy) edgeSwordCopy = 0;
+}
+
+extern "C" void Tesseract_HeroCaptureEdgeKeeper(PlayState* play) {
+    edgeSwords[0] = edgeSwords[1] = {};
+    edgeSwordCopy = 0;
+    if (!EdgeKeeperReady(play)) return;
+    const auto* player = GET_PLAYER(play);
+    static_assert(ARRAY_COUNT(player->meleeWeaponQuads) == ARRAY_COUNT(edgeSwords));
+    edgeSwordFrame = play->gameplayFrames;
+    edgeSwordCopy = edgeKeeper.sword;
+    for (u32 i = 0; i < ARRAY_COUNT(edgeSwords); ++i) {
+        const auto& sword = player->meleeWeaponQuads[i];
+        const auto* receiver = sword.info.atHit;
+        const auto* hit = sword.info.atHitInfo;
+        if (receiver && hit && hit->acHit == &sword.base && hit->acHitInfo == &sword.info &&
+            (sword.info.toucher.dmgFlags & DMG_SWORD) && sword.base.actor == &player->actor &&
+            (sword.base.atFlags & (AT_HIT | AT_TYPE_PLAYER | AT_BOUNCED)) == (AT_HIT | AT_TYPE_PLAYER) &&
+            sword.base.at == receiver->actor && (sword.info.toucherFlags & TOUCH_HIT) &&
+            EdgeKeeperSword(play, *receiver, *hit)) edgeSwords[i] = { receiver, hit };
+    }
+}
+
+extern "C" void Tesseract_HeroObserveEdgeKeeper(PlayState* play, const Collider* receiver, const ColliderInfo* info,
+                                                u8 accumulated) {
+    if (!EdgeKeeperReady(play)) return;
+    auto found = contacts.find(receiver->actor);
+    if (found == contacts.end() || found->second.frame != play->gameplayFrames) return;
+    // Reject mixed hits here so native armor and weak spots can scale a single sword hit.
+    auto& edge = found->second.edge;
+    edge = {};
+    if (!accumulated && !(receiver->acFlags & AC_NO_DAMAGE) && CapturedEdgeSword(play, receiver, info)) {
+        edge = { receiver, info, edgeKeeper.sword, receiver->actor->colChkInfo.health };
+    }
+}
+
+extern "C" u8 Tesseract_HeroEdgeKeeperManualDamage(PlayState* play, const Collider* receiver, const ColliderInfo* info,
+                                                  u8 damage, u8 health) {
+    if (!damage || !health || !CapturedEdgeSword(play, receiver, info)) return damage;
+    edgeKeeper = {};
+    return damage >= health ? damage : static_cast<u8>(std::min<int>(health, damage + 2));
+}
+
 extern "C" void Tesseract_HeroEvaded(PlayState* play, Player* player) {
     const auto& body = player->cylinder;
     Actor* source = body.base.ac;
@@ -927,6 +1258,13 @@ extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
         return;
     }
     bool sword = impact.source == &GET_PLAYER(gPlayState)->actor;
+    const auto& edge = impact.edge;
+    if (edge.copy && EdgeKeeperReady(gPlayState) && edge.copy == edgeKeeper.sword &&
+        impact.frame == gPlayState->gameplayFrames && edge.health == target->colChkInfo.health &&
+        target->colChkInfo.damage && CapturedEdgeSword(gPlayState, edge.receiver, edge.hit)) {
+        target->colChkInfo.damage = static_cast<u8>(std::min<int>(255, target->colChkInfo.damage + 2));
+        edgeKeeper = {};
+    }
     auto arrow = projectiles.find(impact.source);
     if ((!sword && arrow == projectiles.end()) || (sword ? swingCredited : arrow->second.credited))
         return;
