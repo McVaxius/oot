@@ -18,17 +18,13 @@ Saria and Darunia join the fight against Cindering Bramble, a named Wolfos with 
   </a>
 </p>
 
-<details>
-<summary>Child and adult Linkle</summary>
+### Child and adult Linkle
 
 | Child Linkle | Adult Linkle |
 | --- | --- |
 | [![Child Linkle practices a sword swing in the Temple of Time.](docs/tesseract-stage6/forest-linkle/child-near-sword.webp)](docs/tesseract-stage6/forest-linkle/child-near-sword.webp) | [![Adult Linkle draws and swings her sword in a close camera view.](docs/tesseract-stage6/forest-linkle/adult-near-sword.webp)](docs/tesseract-stage6/forest-linkle/adult-near-sword.webp) |
 
-</details>
-
-<details>
-<summary>Party tactics in combat</summary>
+### Party tactics in combat
 
 | Impa and Nabooru close in | Sheik and Rauru attack at range |
 | --- | --- |
@@ -38,16 +34,11 @@ Saria and Darunia join the fight against Cindering Bramble, a named Wolfos with 
 | --- | --- |
 | [![Darunia fights beside Link with a hammer and kite shield in the Temple of Time.](docs/tesseract-stage6/canopy-and-hammers/darunia-guard-kite.webp)](docs/tesseract-stage6/canopy-and-hammers/darunia-guard-kite.webp) | [![Humanoid Navi joins the party in close combat against a Wolfos pack.](docs/tesseract-stage6/forest-party/navi-humanoid-humanoid-contact-review.webp)](docs/tesseract-stage6/forest-party/navi-humanoid-humanoid-contact-review.webp) |
 
-</details>
-
-<details>
-<summary>Named enemies in Fire Temple and Jabu-Jabu</summary>
+### Named enemies in Fire Temple and Jabu-Jabu
 
 | Frostbitten Cinderwing | Stinger of the Patient |
 | --- | --- |
 | [![An icy halo marks the Frostbitten Keese as it flies past Link in Fire Temple.](docs/tesseract-stage6/named-bow-followup/fire-frostbitten-continuous-wall.webp)](docs/tesseract-stage6/named-bow-followup/fire-frostbitten-continuous-wall.webp) | [![Link locks onto a named Stinger as it dives inside Jabu-Jabu.](docs/tesseract-stage6/named-bow-followup/jabu-patient-continuous-lock.webp)](docs/tesseract-stage6/named-bow-followup/jabu-patient-continuous-lock.webp) |
-
-</details>
 
 These silent clips show gameplay from the Windows development build. Select any clip to open it at full size, or [browse the full Stage 6 gallery](docs/tesseract-stage6/).
 
