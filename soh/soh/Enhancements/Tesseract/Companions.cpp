@@ -17,6 +17,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -2602,6 +2603,124 @@ bool MarkedFocusMagicPaid(const MarkedFocusCast& cast) {
            gSaveContext.magic == cast.magicTarget;
 }
 
+constexpr u32 GuardbrandMarkUpdates = 100;
+constexpr u32 GuardbrandStaggerUpdates = 4;
+
+struct GuardbrandContact {
+    const Actor* target;
+    u32 frame;
+    u32 copy;
+    u8 health;
+    bool landed;
+};
+GuardbrandContact guardbrandCounter{};
+
+struct GuardbrandCast {
+    const Actor* source;
+    u8 action;
+    s16 magicTarget;
+};
+struct GuardbrandMark {
+    const Actor* wearer;
+    const Actor* target;
+    u32 frame;
+    u32 copy;
+    s16 scene;
+    s8 room;
+    std::array<GuardbrandCast, TESS_RECRUIT_COUNT> casts;
+    GuardbrandContact spell;
+} guardbrand{};
+
+bool LiveGuardbrand(PlayState* play) {
+    return guardbrand.target && play && play == gPlayState && !regrouping && !Tesseract_TrialRunning() &&
+           !play->roomCtx.status && !play->transitionTrigger && !play->transitionMode &&
+           play->sceneNum == guardbrand.scene && play->roomCtx.curRoom.num == guardbrand.room &&
+           play->gameplayFrames - guardbrand.frame < GuardbrandMarkUpdates &&
+           LivingAlly(play, TESS_RECRUIT_NABOORU) == guardbrand.wearer &&
+           TesseractGear::WornGuardbrandCopy() == guardbrand.copy &&
+           guardbrand.target->update && guardbrand.target->colChkInfo.health;
+}
+
+void RecordGuardbrandCompanionCast(PlayState* play, const Fighter& fighter, u16 paidMana) {
+    if (!guardbrand.target) return;
+    const u8 id = fighter.kit->id;
+    auto& cast = guardbrand.casts[id];
+    cast = {};
+    const bool light = id == TESS_RECRUIT_RAURU &&
+                       (fighter.action == TESS_ACTION_PERSONAL || fighter.action == TESS_ACTION_L55);
+    const bool water = id == TESS_RECRUIT_RUTO && IsRutoWaterAttack(fighter.action);
+    if (paidMana && !fighter.burst && (light || water) && LiveGuardbrand(play)) {
+        cast = { &fighter.actor, fighter.action, 0 };
+    }
+}
+
+bool GuardbrandBodyContact(PlayState* play, const Collider& receiver, const ColliderInfo& hit) {
+    return hit.acHit && hit.acHitInfo && hit.acHit->actor == receiver.ac && (hit.acHit->atFlags & AT_TYPE_PLAYER) &&
+           !(hit.acHit->atFlags & AT_BOUNCED) &&
+           (receiver.acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) == AC_HIT &&
+           (hit.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
+           Tesseract_FieldCanTarget(play, receiver.actor) && receiver.actor->colChkInfo.health;
+}
+
+void ObserveGuardbrand(PlayState* play, const Collider& receiver, const ColliderInfo& hit, u8 accumulated) {
+    const Actor* target = receiver.actor;
+    if (accumulated) {
+        if (guardbrandCounter.target == target) guardbrandCounter = {};
+        if (guardbrand.spell.target == target) guardbrand.spell = {};
+        return;
+    }
+    const auto* nabooru = active[TESS_RECRUIT_NABOORU];
+    if (target != guardbrand.target && (!nabooru || hit.acHit != &nabooru->attack.base)) return;
+    const u32 copy = TesseractGear::WornGuardbrandCopy();
+    if (!copy || play->pauseCtx.state || !GuardbrandBodyContact(play, receiver, hit)) return;
+
+    const Actor* source = hit.acHit->actor;
+    if (nabooru && source == &nabooru->actor && IsNabooruRiposte(*nabooru) && nabooru->credited &&
+        !regrouping && !nabooru->recovery && FieldActive(play) &&
+        LivingAlly(play, TESS_RECRUIT_NABOORU) == source && nabooru->target == target &&
+        nabooru->blockedThreat == target && hit.acHit == &nabooru->attack.base &&
+        hit.acHitInfo == &nabooru->attack.info && nabooru->attack.info.atHit == &receiver &&
+        nabooru->attack.info.atHitInfo == &hit && Tesseract_FieldCleaveBodyTakesDamage(&receiver)) {
+        guardbrandCounter = { target, play->gameplayFrames, copy, target->colChkInfo.health, false };
+        return;
+    }
+
+    if (target != guardbrand.target || !LiveGuardbrand(play) || !source || !source->update) return;
+    const bool fire = source->id == ACTOR_MAGIC_FIRE;
+    const u8 id = fire ? TESS_RECRUIT_NONE : Tesseract_FieldFighterId(source);
+    if (id != TESS_RECRUIT_RAURU && id != TESS_RECRUIT_RUTO && !fire) return;
+    const auto& cast = guardbrand.casts[id];
+    if (cast.source != source || !LivingAlly(play, id)) return;
+    if (fire) {
+        const auto& spell = *reinterpret_cast<const MagicFire*>(source);
+        if (hit.acHit != &spell.collider.base || hit.acHitInfo != &spell.collider.info ||
+            hit.acHitInfo->toucher.dmgFlags != DMG_MAGIC_FIRE || gSaveContext.magicState != MAGIC_STATE_METER_FLASH_1 ||
+            gSaveContext.magicTarget != cast.magicTarget || gSaveContext.magic != cast.magicTarget) return;
+    } else {
+        const auto* fighter = active[id];
+        if (!fighter || LivingAlly(play, id) != source || fighter->burst || fighter->recovery ||
+            fighter->action != cast.action || fighter->strikeBearingFrame != play->gameplayFrames ||
+            hit.acHit != &fighter->attack.base || hit.acHitInfo != &fighter->attack.info || !FieldActive(play)) return;
+        const u32 flags = hit.acHitInfo->toucher.dmgFlags;
+        if (flags != (id == TESS_RECRUIT_RAURU ? DMG_ARROW_LIGHT : DMG_ARROW_NORMAL)) return;
+    }
+    guardbrand.spell = { target, play->gameplayFrames, copy, target->colChkInfo.health, false };
+}
+
+void FinishGuardbrandSpell(PlayState* play, Actor* target) {
+    if (guardbrand.spell.target != target) return;
+    const auto spell = guardbrand.spell;
+    guardbrand.spell = {};
+    if (!spell.landed || !LiveGuardbrand(play) || spell.copy != guardbrand.copy ||
+        play->gameplayFrames != spell.frame ||
+        target->colChkInfo.health >= spell.health) return;
+
+    guardbrand = {};
+    // Actor_UpdateAll decrements before checking whether to resume the enemy update.
+    const u32 ticks = std::max<u32>(1, target->freezeTimer) + GuardbrandStaggerUpdates;
+    target->freezeTimer = std::min<u32>(ticks, std::numeric_limits<u16>::max());
+}
+
 const char* NaviInspection(const Actor* foe) {
     if (!foe->colChkInfo.damageTable) return "No weakness data.";
     constexpr const char* lines[] = {
@@ -3482,6 +3601,7 @@ void Fire(PlayState* play, Fighter& f) {
         }
         if (IsCaster(id)) Tesseract_CreatureCastCommitted(play, id);
     }
+    RecordGuardbrandCompanionCast(play, f, mana);
     if (id == TESS_RECRUIT_RAURU) {
         auto& cast = markedFocusCasts[id];
         cast = {};
@@ -4165,6 +4285,7 @@ void Animate(Fighter& f, PlayState* play) {
 }
 
 void Cancel(Fighter& f, bool keepFieldEffects = false) {
+    if (guardbrand.target) guardbrand.casts[f.kit->id] = {};
     f.quietLens = {};
     f.circleReply = {};
     f.answerGuardCopy = 0;
@@ -5154,7 +5275,14 @@ void FinishNabooruRiposte(Actor* target) {
     Tesseract_RecordContribution(TESS_RECRUIT_NABOORU, TESS_OUTCOME_HIT);
     if (target->colChkInfo.health && Tesseract_FieldCanTarget(play, target)) {
         target->freezeTimer = std::max<u16>(target->freezeTimer, 10);
+        if (guardbrandCounter.target == target && guardbrandCounter.frame == play->gameplayFrames &&
+            guardbrandCounter.health == pending.health && guardbrandCounter.landed &&
+            guardbrandCounter.copy == TesseractGear::WornGuardbrandCopy()) {
+            guardbrand = { &nabooru->actor, target, play->gameplayFrames, guardbrandCounter.copy,
+                           play->sceneNum, play->roomCtx.curRoom.num, {}, {} };
+        }
     }
+    if (guardbrandCounter.target == target) guardbrandCounter = {};
 }
 
 void ConfirmForgedHorizon(Actor* target) {
@@ -5290,6 +5418,11 @@ void ForgetSharedTorchActor(void* ref) {
 }
 
 void Forget(void* ref) {
+    if (guardbrand.wearer == ref || guardbrand.target == ref) guardbrand = {};
+    if (guardbrandCounter.target == ref) guardbrandCounter = {};
+    for (auto& cast : guardbrand.casts) {
+        if (cast.source == ref) cast = {};
+    }
     for (u8 id : CityWallRecipients) {
         auto& grant = cityWallGrants[id];
         if (grant.wearer == ref || grant.recipient == ref) grant = {};
@@ -5464,6 +5597,7 @@ void Register() {
         FinishLightReturnsBubble(gPlayState, static_cast<Actor*>(ref));
         auto* foe = static_cast<Actor*>(ref);
         FinishSharedTorchHit(gPlayState, foe);
+        FinishGuardbrandSpell(gPlayState, foe);
         FinishNabooruRiposte(foe);
         FinishCounterpartStagger(foe);
         FinishRelayCleave(foe);
@@ -5495,6 +5629,8 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if (!gPlayState) return;
         FinishForgedHorizon(gPlayState);
+        if (guardbrand.target && !LiveGuardbrand(gPlayState)) guardbrand = {};
+        if (guardbrandCounter.target && guardbrandCounter.frame != gPlayState->gameplayFrames) guardbrandCounter = {};
         // The stock shield-burn textbox can temporarily suspend ordinary guards.
         for (u8 id : CityWallRecipients) {
             auto& grant = cityWallGrants[id];
@@ -5646,6 +5782,8 @@ void Register() {
         dawnRelayMarks.clear();
         markedFocusHits.clear();
         markedFocusCasts.fill({});
+        guardbrand = {};
+        guardbrandCounter = {};
         if (!faintlightReveals.empty()) {
             faintlightReveals.clear();
             NameTag_RemoveAllByTag(FaintlightTag);
@@ -6021,6 +6159,8 @@ void Tesseract_InvalidateLightReturns(u32 copy) {
 }
 
 void Tesseract_InvalidateMarkedFocusCopy(u32 copy) {
+    if (guardbrand.copy == copy) guardbrand = {};
+    if (guardbrandCounter.copy == copy) guardbrandCounter = {};
     std::erase_if(dawnRelayMarks, [copy](const DawnRelayMark& mark) { return mark.copy == copy; });
     if (!copy) return;
     for (auto& cast : markedFocusCasts) if (cast.copy == copy) cast = {};
@@ -6544,6 +6684,12 @@ extern "C" void Tesseract_ObserveSharedTorchDamage(PlayState* play, const Collid
 }
 
 extern "C" void Tesseract_MarkedFocusDamageLanded(Actor* target, u8 healthBefore) {
+    for (auto* contact : { &guardbrandCounter, &guardbrand.spell }) {
+        if (contact->target == target && gPlayState && contact->frame == gPlayState->gameplayFrames &&
+            contact->health == healthBefore) {
+            contact->landed = true;
+        }
+    }
     FinishCircleGuard(gPlayState, target, false);
     RelayCleaveLanded(target, healthBefore, target->colChkInfo.health);
     if (!dawnRelayMarks.empty()) FinishDawnRelayDamage(gPlayState, target, healthBefore);
@@ -6564,6 +6710,9 @@ extern "C" void Tesseract_MarkedFocusDamageLanded(Actor* target, u8 healthBefore
 }
 
 extern "C" void Tesseract_RecordPaidDinsFire(PlayState* play, const Actor* spell, u16 cost) {
+    if (cost && gSaveContext.magic - gSaveContext.magicTarget == cost && LiveGuardbrand(play)) {
+        guardbrand.casts[TESS_RECRUIT_NONE] = { spell, 0, gSaveContext.magicTarget };
+    }
     const u32 copy = TesseractGear::WornMarkedFocusCopy(TESS_RECRUIT_NONE);
     if (!copy || !MarkedFocusField(play) || cost < TesseractGear::MarkedFocusRefund ||
         gSaveContext.magic - gSaveContext.magicTarget != cost) return;
@@ -6573,6 +6722,7 @@ extern "C" void Tesseract_RecordPaidDinsFire(PlayState* play, const Actor* spell
 
 extern "C" void Tesseract_ObserveMarkedFocusDamage(PlayState* play, const Collider* receiver,
                                                   const ColliderInfo* hit, u8 accumulated) {
+    ObserveGuardbrand(play, *receiver, *hit, accumulated);
     Tesseract_ObserveOverwatcherDamage(play, receiver, hit, accumulated);
     ObserveCircleGuardDamage(play, receiver, hit, accumulated);
     ObserveRelayCleave(play, receiver, hit, accumulated);

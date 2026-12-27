@@ -35,7 +35,7 @@ enum Effect {
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     RelayCleaveStagger = 111, TremorMailImpact = 112,
     RooksTradeHeal = 113, BracedVolleyStagger = 115, CounterweightWindup = 116, PaleNotchWindup = 120,
-    CityWallGuardDuration = 121, QuietLensRevive = 122, AllEffectCount
+    CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -257,6 +257,7 @@ void ClearRipplingLine();
 constexpr u8 CircleGuardTicks = 60;
 constexpr int CircleGuardResistancePercent = 20;
 u32 WornCircleGuardCopy();
+u32 WornGuardbrandCopy();
 void ClearCircleGuard();
 constexpr u8 WatchfulFriendTicks = 60;
 constexpr int WatchfulFriendResistancePercent = 20;

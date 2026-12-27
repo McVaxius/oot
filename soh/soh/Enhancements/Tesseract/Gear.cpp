@@ -107,7 +107,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Guard break follow-up", "Guard break stability", "Fire resist duration", "Individual ward duration", "Hammer recovery", "", "Next ally stagger", "Stationary block",
                                    "Greatblade stagger", "Counter impact",
                                    "Counter heal", "", "Stationary shot stagger", "Hammer windup", "", "", "", "Stalfos windup",
-                                   "Guard duration", "Revive healing" };
+                                   "Guard duration", "Revive healing", "Spell stagger" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -145,10 +145,13 @@ enum class Stream : u32 {
     BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99,
     BossRelayCleavePrefix = 100, BossTremorMailPrefix = 101,
     BossRooksTradeSuffix = 102, BossBracedVolleyPrefix = 104, BossCounterweightPrefix = 105, BossPaleNotchPrefix = 108,
-    BossCityWallSuffix = 110, BossQuietLensPrefix = 111
+    BossCityWallSuffix = 110, BossQuietLensPrefix = 111,
+    BossGuardbrandPrefix = 112
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
+constexpr u16 GuardbrandRules = 132;
+constexpr u8 GuardbrandId = 79;
 constexpr u16 OverwatcherRules = 102;
 constexpr u8 OverwatcherId = 62;
 constexpr u8 MarkedFocusId = 50;
@@ -428,6 +431,11 @@ constexpr PrefixEntry Prefixes[] = {
 static_assert(ARRAY_COUNT(Prefixes) == RuneplatedId);
 
 static const PrefixEntry* PrefixFor(u8 prefix) {
+    static constexpr PrefixEntry guardbrand{
+        "Guardbrand", "Paid spell staggers a riposte-marked foe", GuardbrandStagger,
+        BaseBit(TESS_DUNE_SCIMITAR), Legendary,
+    };
+    if (prefix == GuardbrandId) return &guardbrand;
     static constexpr PrefixEntry counterweight{
         "Counterweight", "After shove: shorter hammer windup", CounterweightWindup, BaseBit(TESS_GUARD_HAMMER), Rare,
     };
@@ -578,6 +586,7 @@ static bool HigherAffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 }
 
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
+    if (prefix == GuardbrandId && copy.tier[0] != Legendary) return false;
     if (prefix == CounterweightId && copy.tier[0] != Rare) return false;
     if ((prefix == HammersongId || prefix == PaleNotchId) && copy.tier[0] != Legendary) return false;
     if (prefix == QuietLensId && copy.tier[0] != Legendary) return false;
@@ -1449,6 +1458,12 @@ u32 WornOverwatcherCopy() {
         if (wrap && wrap->prefix == OverwatcherId && ValidPrefix(*wrap, OverwatcherId)) return wrap->id;
     }
     return 0;
+}
+
+u32 WornGuardbrandCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < GuardbrandRules) return 0;
+    const auto* scimitar = Worn(TESS_RECRUIT_NABOORU, TESS_MAIN_HAND);
+    return scimitar && scimitar->prefix == GuardbrandId && ValidPrefix(*scimitar, GuardbrandId) ? scimitar->id : 0;
 }
 
 u32 WornCircleGuardCopy() {
@@ -2860,6 +2875,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= QuietLensRules &&
         !copy.prefix && ValidPrefix(copy, QuietLensId) && Dice(Stream::BossQuietLensPrefix, claim)() % 3 == 0) {
         copy.prefix = QuietLensId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= GuardbrandRules &&
+        !copy.prefix && ValidPrefix(copy, GuardbrandId) && Dice(Stream::BossGuardbrandPrefix, claim)() % 3 == 0) {
+        copy.prefix = GuardbrandId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);
