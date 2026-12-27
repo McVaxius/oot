@@ -34,7 +34,7 @@ enum Effect {
     HammerbeatRecovery = 107,
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     RelayCleaveStagger = 111, TremorMailImpact = 112,
-    RooksTradeHeal = 113, BracedVolleyStagger = 115, CounterweightWindup = 116, PaleNotchWindup = 120,
+    RooksTradeHeal = 113, BracedVolleyStagger = 115, CounterweightWindup = 116, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
     CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
@@ -285,6 +285,11 @@ constexpr int SharedWellWardTicks = 20;
 u32 WornSharedWellCopy();
 void InvalidateSharedWellCopy(u32 copy);
 bool WornSmallMercy();
+constexpr u16 HearthGiftRules = 128;
+constexpr u32 HearthGiftFrames = 120;
+constexpr s32 HearthGiftResistance = 25;
+u32 WornHearthGiftCopy();
+void ClearHearthGiftCopy(u32 copy);
 constexpr u16 CleanSpringRules = 88;
 bool WornCleanSpring();
 constexpr u16 SecondBreathRules = 86;

@@ -271,6 +271,7 @@ Actor* Tesseract_GrudgingTarget(PlayState* play, const Actor* hunter, u32* stagg
 void Tesseract_CreatureSupplyCommitted(PlayState* play, u8 fighter, bool potion);
 void Tesseract_CreatureAllyRevived(PlayState* play, u8 fighter);
 void Tesseract_EmergencyPotionCommitted(PlayState* play, u8 recipient);
+s32 Tesseract_HearthGiftPoisonResistance(PlayState* play, u8 fighter, const Actor* recipient);
 Actor* Tesseract_KeeseMarkedTarget(PlayState* play, const Actor* keese);
 void Tesseract_KeeseEndMarkedApproach(const Actor* keese);
 bool Tesseract_KeeseTurnToRemedy(PlayState* play, Actor* keese);

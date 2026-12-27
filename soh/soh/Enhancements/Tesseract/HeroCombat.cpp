@@ -650,6 +650,9 @@ static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* 
     }
     const u8 type = TesseractGear::IncomingAffinity(*source, hitEffect);
     int resistance = sheet.effective[type] + WaterContactResistance(0, *source);
+    if (type == TESS_AFFINITY_POISON && gPlayState && GET_PLAYER(gPlayState)) {
+        resistance += Tesseract_HearthGiftPoisonResistance(gPlayState, 0, &GET_PLAYER(gPlayState)->actor);
+    }
     if (gPlayState) {
         resistance += Tesseract_BreakwaterResistance(gPlayState, 0, &GET_PLAYER(gPlayState)->actor, type);
     }

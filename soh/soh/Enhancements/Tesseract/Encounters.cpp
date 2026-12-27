@@ -762,6 +762,15 @@ struct Encounter {
     } rescueLineGrip[TESS_RECRUIT_COUNT]{};
     SpareStepRecovery spareStep[TESS_RECRUIT_COUNT]{};
     bool emergencyPotionUsed = false;
+    struct {
+        const Actor* wearer = nullptr;
+        const Actor* recipient = nullptr;
+        u32 copy = 0;
+        u32 frame = 0;
+        u32 cycle = 0;
+        s32 file = -1;
+        u8 fighter = TESS_RECRUIT_COUNT;
+    } hearthGift{};
     u8 poisonFrames[TESS_RECRUIT_COUNT]{};
     bool strongPoison[TESS_RECRUIT_COUNT]{};
     StingerDive stingerDive{};
@@ -1429,6 +1438,7 @@ void Defeat(void* ptr) {
 }
 
 Actor* RiphunterFighter(PlayState* play, u8 fighter);
+bool HearthGiftActive(PlayState* play);
 bool ReviversBanePursuit(PlayState* play, Actor* wolf);
 void DefenseSparks(PlayState* play, Actor* actor, Color_RGBA8 color);
 void TickBellToll(PlayState* play);
@@ -1455,6 +1465,7 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>([](void* ptr) {
         if (ptr == current.wardNeedle.wearer || ptr == current.wardNeedle.target) current.wardNeedle = {};
         if (ptr == current.brokenPattern.target) current.brokenPattern = {};
+        if (ptr == current.hearthGift.wearer || ptr == current.hearthGift.recipient) current.hearthGift = {};
         if (ptr == current.absorbedFire) current.absorbedFire = nullptr;
         if (ptr == current.watchedShot) current.watchedShot = nullptr;
         if (ptr == current.ashFire) current.ashFire = nullptr;
@@ -1532,6 +1543,7 @@ void Register() {
                 grip = {};
             }
         }
+        if (current.hearthGift.copy && !HearthGiftActive(gPlayState)) current.hearthGift = {};
         auto& ward = current.wardNeedle;
         if (ward.wearer && (ward.wearer != RiphunterFighter(gPlayState, TESS_RECRUIT_SHEIK) ||
                             !RiphunterFighter(gPlayState, TESS_RECRUIT_NONE) || Tesseract_TrialRunning() ||
@@ -3030,6 +3042,48 @@ Actor* RiphunterFighter(PlayState* play, u8 fighter) {
                ? ally : nullptr;
 }
 
+bool HearthGiftRoomLive(PlayState* play) {
+    return play && play == gPlayState && current.room && InRoom(play, *current.room) &&
+           FormationCombatLive(play) && !play->roomCtx.status && !Tesseract_TrialRunning() &&
+           Tesseract_FieldActive(play);
+}
+
+bool HearthGiftActive(PlayState* play) {
+    const auto& ward = current.hearthGift;
+    return ward.copy && HearthGiftRoomLive(play) && ward.file == gSaveContext.fileNum &&
+           ward.cycle == gSaveContext.ship.tesseract.cycle &&
+           play->gameplayFrames - ward.frame < TesseractGear::HearthGiftFrames &&
+           ward.copy == TesseractGear::WornHearthGiftCopy() &&
+           ward.wearer == RiphunterFighter(play, TESS_RECRUIT_RAURU) &&
+           ward.recipient == RiphunterFighter(play, ward.fighter);
+}
+
+void GrantHearthGift(PlayState* play, u8 cured) {
+    constexpr f32 reach = 160.0f;
+    constexpr u8 rauru = TESS_RECRUIT_RAURU;
+    if (cured == rauru || !HearthGiftRoomLive(play)) return;
+    const u32 copy = TesseractGear::WornHearthGiftCopy();
+    auto* wearer = RiphunterFighter(play, rauru);
+    auto* target = RiphunterFighter(play, cured);
+    if (!copy || !wearer || !target || wearer == target) return;
+
+    f32 nearest = reach;
+    u8 beneficiary = TESS_RECRUIT_COUNT;
+    Actor* recipient = nullptr;
+    for (u8 fighter = 0; fighter < TESS_RECRUIT_COUNT; ++fighter) {
+        if (fighter == cured || fighter == rauru) continue;
+        Actor* ally = RiphunterFighter(play, fighter);
+        if (!ally || ally == target || ally == wearer || !PackmatesClose(play, target, ally, nearest)) continue;
+        nearest = Actor_WorldDistXZToActor(target, ally);
+        beneficiary = fighter;
+        recipient = ally;
+    }
+    if (recipient) {
+        current.hearthGift = { wearer, recipient, copy, play->gameplayFrames, gSaveContext.ship.tesseract.cycle,
+                               gSaveContext.fileNum, beneficiary };
+    }
+}
+
 u8 FighterId(PlayState* play, const Actor* actor) {
     if (actor == &GET_PLAYER(play)->actor) return 0;
     for (const u8 id : { TESS_RECRUIT_SARIA, TESS_RECRUIT_DARUNIA }) {
@@ -3245,7 +3299,8 @@ void TickPoison(PlayState* play) {
             continue;
         }
         const int resistance = std::clamp<int>(sheet.effective[TESS_AFFINITY_POISON] +
-                                               TesseractGear::PoisonTickResistance(fighter), -50, 75);
+                                               TesseractGear::PoisonTickResistance(fighter) +
+                                               Tesseract_HearthGiftPoisonResistance(play, fighter, actor), -50, 75);
         const int potency = mild ? 2 : strong ? 6 : 4;
         const int damage = (potency * (100 - resistance) + 50) / 100;
         DefenseSparks(play, actor, strong ? StrongPoisonColor : PoisonColor);
@@ -5099,6 +5154,7 @@ extern "C" void Tesseract_EmergencyPotionCommitted(PlayState* play, u8 recipient
     if (until && static_cast<s32>(until - play->gameplayFrames) > 0 && TesseractGear::WornSmallMercy()) {
         until = 0;
         current.spareStep[recipient] = {};
+        GrantHearthGift(play, recipient);
         if (recipient != TESS_RECRUIT_RAURU && TesseractGear::WornCleanSpring()) {
             auto& wearerUntil = current.frostSlowUntil[TESS_RECRUIT_RAURU];
             const s32 remaining = static_cast<s32>(wearerUntil - play->gameplayFrames);
@@ -5118,7 +5174,21 @@ extern "C" void Tesseract_EmergencyPotionCommitted(PlayState* play, u8 recipient
     }
 }
 
+extern "C" s32 Tesseract_HearthGiftPoisonResistance(PlayState* play, u8 fighter, const Actor* recipient) {
+    const auto& ward = current.hearthGift;
+    return recipient && recipient == ward.recipient && fighter == ward.fighter && HearthGiftActive(play)
+               ? TesseractGear::HearthGiftResistance : 0;
+}
+
+void TesseractGear::ClearHearthGiftCopy(u32 copy) {
+    if (current.hearthGift.copy == copy) current.hearthGift = {};
+}
+
 extern "C" void Tesseract_CreatureAllyRevived(PlayState* play, u8 fighter) {
+    if (play && play == gPlayState && current.hearthGift.copy &&
+        (fighter == TESS_RECRUIT_RAURU || fighter == current.hearthGift.fighter)) {
+        current.hearthGift = {};
+    }
     // A Fairy can leave a living companion below its pre-hit HP. Retire that contact before the HP callback.
     if (play && play == gPlayState && current.affix && current.affix->id == TESS_CREATURE_BURIED_HOOK &&
         current.hazards[0].sparkTarget == fighter) {
