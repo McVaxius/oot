@@ -153,6 +153,7 @@ struct AllyWard {
         bool spell;
         int dimmedTicks = 0;
         u8 breakwaterAffinity = TESS_AFFINITY_PHYSICAL;
+        u8 measuredStormEffect{};
     };
     std::array<Charge, 3> charges;
     const Collider* shieldContact;
@@ -166,6 +167,11 @@ struct AllyWard {
     u32 breakwaterCopy;
     bool hollowGuardSpent;
     BorrowedShieldGrant borrowed;
+    struct {
+        u32 copy;
+        u32 fireFrame;
+        bool sawFire;
+    } measuredStorm{};
 };
 
 bool WardChargeActive(const AllyWard& ward, const AllyWard::Charge& charge) {
@@ -1930,9 +1936,10 @@ bool AbsorbNaviWard(PlayState* play, Fighter& navi, const Collider* attack, cons
     }
     const auto& touch = attackInfo->toucher;
     const int damage = touch.damage - receiverInfo->bumper.defense;
+    const bool hoardedFire = Tesseract_CreatureHoardedFire(attack);
     const bool severeEffect = touch.effect == HIT_SPECIAL_EFFECT_FIRE || touch.effect == HIT_SPECIAL_EFFECT_ICE ||
                               touch.effect == HIT_SPECIAL_EFFECT_ELECTRIC || touch.effect == HIT_SPECIAL_EFFECT_KNOCKBACK ||
-                              Tesseract_CreatureHoardedFire(attack);
+                              hoardedFire;
     if (damage <= 0 || (ward.aegis && damage < 0x10 && !severeEffect)) return false;
     charge->contact = attack;
     charge->threat = attack->actor;
@@ -1940,7 +1947,33 @@ bool AbsorbNaviWard(PlayState* play, Fighter& navi, const Collider* attack, cons
     charge->hit = hit;
     charge->pending = true;
     charge->spell = attack->actor->id == ACTOR_EN_ANUBICE_FIRE && attack->actor->params == 0;
+    if (ward.measuredStorm.copy) {
+        charge->measuredStormEffect = hoardedFire ? static_cast<u8>(HIT_SPECIAL_EFFECT_FIRE) : touch.effect;
+    }
     return true;
+}
+
+void CreditMeasuredStorm(PlayState* play, Fighter& navi, const AllyWard::Charge& charge) {
+    auto& ward = navi.naviWard;
+    auto& storm = ward.measuredStorm;
+    if (!storm.copy || !ward.aegis || regrouping || Tesseract_TrialRunning() || !FieldActive(play) ||
+        LivingAlly(play, TESS_RECRUIT_NAVI) != &navi.actor ||
+        TesseractGear::WornMeasuredStormCopy() != storm.copy ||
+        !charge.contact || !charge.threat || charge.contactFrame != play->gameplayFrames ||
+        LivingAlly(play, charge.id) != charge.ally ||
+        (charge.id == TESS_RECRUIT_NONE && ward.shieldContact == charge.contact &&
+         ward.shieldFrame == charge.contactFrame)) return;
+
+    if (charge.measuredStormEffect == HIT_SPECIAL_EFFECT_FIRE) {
+        if (!storm.sawFire) {
+            storm.sawFire = true;
+            storm.fireFrame = charge.contactFrame;
+        }
+    } else if (charge.measuredStormEffect == HIT_SPECIAL_EFFECT_ICE && storm.sawFire &&
+               storm.fireFrame != charge.contactFrame) {
+        storm = {};
+        Tesseract_RestoreMana(TESS_RECRUIT_NAVI, TesseractGear::MeasuredStormManaRefund);
+    }
 }
 
 u8 BreakwaterContactAffinity(const Collider& attack, const ColliderInfo& attackInfo) {
@@ -3641,6 +3674,9 @@ void Fire(PlayState* play, Fighter& f) {
             f.sharedWell = {};
         }
         ward.thirdCupCopy = thirdCupCopy;
+        if (mana && id == TESS_RECRUIT_NAVI && ward.aegis) {
+            ward.measuredStorm.copy = TesseractGear::WornMeasuredStormCopy();
+        }
         ward.wardingBell = mana && id == TESS_RECRUIT_RAURU && f.action == TESS_ACTION_L40 &&
                            TesseractGear::WornWardingBell(id);
         if (mana && id == TESS_RECRUIT_RAURU) {
@@ -4886,6 +4922,7 @@ void Update(Actor* actor, PlayState* play) {
                     continue;
                 }
                 if (charge.pending) {
+                    CreditMeasuredStorm(play, f, charge);
                     Spark(play, charge.hit, f.kit->color);
                     Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
                     if (IsNaviAllyWard(id, f.action)) ProtectedAlly(f);
@@ -6226,6 +6263,12 @@ void TesseractGear::InvalidateQuietLensCopy(u32 copy) {
     }
 }
 
+void TesseractGear::InvalidateMeasuredStormCopy(u32 copy) {
+    if (auto* navi = active[TESS_RECRUIT_NAVI]; navi && navi->naviWard.measuredStorm.copy == copy) {
+        navi->naviWard.measuredStorm = {};
+    }
+}
+
 void TesseractGear::InvalidateSharedWellCopy(u32 copy) {
     if (auto* rauru = active[TESS_RECRUIT_RAURU]; rauru && rauru->sharedWell.copy == copy) {
         rauru->sharedWell = {};
@@ -6369,6 +6412,7 @@ Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {
 }
 
 void Tesseract_EndTrialTechniques(u8 fighter) {
+    if (auto* navi = active[TESS_RECRUIT_NAVI]) navi->naviWard.measuredStorm = {};
     relayCleave = {};
     hammersong = {};
     TesseractGear::ClearWardensAnswer();

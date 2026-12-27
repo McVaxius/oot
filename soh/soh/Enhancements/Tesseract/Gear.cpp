@@ -107,7 +107,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Guard break follow-up", "Guard break stability", "Fire resist duration", "Individual ward duration", "Hammer recovery", "", "Next ally stagger", "Stationary block",
                                    "Greatblade stagger", "Counter impact",
                                    "Counter heal", "", "Stationary shot stagger", "Hammer windup", "", "", "Cure ally Poison resistance", "Stalfos windup",
-                                   "Guard duration", "Revive healing", "Spell stagger" };
+                                   "Guard duration", "Revive healing", "Spell stagger", "", "", "", "Aegis mana refund" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -146,7 +146,7 @@ enum class Stream : u32 {
     BossRelayCleavePrefix = 100, BossTremorMailPrefix = 101,
     BossRooksTradeSuffix = 102, BossBracedVolleyPrefix = 104, BossCounterweightPrefix = 105, BossPaleNotchPrefix = 108,
     BossHearthGiftSuffix = 109, BossCityWallSuffix = 110, BossQuietLensPrefix = 111,
-    BossGuardbrandPrefix = 112
+    BossGuardbrandPrefix = 112, BossMeasuredStormSuffix = 116
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -726,6 +726,8 @@ constexpr u8 SmallMercyId = 71;
 constexpr u8 HearthGiftId = 75;
 constexpr u8 AnsweredCallId = 80;
 constexpr u16 AnsweredCallRules = 86;
+constexpr u8 MeasuredStormId = 74;
+constexpr u16 MeasuredStormRules = 136;
 constexpr u8 KeptVowId = 68;
 constexpr u16 KeptVowRules = 92;
 constexpr u8 RedoubtId = 72;
@@ -843,7 +845,12 @@ constexpr SuffixEntry LastRemedy = {
     "of the Last Remedy", LastAssignedRemedy, 25, 0, BaseBit(TESS_PRISM_FOCUS), Rare,
 };
 
+constexpr SuffixEntry MeasuredStorm = {
+    "of the Measured Storm", MeasuredStormMana, 0, 0, BaseBit(TESS_STAR_LENS), Legendary,
+};
+
 static const SuffixEntry* SuffixFor(u8 suffix) {
+    if (suffix == MeasuredStormId) return &MeasuredStorm;
     if (suffix == ShelteredFlameId) return &ShelteredFlame;
     if (suffix == RushingWaterId) return &RushingWater;
     if (suffix == GuardedThoughtId) return &GuardedThought;
@@ -928,6 +935,12 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
     if (copy.suffix == EmptyHallId) {
         return compact ? "Better aim at lone named enemy" :
                          "Manual lock-on improves bow aim against a named enemy with no other active threat nearby.";
+    }
+    if (copy.suffix == MeasuredStormId) {
+        const auto amount = std::to_string(MeasuredStormManaRefund);
+        return compact ? "Aegis: Fire then Ice +" + amount + " MP" :
+                         "Navi's paid Fairy Aegis absorbs Fire, then Ice on a later update. "
+                         "Restore up to " + amount + " MP once for that Aegis. Keep equipped.";
     }
     if (copy.suffix == ThirdCupId) return "Pay full mana. Every 3rd successful support refunds " + std::to_string(ThirdCupManaRefund) + " MP";
     if (copy.suffix == BorrowedCourageId) {
@@ -1082,6 +1095,7 @@ Effect SuffixStat(const TesseractGearCopy& copy) {
 }
 
 bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
+    if (suffix == MeasuredStormId && copy.tier[0] != Legendary) return false;
     if ((suffix == RooksTradeId || suffix == HearthGiftId || suffix == CityWallId) &&
         copy.tier[0] != Legendary) return false;
     if ((suffix == WatchfulFriendId || suffix == BorrowedShieldId || suffix == SlowAndSureId) &&
@@ -1261,6 +1275,7 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
          copy.suffix == OpenPalmId || copy.suffix == SmallMercyId || copy.suffix == HearthGiftId) &&
         fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.suffix == RedoubtId && fighter != TESS_RECRUIT_NABOORU) return false;
+    if (copy.suffix == MeasuredStormId && fighter != TESS_RECRUIT_NAVI) return false;
     if (copy.suffix == SharedTorchId && fighter != TESS_RECRUIT_NAVI) return false;
     if (copy.suffix == SecondBreathId && fighter != TESS_RECRUIT_RAURU) return false;
     if ((copy.suffix == ReturningGuardId || copy.suffix == BorrowedShieldId || copy.suffix == CityWallId) &&
@@ -1580,6 +1595,12 @@ u32 WornBrokenRhythmCopy() {
     return mirror && mirror->suffix == BrokenRhythmSuffix && ValidSuffix(*mirror, BrokenRhythmSuffix) ? mirror->id : 0;
 }
 
+u32 WornMeasuredStormCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < MeasuredStormRules) return 0;
+    const auto* lens = Worn(TESS_RECRUIT_NAVI, TESS_OFF_HAND);
+    return lens && lens->suffix == MeasuredStormId && ValidSuffix(*lens, MeasuredStormId) ? lens->id : 0;
+}
+
 u32 WornKeptVowCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < KeptVowRules) return 0;
     const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
@@ -1791,6 +1812,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->suffix == SharedWellId) InvalidateSharedWellCopy(prior->id);
         if (prior != c && prior->prefix == QuietLensId) InvalidateQuietLensCopy(prior->id);
         if (prior != c && prior->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(prior->id);
+        if (prior != c && prior->suffix == MeasuredStormId) InvalidateMeasuredStormCopy(prior->id);
         if (prior != c && prior->prefix == RipplingLineId) ClearRipplingLine();
         if (prior != c && prior->prefix == CircleGuardId) ClearCircleGuard();
         if (prior != c && HasGuardDrawback(*prior)) ClearGuardDrawbacks();
@@ -1843,6 +1865,7 @@ bool Unequip(u32 id) {
     if (c->prefix == QuietLensId) InvalidateQuietLensCopy(c->id);
     if (c->suffix == KeptVowId) ClearKeptVow();
     if (c->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(c->id);
+    if (c->suffix == MeasuredStormId) InvalidateMeasuredStormCopy(c->id);
     if (c->prefix == RipplingLineId) ClearRipplingLine();
     if (c->prefix == CircleGuardId) ClearCircleGuard();
     if (HasGuardDrawback(*c)) ClearGuardDrawbacks();
@@ -2906,6 +2929,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= GuardbrandRules &&
         !copy.prefix && ValidPrefix(copy, GuardbrandId) && Dice(Stream::BossGuardbrandPrefix, claim)() % 3 == 0) {
         copy.prefix = GuardbrandId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= MeasuredStormRules &&
+        !copy.suffix && ValidSuffix(copy, MeasuredStormId) && Dice(Stream::BossMeasuredStormSuffix, claim)() % 3 == 0) {
+        copy.suffix = MeasuredStormId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);
