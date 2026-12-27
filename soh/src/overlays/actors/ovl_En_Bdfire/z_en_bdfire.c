@@ -5,6 +5,7 @@
  */
 
 #include "z_en_bdfire.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "objects/object_kingdodongo/object_kingdodongo.h"
 
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED)
@@ -181,7 +182,8 @@ void func_809BC598(EnBdfire* this, PlayState* play) {
                 player->bodyFlameTimers[i] = Rand_S16Offset(0, 200);
             }
             player->bodyIsBurning = true;
-            Actor_SetPlayerKnockbackLarge(play, &this->actor, 20.0f, this->actor.world.rot.y, 0.0f, 8);
+            Actor_SetPlayerKnockbackLarge(play, &this->actor, 20.0f, this->actor.world.rot.y, 0.0f,
+                                          Tesseract_KingDodongoBreathDamage(play, &this->actor, 8));
             osSyncPrintf("POWER\n");
         }
     }

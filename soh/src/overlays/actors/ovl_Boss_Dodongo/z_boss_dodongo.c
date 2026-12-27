@@ -1,4 +1,5 @@
 #include "z_boss_dodongo.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "textures/boss_title_cards/object_kingdodongo.h"
 #include "objects/object_kingdodongo/object_kingdodongo.h"
@@ -1516,6 +1517,7 @@ void BossDodongo_UpdateDamage(BossDodongo* this, PlayState* play) {
                     Audio_PlayActorSound2(&this->actor, NA_SE_EN_DODO_K_DAMAGE);
                     BossDodongo_SetupDamaged(this);
                     this->unk_1C0 = 5;
+                    swordDamage = Tesseract_BossSwordDamage(play, &this->actor, swordDamage);
                     swordDamage = Tesseract_HeroEdgeKeeperManualDamage(play, &this->collider.base, &this->collider.elements[0].info,
                                                                   swordDamage, this->health);
                     this->health -= swordDamage;

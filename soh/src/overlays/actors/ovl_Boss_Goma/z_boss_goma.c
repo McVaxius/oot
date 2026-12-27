@@ -1,4 +1,5 @@
 #include "z_boss_goma.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "textures/boss_title_cards/object_goma.h"
 #include "objects/object_goma/object_goma.h"
@@ -1838,6 +1839,7 @@ void BossGoma_UpdateHit(BossGoma* this, PlayState* play) {
                 Audio_PlayActorSound2(&this->actor, NA_SE_EN_GOMA_DAM2);
             } else if (this->actionFunc == BossGoma_FloorStunned &&
                        (damage = CollisionCheck_GetSwordDamage(acHitInfo->toucher.dmgFlags, play)) != 0) {
+                damage = Tesseract_BossSwordDamage(play, &this->actor, damage);
                 damage = Tesseract_HeroEdgeKeeperManualDamage(play, &this->collider.base, &this->collider.elements[0].info,
                                                               damage, this->actor.colChkInfo.health);
                 this->actor.colChkInfo.health -= damage;

@@ -26,6 +26,8 @@
 extern "C" {
 #include "global.h"
 #include "overlays/actors/ovl_Arms_Hook/z_arms_hook.h"
+#include "overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.h"
+#include "overlays/actors/ovl_Boss_Goma/z_boss_goma.h"
 #include "overlays/actors/ovl_En_Anubice_Fire/z_en_anubice_fire.h"
 #include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "overlays/actors/ovl_En_Bom/z_en_bom.h"
@@ -795,6 +797,7 @@ enum class HighPerchPhase : u8 { Ready, Approaching, Seated, Dropping, Spent };
 
 struct Encounter {
     const PackRoom* room = nullptr;
+    Actor* boss = nullptr;
     Member members[3 * MaxNativePackSize]{};
     u8 count = 0;
     u8 remaining = 0;
@@ -1348,14 +1351,14 @@ void ClearSnapshot() {
     save.encounterFighters = save.encounterMilestones = 0;
 }
 
-void Snapshot(unsigned slot) {
+void Snapshot(u16 key) {
     auto& save = gSaveContext.ship.tesseract;
-    if (save.encounterKey != slot + 1 || !save.encounterFighters) {
+    if (save.encounterKey != key || !save.encounterFighters) {
         u16 fighters = 1;
         for (u8 id = 1; id < TESS_RECRUIT_COUNT; ++id) {
             if (Tesseract_IsInParty(id)) fighters |= (1u << id);
         }
-        save.encounterKey = slot + 1;
+        save.encounterKey = key;
         save.encounterMilestones = StoryMilestones();
         Tesseract_BeginEncounter(fighters);
     }
@@ -1442,6 +1445,57 @@ bool HasCombatRecruit() {
     return false;
 }
 
+// Reserve one-based slots for packs. Only scale boss health pools independent of scripted phases.
+constexpr u16 BossKeyBase = 0x100;
+static_assert(ARRAY_COUNT(Rooms) < BossKeyBase);
+
+u16 BossEncounterKey(PlayState* play) {
+    if (!play || !gSaveContext.ship.tesseractEnabled ||
+        gSaveContext.ship.tesseract.rulesVersion < EncounterDamageRules ||
+        gSaveContext.gameMode != GAMEMODE_NORMAL || play->roomCtx.curRoom.num < 0 || IS_CUTSCENE_LAYER) return 0;
+    switch (play->sceneNum) {
+        case SCENE_DEKU_TREE_BOSS:
+        case SCENE_DODONGOS_CAVERN_BOSS:
+            return BossKeyBase + play->sceneNum;
+        default:
+            return 0;
+    }
+}
+
+u8 ScaleBossAttack(u8 damage) {
+    return damage ? static_cast<u8>(std::clamp(std::round(damage * current.strength), 1.0f, 255.0f)) : 0;
+}
+
+void PrepareBoss(Actor* actor) {
+    // An unloaded object will finish here from OnActorInit after its native initialization.
+    if (actor->init) return;
+    const u16 key = BossEncounterKey(gPlayState);
+    auto* king = actor->id == ACTOR_BOSS_DODONGO ? reinterpret_cast<BossDodongo*>(actor) : nullptr;
+    // Gohma checks her unsigned HP byte as signed on the killing blow.
+    const int hp = king ? king->health : static_cast<s8>(actor->colChkInfo.health);
+    if (!key || !actor->update || hp <= 0 || actor->room != gPlayState->roomCtx.curRoom.num ||
+        Flags_GetClear(gPlayState, actor->room)) {
+        current.boss = nullptr;
+        ClearSnapshot();
+        return;
+    }
+    Snapshot(key);
+    const auto maximum = static_cast<u8>(std::clamp(std::ceil(hp * current.strength), 1.0f, king ? 255.0f : 127.0f));
+    ColliderJntSph* body;
+    if (king) {
+        king->health = maximum;
+        body = &king->collider;
+    } else {
+        actor->colChkInfo.health = maximum;
+        body = &reinterpret_cast<BossGoma*>(actor)->collider;
+    }
+    SetActorMaximumHealth(actor, maximum);
+    for (s32 i = 0; i < body->count; ++i) {
+        auto& damage = body->elements[i].info.toucher.damage;
+        damage = ScaleBossAttack(damage);
+    }
+}
+
 void SpawnPack() {
     PlayState* play = gPlayState;
     if (!play || !gSaveContext.ship.tesseractEnabled) return;
@@ -1451,6 +1505,18 @@ void SpawnPack() {
         ClearSnapshot();
         current = {};
     }
+    if (BossEncounterKey(play) && !Flags_GetClear(play, play->roomCtx.curRoom.num)) {
+        const s16 id = play->sceneNum == SCENE_DEKU_TREE_BOSS ? ACTOR_BOSS_GOMA : ACTOR_BOSS_DODONGO;
+        for (Actor* a = play->actorCtx.actorLists[ACTORCAT_BOSS].head; a; a = a->next) {
+            if (a->room != play->roomCtx.curRoom.num || a->id != id || GetActorListIndex(a) < 0) continue;
+            if (current.boss != a) {
+                current.boss = a;
+                PrepareBoss(a);
+            }
+            return;
+        }
+    }
+    current.boss = nullptr;
     const auto& save = gSaveContext.ship.tesseract;
     for (u8 slot = 0; slot < ARRAY_COUNT(Rooms); ++slot) {
         const auto& room = Rooms[slot];
@@ -1485,7 +1551,7 @@ void SpawnPack() {
         if (!tracked) break;
         const bool completePack = current.count == room.nativeCount + added;
         current.remaining = current.count;
-        Snapshot(slot);
+        Snapshot(slot + 1);
         if (completePack) current.affix = RollCreatureAffix(save, slot);
         if (current.affix) {
             current.legacy = save.rulesVersion < 2;
@@ -1638,6 +1704,10 @@ void AwardBossGear(void* ptr) {
     auto* play = gPlayState;
     if (!ptr || !CanAwardGear(play)) return;
     const auto* actor = static_cast<const Actor*>(ptr);
+    if (actor == current.boss) {
+        current.boss = nullptr;
+        ClearSnapshot();
+    }
     for (const auto& fight : BossGear) {
         if (play->sceneNum != fight.scene || actor->id != fight.actor) continue;
         TesseractGear::AwardFight(play, TesseractGear::FightReward::Boss, fight.claim, fight.region);
@@ -1721,12 +1791,14 @@ void Register() {
         // Scene commands also run before the initial room has been selected.
         if (!play || !gSaveContext.ship.tesseractEnabled || play->roomCtx.curRoom.num < 0) return;
         const auto key = gSaveContext.ship.tesseract.encounterKey;
+        if (key && key == BossEncounterKey(play) && play->numSetupActors) return;
         if (key && (key > ARRAY_COUNT(Rooms) || !InRoom(play, Rooms[key - 1]) || !play->numSetupActors)) {
             ClearSnapshot();
         }
     });
     gi->RegisterGameHook<GameInteractor::OnSceneSpawnActors>(SpawnPack);
     gi->RegisterGameHook<GameInteractor::OnActorInit>([](void* ptr) {
+        if (ptr && ptr == current.boss) PrepareBoss(current.boss);
         if (auto* m = Find(static_cast<Actor*>(ptr))) Prepare(*m, m == &current.members[0]);
     });
     gi->RegisterGameHook<GameInteractor::OnEnemyDefeat>(Defeat);
@@ -1735,6 +1807,7 @@ void Register() {
                                                                AwardBossGear);
     gi->RegisterGameHook<GameInteractor::OnPlayDrawEnd>([] { DrawShallows(gPlayState); });
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>([](void* ptr) {
+        if (ptr == current.boss) current.boss = nullptr;
         if (ptr == current.members[0].actor) current.salt = {};
         if (ptr == current.shallows.pending || ptr == current.members[0].actor) current.shallows = {};
         if (ptr == current.wardNeedle.wearer || ptr == current.wardNeedle.target) current.wardNeedle = {};
@@ -1903,6 +1976,30 @@ extern "C" void Tesseract_MarkNativeDarkLink(const PlayState* play, const Actor*
     }
 }
 
+static bool ScaledBoss(PlayState* play, const Actor* actor) {
+    if (!actor || actor != current.boss || actor->init || !actor->update) return false;
+    const u16 key = BossEncounterKey(play);
+    if (!key || gSaveContext.ship.tesseract.encounterKey != key || actor->room != play->roomCtx.curRoom.num) return false;
+    // King Dodongo awards XP on the next update. Don't scale lingering breath after the killing hit.
+    return actor->id == ACTOR_BOSS_DODONGO ? reinterpret_cast<const BossDodongo*>(actor)->health > 0
+                                           : static_cast<s8>(actor->colChkInfo.health) > 0;
+}
+
+static f32 EncounterDefense(f32 damage) {
+    return std::max(1.0f, std::round(damage / (1.0f + (current.strength - 1.0f) * 0.4f)));
+}
+
+extern "C" u8 Tesseract_KingDodongoBreathDamage(PlayState* play, const Actor* fire, u8 damage) {
+    if (!fire || fire->id != ACTOR_EN_BDFIRE || fire->params < 0 || !ScaledBoss(play, fire->parent) ||
+        fire->room != fire->parent->room || fire->parent->id != ACTOR_BOSS_DODONGO) return damage;
+    return ScaleBossAttack(damage);
+}
+
+// These boss scripts debit sword HP directly after testing their own vulnerability window.
+extern "C" u8 Tesseract_BossSwordDamage(PlayState* play, const Actor* boss, u8 damage) {
+    return damage && ScaledBoss(play, boss) ? static_cast<u8>(EncounterDefense(damage)) : damage;
+}
+
 extern "C" f32 Tesseract_ScaleEncounterDamage(PlayState* play, const Collider* attack, const Actor* defender,
                                               f32 damage, f32* steadyDamage) {
     if (!current.room || current.strength == 1.0f || damage <= 0.0f || !attack || !attack->actor || !defender ||
@@ -1921,7 +2018,7 @@ extern "C" f32 Tesseract_ScaleEncounterDamage(PlayState* play, const Collider* a
         return scaled(damage);
     }
     if ((attack->atFlags & AT_TYPE_PLAYER) && fighting(defender)) {
-        return std::max(1.0f, std::round(damage / (1.0f + (current.strength - 1.0f) * 0.4f)));
+        return EncounterDefense(damage);
     }
     return damage;
 }
