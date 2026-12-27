@@ -19,6 +19,7 @@ extern "C" {
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 #include "src/overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
+void EnTest_Jumpslash(EnTest* stalfos, PlayState* play);
 void EnTest_SlashDownEnd(EnTest* stalfos, PlayState* play);
 void EnTest_SetupStunned(EnTest* stalfos);
 extern PlayState* gPlayState;
@@ -44,6 +45,12 @@ struct Contact {
     bool counter;
     u8 staggerTicks;
     bool hammer;
+    struct {
+        const ColliderQuad* sword;
+        u32 copy;
+        u8 health;
+        u8 damage;
+    } skysplit{};
     struct {
         const Collider* receiver;
         const ColliderInfo* hit;
@@ -440,6 +447,15 @@ void ApplyReturningGuard(PlayState* play, Player& player, const Actor& source) {
     if (const u32 copy = TesseractGear::WornReturningGuardCopy(); copy) {
         returningGuard = { &source, frame, 0, copy, player.currentShield, play->roomCtx.curRoom.num };
     }
+}
+
+bool SkysplitAirborne(PlayState* play, const EnTest& stalfos) {
+    const auto& actor = stalfos.actor;
+    return Tesseract_FieldActive(play) && actor.room == play->roomCtx.curRoom.num &&
+           stalfos.actionFunc == EnTest_Jumpslash &&
+           !(actor.bgCheckFlags & BGCHECKFLAG_GROUND) && actor.floorPoly &&
+           actor.floorBgId <= BGCHECK_SCENE && actor.floorHeight > BGCHECK_Y_MIN &&
+           actor.world.pos.y > actor.floorHeight;
 }
 
 bool OpeningHitDealsDamage(const Collider& receiver, const ColliderInfo& hit, bool clean) {
@@ -1449,6 +1465,42 @@ void TesseractGear::InvalidateClearShotCopy(u32 copy) {
     if (clearShotReward.copy == copy) clearShotReward = {};
 }
 
+extern "C" void Tesseract_HeroObserveSkysplit(PlayState* play, const Collider* receiver,
+                                            const ColliderInfo* info) {
+    Actor* target = receiver->actor;
+    if (!LINK_IS_ADULT || Tesseract_TrialRunning()) return;
+    const u32 copy = TesseractGear::WornSkysplitCopy();
+    if (!copy) return;
+
+    const auto& player = *GET_PLAYER(play);
+    const auto motion = player.meleeWeaponAnimation;
+    if (motion != PLAYER_MWA_FORWARD_COMBO_1H && motion != PLAYER_MWA_FORWARD_COMBO_2H) return;
+    if (player.heldItemAction != PLAYER_IA_SWORD_MASTER && player.heldItemAction != PLAYER_IA_SWORD_BIGGORON) return;
+
+    const auto& stalfos = *reinterpret_cast<const EnTest*>(target);
+    if (receiver != &stalfos.bodyCollider.base || info != &stalfos.bodyCollider.info ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (info->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        receiver->ac != &player.actor || (stalfos.shieldCollider.base.acFlags & AC_BOUNCED) ||
+        !SkysplitAirborne(play, stalfos)) return;
+
+    auto contact = contacts.find(target);
+    if (contact == contacts.end() || contact->second.source != &player.actor ||
+        contact->second.frame != play->gameplayFrames) return;
+
+    for (const auto& sword : player.meleeWeaponQuads) {
+        if (info->acHit != &sword.base || info->acHitInfo != &sword.info) continue;
+        const u32 flags = sword.info.toucher.dmgFlags;
+        if (sword.base.actor == &player.actor && sword.base.at == target &&
+            (sword.base.atFlags & (AT_HIT | AT_TYPE_PLAYER | AT_BOUNCED)) == (AT_HIT | AT_TYPE_PLAYER) &&
+            sword.info.atHit == receiver && sword.info.atHitInfo == info && (sword.info.toucherFlags & TOUCH_HIT) &&
+            (flags == DMG_SLASH_MASTER || flags == DMG_SLASH_GIANT) && sword.dim.quad[1].y > sword.dim.quad[3].y) {
+            contact->second.skysplit = { &sword, copy, target->colChkInfo.health, target->colChkInfo.damage };
+        }
+        return;
+    }
+}
+
 extern "C" void Tesseract_HeroObserveClearShot(PlayState* play, const Collider* receiver,
                                                 const ColliderInfo* info, u8 accumulated) {
     if (clearShot.phase != ClearShotPhase::Released || accumulated || receiver->actor != clearShot.target ||
@@ -1492,6 +1544,18 @@ extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
         clearShot.phase = ClearShotPhase::Applying;
     }
     bool sword = impact.source == &GET_PLAYER(gPlayState)->actor;
+    // The native HP sink follows immediately. Any later or additional damage cancels this stagger.
+    const auto& skysplit = impact.skysplit;
+    if (skysplit.sword && sword && target->id == ACTOR_EN_TEST && impact.frame == gPlayState->gameplayFrames &&
+        skysplit.copy == TesseractGear::WornSkysplitCopy() && target->colChkInfo.health == skysplit.health &&
+        target->colChkInfo.damage == skysplit.damage && skysplit.damage < skysplit.health) {
+        const auto& stalfos = *reinterpret_cast<const EnTest*>(target);
+        const auto& body = stalfos.bodyCollider;
+        if (body.base.ac == impact.source && body.info.acHit == &skysplit.sword->base &&
+            body.info.acHitInfo == &skysplit.sword->info && SkysplitAirborne(gPlayState, stalfos)) {
+            target->freezeTimer = std::max<u16>(target->freezeTimer, TesseractGear::SkysplitStaggerTicks);
+        }
+    }
     const auto& edge = impact.edge;
     if (edge.copy && EdgeKeeperReady(gPlayState) && edge.copy == edgeKeeper.sword &&
         impact.frame == gPlayState->gameplayFrames && edge.health == target->colChkInfo.health &&

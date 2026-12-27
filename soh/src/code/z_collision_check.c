@@ -3182,6 +3182,7 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
     f32 steadyDamage = 0.0f;
     const Actor* steadySource = NULL;
     u32 steadyGrantFrame = 0;
+    bool skysplitBodyHit = false;
 
     if (collider->actor == NULL || !(collider->acFlags & AC_HIT)) {
         return;
@@ -3251,6 +3252,7 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
             const u8 accumulated = collider->actor->colChkInfo.damage;
             const u8 normal = CollisionCheck_AddTesseractDamage(accumulated, damage);
             collider->actor->colChkInfo.damage = normal;
+            skysplitBodyHit = !accumulated && normal > 0 && collider->actor->id == ACTOR_EN_TEST;
             if (normal > accumulated || (accumulated == 255 && damage >= 1.0f)) {
                 Tesseract_ObserveMarkedFocusDamage(play, collider, info, accumulated);
                 Tesseract_ObserveForgeDamage(play, collider, info, accumulated);
@@ -3305,6 +3307,9 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
     }
     if (gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx) {
         Tesseract_HeroObserveMantleHit(play, collider, info, mantleAccumulated);
+    }
+    if (skysplitBodyHit && collider->actor->colChkInfo.damage) {
+        Tesseract_HeroObserveSkysplit(play, collider, info);
     }
 }
 

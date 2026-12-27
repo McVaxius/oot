@@ -107,7 +107,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
                                   "Guard break follow-up", "Guard break stability", "Fire resist duration", "Individual ward duration", "Hammer recovery", "Stagger shockwave", "Next ally stagger", "Stationary block",
                                    "Greatblade stagger", "Counter impact",
-                                   "Counter heal", "Brace projectile block", "Stationary shot stagger", "Hammer windup", "", "Focused dodge mitigation", "Cure ally Poison resistance", "Stalfos windup",
+                                   "Counter heal", "Brace projectile block", "Stationary shot stagger", "Hammer windup", "Anti-air stagger", "Focused dodge mitigation", "Cure ally Poison resistance", "Stalfos windup",
                                    "Guard duration", "Revive healing", "Spell stagger", "", "", "", "Aegis mana refund", "Dodge follow-up damage", "Clean dodge Power",
                                    "Shield Stance pull resist", "Sidestep Slow cleanse", "Nayru Magic cost", "Banked Fire damage", "Recovery support ally mana", "Bow hit Mana refund" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
@@ -146,7 +146,8 @@ enum class Stream : u32 {
     BossHammerbeatPrefix = 96, BossLastSlagPrefix = 97,
     BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99,
     BossRelayCleavePrefix = 100, BossTremorMailPrefix = 101,
-    BossRooksTradeSuffix = 102, BossHeldSparkSuffix = 103, BossBracedVolleyPrefix = 104, BossCounterweightPrefix = 105, BossDuellingMantlePrefix = 107, BossPaleNotchPrefix = 108,
+    BossRooksTradeSuffix = 102, BossHeldSparkSuffix = 103, BossBracedVolleyPrefix = 104, BossCounterweightPrefix = 105,
+    BossSkysplitPrefix = 106, BossDuellingMantlePrefix = 107, BossPaleNotchPrefix = 108,
     BossHearthGiftSuffix = 109, BossCityWallSuffix = 110, BossQuietLensPrefix = 111,
     BossGuardbrandPrefix = 112, BossMeasuredStormSuffix = 116, BossEdgeKeeperPrefix = 117, BossForecasterSuffix = 118,
     BossHeldLineSuffix = 119, BossMoonlitRecoverySuffix = 120, BossStormBracePrefix = 121, BossCinderBankSuffix = 122,
@@ -169,6 +170,8 @@ constexpr u16 BreakwaterRules = 83;
 constexpr u8 BreakwaterId = 70;
 constexpr u16 ShelteredFlameRules = 113;
 constexpr u8 ShelteredFlameId = 32;
+constexpr u16 SkysplitRules = 125;
+constexpr u8 SkysplitId = static_cast<u8>(MagicPrefix::Skysplit);
 constexpr u8 EarlyParryId = 55;
 constexpr u16 WardNeedleRules = 102;
 constexpr u8 WardNeedleId = 47;
@@ -436,7 +439,8 @@ constexpr PrefixEntry Prefixes[] = {
     { "Runner's", "Quicker draw after stop", None, BaseBit(TESS_SCOUT_BOW), Uncommon },
     { "Guardbreaker's", "Heavy guard stagger +12 ticks", None,
       BaseBit(TESS_FORGE_HAMMER), Magic, 1u << Stagger },
-    {}, // EP032 Skysplit
+    { "Skysplit", "Rising hit: airborne Stalfos stagger", SkysplitStagger,
+      BaseBit(TESS_FIELD_SWORD), Magic },
     { "Groundsplit", "Ground-shock damage +2", None,
       BaseBit(TESS_FORGE_HAMMER), Magic, 1u << Stagger },
     { "Braidbound", "Tether follow-up window +30 ticks", None, BaseBit(TESS_WATER_TETHER), Magic, 1u << Wisdom },
@@ -1380,7 +1384,7 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if (copy.suffix == CleanSpringId && fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.prefix == MarkedFocusId && fighter != TESS_RECRUIT_NONE && fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.prefix == BreakwaterId && fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_RUTO) return false;
-    if (copy.prefix == EarlyParryId && fighter != TESS_RECRUIT_NONE) return false;
+    if ((copy.prefix == EarlyParryId || copy.prefix == SkysplitId) && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.suffix == EmptyHallId && fighter != TESS_RECRUIT_NONE) return false;
     if ((copy.prefix == FaintlightId || copy.prefix == LightReturnsId) && fighter != TESS_RECRUIT_RAURU) return false;
     if (copy.suffix == NarrowLedgeSuffix && fighter != TESS_RECRUIT_NONE) return false;
@@ -1879,6 +1883,12 @@ u32 WornMoonlitRecoveryCopy() {
     return boots && boots->suffix == MoonlitRecoveryId && ValidSuffix(*boots, MoonlitRecoveryId) ? boots->id : 0;
 }
 
+u32 WornSkysplitCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < SkysplitRules) return 0;
+    const auto* sword = Worn(TESS_RECRUIT_NONE, TESS_MAIN_HAND);
+    return sword && sword->prefix == SkysplitId && ValidPrefix(*sword, SkysplitId) ? sword->id : 0;
+}
+
 u32 WornEarlyParryCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < EarlyParryRules) return 0;
     const auto* sword = Worn(TESS_RECRUIT_NONE, TESS_MAIN_HAND);
@@ -1939,6 +1949,7 @@ bool EquippedUncommonPrefix(u8 fighter, UncommonPrefix prefix) {
            EquippedPrefix(fighter, static_cast<u8>(prefix));
 }
 bool EquippedMagicPrefix(u8 fighter, MagicPrefix prefix) {
+    if (prefix == MagicPrefix::Skysplit) return fighter == TESS_RECRUIT_NONE && WornSkysplitCopy();
     if (prefix == MagicPrefix::Runeplated) return fighter == TESS_RECRUIT_NABOORU && WornRuneplatedCopy();
     if (prefix == MagicPrefix::Veilsunder) return fighter == TESS_RECRUIT_NONE && WornVeilsunderCopy();
     const u16 rules = prefix == MagicPrefix::Ironroot ? IronrootRules :
@@ -2480,7 +2491,7 @@ static void RollMagicBossPrefix(TesseractGearCopy& copy, u32 claim) {
         std::array<u8, last - first + 1> pool{};
         size_t count = 0;
         for (u8 prefix = first; prefix <= last; ++prefix) {
-            if (ValidPrefix(copy, prefix)) pool[count++] = prefix;
+            if (prefix != SkysplitId && ValidPrefix(copy, prefix)) pool[count++] = prefix;
         }
         if (count) copy.prefix = pool[count == 1 ? 0 : Dice(Stream::BossMagicPrefix, claim)() % count];
     }
@@ -3141,6 +3152,11 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         (!copy.prefix || copy.prefix == static_cast<u8>(UncommonPrefix::Lowcenter)) &&
         ValidPrefix(copy, CounterweightId) && Dice(Stream::BossCounterweightPrefix, claim)() % 3 == 0) {
         copy.prefix = CounterweightId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= SkysplitRules &&
+        (!copy.prefix || copy.prefix == static_cast<u8>(UncommonPrefix::Serrated)) &&
+        ValidPrefix(copy, SkysplitId) && Dice(Stream::BossSkysplitPrefix, claim)() % 3 == 0) {
+        copy.prefix = SkysplitId;
     }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= DuellingMantleRules &&
         !copy.prefix && ValidPrefix(copy, DuellingMantleId) &&

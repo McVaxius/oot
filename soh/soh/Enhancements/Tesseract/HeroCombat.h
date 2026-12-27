@@ -27,6 +27,7 @@ f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver, ColliderI
                                   f32* steadyDamage);
 const Actor* Tesseract_ApplyLeadSteadyHit(PlayState* play, Player* player, u32* grantFrame);
 bool Tesseract_TektiteBodyTakesDamage(const Collider* receiver);
+void Tesseract_HeroObserveSkysplit(PlayState* play, const Collider* receiver, const ColliderInfo* info);
 void Tesseract_HeroDamageLanded(Actor* target);
 void Tesseract_HeroClearShotLanded(Actor* target, u8 healthBefore);
 bool Tesseract_HeroQuickCast(PlayState* play, Player* player);

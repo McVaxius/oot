@@ -34,7 +34,7 @@ enum Effect {
     HammerbeatRecovery = 107, LastSlagShockwave = 108,
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     RelayCleaveStagger = 111, TremorMailImpact = 112,
-    RooksTradeHeal = 113, HeldSparkGuard = 114, BracedVolleyStagger = 115, CounterweightWindup = 116, DuellingMantleMitigation = 118, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
+    RooksTradeHeal = 113, HeldSparkGuard = 114, BracedVolleyStagger = 115, CounterweightWindup = 116, SkysplitStagger = 117, DuellingMantleMitigation = 118, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
     CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123, MeasuredStormMana = 127,
     EdgeKeeperDamage = 128, ForecasterPower = 129, HeldLineDisplacement = 130,
     MoonlitRecoveryCleanse = 131, StormBraceMagic = 132, CinderBankFireDamage = 133, SharedBreathMana = 134, ClearShotMana = 135, AllEffectCount
@@ -95,7 +95,7 @@ enum class UncommonPrefix : u8 {
     Needlewound = 21, Serrated, Longbite, Goblinwise, Rookguard, Sparkguard, Lowcenter, Fletched, Surechoke, Runners
 };
 enum class MagicPrefix : u8 {
-    Guardbreakers = 31, Groundsplit = 33, Braidbound, Brightchannel, Riverchannel, Veilsunder = 37, Warmetal = 38, Ironroot,
+    Guardbreakers = 31, Skysplit, Groundsplit = 33, Braidbound, Brightchannel, Riverchannel, Veilsunder = 37, Warmetal = 38, Ironroot,
     Runeplated = 40
 };
 constexpr int MagicChannelDamage = 3;
@@ -109,6 +109,7 @@ enum class UncommonSuffix : u8 {
 enum class PouchSuffix : u8 { RescueBow = 36, FirstAid = 37, LastRemedy = 52 };
 constexpr int CommonPrefixDamage = 2;
 constexpr u8 TemperedStagger = 6;
+constexpr u8 SkysplitStaggerTicks = 6;
 enum class ArtifactEffect : u8 {
     CanopyPin = 96, MountainFault, SolarAegis, ForgedHorizon, FifthNote,
     CanopyPath = 196, MoltenStep, TwinReflection, ForgeDoor, ReturningChime
@@ -335,6 +336,7 @@ constexpr u8 StingturnRecastUpdates = 12;
 bool WornStingturn();
 constexpr u16 EarlyParryRules = 81;
 constexpr f32 EarlyParrySwordRate = 1.25f;
+u32 WornSkysplitCopy();
 u32 WornEarlyParryCopy();
 u32 WornEdgeKeeperCopy();
 u32 WornForecasterCopy();
