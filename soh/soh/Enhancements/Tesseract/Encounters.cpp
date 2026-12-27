@@ -35,6 +35,7 @@ extern "C" {
 #include "overlays/actors/ovl_Magic_Fire/z_magic_fire.h"
 #include "overlays/actors/ovl_En_Eiyer/z_en_eiyer.h"
 #include "overlays/actors/ovl_En_Firefly/z_en_firefly.h"
+#include "overlays/actors/ovl_En_Ishi/z_en_ishi.h"
 #include "overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "overlays/actors/ovl_En_Wf/z_en_wf.h"
 #include "overlays/effects/ovl_Effect_Ss_KiraKira/z_eff_ss_kirakira.h"
@@ -139,6 +140,7 @@ constexpr u16 CreatureBuriedHookRules = 117;
 constexpr u16 CreatureGuardRules = 119;
 constexpr u16 CreatureSplitShieldRules = 144;
 constexpr u16 CreatureSightRules = 121;
+constexpr u16 CreatureRockGardenRules = 189;
 constexpr u16 CreatureReturningTidesRules = 176;
 constexpr u16 CreatureBrokenMirrorRules = 170;
 constexpr u16 CreatureWovenCageRules = 165;
@@ -147,10 +149,12 @@ constexpr u16 CreatureSafeShoreRules = 180;
 constexpr u16 CreatureFallenCrownRules = 160;
 constexpr u16 CreatureSecondThrustRules = 162;
 constexpr u16 CreatureOffbeatRules = 164;
+constexpr u16 CreatureRaisedHeelRules = 187;
 constexpr u16 CreatureLastWatchRules = 184;
 constexpr u16 CreatureSaltboundRules = 183;
 constexpr u32 SaltboundWetTicks = 120;
 constexpr u16 CreatureGripRules = 174;
+constexpr u16 CreatureHighPerchRules = 188;
 constexpr u32 GripTicks = 90;
 constexpr Color_RGBA8 GripColor{ 239, 156, 86, 255 };
 constexpr s16 FallenCrownTelegraphTicks = 4;
@@ -222,6 +226,7 @@ constexpr u32 UnspentWrathTicks = 150;
 constexpr u8 UnspentWrathCap = 2;
 constexpr Color_RGBA8 UnspentWrathColor{ 255, 92, 73, 255 };
 constexpr Color_RGBA8 HoardedSparkColor{ 255, 108, 34, 255 };
+constexpr Color_RGBA8 WatchtowerColor{ 144, 231, 255, 255 };
 constexpr f32 RicochetSpeed = 7.5f;
 constexpr f32 ThreadSpeed = 8.0f;
 constexpr f32 ThreadRange = 92.0f;
@@ -317,6 +322,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_SECOND_BELL, Forest, "of the Second Bell", "A blocked pulse rings again", "A block can trigger another pulse!" },
     { TESS_CREATURE_BROKEN_TEETH, Forest, "of Broken Teeth", "Spits fragments at low health", "Watch for the scatter!" },
     { TESS_CREATURE_FALLING_LEAF, Fire, "of the Falling Leaf", "Drifts sideways late in its dive", "The dive is veering sideways!" },
+    { TESS_CREATURE_HIGH_PERCH, Fire, "of the High Perch",
+      "Fires from a supported ledge and falls to the stairs after a stagger",
+      "Block the shot or knock it down from the ledge!" },
     { TESS_CREATURE_LONG_SHADOW, Forest, "of the Long Shadow", "A shadow lane slows movement", "Stay clear of the shadow lane!" },
     { TESS_CREATURE_SPLINTERS, Forest, "of Splinters", "A shield impact leaves splinters", "Move away from the shield impact!" },
     { TESS_CREATURE_BRIAR_PATCH, Forest, "of the Briar Patch", "Leaves briars when it backs out", "Watch the ground where it withdrew!" },
@@ -356,6 +364,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_LAST_CINDER, Forest, "of the Last Cinder", "Leaves a marked fire patch on defeat", "Give its last flames room!" },
     { TESS_CREATURE_COLD_WAKE, Forest, "of the Cold Wake", "Leaves a field that weakens Fire hits on defeat", "Use Fire outside its cold wake!" },
     { TESS_CREATURE_FLOOD_MARK, Forest, "of the Flood Mark", "The first Water hit can push the nearby lead back", "Step back before hitting it with Water!" },
+    { TESS_CREATURE_ROCK_GARDEN, Forest, "of the Rock Garden",
+      "At half health, drops two low temporary rocks when the ground has a clear way around",
+      "Go around the rocks or wait for them to disappear!" },
     { TESS_CREATURE_RETURNING_TIDES, Forest, "of Returning Tides",
       "The first Water hit releases a wave that pulls the lead if blocked", "Step out of the blue wave. Blocking it can pull you closer!" },
     { TESS_CREATURE_DRY_WELLSPRING, Forest, "of the Dry Wellspring", "Marked claws drain mana after a recent cast", "Guard its marked claws after casting!" },
@@ -627,6 +638,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_WINDING_THREAD, Forest, "of the Winding Thread",
       "An active slowing tether lets its follow-up reach farther",
       "Block or dodge the first tether to prevent a longer follow-up!" },
+    { TESS_CREATURE_RAISED_HEEL, Forest, "of the Raised Heel",
+      "A leaping kick staggers its victim but leaves it off balance",
+      "Dodge the rising feet! If the kick lands, strike while it recovers." },
     { TESS_CREATURE_LAST_WATCH, Forest, "of the Last Watch",
       "Sees through the mist of fallen packmates once alone",
       "Hide in the mist until the last packmate falls. Solid cover always works!" },
@@ -650,6 +664,13 @@ struct Member {
 };
 enum class SparkFlight : u8 { Unregistered, Plain, Fire };
 enum class BorrowedMoment : u8 { Idle, Challenged, Released, Ready };
+struct HoardedSparkAim {
+    Actor* target = nullptr;
+    u32 watchtowerCopy = 0;
+    u8 fighter = TESS_RECRUIT_COUNT;
+    bool marked = false;
+};
+
 struct CreatureHazard {
     ColliderCylinder collider{};
     Vec3f point{};
@@ -661,6 +682,8 @@ struct CreatureHazard {
     bool returning = false;
     bool registered = false;
     SparkFlight spark = SparkFlight::Unregistered;
+    HoardedSparkAim sparkAim{};
+    u32 sparkReleaseFrame = 0;
     bool windingThreadFollowup = false;
     u8 sparkTarget = TESS_RECRUIT_COUNT;
     bool accepted = false;
@@ -766,6 +789,8 @@ struct FairFight {
     u8 lastFighter = TESS_RECRUIT_COUNT;
     bool spent = false;
 };
+
+enum class HighPerchPhase : u8 { Ready, Approaching, Seated, Dropping, Spent };
 
 struct Encounter {
     const PackRoom* room = nullptr;
@@ -882,6 +907,8 @@ struct Encounter {
     bool suddenSilenceGuard = false;
     bool suddenSilenceActive = false;
     bool hoardedSpark = false;
+    HoardedSparkAim sparkWindup{};
+    HoardedSparkAim sparkPrior{};
     BorrowedMoment borrowedMoment = BorrowedMoment::Idle;
     Vec3f drumNeedleOrigin{};
     f32 needleRise = 0.0f;
@@ -917,6 +944,10 @@ struct Encounter {
         const Actor* recipient = nullptr;
         u8 fighter = TESS_RECRUIT_COUNT;
         bool followup = false;
+        const Actor* pullOwner = nullptr;
+        u32 pullUntil = 0;
+        const Actor* salveWearer = nullptr;
+        u32 salveCopy = 0;
     } windingThread{};
     struct {
         const Actor* recipient = nullptr;
@@ -936,6 +967,12 @@ struct Encounter {
     u8 poisonFrames[TESS_RECRUIT_COUNT]{};
     bool strongPoison[TESS_RECRUIT_COUNT]{};
     StingerDive stingerDive{};
+    struct {
+        HighPerchPhase phase = HighPerchPhase::Ready;
+        Vec3f dartFrom{}, dartStep{};
+        u32 started = 0, retryAt = 0, nextShot = 0, dartFrame = 0, observed = 0;
+        u8 tell = 0;
+    } highPerch;
     bool patientPoisonArmed = false;
     bool powerDrainSpent = false;
     WaitingBlade waitingBlade{};
@@ -961,6 +998,7 @@ struct Encounter {
     const Actor* ashFire = nullptr;
     bool temperedAsh = false;
     bool floodReleased = false;
+    bool rockGardenSpent = false;
     struct {
         CreatureHazard wave{};
         u32 registeredFrame = 0;
@@ -1091,7 +1129,7 @@ bool IsSonicPulseCast(TesseractCreatureAffix id) {
 bool IsCreatureCast(TesseractCreatureAffix id) {
     if (id == TESS_CREATURE_DRUM_NEEDLE || IsWolfosChannel(id)) return true;
     if (id == TESS_CREATURE_MOTESPUN) return true;
-    if (id == TESS_CREATURE_HARVEST_MOON) return true;
+    if (id == TESS_CREATURE_HARVEST_MOON || id == TESS_CREATURE_HIGH_PERCH) return true;
     if (id == TESS_CREATURE_SNARELINE || id == TESS_CREATURE_SAFE_SHORE) return true;
     return IsArcingStoneCast(id) ||
            IsSonicPulseCast(id) || (id >= TESS_CREATURE_GRAVELSPITTING && id <= TESS_CREATURE_RICOCHETING) ||
@@ -1263,6 +1301,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureSplitShieldRules && affix.id == TESS_CREATURE_SPLIT_SHIELD) continue;
         if (save.rulesVersion < CreatureShelteringRules && affix.id == TESS_CREATURE_SHELTERING) continue;
         if (save.rulesVersion < CreatureSightRules && affix.id == TESS_CREATURE_LOST_TRAIL) continue;
+        if (save.rulesVersion < CreatureRockGardenRules && affix.id == TESS_CREATURE_ROCK_GARDEN) continue;
         if (save.rulesVersion < CreatureReturningTidesRules && affix.id == TESS_CREATURE_RETURNING_TIDES) continue;
         if (save.rulesVersion < CreatureBrokenMirrorRules && affix.id == TESS_CREATURE_BROKEN_MIRROR) continue;
         if (save.rulesVersion < CreatureWovenCageRules && affix.id == TESS_CREATURE_WOVEN_CAGE) continue;
@@ -1271,9 +1310,11 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureFallenCrownRules && affix.id == TESS_CREATURE_FALLEN_CROWN) continue;
         if (save.rulesVersion < CreatureSecondThrustRules && affix.id == TESS_CREATURE_SECOND_THRUST) continue;
         if (save.rulesVersion < CreatureOffbeatRules && affix.id == TESS_CREATURE_OFFBEAT) continue;
+        if (save.rulesVersion < CreatureRaisedHeelRules && affix.id == TESS_CREATURE_RAISED_HEEL) continue;
         if (save.rulesVersion < CreatureLastWatchRules && affix.id == TESS_CREATURE_LAST_WATCH) continue;
         if (save.rulesVersion < CreatureSaltboundRules && affix.id == TESS_CREATURE_SALTBOUND) continue;
         if (save.rulesVersion < CreatureGripRules && affix.id == TESS_CREATURE_GRIP) continue;
+        if (save.rulesVersion < CreatureHighPerchRules && affix.id == TESS_CREATURE_HIGH_PERCH) continue;
         if (save.rulesVersion < CreatureSilentHuntRules && affix.id == TESS_CREATURE_SILENT_HUNT) continue;
         if (save.rulesVersion < CreatureRestlessRules && affix.id == TESS_CREATURE_RESTLESS) continue;
         if (save.rulesVersion < CreatureQuickResetRules && affix.id == TESS_CREATURE_QUICK_RESET) continue;
@@ -1705,6 +1746,9 @@ void Register() {
         if (ptr == current.fairFight.fire) current.fairFight.fire = nullptr;
         if (ptr == current.fairFight.spin) current.fairFight.spin = nullptr;
         if (ptr == current.chaser.target) current.chaser = {};
+        if (ptr == current.sparkPrior.target) current.sparkPrior = {};
+        if (ptr == current.sparkWindup.target) current.sparkWindup.target = nullptr;
+        if (ptr == current.hazards[0].sparkAim.target) current.hazards[0].sparkAim = {};
         if (ptr == current.pouchSupply.actor) current.pouchSupply = {};
         if (ptr == current.markedPrey.actor) current.markedPrey = {};
         if (ptr == current.potionWatch.actor) {
@@ -1736,6 +1780,7 @@ void Register() {
             }
             if (m == &current.members[0]) {
                 current.stingerDive = {};
+                current.highPerch = {};
                 current.motespun = {};
                 current.buriedHook = {};
                 current.returningTides = {};
@@ -1752,6 +1797,8 @@ void Register() {
                 }
                 current.patientPoisonArmed = false;
                 current.hoardedSpark = false;
+                current.sparkWindup = {};
+                current.sparkPrior = {};
                 current.borrowedMoment = BorrowedMoment::Idle;
                 current.waitingBlade = {};
                 current.shortFuse = {};
@@ -3333,6 +3380,18 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
         if (id == TESS_CREATURE_HOARDED_SPARK && hazard.registered && hazard.spark == SparkFlight::Unregistered) {
             hazard.spark = current.hoardedSpark ? SparkFlight::Fire : SparkFlight::Plain;
             current.hoardedSpark = !current.hoardedSpark;
+            if (hazard.spark == SparkFlight::Plain) {
+                current.sparkPrior = hazard.sparkAim;
+            } else {
+                current.sparkPrior = {};
+                auto& aim = hazard.sparkAim;
+                if (aim.watchtowerCopy && aim.watchtowerCopy == TesseractGear::WornWatchtowerCopy() &&
+                    aim.target && RiphunterFighter(play, aim.fighter) == aim.target) {
+                    DefenseSparks(play, aim.target, WatchtowerColor);
+                } else {
+                    aim.watchtowerCopy = 0;
+                }
+            }
         }
         return;
     }
@@ -4056,6 +4115,11 @@ static bool HookRecipient(PlayState* play, const Actor* target) {
            std::fabs(target->world.pos.y - target->floorHeight) <= 1.0f;
 }
 
+static bool RaisedHeelContact(const EnWf* wolf, u32 frame) {
+    return wolf->heelStrike && wolf->action == WOLFOS_ACTION_RAISED_HEEL && !wolf->actor.freezeTimer &&
+           frame - wolf->affixClawFrame == 1u;
+}
+
 extern "C" bool Tesseract_CreatureDodgeAttackReaches(PlayState* play, const Collider* attack) {
     // These attacks require receiver-specific line, footprint, or reservation rules.
     for (const auto& segment : current.snareline.segments) {
@@ -4078,6 +4142,11 @@ extern "C" bool Tesseract_CreatureDodgeAttackReaches(PlayState* play, const Coll
         if (attack == &wolf->colliderSpheres.base) {
             const auto affix = Tesseract_CreatureAffix(attack->actor);
             const u32 frame = play->gameplayFrames;
+            if (affix == TESS_CREATURE_RAISED_HEEL &&
+                (wolf->heelStrike || wolf->action == WOLFOS_ACTION_RAISED_HEEL)) {
+                return RaisedHeelContact(wolf, frame) && CastOwnerActive(play, attack->actor) &&
+                       FormationCombatLive(play) && WolfosSight(play, *attack->actor, GET_PLAYER(play)->actor);
+            }
             if (affix == TESS_CREATURE_LAST_WATCH) {
                 return CastOwnerActive(play, attack->actor) && FormationCombatLive(play) && !play->roomCtx.status &&
                        LastWatchSight(play, *attack->actor, GET_PLAYER(play)->actor);
@@ -4093,8 +4162,286 @@ extern "C" bool Tesseract_CreatureDodgeAttackReaches(PlayState* play, const Coll
     return true;
 }
 
+namespace {
+constexpr Vec3f HighPerchSite{ -112.0f, 200.0f, 300.0f };
+constexpr Vec3f HighPerchStair{ -72.0f, 125.0f, 300.0f };
+constexpr f32 HighPerchFlySpeed = 4.5f;
+constexpr f32 HighPerchDropSpeed = 3.0f;
+constexpr u8 HighPerchTellTicks = 18;
+constexpr Color_RGBA8 HighPerchColor{ 255, 177, 100, 255 };
+
+bool HighPerchLive(PlayState* play, const Actor* keese) {
+    return play && keese && keese->id == ACTOR_EN_FIREFLY &&
+           Tesseract_CreatureAffix(keese) == TESS_CREATURE_HIGH_PERCH && !play->roomCtx.status &&
+           CastOwnerActive(play, keese) && FormationCombatLive(play) &&
+           !keese->freezeTimer && !(keese->flags & ACTOR_FLAG_ATTACHED_TO_ARROW);
+}
+
+bool HighPerchFloor(PlayState* play, Vec3f point) {
+    const f32 y = point.y;
+    return SafeFloor(play, point, true) && std::fabs(point.y - y) <= 2.0f;
+}
+
+bool HighPerchPad(PlayState* play, const Vec3f& point) {
+    if (!HighPerchFloor(play, point)) return false;
+    for (s32 i = 0; i < 4; ++i) {
+        if (!HighPerchFloor(play, Along(point, static_cast<s16>(i * 0x4000), 5.0f))) return false;
+    }
+    return true;
+}
+
+bool HighPerchPositionClear(PlayState* play, const Actor* keese, const Vec3f& point) {
+    for (const auto category : { ACTORCAT_PLAYER, ACTORCAT_ENEMY, ACTORCAT_NPC, ACTORCAT_PROP, ACTORCAT_BG }) {
+        for (const auto* other = play->actorCtx.actorLists[category].head; other; other = other->next) {
+            if (other == keese || !other->update || (other->room >= 0 && other->room != keese->room) ||
+                std::fabs(other->world.pos.y - point.y) > 30.0f) continue;
+            const f32 clearance = 10.0f + std::max(12.0f, static_cast<f32>(other->colChkInfo.cylRadius));
+            if (SQ(other->world.pos.x - point.x) + SQ(other->world.pos.z - point.z) < SQ(clearance)) return false;
+        }
+    }
+    return true;
+}
+
+bool HighPerchSeated(PlayState* play, const Actor* keese) {
+    return (keese->bgCheckFlags & (BGCHECKFLAG_GROUND_STRICT | BGCHECKFLAG_WALL | BGCHECKFLAG_CEILING |
+                                  BGCHECKFLAG_WATER)) == BGCHECKFLAG_GROUND_STRICT &&
+           keese->floorPoly && keese->floorBgId == BGCHECK_SCENE &&
+           std::fabs(keese->world.pos.y - HighPerchSite.y) <= 1.0f &&
+           SQ(keese->world.pos.x - HighPerchSite.x) + SQ(keese->world.pos.z - HighPerchSite.z) <= SQ(2.0f) &&
+           HighPerchFloor(play, keese->world.pos);
+}
+
+// The checked flight segment encloses the native 10-unit background wall probe.
+bool HighPerchFlightStepClear(PlayState* play, Vec3f from, Vec3f to) {
+    from.y += 14.0f;
+    to.y += 14.0f;
+    const f32 radius = 10.0f + Math_Vec3f_DistXYZ(&from, &to) * 0.25f;
+    for (const f32 fraction : { 0.25f, 0.75f }) {
+        Vec3f sample{ from.x + (to.x - from.x) * fraction, from.y + (to.y - from.y) * fraction,
+                      from.z + (to.z - from.z) * fraction };
+        if (BgCheck_SphVsFirstPoly(&play->colCtx, &sample, radius)) return false;
+    }
+    return true;
+}
+
+void LeaveHighPerch(PlayState* play) {
+    auto& perch = current.highPerch;
+    perch = {};
+    perch.retryAt = play->gameplayFrames + 48u;
+    current.hazards[0] = {};
+}
+
+Vec3f HighPerchMuzzle(const Actor& keese) {
+    auto point = keese.world.pos;
+    point.y += 38.0f;
+    return point;
+}
+
+s16 HighPerchAim(PlayState* play, const Actor& keese, Vec3f& step) {
+    const auto* player = GET_PLAYER(play);
+    const auto& lead = player->actor;
+    const f32 vertical = keese.world.pos.y - lead.world.pos.y;
+    if (vertical < 38.0f || vertical > 96.0f || !(lead.bgCheckFlags & BGCHECKFLAG_GROUND) ||
+        player->cylinder.dim.height < 16 || !HighPerchFloor(play, lead.world.pos)) return 0;
+    auto start = HighPerchMuzzle(keese);
+    auto aim = lead.world.pos;
+    const auto& body = player->cylinder.dim;
+    aim.y += static_cast<f32>(body.yShift) + std::min(31.0f, static_cast<f32>(body.height) * 0.55f);
+    const f32 range = Math_Vec3f_DistXZ(&start, &aim);
+    if (range < 75.0f || range > 155.0f || !CreatureCueVisible(play, start, 2.0f) ||
+        !ClearLine(play, play->view.eye, start)) return 0;
+    const auto life = static_cast<s16>(std::ceil(Math_Vec3f_DistXYZ(&start, &aim) / 16.0f));
+    const f32 fraction = 1.0f / static_cast<f32>(life);
+    step = { (aim.x - start.x) * fraction, (aim.y - start.y) * fraction, (aim.z - start.z) * fraction };
+    for (s16 tick = 0; tick < life; ++tick) {
+        const Vec3f next{ start.x + step.x, start.y + step.y, start.z + step.z };
+        if (!NeedleStepClear(play, start, next)) return 0;
+        start = next;
+    }
+    return life;
+}
+
+void TickHighPerchShot(PlayState* play, Actor* actor) {
+    auto& perch = current.highPerch;
+    auto& shot = current.hazards[0];
+    const u32 frame = play->gameplayFrames;
+    if (shot.registered) {
+        const auto flags = shot.collider.base.atFlags;
+        shot.registered = false;
+        if ((flags & (AT_HIT | AT_BOUNCED)) || shot.accepted || frame - perch.dartFrame != 1u) shot.ticks = 0;
+    }
+    if (shot.ticks) {
+        const auto& step = perch.dartStep;
+        const Vec3f next{ shot.point.x + step.x, shot.point.y + step.y, shot.point.z + step.z };
+        if (!NeedleStepClear(play, shot.point, next)) {
+            shot.ticks = 0;
+            return;
+        }
+        perch.dartFrom = shot.point;
+        perch.dartFrame = frame;
+        shot.point = next;
+        --shot.ticks;
+        shot.collider.dim.yShift = -NeedleHalfHeight;
+        Strike(play, shot, NeedleRadius, 2 * NeedleHalfHeight, 4, true);
+        if (shot.registered) Mark(play, next, HighPerchColor);
+        else shot.ticks = 0;
+        return;
+    }
+    if (static_cast<s32>(frame - perch.nextShot) < 0) return;
+    Vec3f step{};
+    const s16 life = HighPerchAim(play, *actor, step);
+    if (!life) {
+        perch.tell = 0;
+        return;
+    }
+    auto muzzle = HighPerchMuzzle(*actor);
+    if (perch.tell == 0) {
+        Audio_PlayActorSound2(actor, NA_SE_EN_FFLY_ATTACK);
+        Tesseract_CreatureTell(play, actor);
+    }
+    if (perch.tell % 3u == 0) Mark(play, muzzle, HighPerchColor);
+    if (++perch.tell < HighPerchTellTicks) return;
+    perch.tell = 0;
+    perch.nextShot = frame + 58u;
+    auto aim = GET_PLAYER(play)->actor.world.pos;
+    if (StartHazard(play, actor, shot, muzzle, Math_Vec3f_Yaw(&muzzle, &aim), life)) {
+        perch.dartStep = step;
+        Audio_PlayActorSound2(actor, NA_SE_IT_ARROW_SHOT);
+    }
+}
+
+bool HighPerchDartContact(PlayState* play, const Collider* attack, const Collider* receiver) {
+    auto& shot = current.hazards[0];
+    const auto& perch = current.highPerch;
+    if (!HighPerchLive(play, attack->actor) || perch.phase != HighPerchPhase::Seated || !shot.registered ||
+        play->gameplayFrames - perch.dartFrame != 1u || !HighPerchSeated(play, attack->actor) ||
+        !NeedleStepClear(play, perch.dartFrom, shot.point)) return false;
+    const auto* player = GET_PLAYER(play);
+    if (receiver != &player->cylinder.base && receiver != &player->shieldQuad.base) return false;
+    if (receiver->actor != &player->actor ||
+        !ClearLine(play, shot.point, player->actor.focus.pos)) return false;
+    // Both shapes on the same target remain eligible for the native shield/body decision.
+    shot.accepted = true;
+    return true;
+}
+} // namespace
+
+extern "C" bool Tesseract_StartKeeseHighPerch(PlayState* play, Actor* keese) {
+    if (!HighPerchLive(play, keese)) return false;
+    auto& perch = current.highPerch;
+    if (perch.phase != HighPerchPhase::Ready || static_cast<s32>(play->gameplayFrames - perch.retryAt) < 0) {
+        return false;
+    }
+    const auto& lead = GET_PLAYER(play)->actor;
+    if (std::fabs(lead.world.pos.x) > 150.0f || lead.world.pos.z < 150.0f || lead.world.pos.z > 470.0f ||
+        !HighPerchPad(play, HighPerchSite) || !HighPerchPad(play, HighPerchStair) ||
+        !HighPerchPositionClear(play, keese, HighPerchSite)) return false;
+    auto from = keese->world.pos;
+    from.y += 14.0f;
+    auto to = HighPerchSite;
+    to.y += 14.0f;
+    if (!ClearLine(play, from, to)) return false;
+    perch.phase = HighPerchPhase::Approaching;
+    perch.started = play->gameplayFrames;
+    return true;
+}
+
+extern "C" TesseractKeesePerchMotion Tesseract_KeeseHighPerchStep(PlayState* play, Actor* keese, Vec3f* goal,
+                                                                f32* speed) {
+    auto& perch = current.highPerch;
+    if (!HighPerchLive(play, keese)) {
+        LeaveHighPerch(play);
+        return TESS_KEESE_PERCH_LEAVE;
+    }
+    const u32 frame = play->gameplayFrames;
+    const bool seated = HighPerchSeated(play, keese);
+    if (perch.phase == HighPerchPhase::Approaching && seated) {
+        perch.phase = HighPerchPhase::Seated;
+        perch.nextShot = frame + 8u;
+    }
+    if (perch.phase == HighPerchPhase::Seated && seated) {
+        auto site = HighPerchSite;
+        if (Actor_WorldDistXZToPoint(&GET_PLAYER(play)->actor, &site) <= 225.0f) {
+            if (frame - perch.observed != 1u) perch.tell = 0;
+            perch.observed = frame;
+            TickHighPerchShot(play, keese);
+            return TESS_KEESE_PERCH_HOLD;
+        }
+    }
+    if (perch.phase == HighPerchPhase::Approaching && frame - perch.started < 140u &&
+        !(keese->bgCheckFlags & (BGCHECKFLAG_WALL | BGCHECKFLAG_CEILING))) {
+        auto from = keese->world.pos;
+        auto to = HighPerchSite;
+        to.y -= 0.5f;
+        const f32 distance = Math_Vec3f_DistXYZ(&from, &to);
+        const f32 stepScale = static_cast<f32>(R_UPDATE_RATE) * 0.5f;
+        if (stepScale > 0.0f && distance > 0.05f) {
+            *speed = std::min(HighPerchFlySpeed, distance / stepScale);
+            const f32 fraction = *speed * stepScale / distance;
+            const Vec3f next{ from.x + (to.x - from.x) * fraction, from.y + (to.y - from.y) * fraction,
+                              from.z + (to.z - from.z) * fraction };
+            if (HighPerchFlightStepClear(play, from, next) && HighPerchPositionClear(play, keese, HighPerchSite)) {
+                *goal = to;
+                return TESS_KEESE_PERCH_FLY;
+            }
+        }
+    }
+    LeaveHighPerch(play);
+    return TESS_KEESE_PERCH_LEAVE;
+}
+
+extern "C" void Tesseract_InterruptKeeseHighPerch(PlayState* play, Actor* keese, bool stunned) {
+    auto& perch = current.highPerch;
+    if (perch.phase != HighPerchPhase::Approaching && perch.phase != HighPerchPhase::Seated) return;
+    if (stunned && perch.phase == HighPerchPhase::Seated && HighPerchLive(play, keese) &&
+        HighPerchSeated(play, keese) && HighPerchPad(play, HighPerchStair) &&
+        HighPerchPositionClear(play, keese, HighPerchStair)) {
+        perch.phase = HighPerchPhase::Dropping;
+        perch.started = play->gameplayFrames;
+        current.hazards[0] = {};
+        return;
+    }
+    LeaveHighPerch(play);
+}
+
+extern "C" bool Tesseract_KeeseHighPerchDrop(PlayState* play, Actor* keese, s16* yaw, f32* speed) {
+    auto& perch = current.highPerch;
+    if (keese != current.members[0].actor || perch.phase != HighPerchPhase::Dropping) return false;
+    auto from = keese->world.pos;
+    auto landing = HighPerchStair;
+    landing.y = from.y;
+    const f32 distance = Math_Vec3f_DistXZ(&from, &landing);
+    *speed = 0.0f;
+    *yaw = keese->world.rot.y;
+    if ((keese->bgCheckFlags & BGCHECKFLAG_GROUND_STRICT) &&
+        std::fabs(keese->world.pos.y - HighPerchStair.y) <= 2.0f && distance <= 3.0f &&
+        HighPerchFloor(play, keese->world.pos)) {
+        perch.phase = HighPerchPhase::Spent;
+        Tesseract_CreatureTell(play, keese);
+        return true;
+    }
+    const f32 stepScale = static_cast<f32>(R_UPDATE_RATE) * 0.5f;
+    if (!HighPerchLive(play, keese) || !HighPerchPad(play, HighPerchStair) ||
+        !HighPerchPositionClear(play, keese, HighPerchStair) || stepScale <= 0.0f ||
+        play->gameplayFrames - perch.started >= 32u ||
+        (keese->bgCheckFlags & (BGCHECKFLAG_WALL | BGCHECKFLAG_CEILING))) {
+        perch.phase = HighPerchPhase::Spent;
+        return true;
+    }
+    if (distance <= 0.5f) return true;
+    *yaw = Math_Vec3f_Yaw(&from, &landing);
+    const f32 travel = std::min(HighPerchDropSpeed * stepScale, distance);
+    auto next = Along(from, *yaw, travel);
+    next.y += std::max(keese->velocity.y + keese->gravity, keese->minVelocityY) * stepScale;
+    if (HighPerchFlightStepClear(play, from, next)) *speed = travel / stepScale;
+    else perch.phase = HighPerchPhase::Spent;
+    return true;
+}
+
 extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Collider* receiver) {
     const Actor* target = receiver->actor;
+    if (current.affix && current.affix->id == TESS_CREATURE_HIGH_PERCH &&
+        attack == &current.hazards[0].collider.base) return HighPerchDartContact(gPlayState, attack, receiver);
     if (attack && attack->actor && attack->actor->id == ACTOR_EN_ARROW) {
         const auto& arrow = *reinterpret_cast<const EnArrow*>(attack->actor);
         if (arrow.tesseractMirrorCaster && attack == &arrow.collider.base) {
@@ -4199,6 +4546,11 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
         const auto affix = Tesseract_CreatureAffix(attack->actor);
         const u32 frame = gPlayState->gameplayFrames;
         // Claws registered on the last visible update still need a clear path at contact.
+        if (affix == TESS_CREATURE_RAISED_HEEL && attack == &wolf->colliderSpheres.base &&
+            (wolf->heelStrike || wolf->action == WOLFOS_ACTION_RAISED_HEEL)) {
+            return target && RaisedHeelContact(wolf, frame) && CastOwnerActive(gPlayState, attack->actor) &&
+                   FormationCombatLive(gPlayState) && WolfosSight(gPlayState, *attack->actor, *target);
+        }
         if (affix == TESS_CREATURE_LAST_WATCH && attack == &wolf->colliderSpheres.base) {
             auto* play = gPlayState;
             return target && CastOwnerActive(play, attack->actor) && FormationCombatLive(play) &&
@@ -4316,14 +4668,23 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
     return x * x + z * z >= inner * inner && x * x + z * z <= outer * outer;
 }
 
+static void DropRockGarden(PlayState* play, Actor* wolf);
+
 extern "C" void Tesseract_CreatureLowHealthHit(PlayState* play, Actor* actor, u8 previousHealth) {
     const auto affix = Tesseract_CreatureAffix(actor);
-    if ((affix != TESS_CREATURE_WRATHFUL && affix != TESS_CREATURE_PANICKED && affix != TESS_CREATURE_BEACON) ||
-        !InRoom(play, *current.room)) return;
+    if ((affix != TESS_CREATURE_WRATHFUL && affix != TESS_CREATURE_PANICKED && affix != TESS_CREATURE_BEACON &&
+         affix != TESS_CREATURE_ROCK_GARDEN) || !InRoom(play, *current.room)) return;
 
     const u8 half = current.members[0].maxHealth / 2;
     if (previousHealth <= half || actor->colChkInfo.health > half ||
         (affix == TESS_CREATURE_PANICKED && current.lowHealthUntil)) return;
+    if (affix == TESS_CREATURE_ROCK_GARDEN) {
+        if (!current.rockGardenSpent) {
+            current.rockGardenSpent = true;
+            DropRockGarden(play, actor);
+        }
+        return;
+    }
     if (affix == TESS_CREATURE_BEACON) {
         SendBeacon(play, actor);
         return;
@@ -4513,6 +4874,15 @@ extern "C" f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* a
             (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
             !CastOwnerActive(play, attack->actor) || RiphunterFighter(play, shot.sparkTarget) != target) return damage;
         shot.accepted = true;
+        const auto& aim = shot.sparkAim;
+        if (aim.watchtowerCopy && aim.target == target && aim.fighter == shot.sparkTarget &&
+            play->gameplayFrames - shot.sparkReleaseFrame < TesseractGear::WatchtowerTicks &&
+            aim.watchtowerCopy == TesseractGear::WornWatchtowerCopy()) {
+            // The Fire rider is added after the physical guard.
+            constexpr f32 guard = TesseractGear::WatchtowerPhysicalGuard;
+            damage = std::max(0.0f, damage - guard);
+            if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage = std::max(0.0f, *steadyDamage - guard);
+        }
     } else if (ring ? !InRoom(play, *current.room) : !MixedCreatureSlash(play, attack, target, id)) {
         return damage;
     }
@@ -4558,6 +4928,7 @@ static void ApplyTimedSlow(PlayState* play, const Actor* wearer, u8 fighter, int
     auto& until = current.frostSlowUntil[fighter];
     auto& recovery = current.spareStep[fighter];
     const u32 copy = accepted ? TesseractGear::WornSpareStepCopy(fighter) : 0;
+    if (current.windingThread.fighter == fighter) current.windingThread.pullUntil = 0;
     const bool stillSlowed = until && static_cast<s32>(until - frame) > 0;
     if (copy && recovery.wearer == wearer && recovery.copy == copy &&
         !stillSlowed && frame - recovery.until < SpareStepWindow) {
@@ -4703,6 +5074,90 @@ extern "C" bool Tesseract_ReturningTidesPull(PlayState* play, Player* player) {
     return true;
 }
 
+extern "C" bool Tesseract_RockGardenLive(PlayState* play, s8 room) {
+    if (!play || play != gPlayState || play->roomCtx.status || room != play->roomCtx.curRoom.num ||
+        !FormationCombatLive(play)) return false;
+    const auto* wolf = current.members[0].actor;
+    return Tesseract_CreatureAffix(wolf) == TESS_CREATURE_ROCK_GARDEN && CastOwnerActive(play, wolf);
+}
+
+static bool RockGardenFootprint(PlayState* play, const Actor* wolf, Vec3f point) {
+    if (!HookFloor(play, point) || !CrossfireSpace(play, wolf, point, point)) return false;
+    for (u8 fighter : gSaveContext.ship.tesseract.activeParty) {
+        const auto* ally = Tesseract_ActiveCompanion(fighter);
+        if (ally && ally->update && ally->room == wolf->room && fighter != TESS_RECRUIT_NAVI &&
+            std::fabs(ally->world.pos.y - point.y) < 48.0f &&
+            std::hypot(ally->world.pos.x - point.x, ally->world.pos.z - point.z) < 34.0f) return false;
+    }
+    for (int i = 0; i < 8; ++i) {
+        if (!HookFloor(play, Along(point, static_cast<s16>(i * 0x2000), 26.0f))) return false;
+    }
+    point.y += 12.0f;
+    return !BgCheck_SphVsFirstWall(&play->colCtx, &point, 16.0f) &&
+           !BgCheck_SphVsFirstPoly(&play->colCtx, &point, 10.0f);
+}
+
+static bool RockGardenRoute(PlayState* play, const Actor* wolf, const Actor* lead, Vec3f from, Vec3f to) {
+    const f32 length = Math_Vec3f_DistXZ(&from, &to);
+    const s16 yaw = Math_Vec3f_Yaw(&from, &to);
+    const int segments = static_cast<int>(std::ceil(length / 18.0f));
+    auto previous = from;
+    for (int i = 1; i <= segments; ++i) {
+        const auto next = i == segments ? to : Along(from, yaw, length * i / segments);
+        if (!HookCorridor(play, wolf, lead, previous, next)) return false;
+        previous = next;
+    }
+    return true;
+}
+
+static void DropRockGarden(PlayState* play, Actor* wolf) {
+    if (!Tesseract_RockGardenLive(play, wolf->room) || !wolf->colChkInfo.health) return;
+    const auto* lead = &GET_PLAYER(play)->actor;
+    if (!HookRecipient(play, lead)) return;
+
+    auto from = lead->world.pos;
+    auto owner = wolf->world.pos;
+    const f32 range = Math_Vec3f_DistXZ(&from, &owner);
+    if (range < 112.0f || range > 200.0f || std::fabs(from.y - owner.y) > 8.0f) return;
+
+    const s16 yaw = Math_Vec3f_Yaw(&from, &owner);
+    const s16 side = static_cast<s16>(yaw + 0x4000);
+    const auto center = Along(from, yaw, 48.0f);
+    const Vec3f spots[] = { Along(center, side, -11.0f), Along(center, side, 11.0f) };
+    for (const auto& spot : spots) {
+        if (!RockGardenFootprint(play, wolf, spot)) return;
+    }
+    bool bypass = false;
+    for (const f32 offset : { -56.0f, 56.0f }) {
+        const auto entry = Along(Along(from, yaw, 20.0f), side, offset);
+        const auto beyond = Along(Along(from, yaw, 84.0f), side, offset);
+        if (RockGardenRoute(play, wolf, lead, from, entry) && RockGardenRoute(play, wolf, lead, entry, beyond)) {
+            bypass = true;
+            break;
+        }
+    }
+    if (!bypass) return;
+
+    EnIshi* rocks[2]{};
+    for (size_t i = 0; i < ARRAY_COUNT(spots); ++i) {
+        const auto& p = spots[i];
+        // Small native rock. The checked floor supplies Y and nonzero yaw avoids the stock random draw.
+        rocks[i] = reinterpret_cast<EnIshi*>(
+            Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ISHI, p.x, p.y, p.z, 0, static_cast<s16>(i ? 0x3000 : 0x1000), 0, 0x20));
+        if (!rocks[i] || !rocks[i]->actor.update || rocks[i]->actor.init) {
+            for (auto* rock : rocks) {
+                if (rock && rock->actor.update) Actor_Kill(&rock->actor);
+            }
+            return;
+        }
+    }
+    for (auto* rock : rocks) {
+        EnIshi_EnableGardenRock(rock, play);
+        Mark(play, rock->actor.world.pos, { 229, 190, 138, 255 });
+    }
+    Tesseract_CreatureTell(play, wolf);
+}
+
 static bool HookDestination(PlayState* play, Actor* target, f32 pull, Vec3f& displacement) {
     auto* wolf = current.members[0].actor;
     if (!HookLive(play, wolf) || !HookRecipient(play, target) || !(pull > 0.0f) ||
@@ -4727,6 +5182,72 @@ static bool HookDestination(PlayState* play, Actor* target, f32 pull, Vec3f& dis
     const f32 remaining = Math_Vec3f_DistXZ(&wolf->world.pos, &end);
     if (!(remaining >= 33.0f && remaining < range) || !HookCorridor(play, wolf, target, start, end)) return false;
     return target == &GET_PLAYER(play)->actor || Tesseract_PilotStep(play, *target, end);
+}
+
+static bool WindingThreadPullLive(PlayState* play, const Actor* owner, u8 fighter, const Actor* target) {
+    const auto& tether = current.windingThread;
+    return play && gSaveContext.ship.tesseract.rulesVersion >= TesseractGear::TetherSalveRules &&
+           target && fighter != TESS_RECRUIT_NONE && fighter != TESS_RECRUIT_NAVI && fighter < TESS_RECRUIT_COUNT &&
+           owner && owner == tether.pullOwner && tether.recipient == target && tether.fighter == fighter &&
+           tether.pullUntil && tether.pullUntil == current.frostSlowUntil[fighter] &&
+           Tesseract_CreatureAffix(owner) == TESS_CREATURE_WINDING_THREAD && WindingThreadActive(play, owner);
+}
+
+static void PullWindingThread(PlayState* play, Actor* owner, u8 fighter, Actor* target) {
+    if (!WindingThreadPullLive(play, owner, fighter, target)) return;
+
+    auto& tether = current.windingThread;
+    tether.pullUntil = 0;
+    if (owner->freezeTimer || !PackLeadStanding(owner) || !HookFloor(play, owner->world.pos) ||
+        !HookRecipient(play, target) || !ClearLine(play, HookMuzzle(*owner), HookMuzzle(*target))) return;
+    auto start = target->world.pos;
+    const f32 distance = Math_Vec3f_DistXZ(&owner->world.pos, &start);
+    if (!(distance > 34.0f && distance <= WindingThreadRange)) return;
+
+    const bool salved = tether.salveCopy && tether.salveCopy == TesseractGear::WornTetherSalveCopy() &&
+                        tether.salveWearer == RiphunterFighter(play, TESS_RECRUIT_RAURU);
+    const f32 pull = salved ? 5.0f : 10.0f;
+    const f32 footing = 1.0f - TesseractGear::SuffixBonus(fighter, TesseractGear::CommonSuffix::FirmGround) * 0.01f;
+    const f32 stability = 1.0f - Tesseract_HammersongResistance(play, fighter, target) * 0.01f;
+    const int protection = Tesseract_HeldLineResistance(play, fighter, target);
+    const f32 length = std::clamp(pull * footing * stability * (1.0f - 0.01f * protection), 0.0f, distance - 34.0f);
+    auto end = start;
+    end.x += (owner->world.pos.x - start.x) * (length / distance);
+    end.z += (owner->world.pos.z - start.z) * (length / distance);
+    if (HookCorridor(play, owner, target, start, end)) Tesseract_PilotStep(play, *target, end);
+}
+
+extern "C" void Tesseract_TetherSalveCommitted(PlayState* play, u8 provider, u8 recipient) {
+    auto& tether = current.windingThread;
+    if (provider != TESS_RECRUIT_RAURU || recipient == provider || tether.salveCopy ||
+        !WindingThreadPullLive(play, tether.pullOwner, recipient, tether.recipient)) return;
+    const u32 copy = TesseractGear::WornTetherSalveCopy();
+    const auto* wearer = RiphunterFighter(play, provider);
+    const u32 frame = play->gameplayFrames;
+    const s32 remaining = static_cast<s32>(tether.pullUntil - frame);
+    if (!copy || !wearer || remaining <= 1) return;
+
+    const u32 oldUntil = tether.pullUntil;
+    tether.pullUntil -= std::min<s32>(3, remaining - 1);
+    tether.salveWearer = wearer;
+    tether.salveCopy = copy;
+    current.frostSlowUntil[recipient] = tether.pullUntil;
+    auto& recovery = current.spareStep[recipient];
+    if (recovery.wearer == tether.recipient && recovery.until == oldUntil) recovery.until = tether.pullUntil;
+}
+
+void TesseractGear::ClearTetherSalveCopy(u32 copy) {
+    auto& tether = current.windingThread;
+    if (copy && tether.salveCopy == copy) {
+        tether.salveCopy = 0;
+        tether.salveWearer = nullptr;
+    }
+}
+
+extern "C" void Tesseract_ClearTetherSalveFighter(u8 fighter) {
+    auto& tether = current.windingThread;
+    if (fighter == tether.fighter) tether.pullUntil = 0;
+    if (fighter == TESS_RECRUIT_RAURU) TesseractGear::ClearTetherSalveCopy(tether.salveCopy);
 }
 
 // The player has already moved when the HP callback runs. Keep only the next grounded flinch step.
@@ -4891,6 +5412,19 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
         OffbeatCounterLanded(play, receiver, info);
         return;
     }
+    if (id == TESS_CREATURE_RAISED_HEEL) {
+        const auto* attack = info->acHit;
+        if (NativeWolfosClaw(attack, info->acHitInfo) && attack->actor == current.members[0].actor &&
+            receiver->ac == attack->actor && !(receiver->acFlags & (AC_HARD | AC_BOUNCED | AC_NO_DAMAGE)) &&
+            (info->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
+            info->acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_KNOCKBACK) {
+            auto* wolf = reinterpret_cast<EnWf*>(attack->actor);
+            if (RaisedHeelContact(wolf, play->gameplayFrames)) {
+                wolf->heelRecovery = 12;
+            }
+        }
+        return;
+    }
     if (id == TESS_CREATURE_STOLEN_BREATH) {
         StolenBreathHit(play, receiver, info);
         return;
@@ -5028,9 +5562,17 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
             Tesseract_ClearRescueLineGrip(fighter);
             return;
         }
+        const bool winding = id == TESS_CREATURE_WINDING_THREAD;
+        if (winding && hazard.windingThreadFollowup) PullWindingThread(play, attack->actor, fighter, target);
         ApplyTimedSlow(play, target, fighter, 40 - TesseractGear::RushingWaterTicks(fighter), guarding, true);
-        if (id == TESS_CREATURE_WINDING_THREAD && !hazard.windingThreadFollowup) {
-            current.windingThread = { target, fighter, false };
+        if (winding && !hazard.windingThreadFollowup) {
+            auto& tether = current.windingThread;
+            tether = { target, fighter, false };
+            if (gSaveContext.ship.tesseract.rulesVersion >= TesseractGear::TetherSalveRules &&
+                fighter != TESS_RECRUIT_NONE && fighter != TESS_RECRUIT_NAVI) {
+                tether.pullUntil = current.frostSlowUntil[fighter];
+                tether.pullOwner = attack->actor;
+            }
             // The stock cooldown outlasts Slow. Only this accepted base shot opens the follow-up.
             reinterpret_cast<EnWf*>(attack->actor)->affixCooldown = 0;
         }
@@ -5728,7 +6270,9 @@ extern "C" u8 Tesseract_ThirdBeatStagger(PlayState* play, const Collider* receiv
            !(receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) &&
            (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
            NativeWolfosClaw(hit->acHit, hit->acHitInfo) && receiver->ac == hit->acHit->actor &&
-           Tesseract_CreatureAffix(receiver->ac) == TESS_CREATURE_THIRD_BEAT &&
+           (Tesseract_CreatureAffix(receiver->ac) == TESS_CREATURE_THIRD_BEAT ||
+            (Tesseract_CreatureAffix(receiver->ac) == TESS_CREATURE_RAISED_HEEL &&
+             RaisedHeelContact(reinterpret_cast<const EnWf*>(receiver->ac), play->gameplayFrames))) &&
            hit->acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_KNOCKBACK ? 8 : 0;
 }
 
@@ -5987,11 +6531,18 @@ extern "C" s32 Tesseract_HearthGiftPoisonResistance(PlayState* play, u8 fighter,
                ? TesseractGear::HearthGiftResistance : 0;
 }
 
+void TesseractGear::InvalidateWatchtowerCopy(u32 copy) {
+    if (current.sparkWindup.watchtowerCopy == copy) current.sparkWindup.watchtowerCopy = 0;
+    auto& aim = current.hazards[0].sparkAim;
+    if (aim.watchtowerCopy == copy) aim.watchtowerCopy = 0;
+}
+
 void TesseractGear::ClearHearthGiftCopy(u32 copy) {
     if (current.hearthGift.copy == copy) current.hearthGift = {};
 }
 
 extern "C" void Tesseract_CreatureAllyRevived(PlayState* play, u8 fighter) {
+    if (play && play == gPlayState) Tesseract_ClearTetherSalveFighter(fighter);
     if (play && play == gPlayState && current.hearthGift.copy &&
         (fighter == TESS_RECRUIT_RAURU || fighter == current.hearthGift.fighter)) {
         current.hearthGift = {};
@@ -9110,6 +9661,15 @@ extern "C" void Tesseract_WindingThreadBegin(PlayState* play, const Actor* actor
     if (!current.windingThread.followup) current.windingThread = {};
 }
 
+static bool CreatureCastGroundReady(PlayState* play, Actor* actor) {
+    if (!CastOwnerActive(play, actor) || actor->freezeTimer ||
+        !(actor->bgCheckFlags & BGCHECKFLAG_GROUND)) return false;
+    auto ground = actor->world.pos;
+    if (!actor->floorPoly || actor->floorPoly->normal.y < 0x4000 || !SafeFloor(play, ground)) return false;
+    const auto property = func_80041EA4(&play->colCtx, actor->floorPoly, actor->floorBgId);
+    return property != FLOOR_PROPERTY_5 && property != FLOOR_PROPERTY_12;
+}
+
 namespace {
 constexpr f32 ShallowDepth = 5.0f;
 constexpr u32 ShallowLifetime = 150;
@@ -9426,16 +9986,11 @@ extern "C" bool Tesseract_BeginSafeShore(PlayState* play, Actor* actor, s16* yaw
 
 extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
-    if (!IsCreatureCast(id) || !CastOwnerActive(play, actor) || actor->freezeTimer ||
-        !(actor->bgCheckFlags & BGCHECKFLAG_GROUND)) return false;
+    if (!IsCreatureCast(id) || !CreatureCastGroundReady(play, actor)) return false;
     auto& lead = GET_PLAYER(play)->actor;
     const auto distance = Math_Vec3f_DistXZ(&actor->world.pos, &lead.world.pos);
     const auto start = CastMuzzle(*actor);
     const auto aim = Vec3f{ lead.world.pos.x, lead.world.pos.y + 27.0f, lead.world.pos.z };
-    auto ground = actor->world.pos;
-    if (!actor->floorPoly || actor->floorPoly->normal.y < 0x4000 || !SafeFloor(play, ground)) return false;
-    const auto property = func_80041EA4(&play->colCtx, actor->floorPoly, actor->floorBgId);
-    if (property == FLOOR_PROPERTY_5 || property == FLOOR_PROPERTY_12) return false;
     if (id == TESS_CREATURE_MOTESPUN) {
         if (distance < 44.0f || distance > 76.0f || !MotespunLive(play, actor) || !ClearLine(play, start, aim) ||
             !Tesseract_HauntboundLane(play, actor, static_cast<s16>(yaw + 0x4000), 12.0f)) return false;
@@ -9513,6 +10068,51 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
     const f32 maximum = id == TESS_CREATURE_SHARDCAST ? 157.0f : stone ? 202.0f : 143.0f;
     return distance >= minimum && distance <= maximum && std::fabs(start.y - aim.y) <= 29.0f &&
            ClearLine(play, start, aim) && ClearLine(play, start, Along(start, yaw, 14.0f));
+}
+
+static bool HoardedSparkRetargetLane(PlayState* play, const Actor& owner, const Actor& target, s16 yaw) {
+    auto muzzle = CastMuzzle(owner);
+    auto aim = target.world.pos;
+    aim.y += 27.0f;
+    const f32 distance = Math_Vec3f_DistXZ(&muzzle, &aim);
+    return distance >= 100.0f && distance <= 194.0f && std::fabs(muzzle.y - aim.y) <= 20.0f &&
+           ClearLine(play, muzzle, aim) && ClearLine(play, muzzle, Along(muzzle, yaw, 18.0f));
+}
+
+extern "C" bool Tesseract_BeginHoardedSpark(PlayState* play, Actor* actor, s16* yaw) {
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_HOARDED_SPARK) return false;
+    const bool ordinary = Tesseract_CreatureCastReady(play, actor, *yaw);
+    if (gSaveContext.ship.tesseract.rulesVersion < TesseractGear::WatchtowerRules) return ordinary;
+
+    auto& pending = current.sparkWindup;
+    pending = {};
+    if (ordinary) {
+        if (!current.hoardedSpark) {
+            auto* lead = RiphunterFighter(play, TESS_RECRUIT_NONE);
+            pending = { lead, 0, TESS_RECRUIT_NONE, lead && Tesseract_NaviMarked(actor) };
+        }
+        return true;
+    }
+
+    const auto& prior = current.sparkPrior;
+    if (!current.hoardedSpark || !prior.target || !CreatureCastGroundReady(play, actor) ||
+        !FormationCombatLive(play) || play->roomCtx.status) return false;
+
+    auto best = std::numeric_limits<f32>::max();
+    for (u8 fighter = 1; fighter < TESS_RECRUIT_COUNT; ++fighter) {
+        if (fighter == TESS_RECRUIT_NAVI) continue;
+        auto* target = RiphunterFighter(play, fighter);
+        if (!target || target == prior.target) continue;
+        const f32 distance = Actor_WorldDistXZToActor(actor, target);
+        const s16 bearing = Actor_WorldYawTowardActor(actor, target);
+        if (distance >= best || !HoardedSparkRetargetLane(play, *actor, *target, bearing)) continue;
+        best = distance;
+        *yaw = bearing;
+        pending = { target, 0, fighter, false };
+    }
+    if (!pending.target) return false;
+    if (prior.marked && Tesseract_NaviMarked(actor)) pending.watchtowerCopy = TesseractGear::WornWatchtowerCopy();
+    return true;
 }
 
 // Movement uses the normal Wolfos integration and background collision pass, never an XZ write.
@@ -9747,7 +10347,21 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
         return;
     }
     if (IsCreatureCast(id)) {
-        if (IsCreatureFieldCast(id) || !Tesseract_CreatureCastReady(play, actor, yaw)) return;
+        HoardedSparkAim sparkAim{};
+        if (id == TESS_CREATURE_HOARDED_SPARK &&
+            gSaveContext.ship.tesseract.rulesVersion >= TesseractGear::WatchtowerRules) {
+            sparkAim = current.sparkWindup;
+            current.sparkWindup = {};
+        }
+        const bool switched = sparkAim.fighter > TESS_RECRUIT_NONE && sparkAim.fighter < TESS_RECRUIT_COUNT;
+        if (switched) {
+            if (!current.hoardedSpark || !sparkAim.target || !CreatureCastGroundReady(play, actor) ||
+                !FormationCombatLive(play) || play->roomCtx.status ||
+                RiphunterFighter(play, sparkAim.fighter) != sparkAim.target ||
+                !HoardedSparkRetargetLane(play, *actor, *sparkAim.target, yaw)) return;
+        } else if (IsCreatureFieldCast(id) || !Tesseract_CreatureCastReady(play, actor, yaw)) {
+            return;
+        }
         if (id == TESS_CREATURE_HARVEST_MOON) {
             ReleaseHarvestMoon(play, actor);
             return;
@@ -9778,6 +10392,10 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
             const bool extended = id == TESS_CREATURE_WINDING_THREAD && WindingThreadActive(play, actor);
             const s16 flight = thread ? (extended ? WindingThreadFlightTicks : ThreadFlightTicks) : 14;
             const bool started = StartHazard(play, actor, hazards[0], origin, yaw, flight);
+            if (started && sparkAim.target) {
+                hazards[0].sparkAim = sparkAim;
+                hazards[0].sparkReleaseFrame = play->gameplayFrames;
+            }
             if (started && id == TESS_CREATURE_WINDING_THREAD) {
                 hazards[0].windingThreadFollowup = current.windingThread.followup;
             }

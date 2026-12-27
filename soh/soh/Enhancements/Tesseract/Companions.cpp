@@ -172,6 +172,11 @@ struct AllyWard {
     u32 breakwaterCopy;
     bool hollowGuardSpent;
     u32 shieldRelayCopy;
+    // Keep the armor recipients after their one-use guard charges retire.
+    u32 forgeRingCopy;
+    Actor* forgeRingLead;
+    Actor* forgeRingPeer;
+    u8 forgeRingPeerId;
     u32 shieldRelayFrame;
     BorrowedShieldGrant borrowed;
     struct {
@@ -373,6 +378,14 @@ struct Fighter {
     Actor* mirrorProjectile;
     Vec3f mirrorHit;
     bool mirrorPending;
+    struct {
+        u32 guardCopy;
+        u32 guardFrame;
+        u32 earnedCopy;
+        u32 earnedFrame;
+        s16 scene;
+        s8 room;
+    } forgeRing;
     Actor* heavyBlock;
     AllyWard shieldStance;
     AllyWard solarWard;
@@ -1983,6 +1996,53 @@ void ResolveMirrorReturn(PlayState* play, Fighter& f) {
     if (aimed) Audio_PlayActorSound2(ball, NA_SE_IT_SHIELD_REFLECT_SW);
     Spark(play, f.mirrorHit, f.kit->color);
     Tesseract_RecordContribution(id, TESS_OUTCOME_GUARD);
+}
+
+bool ForgeRingLive(PlayState* play, Fighter& f) {
+    return !regrouping && !f.down && !f.burst && !Tesseract_TrialRunning() && FieldActive(play) &&
+           f.forgeRing.scene == play->sceneNum && f.forgeRing.room == play->roomCtx.curRoom.num &&
+           LivingAlly(play, TESS_RECRUIT_NABOORU) == &f.actor &&
+           Tesseract_CanUseTechnique(TESS_RECRUIT_NABOORU, TESS_ACTION_L70);
+}
+
+void BeginForgeRingGuard(PlayState* play, Fighter& f) {
+    auto& ring = f.forgeRing;
+    ring.guardCopy = 0;
+    if (f.action != TESS_ACTION_SIGNATURE || !f.signature || f.burst || f.recovery) return;
+    const u32 copy = TesseractGear::WornForgeRingCopy();
+    if (!copy) return;
+    if (ring.scene != play->sceneNum || ring.room != play->roomCtx.curRoom.num) ring = {};
+    ring.scene = play->sceneNum;
+    ring.room = play->roomCtx.curRoom.num;
+    if (!ForgeRingLive(play, f)) return;
+    ring.guardCopy = copy;
+    ring.guardFrame = play->gameplayFrames;
+}
+
+void ForgeRingHeavyBlock(PlayState* play, Fighter& f) {
+    auto& ring = f.forgeRing;
+    const u32 age = play->gameplayFrames - ring.guardFrame;
+    if (ring.guardCopy && age && age <= TesseractGear::ForgeRingGuardTicks && !f.recovery &&
+        f.action == TESS_ACTION_SIGNATURE && f.signature && ForgeRingLive(play, f) &&
+        ring.guardCopy == TesseractGear::WornForgeRingCopy()) {
+        ring.earnedCopy = ring.guardCopy;
+        ring.earnedFrame = play->gameplayFrames;
+    }
+    ring.guardCopy = 0;
+}
+
+void CommitForgeRing(PlayState* play, Fighter& f) {
+    auto& ring = f.forgeRing;
+    auto& stance = f.shieldStance;
+    const u32 age = play->gameplayFrames - ring.earnedFrame;
+    if (ring.earnedCopy && age && age <= TesseractGear::ForgeRingWindow && ForgeRingLive(play, f) &&
+        ring.earnedCopy == TesseractGear::WornForgeRingCopy()) {
+        stance.forgeRingCopy = ring.earnedCopy;
+        stance.forgeRingLead = stance.charges[0].ally;
+        stance.forgeRingPeer = stance.charges[1].ally;
+        stance.forgeRingPeerId = stance.charges[1].id;
+    }
+    ring.guardCopy = ring.earnedCopy = 0;
 }
 
 AllyWard SelectShieldStance(PlayState* play, Fighter& f) {
@@ -4231,6 +4291,7 @@ void Fire(PlayState* play, Fighter& f) {
                                        Tesseract_TakeCityWallGuard(play, id, f.actor) : 0;
             f.guarding += f.cityWallGuardBonus;
             if (id == TESS_RECRUIT_NABOORU && !Tesseract_TrialRunning()) {
+                BeginForgeRingGuard(play, f);
                 f.answerGuardCopy = TesseractGear::WornWardensAnswerCopy();
                 f.guardDrawback.hollow = TesseractGear::WornHollowGuardCopy();
                 f.guardDrawback.broken = TesseractGear::WornBrokenRhythmCopy();
@@ -4257,6 +4318,7 @@ void Fire(PlayState* play, Fighter& f) {
         Spark(play, from, f.kit->color);
         if (shieldStance) {
             f.shieldStance.ticks = f.guarding;
+            CommitForgeRing(play, f);
             f.shieldStance.shieldRelayCopy = TesseractGear::WornShieldRelayCopy();
             f.shieldStance.shieldRelayFrame = play->gameplayFrames;
             for (const auto& charge : f.shieldStance.charges) {
@@ -4798,6 +4860,8 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     if (f.interceptSecond && f.interceptHit.body) f.attack.base.atFlags &= ~AT_ON;
     f.interceptSecond = f.interceptLocked = false;
     f.interceptHit = {};
+    if (!keepFieldEffects) f.forgeRing = {};
+    else f.forgeRing.guardCopy = 0;
     f.mirrorProjectile = f.heavyBlock = nullptr;
     f.mirrorPending = false;
     f.shieldStance = {};
@@ -5333,6 +5397,17 @@ int TemperedHeartLoss(PlayState* play, const Fighter& fighter, int loss, int hp)
 void Update(Actor* actor, PlayState* play) {
     auto& f = *reinterpret_cast<Fighter*>(actor);
     const u8 id = f.kit->id;
+    if (id == TESS_RECRUIT_NABOORU && (f.forgeRing.guardCopy || f.forgeRing.earnedCopy || f.shieldStance.forgeRingCopy)) {
+        if (!ForgeRingLive(play, f)) {
+            f.forgeRing = {};
+            f.shieldStance.forgeRingCopy = 0;
+        } else {
+            if (play->gameplayFrames - f.forgeRing.guardFrame > TesseractGear::ForgeRingGuardTicks)
+                f.forgeRing.guardCopy = 0;
+            if (play->gameplayFrames - f.forgeRing.earnedFrame > TesseractGear::ForgeRingWindow)
+                f.forgeRing.earnedCopy = 0;
+        }
+    }
     if (id == TESS_RECRUIT_RAURU && (f.cinderBank.bankedCopy || f.cinderBank.shotCopy) &&
         (Tesseract_TrialRunning() || play->roomCtx.status || play->transitionTrigger || play->transitionMode)) {
         f.cinderBank = {};
@@ -6067,6 +6142,8 @@ void Forget(void* ref) {
             f->mirrorPending = false;
             f->guarding = 0;
         }
+        if (f->shieldStance.forgeRingPeer == ref) f->shieldStance.forgeRingPeer = nullptr;
+        if (f->shieldStance.forgeRingLead == ref) f->shieldStance.forgeRingLead = nullptr;
         if (f->heavyBlock == ref) f->heavyBlock = nullptr;
         if (f->forge.target == ref) f->forge = {};
         for (auto& charge : f->shieldStance.charges) {
@@ -6820,6 +6897,25 @@ void Tesseract_ClearShieldRelay(u8 fighter) {
     }
 }
 
+void TesseractGear::InvalidateForgeRingCopy(u32 copy) {
+    if (auto* f = active[TESS_RECRUIT_NABOORU]) {
+        if (f->forgeRing.guardCopy == copy || f->forgeRing.earnedCopy == copy) f->forgeRing = {};
+        if (f->shieldStance.forgeRingCopy == copy) f->shieldStance.forgeRingCopy = 0;
+    }
+}
+
+s32 Tesseract_ForgeRingArmor(PlayState* play, u8 fighter, const Actor* target) {
+    auto* f = active[TESS_RECRUIT_NABOORU];
+    if (!f || !target || !f->shieldStance.forgeRingCopy || !f->shieldStance.ticks ||
+        f->action != TESS_ACTION_L70 || !f->guarding || !ForgeRingLive(play, *f)) return 0;
+    const auto& stance = f->shieldStance;
+    const auto* ally = fighter == TESS_RECRUIT_NONE ? stance.forgeRingLead :
+                       fighter == stance.forgeRingPeerId ? stance.forgeRingPeer : nullptr;
+    if (ally != target || stance.forgeRingCopy != TesseractGear::WornForgeRingCopy()) return 0;
+    TesseractFighterSheet sheet{};
+    return NearbyWardAlly(play, *f, fighter, sheet) == target ? TesseractGear::ForgeRingBonus : 0;
+}
+
 void TesseractGear::InvalidateShieldRelayCopy(u32 copy) {
     if (auto* nabooru = active[TESS_RECRUIT_NABOORU];
         nabooru && nabooru->shieldStance.shieldRelayCopy == copy) {
@@ -6991,6 +7087,16 @@ void Tesseract_ClearSharedWell(u8 fighter) {
 }
 
 void Tesseract_ClearGearDefense(u8 fighter) {
+    if (auto* f = active[TESS_RECRUIT_NABOORU]) {
+        if (fighter == TESS_RECRUIT_NABOORU) {
+            f->forgeRing = {};
+            f->shieldStance.forgeRingCopy = 0;
+        } else if (fighter == TESS_RECRUIT_NONE) {
+            f->shieldStance.forgeRingLead = nullptr;
+        } else if (fighter == f->shieldStance.forgeRingPeerId) {
+            f->shieldStance.forgeRingPeer = nullptr;
+        }
+    }
     if (fighter < TESS_RECRUIT_COUNT) cityWallGrants[fighter] = {};
     Tesseract_ForgetRookVictim(fighter);
     if (fighter == TESS_RECRUIT_DARUNIA) TesseractGear::ClearHeldSpark();
@@ -8577,6 +8683,11 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                 attackInfo->toucher.damage >= 0x10 && !(attack->atFlags & AT_BOUNCED) &&
                 Tesseract_CanUseTechnique(id, TESS_ACTION_L55) && VisibleInRoom(play, threat) &&
                 CanReach(play, f, threat, f.kit->range) && Clear(play, Origin(f), *hit)) {
+                if (!(receiver->acFlags & (AC_HARD | AC_BOUNCED)) &&
+                    (attackInfo->toucher.effect == HIT_SPECIAL_EFFECT_NONE ||
+                     attackInfo->toucher.effect == HIT_SPECIAL_EFFECT_KNOCKBACK)) {
+                    ForgeRingHeavyBlock(play, f);
+                }
                 f.heavyBlock = threat;
                 if (threat->id == ACTOR_EN_TEST) {
                     const auto& stalfos = *reinterpret_cast<const EnTest*>(threat);

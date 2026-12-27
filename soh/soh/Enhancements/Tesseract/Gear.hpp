@@ -44,7 +44,8 @@ enum Effect {
     DuskThreadAim = 144, LeadFromFlankStagger = 145,
     LanternWatchShadowWard = 146, QuietPathRangedMitigation = 147,
     MendedShieldChip = 148, DeepAnchorShield = 149,
-    WindstepFlight = 150, FirstThroughDamage = 151, AllEffectCount
+    WindstepFlight = 150, FirstThroughDamage = 151, TetherSalvePull = 152,
+    WatchtowerProjectileGuard = 153, ForgeRingArmor = 154, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -63,6 +64,11 @@ constexpr s8 NarrowLedgeStaggerFrames = 4;
 constexpr int SpareStepResistance = 30;
 constexpr u8 ThirdCupCastCount = 3;
 constexpr u16 ThirdCupManaRefund = 1;
+constexpr u16 WatchtowerRules = 186;
+constexpr u32 WatchtowerTicks = 48;
+constexpr int WatchtowerPhysicalGuard = 4;
+u32 WornWatchtowerCopy();
+void InvalidateWatchtowerCopy(u32 copy);
 constexpr u16 MeasuredStormManaRefund = 2;
 u32 WornMeasuredStormCopy();
 void InvalidateMeasuredStormCopy(u32 copy);
@@ -98,6 +104,11 @@ constexpr u8 SharedTorchRevealFrames = 60;
 constexpr u8 SharedTorchWardFrames = 65;
 constexpr u16 OpenPalmManaRestore = 2;
 constexpr u16 LegendaryRecoveryRules = 64;
+constexpr u32 ForgeRingGuardTicks = 8;
+constexpr u32 ForgeRingWindow = 180;
+constexpr s32 ForgeRingBonus = 20;
+u32 WornForgeRingCopy();
+void InvalidateForgeRingCopy(u32 copy);
 constexpr u32 RedoubtArmorFrames = 60;
 constexpr s32 RedoubtArmorBonus = 20;
 constexpr u32 CounterspellWardFrames = 100;
@@ -370,6 +381,9 @@ constexpr int SharedWellWardTicks = 20;
 u32 WornSharedWellCopy();
 void InvalidateSharedWellCopy(u32 copy);
 bool WornSmallMercy();
+constexpr u16 TetherSalveRules = 185;
+u32 WornTetherSalveCopy();
+void ClearTetherSalveCopy(u32 copy);
 constexpr u16 HearthGiftRules = 128;
 constexpr u32 HearthGiftFrames = 120;
 constexpr s32 HearthGiftResistance = 25;

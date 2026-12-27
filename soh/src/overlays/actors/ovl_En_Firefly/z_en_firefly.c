@@ -379,10 +379,38 @@ s32 EnFirefly_SeekTorch(EnFirefly* this, PlayState* play) {
     return 0;
 }
 
+static void EnFirefly_HighPerch(EnFirefly* this, PlayState* play) {
+    Actor* actor = &this->actor;
+    Vec3f goal;
+    f32 speed = 0.0f;
+    const TesseractKeesePerchMotion motion = Tesseract_KeeseHighPerchStep(play, actor, &goal, &speed);
+    if (motion == TESS_KEESE_PERCH_LEAVE) {
+        EnFirefly_SetupFlyIdle(this);
+        return;
+    }
+    actor->speedXZ = speed;
+    if (motion == TESS_KEESE_PERCH_FLY) {
+        actor->world.rot.y = actor->shape.rot.y = Actor_WorldYawTowardPoint(actor, &goal);
+        actor->shape.rot.x = 0x1554 + Actor_WorldPitchTowardPoint(actor, &goal);
+        this->skelAnime.playSpeed = 1.0f;
+    } else {
+        Math_ScaledStepToS(&actor->shape.rot.x, 0, 0x300);
+        Math_ScaledStepToS(&actor->shape.rot.y, actor->yawTowardsPlayer, 0x900);
+        this->skelAnime.playSpeed = 0.25f;
+    }
+    SkelAnime_Update(&this->skelAnime);
+}
+
 void EnFirefly_FlyIdle(EnFirefly* this, PlayState* play) {
     s32 skelanimeUpdated;
     f32 rand;
 
+    if (Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_HIGH_PERCH &&
+        Tesseract_StartKeeseHighPerch(play, &this->actor)) {
+        this->actionFunc = EnFirefly_HighPerch;
+        EnFirefly_HighPerch(this, play);
+        return;
+    }
     SkelAnime_Update(&this->skelAnime);
     if (this->timer != 0) {
         this->timer--;
@@ -702,6 +730,9 @@ void EnFirefly_UpdateDamage(EnFirefly* this, PlayState* play) {
             }
 
             damageEffect = this->actor.colChkInfo.damageEffect;
+            if (this->actionFunc == EnFirefly_HighPerch && (damageEffect != 2 || this->actor.colChkInfo.health == 0)) {
+                Tesseract_InterruptKeeseHighPerch(play, &this->actor, damageEffect == 1 && this->actor.colChkInfo.health);
+            }
 
             if (damageEffect == 2) { // Din's Fire
                 if (this->actor.params == KEESE_ICE_FLY) {
@@ -769,6 +800,14 @@ void EnFirefly_Update(Actor* thisx, PlayState* play2) {
     if (!(this->actor.flags & ACTOR_FLAG_ATTACHED_TO_ARROW)) {
         if (this->actionFunc == EnFirefly_FlyAway) Tesseract_KeeseTurnToRemedy(play, &this->actor);
         if ((this->actor.colChkInfo.health == 0) || (this->actionFunc == EnFirefly_Stunned)) {
+            s16 yaw;
+            f32 speed;
+            if (this->actionFunc == EnFirefly_Stunned && this->actor.colChkInfo.health &&
+                Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_HIGH_PERCH &&
+                Tesseract_KeeseHighPerchDrop(play, &this->actor, &yaw, &speed)) {
+                this->actor.world.rot.y = this->actor.shape.rot.y = yaw;
+                this->actor.speedXZ = speed;
+            }
             Actor_MoveXZGravity(&this->actor);
         } else {
             if (this->actionFunc != EnFirefly_Rebound) {

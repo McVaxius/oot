@@ -2502,6 +2502,38 @@ static void EnWf_StartShapeGuard(EnWf* this, PlayState* play, TesseractCreatureA
     EnWf_SetupAction(this, EnWf_ShapeGuard);
 }
 
+static void EnWf_RaisedHeel(EnWf* this, PlayState* play) {
+    if (!Tesseract_FieldActive(play) || Tesseract_TrialRunning() ||
+        !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ||
+        Tesseract_CreatureAffix(&this->actor) != TESS_CREATURE_RAISED_HEEL) {
+        EnWf_SetupWait(this);
+        return;
+    }
+
+    this->actor.speedXZ = 0.0f;
+    if (this->actionTimer > 0) {
+        SkelAnime_Update(&this->skelAnime);
+        if (--this->actionTimer == 0) {
+            // The stock flip lifts both hind paws through the committed forward lane.
+            Animation_PlayOnce(&this->skelAnime, &gWolfosBackflippingAnim);
+            Audio_PlayActorSound2(&this->actor, NA_SE_EN_STAL_JUMP);
+        }
+        return;
+    }
+
+    const f32 previous = this->skelAnime.curFrame;
+    if (!SkelAnime_Update(&this->skelAnime)) {
+        this->heelStrike = previous < 3.0f && this->skelAnime.curFrame >= 3.0f && this->skelAnime.curFrame < 4.0f;
+        return;
+    }
+    if (this->heelRecovery) {
+        // Hold the vulnerable landing pose. Only an actual body injury earns this opening.
+        --this->heelRecovery;
+        return;
+    }
+    EnWf_SetupWait(this);
+}
+
 static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix affix) {
     Actor* actor = &this->actor;
     Player* player = GET_PLAYER(play);
@@ -2580,6 +2612,22 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
          this->action != WOLFOS_ACTION_RUN_AROUND_PLAYER && this->action != WOLFOS_ACTION_SEARCH_FOR_PLAYER)) return;
 
     switch (affix) {
+        case TESS_CREATURE_RAISED_HEEL:
+            if (distance >= 25.0f && distance <= 48.0f && fabsf(actor->yDistToPlayer) <= 12.0f &&
+                Tesseract_FieldActive(play) && !Tesseract_TrialRunning() &&
+                Tesseract_CreatureLane(play, &actor->world.pos, toward, 42.0f)) {
+                this->action = WOLFOS_ACTION_RAISED_HEEL;
+                this->actionTimer = 9;
+                this->affixCooldown = 76;
+                this->heelRecovery = 0;
+                this->slashStatus = 0;
+                actor->speedXZ = 0.0f;
+                actor->shape.rot.y = actor->world.rot.y = toward;
+                Animation_MorphToLoop(&this->skelAnime, &gWolfosWaitingAnim, -2.0f);
+                EnWf_SetupAction(this, EnWf_RaisedHeel);
+                Tesseract_CreatureTell(play, actor);
+            }
+            break;
         case TESS_CREATURE_MOTESPUN:
             toward = Actor_WorldYawTowardActor(actor, &player->actor);
             if (Tesseract_CreatureCastReady(play, actor, toward)) {
@@ -2675,7 +2723,6 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
         case TESS_CREATURE_WINDING_THREAD:
         case TESS_CREATURE_SIPHONING:
         case TESS_CREATURE_SPARKTHROWING:
-        case TESS_CREATURE_HOARDED_SPARK:
         case TESS_CREATURE_BORROWED_MOMENT:
         case TESS_CREATURE_SHORT_FUSE:
         case TESS_CREATURE_SUDDEN_SILENCE:
@@ -2686,6 +2733,13 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
                     (affix == TESS_CREATURE_BORROWED_MOMENT && Tesseract_SpendBorrowedMoment(actor)) ||
                     (affix == TESS_CREATURE_SHORT_FUSE && Tesseract_SpendShortFuse(actor));
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, quick ? 26 : spark ? 34 : 20, 13);
+            }
+            break;
+        case TESS_CREATURE_HOARDED_SPARK:
+            angle = toward;
+            if (Tesseract_BeginHoardedSpark(play, actor, &angle)) {
+                EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, angle, 34, 13);
+                actor->shape.rot.y = angle;
             }
             break;
         case TESS_CREATURE_BRISTLING:
@@ -3274,6 +3328,13 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         (this->actor.colorFilterTimer <= 4 || this->action != WOLFOS_ACTION_DAMAGED)) {
         this->coldShoulderTurning = false;
     }
+    this->heelStrike = false;
+    if (before == WOLFOS_ACTION_RAISED_HEEL) {
+        for (s32 i = 0; i < 2; ++i) {
+            this->colliderSpheresElements[i].info.toucher.effect = HIT_SPECIAL_EFFECT_NONE;
+            this->colliderSpheresElements[i].info.toucherFlags |= TOUCH_ON;
+        }
+    }
     EnWf_UpdateDamage(this, play, affix);
     // Damaged may choose another action later in this update. A renewed flinch is not a new stagger.
     if (before != WOLFOS_ACTION_DAMAGED && before != WOLFOS_ACTION_STUNNED &&
@@ -3293,8 +3354,8 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     if (affix == TESS_CREATURE_COLD_SHOULDER) this->coldShoulderPending = false;
     // Damage intake uses the previous update's exposure, including its last registered tick.
     this->staggerDebtExposed = false;
-    if ((affix == TESS_CREATURE_WRATHFUL || affix == TESS_CREATURE_PANICKED || affix == TESS_CREATURE_BEACON) &&
-        this->actor.colChkInfo.health < health) {
+    if ((affix == TESS_CREATURE_WRATHFUL || affix == TESS_CREATURE_PANICKED || affix == TESS_CREATURE_BEACON ||
+         affix == TESS_CREATURE_ROCK_GARDEN) && this->actor.colChkInfo.health < health) {
         Tesseract_CreatureLowHealthHit(play, &this->actor, health);
     }
     if (before == WOLFOS_ACTION_AFFIX && this->action == WOLFOS_ACTION_DAMAGED &&
@@ -3543,7 +3604,16 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
 
     bool attackRegistered = false;
-    if (this->slashStatus > 0) {
+    if (this->action == WOLFOS_ACTION_RAISED_HEEL && this->heelStrike &&
+        affix == TESS_CREATURE_RAISED_HEEL) {
+        // One active pose. A culled draw leaves both elements disabled.
+        this->affixClawFrame = play->gameplayFrames - 1u;
+        for (s32 i = 0; i < 2; ++i) {
+            this->colliderSpheresElements[i].info.toucherFlags &= ~TOUCH_ON;
+            this->colliderSpheresElements[i].info.toucher.effect = HIT_SPECIAL_EFFECT_KNOCKBACK;
+        }
+        attackRegistered = CollisionCheck_SetAT(play, &play->colChkCtx, &this->colliderSpheres.base) >= 0;
+    } else if (this->slashStatus > 0) {
         if (!(this->colliderSpheres.base.atFlags & AT_BOUNCED)) {
             if (!EnWf_UsesReachAttack(affix) ||
                 (this->action == WOLFOS_ACTION_SLASH && EnWf_ReachContact(this, play, affix))) {
@@ -4125,8 +4195,20 @@ void EnWf_Draw(Actor* thisx, PlayState* play) {
             gDPSetGrayscaleColor(POLY_OPA_DISP++, 52, 103, 92, veil);
             gSPGrayscale(POLY_OPA_DISP++, true);
         }
+        const bool kick = affix == TESS_CREATURE_RAISED_HEEL && this->action == WOLFOS_ACTION_RAISED_HEEL &&
+                          this->heelStrike;
+        if (kick) {
+            this->colliderSpheresElements[0].dim.limb = WOLFOS_LIMB_BACK_RIGHT_PAW;
+            this->colliderSpheresElements[1].dim.limb = WOLFOS_LIMB_BACK_LEFT_PAW;
+        }
         SkelAnime_DrawSkeletonOpa(play, &this->skelAnime, hidden ? EnWf_CloakedLimb : EnWf_OverrideLimbDraw,
                                  EnWf_PostLimbDraw, &this->actor);
+        if (kick) {
+            this->colliderSpheresElements[0].dim.limb = WOLFOS_LIMB_FRONT_RIGHT_CLAW;
+            this->colliderSpheresElements[1].dim.limb = WOLFOS_LIMB_FRONT_LEFT_CLAW;
+            this->affixClawFrame = play->gameplayFrames;
+            EnWf_ReachContact(this, play, affix);
+        }
         if (hidden) this->concealedDrawFrame = play->gameplayFrames;
         if (fog || flare || (veil && !hidden)) gSPGrayscale(POLY_OPA_DISP++, false);
         if (coldShoulder) Matrix_Pop();

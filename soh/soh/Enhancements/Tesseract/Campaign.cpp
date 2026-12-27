@@ -201,6 +201,7 @@ bool Tesseract_SetPartySlot(u8 slot, u8 recruit) {
         if (previous == TESS_RECRUIT_SHEIK) TesseractGear::ClearWardNeedle();
         if (previous == TESS_RECRUIT_SHEIK) TesseractGear::ClearCrazegrip();
         Tesseract_ClearSharedWell(previous);
+        Tesseract_ClearTetherSalveFighter(previous);
         Tesseract_ClearWatchfulFriend(previous);
         Tesseract_ClearShieldRelay(previous);
         Tesseract_ClearHammersong(previous);
@@ -323,6 +324,7 @@ bool Tesseract_UseRedPotion(PlayState* play, u8 provider, u8 recipient) {
     Tesseract_ClearRecentRevival(recipient);
     EmptyBottle(play, static_cast<u8>(potion - items));
     Tesseract_CreatureSupplyCommitted(play, provider, true);
+    Tesseract_TetherSalveCommitted(play, provider, recipient);
     if (emergency) Tesseract_EmergencyPotionCommitted(play, recipient);
     return true;
 }

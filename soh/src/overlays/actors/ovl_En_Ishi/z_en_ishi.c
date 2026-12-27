@@ -9,6 +9,7 @@
 #include "objects/gameplay_field_keep/gameplay_field_keep.h"
 #include "soh/OTRGlobals.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/Enhancements/savestate_serialize.h"
 
 #include "vt.h"
@@ -487,9 +488,32 @@ void EnIshi_Fly(EnIshi* this, PlayState* play) {
     CollisionCheck_SetOC(play, &play->colChkCtx, &this->collider.base);
 }
 
+void EnIshi_EnableGardenRock(EnIshi* rock, PlayState* play) {
+    rock->gardenRock = true;
+    rock->gardenFrame = play->gameplayFrames;
+    rock->actor.flags &= ~ACTOR_FLAG_THROW_ONLY;
+    rock->actor.flags |= ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_UPDATE_DURING_OCARINA;
+    rock->collider.base.acFlags = AC_NONE;
+    rock->collider.base.ocFlags1 = OC1_ON | OC1_TYPE_PLAYER;
+}
+
+bool EnIshi_GardenCollisionLive(PlayState* play, const Actor* actor) {
+    const EnIshi* rock = (const EnIshi*)actor;
+    return !rock->gardenRock || (actor->update && play->gameplayFrames - rock->gardenFrame < 48u &&
+                               Tesseract_RockGardenLive(play, actor->room));
+}
+
 void EnIshi_Update(Actor* thisx, PlayState* play) {
     EnIshi* this = (EnIshi*)thisx;
 
+    if (this->gardenRock) {
+        if (!EnIshi_GardenCollisionLive(play, thisx)) {
+            Actor_Kill(thisx);
+            return;
+        }
+        CollisionCheck_SetOC(play, &play->colChkCtx, &this->collider.base);
+        return;
+    }
     this->actionFunc(this, play);
 }
 

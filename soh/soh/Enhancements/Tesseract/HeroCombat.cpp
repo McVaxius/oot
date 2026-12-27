@@ -1815,7 +1815,8 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
             Tesseract_UseCanopyPath(play, receiver, shot->second.origin, touch.dmgFlags)) damage += 2.0f;
     }
     if (target == &player->actor && (info->acHit->atFlags & AT_TYPE_ENEMY)) {
-        const s32 armor = Tesseract_WoundKnotArmor(play, TESS_RECRUIT_NONE, target);
+        const s32 armor = Tesseract_WoundKnotArmor(play, TESS_RECRUIT_NONE, target) +
+                          Tesseract_ForgeRingArmor(play, TESS_RECRUIT_NONE, target);
         f32 resisted = HeroResistDamage(source, touch.effect, damage, steadyDamage,
                                         armor && TesseractGear::PurePhysicalContact(play, *info->acHit, *target,
                                                                                    touch.effect) ? armor : 0,

@@ -7,6 +7,7 @@ void Tesseract_SteadyDaruniaAlly(PlayState* play, Actor& darunia);
 void Tesseract_HeavyCheckMoved(PlayState* play, Actor& darunia, Actor& foe);
 bool Tesseract_CancelRutoTether(PlayState* play, const Actor* target);
 s16 Tesseract_PartyHitGearRecovery(PlayState* play, u8 fighter, const Collider& body, const ColliderInfo& hit, s32 loss);
+s32 Tesseract_ForgeRingArmor(PlayState* play, u8 fighter, const Actor* target);
 s32 Tesseract_WoundKnotArmor(PlayState* play, u8 fighter, const Actor* target);
 void Tesseract_ClearGearDefense(u8 fighter);
 void Tesseract_ClearSharedWell(u8 fighter);

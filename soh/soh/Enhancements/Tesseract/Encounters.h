@@ -205,6 +205,9 @@ typedef enum {
     TESS_CREATURE_SHALLOWSKIPPING = 236,
     TESS_CREATURE_SAFE_SHORE = 237,
     TESS_CREATURE_LAST_WATCH = 238,
+    TESS_CREATURE_RAISED_HEEL = 239,
+    TESS_CREATURE_HIGH_PERCH = 240,
+    TESS_CREATURE_ROCK_GARDEN = 241,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -256,6 +259,7 @@ void Tesseract_FairFightDamageLanded(PlayState* play, Actor* actor);
 void Tesseract_ObserveLinkedGuard(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated);
 void Tesseract_RedirectLinkedGuard(PlayState* play, Actor* lead);
 void Tesseract_CreatureLowHealthHit(PlayState* play, Actor* actor, u8 previousHealth);
+bool Tesseract_RockGardenLive(PlayState* play, s8 room);
 void Tesseract_ApplyCreaturePressureArmor(PlayState* play, Actor* actor);
 void Tesseract_RecordCreatureArmorStagger(PlayState* play, Actor* actor, u8 previousHealth, bool singleHit);
 void Tesseract_CreatureElementTell(PlayState* play, Actor* actor);
@@ -275,6 +279,8 @@ void Tesseract_CancelStingerDive(const Actor* actor);
 s16 Tesseract_ObserveStingerDive(PlayState* play, const Actor* actor, u8 attackFlags, bool landing);
 void Tesseract_CreatureMarkDodgeRewardSlash(PlayState* play, Actor* actor);
 void Tesseract_ClearMoonlitSlow(PlayState* play, const Actor* source);
+void Tesseract_TetherSalveCommitted(PlayState* play, u8 provider, u8 recipient);
+void Tesseract_ClearTetherSalveFighter(u8 fighter);
 bool Tesseract_ObserveChaserDodge(PlayState* play, Actor* wolf, bool started, f32 slashFrame);
 void Tesseract_CreatureDashStarted(Actor* actor);
 bool Tesseract_CreatureDodgeAttackReaches(PlayState* play, const Collider* attack);
@@ -319,6 +325,15 @@ s32 Tesseract_HearthGiftPoisonResistance(PlayState* play, u8 fighter, const Acto
 Actor* Tesseract_KeeseMarkedTarget(PlayState* play, const Actor* keese);
 void Tesseract_KeeseEndMarkedApproach(const Actor* keese);
 bool Tesseract_KeeseTurnToRemedy(PlayState* play, Actor* keese);
+typedef enum {
+    TESS_KEESE_PERCH_LEAVE,
+    TESS_KEESE_PERCH_FLY,
+    TESS_KEESE_PERCH_HOLD,
+} TesseractKeesePerchMotion;
+bool Tesseract_StartKeeseHighPerch(PlayState* play, Actor* keese);
+TesseractKeesePerchMotion Tesseract_KeeseHighPerchStep(PlayState* play, Actor* keese, Vec3f* goal, f32* speed);
+void Tesseract_InterruptKeeseHighPerch(PlayState* play, Actor* keese, bool stunned);
+bool Tesseract_KeeseHighPerchDrop(PlayState* play, Actor* keese, s16* yaw, f32* speed);
 Actor* Tesseract_PouchsniffTarget(PlayState* play, const Actor* hunter, u32* useFrame);
 void Tesseract_CreatureCastCommitted(PlayState* play, u8 fighter);
 void Tesseract_CreatureLeadCastEnded(PlayState* play, bool recovered);
@@ -388,6 +403,7 @@ void Tesseract_BrokenPatternSlash(PlayState* play, Actor* actor, const Actor* ta
 bool Tesseract_SpentShellOpening(PlayState* play, const Actor* actor);
 void Tesseract_SpentShellReceiverRegistered(PlayState* play, const Actor* actor);
 bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw);
+bool Tesseract_BeginHoardedSpark(PlayState* play, Actor* actor, s16* yaw);
 void Tesseract_WindingThreadBegin(PlayState* play, const Actor* actor);
 bool Tesseract_ShadowTwinVisible(PlayState* play, Actor* wolf, const Vec3f* feet);
 void Tesseract_BorrowedMomentShot(PlayState* play, const Actor* shot);

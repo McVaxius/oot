@@ -64,7 +64,8 @@ typedef enum {
     /* 21 */ WOLFOS_ACTION_BREATHLESS_RECOVER,
     /* 22 */ WOLFOS_ACTION_HAUNTBOUND_DRIFT,
     /* 23 */ WOLFOS_ACTION_SPENT_SHELL_OPEN,
-    /* 24 */ WOLFOS_ACTION_ECHOING_TELL
+    /* 24 */ WOLFOS_ACTION_ECHOING_TELL,
+    /* 25 */ WOLFOS_ACTION_RAISED_HEEL
 } EnWfAction;
 
 typedef enum {
@@ -178,6 +179,8 @@ typedef struct EnWf {
     u8 hollowStepPhase;
     u32 echoingFrame;
     u8 echoingPhase;
+    u8 heelRecovery;
+    bool heelStrike;
     u8 offbeatPhase;
     u8 echoingPursuitTicks;
     Vec3f fogCenter;

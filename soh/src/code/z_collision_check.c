@@ -1,6 +1,7 @@
 #include "global.h"
 #include "vt.h"
 #include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
+#include "overlays/actors/ovl_En_Ishi/z_en_ishi.h"
 #include "overlays/effects/ovl_Effect_Ss_HitMark/z_eff_ss_hitmark.h"
 #include "soh/Enhancements/Tesseract/Darunia.h"
 #include "soh/Enhancements/Tesseract/Companions.h"
@@ -3083,12 +3084,16 @@ void CollisionCheck_OC(PlayState* play, CollisionCheckContext* colChkCtx) {
     ColChkVsFunc vsFunc;
 
     for (left = colChkCtx->colOC; left < colChkCtx->colOC + colChkCtx->colOCCount; left++) {
-        if (*left == NULL || CollisionCheck_SkipOC(*left) == 1) {
+        if (*left == NULL || CollisionCheck_SkipOC(*left) == 1 ||
+            ((*left)->actor && (*left)->actor->id == ACTOR_EN_ISHI &&
+             !EnIshi_GardenCollisionLive(play, (*left)->actor))) {
             continue;
         }
         for (right = left + 1; right < colChkCtx->colOC + colChkCtx->colOCCount; right++) {
             if (*right == NULL || CollisionCheck_SkipOC(*right) == 1 ||
-                CollisionCheck_Incompatible(*left, *right) == 1) {
+                CollisionCheck_Incompatible(*left, *right) == 1 ||
+                ((*right)->actor && (*right)->actor->id == ACTOR_EN_ISHI &&
+                 !EnIshi_GardenCollisionLive(play, (*right)->actor))) {
                 continue;
             }
             vsFunc = sOCVsFuncs[(*left)->shape][(*right)->shape];
