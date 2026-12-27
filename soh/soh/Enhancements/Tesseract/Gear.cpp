@@ -107,7 +107,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                   "Guard break follow-up", "Guard break stability", "Fire resist duration", "Individual ward duration", "Hammer recovery", "", "Next ally stagger", "Stationary block",
                                    "Greatblade stagger", "Counter impact",
                                    "Counter heal", "", "Stationary shot stagger", "Hammer windup", "", "", "", "Stalfos windup",
-                                   "Guard duration" };
+                                   "Guard duration", "Revive healing" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -145,7 +145,7 @@ enum class Stream : u32 {
     BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99,
     BossRelayCleavePrefix = 100, BossTremorMailPrefix = 101,
     BossRooksTradeSuffix = 102, BossBracedVolleyPrefix = 104, BossCounterweightPrefix = 105, BossPaleNotchPrefix = 108,
-    BossCityWallSuffix = 110
+    BossCityWallSuffix = 110, BossQuietLensPrefix = 111
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -183,6 +183,8 @@ constexpr u16 FootwearDrawbackRules = 30;
 constexpr u16 PittedRules = 33;
 constexpr u16 RescueLineGripRules = 73;
 constexpr u8 RescueLineGripId = 77;
+constexpr u16 QuietLensRules = 131;
+constexpr u8 QuietLensId = 78;
 constexpr u16 AimDrawbackRules = 36;
 constexpr u16 CasterDrawbackRules = 38;
 constexpr u8 WarpedPrefix = 82;
@@ -430,6 +432,11 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         "Counterweight", "After shove: shorter hammer windup", CounterweightWindup, BaseBit(TESS_GUARD_HAMMER), Rare,
     };
     if (prefix == CounterweightId) return &counterweight;
+    static constexpr PrefixEntry quietLens{
+        "Quiet Lens", "Revive within 8 ticks of breaking line of sight to a foe: +4 HP",
+        QuietLensRevive, BaseBit(TESS_STAR_LENS), Legendary,
+    };
+    if (prefix == QuietLensId) return &quietLens;
     static constexpr PrefixEntry bracedVolley{
         "Braced Volley", "Stationary Long Pin stagger +4 ticks", BracedVolleyStagger, BaseBit(TESS_FAIRY_BOW), Rare,
     };
@@ -573,6 +580,7 @@ static bool HigherAffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
     if (prefix == CounterweightId && copy.tier[0] != Rare) return false;
     if ((prefix == HammersongId || prefix == PaleNotchId) && copy.tier[0] != Legendary) return false;
+    if (prefix == QuietLensId && copy.tier[0] != Legendary) return false;
     if ((prefix == OpeningCutId || prefix == BracedVolleyId) && copy.tier[0] != Rare) return false;
     if (prefix == RuneplatedId || prefix == WardensAnswerId) {
         if (prefix == WardensAnswerId && copy.tier[0] != Legendary) return false;
@@ -1410,6 +1418,13 @@ bool WornRescueLineGrip() {
     return tether && tether->prefix == RescueLineGripId && ValidPrefix(*tether, RescueLineGripId);
 }
 
+u32 WornQuietLensCopy(u8 fighter) {
+    if ((fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_NAVI) || !gSaveContext.ship.tesseractEnabled ||
+        gSaveContext.ship.tesseract.rulesVersion < QuietLensRules) return 0;
+    const auto* lens = Worn(fighter, TESS_OFF_HAND);
+    return lens && lens->prefix == QuietLensId && ValidPrefix(*lens, QuietLensId) ? lens->id : 0;
+}
+
 bool WornSafePassage() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < SafePassageRules) return false;
     const auto* tether = Worn(TESS_RECRUIT_RUTO, TESS_MAIN_HAND);
@@ -1725,6 +1740,9 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
     if (c->prefix == BreakwaterId && c->wearer && (c->wearer != fighter + 1 || c->slot != slot)) {
         Tesseract_InvalidateBreakwater(c->id);
     }
+    if (c->prefix == QuietLensId && c->wearer && c->wearer != fighter + 1) {
+        InvalidateQuietLensCopy(c->id);
+    }
     if (c->suffix == ShelteredFlameId && c->wearer && c->wearer != fighter + 1) {
         InvalidateShelteredFlameCopy(c->id);
     }
@@ -1737,6 +1755,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c) Tesseract_InvalidateMarkedFocusCopy(prior->id);
         if (prior != c && prior->prefix == LightReturnsId) Tesseract_InvalidateLightReturns(prior->id);
         if (prior != c && prior->suffix == SharedWellId) InvalidateSharedWellCopy(prior->id);
+        if (prior != c && prior->prefix == QuietLensId) InvalidateQuietLensCopy(prior->id);
         if (prior != c && prior->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(prior->id);
         if (prior != c && prior->prefix == RipplingLineId) ClearRipplingLine();
         if (prior != c && prior->prefix == CircleGuardId) ClearCircleGuard();
@@ -1765,6 +1784,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (auto* off = Worn(fighter, TESS_OFF_HAND)) {
             InvalidateShieldSource(*off);
             if (off->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(off->id);
+            if (off->prefix == QuietLensId) InvalidateQuietLensCopy(off->id);
             if (HasGuardDrawback(*off)) ClearGuardDrawbacks();
             if (off->prefix == RuneplatedId) ClearRuneplated();
             if (off->prefix == WardensAnswerId) ClearWardensAnswer();
@@ -1785,6 +1805,7 @@ bool Unequip(u32 id) {
     Tesseract_InvalidateMarkedFocusCopy(c->id);
     if (c->prefix == LightReturnsId) Tesseract_InvalidateLightReturns(c->id);
     if (c->suffix == SharedWellId) InvalidateSharedWellCopy(c->id);
+    if (c->prefix == QuietLensId) InvalidateQuietLensCopy(c->id);
     if (c->suffix == KeptVowId) ClearKeptVow();
     if (c->suffix == AnsweredCallId) InvalidateAnsweredCallCopy(c->id);
     if (c->prefix == RipplingLineId) ClearRipplingLine();
@@ -2835,6 +2856,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= CityWallRules &&
         !copy.suffix && ValidSuffix(copy, CityWallId) && Dice(Stream::BossCityWallSuffix, claim)() % 3 == 0) {
         copy.suffix = CityWallId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= QuietLensRules &&
+        !copy.prefix && ValidPrefix(copy, QuietLensId) && Dice(Stream::BossQuietLensPrefix, claim)() % 3 == 0) {
+        copy.prefix = QuietLensId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

@@ -265,6 +265,12 @@ struct Fighter {
     bool signature, moving, burst, credited, cleanLanding, quickCounter, shortenedSuppression;
     bool protectRecovery;
     struct {
+        Actor* threat;
+        Vec3f from;
+        u32 copy, clearFrame, breakFrame;
+        bool ready, boosted;
+    } quietLens{};
+    struct {
         u32 copy;
         u32 frame;
         s16 scene;
@@ -4159,6 +4165,7 @@ void Animate(Fighter& f, PlayState* play) {
 }
 
 void Cancel(Fighter& f, bool keepFieldEffects = false) {
+    f.quietLens = {};
     f.circleReply = {};
     f.answerGuardCopy = 0;
     f.wardNeedleShotCopy = 0;
@@ -4267,7 +4274,52 @@ int SpendCrazegrip(Fighter& f) {
         TesseractGear::CrazegripTicks : 0;
 }
 
+void ObserveQuietLens(PlayState* play, Fighter& f) {
+    auto& lens = f.quietLens;
+    const u8 id = f.kit->id;
+    const u32 worn = TesseractGear::WornQuietLensCopy(id);
+    const u32 copy = worn && !Tesseract_TrialRunning() && !f.thirdBeatStagger &&
+                     Tesseract_CanUseTechnique(id, TESS_ACTION_REVIVE) ? worn : 0;
+    if (lens.copy != copy) lens = {};
+    if (!copy) return;
+    lens.copy = copy;
+    if (!f.windup || f.action != TESS_ACTION_REVIVE) lens.boosted = false;
+
+    const u32 frame = play->gameplayFrames;
+    if (frame - lens.breakFrame > TesseractGear::QuietLensCastFrames) lens.ready = false;
+    Vec3f from = Origin(f);
+    Actor* previous = lens.threat;
+    if (Tesseract_FieldCanTarget(play, previous) &&
+        Math_Vec3f_DistXYZ(&from, &previous->focus.pos) <= 450.0f) {
+        if (Clear(play, from, previous->focus.pos)) {
+            lens.from = from;
+            lens.clearFrame = frame;
+            return;
+        }
+        // The wearer's prior position still sees this same enemy.
+        if (frame - lens.clearFrame == 1 && Clear(play, lens.from, previous->focus.pos)) {
+            lens.breakFrame = frame;
+            lens.ready = true;
+        }
+    }
+
+    lens.threat = nullptr;
+    float nearest = 450.0f;
+    for (Actor* foe = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; foe; foe = foe->next) {
+        if (foe == previous || !Tesseract_FieldCanTarget(play, foe)) continue;
+        const float range = Math_Vec3f_DistXYZ(&from, &foe->focus.pos);
+        if (range > nearest || !Clear(play, from, foe->focus.pos)) continue;
+        lens.threat = foe;
+        nearest = range;
+    }
+    if (lens.threat) {
+        lens.from = from;
+        lens.clearFrame = frame;
+    }
+}
+
 void Fight(PlayState* play, Fighter& f) {
+    ObserveQuietLens(play, f);
     if (!f.thirdBeatStagger && f.interceptHit.body) {
         if (CanContinueTwinIntercept(play, f)) return;
         f.interceptHit = {};
@@ -4340,16 +4392,19 @@ void Fight(PlayState* play, Fighter& f) {
             TesseractFighterSheet sheet{};
             if (focusing || Tesseract_TrialRunning() || (!revive && !PouchReady(play)) || !f.target ||
                 RecoveryAlly(play, f, f.remedyRecipient, revive, sheet) != f.target) {
+                f.quietLens.boosted = false;
                 f.windup = 0;
                 f.target = nullptr;
                 return;
             }
             if (revive) MoveDuringSupport(play, f);
             if (--f.windup == 0) {
+                const bool quietLens = f.quietLens.boosted;
+                f.quietLens.boosted = false;
                 const auto* cup = revive ? TesseractGear::WornThirdCup(f.kit->id) : nullptr;
                 const u32 thirdCupCopy = cup ? cup->id : 0;
                 if (CombatNearby(play, f, revive) &&
-                    (revive ? Tesseract_ReviveAlly(f.kit->id, f.remedyRecipient)
+                    (revive ? Tesseract_ReviveAlly(f.kit->id, f.remedyRecipient, quietLens)
                             : Tesseract_UseRedPotion(play, f.kit->id, f.remedyRecipient))) {
                     if (!revive && !Tesseract_TrialRunning() && f.kit->id == TESS_RECRUIT_RAURU &&
                         f.remedyRecipient != TESS_RECRUIT_RAURU && f.remedyRecipient != TESS_RECRUIT_NAVI &&
@@ -4502,6 +4557,10 @@ void Fight(PlayState* play, Fighter& f) {
             f.burst = f.signature = false;
             f.actor.shape.rot.y = Actor_WorldYawTowardPoint(&f.actor, &f.target->world.pos);
             f.windup = f.kit->windup;
+            if (action == TESS_ACTION_REVIVE) {
+                f.quietLens.boosted = f.quietLens.ready;
+                f.quietLens.ready = false;
+            }
             if (action == TESS_ACTION_REVIVE && Tesseract_UseQuickCast(play, f.kit->id)) {
                 f.windup = std::max(1, f.windup / 2);
             }
@@ -5301,6 +5360,7 @@ void Forget(void* ref) {
         if (f->forgeDoorHit.threat == ref) f->forgeDoorHit = {};
         if (f->counterpartStagger.target == ref) f->counterpartStagger = {};
         if (f->pivotHit.target == ref) f->pivotHit = {};
+        if (f->quietLens.threat == ref) f->quietLens.threat = nullptr;
         if (f->feintAlly && (f->feintAlly == ref || f->baited == ref)) ClearWoundedFeint(*f);
         if (f->lastInspected == ref) f->lastInspected = nullptr;
         if (f->brightchannelTarget == ref) f->brightchannelTarget = nullptr;
@@ -6016,6 +6076,14 @@ s16 Tesseract_PartyHitGearRecovery(PlayState* play, u8 fighter, const Collider& 
     return GearDefenseActive(play, fighter, body.actor, courage, TesseractGear::BorrowedCourageTicks) &&
                    TesseractGear::WornBorrowedCourageCopy(courage.wearer) == courage.copy &&
                    AcceptedGearBodyHit(body, hit) ? 8 : 16;
+}
+
+void TesseractGear::InvalidateQuietLensCopy(u32 copy) {
+    for (const u8 id : { TESS_RECRUIT_RAURU, TESS_RECRUIT_NAVI }) {
+        if (auto* fighter = active[id]; fighter && fighter->quietLens.copy == copy) {
+            fighter->quietLens = {};
+        }
+    }
 }
 
 void TesseractGear::InvalidateSharedWellCopy(u32 copy) {

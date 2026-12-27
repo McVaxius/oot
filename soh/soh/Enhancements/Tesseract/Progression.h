@@ -79,6 +79,7 @@ bool Tesseract_SetNaviLook(u8 look);
 #ifdef __cplusplus
 }
 
+bool Tesseract_ReviveAlly(u8 caster, u8 recipient, bool quietLens);
 s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 fighter, s32 amount, bool& fairyConsumed);
 Actor* Tesseract_TrialTarget(PlayState* play, u8 fighter, u8& action);
 void Tesseract_RecordEarlyParry(PlayState* play);

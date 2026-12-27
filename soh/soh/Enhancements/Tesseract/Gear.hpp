@@ -35,7 +35,7 @@ enum Effect {
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     RelayCleaveStagger = 111, TremorMailImpact = 112,
     RooksTradeHeal = 113, BracedVolleyStagger = 115, CounterweightWindup = 116, PaleNotchWindup = 120,
-    CityWallGuardDuration = 121, AllEffectCount
+    CityWallGuardDuration = 121, QuietLensRevive = 122, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -268,6 +268,10 @@ void ClearOverwatcher();
 u32 WornStolenTimeCopy();
 void ClearStolenTime();
 bool WornRescueLineGrip();
+constexpr u8 QuietLensCastFrames = 8;
+constexpr int QuietLensReviveHp = 4;
+u32 WornQuietLensCopy(u8 fighter);
+void InvalidateQuietLensCopy(u32 copy);
 u32 WornReturningGuardCopy();
 u32 WornNarrowLedgeCopy();
 u32 WornCarefulReviverCopy();

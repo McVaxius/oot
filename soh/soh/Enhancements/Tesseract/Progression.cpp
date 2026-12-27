@@ -992,6 +992,10 @@ s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 id, s32 amount, bool& fair
 }
 
 bool Tesseract_ReviveAlly(u8 caster, u8 recipient) {
+    return Tesseract_ReviveAlly(caster, recipient, false);
+}
+
+bool Tesseract_ReviveAlly(u8 caster, u8 recipient, bool quietLens) {
     if (!recipient || caster == recipient || !Active(caster) || !Active(recipient) || trial.active ||
         !Tesseract_CanUseTechnique(caster, TESS_ACTION_REVIVE)) return false;
     auto& fighters = gSaveContext.ship.tesseract.fighters;
@@ -1000,7 +1004,9 @@ bool Tesseract_ReviveAlly(u8 caster, u8 recipient) {
     if (!Tesseract_GetFighterSheet(recipient, &sheet) || !Tesseract_TrySpendMana(caster, TesseractReviveManaCost)) {
         return false;
     }
-    fighters[recipient].hpSpent = sheet.hp - std::max(1, sheet.hp / 4);
+    const int reviveHp = std::max(1, sheet.hp / 4);
+    const int restored = quietLens ? std::min<int>(sheet.hp, reviveHp + TesseractGear::QuietLensReviveHp) : reviveHp;
+    fighters[recipient].hpSpent = sheet.hp - restored;
     fighters[recipient].downed = false;
     RememberRevival(gPlayState, recipient);
     return true;
