@@ -36,7 +36,7 @@ enum Effect {
     RelayCleaveStagger = 111, TremorMailImpact = 112,
     RooksTradeHeal = 113, BracedVolleyStagger = 115, CounterweightWindup = 116, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
     CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123, MeasuredStormMana = 127,
-    HeldLineDisplacement = 130, StormBraceMagic = 132, AllEffectCount
+    HeldLineDisplacement = 130, StormBraceMagic = 132, CinderBankFireDamage = 133, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -52,6 +52,9 @@ constexpr u16 ThirdCupManaRefund = 1;
 constexpr u16 MeasuredStormManaRefund = 2;
 u32 WornMeasuredStormCopy();
 void InvalidateMeasuredStormCopy(u32 copy);
+constexpr u8 CinderBankBonusDamage = 2;
+u32 WornCinderBankCopy();
+void InvalidateCinderBankCopy(u32 copy);
 constexpr u8 BorrowedCourageTicks = 100;
 constexpr u8 WoundKnotTicks = 80;
 constexpr s32 WoundKnotThreshold = 16;

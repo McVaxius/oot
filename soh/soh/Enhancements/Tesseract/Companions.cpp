@@ -314,6 +314,10 @@ struct Fighter {
     } guardDrawback;
     AllyWard naviWard;
     AllyWard spellWard;
+    struct {
+        u32 bankedCopy;
+        u32 shotCopy;
+    } cinderBank;
     std::array<Actor*, 2> tethered;
     u32 tetherFrame;
     u16 tetherWindow;
@@ -1608,6 +1612,43 @@ bool LightHitDealsDamage(const PlayState* play, const Actor* foe) {
         default:
             return true;
     }
+}
+
+void BankCinder(PlayState* play, Fighter& f, int before, int after, bool fairyConsumed) {
+    if (f.kit->id != TESS_RECRUIT_RAURU || fairyConsumed || after <= 0 || after >= before ||
+        !AcceptedGearBodyHit(f.body.base, f.body.info) ||
+        f.body.info.acHitInfo->toucher.effect != HIT_SPECIAL_EFFECT_FIRE ||
+        !Tesseract_FieldHasWard(play, TESS_RECRUIT_RAURU)) return;
+    f.cinderBank.bankedCopy = TesseractGear::WornCinderBankCopy();
+}
+
+void ReleaseCinderShot(PlayState* play, Fighter& f) {
+    if (f.kit->id != TESS_RECRUIT_RAURU || f.action != TESS_ACTION_SIGNATURE || f.burst ||
+        f.attack.info.toucher.dmgFlags != DMG_ARROW_LIGHT || Tesseract_TrialRunning() ||
+        LivingAlly(play, TESS_RECRUIT_RAURU) != &f.actor) return;
+    if (f.cinderBank.bankedCopy && f.cinderBank.bankedCopy == TesseractGear::WornCinderBankCopy()) {
+        f.cinderBank.shotCopy = f.cinderBank.bankedCopy;
+    }
+    f.cinderBank.bankedCopy = 0;
+}
+
+int CinderShotDamage(PlayState* play, Fighter& f, const Collider* attack, const Collider* target,
+                     bool cleanHit) {
+    if (!f.cinderBank.shotCopy || !cleanHit || f.credited || attack != &f.attack.base ||
+        target != f.attack.info.atHit || f.attack.info.atHitInfo->acHit != attack ||
+        f.attack.info.atHitInfo->acHitInfo != &f.attack.info ||
+        (f.attack.info.atHitInfo->bumperFlags & BUMP_HIT) == 0 ||
+        !LightHitDealsDamage(play, target->actor)) return 0;
+
+    const u32 copy = f.cinderBank.shotCopy;
+    f.cinderBank.shotCopy = 0;
+    if (copy != TesseractGear::WornCinderBankCopy() || Tesseract_TrialRunning() ||
+        LivingAlly(play, TESS_RECRUIT_RAURU) != &f.actor ||
+        !(f.attack.info.atHitInfo->bumper.dmgFlags & DMG_ARROW_FIRE)) return 0;
+    // The rider follows the native Fire-arrow damage entry without replacing the Light reaction.
+    const auto* table = target->actor->colChkInfo.damageTable;
+    if (table && !(table->table[std::countr_zero(static_cast<u32>(DMG_ARROW_FIRE))] & 0xF)) return 0;
+    return TesseractGear::CinderBankBonusDamage;
 }
 
 Actor* NearbyWardAlly(PlayState* play, Fighter& f, u8 id, TesseractFighterSheet& sheet) {
@@ -3634,6 +3675,7 @@ void Fire(PlayState* play, Fighter& f) {
         }
         if (IsCaster(id)) Tesseract_CreatureCastCommitted(play, id);
     }
+    f.cinderBank.shotCopy = 0;
     RecordGuardbrandCompanionCast(play, f, mana);
     if (id == TESS_RECRUIT_RAURU) {
         auto& cast = markedFocusCasts[id];
@@ -3942,6 +3984,7 @@ void Fire(PlayState* play, Fighter& f) {
     if (id == TESS_RECRUIT_RAURU && f.action == TESS_ACTION_L55) f.dispelled = nullptr;
     const float speed = sheikTechnique && f.action == TESS_ACTION_L55 ? 56.0f :
                         sheikTechnique && f.action == TESS_ACTION_L25 ? 42.0f : id == TESS_RECRUIT_SHEIK ? 28.0f : 20.0f;
+    ReleaseCinderShot(play, f);
     LaunchShot(f, from, aim, speed);
 }
 
@@ -4322,6 +4365,7 @@ void Animate(Fighter& f, PlayState* play) {
 
 void Cancel(Fighter& f, bool keepFieldEffects = false) {
     if (guardbrand.target) guardbrand.casts[f.kit->id] = {};
+    f.cinderBank = {};
     f.quietLens = {};
     f.circleReply = {};
     f.answerGuardCopy = 0;
@@ -4864,6 +4908,10 @@ void Draw(Actor* actor, PlayState* play);
 void Update(Actor* actor, PlayState* play) {
     auto& f = *reinterpret_cast<Fighter*>(actor);
     const u8 id = f.kit->id;
+    if (id == TESS_RECRUIT_RAURU && (f.cinderBank.bankedCopy || f.cinderBank.shotCopy) &&
+        (Tesseract_TrialRunning() || play->roomCtx.status || play->transitionTrigger || play->transitionMode)) {
+        f.cinderBank = {};
+    }
     if (id == TESS_RECRUIT_RUTO && (f.stolenTime.pendingCopy || f.stolenTime.burstCopy) &&
         (Tesseract_TrialRunning() || play->roomCtx.status || play->transitionTrigger || play->transitionMode)) {
         f.stolenTime = {};
@@ -4964,6 +5012,7 @@ void Update(Actor* actor, PlayState* play) {
                 play, id, *actor, f.body.info, sheet, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12));
             bool fairyConsumed;
             const int hp = Tesseract_ChangeFighterHealth(play, id, -loss, fairyConsumed);
+            BankCinder(play, f, sheet.currentHp, hp, fairyConsumed);
             if (fairyConsumed || (hp >= 0 && hp < sheet.currentHp)) {
                 Tesseract_RookInjury(play, id, f.body.base, f.body.info, !fairyConsumed && hp > 0);
             }
@@ -6299,6 +6348,13 @@ void TesseractGear::InvalidateQuietLensCopy(u32 copy) {
     }
 }
 
+void TesseractGear::InvalidateCinderBankCopy(u32 copy) {
+    if (auto* rauru = active[TESS_RECRUIT_RAURU]; rauru &&
+        (rauru->cinderBank.bankedCopy == copy || rauru->cinderBank.shotCopy == copy)) {
+        rauru->cinderBank = {};
+    }
+}
+
 void TesseractGear::InvalidateMeasuredStormCopy(u32 copy) {
     if (auto* navi = active[TESS_RECRUIT_NAVI]; navi && navi->naviWard.measuredStorm.copy == copy) {
         navi->naviWard.measuredStorm = {};
@@ -7383,6 +7439,7 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
         if (penalty && damage > 1.0f) damage = std::max(1.0f, damage - penalty);
     }
 
+    damage += CinderShotDamage(play, f, attack, target, cleanHit);
     if (sweepHit) ApplyGuardSweepPush(play, f.guardSweep, *sweepHit);
     else if (riposte) f.credited = true;
     else CreditHit(f);

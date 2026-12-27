@@ -1106,7 +1106,8 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
     } else {
         this->slashStatus = 0;
     }
-    if (affix == TESS_CREATURE_DRY_WELLSPRING && curFrame < 8 && play->gameplayFrames % 4 == 0) {
+    if ((affix == TESS_CREATURE_DRY_WELLSPRING || affix == TESS_CREATURE_STOLEN_BREATH) &&
+        curFrame < 8 && play->gameplayFrames % 4 == 0) {
         Tesseract_CreatureElementTell(play, &this->actor);
     }
     if (affix == TESS_CREATURE_BITTER_WIND) {
@@ -1482,7 +1483,10 @@ void EnWf_Blocking(EnWf* this, PlayState* play) {
     Player* player = GET_PLAYER(play);
     s32 pad;
 
-    if (Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_LUMINOUS && play->gameplayFrames % 6 == 0) {
+    const TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
+    if (affix == TESS_CREATURE_SPLIT_SHIELD) {
+        Tesseract_TurnSplitShield(play, &this->actor);
+    } else if (affix == TESS_CREATURE_LUMINOUS && play->gameplayFrames % 6 == 0) {
         Tesseract_CreatureElementTell(play, &this->actor);
     }
     if (this->actionTimer != 0) {
@@ -2553,6 +2557,7 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
             break;
         case TESS_CREATURE_BURIED_HOOK:
         case TESS_CREATURE_THREADCASTING:
+        case TESS_CREATURE_WINDING_THREAD:
         case TESS_CREATURE_SIPHONING:
         case TESS_CREATURE_SPARKTHROWING:
         case TESS_CREATURE_HOARDED_SPARK:
@@ -2561,6 +2566,7 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
         case TESS_CREATURE_SUDDEN_SILENCE:
             if (Tesseract_CreatureCastReady(play, actor, toward)) {
                 const bool spark = EnWf_IsSparkCast(affix);
+                if (affix == TESS_CREATURE_WINDING_THREAD) Tesseract_WindingThreadBegin(play, actor);
                 const bool quick =
                     (affix == TESS_CREATURE_BORROWED_MOMENT && Tesseract_SpendBorrowedMoment(actor)) ||
                     (affix == TESS_CREATURE_SHORT_FUSE && Tesseract_SpendShortFuse(actor));

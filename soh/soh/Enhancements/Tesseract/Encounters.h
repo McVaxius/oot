@@ -187,6 +187,9 @@ typedef enum {
     TESS_CREATURE_RESTLESS = 218,
     TESS_CREATURE_QUICK_RESET = 219,
     TESS_CREATURE_BURNING_OATH = 220,
+    TESS_CREATURE_SPLIT_SHIELD = 221,
+    TESS_CREATURE_WINDING_THREAD = 222,
+    TESS_CREATURE_STOLEN_BREATH = 223,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -263,6 +266,8 @@ f32 Tesseract_CreatureAttackDamage(PlayState* play, const Collider* attack, Acto
 void Tesseract_CreatureReceiveHit(PlayState* play, const Collider* attack, Actor* target);
 void Tesseract_DimmingWardStrike(PlayState* play, const Collider* attack, const Actor* target,
                                const ColliderInfo* element);
+s16 Tesseract_CreatureSpellSurcharge(PlayState* play);
+void Tesseract_CreatureSpellSurchargePaid(PlayState* play);
 void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
                                        const ColliderInfo* info, bool leadWasGuarding);
 void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Actor* target, bool wasGuarding);
@@ -307,6 +312,7 @@ void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, const Collide
 bool Tesseract_NockBracePassesArrow(PlayState* play, const ColliderQuad* attack, const ColliderJntSph* guard,
                                      const ColliderJntSphElement* part);
 bool Tesseract_IronRingLightHit(const Collider* attack, const ColliderInfo* element);
+void Tesseract_TurnSplitShield(PlayState* play, Actor* actor);
 bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* attack, ColliderInfo* attackInfo,
                                      Collider* receiver, ColliderInfo* receiverInfo);
 void Tesseract_CreatureWardUpdate(PlayState* play, Actor* actor);
@@ -339,6 +345,7 @@ void Tesseract_BrokenPatternSlash(PlayState* play, Actor* actor, const Actor* ta
 bool Tesseract_SpentShellOpening(PlayState* play, const Actor* actor);
 void Tesseract_SpentShellReceiverRegistered(PlayState* play, const Actor* actor);
 bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw);
+void Tesseract_WindingThreadBegin(PlayState* play, const Actor* actor);
 bool Tesseract_ShadowTwinVisible(PlayState* play, Actor* wolf, const Vec3f* feet);
 void Tesseract_BorrowedMomentShot(PlayState* play, const Actor* shot);
 bool Tesseract_SpendBorrowedMoment(const Actor* actor);

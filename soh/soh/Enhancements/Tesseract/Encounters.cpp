@@ -132,11 +132,17 @@ constexpr u16 CreatureCrossfireRules = 114;
 constexpr u16 CreatureShadowTwinRules = 116;
 constexpr u16 CreatureBuriedHookRules = 117;
 constexpr u16 CreatureGuardRules = 119;
+constexpr u16 CreatureSplitShieldRules = 144;
 constexpr u16 CreatureSightRules = 121;
 constexpr u16 CreatureShelteringRules = 138;
 constexpr u16 CreatureRestlessRules = 127;
 constexpr u16 CreatureQuickResetRules = 138;
+constexpr u16 CreatureStolenBreathRules = 146;
+constexpr u32 StolenBreathTicks = 180;
+constexpr s16 StolenBreathMagic = 4;
+constexpr Color_RGBA8 StolenBreathColor{ 176, 151, 237, 255 };
 constexpr u16 CreatureBurningOathRules = 142;
+constexpr u16 CreatureWindingThreadRules = 145;
 constexpr u32 BellTollFrames = 60;
 constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
 constexpr Color_RGBA8 ReformingColor{ 192, 132, 255, 255 };
@@ -189,6 +195,10 @@ constexpr Color_RGBA8 UnspentWrathColor{ 255, 92, 73, 255 };
 constexpr Color_RGBA8 HoardedSparkColor{ 255, 108, 34, 255 };
 constexpr f32 RicochetSpeed = 7.5f;
 constexpr f32 ThreadSpeed = 8.0f;
+constexpr f32 ThreadRange = 92.0f;
+constexpr f32 WindingThreadRange = 124.0f;
+constexpr s16 ThreadFlightTicks = 12;
+constexpr s16 WindingThreadFlightTicks = 16;
 constexpr f32 SiphonSpeed = 10.0f;
 constexpr f32 SparkSpeed = 17.0f;
 constexpr f32 SharedFootingRange = 64.0f;
@@ -536,6 +546,9 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_IRON_RING, Forest, "of the Iron Ring",
       "Holds its guard through the first light stagger without reducing damage",
       "Strike again before the guard drops!" },
+    { TESS_CREATURE_SPLIT_SHIELD, Forest, "of the Split Shield",
+      "Faces two close threats while guarding; exposed from behind",
+      "Circle behind its guard!" },
     { TESS_CREATURE_SHELTERING, Forest, "Sheltering",
       "Runs behind cover when wounded", "Cut off its escape or circle the obstacle!" },
     { TESS_CREATURE_LOST_TRAIL, Forest, "of the Lost Trail",
@@ -546,9 +559,15 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_QUICK_RESET, Forest, "of the Quick Reset",
       "An interrupted cast skips its next approach delay",
       "Watch for a quick approach if you stop its cast!" },
+    { TESS_CREATURE_STOLEN_BREATH, Forest, "of Stolen Breath",
+      "Its marked claw makes the next paid lead spell cost 4 more Magic",
+      "Block the purple claw or wait for the mark to fade before casting!" },
     { TESS_CREATURE_BURNING_OATH, Forest, "of the Burning Oath",
       "Healing from a nearby packmate's fall adds Fire to its next hit",
       "Block or dodge its fiery claws after it heals!" },
+    { TESS_CREATURE_WINDING_THREAD, Forest, "of the Winding Thread",
+      "An active slowing tether lets its follow-up reach farther",
+      "Block or dodge the first tether to prevent a longer follow-up!" },
 };
 
 struct Member {
@@ -571,6 +590,7 @@ struct CreatureHazard {
     bool returning = false;
     bool registered = false;
     SparkFlight spark = SparkFlight::Unregistered;
+    bool windingThreadFollowup = false;
     u8 sparkTarget = TESS_RECRUIT_COUNT;
     bool accepted = false;
     f32 rise = 0.0f;
@@ -785,6 +805,11 @@ struct Encounter {
     u32 frostSlowUntil[TESS_RECRUIT_COUNT]{};
     struct {
         const Actor* recipient = nullptr;
+        u8 fighter = TESS_RECRUIT_COUNT;
+        bool followup = false;
+    } windingThread{};
+    struct {
+        const Actor* recipient = nullptr;
         u32 frame = 0;
     } rescueLineGrip[TESS_RECRUIT_COUNT]{};
     SpareStepRecovery spareStep[TESS_RECRUIT_COUNT]{};
@@ -827,6 +852,8 @@ struct Encounter {
     bool temperedAsh = false;
     bool floodReleased = false;
     bool rivenTetherBroken = false;
+    bool stolenBreath = false;
+    u32 stolenBreathFrame = 0;
     bool burningOath = false;
     bool smokeReleased = false;
     bool iceAbsorbed = false;
@@ -897,9 +924,13 @@ struct Encounter {
     FirstPackStrike firstStrike = FirstPackStrike::Pending;
 } current;
 
+bool IsThreadCast(TesseractCreatureAffix id) {
+    return id == TESS_CREATURE_THREADCASTING || id == TESS_CREATURE_WINDING_THREAD;
+}
+
 bool IsFollowupCast(TesseractCreatureAffix id) {
     if (id == TESS_CREATURE_BURIED_HOOK) return true;
-    return id == TESS_CREATURE_THREADCASTING || id == TESS_CREATURE_SIPHONING ||
+    return IsThreadCast(id) || id == TESS_CREATURE_SIPHONING ||
            id == TESS_CREATURE_CROSSFIRE ||
            id == TESS_CREATURE_SPARKTHROWING || id == TESS_CREATURE_SUDDEN_SILENCE ||
            id == TESS_CREATURE_HOARDED_SPARK || id == TESS_CREATURE_BORROWED_MOMENT ||
@@ -1099,11 +1130,14 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureBuriedHookRules && affix.id == TESS_CREATURE_BURIED_HOOK) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_LINKED_GUARD) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_IRON_RING) continue;
+        if (save.rulesVersion < CreatureSplitShieldRules && affix.id == TESS_CREATURE_SPLIT_SHIELD) continue;
         if (save.rulesVersion < CreatureShelteringRules && affix.id == TESS_CREATURE_SHELTERING) continue;
         if (save.rulesVersion < CreatureSightRules && affix.id == TESS_CREATURE_LOST_TRAIL) continue;
         if (save.rulesVersion < CreatureRestlessRules && affix.id == TESS_CREATURE_RESTLESS) continue;
         if (save.rulesVersion < CreatureQuickResetRules && affix.id == TESS_CREATURE_QUICK_RESET) continue;
+        if (save.rulesVersion < CreatureStolenBreathRules && affix.id == TESS_CREATURE_STOLEN_BREATH) continue;
         if (save.rulesVersion < CreatureBurningOathRules && affix.id == TESS_CREATURE_BURNING_OATH) continue;
+        if (save.rulesVersion < CreatureWindingThreadRules && affix.id == TESS_CREATURE_WINDING_THREAD) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1452,6 +1486,7 @@ void Defeat(void* ptr) {
             current.reviversBaneActive = false;
             current.snareline.owner = nullptr;
             current.rivenTetherBroken = false;
+            current.stolenBreath = false;
             current.burningOath = false;
             current.patientPoisonArmed = false;
             current.borrowedMoment = BorrowedMoment::Idle;
@@ -1548,6 +1583,7 @@ void Register() {
                 current.reviversBaneActive = false;
                 current.snareline.owner = nullptr;
                 current.rivenTetherBroken = false;
+                current.stolenBreath = false;
                 current.burningOath = false;
                 if (current.affix && current.affix->id == TESS_CREATURE_GLASS_HALL) {
                     for (auto& shard : current.glassShards) shard = {};
@@ -2891,6 +2927,14 @@ bool AdvanceCast(PlayState* play, CreatureHazard& hazard, f32 speed, bool bounci
     return true;
 }
 
+bool WindingThreadActive(PlayState* play, const Actor* owner) {
+    const auto& tether = current.windingThread;
+    if (!tether.recipient || !CastOwnerActive(play, owner) ||
+        RiphunterFighter(play, tether.fighter) != tether.recipient) return false;
+    const u32 until = current.frostSlowUntil[tether.fighter];
+    return until && static_cast<s32>(until - play->gameplayFrames) > 0;
+}
+
 void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, CreatureHazard& hazard, int elapsed) {
     if (id == TESS_CREATURE_DRUM_NEEDLE) {
         const bool pulse = hazard.radiusLimit != 0;
@@ -2974,8 +3018,12 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
         return;
     }
     if (IsFollowupCast(id)) {
-        const bool thread = id == TESS_CREATURE_THREADCASTING;
+        const bool thread = IsThreadCast(id);
         const bool siphon = id == TESS_CREATURE_SIPHONING;
+        if (id == TESS_CREATURE_WINDING_THREAD && elapsed >= ThreadFlightTicks && !WindingThreadActive(play, owner)) {
+            hazard.ticks = 0;
+            return;
+        }
         const f32 speed = thread ? ThreadSpeed : siphon ? SiphonSpeed : SparkSpeed;
         const bool challenged = id == TESS_CREATURE_BORROWED_MOMENT &&
                                 current.borrowedMoment == BorrowedMoment::Released;
@@ -3453,6 +3501,10 @@ extern "C" void Tesseract_CreatureElementTell(PlayState* play, Actor* actor) {
                 DefenseSparks(play, actor, PowerDrainColor);
             }
             break;
+        case TESS_CREATURE_STOLEN_BREATH:
+            Tesseract_CreatureTell(play, actor);
+            DefenseSparks(play, actor, StolenBreathColor);
+            break;
         case TESS_CREATURE_DRY_WELLSPRING: DefenseSparks(play, actor, { 184, 199, 133, 255 }); break;
         case TESS_CREATURE_BITTER_WIND: DefenseSparks(play, actor, { 174, 222, 250, 255 }); break;
         case TESS_CREATURE_LUMINOUS: DefenseSparks(play, actor, { 255, 243, 148, 255 }); break;
@@ -3808,7 +3860,7 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
                 current.hazards[0].ticks = 0;
                 return false;
             }
-            if ((current.affix->id == TESS_CREATURE_THREADCASTING || current.affix->id == TESS_CREATURE_BURIED_HOOK) &&
+            if ((IsThreadCast(current.affix->id) || current.affix->id == TESS_CREATURE_BURIED_HOOK) &&
                 !(receiver->acFlags & AC_HARD)) {
                 if (receiver->acFlags & AC_NO_DAMAGE) return false;
                 // Link's shield can still stop the tether while his body cannot take a native hit.
@@ -4198,11 +4250,47 @@ extern "C" bool Tesseract_BuriedHookPull(PlayState* play, Player* player) {
     return true;
 }
 
+static bool NativeWolfosClaw(const Collider* attack, const ColliderInfo* element);
+
+extern "C" s16 Tesseract_CreatureSpellSurcharge(PlayState* play) {
+    // Spell windup can enter a native item cutscene before payment.
+    if (!current.stolenBreath || !play || gSaveContext.health <= 0 || !current.room ||
+        !InRoom(play, *current.room) || play->roomCtx.status || play->transitionTrigger || play->transitionMode ||
+        Tesseract_TrialRunning() || play->gameplayFrames - current.stolenBreathFrame >= StolenBreathTicks) return 0;
+    const auto* owner = LivePackMember(current.members[0]);
+    return Tesseract_CreatureAffix(owner) == TESS_CREATURE_STOLEN_BREATH ? StolenBreathMagic : 0;
+}
+
+extern "C" void Tesseract_CreatureSpellSurchargePaid(PlayState* play) {
+    if (Tesseract_CreatureSpellSurcharge(play)) current.stolenBreath = false;
+}
+
+static void StolenBreathHit(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    auto* player = GET_PLAYER(play);
+    const Collider* attack = hit->acHit;
+    if (!player || receiver != &player->cylinder.base || gSaveContext.health <= 0 ||
+        (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        !NativeWolfosClaw(attack, hit->acHitInfo) || (attack->atFlags & AT_BOUNCED) ||
+        receiver->ac != attack->actor || !CastOwnerActive(play, attack->actor)) return;
+
+    const auto* wolf = reinterpret_cast<const EnWf*>(attack->actor);
+    if (wolf->action != WOLFOS_ACTION_SLASH || wolf->slashStatus <= 0) return;
+    current.stolenBreath = true;
+    current.stolenBreathFrame = play->gameplayFrames;
+    Tesseract_CreatureTell(play, attack->actor);
+    DefenseSparks(play, &player->actor, StolenBreathColor);
+}
+
 static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, const ColliderInfo* info,
                                     bool leadWasGuarding, bool fairyConsumed) {
     if (!current.affix) return;
     const auto id = current.affix->id;
     if (fairyConsumed && id != TESS_CREATURE_POWER_DRAIN) return;
+    if (id == TESS_CREATURE_STOLEN_BREATH) {
+        StolenBreathHit(play, receiver, info);
+        return;
+    }
     if (id == TESS_CREATURE_WOUND_COLLECTOR) {
         // Only actual HP loss starts mild Poison. Further stings do not postpone its ticks.
         const u8 fighter = WoundCollectorTarget(play, receiver, info);
@@ -4293,7 +4381,7 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
         }
         return;
     }
-    if (id != TESS_CREATURE_THREADCASTING && id != TESS_CREATURE_SIPHONING && id != TESS_CREATURE_BURIED_HOOK) return;
+    if (!IsThreadCast(id) && id != TESS_CREATURE_SIPHONING && id != TESS_CREATURE_BURIED_HOOK) return;
     auto& hazard = current.hazards[0];
     const auto* attack = &hazard.collider.base;
     const auto& attackInfo = hazard.collider.info;
@@ -4322,9 +4410,10 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
         }
         return;
     }
-    if (current.affix->id == TESS_CREATURE_THREADCASTING) {
+    if (IsThreadCast(id)) {
         const u8 fighter = FighterId(play, target);
-        if (RiphunterFighter(play, fighter) != target) return;
+        if (RiphunterFighter(play, fighter) != target ||
+            (id == TESS_CREATURE_WINDING_THREAD && (receiver->acFlags & AC_BOUNCED))) return;
         const bool guarding = fighter == TESS_RECRUIT_NONE ? leadWasGuarding :
             Tesseract_FieldIsGuarding(play, fighter);
         if (RescueLineGripReady(play, fighter, target)) {
@@ -4332,6 +4421,11 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
             return;
         }
         ApplyTimedSlow(play, target, fighter, 40 - TesseractGear::RushingWaterTicks(fighter), guarding, true);
+        if (id == TESS_CREATURE_WINDING_THREAD && !hazard.windingThreadFollowup) {
+            current.windingThread = { target, fighter, false };
+            // The stock cooldown outlasts Slow. Only this accepted base shot opens the follow-up.
+            reinterpret_cast<EnWf*>(attack->actor)->affixCooldown = 0;
+        }
         DefenseSparks(play, target, { 150, 205, 255, 255 });
         return;
     }
@@ -6364,6 +6458,50 @@ extern "C" bool Tesseract_IronRingLightHit(const Collider* attack, const Collide
     return (flags & light) && !(flags & ~light);
 }
 
+extern "C" void Tesseract_TurnSplitShield(PlayState* play, Actor* actor) {
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_SPLIT_SHIELD || !CastOwnerActive(play, actor) ||
+        actor->id != ACTOR_EN_WF || !FormationCombatLive(play) || play->roomCtx.status || actor->freezeTimer ||
+        !PackLeadStanding(actor) || reinterpret_cast<const EnWf*>(actor)->action != WOLFOS_ACTION_BLOCKING) {
+        return;
+    }
+
+    constexpr f32 reach = 90.0f;
+    f32 nearDistance = reach;
+    f32 farDistance = reach;
+    s16 nearYaw = 0;
+    s16 farYaw = 0;
+    auto& facing = actor->shape.rot.y;
+    for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+        auto* threat = RiphunterFighter(play, id);
+        if (!threat || std::fabs(threat->world.pos.y - actor->world.pos.y) > 36.0f) continue;
+
+        const f32 distance = Actor_WorldDistXZToActor(actor, threat);
+        if (distance < 1.0f || distance >= farDistance) continue;
+
+        const s16 yaw = Actor_WorldYawTowardActor(actor, threat);
+        // Keep the rear open. A fighter behind this guard cannot turn it around.
+        if (std::abs(static_cast<s16>(yaw - facing)) > 0x4000 || !WolfosSight(play, *actor, *threat)) continue;
+
+        if (distance < nearDistance) {
+            farDistance = nearDistance;
+            farYaw = nearYaw;
+            nearDistance = distance;
+            nearYaw = yaw;
+        } else {
+            farDistance = distance;
+            farYaw = yaw;
+        }
+    }
+
+    // Both threats must fit in the same forward arc.
+    const s16 spread = static_cast<s16>(farYaw - nearYaw);
+    if (farDistance == reach || std::abs(spread) > 0x5555) return;
+
+    const s16 center = static_cast<s16>(nearYaw + spread / 2);
+    Math_ScaledStepToS(&facing, center, 0x1800);
+    actor->world.rot.y = facing;
+}
+
 extern "C" bool Tesseract_CreatureDefenseContact(PlayState* play, Collider* attack, ColliderInfo* attackInfo,
                                                 Collider* receiver, ColliderInfo* receiverInfo) {
     auto* actor = receiver->actor;
@@ -7966,6 +8104,11 @@ extern "C" bool Tesseract_SpendBorrowedMoment(const Actor* actor) {
     return ready;
 }
 
+extern "C" void Tesseract_WindingThreadBegin(PlayState* play, const Actor* actor) {
+    current.windingThread.followup = WindingThreadActive(play, actor);
+    if (!current.windingThread.followup) current.windingThread = {};
+}
+
 extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
     if (!IsCreatureCast(id) || !CastOwnerActive(play, actor) || actor->freezeTimer ||
@@ -8030,14 +8173,16 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
                CrossfireLane(play, actor, actor->world.pos, yaw);
     }
     if (IsFollowupCast(id)) {
-        const bool thread = id == TESS_CREATURE_THREADCASTING;
+        const bool thread = IsThreadCast(id);
         const bool siphon = id == TESS_CREATURE_SIPHONING;
         const bool silence = id == TESS_CREATURE_SUDDEN_SILENCE;
         if ((id == TESS_CREATURE_BORROWED_MOMENT || id == TESS_CREATURE_SHORT_FUSE ||
              id == TESS_CREATURE_SHADOW_TWIN) && !FormationCombatLive(play)) return false;
         if (silence && SuddenSilenceMuted(play)) return false;
         const f32 min = thread ? 42.0f : siphon ? 55.0f : silence ? 58.0f : 100.0f;
-        const f32 max = thread ? 92.0f : siphon ? 116.0f : silence ? 118.0f : 194.0f;
+        const bool extended = id == TESS_CREATURE_WINDING_THREAD && WindingThreadActive(play, actor);
+        const f32 max = thread ? (extended ? WindingThreadRange : ThreadRange) :
+                                 siphon ? 116.0f : silence ? 118.0f : 194.0f;
         return distance >= min && distance <= max && std::fabs(start.y - aim.y) <= 20.0f &&
             ClearLine(play, start, aim) && ClearLine(play, start, Along(start, yaw, 18.0f));
     }
@@ -8274,8 +8419,13 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
             const s16 lane = id == TESS_CREATURE_TWIN_LANES ? TwinLaneYaw(yaw) : yaw;
             StartHazard(play, actor, hazards[0], origin, lane, LaneCastFlightTicks);
         } else if (IsFollowupCast(id)) {
-            const bool thread = id == TESS_CREATURE_THREADCASTING;
-            const bool started = StartHazard(play, actor, hazards[0], origin, yaw, thread ? 12 : 14);
+            const bool thread = IsThreadCast(id);
+            const bool extended = id == TESS_CREATURE_WINDING_THREAD && WindingThreadActive(play, actor);
+            const s16 flight = thread ? (extended ? WindingThreadFlightTicks : ThreadFlightTicks) : 14;
+            const bool started = StartHazard(play, actor, hazards[0], origin, yaw, flight);
+            if (started && id == TESS_CREATURE_WINDING_THREAD) {
+                hazards[0].windingThreadFollowup = current.windingThread.followup;
+            }
             if (id == TESS_CREATURE_CROSSFIRE && started) current.crossfireFlightFrame = play->gameplayFrames;
             if (id == TESS_CREATURE_BORROWED_MOMENT && current.borrowedMoment == BorrowedMoment::Challenged) {
                 current.borrowedMoment = started ? BorrowedMoment::Released : BorrowedMoment::Idle;
@@ -8600,6 +8750,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             case TESS_CREATURE_RICOCHETING:
             case TESS_CREATURE_BURIED_HOOK:
             case TESS_CREATURE_THREADCASTING:
+            case TESS_CREATURE_WINDING_THREAD:
             case TESS_CREATURE_SIPHONING:
             case TESS_CREATURE_CROSSFIRE:
             case TESS_CREATURE_SPARKTHROWING:
@@ -8779,7 +8930,7 @@ extern "C" f32 Tesseract_CreatureElementSpeed(PlayState* play, const Actor* figh
     if (!current.affix || !InRoom(play, *current.room)) return 1.0f;
     const auto id = current.affix->id;
     if (id == TESS_CREATURE_FROSTBITTEN || id == TESS_CREATURE_BITTER_WIND ||
-        id == TESS_CREATURE_THREADCASTING) {
+        IsThreadCast(id)) {
         const u8 recipient = FighterId(play, fighter);
         return recipient < TESS_RECRUIT_COUNT && play->gameplayFrames < current.frostSlowUntil[recipient]
                    ? ResistMovementSlow(play, fighter, 0.55f) : 1.0f;
