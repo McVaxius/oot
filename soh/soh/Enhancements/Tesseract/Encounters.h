@@ -186,6 +186,7 @@ typedef enum {
     TESS_CREATURE_LOST_TRAIL = 217,
     TESS_CREATURE_RESTLESS = 218,
     TESS_CREATURE_QUICK_RESET = 219,
+    TESS_CREATURE_BURNING_OATH = 220,
 } TesseractCreatureAffix;
 
 typedef enum {

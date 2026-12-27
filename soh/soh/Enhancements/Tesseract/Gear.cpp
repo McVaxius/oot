@@ -108,7 +108,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Greatblade stagger", "Counter impact",
                                    "Counter heal", "", "Stationary shot stagger", "Hammer windup", "", "", "Cure ally Poison resistance", "Stalfos windup",
                                    "Guard duration", "Revive healing", "Spell stagger", "", "", "", "Aegis mana refund", "", "",
-                                   "Shield Stance pull resist" };
+                                   "Shield Stance pull resist", "", "Nayru Magic cost" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -147,7 +147,7 @@ enum class Stream : u32 {
     BossRelayCleavePrefix = 100, BossTremorMailPrefix = 101,
     BossRooksTradeSuffix = 102, BossBracedVolleyPrefix = 104, BossCounterweightPrefix = 105, BossPaleNotchPrefix = 108,
     BossHearthGiftSuffix = 109, BossCityWallSuffix = 110, BossQuietLensPrefix = 111,
-    BossGuardbrandPrefix = 112, BossMeasuredStormSuffix = 116, BossHeldLineSuffix = 119
+    BossGuardbrandPrefix = 112, BossMeasuredStormSuffix = 116, BossHeldLineSuffix = 119, BossStormBracePrefix = 121
 };
 constexpr u16 CircleGuardRules = 100;
 constexpr u8 CircleGuardId = 48;
@@ -189,6 +189,8 @@ constexpr u16 RescueLineGripRules = 73;
 constexpr u8 RescueLineGripId = 77;
 constexpr u16 QuietLensRules = 131;
 constexpr u8 QuietLensId = 78;
+constexpr u16 StormBraceRules = 143;
+constexpr u8 StormBraceId = 69;
 constexpr u16 AimDrawbackRules = 36;
 constexpr u16 CasterDrawbackRules = 38;
 constexpr u8 WarpedPrefix = 82;
@@ -446,6 +448,11 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         QuietLensRevive, BaseBit(TESS_STAR_LENS), Legendary,
     };
     if (prefix == QuietLensId) return &quietLens;
+    static constexpr PrefixEntry stormBrace{
+        "Storm Brace", "Guard a heavy named claw: next Nayru's Love costs 4 less Magic",
+        StormBraceMagic, BaseBit(TESS_KITE_SHIELD), Legendary,
+    };
+    if (prefix == StormBraceId) return &stormBrace;
     static constexpr PrefixEntry bracedVolley{
         "Braced Volley", "Stationary Long Pin stagger +4 ticks", BracedVolleyStagger, BaseBit(TESS_FAIRY_BOW), Rare,
     };
@@ -588,6 +595,7 @@ static bool HigherAffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
     if (prefix == GuardbrandId && copy.tier[0] != Legendary) return false;
+    if (prefix == StormBraceId && copy.tier[0] != Legendary) return false;
     if (prefix == CounterweightId && copy.tier[0] != Rare) return false;
     if ((prefix == HammersongId || prefix == PaleNotchId) && copy.tier[0] != Legendary) return false;
     if (prefix == QuietLensId && copy.tier[0] != Legendary) return false;
@@ -1262,6 +1270,7 @@ bool Eligible(u8 fighter, u8 base) {
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if (copy.prefix == CounterweightId && fighter != TESS_RECRUIT_NONE) return false;
+    if (copy.prefix == StormBraceId && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == TremorMailId && fighter != TESS_RECRUIT_DARUNIA) return false;
     if ((copy.suffix == SlowAndSureId || copy.suffix == RooksTradeId) &&
         fighter != TESS_RECRUIT_DARUNIA) return false;
@@ -1528,6 +1537,12 @@ u32 WornWatchfulFriendCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < WatchfulFriendRules) return 0;
     const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
     return mirror && mirror->suffix == WatchfulFriendId && ValidSuffix(*mirror, WatchfulFriendId) ? mirror->id : 0;
+}
+
+u32 WornStormBraceCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < StormBraceRules) return 0;
+    const auto* shield = Worn(TESS_RECRUIT_NONE, TESS_OFF_HAND);
+    return shield && shield->prefix == StormBraceId && ValidPrefix(*shield, StormBraceId) ? shield->id : 0;
 }
 
 u32 WornCounterweightCopy() {
@@ -1852,10 +1867,12 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->prefix == CrazegripPrefix) ClearCrazegrip();
         if (prior != c && prior->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(prior->id);
         if (prior != c && prior->prefix == CounterweightId) ClearCounterweight(prior->id);
+        if (prior != c && prior->prefix == StormBraceId) ClearStormBrace(prior->id);
         prior->wearer = 0;
     }
     if (base.twoHanded) {
         if (auto* off = Worn(fighter, TESS_OFF_HAND)) {
+            if (off->prefix == StormBraceId) ClearStormBrace(off->id);
             InvalidateShieldSource(*off);
             if (off->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(off->id);
             if (off->prefix == QuietLensId) InvalidateQuietLensCopy(off->id);
@@ -1905,6 +1922,7 @@ bool Unequip(u32 id) {
     if (c->prefix == CrazegripPrefix) ClearCrazegrip();
     if (c->prefix == EarlyParryId) Tesseract_InvalidateEarlyParry(c->id);
     if (c->prefix == CounterweightId) ClearCounterweight(c->id);
+    if (c->prefix == StormBraceId) ClearStormBrace(c->id);
     if (c->wearer == TESS_RECRUIT_NABOORU + 1 && c->suffix == RedoubtId) Tesseract_InvalidateRedoubt();
     c->wearer = 0;
     return true;
@@ -2947,6 +2965,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= GuardbrandRules &&
         !copy.prefix && ValidPrefix(copy, GuardbrandId) && Dice(Stream::BossGuardbrandPrefix, claim)() % 3 == 0) {
         copy.prefix = GuardbrandId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= StormBraceRules &&
+        !copy.prefix && ValidPrefix(copy, StormBraceId) && Dice(Stream::BossStormBracePrefix, claim)() % 3 == 0) {
+        copy.prefix = StormBraceId;
     }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= MeasuredStormRules &&
         !copy.suffix && ValidSuffix(copy, MeasuredStormId) && Dice(Stream::BossMeasuredStormSuffix, claim)() % 3 == 0) {

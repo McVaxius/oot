@@ -99,6 +99,29 @@ struct CounterweightState {
 };
 CounterweightState counterweight;
 
+constexpr s16 StormBraceMagicSaved = 4;
+struct StormBraceState {
+    u32 copy;
+    u32 frame;
+    s8 room;
+    u8 shield;
+};
+StormBraceState stormBrace;
+struct StormBracePreview {
+    u32 copy;
+    u32 frame;
+    bool reserved;
+};
+StormBracePreview stormBracePreview;
+
+bool StormBraceLive(PlayState* play, const Player* player) {
+    return stormBrace.copy && play && player == GET_PLAYER(play) && gSaveContext.health > 0 &&
+           !(player->stateFlags1 & PLAYER_STATE1_DEAD) && player->currentShield == stormBrace.shield &&
+           !play->roomCtx.status && !play->transitionTrigger && !play->transitionMode &&
+           stormBrace.room == play->roomCtx.curRoom.num && !Tesseract_TrialRunning() &&
+           stormBrace.copy == TesseractGear::WornStormBraceCopy();
+}
+
 bool CounterweightLive(PlayState* play) {
     const auto* player = play ? GET_PLAYER(play) : nullptr;
     return counterweight.copy && player && gSaveContext.health > 0 &&
@@ -130,24 +153,32 @@ bool Hostile(const Actor* actor) {
            (actor->category == ACTORCAT_ENEMY || actor->category == ACTORCAT_BOSS);
 }
 
-void RecordCounterweight(PlayState* play, Player& player, const ColliderInfo& shield) {
-    const u32 copy = TesseractGear::WornCounterweightCopy();
-    if (!copy || !Tesseract_FieldActive(play) || !(player.actor.bgCheckFlags & BGCHECKFLAG_GROUND)) return;
+// Both prefixes use the stock shield recoil and this reciprocal named claw receipt.
+void RecordHeavyNamedGuard(PlayState* play, Player& player, const ColliderInfo& shield) {
+    const u32 hammerCopy = TesseractGear::WornCounterweightCopy();
+    const u32 shieldCopy = TesseractGear::WornStormBraceCopy();
+    if ((!hammerCopy && !shieldCopy) || !Tesseract_FieldActive(play) ||
+        !(player.actor.bgCheckFlags & BGCHECKFLAG_GROUND)) return;
 
     const auto* attack = shield.acHit;
     const auto* contact = shield.acHitInfo;
     const auto* enemy = attack->actor;
     if (enemy->id != ACTOR_EN_WF || !Hostile(enemy) || enemy->room != play->roomCtx.curRoom.num ||
-        Tesseract_CreatureAffix(enemy) != TESS_CREATURE_HULKING ||
         contact->toucher.effect != HIT_SPECIAL_EFFECT_KNOCKBACK ||
         (attack->atFlags & (AT_HIT | AT_BOUNCED)) != (AT_HIT | AT_BOUNCED) ||
         attack->at != &player.actor || contact->atHit != &player.shieldQuad.base ||
         contact->atHitInfo != &shield || !(contact->toucherFlags & TOUCH_HIT)) return;
 
     const auto& wolf = *reinterpret_cast<const EnWf*>(enemy);
-    if (attack == &wolf.colliderSpheres.base &&
-        (contact == &wolf.colliderSpheresElements[0].info || contact == &wolf.colliderSpheresElements[1].info)) {
-        counterweight = { copy, play->roomCtx.curRoom.num };
+    if (attack != &wolf.colliderSpheres.base ||
+        (contact != &wolf.colliderSpheresElements[0].info && contact != &wolf.colliderSpheresElements[1].info)) return;
+
+    const auto affix = Tesseract_CreatureAffix(enemy);
+    if (hammerCopy && affix == TESS_CREATURE_HULKING) {
+        counterweight = { hammerCopy, play->roomCtx.curRoom.num };
+    }
+    if (shieldCopy && affix != TESS_CREATURE_ORDINARY && !StormBraceLive(play, &player)) {
+        stormBrace = { shieldCopy, play->gameplayFrames, play->roomCtx.curRoom.num, static_cast<u8>(player.currentShield) };
     }
 }
 
@@ -278,6 +309,8 @@ void Reset() {
     returningGuard = {};
     narrowLedge = {};
     counterweight = {};
+    stormBrace = {};
+    stormBracePreview = {};
 }
 
 void RegisterHero() {
@@ -289,6 +322,8 @@ void RegisterHero() {
         PruneReturningGuard(gPlayState);
         PruneNarrowLedge(gPlayState);
         if (counterweight.copy && !CounterweightLive(gPlayState)) counterweight = {};
+        const auto* player = gPlayState ? GET_PLAYER(gPlayState) : nullptr;
+        if (stormBrace.copy && !StormBraceLive(gPlayState, player)) stormBrace = {};
     });
 }
 static RegisterShipInitFunc registerHero(RegisterHero);
@@ -519,7 +554,7 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
     if (recoilPlaySpeed && shieldBlock) {
         const f32 extra = TesseractGear::GuardHitStaggerPercent() * 0.01f;
         if (player->linearVelocity < 0.0f) {
-            RecordCounterweight(play, *player, shield);
+            RecordHeavyNamedGuard(play, *player, shield);
             const f32 pressure = Tesseract_WaitingBladeGuardScale(play, shield.acHit, shield.acHitInfo);
             player->linearVelocity *= (1.0f + extra) * pressure;
         }
@@ -578,6 +613,46 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
 
 void TesseractGear::ClearCounterweight(u32 copy) {
     if (counterweight.copy == copy) counterweight = {};
+}
+
+void TesseractGear::ClearStormBrace(u32 copy) {
+    if (stormBrace.copy == copy) stormBrace = {};
+}
+
+extern "C" s16 Tesseract_HeroStormBraceCost(PlayState* play, Player* player, s16 cost) {
+    return StormBraceLive(play, player) ? cost - StormBraceMagicSaved : cost;
+}
+
+extern "C" void Tesseract_HeroStormBraceReserved(PlayState* play, Player* player) {
+    stormBracePreview = { 0, 0, true };
+    if (StormBraceLive(play, player)) {
+        stormBracePreview.copy = stormBrace.copy;
+        stormBracePreview.frame = stormBrace.frame;
+    }
+}
+
+bool SameStormBrace() {
+    return stormBracePreview.copy && stormBracePreview.copy == stormBrace.copy &&
+           stormBracePreview.frame == stormBrace.frame;
+}
+
+extern "C" bool Tesseract_HeroStormBraceCanPay(PlayState* play, Player* player, s16 cost) {
+    if (!stormBracePreview.reserved || gSaveContext.magicState != MAGIC_STATE_METER_FLASH_2) return false;
+    if (SameStormBrace() && StormBraceLive(play, player)) cost -= StormBraceMagicSaved;
+    else stormBracePreview.copy = 0;
+    if (gSaveContext.magic < cost) return false;
+    gSaveContext.magicTarget = gSaveContext.magic - cost;
+    return true;
+}
+
+extern "C" void Tesseract_HeroStormBracePaid() {
+    if (SameStormBrace()) stormBrace = {};
+    stormBracePreview = {};
+}
+
+extern "C" void Tesseract_HeroStormBraceCancel(PlayState* play) {
+    if (stormBracePreview.reserved && gSaveContext.magicState == MAGIC_STATE_METER_FLASH_2) Magic_Reset(play);
+    stormBracePreview = {};
 }
 
 extern "C" bool Tesseract_HeroSpendCounterweight(PlayState* play, Player* player) {

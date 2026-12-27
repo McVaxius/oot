@@ -3354,6 +3354,7 @@ s32 Player_SetupAction(PlayState* play, Player* this, PlayerActionFunc actionFun
     } else if (Player_Action_808507F4 == this->actionFunc) {
         if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
             Tesseract_CreatureLeadCastEnded(play, false);
+            Tesseract_HeroStormBraceCancel(play);
         }
         func_80832340(play, this);
     }
@@ -3512,9 +3513,13 @@ void Player_UseItem(PlayState* play, Player* this, s32 item) {
                 }
             } else if ((temp = Player_ActionToMagicSpell(this, itemAction)) >= 0) {
                 // Handle magic spells
+                s16 cost = sMagicSpellCosts[temp];
+                if (itemAction == PLAYER_IA_NAYRUS_LOVE && gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
+                    cost = Tesseract_HeroStormBraceCost(play, this, cost);
+                }
                 if (((itemAction == PLAYER_IA_FARORES_WIND) && (gSaveContext.respawn[RESPAWN_MODE_TOP].data > 0)) ||
                     ((gSaveContext.magicCapacity != 0) && (gSaveContext.magicState == MAGIC_STATE_IDLE) &&
-                     (gSaveContext.magic >= sMagicSpellCosts[temp]))) {
+                     (gSaveContext.magic >= cost))) {
                     this->itemAction = itemAction;
                     this->unk_6AD = 4;
                 } else {
@@ -6072,6 +6077,16 @@ void func_8083AE40(Player* this, s16 objectId) {
 }
 
 void func_8083AF44(PlayState* play, Player* this, s32 magicSpell) {
+    const s16 baseCost = sMagicSpellCosts[magicSpell];
+    const bool leadNayru = this->itemAction == PLAYER_IA_NAYRUS_LOVE && gSaveContext.ship.tesseractEnabled &&
+                           this == GET_PLAYER(play);
+    const s16 cost = leadNayru ? Tesseract_HeroStormBraceCost(play, this, baseCost) : baseCost;
+    // Recheck the lead's Nayru reservation before entering the cast windup.
+    if (leadNayru) {
+        if (!Magic_RequestChange(play, cost, MAGIC_CONSUME_WAIT_PREVIEW)) return;
+        Tesseract_HeroStormBraceReserved(play, this);
+    }
+
     Player_SetupActionPreserveItemAction(play, this, Player_Action_808507F4, 0);
 
     this->av1.actionVar1 = magicSpell - 3;
@@ -6083,7 +6098,7 @@ void func_8083AF44(PlayState* play, Player* this, s32 magicSpell) {
     //! When `MAGIC_STATE_CONSUME_SETUP` is set in `Player_Action_808507F4`, magic will eventually be
     //! consumed to a stale target value. If that stale target value is higher than the current
     //! magic value, it will be consumed to zero.
-    const s32 hasMagic = Magic_RequestChange(play, sMagicSpellCosts[magicSpell], MAGIC_CONSUME_WAIT_PREVIEW);
+    const s32 hasMagic = leadNayru || Magic_RequestChange(play, cost, MAGIC_CONSUME_WAIT_PREVIEW);
 
     u8 isFastFarores = CVarGetInteger(CVAR_ENHANCEMENT("FastFarores"), 0) && this->itemAction == PLAYER_IA_FARORES_WIND;
 
@@ -15504,13 +15519,21 @@ void Player_Action_808507F4(Player* this, PlayState* play) {
                                                0.83f * (isFastFarores ? 2 : 1));
 
                 const bool reservedMagic = gSaveContext.magicState == MAGIC_STATE_METER_FLASH_2;
-                Actor* spell = Player_SpawnMagicSpell(play, this, this->av1.actionVar1);
+                const bool leadNayru = this->itemAction == PLAYER_IA_NAYRUS_LOVE && gSaveContext.ship.tesseractEnabled &&
+                                       this == GET_PLAYER(play);
+                Actor* spell = NULL;
+                if (!leadNayru || Tesseract_HeroStormBraceCanPay(play, this, sMagicSpellCosts[this->av1.actionVar1 + 3])) {
+                    spell = Player_SpawnMagicSpell(play, this, this->av1.actionVar1);
+                }
                 if (spell != NULL) {
                     this->stateFlags1 |= PLAYER_STATE1_IN_ITEM_CS | PLAYER_STATE1_IN_CUTSCENE;
                     if ((this->av1.actionVar1 != 0) || (gSaveContext.respawn[RESPAWN_MODE_TOP].data <= 0)) {
                         gSaveContext.magicState = MAGIC_STATE_CONSUME_SETUP;
                         if (reservedMagic && gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
                             Tesseract_CreatureCastCommitted(play, 0);
+                            if (leadNayru && spell->id == ACTOR_MAGIC_DARK) {
+                                Tesseract_HeroStormBracePaid();
+                            }
                             if (spell->id == ACTOR_MAGIC_FIRE) {
                                 Tesseract_RecordPaidDinsFire(play, spell, sMagicSpellCosts[this->av1.actionVar1 + 3]);
                                 Tesseract_FairFightLeadSpell(spell);
@@ -15518,7 +15541,8 @@ void Player_Action_808507F4(Player* this, PlayState* play) {
                         }
                     }
                 } else {
-                    Magic_Reset(play);
+                    if (leadNayru) Tesseract_HeroStormBraceCancel(play);
+                    else Magic_Reset(play);
                 }
             } else {
                 LinkAnimation_PlayLoopSetSpeed(play, &this->skelAnime, D_80854A64[this->av1.actionVar1],

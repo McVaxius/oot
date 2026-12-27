@@ -36,7 +36,7 @@ enum Effect {
     RelayCleaveStagger = 111, TremorMailImpact = 112,
     RooksTradeHeal = 113, BracedVolleyStagger = 115, CounterweightWindup = 116, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
     CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123, MeasuredStormMana = 127,
-    HeldLineDisplacement = 130, AllEffectCount
+    HeldLineDisplacement = 130, StormBraceMagic = 132, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -246,6 +246,8 @@ bool WornHeldLine();
 u32 WornOpeningCutCopy();
 u32 WornCounterweightCopy();
 void ClearCounterweight(u32 copy);
+u32 WornStormBraceCopy();
+void ClearStormBrace(u32 copy);
 void ClearForgeBreak();
 s32 EmptyHallAimBonus();
 bool WornWardingBell(u8 fighter);
