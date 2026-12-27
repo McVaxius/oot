@@ -152,6 +152,7 @@ struct AllyWard {
         bool pending;
         bool spell;
         int dimmedTicks = 0;
+        bool shieldRelay;
         u8 breakwaterAffinity = TESS_AFFINITY_PHYSICAL;
         u8 measuredStormEffect{};
     };
@@ -166,6 +167,8 @@ struct AllyWard {
     u32 openPalmCopy;
     u32 breakwaterCopy;
     bool hollowGuardSpent;
+    u32 shieldRelayCopy;
+    u32 shieldRelayFrame;
     BorrowedShieldGrant borrowed;
     struct {
         u32 copy;
@@ -523,6 +526,26 @@ struct WatchfulFriend {
     };
     std::array<Ally, TESS_RECRUIT_COUNT> allies;
 } watchfulFriend;
+struct ShieldRelayGrant {
+    const Actor* wearer;
+    const Actor* recipient;
+    u32 copy;
+    u32 frame;
+    u32 cycle;
+    s32 file;
+    s16 scene;
+    s8 room;
+};
+struct ShieldRelayHit {
+    Actor* target;
+    u32 frame;
+    u32 grantFrame;
+    u32 copy;
+    u8 id;
+    u8 health;
+};
+std::array<ShieldRelayGrant, TESS_RECRUIT_COUNT> shieldRelayGrants{};
+std::vector<ShieldRelayHit> shieldRelayHits;
 struct BreakwaterGrant {
     FieldResistanceGrant protection;
     const Actor* caster;
@@ -2767,12 +2790,80 @@ void RecordGuardbrandCompanionCast(PlayState* play, const Fighter& fighter, u16 
     }
 }
 
+
+bool LiveShieldRelay(PlayState* play, u8 id, const ShieldRelayGrant& grant) {
+    return grant.copy && !regrouping && FieldActive(play) && !Tesseract_TrialRunning() &&
+           play->gameplayFrames - grant.frame <= TesseractGear::ShieldRelayTicks &&
+           play->sceneNum == grant.scene && play->roomCtx.curRoom.num == grant.room &&
+           gSaveContext.ship.tesseract.cycle == grant.cycle && gSaveContext.fileNum == grant.file &&
+           LivingAlly(play, id) == grant.recipient &&
+           LivingAlly(play, TESS_RECRUIT_NABOORU) == grant.wearer &&
+           TesseractGear::WornShieldRelayCopy() == grant.copy;
+}
+
+void CommitShieldRelayBlock(PlayState* play, const Fighter& f, const AllyWard::Charge& charge) {
+    if (!charge.shieldRelay || !f.shieldStance.shieldRelayCopy || regrouping ||
+        !FieldActive(play) || Tesseract_TrialRunning() ||
+        LivingAlly(play, TESS_RECRUIT_NABOORU) != &f.actor ||
+        charge.id >= TESS_RECRUIT_COUNT || charge.ally == &f.actor ||
+        LivingAlly(play, charge.id) != charge.ally) return;
+    const u32 copy = TesseractGear::WornShieldRelayCopy();
+    if (copy != f.shieldStance.shieldRelayCopy) return;
+
+    auto& grant = shieldRelayGrants[charge.id];
+    if (LiveShieldRelay(play, charge.id, grant)) return;
+    grant = { &f.actor, charge.ally, copy, play->gameplayFrames, gSaveContext.ship.tesseract.cycle,
+              gSaveContext.fileNum, play->sceneNum, play->roomCtx.curRoom.num };
+    Spark(play, charge.ally->focus.pos, f.kit->color);
+}
+
 bool GuardbrandBodyContact(PlayState* play, const Collider& receiver, const ColliderInfo& hit) {
     return hit.acHit && hit.acHitInfo && hit.acHit->actor == receiver.ac && (hit.acHit->atFlags & AT_TYPE_PLAYER) &&
            !(hit.acHit->atFlags & AT_BOUNCED) &&
            (receiver.acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) == AC_HIT &&
            (hit.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
            Tesseract_FieldCanTarget(play, receiver.actor) && receiver.actor->colChkInfo.health;
+}
+
+
+void ObserveShieldRelayHit(PlayState* play, const Collider& receiver, const ColliderInfo& hit, u8 accumulated) {
+    Actor* target = receiver.actor;
+    if (accumulated) {
+        std::erase_if(shieldRelayHits, [target](const ShieldRelayHit& prior) { return prior.target == target; });
+        return;
+    }
+    if (!(receiver.acFlags & AC_HIT) || !hit.acHit || !hit.acHitInfo ||
+        (hit.acHit->atFlags & AT_BOUNCED) || !GuardbrandBodyContact(play, receiver, hit)) return;
+    const auto* owner = Tesseract_PartyHitOwner(play, &hit);
+    if (!owner) return;
+    const u8 field = Tesseract_FieldFighterId(owner);
+    if (field < TESS_RECRUIT_COUNT &&
+        (hit.acHit != &active[field]->attack.base || hit.acHitInfo != &active[field]->attack.info)) return;
+
+    for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+        const auto& grant = shieldRelayGrants[id];
+        if (grant.recipient != owner || play->gameplayFrames == grant.frame || !LiveShieldRelay(play, id, grant)) continue;
+        shieldRelayHits.push_back({ target, play->gameplayFrames, grant.frame, grant.copy, id,
+                                    target->colChkInfo.health });
+        return;
+    }
+}
+
+void FinishShieldRelayHit(PlayState* play, Actor* target) {
+    const auto hit = std::find_if(shieldRelayHits.begin(), shieldRelayHits.end(),
+                                  [target](const ShieldRelayHit& pending) { return pending.target == target; });
+    if (hit == shieldRelayHits.end()) return;
+    const auto pending = *hit;
+    shieldRelayHits.erase(hit);
+    auto& grant = shieldRelayGrants[pending.id];
+    if (!play || pending.frame != play->gameplayFrames || pending.grantFrame != grant.frame ||
+        pending.copy != grant.copy || !LiveShieldRelay(play, pending.id, grant) ||
+        target->colChkInfo.health >= pending.health) return;
+
+    grant = {};
+    if (!target->colChkInfo.health || !Tesseract_FieldCanTarget(play, target)) return;
+    const u32 ticks = std::max<u32>(1, target->freezeTimer) + TesseractGear::ShieldRelayStaggerTicks;
+    target->freezeTimer = std::min<u32>(ticks, std::numeric_limits<u16>::max());
 }
 
 void ObserveGuardbrand(PlayState* play, const Collider& receiver, const ColliderInfo& hit, u8 accumulated) {
@@ -3911,6 +4002,8 @@ void Fire(PlayState* play, Fighter& f) {
         Spark(play, from, f.kit->color);
         if (shieldStance) {
             f.shieldStance.ticks = f.guarding;
+            f.shieldStance.shieldRelayCopy = TesseractGear::WornShieldRelayCopy();
+            f.shieldStance.shieldRelayFrame = play->gameplayFrames;
             for (const auto& charge : f.shieldStance.charges) {
                 if (charge.ally) Spark(play, charge.ally->focus.pos, f.kit->color);
             }
@@ -4144,6 +4237,7 @@ void ResolveShieldStance(PlayState* play, Fighter& f) {
                 Tesseract_RecordContribution(TESS_RECRUIT_NABOORU, TESS_OUTCOME_GUARD);
                 Tesseract_DimmingWardStrike(play, charge.contact, charge.ally, nullptr);
                 FinishWatchfulBlock(play, f, charge.contact, charge.id);
+                CommitShieldRelayBlock(play, f, charge);
                 // A committed stance charge makes this guard used, even if its other charge expires.
                 f.guardDrawback.broken = 0;
                 if (charge.spell && f.guardDrawback.hollow) {
@@ -5585,6 +5679,12 @@ void Forget(void* ref) {
     if (relayCleave.owner == ref || relayCleave.selected == ref) relayCleave = {};
     else std::erase_if(relayCleave.hits, [ref](const RelayCleave::Hit& hit) { return hit.target == ref; });
     if (watchfulFriend.wearer == ref) watchfulFriend = {};
+    auto* shieldRelayTarget = static_cast<Actor*>(ref);
+    if (!shieldRelayTarget->colChkInfo.health) FinishShieldRelayHit(gPlayState, shieldRelayTarget);
+    for (auto& grant : shieldRelayGrants) {
+        if (grant.wearer == ref || grant.recipient == ref) grant = {};
+    }
+    std::erase_if(shieldRelayHits, [ref](const ShieldRelayHit& hit) { return hit.target == ref; });
     for (auto& ally : watchfulFriend.allies) {
         if (ally.pending == ref || ally.ward.recipient == ref) ally = {};
     }
@@ -5753,6 +5853,7 @@ void Register() {
         auto* foe = static_cast<Actor*>(ref);
         FinishSharedTorchHit(gPlayState, foe);
         FinishGuardbrandSpell(gPlayState, foe);
+        FinishShieldRelayHit(gPlayState, foe);
         FinishNabooruRiposte(foe);
         FinishCounterpartStagger(foe);
         FinishRelayCleave(foe);
@@ -5927,6 +6028,8 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
         TesseractGear::ClearRuneplated();
         watchfulFriend = {};
+        shieldRelayGrants.fill({});
+        shieldRelayHits.clear();
         cityWallGrants.fill({});
         hammersong = {};
         lightReturns = {};
@@ -6023,6 +6126,11 @@ void Tesseract_StopGuardProjectile(const Collider* attack) {
 }
 
 extern "C" void Tesseract_BeginRelayCollision(PlayState* play) {
+    shieldRelayHits.clear();
+    for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+        auto& grant = shieldRelayGrants[id];
+        if (grant.copy && !LiveShieldRelay(play, id, grant)) grant = {};
+    }
     auto& relay = relayCleave;
     if (relay.phase != RelayPhase::Cleave && relay.phase != RelayPhase::Single) return;
     // Freeze flash can advance gameplayFrames while preserving the AT list. Bind to
@@ -6304,6 +6412,25 @@ int Tesseract_WatchfulFriendResistance(PlayState* play, u8 fighter, const Actor*
            LiveWatchfulFriend(play) ? TesseractGear::WatchfulFriendResistancePercent : 0;
 }
 
+void Tesseract_ClearShieldRelay(u8 fighter) {
+    if (fighter == TESS_RECRUIT_NABOORU) {
+        if (auto* nabooru = active[fighter]) nabooru->shieldStance.shieldRelayCopy = 0;
+        shieldRelayGrants.fill({});
+    } else if (fighter < TESS_RECRUIT_COUNT) {
+        shieldRelayGrants[fighter] = {};
+    }
+}
+
+void TesseractGear::InvalidateShieldRelayCopy(u32 copy) {
+    if (auto* nabooru = active[TESS_RECRUIT_NABOORU];
+        nabooru && nabooru->shieldStance.shieldRelayCopy == copy) {
+        nabooru->shieldStance.shieldRelayCopy = 0;
+    }
+    for (auto& grant : shieldRelayGrants) {
+        if (grant.copy == copy) grant = {};
+    }
+}
+
 void Tesseract_ClearWatchfulFriend(u8 fighter) {
     if (fighter == TESS_RECRUIT_NABOORU) watchfulFriend = {};
     else if (fighter < TESS_RECRUIT_COUNT) watchfulFriend.allies[fighter] = {};
@@ -6470,6 +6597,7 @@ void Tesseract_ClearGearDefense(u8 fighter) {
     if (fighter == TESS_RECRUIT_DARUNIA) TesseractGear::ClearHeldSpark();
     Tesseract_ClearBorrowedShield(fighter);
     Tesseract_ClearWatchfulFriend(fighter);
+    Tesseract_ClearShieldRelay(fighter);
     Tesseract_ClearHammersong(fighter);
     Tesseract_ClearWardensAnswer(fighter);
     if (fighter == TESS_RECRUIT_SARIA) TesseractGear::ClearOverwatcher();
@@ -6950,6 +7078,10 @@ extern "C" void Tesseract_RecordPaidDinsFire(PlayState* play, const Actor* spell
 extern "C" void Tesseract_ObserveMarkedFocusDamage(PlayState* play, const Collider* receiver,
                                                   const ColliderInfo* hit, u8 accumulated) {
     ObserveGuardbrand(play, *receiver, *hit, accumulated);
+    if (std::any_of(shieldRelayGrants.begin(), shieldRelayGrants.end(),
+                    [](const ShieldRelayGrant& grant) { return grant.copy != 0; })) {
+        ObserveShieldRelayHit(play, *receiver, *hit, accumulated);
+    }
     Tesseract_ObserveOverwatcherDamage(play, receiver, hit, accumulated);
     ObserveCircleGuardDamage(play, receiver, hit, accumulated);
     ObserveRelayCleave(play, receiver, hit, accumulated);
@@ -7618,6 +7750,10 @@ bool AbsorbShieldStance(PlayState* play, Fighter& f, const Collider* attack, con
     charge->hit = hit;
     charge->pending = true;
     charge->spell = HollowGuardSpell(play, f, attack, attackInfo, receiver, receiverInfo, hit);
+    const u32 age = frame - stance.shieldRelayFrame;
+    const bool peerShield = !lead && leadShieldContact && stance.shieldContact == attack;
+    charge->shieldRelay = stance.shieldRelayCopy && age > 0 && age <= TesseractGear::ShieldRelayBlockTicks &&
+                          GuardBodyContact(play, f, attack, attackInfo, receiver, receiverInfo, hit, peerShield);
     NoteWatchfulBlock(play, f, attack, attackInfo, receiver, receiverInfo, true);
     return true;
 }
@@ -7664,6 +7800,14 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             // A hard stop on this attack wins. Any shield bounce also takes priority over Link's body.
             if (reply.spell == attack || (reply.blockedLead && receiver == &GET_PLAYER(play)->shieldQuad.base)) {
                 reply = {};
+            }
+        }
+        if (nabooru && nabooru->shieldStance.shieldRelayCopy) {
+            for (auto& charge : nabooru->shieldStance.charges) {
+                if (charge.contact == attack && charge.contactFrame == play->gameplayFrames &&
+                    (receiver != &GET_PLAYER(play)->shieldQuad.base || charge.id == TESS_RECRUIT_NONE)) {
+                    charge.shieldRelay = false;
+                }
             }
         }
         // A later hard receiver on this very attack supersedes a provisional soft stop.

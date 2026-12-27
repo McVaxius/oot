@@ -110,7 +110,8 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Counter heal", "Brace projectile block", "Stationary shot stagger", "Hammer windup", "Anti-air stagger", "Focused dodge mitigation", "Cure ally Poison resistance", "Stalfos windup",
                                    "Guard duration", "Revive healing", "Spell stagger", "", "", "", "Aegis mana refund", "Dodge follow-up damage", "Clean dodge Power",
                                    "Shield Stance pull resist", "Sidestep Slow cleanse", "Nayru Magic cost", "Banked Fire damage", "Recovery support ally mana", "Bow hit Mana refund",
-                                   "Warded lethal spell protection", "Flank step Slow resist", "Moving target aim" };
+                                   "Warded lethal spell protection", "Flank step Slow resist", "Moving target aim", "Missed heavy recovery", "Pivot stagger",
+                                   "Protected ally stagger", "Alternating hammer stagger" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -153,7 +154,8 @@ enum class Stream : u32 {
     BossGuardbrandPrefix = 112, BossMeasuredStormSuffix = 116, BossEdgeKeeperPrefix = 117, BossForecasterSuffix = 118,
     BossHeldLineSuffix = 119, BossMoonlitRecoverySuffix = 120, BossStormBracePrefix = 121, BossCinderBankSuffix = 122,
     BossSharedBreathSuffix = 123, BossClearShotPrefix = 124, BossTemperedHeartSuffix = 125, BossQuietFeetSuffix = 126,
-    BossMovingMarkPrefix = 127
+    BossMovingMarkPrefix = 127, BossIronReprisePrefix = 128, BossFocusedPivotPrefix = 129,
+    BossShieldRelayPrefix = 130, BossForgeRhythmPrefix = 131
 };
 constexpr u16 DodgeRewardRules = 137;
 constexpr u8 EdgeKeeperId = 67;
@@ -206,8 +208,14 @@ constexpr u16 StormBraceRules = 143;
 constexpr u8 StormBraceId = 69;
 constexpr u16 ClearShotRules = 149;
 constexpr u8 ClearShotId = 49;
+constexpr u16 ShieldRelayRules = 159;
+constexpr u8 ShieldRelayId = 42;
 constexpr u16 MovingMarkRules = 155;
 constexpr u8 MovingMarkId = 44;
+constexpr u16 FocusedPivotRules = 158;
+constexpr u8 FocusedPivotId = 60;
+constexpr u16 ForgeRhythmRules = 161;
+constexpr u8 ForgeRhythmId = 63;
 constexpr u16 AimDrawbackRules = 36;
 constexpr u16 CasterDrawbackRules = 38;
 constexpr u8 WarpedPrefix = 82;
@@ -298,6 +306,8 @@ constexpr u16 HammerbeatRules = 115;
 constexpr u8 HammerbeatId = 45;
 constexpr u16 LastSlagRules = 115;
 constexpr u8 LastSlagId = 68;
+constexpr u16 IronRepriseRules = 157;
+constexpr u8 IronRepriseId = 72;
 constexpr u16 GuardFollowupRules = 118;
 constexpr u8 SplitGuardId = 51;
 constexpr u8 SlowAndSureId = 60;
@@ -488,10 +498,23 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         "Clear Shot", "Reacquired bow hit: restores 2 Mana", ClearShotMana, BaseBit(TESS_SCOUT_BOW), Rare,
     };
     if (prefix == ClearShotId) return &clearShot;
+    static constexpr PrefixEntry shieldRelay{
+        "Shield Relay", "Early Shield Stance: ally stagger +4", ShieldRelayStagger, BaseBit(TESS_SPIRIT_MIRROR), Rare,
+    };
+    if (prefix == ShieldRelayId) return &shieldRelay;
     static constexpr PrefixEntry movingMark{
         "Moving Mark", "Moving hit: ally bow aim +192", MovingMarkAim, BaseBit(TESS_FAIRY_BOW), Rare,
     };
     if (prefix == MovingMarkId) return &movingMark;
+    static constexpr PrefixEntry focusedPivot{
+        "Focused Pivot", "Miss then turn: thrust stagger", FocusedPivotStagger, BaseBit(TESS_SCOUT_SPEAR), Rare,
+    };
+    if (prefix == FocusedPivotId) return &focusedPivot;
+    static constexpr PrefixEntry forgeRhythm{
+        "Forge Rhythm", "Alternating guard break and Counter Slam: up to 6 stagger ticks",
+        ForgeRhythmStagger, BaseBit(TESS_FORGE_HAMMER), Legendary,
+    };
+    if (prefix == ForgeRhythmId) return &forgeRhythm;
     static constexpr PrefixEntry edgeKeeper{
         "Edge Keeper", "Dodge then strike +2", EdgeKeeperDamage, BaseBit(TESS_FIELD_SWORD), Legendary,
     };
@@ -520,6 +543,11 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         "Last Slag", "Low HP shockwave", LastSlagShockwave, BaseBit(TESS_FORGE_HAMMER), Legendary,
     };
     if (prefix == LastSlagId) return &lastSlag;
+    static constexpr PrefixEntry ironReprise{
+        "Iron Reprise", "Perfect Brace: missed heavy recovery -8 ticks",
+        IronRepriseRecovery, BaseBit(TESS_FORGE_HAMMER), Legendary,
+    };
+    if (prefix == IronRepriseId) return &ironReprise;
     static constexpr PrefixEntry splitGuard{
         "Split Guard", "Ally stagger +6t", SplitGuardStagger, BaseBit(TESS_FORGE_HAMMER), Rare,
     };
@@ -641,11 +669,12 @@ static bool HigherAffixBand(const TesseractGearCopy& copy, AffixTier tier) {
 }
 
 bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
-    if (prefix == GuardbrandId && copy.tier[0] != Legendary) return false;
+    if ((prefix == GuardbrandId || prefix == ForgeRhythmId) && copy.tier[0] != Legendary) return false;
     if (prefix == StormBraceId && copy.tier[0] != Legendary) return false;
-    if ((prefix == ClearShotId || prefix == MovingMarkId) && copy.tier[0] != Rare) return false;
+    if ((prefix == ClearShotId || prefix == MovingMarkId || prefix == FocusedPivotId) && copy.tier[0] != Rare) return false;
     if (prefix == DuellingMantleId && copy.tier[0] != Legendary) return false;
     if (prefix == CounterweightId && copy.tier[0] != Rare) return false;
+    if (prefix == ShieldRelayId && copy.tier[0] != Rare) return false;
     if (prefix == EdgeKeeperId && copy.tier[0] != Legendary) return false;
     if ((prefix == HammersongId || prefix == PaleNotchId) && copy.tier[0] != Legendary) return false;
     if (prefix == QuietLensId && copy.tier[0] != Legendary) return false;
@@ -657,7 +686,7 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
             (stat != Stamina && stat != Armor && stat != FireWard && stat != SpellWard)) return false;
     }
     if ((prefix == HammerbeatId || prefix == SplitGuardId) && copy.tier[0] != Rare) return false;
-    if (prefix == LastSlagId && copy.tier[0] != Legendary) return false;
+    if ((prefix == LastSlagId || prefix == IronRepriseId) && copy.tier[0] != Legendary) return false;
     if (prefix == RelayCleaveId && copy.tier[0] != Rare) return false;
     if (prefix == CircleGuardId && copy.tier[0] != Rare) return false;
     if (prefix == TremorMailId && (copy.tier[0] != Rare || copy.affix[0] != Armor || copy.affix[1] || copy.affix[2])) {
@@ -1402,7 +1431,9 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if (copy.suffix == TemperedHeartId &&
         fighter != TESS_RECRUIT_RAURU && fighter != TESS_RECRUIT_RUTO && fighter != TESS_RECRUIT_IMPA) return false;
     if (copy.prefix == CounterweightId && fighter != TESS_RECRUIT_NONE) return false;
-    if ((copy.prefix == StormBraceId || copy.prefix == ClearShotId) && fighter != TESS_RECRUIT_NONE) return false;
+    if (copy.prefix == ShieldRelayId && fighter != TESS_RECRUIT_NABOORU) return false;
+    if ((copy.prefix == StormBraceId || copy.prefix == ClearShotId || copy.prefix == FocusedPivotId) &&
+        fighter != TESS_RECRUIT_NONE) return false;
     if ((copy.prefix == EdgeKeeperId || copy.suffix == ForecasterId || copy.suffix == MoonlitRecoveryId) &&
         fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == TremorMailId && fighter != TESS_RECRUIT_DARUNIA) return false;
@@ -1632,10 +1663,22 @@ bool WornSafePassage() {
     const auto* tether = Worn(TESS_RECRUIT_RUTO, TESS_MAIN_HAND);
     return tether && tether->suffix == SafePassageId && ValidSuffix(*tether, SafePassageId);
 }
+u32 WornFocusedPivotCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < FocusedPivotRules) return 0;
+    const auto* spear = Worn(TESS_RECRUIT_NONE, TESS_MAIN_HAND);
+    return spear && spear->prefix == FocusedPivotId && ValidPrefix(*spear, FocusedPivotId) ? spear->id : 0;
+}
+
 u32 WornMovingMarkCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < MovingMarkRules) return 0;
     const auto* bow = Worn(TESS_RECRUIT_SARIA, TESS_MAIN_HAND);
     return bow && bow->prefix == MovingMarkId && ValidPrefix(*bow, MovingMarkId) ? bow->id : 0;
+}
+
+u32 WornForgeRhythmCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ForgeRhythmRules) return 0;
+    const auto* hammer = Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
+    return hammer && hammer->prefix == ForgeRhythmId && ValidPrefix(*hammer, ForgeRhythmId) ? hammer->id : 0;
 }
 
 u32 WornBracedVolleyCopy() {
@@ -1663,6 +1706,12 @@ u32 WornGuardbrandCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < GuardbrandRules) return 0;
     const auto* scimitar = Worn(TESS_RECRUIT_NABOORU, TESS_MAIN_HAND);
     return scimitar && scimitar->prefix == GuardbrandId && ValidPrefix(*scimitar, GuardbrandId) ? scimitar->id : 0;
+}
+
+u32 WornShieldRelayCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ShieldRelayRules) return 0;
+    const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
+    return mirror && mirror->prefix == ShieldRelayId && ValidPrefix(*mirror, ShieldRelayId) ? mirror->id : 0;
 }
 
 u32 WornCircleGuardCopy() {
@@ -1764,6 +1813,12 @@ u32 WornHeldSparkCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ForgeDefenseRules) return 0;
     const auto* boots = Worn(TESS_RECRUIT_DARUNIA, TESS_FEET);
     return boots && boots->suffix == HeldSparkId && ValidSuffix(*boots, HeldSparkId) ? boots->id : 0;
+}
+
+u32 WornIronRepriseCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < IronRepriseRules) return 0;
+    const auto* hammer = Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
+    return hammer && hammer->prefix == IronRepriseId && ValidPrefix(*hammer, IronRepriseId) ? hammer->id : 0;
 }
 
 u32 WornRuneplatedCopy() {
@@ -2089,6 +2144,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
         if (prior != c && prior->prefix == OverwatcherId) ClearOverwatcher();
         if (prior != c && prior->prefix == MovingMarkId) ClearMovingMark();
+        if (prior != c && prior->prefix == FocusedPivotId) ClearFocusedPivot();
         if (prior != c && prior->suffix == StolenTimeSuffix) ClearStolenTime();
         if (prior != c && prior->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(prior->id);
         if (prior != c && prior->suffix == ShelteredFlameId) InvalidateShelteredFlameCopy(prior->id);
@@ -2104,11 +2160,13 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->prefix == CounterweightId) ClearCounterweight(prior->id);
         if (prior != c && prior->prefix == StormBraceId) ClearStormBrace(prior->id);
         if (prior != c && prior->prefix == ClearShotId) InvalidateClearShotCopy(prior->id);
+        if (prior != c && prior->prefix == ShieldRelayId) InvalidateShieldRelayCopy(prior->id);
         prior->wearer = 0;
     }
     if (base.twoHanded) {
         if (auto* off = Worn(fighter, TESS_OFF_HAND)) {
             if (off->prefix == StormBraceId) ClearStormBrace(off->id);
+            if (off->prefix == ShieldRelayId) InvalidateShieldRelayCopy(off->id);
             InvalidateShieldSource(*off);
             if (off->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(off->id);
             if (off->prefix == QuietLensId) InvalidateQuietLensCopy(off->id);
@@ -2154,6 +2212,7 @@ bool Unequip(u32 id) {
     if (c->suffix == WatchfulFriendId) Tesseract_ClearWatchfulFriend(TESS_RECRUIT_NABOORU);
     if (c->prefix == OverwatcherId) ClearOverwatcher();
     if (c->prefix == MovingMarkId) ClearMovingMark();
+    if (c->prefix == FocusedPivotId) ClearFocusedPivot();
     if (c->suffix == StolenTimeSuffix) ClearStolenTime();
     if (c->prefix == BreakwaterId) Tesseract_InvalidateBreakwater(c->id);
     if (c->suffix == ShelteredFlameId) InvalidateShelteredFlameCopy(c->id);
@@ -2168,6 +2227,7 @@ bool Unequip(u32 id) {
     if (c->prefix == CounterweightId) ClearCounterweight(c->id);
     if (c->prefix == StormBraceId) ClearStormBrace(c->id);
     if (c->prefix == ClearShotId) InvalidateClearShotCopy(c->id);
+    if (c->prefix == ShieldRelayId) InvalidateShieldRelayCopy(c->id);
     if (c->wearer == TESS_RECRUIT_NABOORU + 1 && c->suffix == RedoubtId) Tesseract_InvalidateRedoubt();
     c->wearer = 0;
     return true;
@@ -2395,6 +2455,10 @@ std::string Detail(const TesseractGearCopy& c) {
             value = "A hammer guard break reduces movement penalties and heavy knockback by 25% for the nearest "
                     "adjacent ally for 60 active ticks.";
         }
+        if (c.prefix == ShieldRelayId) {
+            value = "Shield Stance must stop a hit on an ally within 12 ticks. Their next landed hit within "
+                    "30 ticks adds 4 stagger ticks. Keep equipped.";
+        }
         if (c.prefix == ClearShotId) {
             value = "Regain sight of a locked foe, then hit it with your next arrow within 30 ticks to restore "
                     "up to 2 spent Mana.";
@@ -2415,6 +2479,9 @@ std::string Detail(const TesseractGearCopy& c) {
             value = "When this plate absorbs part of a heavy physical hit, your next Counter Slam deals 1 extra "
                     "damage. Keep equipped.";
         }
+        if (c.prefix == IronRepriseId) {
+            value = "Perfect Brace: finish a missed heavy technique within 90 ticks to recover 8 ticks sooner.";
+        }
         if (c.prefix == LastSlagId) {
             value = "After dropping below half HP, even if healed, the first hammer stun on a Stalfos or stagger "
                     "on a Wolfos sends a shockwave from the wearer to nearby foes the swing missed. Once per encounter. "
@@ -2428,6 +2495,14 @@ std::string Detail(const TesseractGearCopy& c) {
         }
         if (c.prefix == HollowGuardPrefix) {
             value = "A guard that absorbs a spell takes 6 extra ticks to recover.";
+        }
+        if (c.prefix == FocusedPivotId) {
+            value = "After a missed thrust, turn at least 45 degrees. The lead's next thrust within 80 ticks "
+                    "staggers an enemy for 4 ticks.";
+        }
+        if (c.prefix == ForgeRhythmId) {
+            value = "Alternate heavy guard breaks and landed Counter Slams within 160 ticks. "
+                    "Each alternation adds 2 stagger ticks, up to 6.";
         }
         if (c.prefix == MovingMarkId) {
             value = "When Saria hits a moving foe, the lead's next manually targeted arrow against it "
@@ -3295,6 +3370,23 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         (!copy.prefix || copy.prefix == static_cast<u8>(UncommonPrefix::Surechoke)) &&
         ValidPrefix(copy, MovingMarkId) && Dice(Stream::BossMovingMarkPrefix, claim)() % 3 == 0) {
         copy.prefix = MovingMarkId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= IronRepriseRules &&
+        !copy.prefix && ValidPrefix(copy, IronRepriseId) && Dice(Stream::BossIronReprisePrefix, claim)() % 3 == 0) {
+        copy.prefix = IronRepriseId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= FocusedPivotRules &&
+        (!copy.prefix || copy.prefix == static_cast<u8>(UncommonPrefix::Longbite)) &&
+        ValidPrefix(copy, FocusedPivotId) && Dice(Stream::BossFocusedPivotPrefix, claim)() % 3 == 0) {
+        copy.prefix = FocusedPivotId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= ShieldRelayRules &&
+        !copy.prefix && ValidPrefix(copy, ShieldRelayId) && Dice(Stream::BossShieldRelayPrefix, claim)() % 3 == 0) {
+        copy.prefix = ShieldRelayId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= ForgeRhythmRules &&
+        !copy.prefix && ValidPrefix(copy, ForgeRhythmId) && Dice(Stream::BossForgeRhythmPrefix, claim)() % 3 == 0) {
+        copy.prefix = ForgeRhythmId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

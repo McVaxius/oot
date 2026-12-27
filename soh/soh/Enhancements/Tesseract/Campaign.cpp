@@ -201,6 +201,7 @@ bool Tesseract_SetPartySlot(u8 slot, u8 recruit) {
         if (previous == TESS_RECRUIT_SHEIK) TesseractGear::ClearCrazegrip();
         Tesseract_ClearSharedWell(previous);
         Tesseract_ClearWatchfulFriend(previous);
+        Tesseract_ClearShieldRelay(previous);
         Tesseract_ClearHammersong(previous);
         Tesseract_ClearWardensAnswer(previous);
         Tesseract_ClearBorrowedShield(previous);
@@ -369,6 +370,7 @@ bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
         TesseractGear::ClearWardNeedle();
         Tesseract_ClearSharedWell(fighter);
         Tesseract_ClearWatchfulFriend(fighter);
+        Tesseract_ClearShieldRelay(fighter);
         Tesseract_ClearHammersong(fighter);
         Tesseract_ClearWardensAnswer(fighter);
         Tesseract_ClearBorrowedShield(fighter);

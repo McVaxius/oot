@@ -42,6 +42,19 @@ constexpr s16 BraceTicks = 28;
 constexpr s16 CounterTicks = 30;
 constexpr int MaxStrikeTargets = 12;
 
+constexpr u32 ForgeRhythmWindow = 160;
+constexpr u8 ForgeRhythmStepTicks = 2;
+constexpr u8 ForgeRhythmMaxStacks = 3;
+
+enum class ForgeRhythmStep : u8 { GuardBreak, Counter };
+
+struct ForgeRhythm {
+    Actor* counterTarget;
+    u32 copy, frame;
+    u8 stacks;
+    ForgeRhythmStep last;
+};
+
 enum class Wave : u8 { None, Forward, Arc, Shockwave, Fault };
 enum class HitEffect : u8 { None, Stagger, Tremor, Push, Counter, LineStagger, FaultStagger };
 
@@ -96,6 +109,14 @@ struct HeldSpark {
     u32 frame;
 };
 
+enum class RepriseSwing : u8 { None, Ready, Released, Contact };
+
+struct IronReprise {
+    u32 copy;
+    u32 frame;
+    RepriseSwing swing;
+};
+
 struct Darunia {
     Actor actor;
     SkelAnime skeleton;
@@ -106,6 +127,7 @@ struct Darunia {
     Actor* opening;
     ForgeContact forge[MaxStrikeTargets];
     u32 forgeCopy;
+    ForgeRhythm rhythm;
     u32 staggerCopy;
     u32 nextRecovery;
     bool quickRecovery;
@@ -132,6 +154,7 @@ struct Darunia {
     RookTrade trades[2];
     u32 rookBraceCopy;
     HeldSpark spark;
+    IronReprise reprise;
     s16 counterTicks;
     bool burst;
     bool credited;
@@ -222,6 +245,33 @@ bool LivingHammerOwner(PlayState* play, const Darunia& d) {
            Tesseract_GetFighterSheet(TESS_RECRUIT_DARUNIA, &sheet) && sheet.currentHp > 0;
 }
 
+u8 AdvanceForgeRhythm(PlayState* play, Darunia& d, ForgeRhythmStep step) {
+    if (!d.forgeCopy || d.forgeCopy != TesseractGear::WornForgeRhythmCopy() || !LivingHammerOwner(play, d)) {
+        return 0;
+    }
+    auto& rhythm = d.rhythm;
+    const u32 frame = play->gameplayFrames;
+    if (rhythm.copy != d.forgeCopy || frame - rhythm.frame > ForgeRhythmWindow) {
+        rhythm.copy = d.forgeCopy;
+        rhythm.frame = frame;
+        rhythm.stacks = 0;
+        rhythm.last = step;
+    } else if (rhythm.last != step) {
+        rhythm.frame = frame;
+        rhythm.last = step;
+        rhythm.stacks = std::min<u8>(rhythm.stacks + 1, ForgeRhythmMaxStacks);
+    }
+    return rhythm.stacks * ForgeRhythmStepTicks;
+}
+
+u8 ForgeRhythmGuardBreak(PlayState* play, Darunia& d, Actor* foe) {
+    if (d.burst || (d.action != TESS_ACTION_SIGNATURE && d.action != TESS_ACTION_PERSONAL &&
+                    d.action != TESS_ACTION_MASTERY && d.action != TESS_ACTION_L100)) return 0;
+    const auto* contact = ForgeTarget(d, foe, play->gameplayFrames, false);
+    if (!contact || contact->guard != OwnHammer || (contact->damage & OtherHit)) return 0;
+    return AdvanceForgeRhythm(play, d, ForgeRhythmStep::GuardBreak);
+}
+
 void HammerStagger(PlayState* play, Darunia& d, Actor* target, bool guard) {
     if (!d.staggerCopy || d.staggerCopy != d.forgeCopy || !ForgeActive(play, d, target) ||
         !target->colChkInfo.health || !LivingHammerOwner(play, d)) return;
@@ -260,7 +310,14 @@ void ForgeBreak(PlayState* play, Darunia& d, Actor* target, bool fresh = true) {
     }
 }
 
+bool IronRepriseReady(PlayState* play, const Darunia& d) {
+    return d.reprise.copy && play->gameplayFrames - d.reprise.frame < TesseractGear::IronRepriseWindow &&
+           d.reprise.copy == TesseractGear::WornIronRepriseCopy() && LivingHammerOwner(play, d);
+}
+
 void StopSwing(Darunia& darunia) {
+    darunia.reprise.swing = RepriseSwing::None;
+    darunia.rhythm.counterTarget = nullptr;
     for (auto& trade : darunia.trades) trade.swinging = false;
     darunia.mail.impact = 0;
     darunia.quickRecovery = false;
@@ -299,6 +356,7 @@ void Suspend(Darunia& darunia) {
                         !darunia.body.down && gPlayState->roomCtx.curRoom.num == darunia.actor.room;
     const u32 recovery = paused ? darunia.nextRecovery : 0;
     const u32 slag = paused && !lastSlagSpent ? darunia.slag.copy : 0;
+    const auto reprise = paused ? darunia.reprise : IronReprise{};
     if (!paused || gPlayState->roomCtx.status || gPlayState->transitionTrigger || gPlayState->transitionMode ||
         gSaveContext.health <= 0) {
         darunia.mail = {};
@@ -309,6 +367,7 @@ void Suspend(Darunia& darunia) {
     if (!KeepSplitGuard(gPlayState, darunia)) TesseractGear::ClearForgeBreak();
     darunia.nextRecovery = recovery;
     darunia.slag.copy = slag;
+    darunia.reprise = reprise;
     darunia.body.thirdBeatStagger = 0;
     StopSwing(darunia);
     ClearBrace(darunia);
@@ -486,6 +545,10 @@ void QueueShockwave(Darunia& darunia, const Actor& foe) {
 void ResolveHit(PlayState* play, Darunia& darunia) {
     if (!darunia.pendingHit) return;
     darunia.pendingHit = false;
+    if (darunia.reprise.swing == RepriseSwing::Released &&
+        ((darunia.hammer.base.atFlags & (AT_HIT | AT_BOUNCED)) || darunia.shieldContactCount)) {
+        darunia.reprise.swing = RepriseSwing::Contact;
+    }
     bool shield = false;
     const bool blocked = darunia.shieldContactCount != 0;
     for (u8 i = 0; i < darunia.shieldContactCount; ++i) {
@@ -504,8 +567,9 @@ void ResolveHit(PlayState* play, Darunia& darunia) {
             const bool strong = darunia.burst || darunia.megaton || Tesseract_FullPower(TESS_RECRUIT_DARUNIA);
             const bool guardbreakers = !darunia.burst && !Tesseract_TrialRunning() &&
                 TesseractGear::EquippedMagicPrefix(TESS_RECRUIT_DARUNIA, TesseractGear::MagicPrefix::Guardbreakers);
+            const u8 rhythm = fresh ? ForgeRhythmGuardBreak(play, darunia, foe) : 0;
             stalfos->actor.colorFilterTimer = (strong ? StrongGuardBreakTicks : GuardBreakTicks) +
-                                             (guardbreakers ? GuardbreakersStagger : 0);
+                                             (guardbreakers ? GuardbreakersStagger : 0) + rhythm;
             darunia.opening = foe;
             if (fresh) HammerStagger(play, darunia, foe, true);
             ForgeBreak(play, darunia, foe, fresh);
@@ -539,6 +603,9 @@ void SubmitHammer(PlayState* play, Darunia& darunia, const Vec3f& pos, s16 radiu
     darunia.hammer.dim.pos = { static_cast<s16>(pos.x), static_cast<s16>(pos.y), static_cast<s16>(pos.z) };
     darunia.hammer.dim.radius = radius;
     darunia.pendingHit = CollisionCheck_SetAT(play, &play->colChkCtx, &darunia.hammer.base) >= 0;
+    if (darunia.pendingHit && darunia.reprise.swing == RepriseSwing::Ready) {
+        darunia.reprise.swing = RepriseSwing::Released;
+    }
 }
 
 void StepWave(PlayState* play, Darunia& d) {
@@ -628,6 +695,10 @@ void StartSwing(PlayState* play, Darunia& d, bool burst) {
     if (!copy && !Tesseract_TrialRunning()) copy = TesseractGear::WornHammersongCopy();
     if (!copy && !Tesseract_TrialRunning()) copy = TesseractGear::WornSplitGuardCopy();
     if (!copy) copy = d.staggerCopy;
+    const u32 rhythm = !burst && !Tesseract_TrialRunning() ? TesseractGear::WornForgeRhythmCopy() : 0;
+    if (!copy) copy = rhythm;
+    d.rhythm.counterTarget = rhythm && copy == rhythm && d.action == TESS_ACTION_L70 &&
+                             d.counterTicks && d.target == d.counterTarget ? d.target : nullptr;
     for (auto& contact : d.forge) {
         if (contact.split && copy && copy == d.forgeCopy) continue;
         if (contact.opened && copy && copy == d.forgeCopy) contact.ready = true;
@@ -637,6 +708,8 @@ void StartSwing(PlayState* play, Darunia& d, bool burst) {
     d.actor.shape.rot.y = Actor_WorldYawTowardPoint(&d.actor, &d.target->world.pos);
     d.waveYaw = d.actor.shape.rot.y;
     d.burst = burst;
+    d.reprise.swing =
+        !burst && d.action != TESS_ACTION_BASIC && IronRepriseReady(play, d) ? RepriseSwing::Ready : RepriseSwing::None;
     d.wave = Wave::None;
     d.shockwavePending = d.credited = d.steadied = false;
     d.struckCount = 0;
@@ -703,9 +776,13 @@ void Swing(PlayState* play, Darunia& darunia) {
     }
     if (darunia.wave == Wave::Forward || darunia.wave == Wave::Fault) StepWave(play, darunia);
     if (darunia.skeleton.curFrame == darunia.skeleton.endFrame && darunia.wave == Wave::None && !darunia.pendingHit) {
-        const int saved = darunia.quickRecovery && darunia.staggerCopy &&
-                          darunia.staggerCopy == TesseractGear::WornHammerbeatCopy() &&
-                          LivingHammerOwner(play, darunia) ? HammerbeatTicks : 0;
+        int saved = darunia.quickRecovery && darunia.staggerCopy &&
+                    darunia.staggerCopy == TesseractGear::WornHammerbeatCopy() &&
+                    LivingHammerOwner(play, darunia) ? HammerbeatTicks : 0;
+        if (darunia.reprise.swing == RepriseSwing::Released && IronRepriseReady(play, darunia)) {
+            darunia.reprise = {};
+            saved = TesseractGear::IronRepriseTicks;
+        }
         darunia.cooldown = static_cast<s16>(37 - saved);
         if (darunia.action != TESS_ACTION_BASIC) {
             darunia.signatureCooldown = static_cast<s16>(TechniqueCooldown - saved);
@@ -978,6 +1055,7 @@ void ForgetActor(void* ref) {
         companion->braceTarget = nullptr;
         companion->braceTicks = companion->cityWallBraceBonus = 0;
     }
+    if (companion->rhythm.counterTarget == ref) companion->rhythm.counterTarget = nullptr;
     if (companion->counterTarget == ref) {
         companion->counterTarget = nullptr;
         companion->counterTicks = 0;
@@ -1120,7 +1198,8 @@ void RegisterDarunia() {
         }
         if (companion && !Tesseract_FieldActive(gPlayState)) {
             Suspend(*companion);
-        } else if (companion && (companion->forgeCopy || companion->nextRecovery || companion->slag.copy) &&
+        } else if (companion && (companion->forgeCopy || companion->nextRecovery || companion->slag.copy ||
+                                 companion->reprise.copy) &&
                    Tesseract_TrialRunning()) {
             TesseractGear::ClearForgeBreak();
         }
@@ -1218,13 +1297,14 @@ void Tesseract_RookInjury(PlayState* play, u8 fighter, const Collider& body, con
 }
 
 void Tesseract_ResetHammerEncounter() {
+    if (companion) companion->rhythm = {};
     rookSpent = false;
     TesseractGear::ClearRooksTrade();
     TesseractGear::ClearHeldSpark();
     TesseractGear::ClearTremorMail();
     lastSlagSpent = false;
     if (companion && (companion->staggerCopy || companion->nextRecovery || companion->slag.copy ||
-                      (companion->forgeCopy && companion->forgeCopy == TesseractGear::WornSplitGuardCopy()))) {
+                      companion->reprise.copy || (companion->forgeCopy && companion->forgeCopy == TesseractGear::WornSplitGuardCopy()))) {
         TesseractGear::ClearForgeBreak();
     }
 }
@@ -1235,12 +1315,22 @@ void Tesseract_DaruniaLostHalfHealth(PlayState* play) {
     }
 }
 
+void Tesseract_DaruniaBracePaid(PlayState* play, const Actor& actor) {
+    if (!companion || &actor != &companion->actor || !LivingHammerOwner(play, *companion) ||
+        companion->braceTicks - companion->cityWallBraceBonus < BraceTicks - 8) return;
+    if (const u32 copy = TesseractGear::WornIronRepriseCopy()) {
+        companion->reprise = { copy, play->gameplayFrames, RepriseSwing::None };
+    }
+}
+
 void TesseractGear::ClearForgeBreak() {
     if (!companion) return;
     companion->forgeCopy = 0;
+    companion->rhythm = {};
     companion->staggerCopy = companion->nextRecovery = 0;
     companion->quickRecovery = false;
     companion->slag = {};
+    companion->reprise = {};
     for (auto& contact : companion->forge) contact = {};
 }
 
@@ -1365,7 +1455,24 @@ static void FinishTrade(PlayState* play, Darunia& d, Actor* foe, u8 previousHeal
     }
 }
 
+static void FinishForgeRhythmCounter(PlayState* play, Darunia& d, Actor* target, u8 previousHealth) {
+    if (d.rhythm.counterTarget != target) return;
+    d.rhythm.counterTarget = nullptr;
+    const auto* contact = ForgeTarget(d, target, play->gameplayFrames, false);
+    if (!contact || contact->damage != OwnHammer || contact->guard || contact->priorHealth != previousHealth ||
+        !target->colChkInfo.health || target->colChkInfo.health >= previousHealth || !ForgeActive(play, d, target)) return;
+    for (u8 i = 0; i < d.struckCount; ++i) {
+        if (d.struck[i] == target && d.hitFrames[i] == play->gameplayFrames && d.hitEffects[i] == HitEffect::Counter) {
+            d.hitStagger[i] = AdvanceForgeRhythm(play, d, ForgeRhythmStep::Counter);
+            return;
+        }
+    }
+}
+
 extern "C" void Tesseract_SplitGuardDamageLanded(Actor* target, u8 previousHealth) {
+    if (companion && target->id == ACTOR_EN_TEST && gPlayState) {
+        FinishForgeRhythmCounter(gPlayState, *companion, target, previousHealth);
+    }
     if (companion && target->id == ACTOR_EN_TEST && gPlayState && !rookSpent) {
         FinishTrade(gPlayState, *companion, target, previousHealth);
     }
@@ -1447,6 +1554,13 @@ extern "C" void Tesseract_ObserveForgeDamage(PlayState* play, const Collider* re
             }
         }
         contact->damage |= soft ? ForgeSource(play, *companion, hit->acHit, hit->acHitInfo) : OtherHit;
+        if (companion->rhythm.counterTarget == target) {
+            if (accumulated || SplitGuardSource(play, receiver, hit, true) != &companion->actor) {
+                contact->damage |= OtherHit;
+            } else {
+                contact->priorHealth = target->colChkInfo.health;
+            }
+        }
         if (companion->staggerCopy) {
             contact->priorHealth = target->colChkInfo.health;
             if (const auto* stalfos = Stalfos(target)) {

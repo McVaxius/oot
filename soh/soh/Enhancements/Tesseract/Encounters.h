@@ -193,6 +193,9 @@ typedef enum {
     TESS_CREATURE_WARDED_FEET = 224,
     TESS_CREATURE_HEAVY_MASK = 225,
     TESS_CREATURE_LOW_ARCH = 226,
+    TESS_CREATURE_SILENT_HUNT = 227,
+    TESS_CREATURE_FALLEN_CROWN = 228,
+    TESS_CREATURE_SECOND_THRUST = 229,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -236,6 +239,7 @@ void Tesseract_CrossedWardCompanionStagger(PlayState* play, Actor* actor, u16 pr
 void Tesseract_CrossedWardGauntletStagger(PlayState* play, Actor* actor, const Collider* attack,
                                          const ColliderInfo* element, u16 previousFreeze);
 bool Tesseract_OverwatcherAlly(PlayState* play, const ColliderInfo* hit);
+const Actor* Tesseract_PartyHitOwner(PlayState* play, const ColliderInfo* hit);
 void Tesseract_FairFightLeadSpell(const Actor* spell);
 void Tesseract_ObserveFairFightDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit, u8 accumulated);
 void Tesseract_FairFightDamageLanded(PlayState* play, Actor* actor);
@@ -281,6 +285,10 @@ void Tesseract_CreatureKnockbackHit(PlayState* play, const Collider* attack, Act
 bool Tesseract_GrantRescueLineGrip(PlayState* play, u8 fighter, const Actor* target);
 void Tesseract_ClearRescueLineGrip(u8 fighter);
 void Tesseract_CreatureBurstCommitted(PlayState* play, u8 fighter);
+void Tesseract_SetFallenCrownSweep(PlayState* play, Player* player, bool active);
+void Tesseract_ObserveFallenCrownDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
+                                      u8 accumulated);
+void Tesseract_FallenCrownDamageLanded(PlayState* play, Actor* actor, u8 healthBefore);
 Actor* Tesseract_RiphunterTarget(PlayState* play, const Actor* hunter, u32* burstFrame);
 void Tesseract_GrudgingStagger(PlayState* play, Actor* wolf, const ColliderInfo* hit,
                              const ColliderInfo* other);

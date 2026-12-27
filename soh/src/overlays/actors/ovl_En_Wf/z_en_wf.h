@@ -4,6 +4,13 @@
 #include <libultraship/libultra.h>
 #include "global.h"
 
+enum {
+    WOLFOS_THRUST_FIRST,
+    WOLFOS_THRUST_WITNESSED,
+    WOLFOS_THRUST_DODGED,
+    WOLFOS_THRUST_REPLY,
+};
+
 struct EnWf;
 
 typedef void (*EnWfActionFunc)(struct EnWf*, PlayState*);
@@ -186,6 +193,8 @@ typedef struct EnWf {
     bool nockBrace;
     bool ironRingSpent;
     bool quickResetPending;
+    u8 thrustPhase;
+    u8 thrustWait;
 } EnWf;
 
 typedef enum {

@@ -38,10 +38,16 @@ enum Effect {
     CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123, MeasuredStormMana = 127,
     EdgeKeeperDamage = 128, ForecasterPower = 129, HeldLineDisplacement = 130,
     MoonlitRecoveryCleanse = 131, StormBraceMagic = 132, CinderBankFireDamage = 133, SharedBreathMana = 134, ClearShotMana = 135,
-    TemperedHeartSurvival = 136, QuietFeetStepSlow = 137, MovingMarkAim = 138, AllEffectCount
+    TemperedHeartSurvival = 136, QuietFeetStepSlow = 137, MovingMarkAim = 138, IronRepriseRecovery = 139,
+    FocusedPivotStagger = 140, ShieldRelayStagger = 141, ForgeRhythmStagger = 142, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
+constexpr u8 ShieldRelayBlockTicks = 12;
+constexpr u8 ShieldRelayTicks = 30;
+constexpr u8 ShieldRelayStaggerTicks = 4;
+u32 WornShieldRelayCopy();
+void InvalidateShieldRelayCopy(u32 copy);
 constexpr u16 UncommonPrefixRules = 11;
 constexpr u16 MagicPrefixRules = 17;
 constexpr u16 ResourceDrawbackRules = 29;
@@ -250,6 +256,9 @@ s32 TremorMailArmor();
 u32 WornRooksTradeCopy();
 void ClearRooksTrade();
 u32 WornLastSlagCopy();
+constexpr u32 IronRepriseWindow = 90;
+constexpr s16 IronRepriseTicks = 8;
+u32 WornIronRepriseCopy();
 u32 WornHeldSparkCopy();
 void ClearHeldSpark();
 constexpr u8 WardensAnswerTicks = 60;
@@ -299,6 +308,9 @@ u32 WornWatchfulFriendCopy();
 u32 WornOverwatcherCopy();
 u32 WornMovingMarkCopy();
 void ClearMovingMark();
+u32 WornFocusedPivotCopy();
+void ClearFocusedPivot();
+u32 WornForgeRhythmCopy();
 u32 WornBracedVolleyCopy();
 u32 WornPaleNotchCopy();
 void ClearOverwatcher();

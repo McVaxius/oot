@@ -57,6 +57,10 @@ struct Contact {
         u32 copy;
         u8 health;
     } edge{};
+    struct {
+        u32 copy;
+        u8 health;
+    } pivot{};
 };
 
 std::unordered_map<Actor*, Contact> contacts;
@@ -191,6 +195,7 @@ struct DodgeRewardCopies {
     u32 moonlit = 0;
     u32 mantle = 0;
     s8 room = -1;
+    bool secondThrust = false;
 };
 
 struct DodgeRewardAttempt {
@@ -236,7 +241,7 @@ bool DodgeRewardEquipped() {
     if (target.boots && target.boots != TesseractGear::WornForecasterCopy()) target.boots = 0;
     if (target.moonlit && target.moonlit != TesseractGear::WornMoonlitRecoveryCopy()) target.moonlit = 0;
     if (target.mantle && target.mantle != TesseractGear::WornDuellingMantleCopy()) target.mantle = 0;
-    return target.sword || target.boots || target.moonlit || target.mantle;
+    return target.sword || target.boots || target.moonlit || target.mantle || target.secondThrust;
 }
 
 bool EdgeKeeperReady(PlayState* play) {
@@ -259,6 +264,26 @@ bool EdgeKeeperSword(PlayState* play, const Collider& receiver, const ColliderIn
         receiver.ac != &player.actor || (receiver.acFlags & (AC_HARD | AC_BOUNCED)) ||
         (hit.bumperFlags & BUMP_NO_DAMAGE)) return false;
     return true;
+}
+
+struct FocusedPivot {
+    u32 copy;
+    u32 frame;
+    s16 yaw;
+    s8 room;
+    bool swinging;
+    bool contact;
+    bool bonus;
+};
+FocusedPivot pivot{};
+bool pivotCrouched;
+// Player movement can finish and chain before an enemy applies this frame's damage.
+u32 pendingPivotCopy;
+
+bool PivotLive(PlayState* play, const Player* player) {
+    return play && pivot.copy && pivot.room == play->roomCtx.curRoom.num && NarrowLedgePlayable(play, player) &&
+           !(player->stateFlags1 & (PLAYER_STATE1_DAMAGED | PLAYER_STATE1_INPUT_DISABLED)) &&
+           pivot.copy == TesseractGear::WornFocusedPivotCopy() && play->gameplayFrames - pivot.frame <= 80;
 }
 
 struct EdgeSwordReceiver {
@@ -625,6 +650,9 @@ void Reset() {
     narrowLedge = {};
     counterweight = {};
     stormBrace = {};
+    pivot = {};
+    pendingPivotCopy = 0;
+    pivotCrouched = false;
     stormBracePreview = {};
     Tesseract_ClearDodgeRewards(0);
 }
@@ -641,6 +669,7 @@ void RegisterHero() {
         if (counterweight.copy && !CounterweightLive(gPlayState)) counterweight = {};
         const auto* player = gPlayState ? GET_PLAYER(gPlayState) : nullptr;
         if (stormBrace.copy && !StormBraceLive(gPlayState, player)) stormBrace = {};
+        if (pivot.copy && !PivotLive(gPlayState, player)) pivot = {};
         EdgeKeeperReady(gPlayState);
         PruneDuellingMantle(gPlayState);
         if (dodgeRewardAttempt.target.wearer &&
@@ -665,9 +694,52 @@ extern "C" bool Tesseract_TektiteBodyTakesDamage(const Collider* receiver) {
     return target.colorFilterTimer <= 1 || !(target.colorFilterParams & 0x4000);
 }
 
+void TesseractGear::ClearFocusedPivot() {
+    pivot = {};
+    pendingPivotCopy = 0;
+}
+
+extern "C" void Tesseract_HeroBeginCrouchStab(PlayState* play, Player* player) {
+    if (player != GET_PLAYER(play)) return;
+    if (pivot.swinging) pivot = {};
+    pivotCrouched = true;
+}
+
+// Only an active quad admitted to the collision pass can start a thrust.
+extern "C" void Tesseract_HeroThrustRegistered(PlayState* play, const Collider* attack) {
+    const auto* player = GET_PLAYER(play);
+    if (pivot.swinging || !player || player->meleeWeaponAnimation < PLAYER_MWA_STAB_1H ||
+        player->meleeWeaponAnimation > PLAYER_MWA_STAB_COMBO_2H ||
+        player->heldItemAction < PLAYER_IA_SWORD_MASTER || player->heldItemAction > PLAYER_IA_SWORD_BIGGORON ||
+        (attack != &player->meleeWeaponQuads[0].base && attack != &player->meleeWeaponQuads[1].base) ||
+        !(attack->atFlags & AT_TYPE_PLAYER) || !NarrowLedgePlayable(play, player)) return;
+    const auto copy = TesseractGear::WornFocusedPivotCopy();
+    if (!copy) return;
+    const s16 heading = pivotCrouched ? player->yaw : player->actor.shape.rot.y;
+    const s16 delta = static_cast<s16>(heading - pivot.yaw);
+    const bool turned = PivotLive(play, player) && std::abs(static_cast<int>(delta)) >= 0x2000;
+    pivot = { copy, play->gameplayFrames, heading, play->roomCtx.curRoom.num, true, false, turned };
+}
+
+extern "C" void Tesseract_HeroThrustRecoil(PlayState* play, Player* player) {
+    if (pivot.swinging && player == GET_PLAYER(play)) pivot.contact = true;
+}
+
+extern "C" void Tesseract_HeroFinishSwing(PlayState* play, Player* player) {
+    if (!pivot.swinging || player != GET_PLAYER(play)) return;
+    if (!PivotLive(play, player) || pivot.contact) {
+        pivot = {};
+        return;
+    }
+    pivot.frame = play->gameplayFrames;
+    pivot.swinging = pivot.bonus = false;
+}
+
 extern "C" void Tesseract_HeroBeginSwing(PlayState* play, Player* player) {
     if (player == GET_PLAYER(play)) {
         swingCredited = chargedSwing = false;
+        pivotCrouched = false;
+        if (pivot.swinging) pivot = {}; // Interrupted thrusts never count as misses.
         overhungCopy = 0;
     }
 }
@@ -687,6 +759,8 @@ extern "C" void Tesseract_HeroSpinCreated(Actor* spin) {
 }
 
 extern "C" void Tesseract_HeroSpinContact(PlayState* play, const Collider* attack, const Actor* target) {
+    if (pivot.swinging && (attack == &GET_PLAYER(play)->meleeWeaponQuads[0].base ||
+                           attack == &GET_PLAYER(play)->meleeWeaponQuads[1].base)) pivot.contact = true;
     if (!overhungCopy || !Hostile(target)) return;
     const auto* player = GET_PLAYER(play);
     // A blocked spin still connected. The charged ring can also reach beyond both blade quads.
@@ -1077,8 +1151,10 @@ extern "C" void Tesseract_HeroBeginRewardDodge(PlayState* play, Player* player, 
     const u32 boots = marked ? TesseractGear::WornForecasterCopy() : 0;
     const u32 moonlit = marked && motion == TESS_DODGE_REWARD_SIDESTEP ? TesseractGear::WornMoonlitRecoveryCopy() : 0;
     const u32 mantle = TesseractGear::WornDuellingMantleCopy();
-    if (!(sword || boots || moonlit || mantle)) return;
-    dodgeRewardAttempt.target = { player, target, sword, boots, moonlit, mantle, room };
+    const bool thrust = marked && Tesseract_CreatureAffix(target) == TESS_CREATURE_SECOND_THRUST &&
+                        reinterpret_cast<const EnWf*>(target)->thrustPhase == WOLFOS_THRUST_FIRST;
+    if (!(sword || boots || moonlit || mantle || thrust)) return;
+    dodgeRewardAttempt.target = { player, target, sword, boots, moonlit, mantle, room, thrust };
     if (marked) dodgeRewardTell = {};
     dodgeRewardAttempt.play = play;
     dodgeRewardAttempt.motion = motion;
@@ -1099,6 +1175,12 @@ extern "C" void Tesseract_HeroRewardDodgeBeforeAction(PlayState* play, Player* p
     if (dodgeRewardAttempt.landed) {
         if (player->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
             const auto& reward = dodgeRewardAttempt.target;
+            if (reward.secondThrust && Tesseract_CreatureAffix(reward.attacker) == TESS_CREATURE_SECOND_THRUST) {
+                auto* wolf = reinterpret_cast<EnWf*>(player->focusActor);
+                if (wolf->action == WOLFOS_ACTION_SLASH && wolf->thrustPhase == WOLFOS_THRUST_WITNESSED) {
+                    wolf->thrustPhase = WOLFOS_THRUST_DODGED;
+                }
+            }
             if (reward.mantle) duellingMantle = { player, reward.attacker, reward.mantle, reward.room };
             if (dodgeRewardAttempt.target.sword) {
                 edgeKeeper = { player, dodgeRewardAttempt.target.sword, dodgeRewardAttempt.target.room };
@@ -1152,7 +1234,16 @@ extern "C" const Actor* Tesseract_HeroRewardDodgeCollisionTarget(PlayState* play
 }
 
 extern "C" void Tesseract_HeroWitnessRewardDodge(void) {
-    if (DodgeRewardEquipped()) dodgeRewardAttempt.witnessed = true;
+    if (!DodgeRewardEquipped()) return;
+    dodgeRewardAttempt.witnessed = true;
+    const auto& target = dodgeRewardAttempt.target;
+    if (target.secondThrust && target.wearer->focusActor == target.attacker &&
+        Tesseract_CreatureAffix(target.attacker) == TESS_CREATURE_SECOND_THRUST) {
+        auto* wolf = reinterpret_cast<EnWf*>(target.wearer->focusActor);
+        if (wolf->action == WOLFOS_ACTION_SLASH && wolf->thrustPhase == WOLFOS_THRUST_FIRST) {
+            wolf->thrustPhase = WOLFOS_THRUST_WITNESSED;
+        }
+    }
 }
 
 extern "C" void Tesseract_HeroCheckDodgeRewardCollision(PlayState* play, const CollisionCheckContext* ctx) {
@@ -1218,6 +1309,28 @@ extern "C" void Tesseract_HeroCaptureEdgeKeeper(PlayState* play) {
             (sword.base.atFlags & (AT_HIT | AT_TYPE_PLAYER | AT_BOUNCED)) == (AT_HIT | AT_TYPE_PLAYER) &&
             sword.base.at == receiver->actor && (sword.info.toucherFlags & TOUCH_HIT) &&
             EdgeKeeperSword(play, *receiver, *hit)) edgeSwords[i] = { receiver, hit };
+    }
+}
+
+extern "C" void Tesseract_HeroObservePivot(PlayState* play, const Collider* receiver, const ColliderInfo* info,
+                                          u8 accumulated) {
+    if (!pivot.bonus) return;
+    auto hit = contacts.find(receiver->actor);
+    if (hit == contacts.end() || hit->second.frame != play->gameplayFrames) return;
+    auto& grant = hit->second.pivot;
+    grant = {};
+    const auto* player = GET_PLAYER(play);
+    if (accumulated || !pivot.contact || !PivotLive(play, player) || hit->second.source != &player->actor ||
+        receiver->actor->category != ACTORCAT_ENEMY || !EdgeKeeperSword(play, *receiver, *info) ||
+        (receiver->acFlags & (AC_HIT | AC_NO_DAMAGE)) != AC_HIT || !(info->bumperFlags & BUMP_HIT)) return;
+    for (const auto& sword : player->meleeWeaponQuads) {
+        if (info->acHit == &sword.base && info->acHitInfo == &sword.info && sword.base.at == receiver->actor &&
+            sword.base.actor == &player->actor && (sword.info.toucherFlags & TOUCH_HIT) &&
+            sword.info.atHit == receiver && sword.info.atHitInfo == info && (sword.info.toucher.dmgFlags & DMG_SLASH) &&
+            (sword.base.atFlags & (AT_HIT | AT_TYPE_PLAYER | AT_BOUNCED)) == (AT_HIT | AT_TYPE_PLAYER)) {
+            grant = { pivot.copy, receiver->actor->colChkInfo.health };
+            pendingPivotCopy = pivot.copy;
+        }
     }
 }
 
@@ -1556,6 +1669,15 @@ extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
             body.info.acHitInfo == &skysplit.sword->info && SkysplitAirborne(gPlayState, stalfos)) {
             target->freezeTimer = std::max<u16>(target->freezeTimer, TesseractGear::SkysplitStaggerTicks);
         }
+    }
+    if (impact.pivot.copy && sword && pendingPivotCopy == impact.pivot.copy &&
+        impact.frame == gPlayState->gameplayFrames && NarrowLedgePlayable(gPlayState, GET_PLAYER(gPlayState)) &&
+        impact.pivot.copy == TesseractGear::WornFocusedPivotCopy() &&
+        target->colChkInfo.health == impact.pivot.health && target->colChkInfo.damage &&
+        target->colChkInfo.damage < impact.pivot.health) {
+        target->freezeTimer = std::max<u16>(target->freezeTimer, 4);
+        pendingPivotCopy = 0;
+        pivot.bonus = false;
     }
     const auto& edge = impact.edge;
     if (edge.copy && EdgeKeeperReady(gPlayState) && edge.copy == edgeKeeper.sword &&

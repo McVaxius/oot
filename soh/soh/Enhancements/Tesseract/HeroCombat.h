@@ -6,6 +6,11 @@ extern "C" {
 #endif
 
 void Tesseract_HeroBeginSwing(PlayState* play, Player* player);
+void Tesseract_HeroBeginCrouchStab(PlayState* play, Player* player);
+void Tesseract_HeroThrustRegistered(PlayState* play, const Collider* attack);
+void Tesseract_HeroFinishSwing(PlayState* play, Player* player);
+void Tesseract_HeroThrustRecoil(PlayState* play, Player* player);
+void Tesseract_HeroObservePivot(PlayState* play, const Collider* receiver, const ColliderInfo* info, u8 accumulated);
 void Tesseract_HeroChargeReleased(PlayState* play, Player* player);
 void Tesseract_HeroSpinCreated(Actor* spin);
 void Tesseract_HeroSpinContact(PlayState* play, const Collider* attack, const Actor* target);

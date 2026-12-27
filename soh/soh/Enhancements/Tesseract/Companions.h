@@ -11,6 +11,7 @@ s32 Tesseract_WoundKnotArmor(PlayState* play, u8 fighter, const Actor* target);
 void Tesseract_ClearGearDefense(u8 fighter);
 void Tesseract_ClearSharedWell(u8 fighter);
 void Tesseract_ClearWatchfulFriend(u8 fighter);
+void Tesseract_ClearShieldRelay(u8 fighter);
 void Tesseract_HammersongBreak(PlayState* play, Actor& darunia);
 void Tesseract_ClearHammersong(u8 fighter);
 int Tesseract_HammersongResistance(PlayState* play, u8 fighter, const Actor* recipient);

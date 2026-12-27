@@ -1204,6 +1204,10 @@ s32 CollisionCheck_SetAT(PlayState* play, CollisionCheckContext* colChkCtx, Coll
     }
     index = colChkCtx->colATCount;
     colChkCtx->colAT[colChkCtx->colATCount++] = collider;
+    if (gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx && collider->shape == COLSHAPE_QUAD &&
+        (collider->atFlags & AT_ON) && collider->actor && collider->actor->category == ACTORCAT_PLAYER) {
+        Tesseract_HeroThrustRegistered(play, collider);
+    }
     return index;
 }
 
@@ -3258,12 +3262,15 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
                 Tesseract_ObserveForgeDamage(play, collider, info, accumulated);
                 if (colChkCtx == &play->colChkCtx) {
                     Tesseract_HeroObserveEdgeKeeper(play, collider, info, accumulated);
+                    Tesseract_HeroObservePivot(play, collider, info, accumulated);
                 }
                 const TesseractCreatureAffix affix = Tesseract_CreatureAffix(collider->actor);
                 if (affix == TESS_CREATURE_FAIR_FIGHT) {
                     Tesseract_ObserveFairFightDamage(play, collider, info, accumulated);
                 } else if (affix == TESS_CREATURE_LINKED_GUARD) {
                     Tesseract_ObserveLinkedGuard(play, collider, info, accumulated);
+                } else if (affix == TESS_CREATURE_FALLEN_CROWN && colChkCtx == &play->colChkCtx) {
+                    Tesseract_ObserveFallenCrownDamage(play, collider, info, accumulated);
                 }
             }
             if (normal > accumulated && Tesseract_CreatureAffix(collider->actor) == TESS_CREATURE_MARKED) {

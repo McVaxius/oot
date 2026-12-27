@@ -4500,6 +4500,7 @@ void func_80837948(PlayState* play, Player* this, s32 arg2) {
 
     if (gSaveContext.ship.tesseractEnabled) {
         Tesseract_HeroBeginSwing(play, this);
+        Tesseract_SetFallenCrownSweep(play, this, false);
     }
     Player_SetupAction(play, this, Player_Action_808502D0, 0);
     this->unk_844 = 8;
@@ -9266,6 +9267,7 @@ s32 func_808428D8(Player* this, PlayState* play) {
     this->av1.actionVar1 = 1;
     this->meleeWeaponAnimation = PLAYER_MWA_STAB_1H;
     this->yaw = this->actor.shape.rot.y + this->upperLimbRot.y;
+    if (gSaveContext.ship.tesseractEnabled) Tesseract_HeroBeginCrouchStab(play, this);
 
     if (!CVarGetInteger(CVAR_ENHANCEMENT("CrouchStabHammerFix"), 0)) {
         return 1;
@@ -9348,6 +9350,7 @@ s32 func_80842B7C(PlayState* play, Player* this) {
 }
 
 void func_80842CF0(PlayState* play, Player* this) {
+    if (gSaveContext.ship.tesseractEnabled) Tesseract_HeroThrustRecoil(play, this);
     func_80842AC4(play, this);
     func_80842B7C(play, this);
 }
@@ -9479,6 +9482,10 @@ void Player_Action_80843188(Player* this, PlayState* play) {
         Tesseract_HeroEarlyParryStrike(play, this);
     }
     if (LinkAnimation_Update(play, &this->skelAnime)) {
+        if (gSaveContext.ship.tesseractEnabled && this->av1.actionVar1 == 1 &&
+            this->skelAnime.animation == &gPlayerAnim_link_normal_defense_kiru) {
+            Tesseract_HeroFinishSwing(play, this);
+        }
         if (!Player_IsChildWithHylianShield(this)) {
             Player_AnimPlayLoop(play, this, GET_PLAYER_ANIM(PLAYER_ANIMGROUP_defense_wait, this->modelAnimType));
         }
@@ -15368,6 +15375,7 @@ s32 Player_ActionHandler_7(Player* this, PlayState* play) {
         this->unk_845 = 0;
         func_80837948(play, this, D_80854380[Player_HoldsTwoHandedWeapon(this)]);
         this->stateFlags2 |= PLAYER_STATE2_SPIN_ATTACKING;
+        Tesseract_SetFallenCrownSweep(play, this, true);
         return 1;
     }
     if (func_8083C6B8(play, this) == 0) {
@@ -15434,6 +15442,7 @@ void Player_Action_808502D0(Player* this, PlayState* play) {
         if (shortenWindup) this->skelAnime.playSpeed = playSpeed;
         if (animDone) {
             if (recovery == TESS_SPIN_HOLD) return;
+            if (gSaveContext.ship.tesseractEnabled) Tesseract_HeroFinishSwing(play, this);
             if (!Player_ActionHandler_7(this, play)) {
                 u8 sp43 = this->skelAnime.movementFlags;
                 LinkAnimationHeader* sp3C;

@@ -398,6 +398,7 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
             if (fighter == TESS_RECRUIT_DARUNIA && !fairyConsumed && hp > 0 && damage > 0 &&
                 hp == sheet.currentHp - damage) {
                 Tesseract_TremorMailPaid(play, actor, sheet.armor, armored);
+                if (brace) Tesseract_DaruniaBracePaid(play, actor);
             }
             if (hp >= 0 && hp < sheet.currentHp) {
                 Tesseract_CreatureCastAcceptedHit(play, &body.collider.base, &body.collider.info, false);

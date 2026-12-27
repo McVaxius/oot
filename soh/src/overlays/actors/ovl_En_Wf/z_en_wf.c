@@ -804,12 +804,16 @@ void EnWf_RunAroundPlayer(EnWf* this, PlayState* play) {
     }
 }
 
+static bool EnWf_UsesThrust(TesseractCreatureAffix affix) {
+    return affix == TESS_CREATURE_NEEDLEPOINT || affix == TESS_CREATURE_SECOND_THRUST;
+}
+
 static bool EnWf_UsesReachAttack(TesseractCreatureAffix affix) {
-    return affix == TESS_CREATURE_LONGARMED || affix == TESS_CREATURE_BROADSIDE || affix == TESS_CREATURE_NEEDLEPOINT;
+    return affix == TESS_CREATURE_LONGARMED || affix == TESS_CREATURE_BROADSIDE || EnWf_UsesThrust(affix);
 }
 
 static bool EnWf_SlashActive(TesseractCreatureAffix affix, s32 frame) {
-    return (frame >= 9 && frame <= 12) || (affix != TESS_CREATURE_NEEDLEPOINT && frame >= 17 && frame <= 19);
+    return (frame >= 9 && frame <= 12) || (!EnWf_UsesThrust(affix) && frame >= 17 && frame <= 19);
 }
 
 static void EnWf_SlashTell(EnWf* this, PlayState* play) {
@@ -930,7 +934,13 @@ void EnWf_SetupSlash(EnWf* this) {
         this->colliderSpheresElements[1].info.toucher.effect = HIT_SPECIAL_EFFECT_KNOCKBACK;
     } else if (affix == TESS_CREATURE_BROADSIDE) {
         this->skelAnime.playSpeed = 0.65f;
-    } else if (affix == TESS_CREATURE_NEEDLEPOINT) {
+    } else if (EnWf_UsesThrust(affix)) {
+        if (affix == TESS_CREATURE_SECOND_THRUST) {
+            this->thrustPhase = WOLFOS_THRUST_FIRST;
+            this->thrustWait = 0;
+            this->affixSlashContact = false;
+            this->colliderSpheres.base.atFlags &= ~AT_HIT;
+        }
         this->skelAnime.playSpeed = 0.70f;
         this->skelAnime.endFrame = 14.0f;
         this->actionTimer = 0;
@@ -995,6 +1005,27 @@ static bool EnWf_FinishEchoingSlash(EnWf* this, PlayState* play) {
         this->echoingPursuitTicks = WOLFOS_ECHOING_PURSUIT_UPDATES;
         EnWf_SetupRunAtPlayer(this, play);
     }
+    return true;
+}
+
+static bool EnWf_SecondThrust(EnWf* this, PlayState* play) {
+    Actor* actor = &this->actor;
+    if (this->affixSlashContact || !(actor->bgCheckFlags & BGCHECKFLAG_GROUND) || actor->freezeTimer ||
+        (actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW) || !Tesseract_FieldActive(play) ||
+        Player_InCsMode(play) || Tesseract_TrialRunning() || play->roomCtx.status ||
+        play->transitionTrigger || play->transitionMode) return false;
+
+    // Wait only for an actual near miss to settle. A blocked claw or ordinary whiff never chains.
+    if (this->thrustPhase == WOLFOS_THRUST_WITNESSED && this->thrustWait < 6) {
+        ++this->thrustWait;
+        return true;
+    }
+    if (this->thrustPhase != WOLFOS_THRUST_DODGED || !Actor_IsFacingPlayer(actor, 0x3000) ||
+        !Tesseract_CreatureLane(play, &actor->world.pos, actor->yawTowardsPlayer, 54.0f)) return false;
+    this->thrustPhase = WOLFOS_THRUST_REPLY;
+    Animation_Change(&this->skelAnime, &gWolfosSlashingAnim, 1.0f, 4.0f, 14.0f, ANIMMODE_ONCE, -3.0f);
+    this->affixYaw = actor->yawTowardsPlayer;
+    EnWf_SlashTell(this, play);
     return true;
 }
 
@@ -1073,12 +1104,21 @@ void EnWf_Slash(EnWf* this, PlayState* play) {
         this->skelAnime.playSpeed = 1.0f;
     }
     if (affix == TESS_CREATURE_HULKING || EnWf_UsesReachAttack(affix)) {
+        if (affix == TESS_CREATURE_SECOND_THRUST && this->thrustPhase == WOLFOS_THRUST_REPLY && curFrame < 9) {
+            Math_ScaledStepToS(&this->actor.shape.rot.y, this->affixYaw, 0x1000);
+            this->actor.world.rot.y = this->actor.shape.rot.y;
+        }
         if (curFrame <= 1) Tesseract_CreatureTell(play, &this->actor);
         if (curFrame >= 8 && affix != TESS_CREATURE_BROADSIDE) this->skelAnime.playSpeed = 1.0f;
-        if (affix == TESS_CREATURE_NEEDLEPOINT && curFrame >= 8 && curFrame < 12 &&
+        if (EnWf_UsesThrust(affix) && (affix == TESS_CREATURE_NEEDLEPOINT || this->thrustPhase != WOLFOS_THRUST_REPLY) &&
+            curFrame >= 8 && curFrame < 12 &&
             Tesseract_CreatureLane(play, &this->actor.world.pos, this->actor.world.rot.y, 14.0f)) {
             this->actor.speedXZ = 3.5f;
         }
+    }
+    if (affix == TESS_CREATURE_SECOND_THRUST && curFrame >= 14 && EnWf_SecondThrust(this, play)) {
+        this->slashStatus = 0;
+        return;
     }
     if (heavy && curFrame >= 20 && !this->affixSlashContact && !this->affixTremor && this->affixCooldown == 0) {
         this->affixTremor = true;
@@ -1774,6 +1814,9 @@ static u8 EnWf_ApplyHitDamage(EnWf* this, PlayState* play, TesseractCreatureAffi
     const u8 health = Actor_ApplyDamage(&this->actor);
     if (affix == TESS_CREATURE_FAIR_FIGHT && health && health < healthBefore) {
         Tesseract_FairFightDamageLanded(play, &this->actor);
+    }
+    if (affix == TESS_CREATURE_FALLEN_CROWN && health < healthBefore) {
+        Tesseract_FallenCrownDamageLanded(play, &this->actor, healthBefore);
     }
     if (affix == TESS_CREATURE_LANTERN_FLARE && this->lanternHit &&
         this->lanternHitFrame == play->gameplayFrames && health < healthBefore) {
@@ -2719,7 +2762,7 @@ static bool EnWf_ReachContact(EnWf* this, PlayState* play, TesseractCreatureAffi
     for (s32 i = 0; i < 2; i++) {
         ColliderJntSphElement* claw = &this->colliderSpheresElements[i];
         claw->info.toucherFlags &= ~TOUCH_ON;
-        if (fresh && (affix != TESS_CREATURE_NEEDLEPOINT || i == 0) &&
+        if (fresh && (!EnWf_UsesThrust(affix) || i == 0) &&
             Tesseract_CreatureSwingClear(play, &this->actor, &claw->dim.worldSphere)) {
             claw->info.toucherFlags |= TOUCH_ON;
             clear = true;
@@ -3158,7 +3201,8 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
                                  before == WOLFOS_ACTION_AFFIX && this->affixMode == WOLFOS_AFFIX_BRACE &&
                                  this->affixTicks > this->affixActiveTicks;
     u8 health = this->actor.colChkInfo.health;
-    if (affix == TESS_CREATURE_CRACKED_FLOOR && before == WOLFOS_ACTION_SLASH &&
+    if ((affix == TESS_CREATURE_CRACKED_FLOOR || affix == TESS_CREATURE_SECOND_THRUST) &&
+        before == WOLFOS_ACTION_SLASH &&
         this->colliderSpheres.base.atFlags & (AT_HIT | AT_BOUNCED)) this->affixSlashContact = true;
 
     if (affix == TESS_CREATURE_EXPOSED && before == WOLFOS_ACTION_SLASH) {
@@ -3580,7 +3624,8 @@ static void EnWf_PositionClaw(EnWf* this, TesseractCreatureAffix affix, f32 blen
         f32 height = claw.y - actor->world.pos.y;
         heightOffset = CLAMP(height, 41.0f, 50.0f) - height;
     } else {
-        forwardOffset = 72.0f - forward;
+        const bool reply = affix == TESS_CREATURE_SECOND_THRUST && this->thrustPhase == WOLFOS_THRUST_REPLY;
+        forwardOffset = (reply ? 54.0f : 72.0f) - forward;
         sideOffset = -side * 0.85f;
         f32 height = claw.y - actor->world.pos.y;
         heightOffset = CLAMP(height, 26.0f, 40.0f) - height;
@@ -3618,10 +3663,10 @@ s32 EnWf_OverrideLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* po
             f32 blend = CLAMP((13.0f - this->affixTicks) * 0.5f, 0.0f, 1.0f);
             EnWf_PositionClaw(this, affix, blend, pos);
         } else if (EnWf_UsesReachAttack(affix) &&
-                   (affix != TESS_CREATURE_NEEDLEPOINT || limbIndex == WOLFOS_LIMB_FRONT_RIGHT_CLAW)) {
+                   (!EnWf_UsesThrust(affix) || limbIndex == WOLFOS_LIMB_FRONT_RIGHT_CLAW)) {
             f32 offset = CLAMP(frame - 7.0f, 0.0f, 2.0f);
             offset = CLAMP_MAX(offset, 14.0f - frame);
-            if (affix != TESS_CREATURE_NEEDLEPOINT && frame >= 15.0f) {
+            if (!EnWf_UsesThrust(affix) && frame >= 15.0f) {
                 offset = CLAMP(frame - 15.0f, 0.0f, 2.0f);
                 offset = CLAMP_MAX(offset, 21.0f - frame);
             }
@@ -3656,7 +3701,7 @@ void EnWf_PostLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, 
         } else if (EnWf_UsesReachAttack(affix) || affix == TESS_CREATURE_HIGHGUARD) {
             ColliderJntSphElement* claw = &this->colliderSpheresElements[limbIndex == WOLFOS_LIMB_FRONT_LEFT_CLAW];
             if (affix == TESS_CREATURE_BROADSIDE || affix == TESS_CREATURE_HIGHGUARD) claw->dim.worldSphere.radius = 19;
-            if (affix == TESS_CREATURE_NEEDLEPOINT) claw->dim.worldSphere.radius = 9;
+            if (EnWf_UsesThrust(affix)) claw->dim.worldSphere.radius = 9;
             this->affixClawFrame = play->gameplayFrames;
         }
     }

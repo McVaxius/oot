@@ -35,6 +35,7 @@ void Tesseract_ChargeHeldSpark(PlayState* play, Actor& actor);
 bool Tesseract_HeldSparkBlocks(PlayState* play, const Collider* attack, const Collider* receiver);
 void Tesseract_StopGuardProjectile(const Collider* attack);
 void Tesseract_ResetHammerEncounter();
+void Tesseract_DaruniaBracePaid(PlayState* play, const Actor& actor);
 void Tesseract_TremorMailPaid(PlayState* play, const Actor& actor, s32 armor, s32 armored);
 void Tesseract_DaruniaLostHalfHealth(PlayState* play);
 void Tesseract_ObserveForgeGuard(PlayState* play, const Collider* attack, const ColliderInfo* element,
