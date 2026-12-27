@@ -5938,6 +5938,23 @@ void Tesseract_HeavyCheckMoved(PlayState* play, Actor& darunia, Actor& foe) {
     if (LivingAlly(play, TESS_RECRUIT_DARUNIA) == &darunia) OpenRipplingLine(play, &foe);
 }
 
+bool Tesseract_CancelRutoTether(PlayState* play, const Actor* target) {
+    auto* ruto = active[TESS_RECRUIT_RUTO];
+    if (!ruto || !target || !FieldActive(play) || Tesseract_TrialRunning() ||
+        LivingAlly(play, TESS_RECRUIT_RUTO) != &ruto->actor) return false;
+
+    // Only an earlier tether can snap. Double Tether's other mark keeps its own opening and shared deadline.
+    const u32 age = play->gameplayFrames - ruto->tetherFrame;
+    if (!age || age > ruto->tetherWindow) return false;
+    for (size_t i = 0; i < ruto->tethered.size(); ++i) {
+        if (ruto->tethered[i] != target) continue;
+        ruto->tethered[i] = nullptr;
+        ruto->rippleFrom[i] = 0;
+        return true;
+    }
+    return false;
+}
+
 void TesseractGear::ClearStolenTime() {
     if (auto* ruto = active[TESS_RECRUIT_RUTO]) ruto->stolenTime = {};
 }

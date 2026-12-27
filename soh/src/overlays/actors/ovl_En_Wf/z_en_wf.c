@@ -516,6 +516,13 @@ void EnWf_Wait(EnWf* this, PlayState* play) {
             this->actor.shape.rot.y = this->actor.world.rot.y = this->actor.yawTowardsPlayer;
             EnWf_SetupRunAroundPlayer(this);
         } else {
+            if (this->quickResetPending) {
+                this->quickResetPending = false;
+                if (Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_QUICK_RESET &&
+                    Tesseract_FieldActive(play) && !Tesseract_TrialRunning()) {
+                    this->actionTimer = 1; // The ordinary decrement makes this approach ready now.
+                }
+            }
             this->actionTimer--;
 
             if (this->actionTimer == 0) {
@@ -1814,7 +1821,10 @@ static bool EnWf_HasDamageEffectHit(const ColliderCylinder* receiver) {
 }
 
 void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix) {
-    const bool shellBreak = affix == TESS_CREATURE_THREE_SHELLS && Tesseract_ThreeShellsGuardBreak(play, &this->actor);
+    const bool shellBreak =
+        (affix == TESS_CREATURE_THREE_SHELLS && Tesseract_ThreeShellsGuardBreak(play, &this->actor)) ||
+        (affix == TESS_CREATURE_SHORT_FUSE && Tesseract_ShortFuseGuardBreak(play, &this->actor)) ||
+        (affix == TESS_CREATURE_VANISHING_RING && Tesseract_VanishingRingGuardBreak(play, &this->actor));
     if (shellBreak) Tesseract_ForgeGuardDropped(play, &this->actor);
     if (this->colliderSpheres.base.acFlags & AC_BOUNCED) {
         this->colliderSpheres.base.acFlags &= ~(AC_HIT | AC_BOUNCED);
@@ -2097,7 +2107,7 @@ static bool EnWf_IsSparkCast(TesseractCreatureAffix affix) {
     return affix == TESS_CREATURE_SPARKTHROWING || affix == TESS_CREATURE_SUDDEN_SILENCE ||
            affix == TESS_CREATURE_CROSSFIRE ||
            affix == TESS_CREATURE_HOARDED_SPARK || affix == TESS_CREATURE_BORROWED_MOMENT ||
-           affix == TESS_CREATURE_SHADOW_TWIN;
+           affix == TESS_CREATURE_SHORT_FUSE || affix == TESS_CREATURE_SHADOW_TWIN;
 }
 
 static void EnWf_AffixAction(EnWf* this, PlayState* play) {
@@ -2493,6 +2503,7 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
         case TESS_CREATURE_HARVEST_MOON:
         case TESS_CREATURE_TWIN_LANES:
         case TESS_CREATURE_UNSPENT_WRATH:
+        case TESS_CREATURE_QUICK_RESET:
         case TESS_CREATURE_BELLHEADED:
         case TESS_CREATURE_ECHO_CHAMBER:
         case TESS_CREATURE_SPENT_SHELL:
@@ -2546,10 +2557,13 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
         case TESS_CREATURE_SPARKTHROWING:
         case TESS_CREATURE_HOARDED_SPARK:
         case TESS_CREATURE_BORROWED_MOMENT:
+        case TESS_CREATURE_SHORT_FUSE:
         case TESS_CREATURE_SUDDEN_SILENCE:
             if (Tesseract_CreatureCastReady(play, actor, toward)) {
                 const bool spark = EnWf_IsSparkCast(affix);
-                const bool quick = affix == TESS_CREATURE_BORROWED_MOMENT && Tesseract_SpendBorrowedMoment(actor);
+                const bool quick =
+                    (affix == TESS_CREATURE_BORROWED_MOMENT && Tesseract_SpendBorrowedMoment(actor)) ||
+                    (affix == TESS_CREATURE_SHORT_FUSE && Tesseract_SpendShortFuse(actor));
                 EnWf_StartAffix(this, play, WOLFOS_AFFIX_BRACE, toward, quick ? 26 : spark ? 34 : 20, 13);
             }
             break;
@@ -3103,8 +3117,9 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     if (this->hollowStepPhase == WOLFOS_HOLLOW_STEP_STARTING && this->action != WOLFOS_ACTION_BACKFLIP_AWAY) {
         this->hollowStepPhase = WOLFOS_HOLLOW_STEP_NONE;
     }
-    const bool unreleasedWrathCast = affix == TESS_CREATURE_UNSPENT_WRATH && before == WOLFOS_ACTION_AFFIX &&
-                                    this->affixMode == WOLFOS_AFFIX_BRACE && this->affixTicks > this->affixActiveTicks;
+    const bool unreleasedBrace = (affix == TESS_CREATURE_UNSPENT_WRATH || affix == TESS_CREATURE_QUICK_RESET) &&
+                                 before == WOLFOS_ACTION_AFFIX && this->affixMode == WOLFOS_AFFIX_BRACE &&
+                                 this->affixTicks > this->affixActiveTicks;
     u8 health = this->actor.colChkInfo.health;
     if (affix == TESS_CREATURE_CRACKED_FLOOR && before == WOLFOS_ACTION_SLASH &&
         this->colliderSpheres.base.atFlags & (AT_HIT | AT_BOUNCED)) this->affixSlashContact = true;
@@ -3156,7 +3171,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     if (before == WOLFOS_ACTION_AFFIX &&
         (affix == TESS_CREATURE_ROOTCALLING || affix == TESS_CREATURE_MASKWEAVING ||
          affix == TESS_CREATURE_REFORMING || affix == TESS_CREATURE_BELL_TOLL ||
-         (unreleasedWrathCast && this->actor.colChkInfo.health)) &&
+         (unreleasedBrace && this->actor.colChkInfo.health)) &&
         (this->action == WOLFOS_ACTION_STUNNED ||
          (this->action == WOLFOS_ACTION_DAMAGED && this->actor.colChkInfo.health < health))) {
         Tesseract_CreatureInterrupted(play, &this->actor);

@@ -185,6 +185,7 @@ typedef struct EnWf {
     bool lanternBroken;
     bool nockBrace;
     bool ironRingSpent;
+    bool quickResetPending;
 } EnWf;
 
 typedef enum {

@@ -123,6 +123,8 @@ constexpr u16 CreatureSnarelineRules = 101;
 constexpr u16 CreatureWoundCollectorRules = 103;
 constexpr u16 CreatureBorrowedMomentRules = 104;
 constexpr u16 CreatureRivenTetherRules = 106;
+constexpr u16 CreatureShortFuseRules = 138;
+constexpr u16 CreatureVanishingRingRules = 138;
 constexpr u16 CreatureRunningTrackRules = 112;
 constexpr u16 CreaturePathcuttingRules = 112;
 constexpr u16 CreatureWallBounceRules = 114;
@@ -131,7 +133,9 @@ constexpr u16 CreatureShadowTwinRules = 116;
 constexpr u16 CreatureBuriedHookRules = 117;
 constexpr u16 CreatureGuardRules = 119;
 constexpr u16 CreatureSightRules = 121;
+constexpr u16 CreatureShelteringRules = 138;
 constexpr u16 CreatureRestlessRules = 127;
+constexpr u16 CreatureQuickResetRules = 138;
 constexpr u32 BellTollFrames = 60;
 constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
 constexpr Color_RGBA8 ReformingColor{ 192, 132, 255, 255 };
@@ -509,6 +513,10 @@ constexpr CreatureAffix Affixes[] = {
       "Failed lock-on shots shorten its next bolt charge", "Interrupt early with a bow, slingshot or Hookshot!" },
     { TESS_CREATURE_RIVEN_TETHER, Forest, "of the Riven Tether",
       "Water breaks a tether. Later tether breaks deal +1 damage", "Tether it again and land another Water Follow-up!" },
+    { TESS_CREATURE_SHORT_FUSE, Forest, "of the Short Fuse",
+      "Two guard breaks by one fighter shorten the next charge", "Interrupt its bolt before the final dust ring!" },
+    { TESS_CREATURE_VANISHING_RING, Forest, "of the Vanishing Ring",
+      "A guard break snaps one tether on this foe", "Use Water Follow-up before breaking its guard!" },
     { TESS_CREATURE_RUNNING_TRACK, Forest, "of the Running Track",
       "Runs one lap around four marked corners", "Watch the corners and meet it on the way back!" },
     { TESS_CREATURE_PATHCUTTING, Forest, "Pathcutting",
@@ -527,11 +535,16 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_IRON_RING, Forest, "of the Iron Ring",
       "Holds its guard through the first light stagger without reducing damage",
       "Strike again before the guard drops!" },
+    { TESS_CREATURE_SHELTERING, Forest, "Sheltering",
+      "Runs behind cover when wounded", "Cut off its escape or circle the obstacle!" },
     { TESS_CREATURE_LOST_TRAIL, Forest, "of the Lost Trail",
       "Loses sight of you behind obstacles", "Slip out of sight to make it stop and search!" },
     { TESS_CREATURE_RESTLESS, Forest, "Restless",
       "Recovers stamina faster while moving and slower while stationary",
       "It can slash again sooner if you let it keep moving!" },
+    { TESS_CREATURE_QUICK_RESET, Forest, "of the Quick Reset",
+      "An interrupted cast skips its next approach delay",
+      "Watch for a quick approach if you stop its cast!" },
 };
 
 struct Member {
@@ -670,6 +683,8 @@ struct Encounter {
     BrokenPattern brokenPattern{};
     FairFight fairFight{};
     struct {
+        Vec3f goal{};
+        f32 remaining = 0;
         s16 bearing = 0;
         u8 ticks = 0;
         bool seen = false;
@@ -747,6 +762,14 @@ struct Encounter {
     u8 threeShellsLayers = 3;
     bool threeShellsGuardPending = false;
     u32 threeShellsGuardFrame = 0;
+    struct {
+        u32 contactFrame = 0;
+        u16 contacts = 0;
+        u16 firstBreaks = 0;
+        bool ready = false;
+    } shortFuse{};
+    bool vanishingRingGuardPending = false;
+    u32 vanishingRingGuardFrame = 0;
     u32 openSeamFrame = 0;
     u32 openSeamGuardFrame = 0;
     s8 openSeamSide = 0;
@@ -875,7 +898,7 @@ bool IsFollowupCast(TesseractCreatureAffix id) {
            id == TESS_CREATURE_CROSSFIRE ||
            id == TESS_CREATURE_SPARKTHROWING || id == TESS_CREATURE_SUDDEN_SILENCE ||
            id == TESS_CREATURE_HOARDED_SPARK || id == TESS_CREATURE_BORROWED_MOMENT ||
-           id == TESS_CREATURE_SHADOW_TWIN;
+           id == TESS_CREATURE_SHORT_FUSE || id == TESS_CREATURE_SHADOW_TWIN;
 }
 
 bool IsWolfosChannel(TesseractCreatureAffix id) {
@@ -887,7 +910,8 @@ bool IsCreatureFieldCast(TesseractCreatureAffix id) {
 }
 
 bool IsLaneCast(TesseractCreatureAffix id) {
-    return id == TESS_CREATURE_TWIN_LANES || id == TESS_CREATURE_UNSPENT_WRATH;
+    return id == TESS_CREATURE_TWIN_LANES || id == TESS_CREATURE_UNSPENT_WRATH ||
+           id == TESS_CREATURE_QUICK_RESET;
 }
 
 bool IsArcingStoneCast(TesseractCreatureAffix id) {
@@ -1060,6 +1084,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureWoundCollectorRules && affix.id == TESS_CREATURE_WOUND_COLLECTOR) continue;
         if (save.rulesVersion < CreatureBorrowedMomentRules && affix.id == TESS_CREATURE_BORROWED_MOMENT) continue;
         if (save.rulesVersion < CreatureRivenTetherRules && affix.id == TESS_CREATURE_RIVEN_TETHER) continue;
+        if (save.rulesVersion < CreatureShortFuseRules && affix.id == TESS_CREATURE_SHORT_FUSE) continue;
+        if (save.rulesVersion < CreatureVanishingRingRules && affix.id == TESS_CREATURE_VANISHING_RING) continue;
         if (save.rulesVersion < CreatureRunningTrackRules && affix.id == TESS_CREATURE_RUNNING_TRACK) continue;
         if (save.rulesVersion < CreaturePathcuttingRules && affix.id == TESS_CREATURE_PATHCUTTING) continue;
         if (save.rulesVersion < CreatureWallBounceRules && affix.id == TESS_CREATURE_WALL_BOUNCE) continue;
@@ -1068,8 +1094,10 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureBuriedHookRules && affix.id == TESS_CREATURE_BURIED_HOOK) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_LINKED_GUARD) continue;
         if (save.rulesVersion < CreatureGuardRules && affix.id == TESS_CREATURE_IRON_RING) continue;
+        if (save.rulesVersion < CreatureShelteringRules && affix.id == TESS_CREATURE_SHELTERING) continue;
         if (save.rulesVersion < CreatureSightRules && affix.id == TESS_CREATURE_LOST_TRAIL) continue;
         if (save.rulesVersion < CreatureRestlessRules && affix.id == TESS_CREATURE_RESTLESS) continue;
+        if (save.rulesVersion < CreatureQuickResetRules && affix.id == TESS_CREATURE_QUICK_RESET) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -1421,6 +1449,7 @@ void Defeat(void* ptr) {
             current.patientPoisonArmed = false;
             current.borrowedMoment = BorrowedMoment::Idle;
             current.waitingBlade = {};
+            current.shortFuse = {};
         }
         if (current.splitMember && (namedLead || member == &current.members[current.splitMember])) {
             current.splitMember = 0;
@@ -1519,6 +1548,7 @@ void Register() {
                 current.hoardedSpark = false;
                 current.borrowedMoment = BorrowedMoment::Idle;
                 current.waitingBlade = {};
+                current.shortFuse = {};
                 current.markedPrey = {};
                 current.openSeamSide = 0;
                 current.potionWatch = {};
@@ -1554,6 +1584,11 @@ void Register() {
             ward.target = nullptr;
             ward.copy = 0;
             if (!ward.pendingCopy) ward.wearer = nullptr;
+        }
+        if ((current.shortFuse.firstBreaks || current.shortFuse.ready || current.shortFuse.contacts) &&
+            (!RiphunterFighter(gPlayState, TESS_RECRUIT_NONE) || gPlayState->roomCtx.status ||
+             gPlayState->transitionTrigger || gPlayState->transitionMode || Tesseract_TrialRunning())) {
+            current.shortFuse = {};
         }
         if (current.borrowedMoment != BorrowedMoment::Idle &&
             (gSaveContext.health <= 0 || !GET_PLAYER(gPlayState) ||
@@ -5384,6 +5419,10 @@ extern "C" void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor) {
         DefenseSparks(play, actor, UnspentWrathColor);
         return;
     }
+    if (affix == TESS_CREATURE_QUICK_RESET && actor->id == ACTOR_EN_WF && CastOwnerActive(play, actor)) {
+        reinterpret_cast<EnWf*>(actor)->quickResetPending = true;
+        return;
+    }
     if (affix == TESS_CREATURE_MOTESPUN) {
         current.motespun = {};
         return;
@@ -5452,6 +5491,31 @@ f32 EmptyBannerDamage(const Collider* attack, const Collider* target, const Coll
 }
 }
 
+static u8 ShortFuseFighter(PlayState* play, const Collider* receiver, const ColliderInfo* hit) {
+    const u8 fighter = NativeHitFighter(play, hit);
+    const auto* owner = RiphunterFighter(play, fighter);
+    if (!owner) return TESS_RECRUIT_COUNT;
+    const auto* attack = hit->acHit;
+    const auto* element = hit->acHitInfo;
+    const auto flags = element->toucher.dmgFlags;
+    if (fighter == TESS_RECRUIT_NONE && flags == DMG_EXPLOSIVE && attack->actor->id == ACTOR_EN_BOM) {
+        // NativeHitFighter verifies the Lead's ownership and the exploding bomb, including a detonated Bombchu.
+        const auto& bomb = *reinterpret_cast<const EnBom*>(attack->actor);
+        if (element == &bomb.explosionColliderItems[0].info) return fighter;
+    }
+    if (attack->actor != owner || (flags != DMG_HAMMER_SWING && flags != DMG_HAMMER_JUMP)) return TESS_RECRUIT_COUNT;
+    if (fighter == TESS_RECRUIT_NONE) {
+        for (const auto& quad : GET_PLAYER(play)->meleeWeaponQuads) {
+            if (attack == &quad.base && element == &quad.info) return fighter;
+        }
+    } else if (fighter == TESS_RECRUIT_DARUNIA && attack->shape == COLSHAPE_CYLINDER &&
+               element == &reinterpret_cast<const ColliderCylinder*>(attack)->info &&
+               Tesseract_DaruniaAllowsHit(play, attack, receiver)) {
+        return fighter;
+    }
+    return TESS_RECRUIT_COUNT;
+}
+
 extern "C" void Tesseract_ObserveWolfosHeavyGuard(PlayState* play, const Collider* attack,
                                                const ColliderInfo* attackInfo, const Collider* receiver,
                                                const ColliderInfo* receiverInfo) {
@@ -5464,7 +5528,8 @@ extern "C" void Tesseract_ObserveWolfosHeavyGuard(PlayState* play, const Collide
     if (affix == TESS_CREATURE_THREE_SHELLS) {
         if (!current.threeShellsLayers ||
             (current.threeShellsGuardPending && current.threeShellsGuardFrame == frame)) return;
-    } else if (affix != TESS_CREATURE_OPEN_SEAM) {
+    } else if (affix != TESS_CREATURE_OPEN_SEAM && affix != TESS_CREATURE_SHORT_FUSE &&
+               affix != TESS_CREATURE_VANISHING_RING) {
         return;
     }
 
@@ -5489,6 +5554,21 @@ extern "C" void Tesseract_ObserveWolfosHeavyGuard(PlayState* play, const Collide
         current.threeShellsGuardPending = true;
         return;
     }
+    if (affix == TESS_CREATURE_SHORT_FUSE) {
+        static_assert(TESS_RECRUIT_COUNT <= 16);
+        const auto fighter = ShortFuseFighter(play, receiver, receiverInfo);
+        if (fighter >= TESS_RECRUIT_COUNT) return;
+        auto& fuse = current.shortFuse;
+        if (fuse.contactFrame != frame) fuse.contacts = 0;
+        fuse.contactFrame = frame;
+        fuse.contacts |= static_cast<u16>(1u << fighter);
+        return;
+    }
+    if (affix == TESS_CREATURE_VANISHING_RING) {
+        current.vanishingRingGuardFrame = frame;
+        current.vanishingRingGuardPending = true;
+        return;
+    }
 
     // An overlapping soft hit never exploits this collision pass, even if another attack clears the shared bounce.
     current.openSeamGuardFrame = frame;
@@ -5510,6 +5590,44 @@ extern "C" bool Tesseract_ThreeShellsGuardBreak(PlayState* play, Actor* actor) {
     current.threeShellsGuardPending = false;
     --current.threeShellsLayers;
     DefenseSparks(play, actor, { 203, 216, 233, 255 });
+    return true;
+}
+
+extern "C" bool Tesseract_ShortFuseGuardBreak(PlayState* play, Actor* actor) {
+    auto& fuse = current.shortFuse;
+    if (!fuse.contacts || fuse.contactFrame != play->gameplayFrames || !CastOwnerActive(play, actor) ||
+        Tesseract_CreatureAffix(actor) != TESS_CREATURE_SHORT_FUSE || actor->id != ACTOR_EN_WF ||
+        reinterpret_cast<const EnWf*>(actor)->action != WOLFOS_ACTION_BLOCKING) return false;
+    const u16 fighters = fuse.contacts;
+    fuse.contacts = 0;
+    // Two quads or spheres still break one guard. A simultaneous break by two fighters has no sole owner.
+    if (!fuse.ready && std::has_single_bit(fighters)) {
+        if (fuse.firstBreaks & fighters) {
+            fuse.ready = true;
+            DefenseSparks(play, actor, { 255, 157, 49, 255 });
+        } else {
+            fuse.firstBreaks |= fighters;
+        }
+    }
+    return true;
+}
+
+extern "C" bool Tesseract_SpendShortFuse(const Actor* actor) {
+    if (!current.shortFuse.ready || Tesseract_CreatureAffix(actor) != TESS_CREATURE_SHORT_FUSE) return false;
+    current.shortFuse = {};
+    return true;
+}
+
+extern "C" bool Tesseract_VanishingRingGuardBreak(PlayState* play, Actor* actor) {
+    if (!current.vanishingRingGuardPending || current.vanishingRingGuardFrame != play->gameplayFrames ||
+        !CastOwnerActive(play, actor) || actor->id != ACTOR_EN_WF ||
+        Tesseract_CreatureAffix(actor) != TESS_CREATURE_VANISHING_RING ||
+        reinterpret_cast<const EnWf*>(actor)->action != WOLFOS_ACTION_BLOCKING) return false;
+    current.vanishingRingGuardPending = false;
+    if (Tesseract_CancelRutoTether(play, actor)) {
+        Tesseract_CreatureTell(play, actor);
+        DefenseSparks(play, actor, { 132, 224, 255, 255 });
+    }
     return true;
 }
 
@@ -6603,10 +6721,29 @@ bool WolfosLaneUnoccupied(PlayState* play, Actor* wolf, Vec3f from, Vec3f to) {
     return true;
 }
 
-TesseractPackOrder WolfosSightOrder(PlayState* play, Actor* wolf, Vec3f& destination) {
+// Cover must hide the center and both shoulders behind solid scene walls.
+bool WolfosCover(PlayState* play, Vec3f eye, Vec3f feet) {
+    const s16 across = static_cast<s16>(Math_Vec3f_Yaw(&eye, &feet) + 0x4000);
+    feet.y += 25.0f;
+    for (const f32 offset : { 0.0f, -20.0f, 20.0f }) {
+        auto end = Along(feet, across, offset);
+        CollisionPoly* wall = nullptr;
+        Vec3f hit;
+        s32 bg;
+        // Match StaticLookup_AddPoly. Tree trunks can slope slightly on either face.
+        if (!BgCheck_EntityLineTest1(&play->colCtx, &eye, &end, &hit, &wall, true, true, true, true, &bg) ||
+            !wall || bg != BGCHECK_SCENE || wall->normal.y > COLPOLY_SNORMAL(0.5f) ||
+            wall->normal.y < COLPOLY_SNORMAL(-0.8f) || SurfaceType_IsWallDamage(&play->colCtx, wall, bg) ||
+            SurfaceType_GetSceneExitIndex(&play->colCtx, wall, bg) || ClearLine(play, end, eye)) return false;
+    }
+    return true;
+}
+
+TesseractPackOrder WolfosSightOrder(PlayState* play, Actor* wolf, bool ready, Vec3f& destination) {
     auto& sight = current.sight;
     auto& native = *reinterpret_cast<EnWf*>(wolf);
-    const bool jumping = native.action == WOLFOS_ACTION_TURN_TOWARDS_PLAYER &&
+    const bool lost = current.affix->id == TESS_CREATURE_LOST_TRAIL;
+    const bool jumping = lost && native.action == WOLFOS_ACTION_TURN_TOWARDS_PLAYER &&
                          !(wolf->flags & ACTOR_FLAG_ATTACHED_TO_ARROW);
     if (!CastOwnerActive(play, wolf) || !FormationCombatLive(play) || play->roomCtx.status || wolf->freezeTimer ||
         (!PackLeadStanding(wolf) && !jumping) || native.action == WOLFOS_ACTION_WAIT_TO_APPEAR) {
@@ -6614,29 +6751,83 @@ TesseractPackOrder WolfosSightOrder(PlayState* play, Actor* wolf, Vec3f& destina
         return TESS_PACK_NO_ORDER;
     }
     auto& player = GET_PLAYER(play)->actor;
-    if (WolfosSight(play, *wolf, player)) {
-        sight.bearing = Actor_WorldYawTowardActor(wolf, &player);
-        sight.seen = true;
-        sight.ticks = 0;
+    if (lost) {
+        if (WolfosSight(play, *wolf, player)) {
+            sight.bearing = Actor_WorldYawTowardActor(wolf, &player);
+            sight.seen = true;
+            sight.ticks = 0;
+            return TESS_PACK_NO_ORDER;
+        }
+        // An airborne somersault retains its momentum. Start the sweep only on landing.
+        if (jumping && !(wolf->bgCheckFlags & BGCHECKFLAG_GROUND)) return TESS_PACK_LOOK;
+        // A single sweep around the last visible bearing. Stay still until sight returns.
+        if (sight.seen) {
+            sight.seen = false;
+            sight.ticks = 32;
+            Tesseract_CreatureTell(play, wolf);
+        } else if (!sight.ticks && native.action != WOLFOS_ACTION_PACK_MOVE) {
+            sight.bearing = wolf->shape.rot.y;
+        }
+        s16 yaw = sight.bearing;
+        if (sight.ticks) {
+            --sight.ticks;
+            yaw += static_cast<s16>(Math_SinS((32 - sight.ticks) * 0x800) * 0x2000);
+        }
+        destination = Along(wolf->world.pos, yaw, 40.0f);
+        return TESS_PACK_LOOK;
+    }
+
+    const auto& push = wolf->colChkInfo.displacement;
+    if (!ready || wolf->colChkInfo.health >= native.affixMaxHealth || R_UPDATE_RATE <= 0 ||
+        push.x != 0.0f || push.y != 0.0f || push.z != 0.0f || !wolf->floorPoly || wolf->floorBgId != BGCHECK_SCENE ||
+        (wolf->bgCheckFlags & (BGCHECKFLAG_WALL | BGCHECKFLAG_WATER))) {
+        sight = {};
         return TESS_PACK_NO_ORDER;
     }
-    // An airborne somersault retains its momentum. Start the sweep only on landing.
-    if (jumping && !(wolf->bgCheckFlags & BGCHECKFLAG_GROUND)) return TESS_PACK_LOOK;
-    // A single sweep around the last visible bearing. Stay still until sight returns.
-    if (sight.seen) {
-        sight.seen = false;
-        sight.ticks = 32;
-        Tesseract_CreatureTell(play, wolf);
-    } else if (!sight.ticks && native.action != WOLFOS_ACTION_PACK_MOVE) {
-        sight.bearing = wolf->shape.rot.y;
+    if (sight.remaining > 0.0f || sight.ticks) {
+        const f32 left = Actor_WorldDistXZToPoint(wolf, &sight.goal);
+        if (native.action != WOLFOS_ACTION_PACK_MOVE ||
+            (sight.remaining > 0.0f && (native.packOrder != TESS_PACK_TRACK || left >= sight.remaining ||
+                                       sight.remaining - left > R_UPDATE_RATE * 3.0f + 0.5f))) {
+            sight = {};
+            return TESS_PACK_NO_ORDER;
+        }
+        if (left > 1.0f && sight.remaining > 0.0f &&
+            WolfosCover(play, player.focus.pos, sight.goal) && RunningTrackLane(play, wolf, wolf->world.pos, sight.goal)) {
+            sight.remaining = left;
+            destination = sight.goal;
+            return TESS_PACK_TRACK;
+        }
+        if (left <= 1.0f && WolfosCover(play, player.focus.pos, wolf->world.pos)) {
+            if (sight.remaining > 0.0f) {
+                sight.remaining = 0;
+                sight.ticks = 16;
+                Tesseract_CreatureTell(play, wolf);
+            }
+            --sight.ticks;
+            destination = Along(wolf->world.pos, sight.bearing, 40.0f);
+            return TESS_PACK_LOOK;
+        }
+        sight = {};
+        return TESS_PACK_NO_ORDER;
     }
-    s16 yaw = sight.bearing;
-    if (sight.ticks) {
-        --sight.ticks;
-        yaw += static_cast<s16>(Math_SinS((32 - sight.ticks) * 0x800) * 0x2000);
+
+    if (native.affixCooldown || !WolfosSight(play, *wolf, player)) return TESS_PACK_NO_ORDER;
+    native.affixCooldown = 8;
+    const s16 bearing = Actor_WorldYawTowardActor(wolf, &player);
+    for (const f32 distance : { 72.0f, 96.0f, 114.0f }) {
+        for (const int turn : { 0x4000, -0x4000, 0x3000, -0x3000, 0x5000, -0x5000 }) {
+            auto goal = Along(wolf->world.pos, static_cast<s16>(bearing + turn), distance);
+            if (!RootcallFloor(play, goal) || !WolfosCover(play, player.focus.pos, goal) ||
+                !RunningTrackLane(play, wolf, wolf->world.pos, goal)) continue;
+            native.affixCooldown = 100;
+            sight.bearing = bearing;
+            sight.goal = destination = goal;
+            sight.remaining = distance;
+            return TESS_PACK_TRACK;
+        }
     }
-    destination = Along(wolf->world.pos, yaw, 40.0f);
-    return TESS_PACK_LOOK;
+    return TESS_PACK_NO_ORDER;
 }
 
 // Compare both shooting positions against the same live approach, so movement of the
@@ -7175,8 +7366,8 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
     Actor* named = current.members[0].actor;
     const auto terrainAffix = Tesseract_CreatureAffix(named);
     if (actor && actor == named && actor->id == ACTOR_EN_WF &&
-        terrainAffix == TESS_CREATURE_LOST_TRAIL) {
-        return WolfosSightOrder(play, actor, *destination);
+        (terrainAffix == TESS_CREATURE_SHELTERING || terrainAffix == TESS_CREATURE_LOST_TRAIL)) {
+        return WolfosSightOrder(play, actor, ready, *destination);
     }
     if (actor && actor == named && actor->id == ACTOR_EN_WF && terrainAffix == TESS_CREATURE_CROSSFIRE) {
         return CrossfireOrder(play, actor, ready, *destination);
@@ -7795,8 +7986,8 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
         const bool thread = id == TESS_CREATURE_THREADCASTING;
         const bool siphon = id == TESS_CREATURE_SIPHONING;
         const bool silence = id == TESS_CREATURE_SUDDEN_SILENCE;
-        if ((id == TESS_CREATURE_BORROWED_MOMENT || id == TESS_CREATURE_SHADOW_TWIN) &&
-            !FormationCombatLive(play)) return false;
+        if ((id == TESS_CREATURE_BORROWED_MOMENT || id == TESS_CREATURE_SHORT_FUSE ||
+             id == TESS_CREATURE_SHADOW_TWIN) && !FormationCombatLive(play)) return false;
         if (silence && SuddenSilenceMuted(play)) return false;
         const f32 min = thread ? 42.0f : siphon ? 55.0f : silence ? 58.0f : 100.0f;
         const f32 max = thread ? 92.0f : siphon ? 116.0f : silence ? 118.0f : 194.0f;
@@ -8352,6 +8543,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             case TESS_CREATURE_DRUM_NEEDLE:
             case TESS_CREATURE_TWIN_LANES:
             case TESS_CREATURE_UNSPENT_WRATH:
+            case TESS_CREATURE_QUICK_RESET:
             case TESS_CREATURE_BELLHEADED:
             case TESS_CREATURE_ECHO_CHAMBER:
             case TESS_CREATURE_SPENT_SHELL:
@@ -8367,6 +8559,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
             case TESS_CREATURE_SHADOW_TWIN:
             case TESS_CREATURE_HOARDED_SPARK:
             case TESS_CREATURE_BORROWED_MOMENT:
+            case TESS_CREATURE_SHORT_FUSE:
             case TESS_CREATURE_SUDDEN_SILENCE:
                 TickCreatureCast(play, actor, id, hazard, elapsed);
                 break;
