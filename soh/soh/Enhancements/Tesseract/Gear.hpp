@@ -42,7 +42,8 @@ enum Effect {
     TemperedHeartSurvival = 136, QuietFeetStepSlow = 137, MovingMarkAim = 138, IronRepriseRecovery = 139,
     FocusedPivotStagger = 140, ShieldRelayStagger = 141, ForgeRhythmStagger = 142, TideguardWaterWard = 143,
     DuskThreadAim = 144, LeadFromFlankStagger = 145,
-    LanternWatchShadowWard = 146, AllEffectCount
+    LanternWatchShadowWard = 146, QuietPathRangedMitigation = 147,
+    MendedShieldChip = 148, DeepAnchorShield = 149, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -256,6 +257,8 @@ constexpr int HammersongPercent = 25;
 u32 WornHammersongCopy();
 u32 WornHammerbeatCopy();
 u32 WornSplitGuardCopy();
+u32 WornMendedShieldCopy();
+void ClearMendedShield();
 u32 WornSlowAndSureCopy();
 void ClearSlowAndSure();
 u32 WornRelayCleaveCopy();
@@ -317,6 +320,8 @@ u32 WornOverhungCopy();
 u32 WornCrazegripCopy();
 void ClearCrazegrip();
 constexpr s8 StolenTimeTicks = 3;
+u32 WornDeepAnchorCopy();
+void ClearDeepAnchor();
 u32 WornRipplingLineCopy();
 void ClearRipplingLine();
 constexpr u8 CircleGuardTicks = 60;
@@ -384,6 +389,9 @@ u32 WornSkysplitCopy();
 u32 WornEarlyParryCopy();
 u32 WornEdgeKeeperCopy();
 u32 WornForecasterCopy();
+constexpr u32 QuietPathTicks = 60;
+constexpr int QuietPathMitigationPercent = 25;
+u32 WornQuietPathCopy();
 u32 WornMoonlitRecoveryCopy();
 u32 WornCounterspellBellCopy();
 constexpr int BreakwaterResistancePercent = 30;

@@ -247,6 +247,7 @@ void EnWf_Init(Actor* thisx, PlayState* play) {
     this->eyeIndex = 0;
     this->riphunterBurstFrame = play->gameplayFrames - 1u;
     this->woundtightCalled = false;
+    this->slashSequence = 0;
     this->thirdBeatAttacks = 0;
     this->thirdBeatStrong = false;
     this->thirdBeatRegistered = false;
@@ -896,7 +897,7 @@ void EnWf_SetupSlash(EnWf* this) {
         this->brokenPatternTarget = NULL;
         this->brokenPatternRegistered = false;
     }
-    this->unk_2FA = 0; // Set and not used
+    ++this->slashSequence;
     this->actionTimer = 7;
     this->skelAnime.endFrame = 20.0f;
     if (affix == TESS_CREATURE_BREATHLESS) {

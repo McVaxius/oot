@@ -16,6 +16,7 @@ extern "C" {
 #include "src/overlays/actors/ovl_Boss_Mo/z_boss_mo.h"
 #include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "src/overlays/actors/ovl_En_Ik/z_en_ik.h"
+#include "src/overlays/actors/ovl_En_Mb/z_en_mb.h"
 #include "src/overlays/actors/ovl_En_M_Thunder/z_en_m_thunder.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 #include "src/overlays/actors/ovl_En_Tite/z_en_tite.h"
@@ -236,6 +237,7 @@ struct DodgeRewardCopies {
     u32 mantle = 0;
     s8 room = -1;
     bool secondThrust = false;
+    u32 quietPath = 0;
 };
 
 struct DodgeRewardAttempt {
@@ -251,6 +253,7 @@ struct DodgeRewardAttempt {
     s16 health = 0;
     u32 hpSpent = 0;
     bool witnessed = false;
+    bool quietPathWitnessed = false;
     bool landed = false;
 };
 DodgeRewardAttempt dodgeRewardAttempt;
@@ -281,7 +284,8 @@ bool DodgeRewardEquipped() {
     if (target.boots && target.boots != TesseractGear::WornForecasterCopy()) target.boots = 0;
     if (target.moonlit && target.moonlit != TesseractGear::WornMoonlitRecoveryCopy()) target.moonlit = 0;
     if (target.mantle && target.mantle != TesseractGear::WornDuellingMantleCopy()) target.mantle = 0;
-    return target.sword || target.boots || target.moonlit || target.mantle || target.secondThrust;
+    if (target.quietPath && target.quietPath != TesseractGear::WornQuietPathCopy()) target.quietPath = 0;
+    return target.sword || target.boots || target.moonlit || target.mantle || target.secondThrust || target.quietPath;
 }
 
 bool EdgeKeeperReady(PlayState* play) {
@@ -405,29 +409,52 @@ struct DuellingMantleGrant {
 };
 DuellingMantleGrant duellingMantle;
 
-struct DuellingMantleHit {
+struct QuietPathGrant {
+    const PlayState* play;
+    const Player* wearer;
+    u32 copy;
+    u32 frame;
+    u32 cycle;
+    s32 file;
+    s16 scene;
+    s8 room;
+};
+QuietPathGrant quietPathGrant{};
+
+void PruneQuietPath(PlayState* play, const Player* player) {
+    if (quietPathGrant.copy &&
+        (!DodgeRewardsActive(play, player) || quietPathGrant.play != play || quietPathGrant.wearer != player ||
+         quietPathGrant.scene != play->sceneNum || quietPathGrant.room != play->roomCtx.curRoom.num ||
+         quietPathGrant.file != gSaveContext.fileNum || quietPathGrant.cycle != gSaveContext.ship.tesseract.cycle ||
+         play->gameplayFrames - quietPathGrant.frame > TesseractGear::QuietPathTicks ||
+         TesseractGear::WornQuietPathCopy() != quietPathGrant.copy)) {
+        quietPathGrant = {};
+    }
+}
+
+struct DodgeDamageHit {
     const PlayState* play = nullptr;
     const Collider* attack = nullptr;
     const ColliderInfo* element = nullptr;
     u32 frame = 0;
     u8 damage = 0;
 };
-DuellingMantleHit duellingMantleHit;
+DodgeDamageHit dodgeDamageHit;
 
-bool NativeDuellingContact(const Player& player, const Collider& body, const ColliderInfo& hit) {
+bool NativeDodgeDamageContact(const Player& player, const Collider& body, const ColliderInfo& hit) {
     const auto* attack = hit.acHit;
     const auto* element = hit.acHitInfo;
     return &body == &player.cylinder.base && &hit == &player.cylinder.info &&
            (body.acFlags & (AC_HIT | AC_BOUNCED | AC_HARD | AC_NO_DAMAGE)) == AC_HIT &&
            (hit.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
-           attack && element && (attack->atFlags & (AT_TYPE_ENEMY | AT_HIT | AT_BOUNCED)) == (AT_TYPE_ENEMY | AT_HIT) &&
-           attack->actor == body.ac && attack->at == &player.actor && Hostile(body.ac) &&
+           attack && attack->actor && element &&
+           (attack->atFlags & (AT_TYPE_ENEMY | AT_HIT | AT_BOUNCED)) == (AT_TYPE_ENEMY | AT_HIT) &&
+           attack->actor == body.ac && attack->at == &player.actor &&
            (element->toucherFlags & TOUCH_HIT) && element->atHit == &body && element->atHitInfo == &hit;
 }
 
 void ResetDuellingMantle() {
     duellingMantle = {};
-    duellingMantleHit = {};
 }
 
 void PruneDuellingMantle(PlayState* play) {
@@ -822,6 +849,7 @@ void RegisterHero() {
         if (pivot.copy && !PivotLive(gPlayState, player)) pivot = {};
         EdgeKeeperReady(gPlayState);
         PruneDuellingMantle(gPlayState);
+        PruneQuietPath(gPlayState, player);
         BreachwornLive(gPlayState);
         if (dodgeRewardAttempt.target.wearer &&
             (!gPlayState || !RewardDodgeLive(gPlayState, GET_PLAYER(gPlayState)) ||
@@ -1260,6 +1288,7 @@ extern "C" bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* reco
     if (shieldBlock) {
         ApplyReturningGuard(play, *player, *shield.acHit->actor);
         RecordTideguardBlock(play, *player, shield);
+        Tesseract_ReturningTidesGuard(play, player);
     }
     if (shield.acHit && (shield.acHit->atFlags & AT_TYPE_ENEMY) && shield.acHitInfo &&
         (shield.acHitInfo->toucher.effect == HIT_SPECIAL_EFFECT_NONE ||
@@ -1414,8 +1443,10 @@ extern "C" void Tesseract_HeroBeginRewardDodge(PlayState* play, Player* player, 
     const u32 mantle = TesseractGear::WornDuellingMantleCopy();
     const bool thrust = marked && Tesseract_CreatureAffix(target) == TESS_CREATURE_SECOND_THRUST &&
                         reinterpret_cast<const EnWf*>(target)->thrustPhase == WOLFOS_THRUST_FIRST;
-    if (!(sword || boots || moonlit || mantle || thrust)) return;
-    dodgeRewardAttempt.target = { player, target, sword, boots, moonlit, mantle, room, thrust };
+    const u32 quietPath = target->id == ACTOR_EN_MB && EnMb_IsSpearCharge(reinterpret_cast<const EnMb*>(target))
+                             ? TesseractGear::WornQuietPathCopy() : 0;
+    if (!(sword || boots || moonlit || mantle || thrust || quietPath)) return;
+    dodgeRewardAttempt.target = { player, target, sword, boots, moonlit, mantle, room, thrust, quietPath };
     if (marked) dodgeRewardTell = {};
     dodgeRewardAttempt.play = play;
     dodgeRewardAttempt.motion = motion;
@@ -1443,6 +1474,10 @@ extern "C" void Tesseract_HeroRewardDodgeBeforeAction(PlayState* play, Player* p
                 }
             }
             if (reward.mantle) duellingMantle = { player, reward.attacker, reward.mantle, reward.room };
+            if (reward.quietPath && dodgeRewardAttempt.quietPathWitnessed) {
+                quietPathGrant = { play, player, reward.quietPath, play->gameplayFrames,
+                                   gSaveContext.ship.tesseract.cycle, gSaveContext.fileNum, play->sceneNum, reward.room };
+            }
             if (dodgeRewardAttempt.target.sword) {
                 edgeKeeper = { player, dodgeRewardAttempt.target.sword, dodgeRewardAttempt.target.room };
             }
@@ -1488,16 +1523,23 @@ extern "C" void Tesseract_HeroRegisterDodgeRewardBody(PlayState* play, Player* p
 
 extern "C" const Actor* Tesseract_HeroRewardDodgeCollisionTarget(PlayState* play, const CollisionCheckContext* ctx,
                                                             Cylinder16* start) {
-    if (!RewardDodgeBodyRegistered(play, ctx) || dodgeRewardAttempt.landed || dodgeRewardAttempt.witnessed ||
-        !Hostile(dodgeRewardAttempt.target.attacker)) return nullptr;
+    const auto& attempt = dodgeRewardAttempt;
+    if (!RewardDodgeBodyRegistered(play, ctx) || attempt.landed || !Hostile(attempt.target.attacker) ||
+        (attempt.witnessed && (!attempt.target.quietPath || attempt.quietPathWitnessed))) return nullptr;
     *start = dodgeRewardAttempt.start;
     return dodgeRewardAttempt.target.attacker;
 }
 
-extern "C" void Tesseract_HeroWitnessRewardDodge(void) {
+extern "C" void Tesseract_HeroWitnessRewardDodge(PlayState* play, const Collider* attack) {
     if (!DodgeRewardEquipped()) return;
-    dodgeRewardAttempt.witnessed = true;
-    const auto& target = dodgeRewardAttempt.target;
+    auto& attempt = dodgeRewardAttempt;
+    const auto& target = attempt.target;
+    if (target.quietPath && target.attacker == attack->actor &&
+        EnMb_SpearChargeQuadIsCurrent(reinterpret_cast<const EnMb*>(target.attacker), attack, play->gameplayFrames)) {
+        attempt.quietPathWitnessed = true;
+    }
+    if (attempt.witnessed) return;
+    attempt.witnessed = true;
     if (target.secondThrust && target.wearer->focusActor == target.attacker &&
         Tesseract_CreatureAffix(target.attacker) == TESS_CREATURE_SECOND_THRUST) {
         auto* wolf = reinterpret_cast<EnWf*>(target.wearer->focusActor);
@@ -1540,6 +1582,8 @@ extern "C" void Tesseract_ClearDodgeRewards(u32 copy) {
     if (!copy) {
         dodgeRewardAttempt = {};
         ResetDuellingMantle();
+        quietPathGrant = {};
+        dodgeDamageHit = {};
         dodgeRewardTell = {};
         edgeKeeper = {};
         edgeSwordCopy = 0;
@@ -1548,6 +1592,8 @@ extern "C" void Tesseract_ClearDodgeRewards(u32 copy) {
     if (dodgeRewardAttempt.target.sword == copy) dodgeRewardAttempt.target.sword = 0;
     if (dodgeRewardAttempt.target.boots == copy) dodgeRewardAttempt.target.boots = 0;
     if (dodgeRewardAttempt.target.moonlit == copy) dodgeRewardAttempt.target.moonlit = 0;
+    if (dodgeRewardAttempt.target.quietPath == copy) dodgeRewardAttempt.target.quietPath = 0;
+    if (quietPathGrant.copy == copy) quietPathGrant = {};
     TesseractGear::ClearDuellingMantle(copy);
     if (edgeKeeper.sword == copy) edgeKeeper = {};
     if (edgeSwordCopy == copy) edgeSwordCopy = 0;
@@ -1620,42 +1666,56 @@ void TesseractGear::ClearDuellingMantle(u32 copy) {
     if (duellingMantle.copy == copy) ResetDuellingMantle();
 }
 
-extern "C" void Tesseract_HeroBeginMantleCollision(void) {
-    duellingMantleHit = {};
+extern "C" void Tesseract_HeroBeginDodgeDamage(void) {
+    dodgeDamageHit = {};
 }
 
-extern "C" void Tesseract_HeroObserveMantleHit(PlayState* play, const Collider* body, const ColliderInfo* hit,
-                                              u8 accumulated) {
-    if (!duellingMantle.copy) return;
+extern "C" void Tesseract_HeroObserveDodgeDamage(PlayState* play, const Collider* body, const ColliderInfo* hit,
+                                                 u8 accumulated) {
+    if (!duellingMantle.copy && !quietPathGrant.copy) return;
     const auto* player = GET_PLAYER(play);
     if (!player || body->actor != &player->actor) return;
     const u8 damage = player->actor.colChkInfo.damage;
     if (body != &player->cylinder.base && damage == accumulated) return;
     // Reject a mixed player debit even if the final total happens to equal the first contact.
-    const bool hasContribution = duellingMantleHit.play == play && duellingMantleHit.frame == play->gameplayFrames;
-    duellingMantleHit = { play, nullptr, nullptr, play->gameplayFrames, 0 };
-    if (hasContribution || accumulated || !damage || body->ac != duellingMantle.attacker ||
-        !NativeDuellingContact(*player, *body, *hit)) return;
-    duellingMantleHit = { play, hit->acHit, hit->acHitInfo, play->gameplayFrames, damage };
+    const bool hasContribution = dodgeDamageHit.play == play && dodgeDamageHit.frame == play->gameplayFrames;
+    dodgeDamageHit = { play, nullptr, nullptr, play->gameplayFrames, 0 };
+    if (hasContribution || accumulated || !damage || !NativeDodgeDamageContact(*player, *body, *hit)) return;
+    dodgeDamageHit = { play, hit->acHit, hit->acHitInfo, play->gameplayFrames, damage };
 }
 
-extern "C" bool Tesseract_HeroApplyMantleHit(PlayState* play, Player* player, u8 unguardedDamage) {
+extern "C" TesseractDodgeMitigation Tesseract_HeroApplyDodgeMitigation(PlayState* play, Player* player,
+                                                                       u8 unguardedDamage) {
     PruneDuellingMantle(play);
-    const auto staged = duellingMantleHit;
-    duellingMantleHit = {};
+    PruneQuietPath(play, player);
+    const auto staged = dodgeDamageHit;
+    dodgeDamageHit = {};
     const auto& body = player->cylinder;
     auto& damage = player->actor.colChkInfo.damage;
-    if (!duellingMantle.copy || duellingMantle.wearer != player || !DodgeRewardsActive(play, player) ||
+    if ((!duellingMantle.copy && !quietPathGrant.copy) || !DodgeRewardsActive(play, player) ||
         staged.play != play || !staged.attack || staged.frame != play->gameplayFrames || !damage ||
-        unguardedDamage != staged.damage || body.base.ac != duellingMantle.attacker ||
-        body.info.acHit != staged.attack || body.info.acHitInfo != staged.element ||
-        !NativeDuellingContact(*player, body.base, body.info)) return false;
-    damage = static_cast<u8>(std::max(1, (damage * (100 - TesseractGear::DuellingMantlePercent) + 50) / 100));
-    return true;
+        unguardedDamage != staged.damage || body.info.acHit != staged.attack ||
+        body.info.acHitInfo != staged.element || !NativeDodgeDamageContact(*player, body.base, body.info)) {
+        return TESS_DODGE_MITIGATION_NONE;
+    }
+    if (duellingMantle.copy && duellingMantle.wearer == player && body.base.ac == duellingMantle.attacker &&
+        Hostile(body.base.ac)) {
+        damage = static_cast<u8>(std::max(1, (damage * (100 - TesseractGear::DuellingMantlePercent) + 50) / 100));
+        return TESS_DODGE_MITIGATION_MANTLE;
+    }
+    if (quietPathGrant.copy && play->gameplayFrames != quietPathGrant.frame &&
+        (staged.attack->atFlags & AT_TYPE_ALL) == AT_TYPE_ENEMY && staged.attack->shape == COLSHAPE_CYLINDER &&
+        staged.element == &reinterpret_cast<const ColliderCylinder*>(staged.attack)->info &&
+        Tesseract_NativeGuardProjectile(play, staged.attack)) {
+        damage = static_cast<u8>(std::max(1, damage * (100 - TesseractGear::QuietPathMitigationPercent) / 100));
+        return TESS_DODGE_MITIGATION_QUIET_PATH;
+    }
+    return TESS_DODGE_MITIGATION_NONE;
 }
 
-extern "C" void Tesseract_HeroConsumeMantleHit(void) {
-    ResetDuellingMantle();
+extern "C" void Tesseract_HeroConsumeDodgeMitigation(TesseractDodgeMitigation mitigation) {
+    if (mitigation == TESS_DODGE_MITIGATION_MANTLE) ResetDuellingMantle();
+    if (mitigation == TESS_DODGE_MITIGATION_QUIET_PATH) quietPathGrant = {};
 }
 
 extern "C" void Tesseract_HeroEvaded(PlayState* play, Player* player) {

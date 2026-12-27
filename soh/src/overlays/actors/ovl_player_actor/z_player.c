@@ -5004,11 +5004,11 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 u32 steadyGrantFrame = 0;
                 const Actor* steadySource = NULL;
                 const u8 unguardedDamage = this->actor.colChkInfo.damage;
-                bool mantleHit = false;
+                TesseractDodgeMitigation dodgeMitigation = TESS_DODGE_MITIGATION_NONE;
                 if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && canTakeHit &&
                     this->actor.category == ACTORCAT_PLAYER) {
                     steadySource = Tesseract_ApplyLeadSteadyHit(play, this, &steadyGrantFrame);
-                    mantleHit = Tesseract_HeroApplyMantleHit(play, this, unguardedDamage);
+                    dodgeMitigation = Tesseract_HeroApplyDodgeMitigation(play, this, unguardedDamage);
                 }
                 const s16 healthBefore = gSaveContext.health;
                 const u32 hpSpentBefore = gSaveContext.ship.tesseract.fighters[0].hpSpent;
@@ -5019,7 +5019,7 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 func_80837C0C(play, this, sp4C, knockbackSpeed, 5.0f, Actor_WorldYawTowardActor(ac, &this->actor), 20);
                 if (gSaveContext.health < healthBefore ||
                     gSaveContext.ship.tesseract.fighters[0].hpSpent > hpSpentBefore) {
-                    if (mantleHit) Tesseract_HeroConsumeMantleHit();
+                    Tesseract_HeroConsumeDodgeMitigation(dodgeMitigation);
                     if (steadySource != NULL) Tesseract_ConsumeLeadSteady(play, steadySource, steadyGrantFrame);
                     if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && canTakeHit) {
                         const Collider* attack = this->cylinder.info.acHit;
@@ -12265,6 +12265,9 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
             const Vec3f nativeDisplacement = this->actor.colChkInfo.displacement;
             const bool pulled = this == GET_PLAYER(play) && this->actionFunc == Player_Action_8084370C &&
                                 Tesseract_BuriedHookPull(play, this);
+            if (this == GET_PLAYER(play) && this->actionFunc == Player_Action_808435C4) {
+                Tesseract_ReturningTidesPull(play, this);
+            }
             Actor_UpdatePos(&this->actor);
             if (pulled) this->actor.colChkInfo.displacement = nativeDisplacement;
             Player_ProcessSceneCollision(play, this);

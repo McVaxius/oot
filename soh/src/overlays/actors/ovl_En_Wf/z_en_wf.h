@@ -100,7 +100,7 @@ typedef struct EnWf {
     /* 0x02F0 */ char unk_2F0[4];
     /* 0x02F4 */ f32 unk_2F4; // Set and not used
     /* 0x02F8 */ s16 slashStatus; // Whether to slash again or not, and whether to cry
-    /* 0x02FA */ s16 unk_2FA; // Set and not used
+    /* 0x02FA */ u16 slashSequence; // Distinguishes successive slashes on the same native collider.
     /* 0x02FC */ s16 switchFlag;
     /* 0x02FE */ s16 runAngle;
     /* 0x0300 */ s16 unk_300; // Set, but ineffectual (see comment in Draw)

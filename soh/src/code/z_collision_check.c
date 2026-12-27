@@ -2814,7 +2814,7 @@ void CollisionCheck_AT(PlayState* play, CollisionCheckContext* colChkCtx) {
                 (!dodgeRewardClaws || colAT == dodgeRewardClaws) &&
                 Tesseract_CreatureDodgeAttackReaches(play, colAT) &&
                 CollisionCheck_DodgeRewardTrace(colAT, &GET_PLAYER(play)->cylinder, &dodgeRewardStart)) {
-                Tesseract_HeroWitnessRewardDodge();
+                Tesseract_HeroWitnessRewardDodge(play, colAT);
                 dodgeRewardTarget = NULL;
             }
         }
@@ -3216,7 +3216,7 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
         return;
     }
     tbl = collider->actor->colChkInfo.damageTable;
-    const u8 mantleAccumulated = collider->actor->colChkInfo.damage;
+    const u8 dodgeAccumulated = collider->actor->colChkInfo.damage;
     if (tbl == NULL) {
         damage = (f32)info->acHitInfo->toucher.damage - info->bumper.defense;
         if (damage < 0) {
@@ -3335,7 +3335,7 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
         }
     }
     if (gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx) {
-        Tesseract_HeroObserveMantleHit(play, collider, info, mantleAccumulated);
+        Tesseract_HeroObserveDodgeDamage(play, collider, info, dodgeAccumulated);
     }
     if (skysplitBodyHit && collider->actor->colChkInfo.damage) {
         Tesseract_HeroObserveSkysplit(play, collider, info);
@@ -3400,7 +3400,7 @@ void CollisionCheck_Damage(PlayState* play, CollisionCheckContext* colChkCtx) {
 
     if (gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx) {
         Tesseract_BeginRelayCollision(play);
-        Tesseract_HeroBeginMantleCollision();
+        Tesseract_HeroBeginDodgeDamage();
         Tesseract_HeroCaptureEdgeKeeper(play);
     }
     sLeadSteadyHit.body = NULL;

@@ -117,6 +117,14 @@ struct IronReprise {
     RepriseSwing swing;
 };
 
+enum class MendedPhase : u8 { None, Bypassed, Recovering, Ready };
+
+struct MendedSwordContact {
+    const Actor* source;
+    u32 frame;
+    u8 damage;
+};
+
 struct Darunia {
     Actor actor;
     SkelAnime skeleton;
@@ -178,6 +186,9 @@ struct Darunia {
     bool faultPending, perfectBrace, moltenCounter;
     u8 reactionHealth[MaxStrikeTargets];
     u8 moltenHitSlot; // Zero, or one plus the accepted strike index.
+    MendedSwordContact mendedContact;
+    u32 mendedCopy;
+    MendedPhase mendedPhase;
 };
 
 Darunia* companion = nullptr;
@@ -357,6 +368,7 @@ void Suspend(Darunia& darunia) {
     const u32 recovery = paused ? darunia.nextRecovery : 0;
     const u32 slag = paused && !lastSlagSpent ? darunia.slag.copy : 0;
     const auto reprise = paused ? darunia.reprise : IronReprise{};
+    if (!paused || darunia.mendedPhase == MendedPhase::Bypassed) TesseractGear::ClearMendedShield();
     if (!paused || gPlayState->roomCtx.status || gPlayState->transitionTrigger || gPlayState->transitionMode ||
         gSaveContext.health <= 0) {
         darunia.mail = {};
@@ -474,6 +486,26 @@ bool BracedContact(PlayState* play, Darunia& darunia) {
     const auto* stalfos = Stalfos(darunia.braceTarget);
     return stalfos && body.info.acHit == &stalfos->swordCollider.base &&
            body.info.acHitInfo == &stalfos->swordCollider.info && body.info.acHitInfo->toucher.damage >= 16;
+}
+
+bool MendedSwordPaid(PlayState* play, const Darunia& d) {
+    const auto& body = d.body.collider;
+    const auto& contact = d.mendedContact;
+    return contact.source && contact.source == body.base.ac && contact.frame == play->gameplayFrames &&
+           contact.damage == d.actor.colChkInfo.damage && LivingHammerOwner(play, d);
+}
+
+void AdvanceMendedShield(Darunia& d, s16 braceBefore, bool braced) {
+    if (d.mendedPhase == MendedPhase::Bypassed) {
+        if (braced || !braceBefore || !d.body.recovery || !d.body.stagger) {
+            d.mendedCopy = 0;
+            d.mendedPhase = MendedPhase::None;
+        } else if (!d.braceTicks) {
+            d.mendedPhase = MendedPhase::Recovering;
+        }
+    } else if (d.mendedPhase == MendedPhase::Recovering && !d.body.recovery && !d.body.stagger) {
+        d.mendedPhase = MendedPhase::Ready;
+    }
 }
 
 bool StillPlanted(const Darunia& d) {
@@ -818,6 +850,9 @@ void Update(Actor* actor, PlayState* play) {
         }
         spark.missile = nullptr;
     }
+    if (darunia.mendedCopy && (darunia.mendedCopy != TesseractGear::WornMendedShieldCopy() ||
+                              !LivingHammerOwner(play, darunia))) TesseractGear::ClearMendedShield();
+    const s16 braceBefore = darunia.braceTicks;
     const bool braced = BracedContact(play, darunia);
     const s16 ordinaryBraceTicks = darunia.braceTicks - darunia.cityWallBraceBonus;
     const bool perfectBrace = braced && ordinaryBraceTicks >= BraceTicks - 8;
@@ -844,6 +879,7 @@ void Update(Actor* actor, PlayState* play) {
     } else if (darunia.braceTicks) {
         --darunia.braceTicks;
     }
+    AdvanceMendedShield(darunia, braceBefore, braced);
     if (!darunia.braceTicks) {
         darunia.cityWallBraceBonus = 0;
         darunia.braceTarget = nullptr;
@@ -1209,6 +1245,13 @@ static RegisterShipInitFunc registerDarunia(RegisterDarunia);
 
 } // namespace
 
+void TesseractGear::ClearMendedShield() {
+    if (!companion) return;
+    companion->mendedContact = {};
+    companion->mendedCopy = 0;
+    companion->mendedPhase = MendedPhase::None;
+}
+
 void TesseractGear::ClearSlowAndSure() {
     if (companion) companion->plantedCopy = 0;
 }
@@ -1312,6 +1355,27 @@ void Tesseract_ResetHammerEncounter() {
 void Tesseract_DaruniaLostHalfHealth(PlayState* play) {
     if (!lastSlagSpent && companion && LivingHammerOwner(play, *companion)) {
         companion->slag.copy = TesseractGear::WornLastSlagCopy();
+    }
+}
+
+bool Tesseract_DaruniaMendedBlock(PlayState* play, const Actor& actor) {
+    return companion && &actor == &companion->actor && companion->mendedPhase == MendedPhase::Ready &&
+           companion->mendedCopy == TesseractGear::WornMendedShieldCopy() && MendedSwordPaid(play, *companion);
+}
+
+void Tesseract_DaruniaMendedPaid(PlayState* play, const Actor& actor, bool braced) {
+    if (!companion || &actor != &companion->actor || !MendedSwordPaid(play, *companion)) return;
+    auto& d = *companion;
+    if (braced) {
+        if (Tesseract_DaruniaMendedBlock(play, actor)) TesseractGear::ClearMendedShield();
+    } else if (d.mendedPhase == MendedPhase::None && d.braceTicks && !d.cityWallBraceBonus &&
+               d.braceTarget && d.braceTarget != d.mendedContact.source &&
+               Tesseract_FieldCanTarget(play, d.braceTarget)) {
+        const u32 copy = TesseractGear::WornMendedShieldCopy();
+        if (copy) {
+            d.mendedCopy = copy;
+            d.mendedPhase = MendedPhase::Bypassed;
+        }
     }
 }
 
@@ -1528,11 +1592,30 @@ void Tesseract_TremorMailPaid(PlayState* play, const Actor& actor, s32 armor, s3
     }
 }
 
+static void ObserveMendedSword(PlayState* play, Darunia& d, const Collider* receiver, const ColliderInfo* hit,
+                               u8 accumulated) {
+    d.mendedContact = {};
+    if (!d.braceTicks || accumulated || !TesseractGear::WornMendedShieldCopy() ||
+        receiver != &d.body.collider.base || hit != &d.body.collider.info ||
+        (receiver->acFlags & (AC_HIT | AC_BOUNCED | AC_HARD | AC_NO_DAMAGE)) != AC_HIT ||
+        (hit->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT || !LivingHammerOwner(play, d)) return;
+
+    const auto* stalfos = Stalfos(receiver->ac);
+    if (!stalfos || !Tesseract_FieldCanTarget(play, receiver->ac) ||
+        play->gameplayFrames - stalfos->swordATFrame != 1u ||
+        hit->acHit != &stalfos->swordCollider.base || hit->acHitInfo != &stalfos->swordCollider.info ||
+        hit->acHit->actor != receiver->ac || hit->acHit->at != &d.actor || hit->acHitInfo->atHit != receiver ||
+        hit->acHitInfo->atHitInfo != hit || !(hit->acHitInfo->toucherFlags & TOUCH_HIT) ||
+        (hit->acHit->atFlags & (AT_TYPE_ENEMY | AT_HIT | AT_BOUNCED)) != (AT_TYPE_ENEMY | AT_HIT)) return;
+    d.mendedContact = { receiver->ac, play->gameplayFrames, d.actor.colChkInfo.damage };
+}
+
 extern "C" void Tesseract_ObserveForgeDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
                                               u8 accumulated) {
     Actor* target = receiver->actor;
     if (companion && target == &companion->actor) {
         ObserveTremorMail(play, *companion, receiver, hit, accumulated);
+        ObserveMendedSword(play, *companion, receiver, hit, accumulated);
         return;
     }
     if (companion && target->id == ACTOR_EN_TEST && !rookSpent) {

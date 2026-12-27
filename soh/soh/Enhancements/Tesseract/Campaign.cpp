@@ -194,6 +194,7 @@ bool Tesseract_SetPartySlot(u8 slot, u8 recruit) {
         if (previous == TESS_RECRUIT_IMPA) TesseractGear::ClearOathweight();
         if (previous == TESS_RECRUIT_DARUNIA) TesseractGear::ClearForgeBreak();
         if (previous == TESS_RECRUIT_DARUNIA) TesseractGear::ClearSlowAndSure();
+        if (previous == TESS_RECRUIT_DARUNIA) TesseractGear::ClearMendedShield();
         if (previous == TESS_RECRUIT_DARUNIA) TesseractGear::ClearTremorMail();
         Tesseract_ForgetRookVictim(previous);
         if (previous == TESS_RECRUIT_DARUNIA) TesseractGear::ClearHeldSpark();
@@ -361,6 +362,7 @@ bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
     if (!play || !gSaveContext.ship.tesseractEnabled || (fighter && !Tesseract_IsInParty(fighter))) return false;
     if (fighter == TESS_RECRUIT_DARUNIA || (!fighter && gSaveContext.health <= 0)) TesseractGear::ClearForgeBreak();
     if (fighter == TESS_RECRUIT_DARUNIA || (!fighter && gSaveContext.health <= 0)) TesseractGear::ClearSlowAndSure();
+    if (fighter == TESS_RECRUIT_DARUNIA || (!fighter && gSaveContext.health <= 0)) TesseractGear::ClearMendedShield();
     if (fighter == TESS_RECRUIT_DARUNIA || (!fighter && gSaveContext.health <= 0)) TesseractGear::ClearTremorMail();
     if (!fighter && gSaveContext.health <= 0) {
         Tesseract_ClearBreakwater(fighter);

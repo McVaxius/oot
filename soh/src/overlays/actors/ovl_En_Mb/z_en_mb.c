@@ -480,6 +480,18 @@ void EnMb_SetupSpearPatrolWalkTowardsWaypoint(EnMb* this) {
     EnMb_SetupAction(this, EnMb_SpearPatrolWalkTowardsWaypoint);
 }
 
+bool EnMb_IsSpearCharge(const EnMb* moblin) {
+    return moblin->state == ENMB_STATE_ATTACK &&
+           (moblin->actionFunc == EnMb_SpearGuardPrepareAndCharge ||
+            moblin->actionFunc == EnMb_SpearPatrolPrepareAndCharge ||
+            moblin->actionFunc == EnMb_SpearPatrolImmediateCharge);
+}
+
+bool EnMb_SpearChargeQuadIsCurrent(const EnMb* moblin, const Collider* attack, u32 frame) {
+    return attack == &moblin->attackCollider.base && EnMb_IsSpearCharge(moblin) &&
+           moblin->attack == ENMB_ATTACK_SPEAR && moblin->spearQuadDrawn && frame - moblin->spearQuadDrawFrame == 1u;
+}
+
 void EnMb_SetupSpearPrepareAndCharge(EnMb* this) {
     f32 frameCount = Animation_GetLastFrame(&gEnMbSpearPrepareChargeAnim);
 
@@ -1576,6 +1588,8 @@ void EnMb_Draw(Actor* thisx, PlayState* play) {
     if (thisx->params != ENMB_TYPE_CLUB) {
         if (this->attack > ENMB_ATTACK_NONE) {
             EnMb_SpearUpdateAttackCollider(thisx, play);
+            this->spearQuadDrawFrame = play->gameplayFrames;
+            this->spearQuadDrawn = true;
         }
         for (i = 0; i < 3; i++) {
             Matrix_MultVec3f(&frontShieldingTriModel0[i], &frontShieldingTri0[i]);

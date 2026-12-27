@@ -330,6 +330,12 @@ struct Fighter {
     u32 tetherFrame;
     u16 tetherWindow;
     u32 ripplingCopy;
+    struct {
+        u32 copy;
+        const Actor* threat;
+        u16 swing;
+        bool spent;
+    } deepAnchor;
     std::array<u16, 2> rippleFrom; // First eligible tether age per target, zero until displaced.
     Actor* flanked;
     u32 flankFrame;
@@ -4438,6 +4444,8 @@ void ResolveHit(PlayState* play, Fighter& f) {
                 f.tethered = { hit, nullptr };
                 f.tetherFrame = play->gameplayFrames;
                 f.ripplingCopy = TesseractGear::WornRipplingLineCopy();
+                f.deepAnchor = {};
+                f.deepAnchor.copy = TesseractGear::WornDeepAnchorCopy();
                 f.rippleFrom = {};
                 const auto* contact = f.attack.info.atHitInfo;
                 const bool braided = hit == f.target && (hurtbox->acFlags & AC_HIT) && hurtbox->ac == &f.actor &&
@@ -4583,6 +4591,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
         f.dispelled = nullptr;
         f.tethered = {};
         f.ripplingCopy = 0;
+        f.deepAnchor = {};
     }
     f.blockedThreat = nullptr;
     f.attack.base.atFlags &= ~(AT_HIT | AT_BOUNCED);
@@ -5833,6 +5842,7 @@ void Forget(void* ref) {
         }
         if (f->weakenedGuard == ref) f->weakenedGuard = nullptr;
         if (f->dispelled == ref) f->dispelled = nullptr;
+        if (f->deepAnchor.threat == ref) f->deepAnchor.threat = nullptr;
         if (f->suppressedGuard == ref) f->suppressedGuard = nullptr;
         for (Actor*& enemy : f->tethered) {
             if (enemy == ref) enemy = nullptr;
@@ -6151,6 +6161,10 @@ void Register() {
 static RegisterShipInitFunc registerFieldCompanions(Register);
 } // namespace
 
+bool Tesseract_NativeGuardProjectile(PlayState* play, const Collider* attack) {
+    return attack && attack->actor && NativeGuardProjectile(play, attack);
+}
+
 extern "C" bool Tesseract_LeadShieldBurnReceipt(PlayState* play, const Player* player) {
     if (!FieldActive(play) || player != GET_PLAYER(play) || Tesseract_TrialRunning() ||
         LivingAlly(play, TESS_RECRUIT_NONE) != &player->actor || player->currentShield != PLAYER_SHIELD_NONE) return false;
@@ -6239,6 +6253,10 @@ extern "C" void Tesseract_BeginRelayCollision(PlayState* play) {
 
 void TesseractGear::ClearRelayCleave() {
     relayCleave = {};
+}
+
+void TesseractGear::ClearDeepAnchor() {
+    if (auto* ruto = active[TESS_RECRUIT_RUTO]) ruto->deepAnchor = {};
 }
 
 void TesseractGear::ClearRipplingLine() {
@@ -6700,6 +6718,7 @@ void Tesseract_ClearGearDefense(u8 fighter) {
     if (fighter < TESS_RECRUIT_COUNT) cityWallGrants[fighter] = {};
     Tesseract_ForgetRookVictim(fighter);
     if (fighter == TESS_RECRUIT_DARUNIA) TesseractGear::ClearHeldSpark();
+    if (fighter == TESS_RECRUIT_DARUNIA) TesseractGear::ClearMendedShield();
     Tesseract_ClearBorrowedShield(fighter);
     Tesseract_ClearWatchfulFriend(fighter);
     Tesseract_ClearShieldRelay(fighter);
@@ -7938,6 +7957,35 @@ bool KeptVowContact(PlayState* play, Fighter& f, const Collider* attack, const C
            GuardBodyContact(play, f, attack, attackInfo, receiver, receiverInfo, hit);
 }
 
+bool AbsorbDeepAnchor(PlayState* play, Fighter& ruto, const Collider* attack, const ColliderInfo* attackInfo,
+                      const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit) {
+    auto& shield = ruto.deepAnchor;
+    const Actor* threat = attack->actor;
+    if (receiver != &ruto.body.base || receiverInfo != &ruto.body.info || receiver->actor != &ruto.actor ||
+        !shield.copy || TesseractGear::WornDeepAnchorCopy() != shield.copy || Tesseract_TrialRunning() ||
+        LivingAlly(play, TESS_RECRUIT_RUTO) != &ruto.actor || ruto.down || ruto.recovery || ruto.hitProtection ||
+        !(attack->atFlags & AT_ON) || (attack->atFlags & AT_BOUNCED) ||
+        (receiver->acFlags & (AC_HARD | AC_NO_DAMAGE)) || (receiverInfo->bumperFlags & BUMP_NO_DAMAGE) ||
+        attackInfo->toucher.damage <= receiverInfo->bumper.defense ||
+        attackInfo->toucher.effect != HIT_SPECIAL_EFFECT_KNOCKBACK || !VisibleInRoom(play, threat) ||
+        threat->id != ACTOR_EN_WF || !Clear(play, Origin(ruto), hit)) return false;
+
+    const auto& wolf = *reinterpret_cast<const EnWf*>(threat);
+    if (attack != &wolf.colliderSpheres.base ||
+        (attackInfo != &wolf.colliderSpheresElements[0].info && attackInfo != &wolf.colliderSpheresElements[1].info) ||
+        wolf.action != WOLFOS_ACTION_SLASH || wolf.slashStatus <= 0) return false;
+
+    // Both active claw windows belong to this one committed slash. Other bodies still get their own contacts.
+    if (shield.spent) return shield.threat == threat && shield.swing == wolf.slashSequence;
+    if (std::none_of(ruto.tethered.begin(), ruto.tethered.end(),
+                     [&](Actor* anchor) { return RutoWaterTarget(play, ruto, anchor); })) return false;
+    shield.threat = threat;
+    shield.swing = wolf.slashSequence;
+    shield.spent = true;
+    Spark(play, hit, ruto.kit->color);
+    return true;
+}
+
 extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
                                       const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f* hit) {
     if (!Tesseract_TrialAllowsReceiver(attack, receiver)) return true;
@@ -8234,6 +8282,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         f.blockFrame = play->gameplayFrames;
         return true;
     }
+    auto* ruto = active[TESS_RECRUIT_RUTO];
     return (rauru && AbsorbRauruWard(play, *rauru, attack, attackInfo, receiver, receiverInfo, *hit)) ||
            (navi && AbsorbNaviWard(play, *navi, attack, attackInfo, receiver, receiverInfo, *hit)) ||
            (nabooru && AbsorbSolarWard(play, *nabooru, attack, attackInfo, receiver, receiverInfo, *hit)) ||
@@ -8245,7 +8294,8 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             attackInfo == &reinterpret_cast<const ColliderCylinder*>(attack)->info &&
             attackInfo->toucher.damage > receiverInfo->bumper.defense &&
             Tesseract_HeldSparkBlocks(play, attack, receiver)) ||
-           Tesseract_TrialAttackMissed(attack, receiver);
+           Tesseract_TrialAttackMissed(attack, receiver) ||
+           (ruto && AbsorbDeepAnchor(play, *ruto, attack, attackInfo, receiver, receiverInfo, *hit));
 }
 
 // Six vertices form a tapered piece with baked directional light. Each limb has its own

@@ -64,7 +64,7 @@ void Tesseract_HeroRewardDodgeBeforeAction(PlayState* play, Player* player, Tess
 void Tesseract_HeroLandRewardDodge(PlayState* play, Player* player, TesseractDodgeRewardMotion motion);
 void Tesseract_HeroRegisterDodgeRewardBody(PlayState* play, Player* player, TesseractDodgeRewardMotion motion, s32 bodyIndex);
 const Actor* Tesseract_HeroRewardDodgeCollisionTarget(PlayState* play, const CollisionCheckContext* ctx, Cylinder16* start);
-void Tesseract_HeroWitnessRewardDodge(void);
+void Tesseract_HeroWitnessRewardDodge(PlayState* play, const Collider* attack);
 void Tesseract_HeroCheckDodgeRewardCollision(PlayState* play, const CollisionCheckContext* ctx);
 void Tesseract_HeroDodgeRewardContact(PlayState* play, const Collider* receiver);
 
@@ -77,10 +77,16 @@ void Tesseract_HeroObserveEdgeKeeper(PlayState* play, const Collider* receiver, 
                                     u8 accumulated);
 u8 Tesseract_HeroEdgeKeeperManualDamage(PlayState* play, const Collider* receiver, const ColliderInfo* info,
                                        u8 damage, u8 health);
-void Tesseract_HeroBeginMantleCollision(void);
-void Tesseract_HeroObserveMantleHit(PlayState* play, const Collider* body, const ColliderInfo* hit, u8 accumulated);
-bool Tesseract_HeroApplyMantleHit(PlayState* play, Player* player, u8 unguardedDamage);
-void Tesseract_HeroConsumeMantleHit(void);
+typedef enum {
+    TESS_DODGE_MITIGATION_NONE,
+    TESS_DODGE_MITIGATION_MANTLE,
+    TESS_DODGE_MITIGATION_QUIET_PATH,
+} TesseractDodgeMitigation;
+
+void Tesseract_HeroBeginDodgeDamage(void);
+void Tesseract_HeroObserveDodgeDamage(PlayState* play, const Collider* body, const ColliderInfo* hit, u8 accumulated);
+TesseractDodgeMitigation Tesseract_HeroApplyDodgeMitigation(PlayState* play, Player* player, u8 unguardedDamage);
+void Tesseract_HeroConsumeDodgeMitigation(TesseractDodgeMitigation mitigation);
 void Tesseract_HeroEvaded(PlayState* play, Player* player);
 void Tesseract_HeroLandEvasion(PlayState* play, Player* player);
 s8 Tesseract_HeroEvasionStagger(PlayState* play, Player* player);

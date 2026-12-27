@@ -35,6 +35,7 @@ bool Tesseract_FieldAttackBearing(PlayState* play, const Collider* attack, const
 void Tesseract_CrazegripNeedleContact(PlayState* play, const Collider* attack, const ColliderInfo* element);
 bool Tesseract_FieldStingturnNeedle(PlayState* play, const Collider* attack, const ColliderInfo* element);
 bool Tesseract_FieldCleaveBodyTakesDamage(const Collider* receiver);
+bool Tesseract_NativeGuardProjectile(PlayState* play, const Collider* attack);
 f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* receiver, f32 damage);
 f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target);
 int Tesseract_BreakwaterResistance(PlayState* play, u8 fighter, const Actor* recipient, u8 affinity);

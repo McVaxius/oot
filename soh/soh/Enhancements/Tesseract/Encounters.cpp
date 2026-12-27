@@ -136,6 +136,7 @@ constexpr u16 CreatureBuriedHookRules = 117;
 constexpr u16 CreatureGuardRules = 119;
 constexpr u16 CreatureSplitShieldRules = 144;
 constexpr u16 CreatureSightRules = 121;
+constexpr u16 CreatureReturningTidesRules = 176;
 constexpr u16 CreatureBrokenMirrorRules = 170;
 constexpr u16 CreatureWovenCageRules = 165;
 constexpr u16 CreatureFallenCrownRules = 160;
@@ -347,6 +348,8 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_LAST_CINDER, Forest, "of the Last Cinder", "Leaves a marked fire patch on defeat", "Give its last flames room!" },
     { TESS_CREATURE_COLD_WAKE, Forest, "of the Cold Wake", "Leaves a field that weakens Fire hits on defeat", "Use Fire outside its cold wake!" },
     { TESS_CREATURE_FLOOD_MARK, Forest, "of the Flood Mark", "The first Water hit can push the nearby lead back", "Step back before hitting it with Water!" },
+    { TESS_CREATURE_RETURNING_TIDES, Forest, "of Returning Tides",
+      "The first Water hit releases a wave that pulls the lead if blocked", "Step out of the blue wave. Blocking it can pull you closer!" },
     { TESS_CREATURE_DRY_WELLSPRING, Forest, "of the Dry Wellspring", "Marked claws drain mana after a recent cast", "Guard its marked claws after casting!" },
     { TESS_CREATURE_STOLEN_LIGHT, Forest, "of Stolen Light", "Its frontal block weakens the attacker's next Light attack", "Strike around its guard to keep your Light!" },
     { TESS_CREATURE_TEMPERED_ASH, Forest, "of Tempered Ash", "Din's Fire grants Fire resistance until hit by Water", "Wash its fire resistance away with Water!" },
@@ -930,6 +933,12 @@ struct Encounter {
     const Actor* ashFire = nullptr;
     bool temperedAsh = false;
     bool floodReleased = false;
+    struct {
+        CreatureHazard wave{};
+        u32 registeredFrame = 0;
+        const Player* guard = nullptr;
+        u32 guardFrame = 0;
+    } returningTides{};
     bool rivenTetherBroken = false;
     bool stolenBreath = false;
     u32 stolenBreathFrame = 0;
@@ -1218,6 +1227,7 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureSplitShieldRules && affix.id == TESS_CREATURE_SPLIT_SHIELD) continue;
         if (save.rulesVersion < CreatureShelteringRules && affix.id == TESS_CREATURE_SHELTERING) continue;
         if (save.rulesVersion < CreatureSightRules && affix.id == TESS_CREATURE_LOST_TRAIL) continue;
+        if (save.rulesVersion < CreatureReturningTidesRules && affix.id == TESS_CREATURE_RETURNING_TIDES) continue;
         if (save.rulesVersion < CreatureBrokenMirrorRules && affix.id == TESS_CREATURE_BROKEN_MIRROR) continue;
         if (save.rulesVersion < CreatureWovenCageRules && affix.id == TESS_CREATURE_WOVEN_CAGE) continue;
         if (save.rulesVersion < CreatureFallenCrownRules && affix.id == TESS_CREATURE_FALLEN_CROWN) continue;
@@ -1675,6 +1685,7 @@ void Register() {
                 current.stingerDive = {};
                 current.motespun = {};
                 current.buriedHook = {};
+                current.returningTides = {};
                 current.bellPeers = 0;
                 current.linkedGuardHealth = 0;
                 current.reviversBaneActive = false;
@@ -3446,14 +3457,27 @@ bool InSuffixField(const Vec3f& point, float radius, float height) {
     return std::fabs(point.y - center.y) < height && dx * dx + dz * dz < radius * radius;
 }
 
+bool ReturningTidesLive(PlayState* play, const Actor* owner) {
+    return play && play == gPlayState && !play->roomCtx.status && FormationCombatLive(play) &&
+           Tesseract_CreatureAffix(owner) == TESS_CREATURE_RETURNING_TIDES && CastOwnerActive(play, owner);
+}
+
 void TickSuffixField(PlayState* play) {
-    if (!Tesseract_FieldActive(play)) return;
     auto& field = current.suffixField;
     const auto id = current.affix->id;
+    const bool returning = id == TESS_CREATURE_RETURNING_TIDES;
+    auto& tides = current.returningTides;
+    if (returning && (!ReturningTidesLive(play, tides.wave.collider.base.actor) ||
+                      (tides.wave.registered && (tides.wave.collider.base.atFlags & AT_HIT)))) {
+        field.ticks = 0;
+        tides.wave.registered = false;
+        return;
+    }
+    if (!Tesseract_FieldActive(play)) return;
     const auto age = field.age++;
     --field.ticks;
     const bool cinder = id == TESS_CREATURE_LAST_CINDER;
-    const bool wave = id == TESS_CREATURE_FLOOD_MARK;
+    const bool wave = id == TESS_CREATURE_FLOOD_MARK || returning;
     if (id == TESS_CREATURE_SOOT_RING) {
         if (age % 3 == 0) {
             Vec3f point = Along(field.point, static_cast<s16>(age * 0x3777), static_cast<f32>(4 + age / 2));
@@ -3482,6 +3506,14 @@ void TickSuffixField(PlayState* play) {
     }
     auto* player = GET_PLAYER(play);
     auto& lead = player->actor;
+    if (returning) {
+        if (age >= 4) {
+            // The cylinder reaches an equipped shield and leaves native impact reactions to the receiver.
+            Strike(play, tides.wave, static_cast<s16>(radius), 48, 0, true);
+            tides.registeredFrame = play->gameplayFrames;
+        }
+        return;
+    }
     if (wave && age >= 4 && !field.knockedBack && !player->knockbackType && !player->invincibilityTimer &&
         !(player->stateFlags1 & PLAYER_STATE1_DAMAGED) && (lead.bgCheckFlags & BGCHECKFLAG_GROUND) &&
         InSuffixField(lead.world.pos, radius, 18.0f)) {
@@ -3903,7 +3935,9 @@ extern "C" bool Tesseract_CreatureDodgeAttackReaches(PlayState* play, const Coll
     for (const auto& segment : current.snareline.segments) {
         if (attack == &segment.shot.collider.base) return false;
     }
-    if (attack == &current.motespun.shot.collider.base) return false;
+    if (attack == &current.motespun.shot.collider.base || attack == &current.returningTides.wave.collider.base) {
+        return false;
+    }
     if (!current.affix) return true;
     if (current.affix->id == TESS_CREATURE_GLASS_HALL) {
         for (const auto& shard : current.glassShards) {
@@ -3972,6 +4006,21 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
         }
         segment.fighter = fighter;
         return true;
+    }
+    const auto& tides = current.returningTides;
+    if (attack == &tides.wave.collider.base) {
+        auto* play = gPlayState;
+        if (!tides.wave.registered || !ReturningTidesLive(play, attack->actor) ||
+            play->gameplayFrames - tides.registeredFrame != 1u) return false;
+        const auto* player = GET_PLAYER(play);
+        if (target != &player->actor || player->invincibilityTimer ||
+            std::fabs(target->world.pos.y - tides.wave.point.y) >= 18.0f) return false;
+        auto origin = tides.wave.point;
+        origin.y += 20.0f;
+        // A body checked after the shield must not replace its reciprocal AT record.
+        return (receiver == &player->shieldQuad.base ||
+                (receiver == &player->cylinder.base && !(attack->atFlags & AT_BOUNCED))) &&
+               ClearLine(play, origin, target->focus.pos);
     }
     // Observe real overlap before a ward, shield or later receiver can replace the native AT record.
     NoteStingerDiveContact(gPlayState, attack, receiver);
@@ -4453,6 +4502,65 @@ static bool HookCorridor(PlayState* play, const Actor* wolf, const Actor* target
             if (BgCheck_SphVsFirstPoly(&play->colCtx, &probe, 23.0f)) return false;
         }
     }
+    return true;
+}
+
+extern "C" void Tesseract_ReturningTidesGuard(PlayState* play, Player* player) {
+    auto& tides = current.returningTides;
+    const auto& wave = tides.wave.collider;
+    if (!player || !tides.wave.registered || tides.guard || !ReturningTidesLive(play, wave.base.actor) ||
+        play->gameplayFrames - tides.registeredFrame != 1u || player != GET_PLAYER(play) ||
+        player->currentShield == PLAYER_SHIELD_NONE || player->invincibilityTimer ||
+        !HookRecipient(play, &player->actor)) return;
+    const auto& shield = player->shieldQuad;
+    constexpr u8 hardBlock = AC_ON | AC_HARD | AC_HIT | AC_BOUNCED;
+    constexpr u8 attackBlock = AT_ON | AT_TYPE_ENEMY | AT_HIT | AT_BOUNCED;
+    if ((shield.base.acFlags & (hardBlock | AC_NO_DAMAGE)) != hardBlock ||
+        (shield.info.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        (wave.base.atFlags & (attackBlock | AT_TYPE_PLAYER)) != attackBlock ||
+        shield.base.ac != wave.base.actor || shield.info.acHit != &wave.base || shield.info.acHitInfo != &wave.info ||
+        wave.base.at != &player->actor || wave.info.atHit != &shield.base || wave.info.atHitInfo != &shield.info ||
+        !(wave.info.toucherFlags & TOUCH_HIT)) return;
+
+    tides.guard = player;
+    tides.guardFrame = play->gameplayFrames;
+}
+
+extern "C" bool Tesseract_ReturningTidesPull(PlayState* play, Player* player) {
+    auto& tides = current.returningTides;
+    if (!player || tides.guard != player) return false;
+    tides.guard = nullptr;
+    Actor* wolf = tides.wave.collider.base.actor;
+    if (!ReturningTidesLive(play, wolf) || play->gameplayFrames - tides.guardFrame != 1u ||
+        player->currentShield == PLAYER_SHIELD_NONE || player->invincibilityTimer || player->pushedSpeed != 0.0f ||
+        player->linearVelocity > 0.0f || (player->stateFlags1 & PLAYER_STATE1_DAMAGED) ||
+        !HookRecipient(play, &player->actor)) return false;
+
+    auto& lead = player->actor;
+    auto start = lead.world.pos;
+    auto origin = tides.wave.point;
+    const f32 rate = R_UPDATE_RATE * 0.5f;
+    const f32 range = Math_Vec3f_DistXZ(&start, &origin);
+    if (!(rate > 0.0f && lead.velocity.y * rate >= -12.0f && range > 22.0f && range <= 80.0f) ||
+        lead.colChkInfo.displacement.y != 0.0f) return false;
+
+    const auto yaw = Math_Vec3f_Yaw(&start, &origin);
+    const int resistance = TesseractGear::SuffixBonus(0, TesseractGear::UncommonSuffix::PondReed);
+    const f32 pull = std::min(10.0f * (100 - resistance) / 100.0f, range - 22.0f);
+    if (!(pull > 0.0f)) return false;
+    const auto step = Along(start, yaw, pull);
+    auto end = step;
+    end.x += lead.colChkInfo.displacement.x;
+    end.z += lead.colChkInfo.displacement.z;
+    const f32 remaining = Math_Vec3f_DistXZ(&end, &origin);
+    if (!(remaining >= 21.0f && remaining < range) || Math_Vec3f_DistXZ(&wolf->world.pos, &end) < 34.0f ||
+        !HookCorridor(play, wolf, &lead, start, end)) return false;
+
+    // Replace the pending recoil movement with one short grounded step; the guard animation continues.
+    player->linearVelocity = 0.0f;
+    lead.speedXZ = 0.0f;
+    lead.velocity.x = (step.x - start.x) / rate;
+    lead.velocity.z = (step.z - start.z) / rate;
     return true;
 }
 
@@ -5920,10 +6028,16 @@ extern "C" void Tesseract_CreatureLightAttack(PlayState* play, u8 fighter, const
 
 extern "C" void Tesseract_CreatureWaterHit(PlayState* play, Actor* target) {
     const auto id = Tesseract_CreatureAffix(target);
-    if ((id != TESS_CREATURE_FLOOD_MARK && id != TESS_CREATURE_TEMPERED_ASH) || !InRoom(play, *current.room)) return;
-    if (id == TESS_CREATURE_FLOOD_MARK && !current.floodReleased) {
+    const bool returning = id == TESS_CREATURE_RETURNING_TIDES;
+    if ((id != TESS_CREATURE_FLOOD_MARK && id != TESS_CREATURE_TEMPERED_ASH && !returning) ||
+        !InRoom(play, *current.room)) return;
+    if ((id == TESS_CREATURE_FLOOD_MARK || returning) && !current.floodReleased) {
+        if (returning && !ReturningTidesLive(play, target)) return;
         StartSuffixField(play, target, 53, 13);
         current.floodReleased = true;
+        if (returning && current.suffixField.ticks) {
+            StartHazard(play, target, current.returningTides.wave, current.suffixField.point, 0, current.suffixField.ticks);
+        }
     } else if (id == TESS_CREATURE_TEMPERED_ASH && current.temperedAsh) {
         current.temperedAsh = false;
         DefenseSparks(play, target, { 132, 224, 255, 255 });

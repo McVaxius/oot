@@ -48,6 +48,17 @@ typedef struct EnMb {
     /* 0x03B4 */ ColliderQuad attackCollider; // for attacking the player
     /* 0x0434 */ ColliderTris frontShielding; // Moblins don't have shields, but this acts as one
     /* 0x0454 */ ColliderTrisElement frontShieldingTris[2];
-} EnMb; // size = 0x050C
+    /* 0x050C */ u32 spearQuadDrawFrame;
+    /* 0x0510 */ u8 spearQuadDrawn;
+} EnMb; // size = 0x0514
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+bool EnMb_IsSpearCharge(const EnMb* moblin);
+bool EnMb_SpearChargeQuadIsCurrent(const EnMb* moblin, const Collider* attack, u32 frame);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

@@ -389,6 +389,7 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
             }
             damage = TesseractGear::ResistGearDamage(play, fighter, actor, body.collider.info, sheet, damage);
             if (brace && slowAndSure && damage > 1) --damage;
+            if (brace && damage > 1 && Tesseract_DaruniaMendedBlock(play, actor)) --damage;
             bool fairyConsumed;
             const int hp = Tesseract_ChangeFighterHealth(play, fighter, -damage, fairyConsumed);
             if (fairyConsumed || (hp >= 0 && hp < sheet.currentHp)) {
@@ -399,6 +400,7 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
                 hp == sheet.currentHp - damage) {
                 Tesseract_TremorMailPaid(play, actor, sheet.armor, armored);
                 if (brace) Tesseract_DaruniaBracePaid(play, actor);
+                Tesseract_DaruniaMendedPaid(play, actor, brace);
             }
             if (hp >= 0 && hp < sheet.currentHp) {
                 Tesseract_CreatureCastAcceptedHit(play, &body.collider.base, &body.collider.info, false);
