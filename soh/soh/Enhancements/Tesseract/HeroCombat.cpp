@@ -123,6 +123,7 @@ u32 counterFrame;
 u32 evadeFrame;
 u32 comboFrame;
 int comboHits = 0;
+constexpr u8 HeroGuardBreakTicks = 15;
 
 struct ReturningGuardState {
     const Actor* first = nullptr;
@@ -2077,7 +2078,12 @@ extern "C" void Tesseract_HeroShieldHit(PlayState* play, Collider* attacker, Col
         auto* stalfos = reinterpret_cast<EnTest*>(comboTarget);
         stalfos->lastDamageEffect = 1; // STALFOS_DMGEFF_STUN
         EnTest_SetupStunned(stalfos);
-        stalfos->actor.colorFilterTimer = 15;
+        stalfos->actor.colorFilterTimer = HeroGuardBreakTicks;
         Tesseract_RecordContribution(0, TESS_OUTCOME_INTERRUPT);
     }
+}
+
+extern "C" bool Tesseract_HeroBrokeGuard(const PlayState* play, const Actor* target) {
+    // Only the second shield hit leaves a target with a zero hit count.
+    return target && comboTarget == target && comboHits == 0 && play->gameplayFrames - comboFrame < HeroGuardBreakTicks;
 }

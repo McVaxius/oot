@@ -4002,9 +4002,87 @@ Matched rules126 PTY 62361 used the same initial W/A and nine-second passive win
 
 **December 27 — File Select V1 stopped at startup.** Worker 01a2b6a1-7716 L368/L381 observed a missing archive prompt before input on the first private start. PID 36976 exited zero, the disposable profile was removed, and the donor, earlier saves and pair remained intact. No File Select credit. Check the lookup path against the last working private run.
 
+**December 27 — Forge Door damage comparison.** TESS_FORGE_DOOR_FOCUS_RELEASE=ACTUAL FORGE_DOOR_FOCUSED_R190_V1 679e77e05 54,090 bytes 01a2b6a2-19af-7f70-8e32-4c43782d8c47 turn 01a2b6a2-1bc6-72a1-888d-73e970cd90a3. Compare native fire interception, first contact damage with and without the Artifact, and a second contact. The receiver uses generic HP handling for this comparison.
+
+**December 27 — Exclusive native slot handoff for Forge Door.** 01a2b6a2-19af-7f70-8e32-4c43782d8c47 turn 01a2b6a2-1bc6-72a1-888d-73e970cd90a3 FORGE_DOOR_FOCUSED_R190_V1 TESS_FORGE_DOOR_NATIVE_RELEASE=ACTUAL. Sol XHigh codex-lb may run one focused compile, link and comparison against 679e77e05 and the activation header. Recheck native idle, weekly and the selected inputs, clean up only owned scratch and return the slot.
+
+**December 27 — Forge Door V1 stopped at compile.** L486, C5109 and C2146 in the variadic macros. The Release project uses the standard preprocessor. The first scratch is absent. TESS_FORGE_DOOR_FOCUS_RELEASE=ACTUAL FORGE_DOOR_FOCUSED_R190_V2 679e77e05 54,090 bytes 01a2b6a2-19af-7f70-8e32-4c43782d8c47 turn 01a2b6a2-1bc6-72a1-888d-73e970cd90a3. Use the same selected code with /Zc:preprocessor.
+
+**December 27 — Exclusive native slot handoff for Forge Door.** 01a2b6a2-19af-7f70-8e32-4c43782d8c47 turn 01a2b6a2-1bc6-72a1-888d-73e970cd90a3 FORGE_DOOR_FOCUSED_R190_V2 TESS_FORGE_DOOR_NATIVE_RELEASE=ACTUAL. Run once after fresh checks and return the slot after cleanup.
+
+**December 27 — Forge Door V2 stopped at compile.** Worker L542 now reaches Gear.hpp but cannot resolve its unchanged sibling Gear.h. Scratch absent and native slot idle. Correct the include route before the next attempt.
+
+**December 27 — Lead Guard Follow-up.** TESS_LEAD_GUARD_FOLLOW_UP_FOCUS_RELEASE=ACTUAL LEAD_GUARD_FOLLOW_UP_L54_L55_V143_FOCUS_V3 62,727 fixture bytes 18 production bodies 16 cases default 190 679e77e05. 01a2b6a2-3a69-7b73-b69e-00d0bfedf6fd turn 01a2b6b3-53e3-7e43-bfb1-d74380d94573 Sol XHigh codex-lb. Compare the same sword hit after an attributed hammer break at levels 54 and 55 against unopened, unrelated and shielded contacts.
+
+**December 27 — Exclusive native slot handoff for lead Guard Follow-up.** 01a2b6a2-3a69-7b73-b69e-00d0bfedf6fd turn 01a2b6b3-53e3-7e43-bfb1-d74380d94573 LEAD_GUARD_FOLLOW_UP_L54_L55_V143_FOCUS_V3. Run one focused comparison after fresh checks on committed 679e77e05 plus only the activation header. Return native slot after cleanup.
+
+**December 27 — Lead Guard Follow-up V3 stopped at compile.** Session 65046 exited 2 on test scaffolding. No link or run, scratch absent and native slot idle. The counterpart field change is now in Companions.cpp for separate verification and is excluded from the activation executable.
+
 **December 27 — Exclusive native slot handoff for R190 File Select.** 01a2b6a1-7716-7782-b9c7-6f581cfc7716 turn 01a2b6a1-792e-7662-b4f8-21c01bf3ad4a TESS_R190_FILE_SELECT_RELEASE=ACTUAL R190_FILE_SELECT_WINDOWS_V2. Verified pair F:\Codex\project-artifacts\oot\qa-rules-190-activation-0sywa0v5 EXE 28249088 mtime_ns 1798361289856540400 PDB 174911488 mtime_ns 1798361289929659900 CodeView 9d9377cb-3471-4042-850c-5e4b7d773914 age 1. Fresh preflight L511 confirmed the 1,449 existing NTSC 1.2 package files needed by the native startup check. Run the ten planned V1 cases once in the private profile with that asset tree alongside both archives. Close only owned processes, remove only the disposable clone and return the slot.
 
 **December 27 — Rules 190 File Select on Windows.** Worker 01a2b6a1-7716 L638–L929, session 41112. OTESS created File 2 with seed `01` and made File 3 with `012` from a cleared rules 13 source. The cycle carried 123,456,789 rupees, roster 256 and Navi 15/15. UTESS generated `1813067781` and then `6176732611`. For the second UTESS case the worker marked a disposable copy clear and set bossClaims 512 before entering the normal New Game+ menu. Both modes wrote schema 4 and rules 190, the authored first route and the cycle-one randomizer with matching seed. Progress, claims, gear and Power reset and the source bytes stayed intact. The fresh and cycle-one slots and the earlier rules 13 and 3 controls reopened byte-for-byte, including Scout Bow claim 112. All ten owned processes exited zero, the clone was removed and the donor and build were unchanged. The actual finale-to-cycle replay remains separate.
+
+**December 27 — Lead Guard Follow-up V4.** TESS_LEAD_GUARD_FOLLOW_UP_FOCUS_RELEASE=ACTUAL LEAD_GUARD_FOLLOW_UP_L54_L55_V143_FOCUS_V4 63,331 fixture bytes 18 production bodies 16 cases default 190 679e77e05. 01a2b6a2-3a69-7b73-b69e-00d0bfedf6fd turn 01a2b6b3-53e3-7e43-bfb1-d74380d94573 corrected test declarations, room state and two C parameter names for C++ compilation.
+
+**December 27 — Exclusive native slot handoff for lead Guard Follow-up.** 01a2b6a2-3a69-7b73-b69e-00d0bfedf6fd turn 01a2b6b3-53e3-7e43-bfb1-d74380d94573 LEAD_GUARD_FOLLOW_UP_L54_L55_V143_FOCUS_V4. Run once against the pinned selection after fresh checks, then return the slot and results after cleanup.
+
+**December 27 — Guard Follow-up V4 reached the comparison.** Worker 01a2b6a2-3a69 L543 compiled and linked, then the expired-stun control failed. The test used two empty functions for distinct enemy states. Check the actual stun exit before assigning any damage result. Scratch removed and native idle.
+
+**December 27 — Forge Door V3.** TESS_FORGE_DOOR_FOCUS_RELEASE=ACTUAL FORGE_DOOR_FOCUSED_R190_V3 679e77e05 54,090 bytes 01a2b6a2-19af-7f70-8e32-4c43782d8c47 turn 01a2b6a2-1bc6-72a1-888d-73e970cd90a3. Add the missing sibling header directory and verify the two private include routes against the activation selection.
+
+**December 27 — Exclusive native slot handoff for Forge Door.** 01a2b6a2-19af-7f70-8e32-4c43782d8c47 turn 01a2b6a2-1bc6-72a1-888d-73e970cd90a3 FORGE_DOOR_FOCUSED_R190_V3 TESS_FORGE_DOOR_NATIVE_RELEASE=ACTUAL. Run once after fresh checks and return the slot after cleanup.
+
+**December 27 — Forge Door passed 37 focused checks.** Worker 01a2b6a2-19af L708, session 17297, compiler, linker and fixture all exited zero and scratch was removed. Three ticks after Guard Sweep release the fitted Artifact 199 spent its barrier on the Anubis projectile and registered zero damage. The next projectile and the same first contact with the Artifact removed each registered 4. Generic fixture HP was 118→118→114 fitted and 118→114 clear. Earlier live fitted evidence at 01a2296b-f90f L127250 shows frames 137–140, Biggoron 118 and Link 320 unchanged. No live clear-case HP is inferred.
+
+**December 27 — Saria Rescue Shot mixed contact.** 01a2b6a3-4253-76c3-8cdc-22fb3cdde7db turn 01a2b6a3-4447-77e1-9e3b-16b8307038a2 R190_RESCUE_MIXED_V143_FOCUS_V3, pinned 679e77e05 with activation header. Compare the same body hit with either order of the same enemy shield, another enemy shield and no shield. Use the prepared 12,695 C and 36,873 C++ bytes, with resolved overlaps supplied to the collision handlers.
+
+**December 27 — Exclusive native slot handoff for Saria Rescue Shot.** 01a2b6a3-4253-76c3-8cdc-22fb3cdde7db turn 01a2b6a3-4447-77e1-9e3b-16b8307038a2 R190_RESCUE_MIXED_V143_FOCUS_V3 TESS_RESCUE_MIXED_NATIVE_RELEASE=ACTUAL. Run once after fresh checks and return the slot after cleanup.
+
+**December 27 — Rescue Shot V3 stopped before link.** Worker 01a2b6a3-4253 L380 compiled C successfully. C++ needs the Release standard preprocessor for the randomizer headers. Scratch removed, slot idle.
+
+**December 27 — Lead Guard Follow-up V5.** TESS_LEAD_GUARD_FOLLOW_UP_FOCUS_RELEASE=ACTUAL LEAD_GUARD_FOLLOW_UP_L54_L55_V143_FOCUS_V5 65,167 fixture bytes 19 production bodies 16 cases default 190 679e77e05. 01a2b6a2-3a69-7b73-b69e-00d0bfedf6fd turn 01a2b6b3-53e3-7e43-bfb1-d74380d94573 now uses the real timer-zero enemy stun exit.
+
+**December 27 — Exclusive native slot handoff for lead Guard Follow-up.** 01a2b6a2-3a69-7b73-b69e-00d0bfedf6fd turn 01a2b6b3-53e3-7e43-bfb1-d74380d94573 LEAD_GUARD_FOLLOW_UP_L54_L55_V143_FOCUS_V5. Run once after fresh checks and return the slot after cleanup.
+
+**December 27 — Lead Guard Follow-up passed all 16 focused cases.** Worker 01a2b6a2-3a69 L583 compiled, linked and ran V5 successfully. After Darunia broke the guard of the same Stalfos, the Master Sword hit took 10 HP to 6 at level 54 and to 5 at level 55. Without Darunia, without a break, on a different stunned enemy, after expiry and after a foreign hammer, both levels left 7 HP. Hard and mixed shield contacts preserved 10. The fixture supplied contact pairs. A live Temple comparison remains distinct. Native idle and scratch absent.
+
+**December 27 — Exclusive native slot handoff for Saria Rescue Shot.** 01a2b6a3-4253-76c3-8cdc-22fb3cdde7db turn 01a2b6a3-4447-77e1-9e3b-16b8307038a2 R190_RESCUE_MIXED_V143_FOCUS_V4 TESS_RESCUE_MIXED_NATIVE_RELEASE=ACTUAL. Same V3 source with the existing Release preprocessor and conformance flags for C++. Run once after fresh checks and return the slot after cleanup.
+
+**December 27 — Campaign activation committed as a69e39a32.** The local commit contains only the tested header change and its checkpoint. File Select L928 confirmed the supervisor exit and all ten native processes. The remaining source changes are separate. The counterpart guard follow-up now also checks the lead's second shield contact and the specific enemy's active stun. The 23,094-byte order selection excludes all prior drafts, including the unrelated HeroCombat.cpp hunks.
+
+**December 27 — Rescue Shot V4 stopped before link.** Worker 01a2b6a3-4253 L429 passed the C compilation and the C++ preprocessor then stopped on the missing JSON include route. Scratch absent and native idle. V5 dry L505 checked the committed activation source against the prior inputs and the normal 25 include paths.
+
+**December 27 — Exclusive native slot handoff for Saria Rescue Shot.** 01a2b6a3-4253-76c3-8cdc-22fb3cdde7db turn 01a2b6a3-4447-77e1-9e3b-16b8307038a2 R190_RESCUE_MIXED_V143_FOCUS_V5 TESS_RESCUE_MIXED_NATIVE_RELEASE=ACTUAL. On a69e39a325d3de022b82393c85e8a9b4080a8ff7 run the checked 12,695 C and 36,873 C++ bytes once with the Release routes. Return the evidence and slot after cleanup.
+
+**December 27 — Rescue Shot V5 compiled the dependencies.** Worker 01a2b6a3-4253 L537 then stopped before link because the test omitted the production AdvancingFast helper used by the pin callback. Its speed threshold is defined at Saria.cpp L52 and its implementation at L229. Scratch absent and native idle.
+
+**December 27 — Exclusive native slot handoff for Saria Rescue Shot.** 01a2b6a3-4253-76c3-8cdc-22fb3cdde7db turn 01a2b6a3-4447-77e1-9e3b-16b8307038a2 R190_RESCUE_MIXED_V143_FOCUS_V6 TESS_RESCUE_MIXED_NATIVE_RELEASE=ACTUAL. Confirm the 12,695 C and 37,072 C++ bytes, with the production speed threshold and helper, on a69e39a32. Run once and return the slot after cleanup.
+
+**December 27 — Rescue Shot mixed-contact comparison passed, 146 assertions.** Worker 01a2b6a3-4253 L599/L602, session 14676. Both compilations, link and execution exited zero with private include routes verified. A clean body contact and a shield bounce on a different enemy both dealt 6 HP, granted 20 Power, interrupted once and pinned for 11 ticks. With the same enemy's shield bouncing the sword in either order, the arrow staged 2 damage but actual HP held at 10 with zero Power, interruption or pin. The focused test supplies resolved overlaps. Prior gameplay covers the geometry separately. Scratch absent and slot idle.
+
+**December 27 — Rules 190 field orders Windows Release.** TESS_RULES_190_FIELD_ORDERS_HEAD_UNION_RELEASE=ACTUAL TESSERACT_RULES_190_FIELD_ORDERS_V2 R190_FIELD_ORDERS_PRIVATE_CAMPAIGN_V1 Activation L2350 Companions.cpp HeroCombat.cpp HeroCombat.h 23,094 bytes 3 paths 14 Campaign.h consumers 19 HeroCombat.h consumers 57 TUs 164 include routes 1,246 link inputs 1,280 arguments 16 jobs a69e39a32 01a2b5f3-a17f-7cb1-b8ba-fec7bcdeb9a4 turn 01a2b6b7-088e-7331-aa8c-af62d6c2cebc Sol XHigh codex-lb on a69e39a325d3de022b82393c85e8a9b4080a8ff7. Select only the new companion logic and two attributed shield-break hunks plus the declaration.
+
+**December 27 — Exclusive native slot handoff for rules 190 field orders.** 01a2b5f3-a17f-7cb1-b8ba-fec7bcdeb9a4 turn 01a2b6b7-088e-7331-aa8c-af62d6c2cebc TESSERACT_RULES_190_FIELD_ORDERS_V2 TESS_RULES_190_FIELD_ORDERS_NATIVE_RELEASE=ACTUAL. Start once after fresh preflight, verify the native receipts, previous pairs and x64 outputs and return the slot after cleanup.
+
+**December 27 — Rules 190 field orders shared Windows Release passed.** Build worker 01a2b5f3-a17f L2860, 58 zero exits, 57 traces, 164 private routes and both C interpolation references. The coordinator independently verified those results, the 16 recent affix names and 19 matched imports. The x64 pair in `F:\Codex\project-artifacts\oot\qa-rules-190-field-orders-y5u_uen0` has EXE 28,252,672 and PDB 174,919,680 bytes, CodeView cdd0d651-3b10-45f4-9f1e-cfd4b1e59963 age 1. Only the two outputs remain. Field behavior requires its own comparison.
+
+**December 27 — Counterpart field orders comparison.** TESS_COUNTERPART_FIELD_ORDERS_FOCUS_RELEASE=ACTUAL COUNTERPART_FIELD_ORDERS_L25_L40_L55_L70_L100_V143_FOCUS_V1 a69e39a32 23,235 source bytes 46,760 fixture bytes 01a2b6a1-99ed-7fa2-be6e-361cf648d046 01a2b6ca-a8cf-7bf1-8709-c73ebc40cef3 TESS_COUNTERPART_FIELD_ORDERS_NATIVE_RELEASE=ACTUAL. The focused selection retains the Git diff header on HeroCombat.cpp. Verify the three guard sources, matched contact and damage, dodge, two shield bounces and the ranged attack.
+
+**December 27 — Exclusive native slot handoff for counterpart field orders.** 01a2b6a1-99ed-7fa2-be6e-361cf648d046 turn 01a2b6ca-a8cf-7bf1-8709-c73ebc40cef3 COUNTERPART_FIELD_ORDERS_L25_L40_L55_L70_L100_V143_FOCUS_V1 TESS_COUNTERPART_FIELD_ORDERS_NATIVE_RELEASE=ACTUAL. Run once after fresh preflight and return the slot after cleanup.
+
+**December 27 — Counterpart test V1 stopped before link.** Worker 01a2b6a1-99ed L734. The test needed the trial.active member and the native Iron Knuckle header. V1 scratch removed and native idle.
+
+**December 27 — Counterpart field orders comparison.** TESS_COUNTERPART_FIELD_ORDERS_FOCUS_RELEASE=ACTUAL COUNTERPART_FIELD_ORDERS_L25_L40_L55_L70_L100_V143_FOCUS_V2 a69e39a32 23,235 source bytes 46,849 fixture bytes 01a2b6a1-99ed-7fa2-be6e-361cf648d046 01a2b6ca-a8cf-7bf1-8709-c73ebc40cef3 TESS_COUNTERPART_FIELD_ORDERS_NATIVE_RELEASE=ACTUAL. The focused selection retains the Git diff header on HeroCombat.cpp. Verify the three guard sources, matched contact and damage, dodge, two shield bounces and the ranged attack.
+
+**December 27 — Exclusive native slot handoff for counterpart field orders.** 01a2b6a1-99ed-7fa2-be6e-361cf648d046 turn 01a2b6ca-a8cf-7bf1-8709-c73ebc40cef3 COUNTERPART_FIELD_ORDERS_L25_L40_L55_L70_L100_V143_FOCUS_V2 TESS_COUNTERPART_FIELD_ORDERS_NATIVE_RELEASE=ACTUAL. Run once after fresh preflight and return the slot after cleanup.
+
+**December 27 — Counterpart test V2 compiled.** Worker L771 stopped at link. V3 adds the two missing native distance and yaw helpers to the focused test only. V2 scratch removed and native idle.
+
+**December 27 — Counterpart field orders comparison.** TESS_COUNTERPART_FIELD_ORDERS_FOCUS_RELEASE=ACTUAL COUNTERPART_FIELD_ORDERS_L25_L40_L55_L70_L100_V143_FOCUS_V3 a69e39a32 23,235 source bytes 47,103 fixture bytes 01a2b6a1-99ed-7fa2-be6e-361cf648d046 01a2b6ca-a8cf-7bf1-8709-c73ebc40cef3 TESS_COUNTERPART_FIELD_ORDERS_NATIVE_RELEASE=ACTUAL. The focused selection retains the Git diff header on HeroCombat.cpp. Verify the three guard sources, matched contact and damage, dodge, two shield bounces and the ranged attack.
+
+**December 27 — Exclusive native slot handoff for counterpart field orders.** 01a2b6a1-99ed-7fa2-be6e-361cf648d046 turn 01a2b6ca-a8cf-7bf1-8709-c73ebc40cef3 COUNTERPART_FIELD_ORDERS_L25_L40_L55_L70_L100_V143_FOCUS_V3 TESS_COUNTERPART_FIELD_ORDERS_NATIVE_RELEASE=ACTUAL. Run once after fresh preflight and return the slot after cleanup.
+
+**December 27 — Counterpart field orders passed 61 focused checks.** Worker 01a2b6a1-99ed L813/L816, session 17857. Two attributed shield contacts opened the same Stalfos for 36 ticks, granted 20 Power and took no HP. Dropping guard canceled the second hit. Follow-ups dealt 3 and 4 at levels 25 and 55 with the three opening sources distinguished from unrelated stuns. The level 40 dodge needed the actual sword and a legal step and replied for 3 damage. Level 70 used a hostile lead lock and dealt 2 to the selected enemy without spending mana or damaging the peer. The existing level 85 block path matched its base. Compile, link and test exited zero. Supplied contacts and isolated routines leave in-world timing and geometry open. Scratch absent and native idle.
 
 ### Stage 6 on the Windows review host · 2026-12-04
 

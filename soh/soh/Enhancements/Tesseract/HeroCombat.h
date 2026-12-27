@@ -99,6 +99,7 @@ void Tesseract_HeroWinterDoor(PlayState* play, Player* player);
 f32 Tesseract_HeroKnockbackScale(bool hammerWindup, bool acceptedHit);
 s32 Tesseract_HeroLandingPace(void);
 void Tesseract_HeroShieldHit(PlayState* play, Collider* attacker, Collider* shield);
+bool Tesseract_HeroBrokeGuard(const PlayState* play, const Actor* target);
 
 #ifdef __cplusplus
 }

@@ -55,6 +55,7 @@ void EnTest_SlashDownEnd(EnTest*, PlayState*);
 void EnTest_Recoil(EnTest*, PlayState*);
 void EnTest_Stunned(EnTest*, PlayState*);
 void EnTest_SetupRecoil(EnTest*);
+void EnTest_SetupStunned(EnTest*);
 void EnTest_OpenFirstThroughGuard(EnTest*);
 extern PlayState* gPlayState;
 }
@@ -95,6 +96,11 @@ constexpr int CurrentSweepRadius = 84;
 constexpr u32 HoverPivotWindow = 75;
 constexpr int ThrustCounterWindup = 2;
 constexpr float ScoutSpearRange = 86.0f;
+constexpr float CounterpartFocusRange = 220.0f;
+constexpr float CounterpartFocusSpeed = 28.0f;
+constexpr float CounterpartDodgeDistance = 18.0f;
+constexpr int CounterpartDodgeTicks = 11;
+constexpr int CounterpartBreakTicks = 36;
 constexpr float ScoutSpearTipRange = 60.0f;
 constexpr u16 NeedlewoundStagger = 6;
 constexpr float MirrorReturnRange = 240.0f;
@@ -283,6 +289,8 @@ struct Fighter {
     u8 action, remedyRecipient;
     bool signature, moving, burst, credited, cleanLanding, quickCounter, shortenedSuppression;
     bool protectRecovery;
+    bool counterpartComboSecond;
+    u32 counterpartDodgeTell;
     struct {
         Actor* threat;
         Vec3f from;
@@ -1285,6 +1293,40 @@ Actor* RecoveryAlly(PlayState* play, Fighter& f, u8 id, bool revive, TesseractFi
 bool VisibleInRoom(PlayState* play, const Actor* actor) {
     return actor && !actor->init && actor->update && actor->draw && actor->isDrawn &&
            (actor->room < 0 || actor->room == play->roomCtx.curRoom.num);
+}
+
+bool CounterpartGuardFollowup(u8 action) {
+    return action == TESS_ACTION_L25 || action == TESS_ACTION_L55;
+}
+
+bool CounterpartTechnique(u8 action) {
+    return CounterpartGuardFollowup(action) || action == TESS_ACTION_L40 ||
+           action == TESS_ACTION_L70 || action == TESS_ACTION_L100;
+}
+
+bool IsCounterpartTechnique(const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_COUNTERPART && !f.burst && !Tesseract_TrialRunning() &&
+           CounterpartTechnique(f.action);
+}
+
+bool CounterpartOpening(const PlayState* play, const Fighter& f, Actor* foe) {
+    return foe->id == ACTOR_EN_TEST && !GuardUp(foe) &&
+           reinterpret_cast<const EnTest*>(foe)->actionFunc == EnTest_Stunned &&
+           (f.opening == foe || Tesseract_DaruniaOpenedGuard(foe) || Tesseract_HeroBrokeGuard(play, foe));
+}
+
+bool CounterpartOrderTarget(PlayState* play, Fighter& f, Actor* foe, u8 action, bool dodged = false) {
+    const float range = action == TESS_ACTION_L70 ? CounterpartFocusRange : f.kit->range;
+    if (f.recovery || f.hitProtection || f.actionStagger || f.guarding || regrouping || !VisibleInRoom(play, foe) ||
+        !Tesseract_CanUseTechnique(f.kit->id, action) || !CanReach(play, f, foe, range)) return false;
+    if (action == TESS_ACTION_L70) {
+        Player* lead = GET_PLAYER(play);
+        return foe == lead->focusActor && Player_CheckHostileLockOn(lead);
+    }
+    if (CounterpartGuardFollowup(action)) return CounterpartOpening(play, f, foe);
+    if (foe->id != ACTOR_EN_TEST) return false;
+    if (action == TESS_ACTION_L100) return GuardUp(foe);
+    return dodged || WindingUp(foe);
 }
 
 bool BiggoronField(const Fighter& f) {
@@ -3168,13 +3210,15 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         const bool feintFollowup = sheikTechnique && IsSheikFeintFollowup(action);
         const bool biggoron = id == TESS_RECRUIT_BIGGORON;
         const bool biggoronReaction = biggoron && BiggoronReaction(action);
+        const bool counterpart = id == TESS_RECRUIT_COUNTERPART && CounterpartTechnique(action);
+        const bool counterpartFollowup = counterpart && CounterpartGuardFollowup(action);
         const bool mirrorReturn = id == TESS_RECRUIT_NABOORU && IsMirrorReturn(action);
         const bool riposte = id == TESS_RECRUIT_NABOORU && action == TESS_ACTION_L55;
         const bool shieldStance = id == TESS_RECRUIT_NABOORU && action == TESS_ACTION_L70;
         if (tactic == TESS_TACTIC_OFF || !Tesseract_CanUseTactic(id, tactic) ||
             selector >= TESS_TARGET_WOUNDED || !Tesseract_CanUseTechnique(id, action) ||
             (action != TESS_ACTION_BASIC && !riposte && !feintFollowup && !biggoronReaction &&
-              f.signatureCooldown > KeptVowRecovery(f, action) && !replacesInspection) ||
+              !counterpartFollowup && f.signatureCooldown > KeptVowRecovery(f, action) && !replacesInspection) ||
             ((warning || inspect || allyWard || spellWard || impaTechnique || mirrorReturn || shieldStance ||
               (sheikTechnique && !feintFollowup)) && f.cooldown && !replacesInspection) ||
             (tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS &&
@@ -3196,7 +3240,8 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         Actor* best = nullptr;
         float bestDist = 451;
         const float advance = warning && Tesseract_CanUseTechnique(id, TESS_ACTION_MASTERY) ? 3.0f : 0.0f;
-        const bool requiresLock = selector == TESS_TARGET_LINK || tactic == TESS_TACTIC_FOCUS;
+        const bool requiresLock = selector == TESS_TARGET_LINK || tactic == TESS_TACTIC_FOCUS ||
+                                  (counterpart && action == TESS_ACTION_L70);
         auto consider = [&](Actor* foe) {
             if (requiresLock && foe != lock) {
                 return;
@@ -3217,6 +3262,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
                                    sheikTechnique ? SheikTechniqueTarget(play, f, foe, action) :
                                    waterAttack ? RutoWaterTarget(play, f, foe) :
                                    biggoron ? BiggoronOrderTarget(play, f, foe, action) :
+                                   counterpart ? CounterpartOrderTarget(play, f, foe, action) :
                                    CanReach(play, f, foe, warning || focusedMark || inspect || allyWard ||
                                                             spellWard ? f.kit->range : 450);
             if (focusedMark && (!reachable || !FocusedMarkThreat(play, foe, false))) return;
@@ -3745,7 +3791,7 @@ bool IsGuardTechnique(const Fighter& f) {
         case TESS_RECRUIT_NABOORU: return f.burst || (f.signature && action != TESS_ACTION_L55 && !f.recentBlock);
         case TESS_RECRUIT_BIGGORON: return action == TESS_ACTION_L10;
         case TESS_RECRUIT_COUNTERPART: {
-            if (f.burst || !f.signature || f.recentBlock || !f.target) return false;
+            if (f.burst || !f.signature || f.recentBlock || !f.target || IsCounterpartTechnique(f)) return false;
             if (WindingUp(f.target)) return true;
             if (f.target->id != ACTOR_EN_TEST || !IsMasterySignature(f)) return false;
             const auto& foe = *reinterpret_cast<const EnTest*>(f.target);
@@ -4016,7 +4062,8 @@ void LaunchShot(PlayState* play, Fighter& f, Vec3f from, Vec3f aim, float speed)
     }
     const float ratio = speed / std::max(1.0f, Math_Vec3f_DistXYZ(&from, &aim));
     f.velocity = { (aim.x-from.x)*ratio, (aim.y-from.y)*ratio, (aim.z-from.z)*ratio };
-    f.flight = static_cast<int>(std::ceil(f.kit->range / speed));
+    const float range = IsCounterpartTechnique(f) && f.action == TESS_ACTION_L70 ? CounterpartFocusRange : f.kit->range;
+    f.flight = static_cast<int>(std::ceil(range / speed));
     if (id == TESS_RECRUIT_SHEIK && flags == DMG_SLINGSHOT && LiveWindstepNeedle(play, f)) {
         f.flight += TesseractGear::WindstepExtraFlight;
         f.windstepCopy = 0;
@@ -4033,6 +4080,8 @@ bool LiveSharedWell(PlayState* play, const Fighter& rauru) {
 
 void Fire(PlayState* play, Fighter& f) {
     const u8 id = f.kit->id;
+    const bool counterpart = IsCounterpartTechnique(f);
+    if (counterpart && !CounterpartOrderTarget(play, f, f.target, f.action, f.action == TESS_ACTION_L40)) return;
     const bool forgeFollowup = BiggoronField(f) && f.forge.phase == ForgePhase::Windup;
     const bool focusedCleave = BiggoronField(f) && (BiggoronReaction(f.action) || f.action == TESS_ACTION_L100);
     if (forgeFollowup && (!Tesseract_CanUseTechnique(id, TESS_ACTION_PERSONAL) || !ForgeFollowupTarget(play, f, f.target))) {
@@ -4419,6 +4468,11 @@ void Fire(PlayState* play, Fighter& f) {
         Spark(play, from, f.kit->color);
         return;
     }
+    if (counterpart && f.action == TESS_ACTION_L70) {
+        f.attack.info.toucher.dmgFlags = DMG_ARROW_NORMAL;
+        LaunchShot(play, f, from, aim, CounterpartFocusSpeed);
+        return;
+    }
     if (f.kit->range < 100) {
         if (id == TESS_RECRUIT_COUNTERPART) {
             static f32 linkPitch = 1.0f, linklePitch = 1.122462f;
@@ -4429,7 +4483,8 @@ void Fire(PlayState* play, Fighter& f) {
         float reach = std::min(f.kit->range - 16, Actor_WorldDistXZToActor(&f.actor, f.target));
         from.x += Math_SinS(f.actor.shape.rot.y) * reach;
         from.z += Math_CosS(f.actor.shape.rot.y) * reach;
-        const int radius = f.burst || f.action == TESS_ACTION_L100 ? 62 : id == TESS_RECRUIT_BIGGORON ? 42 : 25;
+        const int radius = f.burst || (f.action == TESS_ACTION_L100 && !counterpart) ? 62 :
+                           id == TESS_RECRUIT_BIGGORON ? 42 : 25;
         SubmitHit(play, f, from, radius, StrikeBearing::Melee);
         Spark(play, from, f.kit->color);
         return;
@@ -4476,7 +4531,7 @@ void CreditHit(Fighter& f) {
         Tesseract_RecordContribution(id, TESS_OUTCOME_HIT);
     }
     if ((id == TESS_RECRUIT_IMPA || id == TESS_RECRUIT_SHEIK || id == TESS_RECRUIT_COUNTERPART) &&
-        (f.burst || f.action == TESS_ACTION_L100)) {
+        (f.burst || (f.action == TESS_ACTION_L100 && !IsCounterpartTechnique(f)))) {
         f.follow = 4;
     }
 }
@@ -4609,6 +4664,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
         f.signatureCooldown = std::min(f.signatureCooldown, 38);
     }
     if (!(f.attack.base.atFlags & AT_HIT)) {
+        if (IsCounterpartTechnique(f) && f.action == TESS_ACTION_L100 && !f.follow) f.counterpartComboSecond = false;
         if (IsNabooruRiposte(f) || (BiggoronField(f) && f.action == TESS_ACTION_L40)) {
             f.attack.base.atFlags &= ~AT_BOUNCED;
         }
@@ -4667,6 +4723,31 @@ void ResolveHit(PlayState* play, Fighter& f) {
             // Wait until the native enemy update applies damage before installing a freeze.
             f.riposteStagger = { hit, play->gameplayFrames, hit->colChkInfo.health };
         }
+        return;
+    }
+    if (IsCounterpartTechnique(f)) {
+        if (f.action != TESS_ACTION_L100) return;
+        const bool second = f.counterpartComboSecond;
+        f.counterpartComboSecond = false;
+        if (!bounced || hit != f.target || f.strikeBearingFrame != play->gameplayFrames ||
+            !CounterpartOrderTarget(play, f, hit, f.action)) return;
+        auto& stalfos = *reinterpret_cast<EnTest*>(hit);
+        auto& shield = stalfos.shieldCollider;
+        if (f.attack.info.atHit != &shield.base || f.attack.info.atHitInfo != &shield.info ||
+            !(shield.base.acFlags & AC_BOUNCED) || shield.info.acHit != &f.attack.base ||
+            shield.info.acHitInfo != &f.attack.info) return;
+        if (!second) {
+            f.counterpartComboSecond = true;
+            f.follow = 4;
+            return;
+        }
+        stalfos.lastDamageEffect = 1; // STALFOS_DMGEFF_STUN
+        EnTest_SetupStunned(&stalfos);
+        hit->colorFilterTimer = CounterpartBreakTicks;
+        f.opening = hit;
+        f.openingFrame = play->gameplayFrames;
+        Tesseract_CompanionSawGuardBreak(play, hit);
+        Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
         return;
     }
     if (bounced) {
@@ -4848,6 +4929,8 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.protectRecovery = false;
     if (f.quickCounter && !f.follow) f.attack.base.atFlags &= ~AT_ON;
     f.follow = f.evade = f.ward = 0;
+    f.counterpartComboSecond = false;
+    f.counterpartDodgeTell = 0;
     if (f.kit->id == TESS_RECRUIT_RUTO) f.spellWard = {};
     f.recentFeint = 0;
     f.baited = nullptr;
@@ -5006,6 +5089,12 @@ void Fight(PlayState* play, Fighter& f) {
         return;
     }
     if (f.flight) {
+        if (IsCounterpartTechnique(f) && f.action == TESS_ACTION_L70) {
+            if (Tesseract_CanUseTechnique(f.kit->id, f.action) && VisibleInRoom(play, f.target) &&
+                Tesseract_FieldCanTarget(play, f.target)) TickShot(play, f);
+            else f.flight = 0;
+            return;
+        }
         if (IsSureFeintShot(f)) {
             if (HasFeintOpening(play, f, f.target) && VisibleInRoom(play, f.target) &&
                 CanReach(play, f, f.target, f.kit->range)) TickShot(play, f);
@@ -5107,9 +5196,12 @@ void Fight(PlayState* play, Fighter& f) {
             }
             return;
         }
+        const bool counterpart = IsCounterpartTechnique(f);
         const float range = !f.burst && BasicScoutSpear(f.kit->id, f.action) ? ScoutSpearRange :
                             WindstepNeedleRange(play, f, f.target, f.action);
-        if (!CanReach(play, f, f.target, range) || (focusing && f.target != GET_PLAYER(play)->focusActor)) {
+        if ((counterpart ? !CounterpartOrderTarget(play, f, f.target, f.action) :
+                           !CanReach(play, f, f.target, range)) ||
+            (focusing && f.target != GET_PLAYER(play)->focusActor)) {
             f.windup = 0;
             f.cleanLanding = false;
             if (f.forge.phase == ForgePhase::Windup) f.forge = {};
@@ -5142,8 +5234,13 @@ void Fight(PlayState* play, Fighter& f) {
             }
         }
     }
+    if (IsCounterpartTechnique(f) && f.action == TESS_ACTION_L40 && f.evade) return;
     if (f.follow) {
         if (--f.follow != 0) return;
+        if (IsCounterpartTechnique(f) && (f.action == TESS_ACTION_L40 || f.action == TESS_ACTION_L100)) {
+            Fire(play, f);
+            return;
+        }
         if (IsSheikFieldTechnique(f) && f.action == TESS_ACTION_L100) {
             if (Tesseract_CanUseTechnique(f.kit->id, f.action)) {
                 if (Actor* second = SecondNeedleTarget(play, f, f.target)) {
@@ -5281,7 +5378,10 @@ void Fight(PlayState* play, Fighter& f) {
         f.moving = Step(play, f.actor, f.target->world.pos, 5);
         return;
     }
-    const float range = BasicScoutSpear(f.kit->id, action) ? ScoutSpearRange :
+    const bool counterpartFocus = f.kit->id == TESS_RECRUIT_COUNTERPART && !Tesseract_TrialRunning() &&
+                                  action == TESS_ACTION_L70;
+    const float range = counterpartFocus ? CounterpartFocusRange :
+                        BasicScoutSpear(f.kit->id, action) ? ScoutSpearRange :
                         WindstepNeedleRange(play, f, f.target, action);
     if (f.kit->id != TESS_RECRUIT_NAVI && !CanReach(play, f, f.target, range)) {
         f.moving = Step(play, f.actor, f.target->world.pos, 5.0f * Tesseract_GearFootSpeed(f.kit->id) * OathweightPace(f));
@@ -5319,6 +5419,14 @@ void Fight(PlayState* play, Fighter& f) {
         f.burst = false;
         f.cleanLanding = false;
         f.actor.shape.rot.y = Actor_WorldYawTowardPoint(&f.actor, &f.target->world.pos);
+        if (IsCounterpartTechnique(f)) {
+            f.counterpartComboSecond = false;
+            if (action == TESS_ACTION_L40) {
+                f.counterpartDodgeTell = reinterpret_cast<const EnTest*>(f.target)->swordTellFrame;
+                f.evade = CounterpartDodgeTicks;
+                return;
+            }
+        }
         if (IsGuardSweep(f)) {
             f.windup = GuardSweepWindup;
             return;
@@ -5727,6 +5835,7 @@ void Update(Actor* actor, PlayState* play) {
         f.actionStagger = actionStagger;
         if (f.windup && !f.flight && f.burst) f.burst = f.signature = false;
         f.windup = f.follow = 0;
+        if (IsCounterpartTechnique(f)) f.evade = 0;
     }
     if (f.actionStagger) {
         f.moving = false;
@@ -7810,6 +7919,17 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
     if (!FieldActive(play) || f.down || !Tesseract_FieldCanTarget(play, receiver->actor)) {
         return false;
     }
+    if (IsCounterpartTechnique(f)) {
+        Actor* foe = f.target;
+        if (attacker != &f.attack.base || receiver->actor != foe || !VisibleInRoom(play, foe) ||
+            !Tesseract_CanUseTechnique(f.kit->id, f.action)) return false;
+        if (f.action == TESS_ACTION_L70) return Clear(play, f.shot, foe->focus.pos);
+        if (!CounterpartOrderTarget(play, f, foe, f.action, true)) return false;
+        if (f.action == TESS_ACTION_L100) {
+            return receiver == &reinterpret_cast<const EnTest*>(foe)->shieldCollider.base;
+        }
+        return true;
+    }
     if (IsFocusedMark(f)) {
         return attacker == &f.attack.base && receiver->actor == f.target &&
                Clear(play, f.shot, f.target->focus.pos);
@@ -7984,6 +8104,10 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         f.follow = 0;
     }
     if (id == TESS_RECRUIT_RUTO || id == TESS_RECRUIT_SHEIK) f.opening = nullptr;
+    if (id == TESS_RECRUIT_COUNTERPART && IsCounterpartTechnique(f)) {
+        f.follow = f.evade = 0;
+        f.counterpartComboSecond = false;
+    }
     if (id == TESS_RECRUIT_IMPA) {
         if (f.interceptSecond && f.interceptHit.body) f.attack.base.atFlags &= ~AT_ON;
         f.interceptHit = {};
@@ -8160,6 +8284,14 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     const bool cleanHit = sweepHit || (!(attack->atFlags & AT_BOUNCED) && hurtbox && hurtbox->actor == receiver &&
         !(hurtbox->acFlags & (AC_HARD | AC_NO_DAMAGE)) && f.attack.info.atHitInfo &&
         !(f.attack.info.atHitInfo->bumperFlags & BUMP_NO_DAMAGE));
+    if (IsCounterpartTechnique(f)) {
+        const auto* contact = f.attack.info.atHitInfo;
+        if (f.credited || attack != &f.attack.base || receiver != f.target || hurtbox != target ||
+            !cleanHit || contact->acHit != attack || contact->acHitInfo != &f.attack.info ||
+            !Tesseract_FieldCleaveBodyTakesDamage(target)) return 0.0f;
+        if (f.action == TESS_ACTION_L40 || f.action == TESS_ACTION_L25) damage += 1.0f;
+        if (f.action == TESS_ACTION_L55) damage += 2.0f;
+    }
     if (f.brightchannelTarget == receiver && !f.burst && !Tesseract_TrialRunning() && attack == &f.attack.base &&
         LightHitDealsDamage(play, receiver)) {
         f.brightchannelTarget = nullptr;
@@ -8488,6 +8620,34 @@ bool AbsorbDeepAnchor(PlayState* play, Fighter& ruto, const Collider* attack, co
     return true;
 }
 
+bool TryCounterpartDodge(PlayState* play, Fighter& f, const Collider* attack, const ColliderInfo* attackInfo,
+                         const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit) {
+    if (receiver != &f.body.base || receiverInfo != &f.body.info || attack->actor != f.target ||
+        !CounterpartOrderTarget(play, f, f.target, TESS_ACTION_L40, true) ||
+        (receiver->acFlags & (AC_NO_DAMAGE | AC_BOUNCED)) || (receiverInfo->bumperFlags & BUMP_NO_DAMAGE) ||
+        attackInfo->toucher.damage <= receiverInfo->bumper.defense ||
+        !GuardBodyContact(play, f, attack, attackInfo, receiver, receiverInfo, hit)) return false;
+    const auto& foe = *reinterpret_cast<const EnTest*>(f.target);
+    if (attack != &foe.swordCollider.base || attackInfo != &foe.swordCollider.info ||
+        foe.swordTellFrame != f.counterpartDodgeTell || play->gameplayFrames - foe.swordATFrame != 1u ||
+        foe.actionFunc != EnTest_SlashDown || foe.meleeWeaponState <= 0) return false;
+    if (f.follow) return true;
+
+    // Move only after the selected sword actually reaches this fighter's body.
+    Vec3f goal = f.actor.world.pos;
+    const s16 side = static_cast<s16>(Actor_WorldYawTowardActor(f.target, &f.actor) + 0x4000);
+    goal.x += Math_SinS(side) * CounterpartDodgeDistance;
+    goal.z += Math_CosS(side) * CounterpartDodgeDistance;
+    if (!Step(play, f.actor, goal, CounterpartDodgeDistance)) return false;
+    f.moving = true;
+    Collider_UpdateCylinder(&f.actor, &f.body);
+    f.evade = 0;
+    f.follow = 2;
+    Tesseract_RecordContribution(f.kit->id, TESS_OUTCOME_GUARD);
+    Spark(play, hit, f.kit->color);
+    return true;
+}
+
 extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
                                       const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f* hit) {
     if (!Tesseract_TrialAllowsReceiver(attack, receiver)) return true;
@@ -8640,6 +8800,10 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         if (f.blockedThreat == threat && !blockAge) {
             if (BiggoronField(f) && f.action == TESS_ACTION_L10 && target != &f.actor) continue;
             return true;
+        }
+        if (IsCounterpartTechnique(f) && f.action == TESS_ACTION_L40 && (f.evade || f.follow)) {
+            if (TryCounterpartDodge(play, f, attack, attackInfo, receiver, receiverInfo, *hit)) return true;
+            continue;
         }
         if (f.evade && target == &f.actor) {
             f.evade = 0;
