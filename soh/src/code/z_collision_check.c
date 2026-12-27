@@ -1790,7 +1790,7 @@ s32 CollisionCheck_SetATvsAC(PlayState* play, Collider* at, ColliderInfo* atInfo
             Tesseract_ObserveWolfosHeavyGuard(play, at, atInfo, ac, acInfo);
         }
         if (atInfo->toucher.dmgFlags & (DMG_SWORD | DMG_HAMMER)) {
-            Tesseract_ObserveOffbeatGuard(play, at, atInfo, ac, acInfo);
+            Tesseract_ObserveWolfosMeleeGuard(play, at, atInfo, ac, acInfo);
         }
     }
     if (!(atInfo->toucherFlags & TOUCH_AT_HITMARK) && ac->colType != COLTYPE_METAL && ac->colType != COLTYPE_WOOD &&
@@ -2706,6 +2706,10 @@ void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collid
             }
         }
     }
+    if (gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx && colAT->shape == COLSHAPE_CYLINDER &&
+        (colAT->atFlags & AT_BOUNCED)) {
+        Tesseract_ObserveFirstThroughCleave(play, colAT);
+    }
     if (gSaveContext.ship.tesseractEnabled && colAT->shape == COLSHAPE_QUAD) {
         const ColliderInfo* info = &((ColliderQuad*)colAT)->info;
         // A nearer contact can clear an earlier guard hit during this attack's scan.
@@ -2714,7 +2718,7 @@ void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collid
                 Tesseract_ObserveWolfosHeavyGuard(play, colAT, info, info->atHit, info->atHitInfo);
             }
             if (info->toucher.dmgFlags & (DMG_SWORD | DMG_HAMMER)) {
-                Tesseract_ObserveOffbeatGuard(play, colAT, info, info->atHit, info->atHitInfo);
+                Tesseract_ObserveWolfosMeleeGuard(play, colAT, info, info->atHit, info->atHitInfo);
             }
         }
         Tesseract_HollowStepProjectile(play, (const ColliderQuad*)colAT);
@@ -2808,6 +2812,15 @@ void CollisionCheck_AT(PlayState* play, CollisionCheckContext* colChkCtx) {
                 continue;
             }
             CollisionCheck_AC(play, colChkCtx, colAT);
+            if (gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx &&
+                colAT->shape == COLSHAPE_QUAD && (colAT->atFlags & AT_TYPE_ENEMY)) {
+                Cylinder16 start;
+                ColliderCylinder* body = Tesseract_WindstepBody(play, colAT, &start);
+                if (body && Tesseract_CreatureDodgeAttackReaches(play, colAT) &&
+                    CollisionCheck_DodgeRewardTrace(colAT, body, &start)) {
+                    Tesseract_WitnessWindstep();
+                }
+            }
             if (dodgeRewardTarget && colAT->actor == dodgeRewardTarget &&
                 (colAT->atFlags & (AT_ON | AT_TYPE_ENEMY | AT_BOUNCED)) == (AT_ON | AT_TYPE_ENEMY) &&
                 GET_PLAYER(play)->actor.colChkInfo.damageTable == NULL &&
@@ -3278,6 +3291,9 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
             collider->actor->colChkInfo.damage = normal;
             skysplitBodyHit = !accumulated && normal > 0 && collider->actor->id == ACTOR_EN_TEST;
             if (normal > accumulated || (accumulated == 255 && damage >= 1.0f)) {
+                if (colChkCtx == &play->colChkCtx) {
+                    Tesseract_ObserveFirstThroughDamage(play, collider, info, accumulated);
+                }
                 Tesseract_ObserveMarkedFocusDamage(play, collider, info, accumulated);
                 Tesseract_ObserveForgeDamage(play, collider, info, accumulated);
                 if (colChkCtx == &play->colChkCtx) {

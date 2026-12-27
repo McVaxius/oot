@@ -75,9 +75,15 @@ bool Tesseract_FieldIsGuarding(PlayState* play, u8 fighter);
 bool Tesseract_LeadShieldBurnReceipt(PlayState* play, const Player* player);
 void Tesseract_CityWallShieldBroken(PlayState* play, Player* player);
 bool Tesseract_FieldActive(PlayState* play);
+ColliderCylinder* Tesseract_WindstepBody(PlayState* play, const Collider* attack, Cylinder16* start);
+void Tesseract_WitnessWindstep();
 bool Tesseract_FieldWindingUp(Actor* target);
 bool Tesseract_FieldTacticMatches(PlayState* play, Actor* target, u8 tactic, u32 attackDamageFlags);
 bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attacker, const Collider* receiver);
+void Tesseract_ObserveFirstThroughCleave(PlayState* play, const Collider* attack);
+void Tesseract_ObserveFirstThroughDamage(PlayState* play, const Collider* receiver, const ColliderInfo* info,
+                                        u8 accumulated);
+u8 Tesseract_FirstThroughDamageBonus(Actor* actor);
 bool Tesseract_NaviMarked(const Actor* target);
 bool Tesseract_DrawNaviForm(PlayState* play, Actor* fairy);
 void Tesseract_FieldOrder(bool focus, bool regroup);

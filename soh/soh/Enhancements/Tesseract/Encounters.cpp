@@ -15,6 +15,7 @@
 #include "soh/ObjectExtension/ObjectExtension.h"
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/ShipInit.hpp"
+#include "soh/frame_interpolation.h"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -43,6 +44,8 @@ void EnFirefly_DiveAttack(EnFirefly* thisx, PlayState* play);
 extern PlayState* gPlayState;
 float OTRGetAspectRatio(void);
 }
+
+static void DrawShallows(PlayState* play);
 
 namespace {
 constexpr u8 NativePackSize = 2;
@@ -139,9 +142,14 @@ constexpr u16 CreatureSightRules = 121;
 constexpr u16 CreatureReturningTidesRules = 176;
 constexpr u16 CreatureBrokenMirrorRules = 170;
 constexpr u16 CreatureWovenCageRules = 165;
+constexpr u16 CreatureShallowskippingRules = 179;
+constexpr u16 CreatureSafeShoreRules = 180;
 constexpr u16 CreatureFallenCrownRules = 160;
 constexpr u16 CreatureSecondThrustRules = 162;
 constexpr u16 CreatureOffbeatRules = 164;
+constexpr u16 CreatureLastWatchRules = 184;
+constexpr u16 CreatureSaltboundRules = 183;
+constexpr u32 SaltboundWetTicks = 120;
 constexpr u16 CreatureGripRules = 174;
 constexpr u32 GripTicks = 90;
 constexpr Color_RGBA8 GripColor{ 239, 156, 86, 255 };
@@ -619,6 +627,18 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_WINDING_THREAD, Forest, "of the Winding Thread",
       "An active slowing tether lets its follow-up reach farther",
       "Block or dodge the first tether to prevent a longer follow-up!" },
+    { TESS_CREATURE_LAST_WATCH, Forest, "of the Last Watch",
+      "Sees through the mist of fallen packmates once alone",
+      "Hide in the mist until the last packmate falls. Solid cover always works!" },
+    { TESS_CREATURE_SALTBOUND, Forest, "Saltbound",
+      "Resists the poison in Twin Needles. Water weakens its guard.",
+      "After Ruto lands a Water hit, strike its guard with your sword!" },
+    { TESS_CREATURE_SHALLOWSKIPPING, Forest, "Shallowskipping",
+      "Hops to supported dry ground after a Water hit leaves shallows",
+      "Watch for its short hop out of the water!" },
+    { TESS_CREATURE_SAFE_SHORE, Forest, "of the Safe Shore",
+      "From dry ground, winds up a dart when you step into its packmate's shallows",
+      "Step back onto dry ground or raise your shield!" },
 };
 
 struct Member {
@@ -833,6 +853,14 @@ struct Encounter {
         s16 gap = 0;
         bool live = false;
     } wovenCage;
+    struct {
+        Actor* pending = nullptr;
+        Vec3f center{}, goal{}, previousLead{}, dartFrom{};
+        f32 radius = 0.0f;
+        u32 hitFrame = 0, opened = 0, drawFrame = 0, leadFrame = 0, dartFrame = 0, hopFrame = 0;
+        bool confirmed = false, wet = false, drew = false, spent = false;
+        bool hop = false, hopAirborne = false, casting = false, previousGround = false, previousWet = false;
+    } shallows;
     u32 unspentWrathFrame = 0;
     u8 unspentWrath = 0;
     bool twinLaneRight = false;
@@ -946,6 +974,14 @@ struct Encounter {
         const Player* recipient = nullptr;
         u32 frame = 0;
     } grip;
+    struct {
+        u32 hitFrame = 0;
+        u32 wetFrame = 0;
+        u32 blockedFrame = 0;
+        bool pending = false;
+        bool wet = false;
+        bool blocked = false;
+    } salt;
     bool burningOath = false;
     bool smokeReleased = false;
     bool iceAbsorbed = false;
@@ -1056,7 +1092,7 @@ bool IsCreatureCast(TesseractCreatureAffix id) {
     if (id == TESS_CREATURE_DRUM_NEEDLE || IsWolfosChannel(id)) return true;
     if (id == TESS_CREATURE_MOTESPUN) return true;
     if (id == TESS_CREATURE_HARVEST_MOON) return true;
-    if (id == TESS_CREATURE_SNARELINE) return true;
+    if (id == TESS_CREATURE_SNARELINE || id == TESS_CREATURE_SAFE_SHORE) return true;
     return IsArcingStoneCast(id) ||
            IsSonicPulseCast(id) || (id >= TESS_CREATURE_GRAVELSPITTING && id <= TESS_CREATURE_RICOCHETING) ||
            IsFollowupCast(id) ||
@@ -1230,9 +1266,13 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureReturningTidesRules && affix.id == TESS_CREATURE_RETURNING_TIDES) continue;
         if (save.rulesVersion < CreatureBrokenMirrorRules && affix.id == TESS_CREATURE_BROKEN_MIRROR) continue;
         if (save.rulesVersion < CreatureWovenCageRules && affix.id == TESS_CREATURE_WOVEN_CAGE) continue;
+        if (save.rulesVersion < CreatureShallowskippingRules && affix.id == TESS_CREATURE_SHALLOWSKIPPING) continue;
+        if (save.rulesVersion < CreatureSafeShoreRules && affix.id == TESS_CREATURE_SAFE_SHORE) continue;
         if (save.rulesVersion < CreatureFallenCrownRules && affix.id == TESS_CREATURE_FALLEN_CROWN) continue;
         if (save.rulesVersion < CreatureSecondThrustRules && affix.id == TESS_CREATURE_SECOND_THRUST) continue;
         if (save.rulesVersion < CreatureOffbeatRules && affix.id == TESS_CREATURE_OFFBEAT) continue;
+        if (save.rulesVersion < CreatureLastWatchRules && affix.id == TESS_CREATURE_LAST_WATCH) continue;
+        if (save.rulesVersion < CreatureSaltboundRules && affix.id == TESS_CREATURE_SALTBOUND) continue;
         if (save.rulesVersion < CreatureGripRules && affix.id == TESS_CREATURE_GRIP) continue;
         if (save.rulesVersion < CreatureSilentHuntRules && affix.id == TESS_CREATURE_SILENT_HUNT) continue;
         if (save.rulesVersion < CreatureRestlessRules && affix.id == TESS_CREATURE_RESTLESS) continue;
@@ -1603,7 +1643,15 @@ void Defeat(void* ptr) {
             current.splitMember = 0;
         }
         --current.remaining;
-        if (!namedLead) PackmateFell(gPlayState, actor);
+        if (!namedLead) {
+            PackmateFell(gPlayState, actor);
+            auto* lead = current.members[0].actor;
+            if (lead && member->prepared && actor->id == ACTOR_EN_WF &&
+                Tesseract_CreatureAffix(lead) == TESS_CREATURE_LAST_WATCH && InRoom(gPlayState, *current.room)) {
+                StartSuffixField(gPlayState, actor, 32, 60);
+                if (current.remaining == 1) Tesseract_CreatureTell(gPlayState, lead);
+            }
+        }
         if (namedLead && InRoom(gPlayState, *current.room)) {
             if (current.affix->id == TESS_CREATURE_LAST_CINDER) StartSuffixField(gPlayState, actor, 32, 55);
             if (current.affix->id == TESS_CREATURE_COLD_WAKE) StartSuffixField(gPlayState, actor, 57, 115);
@@ -1620,6 +1668,8 @@ bool GripWindowLive(PlayState* play);
 bool ReviversBanePursuit(PlayState* play, Actor* wolf);
 void DefenseSparks(PlayState* play, Actor* actor, Color_RGBA8 color);
 void TickBellToll(PlayState* play);
+void TickShallows(PlayState* play);
+bool ShoreLive(PlayState* play);
 
 void Register() {
     auto* gi = GameInteractor::Instance;
@@ -1640,7 +1690,10 @@ void Register() {
     // Filter hooks run after the general defeat hooks that credit XP and recover the party.
     gi->RegisterGameHookForFilter<GameInteractor::OnBossDefeat>([](void*) { return CanAwardGear(gPlayState); },
                                                                AwardBossGear);
+    gi->RegisterGameHook<GameInteractor::OnPlayDrawEnd>([] { DrawShallows(gPlayState); });
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>([](void* ptr) {
+        if (ptr == current.members[0].actor) current.salt = {};
+        if (ptr == current.shallows.pending || ptr == current.members[0].actor) current.shallows = {};
         if (ptr == current.wardNeedle.wearer || ptr == current.wardNeedle.target) current.wardNeedle = {};
         if (ptr == current.brokenPattern.target) current.brokenPattern = {};
         if (ptr == current.hearthGift.wearer || ptr == current.hearthGift.recipient) current.hearthGift = {};
@@ -1726,6 +1779,7 @@ void Register() {
                 grip = {};
             }
         }
+        TickShallows(gPlayState);
         if (current.hearthGift.copy && !HearthGiftActive(gPlayState)) current.hearthGift = {};
         if (current.grip.recipient && !GripWindowLive(gPlayState)) current.grip = {};
         auto& ward = current.wardNeedle;
@@ -1860,6 +1914,41 @@ bool WolfosSight(PlayState* play, const Actor& wolf, const Actor& target) {
     auto focus = wolf.world.pos;
     focus.y += 25.0f;
     return ClearLine(play, focus, target.focus.pos) && ClearLine(play, target.focus.pos, focus);
+}
+
+bool LastWatchSight(PlayState* play, const Actor& wolf, const Actor& target) {
+    if (!WolfosSight(play, wolf, target)) return false;
+    const auto& mist = current.suffixField;
+    if (!mist.ticks || !mist.age) return true;
+    if (current.remaining == 1 && current.count > 1 &&
+        std::all_of(current.members + 1, current.members + current.count,
+                    [](const Member& member) { return member.prepared && member.defeated; })) return true;
+
+    // Clip against the same low mist bank drawn at the latest fallen packmate.
+    const auto& from = wolf.world.pos;
+    const auto& to = target.focus.pos;
+    const f32 dx = to.x - from.x;
+    const f32 dz = to.z - from.z;
+    // Limit the ray to the mist's height before finding the nearest point in XZ.
+    const f32 y = from.y + 25.0f - mist.point.y;
+    const f32 dy = to.y - mist.point.y - y;
+    f32 enter = 0.0f;
+    f32 exit = 1.0f;
+    if (dy == 0.0f) {
+        if (y < 0.0f || y > 54.0f) return true;
+    } else {
+        const f32 bottom = -y / dy;
+        const f32 top = (54.0f - y) / dy;
+        enter = std::max(enter, std::min(bottom, top));
+        exit = std::min(exit, std::max(bottom, top));
+        if (enter > exit) return true;
+    }
+    const f32 length2 = dx * dx + dz * dz;
+    const f32 projection = (mist.point.x - from.x) * dx + (mist.point.z - from.z) * dz;
+    const f32 t = length2 > 0.0f ? std::clamp(projection / length2, enter, exit) : enter;
+    const f32 x = from.x + t * dx - mist.point.x;
+    const f32 z = from.z + t * dz - mist.point.z;
+    return x * x + z * z > mist.radius * mist.radius;
 }
 
 bool SafeFloor(PlayState* play, Vec3f& point, bool stableTerrain = false) {
@@ -3098,6 +3187,27 @@ bool WindingThreadActive(PlayState* play, const Actor* owner) {
 }
 
 void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, CreatureHazard& hazard, int elapsed) {
+    if (id == TESS_CREATURE_SAFE_SHORE) {
+        auto& shore = current.shallows;
+        const auto next = Along(hazard.point, hazard.yaw, SparkSpeed);
+        if (!ShoreLive(play) || (elapsed && play->gameplayFrames - shore.dartFrame != 1u) ||
+            !NeedleStepClear(play, hazard.point, next, 10)) {
+            hazard.ticks = 0;
+            return;
+        }
+        shore.dartFrom = hazard.point;
+        shore.dartFrame = play->gameplayFrames;
+        hazard.point = next;
+        hazard.collider.dim.yShift = -8;
+        Strike(play, hazard, 10, 16, 4, true);
+        if (!hazard.registered) {
+            hazard.ticks = 0;
+            return;
+        }
+        Mark(play, next, { 139, 230, 255, 255 });
+        Mark(play, Along(next, hazard.yaw, -8.0f), { 139, 230, 255, 255 });
+        return;
+    }
     if (id == TESS_CREATURE_DRUM_NEEDLE) {
         const bool pulse = hazard.radiusLimit != 0;
         if (!pulse) {
@@ -3478,6 +3588,22 @@ void TickSuffixField(PlayState* play) {
     --field.ticks;
     const bool cinder = id == TESS_CREATURE_LAST_CINDER;
     const bool wave = id == TESS_CREATURE_FLOOD_MARK || returning;
+    if (id == TESS_CREATURE_LAST_WATCH) {
+        if (age % 3 == 0) {
+            Vec3f rise{ 0.0f, 0.32f, 0.0f };
+            Vec3f still{};
+            Color_RGBA8 cloud{ 182, 205, 211, 154 };
+            Color_RGBA8 edge{ 105, 135, 158, 0 };
+            for (int i = 0; i < 5; ++i) {
+                Vec3f point = Along(field.point, static_cast<s16>(age * 0x1257 + i * 0x3333),
+                                    i ? field.radius * 0.6f : 0.0f);
+                point.y += 16.0f + (i & 1) * 13.0f;
+                EffectSsDust_Spawn(play, 1, &point, &rise, &still, &cloud, &edge, 166, 6,
+                                   std::min<s16>(6, field.ticks + 1), 0);
+            }
+        }
+        return;
+    }
     if (id == TESS_CREATURE_SOOT_RING) {
         if (age % 3 == 0) {
             Vec3f point = Along(field.point, static_cast<s16>(age * 0x3777), static_cast<f32>(4 + age / 2));
@@ -3952,6 +4078,10 @@ extern "C" bool Tesseract_CreatureDodgeAttackReaches(PlayState* play, const Coll
         if (attack == &wolf->colliderSpheres.base) {
             const auto affix = Tesseract_CreatureAffix(attack->actor);
             const u32 frame = play->gameplayFrames;
+            if (affix == TESS_CREATURE_LAST_WATCH) {
+                return CastOwnerActive(play, attack->actor) && FormationCombatLive(play) && !play->roomCtx.status &&
+                       LastWatchSight(play, *attack->actor, GET_PLAYER(play)->actor);
+            }
             if (affix == TESS_CREATURE_LOST_TRAIL) {
                 return CastOwnerActive(play, attack->actor) && FormationCombatLive(play) && !play->roomCtx.status &&
                        WolfosSight(play, *attack->actor, GET_PLAYER(play)->actor);
@@ -4069,6 +4199,12 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
         const auto affix = Tesseract_CreatureAffix(attack->actor);
         const u32 frame = gPlayState->gameplayFrames;
         // Claws registered on the last visible update still need a clear path at contact.
+        if (affix == TESS_CREATURE_LAST_WATCH && attack == &wolf->colliderSpheres.base) {
+            auto* play = gPlayState;
+            return target && CastOwnerActive(play, attack->actor) && FormationCombatLive(play) &&
+                   !play->roomCtx.status && LastWatchSight(play, *attack->actor, GET_PLAYER(play)->actor) &&
+                   (target == &GET_PLAYER(play)->actor || LastWatchSight(play, *attack->actor, *target));
+        }
         if (affix == TESS_CREATURE_LOST_TRAIL && attack == &wolf->colliderSpheres.base) {
             auto* play = gPlayState;
             return target && CastOwnerActive(play, attack->actor) && FormationCombatLive(play) &&
@@ -4118,6 +4254,9 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
                 return false;
             }
             if (current.affix->id == TESS_CREATURE_BURIED_HOOK && !HookRecipient(play, target)) return false;
+            if (current.affix->id == TESS_CREATURE_SAFE_SHORE &&
+                (!ShoreLive(play) || play->gameplayFrames - current.shallows.dartFrame != 1u ||
+                 !NeedleStepClear(play, current.shallows.dartFrom, hazard.point, 10))) return false;
             if (current.affix->id == TESS_CREATURE_CROSSFIRE &&
                 (play->gameplayFrames - current.crossfireFlightFrame != 1u || play->roomCtx.status ||
                  !FormationCombatLive(play) ||
@@ -4150,7 +4289,7 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
                                     : hazard.point;
             if (!ClearLine(play, origin, target->focus.pos)) return false;
             if (current.affix->id == TESS_CREATURE_BURIED_HOOK || current.affix->id == TESS_CREATURE_CROSSFIRE ||
-                Tesseract_CreatureHoardedFire(attack)) {
+                current.affix->id == TESS_CREATURE_SAFE_SHORE || Tesseract_CreatureHoardedFire(attack)) {
                 const auto* player = GET_PLAYER(play);
                 if (target == &player->actor && receiver != &player->cylinder.base &&
                     receiver != &player->shieldQuad.base) return false;
@@ -4669,12 +4808,36 @@ extern "C" bool Tesseract_OffbeatOwnerActive(PlayState* play, const Actor* actor
     return play && CastOwnerActive(play, actor) && Tesseract_CreatureAffix(actor) == TESS_CREATURE_OFFBEAT;
 }
 
-extern "C" void Tesseract_ObserveOffbeatGuard(PlayState* play, const Collider* attack,
+static bool SaltboundLive(PlayState* play, const Actor* actor) {
+    return play && actor && actor->id == ACTOR_EN_WF && !play->roomCtx.status &&
+           gSaveContext.ship.tesseract.rulesVersion >= CreatureSaltboundRules &&
+           Tesseract_CreatureAffix(actor) == TESS_CREATURE_SALTBOUND && CastOwnerActive(play, actor) &&
+           FormationCombatLive(play);
+}
+
+static bool SaltboundWet(PlayState* play, const Actor* actor) {
+    const auto& salt = current.salt;
+    return salt.wet && SaltboundLive(play, actor) && play->gameplayFrames != salt.wetFrame &&
+           play->gameplayFrames - salt.wetFrame <= SaltboundWetTicks;
+}
+
+extern "C" bool Tesseract_SaltboundGuardBreak(PlayState* play, Actor* actor) {
+    auto& salt = current.salt;
+    if (!play || !salt.blocked || salt.blockedFrame != play->gameplayFrames || !SaltboundWet(play, actor) ||
+        reinterpret_cast<const EnWf*>(actor)->action != WOLFOS_ACTION_BLOCKING) return false;
+    salt = {};
+    Tesseract_CreatureTell(play, actor);
+    return true;
+}
+
+extern "C" void Tesseract_ObserveWolfosMeleeGuard(PlayState* play, const Collider* attack,
                                                const ColliderInfo* attackInfo, const Collider* receiver,
                                                const ColliderInfo* receiverInfo) {
     auto* actor = receiver->actor;
     const auto* player = GET_PLAYER(play);
-    if (!player || !actor || actor->id != ACTOR_EN_WF || !Tesseract_OffbeatOwnerActive(play, actor) ||
+    const bool offbeat = actor && actor->id == ACTOR_EN_WF && Tesseract_OffbeatOwnerActive(play, actor);
+    if (!player || !actor || actor->id != ACTOR_EN_WF ||
+        (!offbeat && (!(attackInfo->toucher.dmgFlags & DMG_SWORD) || !SaltboundWet(play, actor))) ||
         attack->actor != &player->actor || receiver->ac != &player->actor || attack->at != actor ||
         !(attackInfo->toucherFlags & TOUCH_HIT) || !(attackInfo->toucher.dmgFlags & (DMG_SWORD | DMG_HAMMER)) ||
         (attack->atFlags & (AT_TYPE_PLAYER | AT_HIT | AT_BOUNCED)) != (AT_TYPE_PLAYER | AT_HIT | AT_BOUNCED) ||
@@ -4690,7 +4853,12 @@ extern "C" void Tesseract_ObserveOffbeatGuard(PlayState* play, const Collider* a
 
     for (const auto& quad : player->meleeWeaponQuads) {
         if (attack == &quad.base && attackInfo == &quad.info) {
-            wolf.offbeatPhase = WOLFOS_OFFBEAT_GUARDED;
+            if (offbeat) {
+                wolf.offbeatPhase = WOLFOS_OFFBEAT_GUARDED;
+            } else {
+                current.salt.blockedFrame = play->gameplayFrames;
+                current.salt.blocked = true;
+            }
             return;
         }
     }
@@ -7592,7 +7760,7 @@ bool OpenfieldRange(Vec3f feet, const Actor& target) {
            std::fabs(feet.y - target.world.pos.y) <= OpenfieldMaxHeight;
 }
 
-bool WolfosLaneUnoccupied(PlayState* play, Actor* wolf, Vec3f from, Vec3f to);
+bool WolfosLaneUnoccupied(PlayState* play, Actor* wolf, Vec3f from, Vec3f to, bool leavingContact = false);
 
 // Screen the entire leg before committing and again from the actual feet before each movement.
 bool RunningTrackLane(PlayState* play, Actor* wolf, Vec3f from, Vec3f to) {
@@ -7613,7 +7781,7 @@ bool RunningTrackLane(PlayState* play, Actor* wolf, Vec3f from, Vec3f to) {
     return WolfosLaneUnoccupied(play, wolf, from, to);
 }
 
-bool WolfosLaneUnoccupied(PlayState* play, Actor* wolf, Vec3f from, Vec3f to) {
+bool WolfosLaneUnoccupied(PlayState* play, Actor* wolf, Vec3f from, Vec3f to, bool leavingContact) {
     // Dynamic actors can occupy an otherwise clear stretch of static floor.
     const f32 dx = to.x - from.x;
     const f32 dz = to.z - from.z;
@@ -7626,6 +7794,7 @@ bool WolfosLaneUnoccupied(PlayState* play, Actor* wolf, Vec3f from, Vec3f to) {
             const f32 z = other->world.pos.z - from.z;
             const f32 t = std::clamp((x * dx + z * dz) / (dx * dx + dz * dz), 0.0f, 1.0f);
             const f32 clearance = 30.0f + std::max(18.0f, static_cast<f32>(other->colChkInfo.cylRadius));
+            if (leavingContact && t == 0.0f && SQ(x - dx) + SQ(z - dz) >= SQ(clearance)) continue;
             if (SQ(x - dx * t) + SQ(z - dz * t) < SQ(clearance)) return false;
         }
     }
@@ -7737,7 +7906,8 @@ bool WolfosCover(PlayState* play, Vec3f eye, Vec3f feet) {
 TesseractPackOrder WolfosSightOrder(PlayState* play, Actor* wolf, bool ready, Vec3f& destination) {
     auto& sight = current.sight;
     auto& native = *reinterpret_cast<EnWf*>(wolf);
-    const bool lost = current.affix->id == TESS_CREATURE_LOST_TRAIL;
+    const bool watch = current.affix->id == TESS_CREATURE_LAST_WATCH;
+    const bool lost = watch || current.affix->id == TESS_CREATURE_LOST_TRAIL;
     const bool jumping = lost && native.action == WOLFOS_ACTION_TURN_TOWARDS_PLAYER &&
                          !(wolf->flags & ACTOR_FLAG_ATTACHED_TO_ARROW);
     if (!CastOwnerActive(play, wolf) || !FormationCombatLive(play) || play->roomCtx.status || wolf->freezeTimer ||
@@ -7747,7 +7917,7 @@ TesseractPackOrder WolfosSightOrder(PlayState* play, Actor* wolf, bool ready, Ve
     }
     auto& player = GET_PLAYER(play)->actor;
     if (lost) {
-        if (WolfosSight(play, *wolf, player)) {
+        if (watch ? LastWatchSight(play, *wolf, player) : WolfosSight(play, *wolf, player)) {
             sight.bearing = Actor_WorldYawTowardActor(wolf, &player);
             sight.seen = true;
             sight.ticks = 0;
@@ -8361,7 +8531,8 @@ extern "C" TesseractPackOrder Tesseract_CreaturePackOrder(PlayState* play, Actor
     Actor* named = current.members[0].actor;
     const auto terrainAffix = Tesseract_CreatureAffix(named);
     if (actor && actor == named && actor->id == ACTOR_EN_WF &&
-        (terrainAffix == TESS_CREATURE_SHELTERING || terrainAffix == TESS_CREATURE_LOST_TRAIL)) {
+        (terrainAffix == TESS_CREATURE_SHELTERING || terrainAffix == TESS_CREATURE_LOST_TRAIL ||
+         terrainAffix == TESS_CREATURE_LAST_WATCH)) {
         return WolfosSightOrder(play, actor, ready, *destination);
     }
     if (actor && actor == named && actor->id == ACTOR_EN_WF && terrainAffix == TESS_CREATURE_SILENT_HUNT) {
@@ -8939,6 +9110,320 @@ extern "C" void Tesseract_WindingThreadBegin(PlayState* play, const Actor* actor
     if (!current.windingThread.followup) current.windingThread = {};
 }
 
+namespace {
+constexpr f32 ShallowDepth = 5.0f;
+constexpr u32 ShallowLifetime = 150;
+constexpr u32 ShallowRecoveryTicks = 55;
+constexpr f32 ShallowHopDistance = 55.0f;
+constexpr f32 ShallowHopSpeed = 7.0f;
+
+// A residual, room-local Water field on verified dry support.
+bool ShoreLive(PlayState* play) {
+    if (!play || !current.affix || play->roomCtx.status) return false;
+    const auto id = current.affix->id;
+    return (id == TESS_CREATURE_SHALLOWSKIPPING || id == TESS_CREATURE_SAFE_SHORE) &&
+           CastOwnerActive(play, current.members[0].actor) && FormationCombatLive(play);
+}
+
+bool ShoreFloor(PlayState* play, const Vec3f& point) {
+    auto foot = point;
+    if (!SafeFloor(play, foot, true) || std::fabs(foot.y - point.y) > 1.0f) return false;
+    WaterBox* water = nullptr;
+    f32 surface = foot.y;
+    return !WaterBox_GetSurface1(play, &play->colCtx, foot.x, foot.z, &surface, &water) || surface < foot.y;
+}
+
+bool ShorePuddleLive(PlayState* play) {
+    return ShoreLive(play) && current.shallows.wet &&
+           play->gameplayFrames - current.shallows.opened < ShallowLifetime;
+}
+
+bool ShoreGrounded(PlayState* play, const Actor* actor) {
+    return actor && (actor->bgCheckFlags & (BGCHECKFLAG_GROUND | BGCHECKFLAG_WATER)) == BGCHECKFLAG_GROUND &&
+           ShoreFloor(play, actor->world.pos);
+}
+
+f32 ShoreDepth(PlayState* play, const Actor* actor) {
+    if (!ShorePuddleLive(play) || !ShoreGrounded(play, actor)) return 0.0f;
+    const auto& center = current.shallows.center;
+    const f32 dx = actor->world.pos.x - center.x;
+    const f32 dz = actor->world.pos.z - center.z;
+    const f32 depth = center.y + ShallowDepth - actor->world.pos.y;
+    return dx * dx + dz * dz < SQ(current.shallows.radius * 0.98f) && depth > 0.0f && depth <= ShallowDepth + 1.0f
+               ? depth : 0.0f;
+}
+
+bool ShorePuddleSupport(PlayState* play, const Vec3f& center, f32 radius) {
+    if (!ShoreFloor(play, center)) return false;
+    auto middle = center;
+    middle.y += ShallowDepth;
+    for (s32 i = 0; i < 16; ++i) {
+        for (f32 reach : { radius * 0.5f, radius }) {
+            auto sample = Along(center, static_cast<s16>(i * 0x1000), reach);
+            if (!ShoreFloor(play, sample)) return false;
+            sample.y += ShallowDepth;
+            if (!ClearLine(play, middle, sample)) return false;
+        }
+    }
+    return true;
+}
+
+bool ShoreBodyLane(PlayState* play, Actor* actor, Vec3f start, Vec3f goal) {
+    const f32 distance = Math_Vec3f_DistXZ(&start, &goal);
+    if (distance <= 0.01f || distance > 63.0f || !WolfosLaneUnoccupied(play, actor, start, goal, true)) return false;
+    const s16 yaw = Math_Vec3f_Yaw(&start, &goal);
+    const s32 count = static_cast<s32>(std::ceil(distance / 5.0f));
+    for (s32 i = 0; i <= count; ++i) {
+        auto middle = i == count ? goal : Along(start, yaw, distance * static_cast<f32>(i) / static_cast<f32>(count));
+        for (const f32 side : { -30.0f, 0.0f, 30.0f }) {
+            if (!ShoreFloor(play, Along(middle, static_cast<s16>(yaw + 0x4000), side))) return false;
+        }
+        for (f32 height : { 31.0f, 55.0f, 79.0f }) {
+            auto check = middle;
+            check.y += height;
+            if (BgCheck_SphVsFirstPoly(&play->colCtx, &check, 29.0f)) return false;
+        }
+    }
+    return true;
+}
+
+bool ShoreCueDrawn(PlayState* play) {
+    const auto& puddle = current.shallows;
+    return puddle.drew && play->gameplayFrames - puddle.drawFrame <= 1u;
+}
+
+} // namespace
+
+// The display-list macros redeclare the engine interpolation functions in their enclosing namespace.
+static void DrawShallows(PlayState* play) {
+    auto& puddle = current.shallows;
+    if (!ShorePuddleLive(play)) return;
+    auto surface = puddle.center;
+    surface.y += ShallowDepth;
+    if (!CreatureCueVisible(play, surface, 1.0f) || !ClearLine(play, play->view.eye, surface)) return;
+
+    auto* gfx = play->state.gfxCtx;
+    constexpr s32 Sides = 16;
+    auto* verts = static_cast<Vtx*>(Graph_Alloc(gfx, (1 + 3 * Sides) * sizeof(Vtx)));
+    if (!verts) return;
+    const auto age = (play->gameplayFrames - puddle.opened) % 24u;
+    const f32 ripple = (0.22f + static_cast<f32>(age) * 0.028f) * puddle.radius;
+    verts[0] = {};
+    for (s32 i = 0; i < Sides; ++i) {
+        const s16 yaw = static_cast<s16>(i * 0x1000);
+        const f32 radii[] = { puddle.radius, ripple, ripple + 2.0f };
+        for (s32 band = 0; band < ARRAY_COUNT(radii); ++band) {
+            const auto point = Along(Vec3f{}, yaw, radii[band]);
+            auto& vertex = verts[1 + band * Sides + i];
+            vertex = {};
+            vertex.v.ob[0] = static_cast<s16>(std::lround(point.x));
+            vertex.v.ob[1] = band == 0 ? 0 : 1;
+            vertex.v.ob[2] = static_cast<s16>(std::lround(point.z));
+        }
+    }
+
+    MtxF translation{};
+    SkinMatrix_SetTranslate(&translation, surface.x, surface.y, surface.z);
+    Mtx* matrix = SkinMatrix_MtxFToNewMtx(gfx, &translation);
+    if (!matrix) return;
+    OPEN_DISPS(gfx);
+    Gfx_SetupDL_25Xlu(gfx);
+    gSPMatrix(POLY_XLU_DISP++, matrix, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gSPClearGeometryMode(POLY_XLU_DISP++, G_LIGHTING | G_FOG | G_CULL_BOTH);
+    gDPSetRenderMode(POLY_XLU_DISP++, G_RM_PASS, G_RM_AA_ZB_XLU_SURF2);
+    gDPSetCombineMode(POLY_XLU_DISP++, G_CC_PRIMITIVE, G_CC_PASS2);
+    gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 59, 179, 231, 148);
+    gSPVertex(POLY_XLU_DISP++, reinterpret_cast<uintptr_t>(verts), 1 + Sides, 0);
+    for (s32 i = 0; i < Sides; ++i) {
+        gSP1Triangle(POLY_XLU_DISP++, 0, 1 + i, 1 + (i + 1) % Sides, 0);
+    }
+    gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 194, 242, 255, 164 - 5 * age);
+    gSPVertex(POLY_XLU_DISP++, reinterpret_cast<uintptr_t>(verts + 1 + Sides), 2 * Sides, 0);
+    for (s32 i = 0; i < Sides; ++i) {
+        const s32 next = (i + 1) % Sides;
+        gSP2Triangles(POLY_XLU_DISP++, i, next, i + Sides, 0, next, next + Sides, i + Sides, 0);
+    }
+    Gfx_SetupDL_25Xlu(gfx);
+    CLOSE_DISPS(gfx);
+    puddle.drew = true;
+    puddle.drawFrame = play->gameplayFrames;
+}
+
+namespace {
+void TickShallows(PlayState* play) {
+    auto& puddle = current.shallows;
+    if (!ShoreLive(play) || (puddle.wet && !ShorePuddleLive(play))) {
+        puddle = {};
+        return;
+    }
+    auto* target = puddle.pending;
+    if (!target) return;
+    const auto* member = Find(target);
+    const u32 age = play->gameplayFrames - puddle.hitFrame;
+    if (!member || target != LivePackMember(*member) || (age && !puddle.confirmed) || age > ShallowRecoveryTicks) {
+        puddle = {};
+        return;
+    }
+    if (!puddle.confirmed || !PackMovementReady(target) || !ShoreGrounded(play, target)) return;
+    const auto point = target->world.pos;
+    puddle = {};
+    for (const f32 radius : { 32.0f, 28.0f, 24.0f }) {
+        if (!ShorePuddleSupport(play, point, radius)) continue;
+        puddle.center = point;
+        puddle.radius = radius;
+        puddle.wet = true;
+        puddle.opened = play->gameplayFrames;
+        return;
+    }
+}
+
+bool ShoreCastPose(PlayState* play, const Actor* owner, s16 yaw) {
+    const auto* lead = RiphunterFighter(play, TESS_RECRUIT_NONE);
+    if (!owner || !ShorePuddleLive(play) || !ShoreCueDrawn(play) || owner->freezeTimer ||
+        !ShoreGrounded(play, owner) || ShoreDepth(play, owner) > 0.0f || ShoreDepth(play, lead) <= 0.0f) return false;
+    auto from = CastMuzzle(*owner);
+    auto to = lead->world.pos;
+    to.y += 27.0f;
+    const f32 distance = Math_Vec3f_DistXZ(&from, &to);
+    const s16 bearing = Math_Vec3f_Yaw(&from, &to);
+    return distance >= 50.0f && distance <= 152.0f && std::fabs(from.y - to.y) <= 20.0f &&
+           std::abs(static_cast<s16>(bearing - yaw)) <= 0x500 && ClearLine(play, from, to) &&
+           NeedleStepClear(play, from, Along(from, yaw, SparkSpeed), 10);
+}
+} // namespace
+
+extern "C" f32 Tesseract_TwinNeedlePoison(PlayState* play, Actor* target, f32 potency) {
+    if (!play || !target || target->id != ACTOR_EN_WF ||
+        gSaveContext.ship.tesseract.rulesVersion < CreatureSaltboundRules ||
+        !Tesseract_IsEncounterMember(target)) return potency;
+    const int resistance = SaltboundLive(play, target) ? 50 : 0;
+    DefenseSparks(play, target, PoisonColor);
+    return Tesseract_ResistDamageWithSteady(potency, resistance, nullptr);
+}
+
+extern "C" void Tesseract_ObserveWolfosWaterHit(PlayState* play, Actor* target) {
+    if (SaltboundLive(play, target)) {
+        current.salt.hitFrame = play->gameplayFrames;
+        current.salt.pending = true;
+        return;
+    }
+    if (!ShoreLive(play) || !target || target->id != ACTOR_EN_WF || !target->colChkInfo.health ||
+        target->room != current.room->room || !ShoreGrounded(play, target)) return;
+    auto& puddle = current.shallows;
+    const auto* member = Find(target);
+    if (!member || target != LivePackMember(*member) || puddle.pending || puddle.wet ||
+        (current.affix->id == TESS_CREATURE_SHALLOWSKIPPING ? member != &current.members[0]
+                                                          : member == &current.members[0])) return;
+    puddle.pending = target;
+    puddle.hitFrame = play->gameplayFrames;
+}
+
+extern "C" void Tesseract_ConfirmWolfosWaterHit(PlayState* play, Actor* target, u8 previousHealth) {
+    auto& salt = current.salt;
+    if (salt.pending && target == current.members[0].actor && SaltboundLive(play, target)) {
+        salt.pending = false;
+        if (salt.hitFrame == play->gameplayFrames && target->colChkInfo.health &&
+            target->colChkInfo.health < previousHealth) {
+            salt.wet = true;
+            salt.wetFrame = play->gameplayFrames;
+            DefenseSparks(play, target, { 132, 224, 255, 255 });
+        }
+        return;
+    }
+    auto& puddle = current.shallows;
+    if (target == puddle.pending && play->gameplayFrames == puddle.hitFrame &&
+        target->colChkInfo.health && target->colChkInfo.health < previousHealth) puddle.confirmed = true;
+}
+
+extern "C" bool Tesseract_BeginShallowHop(PlayState* play, Actor* actor, s16* yaw) {
+    auto& puddle = current.shallows;
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_SHALLOWSKIPPING || puddle.spent ||
+        !ShoreCueDrawn(play) || !PackMovementReady(actor) || ShoreDepth(play, actor) <= 0.0f) return false;
+    auto feet = actor->world.pos;
+    const s16 away = Math_Vec3f_DistXZ(&puddle.center, &feet) > 1.0f ? Math_Vec3f_Yaw(&puddle.center, &feet)
+                                                                    : actor->yawTowardsPlayer + 0x8000;
+    for (s32 i = 0; i < 8; ++i) {
+        const s16 direction = static_cast<s16>(away + i * 0x2000);
+        auto goal = Along(feet, direction, ShallowHopDistance);
+        if (Math_Vec3f_DistXZ(&goal, &puddle.center) < puddle.radius + 20.0f ||
+            !ShoreBodyLane(play, actor, feet, goal)) continue;
+        puddle.goal = goal;
+        puddle.hop = true;
+        puddle.hopFrame = play->gameplayFrames;
+        puddle.spent = true;
+        *yaw = direction;
+        return true;
+    }
+    return false;
+}
+
+extern "C" f32 Tesseract_ShallowHopSpeed(PlayState* play, Actor* actor) {
+    auto& puddle = current.shallows;
+    if (!puddle.hop) return 0.0f;
+    if (!ShorePuddleLive(play) || actor->freezeTimer || play->gameplayFrames - puddle.hopFrame != 1u) {
+        puddle.hop = false;
+        return 0.0f;
+    }
+    puddle.hopFrame = play->gameplayFrames;
+    const f32 stepScale = static_cast<f32>(R_UPDATE_RATE) * 0.5f;
+    auto foot = actor->world.pos;
+    foot.y = puddle.goal.y;
+    const auto& displacement = actor->colChkInfo.displacement;
+    const f32 left = Math_Vec3f_DistXZ(&foot, &puddle.goal);
+    if (left <= 1.0f) return 0.0f;
+    if (stepScale <= 0.0f || displacement.x != 0.0f || displacement.z != 0.0f ||
+        !ShoreBodyLane(play, actor, foot, puddle.goal)) {
+        puddle.hop = false;
+        return 0.0f;
+    }
+    actor->world.rot.y = Math_Vec3f_Yaw(&foot, &puddle.goal);
+    return std::min(ShallowHopSpeed, left / stepScale);
+}
+
+extern "C" bool Tesseract_ShallowHopContinue(PlayState* play, Actor* actor) {
+    auto& puddle = current.shallows;
+    if (actor->bgCheckFlags & (BGCHECKFLAG_WALL | BGCHECKFLAG_CEILING)) puddle.hop = false;
+    if (!(actor->bgCheckFlags & BGCHECKFLAG_GROUND)) {
+        puddle.hopAirborne = true;
+        return true;
+    }
+    if (!puddle.hopAirborne && actor->velocity.y > 0.0f && puddle.hop) return true;
+    if (puddle.hop && puddle.hopAirborne && ShorePuddleLive(play) && ShoreGrounded(play, actor) &&
+        ShoreDepth(play, actor) == 0.0f && Math_Vec3f_DistXZ(&actor->world.pos, &puddle.goal) <= 4.0f) {
+        Tesseract_CreatureTell(play, actor);
+    }
+    puddle.hop = false;
+    return false;
+}
+
+extern "C" bool Tesseract_BeginSafeShore(PlayState* play, Actor* actor, s16* yaw) {
+    auto& puddle = current.shallows;
+    if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_SAFE_SHORE || puddle.spent || !ShorePuddleLive(play)) return false;
+    const auto* lead = RiphunterFighter(play, TESS_RECRUIT_NONE);
+    if (!ShoreCueDrawn(play) || !ShoreGrounded(play, lead)) {
+        puddle.previousGround = false;
+        return false;
+    }
+    auto now = lead->world.pos;
+    const bool wet = ShoreDepth(play, lead) > 0.0f;
+    const f32 step = Math_Vec3f_DistXZ(&now, &puddle.previousLead);
+    const bool entered = puddle.previousGround && !puddle.previousWet && wet &&
+                         play->gameplayFrames - puddle.leadFrame == 1u && step > 0.1f && step <= 18.0f;
+    puddle.previousGround = true;
+    puddle.previousWet = wet;
+    puddle.previousLead = now;
+    puddle.leadFrame = play->gameplayFrames;
+    if (!entered || !PackMovementReady(actor) || play->gameplayFrames - puddle.opened >= ShallowLifetime - 22u) {
+        return false;
+    }
+    const s16 bearing = Math_Vec3f_Yaw(&actor->world.pos, &now);
+    if (!ShoreCastPose(play, actor, bearing)) return false;
+    puddle.spent = true;
+    puddle.casting = true;
+    *yaw = bearing;
+    return true;
+}
+
 extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 yaw) {
     const auto id = Tesseract_CreatureAffix(actor);
     if (!IsCreatureCast(id) || !CastOwnerActive(play, actor) || actor->freezeTimer ||
@@ -8963,6 +9448,7 @@ extern "C" bool Tesseract_CreatureCastReady(PlayState* play, Actor* actor, s16 y
         }
         return true;
     }
+    if (id == TESS_CREATURE_SAFE_SHORE) return current.shallows.casting && ShoreCastPose(play, actor, yaw);
     if (id == TESS_CREATURE_BURIED_HOOK) return HookLane(play, actor, yaw, distance);
     if (IsWolfosChannel(id)) {
         if (distance < 45.0f || distance > 170.0f || !ClearLine(play, start, aim) ||
@@ -9276,7 +9762,15 @@ extern "C" void Tesseract_CreatureHazard(PlayState* play, Actor* actor, s16 yaw)
         }
         auto origin = CastMuzzle(*actor);
         auto& lead = GET_PLAYER(play)->actor;
-        if (IsLaneCast(id)) {
+        if (id == TESS_CREATURE_SAFE_SHORE) {
+            const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+            if (wolf.action != WOLFOS_ACTION_AFFIX || wolf.affixTicks != wolf.affixActiveTicks ||
+                wolf.affixYaw != yaw) return;
+            current.shallows.casting = false;
+            if (StartHazard(play, actor, hazards[0], origin, yaw, 10)) {
+                Audio_PlayActorSound2(actor, NA_SE_IT_ARROW_SHOT);
+            }
+        } else if (IsLaneCast(id)) {
             const s16 lane = id == TESS_CREATURE_TWIN_LANES ? TwinLaneYaw(yaw) : yaw;
             StartHazard(play, actor, hazards[0], origin, lane, LaneCastFlightTicks);
         } else if (IsFollowupCast(id)) {
@@ -9628,6 +10122,7 @@ extern "C" void Tesseract_UpdateCreatureHazards(PlayState* play, Actor* actor) {
         --hazard.ticks;
         auto point = hazard.point;
         switch (id) {
+            case TESS_CREATURE_SAFE_SHORE:
             case TESS_CREATURE_DRUM_NEEDLE:
             case TESS_CREATURE_TWIN_LANES:
             case TESS_CREATURE_UNSPENT_WRATH:
@@ -9856,6 +10351,9 @@ extern "C" f32 Tesseract_CreatureElementSpeed(PlayState* play, const Actor* figh
 }
 
 extern "C" f32 Tesseract_CreatureTerrainSpeed(PlayState* play, const Actor* fighter) {
+    if (fighter && fighter->id == ACTOR_PLAYER && ShoreDepth(play, fighter) > 0.0f) {
+        return ResistMovementSlow(play, fighter, 0.85f);
+    }
     const auto id = Tesseract_CreatureAffix(current.members[0].actor);
     const auto& hazard = current.hazards[0];
     if (!hazard.ticks || hazard.elapsed < 4 ||

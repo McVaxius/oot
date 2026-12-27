@@ -114,7 +114,7 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Warded lethal spell protection", "Flank step Slow resist", "Moving target aim", "Missed heavy recovery", "Pivot stagger",
                                    "Protected ally stagger", "Alternating hammer stagger", "Wet-target guard Water resist", "Shadow flank aim",
                                    "Shared flank stagger", "Revealed cloak Shadow resistance", "Charge dodge ranged guard",
-                                   "Recovered Brace chip", "Tether shield against knockback" };
+                                   "Recovered Brace chip", "Tether shield against knockback", "Needle flight", "Party melee damage" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
 
 enum AffixTier : u8 { Basic, Common, Uncommon, Magic, Rare, Legendary, Artifact };
@@ -161,7 +161,7 @@ enum class Stream : u32 {
     BossShieldRelayPrefix = 130, BossForgeRhythmPrefix = 131, BossTideguardPrefix = 132,
     BossDuskThreadPrefix = 133, BossLeadFromFlankPrefix = 134, BossPriceOfArmorSuffix = 135,
     BossBreachwornPrefix = 136, MinibossUngroundedPrefix = 137, BossLanternWatchSuffix = 138, BossQuietPathSuffix = 139,
-    BossMendedShieldSuffix = 140, BossDeepAnchorPrefix = 141
+    BossMendedShieldSuffix = 140, BossDeepAnchorPrefix = 141, BossWindstepPrefix = 142, BossFirstThroughPrefix = 143
 };
 constexpr u16 DodgeRewardRules = 137;
 constexpr u8 EdgeKeeperId = 67;
@@ -187,6 +187,8 @@ constexpr u8 SkysplitId = static_cast<u8>(MagicPrefix::Skysplit);
 constexpr u8 EarlyParryId = 55;
 constexpr u16 WardNeedleRules = 102;
 constexpr u8 WardNeedleId = 47;
+constexpr u16 WindstepRules = 181;
+constexpr u8 WindstepId = 80;
 constexpr u16 StingturnRules = 81;
 constexpr u8 StingturnId = 54;
 constexpr u16 EmptyHallRules = 78;
@@ -337,6 +339,8 @@ constexpr u8 MendedShieldId = 44;
 constexpr u16 MendedShieldRules = 177;
 constexpr u16 ForgeFollowupRules = 120;
 constexpr u8 RelayCleaveId = 52;
+constexpr u16 FirstThroughRules = 182;
+constexpr u8 FirstThroughId = 43;
 constexpr u8 TremorMailId = 56;
 constexpr u16 ForgeDefenseRules = 122;
 constexpr u8 RooksTradeId = 76;
@@ -601,6 +605,11 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         "Relay Cleave", "Stagger +4 ticks", RelayCleaveStagger, BaseBit(TESS_FORGE_GREATBLADE), Rare,
     };
     if (prefix == RelayCleaveId) return &relayCleave;
+    static constexpr PrefixEntry firstThrough{
+        "First Through", "Two guard opens: party melee +2", FirstThroughDamage, BaseBit(TESS_FORGE_GREATBLADE),
+        Legendary,
+    };
+    if (prefix == FirstThroughId) return &firstThrough;
     static constexpr PrefixEntry tremorMail{
         "Tremor Mail", "Counter damage +1", TremorMailImpact, BaseBit(TESS_FORGE_PLATE), Rare,
     };
@@ -634,6 +643,11 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         WardNeedleSpellResistance, BaseBit(TESS_NEEDLE_SET), Rare,
     };
     if (prefix == WardNeedleId) return &wardNeedle;
+    static constexpr PrefixEntry windstep{
+        "Windstep", "Smoke Feint clean dodge: next needle reaches farther",
+        WindstepFlight, BaseBit(TESS_NEEDLE_SET), Rare,
+    };
+    if (prefix == WindstepId) return &windstep;
     static constexpr PrefixEntry stingturn{
         "Stingturn", "Needle interrupt: recast +12f",
         StingturnRecastDelay, BaseBit(TESS_NEEDLE_SET), Rare,
@@ -728,7 +742,7 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
     if (prefix == DuellingMantleId && copy.tier[0] != Legendary) return false;
     if (prefix == CounterweightId && copy.tier[0] != Rare) return false;
     if (prefix == ShieldRelayId && copy.tier[0] != Rare) return false;
-    if (prefix == TideguardId && copy.tier[0] != Rare) return false;
+    if ((prefix == TideguardId || prefix == WindstepId) && copy.tier[0] != Rare) return false;
     if (prefix == EdgeKeeperId && copy.tier[0] != Legendary) return false;
     if ((prefix == HammersongId || prefix == PaleNotchId) && copy.tier[0] != Legendary) return false;
     if (prefix == QuietLensId && copy.tier[0] != Legendary) return false;
@@ -742,6 +756,7 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
     if ((prefix == HammerbeatId || prefix == SplitGuardId) && copy.tier[0] != Rare) return false;
     if ((prefix == LastSlagId || prefix == IronRepriseId) && copy.tier[0] != Legendary) return false;
     if (prefix == RelayCleaveId && copy.tier[0] != Rare) return false;
+    if (prefix == FirstThroughId && copy.tier[0] != Legendary) return false;
     if (prefix == CircleGuardId && copy.tier[0] != Rare) return false;
     if (prefix == TremorMailId && (copy.tier[0] != Rare || copy.affix[0] != Armor || copy.affix[1] || copy.affix[2])) {
         return false;
@@ -1920,6 +1935,12 @@ u32 WornRelayCleaveCopy() {
     return copy && copy->prefix == RelayCleaveId && ValidPrefix(*copy, RelayCleaveId) ? copy->id : 0;
 }
 
+u32 WornFirstThroughCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < FirstThroughRules) return 0;
+    const auto* copy = Worn(TESS_RECRUIT_BIGGORON, TESS_MAIN_HAND);
+    return copy && copy->prefix == FirstThroughId && ValidPrefix(*copy, FirstThroughId) ? copy->id : 0;
+}
+
 u32 WornTremorMailCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ForgeFollowupRules) return 0;
     const auto* copy = Worn(TESS_RECRUIT_DARUNIA, TESS_BODY);
@@ -2097,6 +2118,14 @@ u32 WornRedoubtCopy() {
     const auto* shield = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
     return shield && shield->suffix == RedoubtId && ValidSuffix(*shield, RedoubtId) ? shield->id : 0;
 }
+u32 WornWindstepCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < WindstepRules) return 0;
+    const auto* needles = Worn(TESS_RECRUIT_SHEIK, TESS_MAIN_HAND);
+    return needles && needles->prefix == WindstepId && ValidPrefix(*needles, WindstepId) &&
+                   (!needles->suffix || ValidSuffix(*needles, needles->suffix)) && ValidNamedDrawbackRoll(*needles, true)
+               ? needles->id : 0;
+}
+
 u32 WornWardNeedleCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < WardNeedleRules) return 0;
     const auto* needles = Worn(TESS_RECRUIT_SHEIK, TESS_MAIN_HAND);
@@ -2296,6 +2325,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->suffix == SlowAndSureId) ClearSlowAndSure();
         if (prior != c && prior->suffix == MendedShieldId) ClearMendedShield();
         if (prior != c && prior->prefix == RelayCleaveId) ClearRelayCleave();
+        if (prior != c && prior->prefix == FirstThroughId) ClearFirstThrough();
         if (prior != c && prior->prefix == TremorMailId) ClearTremorMail();
         if (prior != c && prior->suffix == RooksTradeId) ClearRooksTrade();
         if (prior != c && prior->suffix == HeldSparkId) ClearHeldSpark();
@@ -2315,6 +2345,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->suffix == LanternWatchId) ClearLanternWatch();
         if (prior != c && prior->prefix == DuskThreadId) ClearDuskThread();
         if (prior != c && prior->prefix == WardNeedleId) ClearWardNeedle();
+        if (prior != c && prior->prefix == WindstepId) ClearWindstep();
         if (prior != c && prior->prefix == CrazegripPrefix) ClearCrazegrip();
         if (prior != c && prior->prefix == DuellingMantleId) ClearDuellingMantle(prior->id);
         if (prior != c && (prior->prefix == EdgeKeeperId || prior->suffix == ForecasterId ||
@@ -2373,6 +2404,7 @@ bool Unequip(u32 id) {
     if (c->suffix == SlowAndSureId) ClearSlowAndSure();
     if (c->suffix == MendedShieldId) ClearMendedShield();
     if (c->prefix == RelayCleaveId) ClearRelayCleave();
+    if (c->prefix == FirstThroughId) ClearFirstThrough();
     if (c->prefix == TremorMailId) ClearTremorMail();
     if (c->suffix == RooksTradeId) ClearRooksTrade();
     if (c->suffix == HeldSparkId) ClearHeldSpark();
@@ -2392,6 +2424,7 @@ bool Unequip(u32 id) {
     if (c->suffix == LanternWatchId) ClearLanternWatch();
     if (c->prefix == DuskThreadId) ClearDuskThread();
     if (c->prefix == WardNeedleId) ClearWardNeedle();
+    if (c->prefix == WindstepId) ClearWindstep();
     if (c->prefix == CrazegripPrefix) ClearCrazegrip();
     if (c->prefix == DuellingMantleId) ClearDuellingMantle(c->id);
     if (c->prefix == EdgeKeeperId || c->suffix == ForecasterId || c->suffix == MoonlitRecoveryId ||
@@ -2664,6 +2697,10 @@ std::string Detail(const TesseractGearCopy& c) {
         if (c.prefix == RelayCleaveId) {
             value = "Wound two foes with one cleave. Your next single-target attack adds 4 stagger ticks if it wounds "
                     "a surviving foe. A miss spends the bonus. Keep equipped.";
+        }
+        if (c.prefix == FirstThroughId) {
+            value = "Open two Stalfos guards with one Forge Cleave. For 60 updates, up to two later party melee hits "
+                    "that cause damage deal up to 2 extra HP damage. Keep equipped.";
         }
         if (c.prefix == TremorMailId) {
             value = "When this plate absorbs part of a heavy physical hit, your next Counter Slam deals 1 extra "
@@ -3649,6 +3686,17 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= DeepAnchorRules &&
         !copy.prefix && ValidPrefix(copy, DeepAnchorId) && Dice(Stream::BossDeepAnchorPrefix, claim)() % 3 == 0) {
         copy.prefix = DeepAnchorId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= WindstepRules &&
+        !copy.prefix && ValidPrefix(copy, WindstepId) && Dice(Stream::BossWindstepPrefix, claim)() % 3 == 0) {
+        auto named = copy;
+        named.prefix = WindstepId;
+        if (Eligible(TESS_RECRUIT_SHEIK, named) && (!named.suffix || ValidSuffix(named, named.suffix)) &&
+            ValidNamedDrawbackRoll(named, true)) copy = named;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= FirstThroughRules &&
+        !copy.prefix && ValidPrefix(copy, FirstThroughId) && Dice(Stream::BossFirstThroughPrefix, claim)() % 3 == 0) {
+        copy.prefix = FirstThroughId;
     }
     Grant(copy, claim);
     Play_PerformSave(play);

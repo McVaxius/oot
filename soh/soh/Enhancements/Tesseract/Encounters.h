@@ -202,6 +202,9 @@ typedef enum {
     TESS_CREATURE_LAST_LANTERN = 233,
     TESS_CREATURE_GRIP = 234,
     TESS_CREATURE_RETURNING_TIDES = 235,
+    TESS_CREATURE_SHALLOWSKIPPING = 236,
+    TESS_CREATURE_SAFE_SHORE = 237,
+    TESS_CREATURE_LAST_WATCH = 238,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -291,7 +294,9 @@ bool Tesseract_CreatureGripWeakensFooting(PlayState* play);
 s16 Tesseract_CreatureSpellSurcharge(PlayState* play);
 void Tesseract_CreatureSpellSurchargePaid(PlayState* play);
 bool Tesseract_OffbeatOwnerActive(PlayState* play, const Actor* actor);
-void Tesseract_ObserveOffbeatGuard(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
+bool Tesseract_SaltboundGuardBreak(PlayState* play, Actor* actor);
+f32 Tesseract_TwinNeedlePoison(PlayState* play, Actor* target, f32 potency);
+void Tesseract_ObserveWolfosMeleeGuard(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
                                    const Collider* receiver, const ColliderInfo* receiverInfo);
 void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
                                        const ColliderInfo* info, bool leadWasGuarding);
@@ -321,6 +326,12 @@ void Tesseract_CreatureLightAttack(PlayState* play, u8 fighter, const Actor* att
 void Tesseract_CreatureWaterHit(PlayState* play, Actor* target);
 void Tesseract_ReturningTidesGuard(PlayState* play, Player* player);
 bool Tesseract_ReturningTidesPull(PlayState* play, Player* player);
+void Tesseract_ObserveWolfosWaterHit(PlayState* play, Actor* target);
+void Tesseract_ConfirmWolfosWaterHit(PlayState* play, Actor* target, u8 previousHealth);
+bool Tesseract_BeginShallowHop(PlayState* play, Actor* actor, s16* yaw);
+f32 Tesseract_ShallowHopSpeed(PlayState* play, Actor* actor);
+bool Tesseract_ShallowHopContinue(PlayState* play, Actor* actor);
+bool Tesseract_BeginSafeShore(PlayState* play, Actor* actor, s16* yaw);
 f32 Tesseract_RivenTetherBonus(PlayState* play, const Collider* attack, const Collider* receiver);
 void Tesseract_CreatureInterrupted(PlayState* play, Actor* actor);
 void Tesseract_AshenPackmateDefeated(PlayState* play, Actor* keese, const ColliderInfo* hit);

@@ -43,7 +43,8 @@ enum Effect {
     FocusedPivotStagger = 140, ShieldRelayStagger = 141, ForgeRhythmStagger = 142, TideguardWaterWard = 143,
     DuskThreadAim = 144, LeadFromFlankStagger = 145,
     LanternWatchShadowWard = 146, QuietPathRangedMitigation = 147,
-    MendedShieldChip = 148, DeepAnchorShield = 149, AllEffectCount
+    MendedShieldChip = 148, DeepAnchorShield = 149,
+    WindstepFlight = 150, FirstThroughDamage = 151, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -263,6 +264,11 @@ u32 WornSlowAndSureCopy();
 void ClearSlowAndSure();
 u32 WornRelayCleaveCopy();
 void ClearRelayCleave();
+constexpr u8 FirstThroughWindow = 60;
+constexpr u8 FirstThroughDebits = 2;
+constexpr u8 FirstThroughBonus = 2;
+u32 WornFirstThroughCopy();
+void ClearFirstThrough();
 u32 WornTremorMailCopy();
 void ClearTremorMail();
 s32 TremorMailArmor();
@@ -377,6 +383,9 @@ bool WornSecondBreath();
 u32 WornRedoubtCopy();
 constexpr u32 WardNeedleFrames = 60;
 constexpr int WardNeedleReduction = 25;
+constexpr u8 WindstepExtraFlight = 2;
+u32 WornWindstepCopy();
+void ClearWindstep();
 u32 WornWardNeedleCopy();
 u32 WardNeedleContact(PlayState* play, const Collider* attack, const ColliderInfo* element);
 void ClearWardNeedle();

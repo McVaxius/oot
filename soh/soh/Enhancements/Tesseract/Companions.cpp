@@ -55,6 +55,7 @@ void EnTest_SlashDownEnd(EnTest*, PlayState*);
 void EnTest_Recoil(EnTest*, PlayState*);
 void EnTest_Stunned(EnTest*, PlayState*);
 void EnTest_SetupRecoil(EnTest*);
+void EnTest_OpenFirstThroughGuard(EnTest*);
 extern PlayState* gPlayState;
 }
 
@@ -100,6 +101,9 @@ constexpr float MirrorReturnRange = 240.0f;
 constexpr float ShieldStanceRange = 130.0f;
 constexpr int ShieldStanceTicks = 36;
 constexpr u32 SheikFeintWindow = 48;
+constexpr u32 WindstepNeedleWindow = 64;
+constexpr f32 WindstepDistance = 30.0f;
+constexpr f32 SheikNeedleSpeed = 28.0f;
 constexpr float FeintStrikeRange = 84.0f;
 
 struct Kit {
@@ -290,6 +294,14 @@ struct Fighter {
     struct {
         u32 intentCopy, shotCopy, pendingCopy;
     } crazegrip;
+    struct {
+        Actor* threat;
+        Cylinder16 start;
+        u32 copy, tellFrame, stepFrame, bodyFrame;
+        s32 bodySlot;
+        bool stepped, witnessed;
+    } windstep;
+    u32 windstepCopy, windstepFrame;
     u32 wardNeedleShotCopy = 0;
     struct {
         u32 burstCopy;
@@ -3433,6 +3445,112 @@ void FinishRelayCleave(Actor* target) {
     relayCleave = {};
 }
 
+struct FirstThroughScope {
+    const PlayState* play;
+    const Actor* owner;
+    u32 copy;
+    u32 frame;
+    s16 scene;
+    s8 room;
+};
+
+struct FirstThroughCleave {
+    FirstThroughScope scope;
+    s32 slot;
+    bool observed;
+    std::array<Actor*, 2> shields;
+} firstThroughCleave{};
+
+struct FirstThroughWindow {
+    FirstThroughScope scope;
+    u8 remaining;
+} firstThroughWindow{};
+
+struct FirstThroughDebit {
+    const Actor* receiver;
+    const Actor* source;
+    const Collider* body;
+    const ColliderInfo* bumper;
+    const Collider* attack;
+    const ColliderInfo* toucher;
+    u8 fighter;
+    u8 health;
+    u8 damage;
+};
+
+u32 firstThroughDebitFrame{};
+std::vector<FirstThroughDebit> firstThroughDebits;
+
+bool LiveFirstThroughScope(PlayState* play, const FirstThroughScope& scope) {
+    return scope.owner && scope.play == play && FieldActive(play) && !regrouping && !Tesseract_TrialRunning() &&
+           play->sceneNum == scope.scene && play->roomCtx.curRoom.num == scope.room &&
+           LivingAlly(play, TESS_RECRUIT_BIGGORON) == scope.owner &&
+           TesseractGear::WornFirstThroughCopy() == scope.copy;
+}
+
+bool LiveFirstThroughWindow(PlayState* play) {
+    return firstThroughWindow.remaining && LiveFirstThroughScope(play, firstThroughWindow.scope) &&
+           play->gameplayFrames - firstThroughWindow.scope.frame <= TesseractGear::FirstThroughWindow;
+}
+
+bool FirstThroughEligibleCleave(const Fighter& f) {
+    return BiggoronField(f) && f.signature && !f.down && !f.recovery &&
+           (f.action == TESS_ACTION_SIGNATURE || f.action == TESS_ACTION_PERSONAL) &&
+           f.forge.phase != ForgePhase::Swing && f.attack.base.shape == COLSHAPE_CYLINDER &&
+           f.attack.dim.radius == 42 && f.attack.dim.height == 84 &&
+           f.attack.info.toucher.dmgFlags == DMG_SLASH_GIANT && f.strikeBearing == StrikeBearing::Melee;
+}
+
+void RegisterFirstThrough(PlayState* play, const Fighter& f, s32 slot) {
+    firstThroughCleave = {};
+    if (slot < 0 || !FirstThroughEligibleCleave(f) || LiveFirstThroughWindow(play)) return;
+    const u32 copy = TesseractGear::WornFirstThroughCopy();
+    if (!copy) return;
+    const FirstThroughScope scope{ play, &f.actor, copy, f.strikeBearingFrame, play->sceneNum,
+                                  play->roomCtx.curRoom.num };
+    if (LiveFirstThroughScope(play, scope)) firstThroughCleave = { scope, slot, false, {} };
+}
+
+bool FirstThroughShield(PlayState* play, const Fighter& f, const Actor* actor) {
+    if (!actor || actor->id != ACTOR_EN_TEST || actor->category != ACTORCAT_ENEMY || !actor->colChkInfo.health ||
+        !Tesseract_FieldCanTarget(play, actor) || Tesseract_IsEventTarget(actor) || Tesseract_IsTrialTarget(actor)) {
+        return false;
+    }
+    const auto& stalfos = *reinterpret_cast<const EnTest*>(actor);
+    const auto& shield = stalfos.shieldCollider;
+    constexpr u8 required = AC_ON | AC_HARD | AC_HIT | AC_BOUNCED | AC_TYPE_PLAYER;
+    return stalfos.unk_7DE != 0 && shield.base.actor == actor && shield.base.ac == &f.actor &&
+           (shield.base.acFlags & (required | AC_NO_DAMAGE)) == required &&
+           (shield.info.bumperFlags & (BUMP_ON | BUMP_HIT | BUMP_NO_AT_INFO | BUMP_NO_DAMAGE)) ==
+               (BUMP_ON | BUMP_HIT) &&
+           shield.info.acHit == &f.attack.base && shield.info.acHitInfo == &f.attack.info;
+}
+
+bool ResolveFirstThrough(PlayState* play, Fighter& f, Actor* lastHit, bool bounced) {
+    if (f.kit->id != TESS_RECRUIT_BIGGORON || firstThroughCleave.scope.owner != &f.actor) return false;
+    const auto cleave = firstThroughCleave;
+    firstThroughCleave = {};
+    if (!bounced || !cleave.observed || !cleave.shields[0] || !cleave.shields[1] ||
+        play->gameplayFrames != cleave.scope.frame || !LiveFirstThroughScope(play, cleave.scope) ||
+        !FirstThroughEligibleCleave(f)) return false;
+    size_t verified = 0;
+    for (const Actor* actor = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; actor; actor = actor->next) {
+        if ((actor == cleave.shields[0] || actor == cleave.shields[1]) && FirstThroughShield(play, f, actor)) {
+            ++verified;
+        }
+    }
+    if (verified != cleave.shields.size()) return false;
+
+    // Keep the collision latches intact. Each enemy still runs its stock blocked-hit damage response.
+    for (Actor* shield : cleave.shields) EnTest_OpenFirstThroughGuard(reinterpret_cast<EnTest*>(shield));
+    Actor* noticed = lastHit == cleave.shields[1] ? lastHit : cleave.shields[0];
+    Tesseract_CompanionSawGuardBreak(play, noticed);
+    Tesseract_RecordContribution(f.kit->id, TESS_OUTCOME_INTERRUPT);
+    f.recoverGuard = 15;
+    firstThroughWindow = { cleave.scope, TesseractGear::FirstThroughDebits };
+    return true;
+}
+
 void SubmitHit(PlayState* play, Fighter& f, Vec3f pos, int radius,
                StrikeBearing bearing = StrikeBearing::Unknown) {
     auto& dim = f.attack.dim;
@@ -3443,6 +3561,7 @@ void SubmitHit(PlayState* play, Fighter& f, Vec3f pos, int radius,
     const s32 slot = CollisionCheck_SetAT(play, &play->colChkCtx, &f.attack.base);
     f.strikeBearing = slot >= 0 ? bearing : StrikeBearing::Unknown;
     f.strikeBearingFrame = play->gameplayFrames + 1;
+    if (f.kit->id == TESS_RECRUIT_BIGGORON) RegisterFirstThrough(play, f, slot);
     if (f.kit->id == TESS_RECRUIT_BIGGORON && bearing == StrikeBearing::Melee) {
         RegisterRelayCleave(play, f, slot);
     }
@@ -3586,6 +3705,103 @@ bool BasicScoutSpear(u8 fighter, u8 action) {
     return main && main->base == TESS_SCOUT_SPEAR;
 }
 
+bool WindstepAvailable(PlayState* play, const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_SHEIK && !f.burst && !f.down && !regrouping && !Tesseract_TrialRunning() &&
+           FieldActive(play) && LivingAlly(play, TESS_RECRUIT_SHEIK) == &f.actor;
+}
+
+bool LiveWindstepNeedle(PlayState* play, const Fighter& f) {
+    return f.windstepCopy && play->gameplayFrames - f.windstepFrame <= WindstepNeedleWindow &&
+           WindstepAvailable(play, f) && f.windstepCopy == TesseractGear::WornWindstepCopy();
+}
+
+f32 WindstepNeedleRange(PlayState* play, const Fighter& f, const Actor* target, u8 action) {
+    return f.kit->range +
+           (action == TESS_ACTION_BASIC && LiveWindstepNeedle(play, f) &&
+            !(f.sureFeint && HasFeintOpening(play, f, target))
+                ? TesseractGear::WindstepExtraFlight * SheikNeedleSpeed : 0.0f);
+}
+
+void ArmWindstep(PlayState* play, Fighter& f, EnTest& foe) {
+    if (!WindstepAvailable(play, f) || foe.actionFunc != EnTest_SlashDown ||
+        foe.skelAnime.curFrame >= 7.0f || !(foe.actor.bgCheckFlags & BGCHECKFLAG_GROUND)) return;
+    const f32 distance = Actor_WorldDistXZToActor(&f.actor, &foe.actor);
+    if (distance < 32.0f || distance > 55.0f ||
+        std::fabs(f.actor.world.pos.y - foe.actor.world.pos.y) > 8.0f) return;
+    if (const u32 copy = TesseractGear::WornWindstepCopy()) {
+        f.windstep = { &foe.actor, {}, copy, foe.swordTellFrame, 0, 0, -1, false, false };
+    }
+}
+
+bool WindstepSidestep(PlayState* play, Fighter& f, EnTest& foe) {
+    auto& step = f.windstep;
+    auto from = f.actor.world.pos;
+    from.y += 19.0f;
+    CollisionPoly* poly;
+    s32 bg;
+    const f32 floor = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bg, &from);
+    if (!poly || std::fabs(floor - f.actor.world.pos.y) > 1.0f || HazardousFloor(play, poly, bg) ||
+        Tesseract_CreatureGroundRooted(play, &f.actor)) return false;
+    auto origin = f.actor.world.pos;
+    const s16 oldFacing = f.actor.shape.rot.y;
+    const s16 flank = Actor_WorldYawTowardActor(&foe.actor, &f.actor);
+    for (const s16 turn : { s16(0x4000), s16(-0x4000) }) {
+        const s16 angle = flank + turn;
+        const Vec3f goal{ origin.x + WindstepDistance * Math_SinS(angle), origin.y,
+                          origin.z + WindstepDistance * Math_CosS(angle) };
+        if (!Step(play, f.actor, goal, WindstepDistance)) continue;
+        if (std::fabs(f.actor.world.pos.y - origin.y) > 1.0f ||
+            Math_Vec3f_DistXZ(&f.actor.world.pos, &origin) < 18.0f) {
+            f.actor.world.pos = origin;
+            f.actor.shape.rot.y = oldFacing;
+            continue;
+        }
+        step.start = f.body.dim;
+        step.start.pos = { s16(origin.x), s16(origin.y), s16(origin.z) };
+        step.stepFrame = play->gameplayFrames;
+        step.stepped = true;
+        f.moving = true;
+        return true;
+    }
+    return false;
+}
+
+bool UpdateWindstep(PlayState* play, Fighter& f) {
+    if (f.windstepCopy && !LiveWindstepNeedle(play, f)) f.windstepCopy = 0;
+    auto& step = f.windstep;
+    if (!step.copy) return false;
+    if (!WindstepAvailable(play, f) || step.copy != TesseractGear::WornWindstepCopy() ||
+        f.recovery || f.hitProtection || f.actionStagger || f.actor.colChkInfo.damage ||
+        (f.body.base.acFlags & (AC_HIT | AC_BOUNCED)) || !VisibleInRoom(play, step.threat) ||
+        !Tesseract_FieldCanTarget(play, step.threat) || step.threat->freezeTimer ||
+        play->gameplayFrames - step.tellFrame > 20u) {
+        step = {};
+        return false;
+    }
+    auto& foe = *reinterpret_cast<EnTest*>(step.threat);
+    if (foe.actionFunc != EnTest_SlashDown || foe.swordTellFrame != step.tellFrame) {
+        step = {};
+        return false;
+    }
+    const f32 pose = foe.skelAnime.curFrame;
+    if (!step.stepped) {
+        if (pose < 4.0f) return false;
+        if (pose > 8.0f || foe.meleeWeaponState > 0 || !WindstepSidestep(play, f, foe)) {
+            step = {};
+            return false;
+        }
+    } else if (pose >= 11.0f && foe.meleeWeaponState <= 0) {
+        // The previous collision pass has cleared the last live downswing blade.
+        if (step.witnessed && play->gameplayFrames - foe.swordATFrame == 2u) {
+            f.windstepCopy = step.copy;
+            f.windstepFrame = play->gameplayFrames;
+        }
+        step = {};
+        return false;
+    }
+    return true;
+}
+
 bool Smoke(PlayState* play, Fighter& f, Actor* feintAlly = nullptr) {
     Actor_SpawnFloorDustRing(play, &f.actor, &f.actor.world.pos, 18, 6, 3.0f, 300, 30, false);
     if (Tesseract_IsTrialTarget(f.target)) {
@@ -3603,6 +3819,7 @@ bool Smoke(PlayState* play, Fighter& f, Actor* feintAlly = nullptr) {
             f.recentFeint = 20;
             f.baited = f.target;
             f.feintAlly = feintAlly;
+            if (sheik && bait && !feintAlly) ArmWindstep(play, f, *reinterpret_cast<EnTest*>(f.target));
         }
         return bait || feintAlly;
     }
@@ -3717,7 +3934,7 @@ void FinishLightReturnsBubble(PlayState* play, Actor* bubble) {
 
 void CreditHit(Fighter& f);
 
-void LaunchShot(Fighter& f, Vec3f from, Vec3f aim, float speed) {
+void LaunchShot(PlayState* play, Fighter& f, Vec3f from, Vec3f aim, float speed) {
     const u8 id = f.kit->id;
     const u32 flags = f.attack.info.toucher.dmgFlags;
     const bool brightchannel = !f.burst && !Tesseract_TrialRunning() &&
@@ -3740,6 +3957,10 @@ void LaunchShot(Fighter& f, Vec3f from, Vec3f aim, float speed) {
     const float ratio = speed / std::max(1.0f, Math_Vec3f_DistXYZ(&from, &aim));
     f.velocity = { (aim.x-from.x)*ratio, (aim.y-from.y)*ratio, (aim.z-from.z)*ratio };
     f.flight = static_cast<int>(std::ceil(f.kit->range / speed));
+    if (id == TESS_RECRUIT_SHEIK && flags == DMG_SLINGSHOT && LiveWindstepNeedle(play, f)) {
+        f.flight += TesseractGear::WindstepExtraFlight;
+        f.windstepCopy = 0;
+    }
 }
 
 bool LiveSharedWell(PlayState* play, const Fighter& rauru) {
@@ -4153,9 +4374,9 @@ void Fire(PlayState* play, Fighter& f) {
     }
     if (id == TESS_RECRUIT_RAURU && f.action == TESS_ACTION_L55) f.dispelled = nullptr;
     const float speed = sheikTechnique && f.action == TESS_ACTION_L55 ? 56.0f :
-                        sheikTechnique && f.action == TESS_ACTION_L25 ? 42.0f : id == TESS_RECRUIT_SHEIK ? 28.0f : 20.0f;
+                        sheikTechnique && f.action == TESS_ACTION_L25 ? 42.0f : id == TESS_RECRUIT_SHEIK ? SheikNeedleSpeed : 20.0f;
     ReleaseCinderShot(play, f);
-    LaunchShot(f, from, aim, speed);
+    LaunchShot(play, f, from, aim, speed);
 }
 
 void TickShot(PlayState* play, Fighter& f) {
@@ -4336,6 +4557,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
     f.attack.base.atFlags &= ~(AT_HIT | AT_BOUNCED);
     f.attack.base.at = nullptr;
     f.flight = 0;
+    if (ResolveFirstThrough(play, f, hit, bounced)) return;
     if (!Tesseract_FieldCanTarget(play, hit)) {
         return;
     }
@@ -4545,6 +4767,8 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     f.answerGuardCopy = 0;
     f.wardNeedleShotCopy = 0;
     f.crazegrip.intentCopy = f.crazegrip.shotCopy = 0;
+    f.windstep = {};
+    f.windstepCopy = 0;
     if (!keepFieldEffects || !f.keptVow.ticks) f.keptVow = {};
     f.guardDrawback = {};
     f.brightchannelTarget = nullptr;
@@ -4819,7 +5043,8 @@ void Fight(PlayState* play, Fighter& f) {
             }
             return;
         }
-        const float range = !f.burst && BasicScoutSpear(f.kit->id, f.action) ? ScoutSpearRange : f.kit->range;
+        const float range = !f.burst && BasicScoutSpear(f.kit->id, f.action) ? ScoutSpearRange :
+                            WindstepNeedleRange(play, f, f.target, f.action);
         if (!CanReach(play, f, f.target, range) || (focusing && f.target != GET_PLAYER(play)->focusActor)) {
             f.windup = 0;
             f.cleanLanding = false;
@@ -4864,7 +5089,7 @@ void Fight(PlayState* play, Fighter& f) {
                     Vec3f from = Origin(f);
                     Vec3f aim = second->focus.pos;
                     f.actor.shape.rot.y = Math_Vec3f_Yaw(&from, &aim);
-                    LaunchShot(f, from, aim, 28.0f);
+                    LaunchShot(play, f, from, aim, SheikNeedleSpeed);
                 }
             }
             return;
@@ -4992,7 +5217,8 @@ void Fight(PlayState* play, Fighter& f) {
         f.moving = Step(play, f.actor, f.target->world.pos, 5);
         return;
     }
-    const float range = BasicScoutSpear(f.kit->id, action) ? ScoutSpearRange : f.kit->range;
+    const float range = BasicScoutSpear(f.kit->id, action) ? ScoutSpearRange :
+                        WindstepNeedleRange(play, f, f.target, action);
     if (f.kit->id != TESS_RECRUIT_NAVI && !CanReach(play, f, f.target, range)) {
         f.moving = Step(play, f.actor, f.target->world.pos, 5.0f * Tesseract_GearFootSpeed(f.kit->id) * OathweightPace(f));
         return;
@@ -5263,9 +5489,14 @@ void Update(Actor* actor, PlayState* play) {
         if (actionRecovery < 16) f.hitProtection = 16;
         f.cleanLanding = false;
     }
+    const bool windstep = id == TESS_RECRUIT_SHEIK && UpdateWindstep(play, f);
     if (!f.recovery && !f.hitProtection) {
         Collider_UpdateCylinder(actor, &f.body);
-        CollisionCheck_SetAC(play, &play->colChkCtx, &f.body.base);
+        const auto slot = CollisionCheck_SetAC(play, &play->colChkCtx, &f.body.base);
+        if (windstep) {
+            f.windstep.bodySlot = slot;
+            f.windstep.bodyFrame = play->gameplayFrames;
+        }
     }
     if (f.recovery && --f.recovery == 0) FinishSharedBreathRecovery(play, f);
     if (f.hitProtection) --f.hitProtection;
@@ -5432,7 +5663,7 @@ void Update(Actor* actor, PlayState* play) {
         if (id != TESS_RECRUIT_NAVI) {
             Formation(play, f);
         }
-    } else {
+    } else if (!windstep) {
         Fight(play, f);
     }
     if (recoveringPass && f.oathweight.ticks && !--f.oathweight.ticks) f.oathweight = {};
@@ -5470,6 +5701,7 @@ void Init(Actor* actor, PlayState* play) {
 void Destroy(Actor* actor, PlayState* play) {
     auto& f = *reinterpret_cast<Fighter*>(actor);
     if (active[f.kit->id] == &f) {
+        if (f.kit->id == TESS_RECRUIT_BIGGORON) TesseractGear::ClearFirstThrough();
         if (f.kit->id == TESS_RECRUIT_NABOORU) Tesseract_InvalidateRedoubt();
         if (f.kit->id == TESS_RECRUIT_NABOORU) TesseractGear::ClearRuneplated();
         active[f.kit->id] = nullptr;
@@ -5822,6 +6054,7 @@ void Forget(void* ref) {
             f->setFeetContact = false;
         }
         if (f->baited == ref) f->baited = nullptr;
+        if (f->windstep.threat == ref) f->windstep = {};
         if (f->feintTarget == ref) {
             f->feintTarget = nullptr;
             f->sureFeint = false;
@@ -5994,6 +6227,15 @@ void Register() {
             if (cast.source && !LiveMarkedFocusCast(gPlayState, id, cast)) cast = {};
         }
         const bool fieldActive = FieldActive(gPlayState);
+        if (firstThroughWindow.scope.owner && !LiveFirstThroughWindow(gPlayState)) {
+            firstThroughWindow = {};
+            firstThroughDebits.clear();
+        }
+        if (firstThroughCleave.scope.owner &&
+            (!LiveFirstThroughScope(gPlayState, firstThroughCleave.scope) ||
+             gPlayState->gameplayFrames - (firstThroughCleave.scope.frame - 1) > 1)) {
+            firstThroughCleave = {};
+        }
         if (!leadFlankSequences.empty()) {
             const u32 copy = TesseractGear::WornLeadFromFlankCopy();
             const u32 frame = gPlayState->gameplayFrames;
@@ -6119,6 +6361,7 @@ void Register() {
         }
     });
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
+        TesseractGear::ClearFirstThrough();
         TesseractGear::ClearRuneplated();
         watchfulFriend = {};
         shieldRelayGrants.fill({});
@@ -6249,6 +6492,39 @@ extern "C" void Tesseract_BeginRelayCollision(PlayState* play) {
     }
     relay.resolving = true;
     relay.frame = play->gameplayFrames;
+}
+
+extern "C" void Tesseract_ObserveFirstThroughCleave(PlayState* play, const Collider* attack) {
+    auto& cleave = firstThroughCleave;
+    const auto* f = active[TESS_RECRUIT_BIGGORON];
+    if (!cleave.scope.owner || cleave.observed || !f || attack != &f->attack.base ||
+        attack->actor != cleave.scope.owner || !(attack->atFlags & AT_BOUNCED) ||
+        cleave.scope.frame != play->gameplayFrames || !LiveFirstThroughScope(play, cleave.scope) ||
+        !FirstThroughEligibleCleave(*f)) return;
+    cleave.observed = true;
+    const auto& ctx = play->colChkCtx;
+    if (cleave.slot >= ctx.colATCount || ctx.colAT[cleave.slot] != attack ||
+        std::count(ctx.colAT, ctx.colAT + ctx.colATCount, attack) != 1) return;
+    size_t count = 0;
+    for (s32 i = 0; i < ctx.colACCount; ++i) {
+        const auto* receiver = ctx.colAC[i];
+        Actor* actor = receiver ? receiver->actor : nullptr;
+        if (!actor || actor->id != ACTOR_EN_TEST ||
+            receiver != &reinterpret_cast<const EnTest*>(actor)->shieldCollider.base ||
+            !FirstThroughShield(play, *f, actor) ||
+            std::find(cleave.shields.begin(), cleave.shields.end(), actor) != cleave.shields.end()) continue;
+        if (count == cleave.shields.size()) {
+            cleave.shields = {};
+            return;
+        }
+        cleave.shields[count++] = actor;
+    }
+}
+
+void TesseractGear::ClearFirstThrough() {
+    firstThroughCleave = {};
+    firstThroughWindow = {};
+    firstThroughDebits.clear();
 }
 
 void TesseractGear::ClearRelayCleave() {
@@ -6740,7 +7016,10 @@ void Tesseract_ClearGearDefense(u8 fighter) {
     if (fighter == TESS_RECRUIT_SHEIK) TesseractGear::ClearWardNeedle();
     if (fighter == TESS_RECRUIT_SHEIK) TesseractGear::ClearCrazegrip();
     Tesseract_ClearSharedWell(fighter);
-    if (fighter == TESS_RECRUIT_BIGGORON) TesseractGear::ClearRelayCleave();
+    if (fighter == TESS_RECRUIT_BIGGORON) {
+        TesseractGear::ClearRelayCleave();
+        TesseractGear::ClearFirstThrough();
+    }
     if (fighter == TESS_RECRUIT_RUTO && active[fighter]) {
         active[fighter]->answeredCall = {};
         TesseractGear::ClearRipplingLine();
@@ -6848,6 +7127,7 @@ Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {
 }
 
 void Tesseract_EndTrialTechniques(u8 fighter) {
+    TesseractGear::ClearFirstThrough();
     if (auto* navi = active[TESS_RECRUIT_NAVI]) navi->naviWard.measuredStorm = {};
     relayCleave = {};
     hammersong = {};
@@ -7218,6 +7498,72 @@ extern "C" void Tesseract_ObserveSharedTorchDamage(PlayState* play, const Collid
     reveal->fighterId = id;
 }
 
+extern "C" void Tesseract_ObserveFirstThroughDamage(PlayState* play, const Collider* receiver,
+                                                  const ColliderInfo* info, u8 accumulated) {
+    if (!LiveFirstThroughWindow(play) || play->gameplayFrames == firstThroughWindow.scope.frame) return;
+    if (firstThroughDebitFrame != play->gameplayFrames) {
+        firstThroughDebits.clear();
+        firstThroughDebitFrame = play->gameplayFrames;
+    }
+    const Actor* target = receiver->actor;
+    if (accumulated) {
+        // Another contributing element makes the debit ambiguous, even from the same attacker.
+        std::erase_if(firstThroughDebits, [target](const auto& hit) { return hit.receiver == target; });
+        return;
+    }
+    const auto* attack = info->acHit;
+    const auto* element = info->acHitInfo;
+    const auto* source = attack ? attack->actor : nullptr;
+    if (!source || !element || receiver->ac != source ||
+        (attack->atFlags & (AT_ON | AT_TYPE_PLAYER | AT_HIT | AT_BOUNCED)) != (AT_ON | AT_TYPE_PLAYER | AT_HIT) ||
+        !(element->toucherFlags & TOUCH_HIT) ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_BOUNCED | AC_NO_DAMAGE)) != AC_HIT ||
+        (info->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT ||
+        !Tesseract_FieldCanTarget(play, target) || Tesseract_IsEventTarget(target) ||
+        Tesseract_IsTrialTarget(target) || target->category != ACTORCAT_ENEMY ||
+        Tesseract_CreatureAffix(target) == TESS_CREATURE_LINKED_GUARD ||
+        !(element->toucher.dmgFlags & (DMG_SWORD | DMG_HAMMER | DMG_DEKU_STICK))) return;
+
+    u8 fighter = TESS_RECRUIT_COUNT;
+    const Player* lead = GET_PLAYER(play);
+    if (source == &lead->actor) {
+        for (const auto& weapon : lead->meleeWeaponQuads) {
+            if (attack == &weapon.base && element == &weapon.info) fighter = TESS_RECRUIT_NONE;
+        }
+    } else if (source == Tesseract_DaruniaActor() && Tesseract_DaruniaMeleeContact(attack, element)) {
+        fighter = TESS_RECRUIT_DARUNIA;
+    } else {
+        for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+            const auto* member = active[id];
+            if (member && source == &member->actor && attack == &member->attack.base &&
+                element == &member->attack.info && member->strikeBearing == StrikeBearing::Melee &&
+                member->strikeBearingFrame == play->gameplayFrames) {
+                fighter = id;
+                break;
+            }
+        }
+    }
+    if (fighter >= TESS_RECRUIT_COUNT || LivingAlly(play, fighter) != source) return;
+    firstThroughDebits.push_back({ target, source, receiver, info, attack, element, fighter,
+                                    target->colChkInfo.health, target->colChkInfo.damage });
+}
+
+extern "C" u8 Tesseract_FirstThroughDamageBonus(Actor* target) {
+    PlayState* play = gPlayState;
+    if (!LiveFirstThroughWindow(play) || firstThroughDebitFrame != play->gameplayFrames) return 0;
+    const auto observed = std::find_if(firstThroughDebits.begin(), firstThroughDebits.end(),
+                                       [target](const auto& hit) { return hit.receiver == target; });
+    if (observed == firstThroughDebits.end()) return 0;
+    const auto hit = *observed;
+    firstThroughDebits.erase(observed);
+    if (!Tesseract_FieldCanTarget(play, target) || target->colChkInfo.health != hit.health ||
+        target->colChkInfo.damage != hit.damage || !hit.damage || hit.damage >= hit.health ||
+        hit.body->actor != target || hit.body->ac != hit.source || hit.bumper->acHit != hit.attack ||
+        hit.bumper->acHitInfo != hit.toucher || LivingAlly(play, hit.fighter) != hit.source) return 0;
+    --firstThroughWindow.remaining;
+    return std::min<int>(TesseractGear::FirstThroughBonus, hit.health - hit.damage);
+}
+
 extern "C" void Tesseract_MarkedFocusDamageLanded(Actor* target, u8 healthBefore) {
     for (auto* contact : { &guardbrandCounter, &guardbrand.spell }) {
         if (contact->target == target && gPlayState && contact->frame == gPlayState->gameplayFrames &&
@@ -7298,6 +7644,41 @@ extern "C" void Tesseract_ObserveMarkedFocusDamage(PlayState* play, const Collid
     const u32 flags = hit->acHitInfo->toucher.dmgFlags;
     if (flags != (dinsFire ? DMG_MAGIC_FIRE : DMG_ARROW_LIGHT) || !MarkedFocusFindsWeakness(play, target, flags)) return;
     markedFocusHits.push_back({ target, source, play->gameplayFrames, cast.frame, fighter, target->colChkInfo.health });
+}
+
+void TesseractGear::ClearWindstep() {
+    if (auto* sheik = active[TESS_RECRUIT_SHEIK]) {
+        sheik->windstep = {};
+        sheik->windstepCopy = 0;
+    }
+}
+
+extern "C" ColliderCylinder* Tesseract_WindstepBody(PlayState* play, const Collider* attack, Cylinder16* start) {
+    auto* sheik = active[TESS_RECRUIT_SHEIK];
+    if (!sheik || !sheik->windstep.stepped || sheik->windstep.witnessed ||
+        !attack->actor || sheik->windstep.threat != attack->actor) return nullptr;
+    const auto& attempt = sheik->windstep;
+    const auto& foe = *reinterpret_cast<const EnTest*>(attack->actor);
+    const auto& ctx = play->colChkCtx;
+    const auto& body = sheik->body;
+    if (!WindstepAvailable(play, *sheik) || attempt.copy != TesseractGear::WornWindstepCopy() ||
+        foe.actionFunc != EnTest_SlashDown || foe.meleeWeaponState <= 0 || foe.swordTellFrame != attempt.tellFrame ||
+        attack != &foe.swordCollider.base || play->gameplayFrames - foe.swordATFrame != 1u ||
+        attempt.bodyFrame != foe.swordATFrame || attempt.bodySlot < 0 || attempt.bodySlot >= ctx.colACCount ||
+        ctx.colAC[attempt.bodySlot] != &body.base ||
+        (body.base.acFlags & (AC_ON | AC_TYPE_ENEMY | AC_HARD | AC_NO_DAMAGE | AC_HIT | AC_BOUNCED)) !=
+            (AC_ON | AC_TYPE_ENEMY) ||
+        (body.info.bumperFlags & (BUMP_ON | BUMP_NO_DAMAGE)) != BUMP_ON ||
+        (attack->atFlags & (AT_ON | AT_TYPE_ENEMY | AT_BOUNCED)) != (AT_ON | AT_TYPE_ENEMY) ||
+        foe.swordCollider.info.toucher.damage < 16 ||
+        sheik->actor.colChkInfo.damageTable || play->gameplayFrames - attempt.stepFrame > 8u) return nullptr;
+
+    *start = attempt.start;
+    return &sheik->body;
+}
+
+extern "C" void Tesseract_WitnessWindstep() {
+    active[TESS_RECRUIT_SHEIK]->windstep.witnessed = true;
 }
 
 extern "C" bool Tesseract_FieldTacticMatches(PlayState* play, Actor* target, u8 tactic, u32 attackDamageFlags) {
@@ -7435,7 +7816,10 @@ extern "C" void Tesseract_FieldOrder(bool focus, bool regroup) {
     focusing = focus;
     regrouping = regroup;
     if (regroup) TesseractGear::ClearDuskThread();
-    if (regroup) steadyAlly = {};
+    if (regroup) {
+        steadyAlly = {};
+        TesseractGear::ClearFirstThrough();
+    }
     for (Fighter* f : active) {
         if (f) {
             Cancel(*f);
@@ -7757,6 +8141,13 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
             damage += TesseractGear::MagicChannelDamage;
         }
         Tesseract_CreatureWaterHit(play, const_cast<Actor*>(receiver));
+        if (attack == &f.attack.base && cleanHit && hurtbox == target && target->ac == attack->actor &&
+            (attack->atFlags & (AT_HIT | AT_BOUNCED)) == AT_HIT && attack->at == target->actor &&
+            (target->acFlags & (AC_HIT | AC_BOUNCED)) == AC_HIT &&
+            f.attack.info.atHitInfo->acHit == attack && f.attack.info.atHitInfo->acHitInfo == &f.attack.info &&
+            (f.attack.info.atHitInfo->bumperFlags & BUMP_HIT) && Tesseract_FieldWaterSpell(attack, &f.attack.info)) {
+            Tesseract_ObserveWolfosWaterHit(play, target->actor);
+        }
     }
     if (!(target->acFlags & (AC_HARD | AC_NO_DAMAGE))) {
         const u32 flags = f.attack.info.toucher.dmgFlags;
@@ -7799,7 +8190,12 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
         damage += std::min(8, (IsCaster(id) && !spearThrust ? sheet.spell : sheet.melee) / 15);
     }
     if (f.burst || (f.action == TESS_ACTION_L100 && !(id == TESS_RECRUIT_IMPA && f.interceptSecond))) {
-        damage += 2;
+        // Twin Needles carries its existing two-point technique bonus as contact Poison.
+        const bool twinNeedle = id == TESS_RECRUIT_SHEIK && IsSheikFieldTechnique(f) &&
+                                f.action == TESS_ACTION_L100 && attack == &f.attack.base && cleanHit &&
+                                target == hurtbox && receiver == f.target && !f.credited &&
+                                f.attack.info.toucher.dmgFlags == DMG_ARROW_NORMAL;
+        damage += twinNeedle ? Tesseract_TwinNeedlePoison(play, target->actor, 2.0f) : 2.0f;
     } else if (!f.signature && Tesseract_FullPower(id)) {
         damage += 1;
     }

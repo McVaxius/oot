@@ -1820,6 +1820,7 @@ static u8 EnWf_ApplyHitDamage(EnWf* this, PlayState* play, TesseractCreatureAffi
         this->veilsunderCopy = 0;
     }
     const u8 health = Actor_ApplyDamage(&this->actor);
+    Tesseract_ConfirmWolfosWaterHit(play, &this->actor, healthBefore);
     if (affix == TESS_CREATURE_FAIR_FIGHT && health && health < healthBefore) {
         Tesseract_FairFightDamageLanded(play, &this->actor);
     }
@@ -1883,6 +1884,7 @@ static bool EnWf_HasDamageEffectHit(const ColliderCylinder* receiver) {
 
 void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix) {
     const bool shellBreak =
+        (affix == TESS_CREATURE_SALTBOUND && Tesseract_SaltboundGuardBreak(play, &this->actor)) ||
         (affix == TESS_CREATURE_THREE_SHELLS && Tesseract_ThreeShellsGuardBreak(play, &this->actor)) ||
         (affix == TESS_CREATURE_SHORT_FUSE && Tesseract_ShortFuseGuardBreak(play, &this->actor)) ||
         (affix == TESS_CREATURE_VANISHING_RING && Tesseract_VanishingRingGuardBreak(play, &this->actor));
@@ -2081,6 +2083,7 @@ typedef enum {
     WOLFOS_AFFIX_PATH_DASH,
     WOLFOS_AFFIX_PATHCUT,
     WOLFOS_AFFIX_WALL_BOUNCE,
+    WOLFOS_AFFIX_SHALLOWS,
 } EnWfAffixMotion;
 
 bool EnWf_IsEscaping(const EnWf* this) {
@@ -2182,6 +2185,10 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
     if (pathDash) motion = WOLFOS_AFFIX_DASH;
 
     SkelAnime_Update(&this->skelAnime);
+    if (motion == WOLFOS_AFFIX_SHALLOWS) {
+        if (!Tesseract_ShallowHopContinue(play, actor) || left == 0) EnWf_SetupWait(this);
+        return;
+    }
     if (motion == WOLFOS_AFFIX_WALL_BOUNCE) {
         if (!Tesseract_AdvanceWallBounce(play, actor)) {
             EnWf_SetupWait(this);
@@ -2225,8 +2232,8 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
         if (!Tesseract_AdvanceMotespun(play, actor)) EnWf_SetupWait(this);
         return;
     }
-    if (affix == TESS_CREATURE_CROSSFIRE && left >= this->affixActiveTicks &&
-        !Tesseract_CreatureCastReady(play, actor, this->affixYaw)) {
+    if ((affix == TESS_CREATURE_CROSSFIRE || affix == TESS_CREATURE_SAFE_SHORE) &&
+        left >= this->affixActiveTicks && !Tesseract_CreatureCastReady(play, actor, this->affixYaw)) {
         EnWf_SetupWait(this);
         return;
     }
@@ -2272,7 +2279,7 @@ static void EnWf_AffixAction(EnWf* this, PlayState* play) {
             if (affix != TESS_CREATURE_ROOTCALLING && affix != TESS_CREATURE_MASKWEAVING &&
                 affix != TESS_CREATURE_WOVEN_CAGE) {
                 Tesseract_CreatureHazard(play, actor, this->affixYaw);
-                if (affix != TESS_CREATURE_DRUM_NEEDLE) {
+                if (affix != TESS_CREATURE_DRUM_NEEDLE && affix != TESS_CREATURE_SAFE_SHORE) {
                     const bool spark = EnWf_IsSparkCast(affix);
                     Audio_PlayActorSound2(actor, spark ? NA_SE_EN_FANTOM_THUNDER : NA_SE_EN_WOLFOS_ATTACK);
                 }
@@ -2363,6 +2370,15 @@ static void EnWf_StartAffix(EnWf* this, PlayState* play, EnWfAffixMotion motion,
     this->slashStatus = 0;
     this->actor.speedXZ = 0.0f;
     this->actor.shape.rot.y = this->actor.yawTowardsPlayer;
+    if (motion == WOLFOS_AFFIX_SHALLOWS) {
+        const f32 end = Animation_GetLastFrame(&gWolfosBackflippingAnim);
+        Animation_Change(&this->skelAnime, &gWolfosBackflippingAnim, -1.0f, end, 0.0f, ANIMMODE_ONCE, -3.0f);
+        this->actor.world.rot.y = this->actor.shape.rot.y = yaw;
+        this->actor.velocity.y = 12.0f;
+        Audio_PlayActorSound2(&this->actor, NA_SE_EN_STAL_JUMP);
+        EnWf_SetupAction(this, EnWf_AffixAction);
+        return;
+    }
     if (motion == WOLFOS_AFFIX_MOTESPUN) {
         Animation_MorphToLoop(&this->skelAnime, &gWolfosRunningAnim, -3.0f);
         this->skelAnime.playSpeed = 0.175f;
@@ -2494,9 +2510,22 @@ static void EnWf_TryAffix(EnWf* this, PlayState* play, TesseractCreatureAffix af
     s16 angle;
     bool clear;
 
+    if (affix == TESS_CREATURE_SAFE_SHORE) {
+        if (!(actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW) && Tesseract_BeginSafeShore(play, actor, &angle)) {
+            EnWf_StartAffix(this, play, WOLFOS_AFFIX_CAST, angle, 12, 8);
+        }
+        return;
+    }
     if (!(actor->bgCheckFlags & BGCHECKFLAG_GROUND) || fabsf(actor->yDistToPlayer) > 38 ||
         Player_InCsMode(play) || distance > 220 || actor->flags & ACTOR_FLAG_ATTACHED_TO_ARROW ||
         this->action == WOLFOS_ACTION_AFFIX || this->action == WOLFOS_ACTION_SHAPE_GUARD) return;
+
+    if (affix == TESS_CREATURE_SHALLOWSKIPPING) {
+        if (Tesseract_BeginShallowHop(play, actor, &angle)) {
+            EnWf_StartAffix(this, play, WOLFOS_AFFIX_SHALLOWS, angle, 1, 20);
+        }
+        return;
+    }
 
     if (affix == TESS_CREATURE_RELENTLESS && this->affixRetryDash) {
         if (this->action == WOLFOS_ACTION_DAMAGED && this->skelAnime.curFrame < 9.0f) return;
@@ -3316,6 +3345,10 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         }
     }
 
+    if (this->action == WOLFOS_ACTION_AFFIX && this->affixMode == WOLFOS_AFFIX_SHALLOWS &&
+        this->actor.colChkInfo.damageEffect == ENWF_DMGEFF_ICE_MAGIC) {
+        EnWf_SetupWait(this);
+    }
     if (this->action == WOLFOS_ACTION_AFFIX && this->affixMode == WOLFOS_AFFIX_WALL_BOUNCE &&
         (this->actor.colChkInfo.damageEffect == ENWF_DMGEFF_ICE_MAGIC ||
          !Tesseract_WallBounceStep(play, &this->actor))) {
@@ -3343,7 +3376,8 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     }
 
     if (this->actor.colChkInfo.damageEffect != ENWF_DMGEFF_ICE_MAGIC) {
-        const bool trailLeap = affix == TESS_CREATURE_LOST_TRAIL && this->action == WOLFOS_ACTION_TURN_TOWARDS_PLAYER;
+        const bool trailLeap = (affix == TESS_CREATURE_LOST_TRAIL || affix == TESS_CREATURE_LAST_WATCH) &&
+                               this->action == WOLFOS_ACTION_TURN_TOWARDS_PLAYER;
         if (!trailLeap) EnWf_TryPackOrder(this, play);
         if (this->action == WOLFOS_ACTION_HAUNTBOUND_DRIFT) EnWf_SteerHauntbound(this, play, affix);
         if (affix == TESS_CREATURE_RIPHUNTER || affix == TESS_CREATURE_GRUDGING || affix == TESS_CREATURE_POUCHSNIFF) {
@@ -3359,6 +3393,9 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         if (affix == TESS_CREATURE_ANCHORFOOT && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
             this->actor.colChkInfo.displacement.x *= 0.25f;
             this->actor.colChkInfo.displacement.z *= 0.25f;
+        }
+        if (this->action == WOLFOS_ACTION_AFFIX && this->affixMode == WOLFOS_AFFIX_SHALLOWS) {
+            this->actor.speedXZ = Tesseract_ShallowHopSpeed(play, &this->actor);
         }
         if (this->action == WOLFOS_ACTION_AFFIX && this->affixMode == WOLFOS_AFFIX_MOTESPUN) {
             if (Tesseract_MotespunStep(play, &this->actor)) {

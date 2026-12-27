@@ -4788,6 +4788,7 @@ u8 func_800355E4(PlayState* play, Collider* collider) {
 u8 Actor_ApplyDamage(Actor* actor) {
     const u8 healthBefore = actor->colChkInfo.health;
     if (gSaveContext.ship.tesseractEnabled && actor->colChkInfo.damage && actor->colChkInfo.health) {
+        actor->colChkInfo.damage += Tesseract_FirstThroughDamageBonus(actor);
         // Survivor-only reactions must see the final damage, including the ally's follow-up.
         if (Tesseract_OverwatcherBonus(actor) && actor->colChkInfo.damage < 255) ++actor->colChkInfo.damage;
         if (Tesseract_OpeningCutBonus(actor) && actor->colChkInfo.damage < 255) ++actor->colChkInfo.damage;

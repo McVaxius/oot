@@ -1630,6 +1630,11 @@ void EnTest_SetupRecoil(EnTest* this) {
     EnTest_SetupAction(this, EnTest_Recoil);
 }
 
+void EnTest_OpenFirstThroughGuard(EnTest* this) {
+    EnTest_SetupRecoil(this);
+    this->unk_7DE = 0;
+}
+
 void EnTest_Recoil(EnTest* this, PlayState* play) {
     if (SkelAnime_Update(&this->skelAnime)) {
         if (Rand_ZeroOne() > 0.7f) {
