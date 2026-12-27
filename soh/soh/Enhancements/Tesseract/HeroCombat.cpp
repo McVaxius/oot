@@ -62,6 +62,25 @@ struct Projectile {
     bool leadNocked = false;
 };
 std::unordered_map<Actor*, Projectile> projectiles;
+
+enum class ClearShotPhase { Unseen, Visible, Blocked, Regained, Released, Contact, Applying };
+
+struct ClearShotSight {
+    const Actor* target = nullptr;
+    const Actor* arrow = nullptr;
+    u32 copy = 0;
+    u32 regainedFrame = 0;
+    u32 hitFrame = 0;
+    u8 hitHealth = 0;
+    s8 room = 0;
+    ClearShotPhase phase = ClearShotPhase::Unseen;
+} clearShot;
+
+struct ClearShotReward {
+    u32 copy = 0;
+    s8 room = 0;
+} clearShotReward;
+
 bool swingCredited = false;
 bool chargedSwing = false;
 Actor* spinRing = nullptr;
@@ -163,6 +182,7 @@ struct DodgeRewardCopies {
     u32 sword = 0;
     u32 boots = 0;
     u32 moonlit = 0;
+    u32 mantle = 0;
     s8 room = -1;
 };
 
@@ -208,7 +228,8 @@ bool DodgeRewardEquipped() {
     if (target.sword && target.sword != TesseractGear::WornEdgeKeeperCopy()) target.sword = 0;
     if (target.boots && target.boots != TesseractGear::WornForecasterCopy()) target.boots = 0;
     if (target.moonlit && target.moonlit != TesseractGear::WornMoonlitRecoveryCopy()) target.moonlit = 0;
-    return target.sword || target.boots || target.moonlit;
+    if (target.mantle && target.mantle != TesseractGear::WornDuellingMantleCopy()) target.mantle = 0;
+    return target.sword || target.boots || target.moonlit || target.mantle;
 }
 
 bool EdgeKeeperReady(PlayState* play) {
@@ -302,6 +323,49 @@ bool DodgeRewardBodyOrShieldContact(const Player& player) {
 bool Hostile(const Actor* actor) {
     return actor && actor->update && actor->colChkInfo.health && (actor->flags & ACTOR_FLAG_HOSTILE) &&
            (actor->category == ACTORCAT_ENEMY || actor->category == ACTORCAT_BOSS);
+}
+
+struct DuellingMantleGrant {
+    const Player* wearer = nullptr;
+    const Actor* attacker = nullptr;
+    u32 copy = 0;
+    s8 room = -1;
+};
+DuellingMantleGrant duellingMantle;
+
+struct DuellingMantleHit {
+    const PlayState* play = nullptr;
+    const Collider* attack = nullptr;
+    const ColliderInfo* element = nullptr;
+    u32 frame = 0;
+    u8 damage = 0;
+};
+DuellingMantleHit duellingMantleHit;
+
+bool NativeDuellingContact(const Player& player, const Collider& body, const ColliderInfo& hit) {
+    const auto* attack = hit.acHit;
+    const auto* element = hit.acHitInfo;
+    return &body == &player.cylinder.base && &hit == &player.cylinder.info &&
+           (body.acFlags & (AC_HIT | AC_BOUNCED | AC_HARD | AC_NO_DAMAGE)) == AC_HIT &&
+           (hit.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT &&
+           attack && element && (attack->atFlags & (AT_TYPE_ENEMY | AT_HIT | AT_BOUNCED)) == (AT_TYPE_ENEMY | AT_HIT) &&
+           attack->actor == body.ac && attack->at == &player.actor && Hostile(body.ac) &&
+           (element->toucherFlags & TOUCH_HIT) && element->atHit == &body && element->atHitInfo == &hit;
+}
+
+void ResetDuellingMantle() {
+    duellingMantle = {};
+    duellingMantleHit = {};
+}
+
+void PruneDuellingMantle(PlayState* play) {
+    const auto* player = play ? GET_PLAYER(play) : nullptr;
+    if (duellingMantle.copy && (!play || !NarrowLedgePlayable(play, player) || player != duellingMantle.wearer ||
+        duellingMantle.room != play->roomCtx.curRoom.num || !Hostile(duellingMantle.attacker) ||
+        (duellingMantle.attacker->room >= 0 && duellingMantle.attacker->room != duellingMantle.room) ||
+        TesseractGear::WornDuellingMantleCopy() != duellingMantle.copy)) {
+        ResetDuellingMantle();
+    }
 }
 
 // Both prefixes use the stock shield recoil and this reciprocal named claw receipt.
@@ -418,6 +482,79 @@ bool FieldBow(const PlayState* play, const Player* player, const Actor* arrow) {
            play->shootingGalleryStatus == 0;
 }
 
+bool ClearShotScope(PlayState* play) {
+    return Tesseract_FieldActive(play) && !Tesseract_TrialRunning() && gSaveContext.health &&
+           gSaveContext.minigameState == 0 && play->shootingGalleryStatus == 0;
+}
+
+bool ClearShotTarget(PlayState* play, const Actor* target) {
+    return Hostile(target) && (target->room < 0 || target->room == play->roomCtx.curRoom.num);
+}
+
+bool ClearShotVisible(PlayState* play, Vec3f from, Vec3f to) {
+    Vec3f hit;
+    CollisionPoly* poly;
+    s32 bg;
+    return !BgCheck_ProjectileLineTest(&play->colCtx, &from, &to, &hit, &poly, true, true, true, true, &bg);
+}
+
+void RestoreClearShotMana() {
+    if (!clearShotReward.copy) return;
+    switch (gSaveContext.magicState) {
+        case MAGIC_STATE_CONSUME_SETUP:
+        case MAGIC_STATE_CONSUME:
+        case MAGIC_STATE_METER_FLASH_2:
+        case MAGIC_STATE_METER_FLASH_3:
+            // Wait for the native charge to reach its original target.
+            return;
+    }
+    clearShotReward = {};
+    TesseractFighterSheet sheet{};
+    if (gSaveContext.isMagicAcquired && Tesseract_GetFighterSheet(TESS_RECRUIT_NONE, &sheet) &&
+        sheet.currentMana < sheet.mana) {
+        const int amount = std::min<int>(TesseractGear::ClearShotRefund, sheet.mana - sheet.currentMana);
+        Tesseract_RestoreMana(TESS_RECRUIT_NONE, amount);
+    }
+}
+
+void UpdateClearShot(PlayState* play) {
+    const u32 copy = TesseractGear::WornClearShotCopy();
+    if (!copy || !ClearShotScope(play)) {
+        clearShot = {};
+        clearShotReward = {};
+        return;
+    }
+    const s8 room = play->roomCtx.curRoom.num;
+    if (clearShotReward.copy != copy || clearShotReward.room != room) clearShotReward = {};
+    RestoreClearShotMana();
+    if (clearShot.copy != copy || clearShot.room != room || !ClearShotTarget(play, clearShot.target) ||
+        (clearShot.phase >= ClearShotPhase::Regained &&
+         play->gameplayFrames - clearShot.regainedFrame > TesseractGear::ClearShotTicks)) {
+        clearShot = {};
+    }
+    if (clearShot.phase >= ClearShotPhase::Released) return;
+
+    auto* player = GET_PLAYER(play);
+    Actor* lock = Player_CheckHostileLockOn(player) ? player->focusActor : nullptr;
+    const Actor* target = lock ? lock : clearShot.target;
+    if (!ClearShotTarget(play, target)) {
+        clearShot = {};
+        return;
+    }
+    if (target != clearShot.target) clearShot = { .target = target, .copy = copy, .room = room };
+    const bool visible = ClearShotVisible(play, player->actor.focus.pos, target->focus.pos);
+    if (!visible) {
+        if (clearShot.phase != ClearShotPhase::Unseen) clearShot.phase = ClearShotPhase::Blocked;
+    } else if (clearShot.phase == ClearShotPhase::Blocked) {
+        clearShot.phase = ClearShotPhase::Regained;
+        clearShot.regainedFrame = play->gameplayFrames;
+    } else if (lock && clearShot.phase == ClearShotPhase::Unseen) {
+        clearShot.phase = ClearShotPhase::Visible;
+    } else if (!lock && clearShot.phase == ClearShotPhase::Visible) {
+        clearShot = {};
+    }
+}
+
 bool BowStationary(const Player& player) {
     const auto& actor = player.actor;
     return (actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(player.stateFlags1 & PLAYER_STATE1_IN_WATER) &&
@@ -431,6 +568,7 @@ void Forget(void* ptr) {
     if (spinRing == actor) spinRing = nullptr;
     contacts.erase(actor);
     projectiles.erase(actor);
+    if (clearShot.target == actor || clearShot.arrow == actor) clearShot = {};
     for (auto it = contacts.begin(); it != contacts.end();) {
         if (it->second.source == actor) {
             it = contacts.erase(it);
@@ -446,6 +584,9 @@ void Forget(void* ptr) {
         evaded = nullptr;
     if (dodgeRewardTell.source == actor) dodgeRewardTell = {};
     if (dodgeRewardAttempt.target.attacker == actor) dodgeRewardAttempt = {};
+    if (duellingMantle.attacker == actor || (duellingMantle.wearer && &duellingMantle.wearer->actor == actor)) {
+        ResetDuellingMantle();
+    }
     if (comboTarget == actor)
         comboTarget = nullptr;
     if (quickStepTarget == actor)
@@ -455,6 +596,8 @@ void Forget(void* ptr) {
 void Reset() {
     contacts.clear();
     projectiles.clear();
+    clearShot = {};
+    clearShotReward = {};
     guarded = evaded = comboTarget = nullptr;
     quickStepTarget = nullptr;
     swingCredited = chargedSwing = guardArmed = false;
@@ -476,12 +619,14 @@ void RegisterHero() {
     hooks->RegisterGameHook<GameInteractor::OnSceneInit>([](s16) { Reset(); });
     hooks->RegisterGameHook<GameInteractor::OnActorDestroy>(Forget);
     hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
+        UpdateClearShot(gPlayState);
         PruneReturningGuard(gPlayState);
         PruneNarrowLedge(gPlayState);
         if (counterweight.copy && !CounterweightLive(gPlayState)) counterweight = {};
         const auto* player = gPlayState ? GET_PLAYER(gPlayState) : nullptr;
         if (stormBrace.copy && !StormBraceLive(gPlayState, player)) stormBrace = {};
         EdgeKeeperReady(gPlayState);
+        PruneDuellingMantle(gPlayState);
         if (dodgeRewardAttempt.target.wearer &&
             (!gPlayState || !RewardDodgeLive(gPlayState, GET_PLAYER(gPlayState)) ||
              gPlayState->gameplayFrames - dodgeRewardAttempt.registeredFrame > 1u)) dodgeRewardAttempt = {};
@@ -633,6 +778,14 @@ extern "C" void Tesseract_HeroAimArrow(PlayState* play, Actor* arrow) {
     if (!Hostile(lock) || (lock->room >= 0 && lock->room != play->roomCtx.curRoom.num) ||
         !Player_CheckHostileLockOn(player)) {
         return;
+    }
+    if (fieldBow && shot->second.leadNocked && clearShot.phase == ClearShotPhase::Regained &&
+        lock == clearShot.target && clearShot.room == play->roomCtx.curRoom.num &&
+        clearShot.copy == TesseractGear::WornClearShotCopy() && ClearShotScope(play) &&
+        play->gameplayFrames - clearShot.regainedFrame <= TesseractGear::ClearShotTicks &&
+        ClearShotVisible(play, arrow->world.pos, lock->focus.pos)) {
+        clearShot.arrow = arrow;
+        clearShot.phase = ClearShotPhase::Released;
     }
     TesseractFighterSheet sheet{};
     if (!Tesseract_GetFighterSheet(0, &sheet))
@@ -900,15 +1053,16 @@ extern "C" void Tesseract_HeroBeginRewardDodge(PlayState* play, Player* player, 
     const auto* target = player->focusActor;
     const s8 room = play->roomCtx.curRoom.num;
     if (target->room >= 0 && target->room != room) return;
-    if (dodgeRewardTell.play != play || dodgeRewardTell.source != target ||
-        play->gameplayFrames - dodgeRewardTell.frame > 8u || target->id != ACTOR_EN_WF ||
-        reinterpret_cast<const EnWf*>(target)->skelAnime.curFrame >= 9.0f) return;
-    const u32 sword = TesseractGear::WornEdgeKeeperCopy();
-    const u32 boots = TesseractGear::WornForecasterCopy();
-    const u32 moonlit = motion == TESS_DODGE_REWARD_SIDESTEP ? TesseractGear::WornMoonlitRecoveryCopy() : 0;
-    if (!(sword || boots || moonlit)) return;
-    dodgeRewardAttempt.target = { player, target, sword, boots, moonlit, room };
-    dodgeRewardTell = {};
+    const bool marked = dodgeRewardTell.play == play && dodgeRewardTell.source == target &&
+                        play->gameplayFrames - dodgeRewardTell.frame <= 8u && target->id == ACTOR_EN_WF &&
+                        reinterpret_cast<const EnWf*>(target)->skelAnime.curFrame < 9.0f;
+    const u32 sword = marked ? TesseractGear::WornEdgeKeeperCopy() : 0;
+    const u32 boots = marked ? TesseractGear::WornForecasterCopy() : 0;
+    const u32 moonlit = marked && motion == TESS_DODGE_REWARD_SIDESTEP ? TesseractGear::WornMoonlitRecoveryCopy() : 0;
+    const u32 mantle = TesseractGear::WornDuellingMantleCopy();
+    if (!(sword || boots || moonlit || mantle)) return;
+    dodgeRewardAttempt.target = { player, target, sword, boots, moonlit, mantle, room };
+    if (marked) dodgeRewardTell = {};
     dodgeRewardAttempt.play = play;
     dodgeRewardAttempt.motion = motion;
     dodgeRewardAttempt.beginFrame = play->gameplayFrames;
@@ -927,6 +1081,8 @@ extern "C" void Tesseract_HeroRewardDodgeBeforeAction(PlayState* play, Player* p
     }
     if (dodgeRewardAttempt.landed) {
         if (player->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
+            const auto& reward = dodgeRewardAttempt.target;
+            if (reward.mantle) duellingMantle = { player, reward.attacker, reward.mantle, reward.room };
             if (dodgeRewardAttempt.target.sword) {
                 edgeKeeper = { player, dodgeRewardAttempt.target.sword, dodgeRewardAttempt.target.room };
             }
@@ -1008,12 +1164,13 @@ extern "C" void Tesseract_HeroMarkDodgeRewardTell(PlayState* play, const Actor* 
 }
 
 extern "C" const Collider* Tesseract_HeroDodgeRewardClaws(const Actor* source) {
-    return &reinterpret_cast<const EnWf*>(source)->colliderSpheres.base;
+    return source && source->id == ACTOR_EN_WF ? &reinterpret_cast<const EnWf*>(source)->colliderSpheres.base : nullptr;
 }
 
 extern "C" void Tesseract_ClearDodgeRewards(u32 copy) {
     if (!copy) {
         dodgeRewardAttempt = {};
+        ResetDuellingMantle();
         dodgeRewardTell = {};
         edgeKeeper = {};
         edgeSwordCopy = 0;
@@ -1022,6 +1179,7 @@ extern "C" void Tesseract_ClearDodgeRewards(u32 copy) {
     if (dodgeRewardAttempt.target.sword == copy) dodgeRewardAttempt.target.sword = 0;
     if (dodgeRewardAttempt.target.boots == copy) dodgeRewardAttempt.target.boots = 0;
     if (dodgeRewardAttempt.target.moonlit == copy) dodgeRewardAttempt.target.moonlit = 0;
+    TesseractGear::ClearDuellingMantle(copy);
     if (edgeKeeper.sword == copy) edgeKeeper = {};
     if (edgeSwordCopy == copy) edgeSwordCopy = 0;
 }
@@ -1064,6 +1222,49 @@ extern "C" u8 Tesseract_HeroEdgeKeeperManualDamage(PlayState* play, const Collid
     if (!damage || !health || !CapturedEdgeSword(play, receiver, info)) return damage;
     edgeKeeper = {};
     return damage >= health ? damage : static_cast<u8>(std::min<int>(health, damage + 2));
+}
+
+void TesseractGear::ClearDuellingMantle(u32 copy) {
+    if (dodgeRewardAttempt.target.mantle == copy) dodgeRewardAttempt.target.mantle = 0;
+    if (duellingMantle.copy == copy) ResetDuellingMantle();
+}
+
+extern "C" void Tesseract_HeroBeginMantleCollision(void) {
+    duellingMantleHit = {};
+}
+
+extern "C" void Tesseract_HeroObserveMantleHit(PlayState* play, const Collider* body, const ColliderInfo* hit,
+                                              u8 accumulated) {
+    if (!duellingMantle.copy) return;
+    const auto* player = GET_PLAYER(play);
+    if (!player || body->actor != &player->actor) return;
+    const u8 damage = player->actor.colChkInfo.damage;
+    if (body != &player->cylinder.base && damage == accumulated) return;
+    // Reject a mixed player debit even if the final total happens to equal the first contact.
+    const bool hasContribution = duellingMantleHit.play == play && duellingMantleHit.frame == play->gameplayFrames;
+    duellingMantleHit = { play, nullptr, nullptr, play->gameplayFrames, 0 };
+    if (hasContribution || accumulated || !damage || body->ac != duellingMantle.attacker ||
+        !NativeDuellingContact(*player, *body, *hit)) return;
+    duellingMantleHit = { play, hit->acHit, hit->acHitInfo, play->gameplayFrames, damage };
+}
+
+extern "C" bool Tesseract_HeroApplyMantleHit(PlayState* play, Player* player, u8 unguardedDamage) {
+    PruneDuellingMantle(play);
+    const auto staged = duellingMantleHit;
+    duellingMantleHit = {};
+    const auto& body = player->cylinder;
+    auto& damage = player->actor.colChkInfo.damage;
+    if (!duellingMantle.copy || duellingMantle.wearer != player || !DodgeRewardsActive(play, player) ||
+        staged.play != play || !staged.attack || staged.frame != play->gameplayFrames || !damage ||
+        unguardedDamage != staged.damage || body.base.ac != duellingMantle.attacker ||
+        body.info.acHit != staged.attack || body.info.acHitInfo != staged.element ||
+        !NativeDuellingContact(*player, body.base, body.info)) return false;
+    damage = static_cast<u8>(std::max(1, (damage * (100 - TesseractGear::DuellingMantlePercent) + 50) / 100));
+    return true;
+}
+
+extern "C" void Tesseract_HeroConsumeMantleHit(void) {
+    ResetDuellingMantle();
 }
 
 extern "C" void Tesseract_HeroEvaded(PlayState* play, Player* player) {
@@ -1243,6 +1444,33 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
     return std::clamp(std::round(result), 1.0f, 250.0f);
 }
 
+void TesseractGear::InvalidateClearShotCopy(u32 copy) {
+    if (clearShot.copy == copy) clearShot = {};
+    if (clearShotReward.copy == copy) clearShotReward = {};
+}
+
+extern "C" void Tesseract_HeroObserveClearShot(PlayState* play, const Collider* receiver,
+                                                const ColliderInfo* info, u8 accumulated) {
+    if (clearShot.phase != ClearShotPhase::Released || accumulated || receiver->actor != clearShot.target ||
+        clearShot.room != play->roomCtx.curRoom.num || clearShot.copy != TesseractGear::WornClearShotCopy() ||
+        !ClearShotScope(play) || play->gameplayFrames - clearShot.regainedFrame > TesseractGear::ClearShotTicks) {
+        return;
+    }
+    const auto* attack = info->acHit;
+    const auto* touch = info->acHitInfo;
+    if (!attack || !touch || attack->actor != clearShot.arrow || receiver->ac != clearShot.arrow ||
+        attack->at != clearShot.target || (attack->atFlags & (AT_HIT | AT_TYPE_PLAYER | AT_BOUNCED)) !=
+                                              (AT_HIT | AT_TYPE_PLAYER) ||
+        (receiver->acFlags & (AC_HIT | AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) != AC_HIT ||
+        (info->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT || touch->atHit != receiver ||
+        touch->atHitInfo != info || !Tesseract_HeroOwnsArrowHit(attack, touch)) {
+        return;
+    }
+    clearShot.hitFrame = play->gameplayFrames;
+    clearShot.hitHealth = receiver->actor->colChkInfo.health;
+    clearShot.phase = ClearShotPhase::Contact;
+}
+
 extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
     auto hit = contacts.find(target);
     if (!gPlayState || hit == contacts.end())
@@ -1256,6 +1484,12 @@ extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
             target->freezeTimer = std::max<u16>(target->freezeTimer, impact.staggerTicks);
         }
         return;
+    }
+    if (clearShot.phase == ClearShotPhase::Contact && target == clearShot.target &&
+        impact.source == clearShot.arrow && impact.frame == clearShot.hitFrame &&
+        impact.frame == gPlayState->gameplayFrames && target->colChkInfo.damage &&
+        clearShot.hitHealth == target->colChkInfo.health) {
+        clearShot.phase = ClearShotPhase::Applying;
     }
     bool sword = impact.source == &GET_PLAYER(gPlayState)->actor;
     const auto& edge = impact.edge;
@@ -1281,6 +1515,18 @@ extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
     if (impact.staggerTicks && target->category == ACTORCAT_ENEMY && target->colChkInfo.health > 0) {
         target->freezeTimer = std::max<u16>(target->freezeTimer, impact.staggerTicks);
     }
+}
+
+extern "C" void Tesseract_HeroClearShotLanded(Actor* target, u8 healthBefore) {
+    if (clearShot.phase != ClearShotPhase::Applying || target != clearShot.target ||
+        target->colChkInfo.health >= healthBefore || healthBefore != clearShot.hitHealth ||
+        !ClearShotScope(gPlayState) || clearShot.hitFrame != gPlayState->gameplayFrames ||
+        clearShot.room != gPlayState->roomCtx.curRoom.num || clearShot.copy != TesseractGear::WornClearShotCopy()) {
+        return;
+    }
+    clearShotReward = { clearShot.copy, clearShot.room };
+    clearShot = {};
+    RestoreClearShotMana();
 }
 
 extern "C" bool Tesseract_HeroQuickCast(PlayState* play, Player* player) {

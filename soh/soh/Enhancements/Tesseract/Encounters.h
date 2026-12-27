@@ -190,6 +190,8 @@ typedef enum {
     TESS_CREATURE_SPLIT_SHIELD = 221,
     TESS_CREATURE_WINDING_THREAD = 222,
     TESS_CREATURE_STOLEN_BREATH = 223,
+    TESS_CREATURE_WARDED_FEET = 224,
+    TESS_CREATURE_HEAVY_MASK = 225,
 } TesseractCreatureAffix;
 
 typedef enum {
@@ -258,6 +260,7 @@ void Tesseract_CreatureMarkDodgeRewardSlash(PlayState* play, Actor* actor);
 void Tesseract_ClearMoonlitSlow(PlayState* play, const Actor* source);
 bool Tesseract_ObserveChaserDodge(PlayState* play, Actor* wolf, bool started, f32 slashFrame);
 void Tesseract_CreatureDashStarted(Actor* actor);
+bool Tesseract_CreatureDodgeAttackReaches(PlayState* play, const Collider* attack);
 bool Tesseract_CreatureHazardReaches(const Collider* attack, const Collider* receiver);
 bool Tesseract_CreatureLightRing(const Collider* attack);
 bool Tesseract_CreatureIceBolt(const Collider* attack);
@@ -308,6 +311,7 @@ bool Tesseract_ThreeShellsGuardBreak(PlayState* play, Actor* actor);
 bool Tesseract_ShortFuseGuardBreak(PlayState* play, Actor* actor);
 bool Tesseract_SpendShortFuse(const Actor* actor);
 bool Tesseract_VanishingRingGuardBreak(PlayState* play, Actor* actor);
+bool Tesseract_HeavyMaskGuardBreak(PlayState* play, Actor* actor);
 f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* attack, const Collider* target,
                                    const ColliderInfo* hit, f32 damage, f32* steadyDamage);
 void Tesseract_ModifyCreatureDamage(PlayState* play, Actor* actor, const ColliderInfo* hit, bool tailOnly);

@@ -318,6 +318,11 @@ struct Fighter {
         u32 bankedCopy;
         u32 shotCopy;
     } cinderBank;
+    struct {
+        u32 copy;
+        u32 frame;
+        bool recovering;
+    } sharedBreath{};
     std::array<Actor*, 2> tethered;
     u32 tetherFrame;
     u16 tetherWindow;
@@ -1661,6 +1666,50 @@ Actor* NearbyWardAlly(PlayState* play, Fighter& f, u8 id, TesseractFighterSheet&
     Vec3f body = ally->world.pos;
     body.y += 28.0f;
     return Clear(play, Origin(f), body) ? ally : nullptr;
+}
+
+void BeginSharedBreathRecovery(Fighter& f, int previousHp, int hp, bool fairyConsumed) {
+    f.sharedBreath = {};
+    if (f.kit->id == TESS_RECRUIT_RAURU && !fairyConsumed && hp > 0 && hp < previousHp && !regrouping &&
+        !Tesseract_TrialRunning() && AcceptedGearBodyHit(f.body.base, f.body.info)) {
+        if (const u32 copy = TesseractGear::WornSharedBreathCopy()) {
+            f.sharedBreath = { copy, 0, true };
+        }
+    }
+}
+
+void FinishSharedBreathRecovery(PlayState* play, Fighter& f) {
+    if (f.sharedBreath.recovering) {
+        f.sharedBreath.frame = play->gameplayFrames;
+        f.sharedBreath.recovering = false;
+    }
+}
+
+void CreditSharedBreath(PlayState* play, Fighter& f) {
+    if (!f.sharedBreath.copy || f.sharedBreath.recovering || f.recovery ||
+        play->gameplayFrames - f.sharedBreath.frame >= TesseractGear::SharedBreathWindow ||
+        f.sharedBreath.copy != TesseractGear::WornSharedBreathCopy() || !FieldActive(play) ||
+        regrouping || Tesseract_TrialRunning()) return;
+
+    f.sharedBreath = {};
+    Actor* nearest = nullptr;
+    u8 recipient = TESS_RECRUIT_COUNT;
+    f32 distance = 0.0f;
+    for (const u8 id : { TESS_RECRUIT_RUTO, TESS_RECRUIT_NAVI }) {
+        TesseractFighterSheet sheet{};
+        auto* ally = NearbyWardAlly(play, f, id, sheet);
+        if (!ally || sheet.currentMana >= sheet.mana) continue;
+        const f32 range = Actor_WorldDistXZToActor(&f.actor, ally);
+        if (!nearest || range < distance) {
+            nearest = ally;
+            recipient = id;
+            distance = range;
+        }
+    }
+    if (nearest) {
+        Tesseract_RestoreMana(recipient, TesseractGear::SharedBreathRefund);
+        Spark(play, nearest->focus.pos, f.kit->color);
+    }
 }
 
 // Snapshot the actual denied body hit. A guard pose, the guard's target and later
@@ -3734,6 +3783,7 @@ void Fire(PlayState* play, Fighter& f) {
         if (!ward.aegis) ward.borrowed = BorrowedShieldFor(play, ward.charges[0].id);
         if (id == TESS_RECRUIT_RAURU) f.spellWard = ward;
         else f.naviWard = ward;
+        if (mana && id == TESS_RECRUIT_RAURU && f.action == TESS_ACTION_L40) CreditSharedBreath(play, f);
         for (const auto& charge : ward.charges) {
             if (charge.ally) Spark(play, charge.ally->focus.pos, f.kit->color);
         }
@@ -4367,6 +4417,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false) {
     if (guardbrand.target) guardbrand.casts[f.kit->id] = {};
     f.cinderBank = {};
     f.quietLens = {};
+    f.sharedBreath = {};
     f.circleReply = {};
     f.answerGuardCopy = 0;
     f.wardNeedleShotCopy = 0;
@@ -5013,6 +5064,7 @@ void Update(Actor* actor, PlayState* play) {
             bool fairyConsumed;
             const int hp = Tesseract_ChangeFighterHealth(play, id, -loss, fairyConsumed);
             BankCinder(play, f, sheet.currentHp, hp, fairyConsumed);
+            BeginSharedBreathRecovery(f, sheet.currentHp, hp, fairyConsumed);
             if (fairyConsumed || (hp >= 0 && hp < sheet.currentHp)) {
                 Tesseract_RookInjury(play, id, f.body.base, f.body.info, !fairyConsumed && hp > 0);
             }
@@ -5056,7 +5108,7 @@ void Update(Actor* actor, PlayState* play) {
         Collider_UpdateCylinder(actor, &f.body);
         CollisionCheck_SetAC(play, &play->colChkCtx, &f.body.base);
     }
-    if (f.recovery) --f.recovery;
+    if (f.recovery && --f.recovery == 0) FinishSharedBreathRecovery(play, f);
     if (f.hitProtection) --f.hitProtection;
     ResolveMirrorReturn(play, f);
     UpdateKeptVow(play, f);
@@ -6345,6 +6397,12 @@ void TesseractGear::InvalidateQuietLensCopy(u32 copy) {
         if (auto* fighter = active[id]; fighter && fighter->quietLens.copy == copy) {
             fighter->quietLens = {};
         }
+    }
+}
+
+void TesseractGear::InvalidateSharedBreathCopy(u32 copy) {
+    if (auto* rauru = active[TESS_RECRUIT_RAURU]; rauru && rauru->sharedBreath.copy == copy) {
+        rauru->sharedBreath = {};
     }
 }
 

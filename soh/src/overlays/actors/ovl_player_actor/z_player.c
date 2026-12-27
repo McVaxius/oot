@@ -4998,9 +4998,12 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 }
                 u32 steadyGrantFrame = 0;
                 const Actor* steadySource = NULL;
+                const u8 unguardedDamage = this->actor.colChkInfo.damage;
+                bool mantleHit = false;
                 if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && canTakeHit &&
                     this->actor.category == ACTORCAT_PLAYER) {
                     steadySource = Tesseract_ApplyLeadSteadyHit(play, this, &steadyGrantFrame);
+                    mantleHit = Tesseract_HeroApplyMantleHit(play, this, unguardedDamage);
                 }
                 const s16 healthBefore = gSaveContext.health;
                 const u32 hpSpentBefore = gSaveContext.ship.tesseract.fighters[0].hpSpent;
@@ -5011,6 +5014,7 @@ s32 func_808382DC(Player* this, PlayState* play) {
                 func_80837C0C(play, this, sp4C, knockbackSpeed, 5.0f, Actor_WorldYawTowardActor(ac, &this->actor), 20);
                 if (gSaveContext.health < healthBefore ||
                     gSaveContext.ship.tesseract.fighters[0].hpSpent > hpSpentBefore) {
+                    if (mantleHit) Tesseract_HeroConsumeMantleHit();
                     if (steadySource != NULL) Tesseract_ConsumeLeadSteady(play, steadySource, steadyGrantFrame);
                     if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) && canTakeHit) {
                         const Collider* attack = this->cylinder.info.acHit;

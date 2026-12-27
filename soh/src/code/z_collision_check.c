@@ -2301,6 +2301,11 @@ static s8 sBssDummy1;
 /**
  * AC overlap check. Calculates the center of each collider element and the point of contact.
  */
+static void CollisionCheck_QuadCylTriangles(ColliderQuad* quad, TriNorm* first, TriNorm* second) {
+    Math3D_TriNorm(first, &quad->dim.quad[2], &quad->dim.quad[3], &quad->dim.quad[1]);
+    Math3D_TriNorm(second, &quad->dim.quad[2], &quad->dim.quad[1], &quad->dim.quad[0]);
+}
+
 void CollisionCheck_AC_QuadVsCyl(PlayState* play, CollisionCheckContext* colChkCtx, Collider* colAT, Collider* colAC) {
     static TriNorm D_8015E3A0;
     static TriNorm D_8015E3D8;
@@ -2315,8 +2320,7 @@ void CollisionCheck_AC_QuadVsCyl(PlayState* play, CollisionCheckContext* colChkC
         if (CollisionCheck_NoSharedFlags(&at->info, &ac->info) == 1) {
             return;
         }
-        Math3D_TriNorm(&D_8015E3A0, &at->dim.quad[2], &at->dim.quad[3], &at->dim.quad[1]);
-        Math3D_TriNorm(&D_8015E3D8, &at->dim.quad[2], &at->dim.quad[1], &at->dim.quad[0]);
+        CollisionCheck_QuadCylTriangles(at, &D_8015E3A0, &D_8015E3D8);
         if (Math3D_CylTriVsIntersect(&ac->dim, &D_8015E3A0, &D_8015E410) == 1) {
             if (Collider_QuadSetNearestAC(play, at, &D_8015E410)) {
                 Vec3f atPos1;
@@ -2702,26 +2706,64 @@ void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collid
 
 // Match the native AT-versus-cylinder shape tests without resolving either contact.
 static bool CollisionCheck_DodgeRewardTrace(Collider* attack, ColliderCylinder* body, Cylinder16* start) {
-    if (attack->shape != COLSHAPE_JNTSPH) return false;
-    ColliderJntSph* spheres = (ColliderJntSph*)attack;
-    if (spheres->count <= 0 || spheres->elements == NULL) return false;
+    ColliderInfo* ac = &body->info;
     Cylinder16 live = body->dim;
     if (live.height == 0) {
         // A flat flip pose cannot prove a miss by itself. Test the starting stature at the new position.
         live.height = start->height;
         live.yShift = start->yShift;
     }
-    bool startHit = false;
+    bool originHit = false;
     f32 unused;
-    for (s32 i = 0; i < spheres->count; ++i) {
-        ColliderJntSphElement* element = &spheres->elements[i];
-        ColliderInfo* at = &element->info;
-        if (CollisionCheck_SkipTouch(at) || CollisionCheck_NoSharedFlags(at, &body->info)) continue;
-        if (Math3D_SphVsCylOverlapDist(&element->dim.worldSphere, &live, &unused)) return false;
-        if (at->toucher.damage > body->info.bumper.defense &&
-            Math3D_SphVsCylOverlapDist(&element->dim.worldSphere, start, &unused)) startHit = true;
+
+    switch (attack->shape) {
+        case COLSHAPE_JNTSPH: {
+            ColliderJntSph* spheres = (ColliderJntSph*)attack;
+            if (spheres->count <= 0 || spheres->elements == NULL) return false;
+            for (s32 i = 0; i < spheres->count; i++) {
+                ColliderJntSphElement* element = &spheres->elements[i];
+                ColliderInfo* at = &element->info;
+                if (CollisionCheck_SkipTouch(at) || CollisionCheck_NoSharedFlags(at, ac)) continue;
+                if (Math3D_SphVsCylOverlapDist(&element->dim.worldSphere, &live, &unused)) return false;
+                if (at->toucher.damage > ac->bumper.defense &&
+                    Math3D_SphVsCylOverlapDist(&element->dim.worldSphere, start, &unused)) originHit = true;
+            }
+            return originHit;
+        }
+        case COLSHAPE_CYLINDER: {
+            ColliderCylinder* cylinder = (ColliderCylinder*)attack;
+            ColliderInfo* at = &cylinder->info;
+            if (cylinder->dim.radius <= 0 || cylinder->dim.height <= 0 || at->toucher.damage <= ac->bumper.defense ||
+                CollisionCheck_SkipTouch(at) || CollisionCheck_NoSharedFlags(at, ac)) return false;
+            return !Math3D_CylOutsideCyl(&cylinder->dim, &live, &unused) &&
+                   Math3D_CylOutsideCyl(&cylinder->dim, start, &unused);
+        }
+        case COLSHAPE_TRIS: {
+            ColliderTris* tris = (ColliderTris*)attack;
+            if (tris->count <= 0 || tris->elements == NULL) return false;
+            for (s32 i = 0; i < tris->count; i++) {
+                ColliderTrisElement* element = &tris->elements[i];
+                ColliderInfo* at = &element->info;
+                if (CollisionCheck_SkipTouch(at) || CollisionCheck_NoSharedFlags(at, ac)) continue;
+                if (Math3D_CylVsTri(&live, &element->dim)) return false;
+                if (at->toucher.damage > ac->bumper.defense &&
+                    Math3D_CylVsTri(start, &element->dim)) originHit = true;
+            }
+            return originHit;
+        }
+        case COLSHAPE_QUAD: {
+            ColliderQuad* quad = (ColliderQuad*)attack;
+            ColliderInfo* at = &quad->info;
+            if ((at->toucherFlags & TOUCH_NEAREST) || at->toucher.damage <= ac->bumper.defense ||
+                CollisionCheck_SkipTouch(at) || CollisionCheck_NoSharedFlags(at, ac)) return false;
+            TriNorm first;
+            TriNorm second;
+            CollisionCheck_QuadCylTriangles(quad, &first, &second);
+            return !Math3D_CylVsTri(&live, &first) && !Math3D_CylVsTri(&live, &second) &&
+                   (Math3D_CylVsTri(start, &first) || Math3D_CylVsTri(start, &second));
+        }
     }
-    return startHit;
+    return false;
 }
 
 /**
@@ -2740,8 +2782,7 @@ void CollisionCheck_AT(PlayState* play, CollisionCheckContext* colChkCtx) {
     const Actor* dodgeRewardTarget = gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx
                                     ? Tesseract_HeroRewardDodgeCollisionTarget(play, colChkCtx, &dodgeRewardStart)
                                     : NULL;
-    const Collider* dodgeRewardClaws = dodgeRewardTarget
-        ? Tesseract_HeroDodgeRewardClaws(dodgeRewardTarget) : NULL;
+    const Collider* dodgeRewardClaws = Tesseract_HeroDodgeRewardClaws(dodgeRewardTarget);
     for (col = colChkCtx->colAT; col < colChkCtx->colAT + colChkCtx->colATCount; col++) {
         Collider* colAT = *col;
 
@@ -2753,8 +2794,9 @@ void CollisionCheck_AT(PlayState* play, CollisionCheckContext* colChkCtx) {
             if (dodgeRewardTarget && colAT->actor == dodgeRewardTarget &&
                 (colAT->atFlags & (AT_ON | AT_TYPE_ENEMY | AT_BOUNCED)) == (AT_ON | AT_TYPE_ENEMY) &&
                 GET_PLAYER(play)->actor.colChkInfo.damageTable == NULL &&
-                CollisionCheck_DodgeRewardTrace(colAT, &GET_PLAYER(play)->cylinder, &dodgeRewardStart) &&
-                colAT == dodgeRewardClaws) {
+                (!dodgeRewardClaws || colAT == dodgeRewardClaws) &&
+                Tesseract_CreatureDodgeAttackReaches(play, colAT) &&
+                CollisionCheck_DodgeRewardTrace(colAT, &GET_PLAYER(play)->cylinder, &dodgeRewardStart)) {
                 Tesseract_HeroWitnessRewardDodge();
                 dodgeRewardTarget = NULL;
             }
@@ -3150,6 +3192,7 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
 
     assert(info->acHitInfo != NULL);
     tbl = collider->actor->colChkInfo.damageTable;
+    const u8 mantleAccumulated = collider->actor->colChkInfo.damage;
     if (tbl == NULL) {
         damage = (f32)info->acHitInfo->toucher.damage - info->bumper.defense;
         if (damage < 0) {
@@ -3227,6 +3270,9 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
             if (info->acHit != NULL && normal > accumulated) {
                 Tesseract_ObserveSharedTorchDamage(play, collider, info, accumulated);
                 Tesseract_ObserveVeilsunderHit(play, collider, info);
+                if (colChkCtx == &play->colChkCtx) {
+                    Tesseract_HeroObserveClearShot(play, collider, info, accumulated);
+                }
                 Tesseract_ObserveWolfosStingturn(play, collider, info, accumulated);
                 Tesseract_ObserveSuddenSilenceDamage(play, collider, info);
                 if (Tesseract_CreatureAffix(collider->actor) == TESS_CREATURE_LANTERN_FLARE) {
@@ -3256,6 +3302,9 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
             sLeadSteadyHit.normalDamage = collider->actor->colChkInfo.damage;
             sLeadSteadyHit.guardedDamage *= player->ivanDamageMultiplier;
         }
+    }
+    if (gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx) {
+        Tesseract_HeroObserveMantleHit(play, collider, info, mantleAccumulated);
     }
 }
 
@@ -3317,6 +3366,7 @@ void CollisionCheck_Damage(PlayState* play, CollisionCheckContext* colChkCtx) {
 
     if (gSaveContext.ship.tesseractEnabled && colChkCtx == &play->colChkCtx) {
         Tesseract_BeginRelayCollision(play);
+        Tesseract_HeroBeginMantleCollision();
         Tesseract_HeroCaptureEdgeKeeper(play);
     }
     sLeadSteadyHit.body = NULL;

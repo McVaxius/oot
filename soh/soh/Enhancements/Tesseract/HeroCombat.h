@@ -13,6 +13,7 @@ typedef enum { TESS_SPIN_NORMAL, TESS_SPIN_HOLD, TESS_SPIN_RESUME } TesseractSpi
 TesseractSpinRecovery Tesseract_HeroSpinRecovery(PlayState* play, Player* player);
 void Tesseract_HeroNockArrow(PlayState* play, Player* player);
 bool Tesseract_HeroOwnsArrowHit(const Collider* attack, const ColliderInfo* element);
+void Tesseract_HeroObserveClearShot(PlayState* play, const Collider* receiver, const ColliderInfo* info, u8 accumulated);
 bool Tesseract_HeroOwnsElementalHit(const Collider* attack, const ColliderInfo* element);
 void Tesseract_HeroTrackBowAim(PlayState* play, Player* player);
 void Tesseract_HeroLandQuickStep(PlayState* play, Player* player);
@@ -27,6 +28,7 @@ f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver, ColliderI
 const Actor* Tesseract_ApplyLeadSteadyHit(PlayState* play, Player* player, u32* grantFrame);
 bool Tesseract_TektiteBodyTakesDamage(const Collider* receiver);
 void Tesseract_HeroDamageLanded(Actor* target);
+void Tesseract_HeroClearShotLanded(Actor* target, u8 healthBefore);
 bool Tesseract_HeroQuickCast(PlayState* play, Player* player);
 void Tesseract_HeroUpdateHandling(PlayState* play, Player* player, Input* input);
 bool Tesseract_HeroGuarded(PlayState* play, Player* player, f32* recoilPlaySpeed);
@@ -63,6 +65,10 @@ void Tesseract_HeroObserveEdgeKeeper(PlayState* play, const Collider* receiver, 
                                     u8 accumulated);
 u8 Tesseract_HeroEdgeKeeperManualDamage(PlayState* play, const Collider* receiver, const ColliderInfo* info,
                                        u8 damage, u8 health);
+void Tesseract_HeroBeginMantleCollision(void);
+void Tesseract_HeroObserveMantleHit(PlayState* play, const Collider* body, const ColliderInfo* hit, u8 accumulated);
+bool Tesseract_HeroApplyMantleHit(PlayState* play, Player* player, u8 unguardedDamage);
+void Tesseract_HeroConsumeMantleHit(void);
 void Tesseract_HeroEvaded(PlayState* play, Player* player);
 void Tesseract_HeroLandEvasion(PlayState* play, Player* player);
 s8 Tesseract_HeroEvasionStagger(PlayState* play, Player* player);

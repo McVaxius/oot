@@ -1830,6 +1830,7 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
         (affix == TESS_CREATURE_SHORT_FUSE && Tesseract_ShortFuseGuardBreak(play, &this->actor)) ||
         (affix == TESS_CREATURE_VANISHING_RING && Tesseract_VanishingRingGuardBreak(play, &this->actor));
     if (shellBreak) Tesseract_ForgeGuardDropped(play, &this->actor);
+    const bool maskBreak = affix == TESS_CREATURE_HEAVY_MASK && Tesseract_HeavyMaskGuardBreak(play, &this->actor);
     if (this->colliderSpheres.base.acFlags & AC_BOUNCED) {
         this->colliderSpheres.base.acFlags &= ~(AC_HIT | AC_BOUNCED);
         if (affix == TESS_CREATURE_LUMINOUS && this->action == WOLFOS_ACTION_BLOCKING) {
@@ -1847,7 +1848,7 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
         if (affix != TESS_CREATURE_PLATED) {
             this->colliderCylinderBody.base.acFlags &= ~AC_HIT;
             this->colliderCylinderTail.base.acFlags &= ~AC_HIT;
-            if (shellBreak) EnWf_SetupDamaged(this);
+            if (shellBreak || maskBreak) EnWf_SetupDamaged(this);
             return;
         }
     }
@@ -2003,7 +2004,7 @@ void EnWf_UpdateDamage(EnWf* this, PlayState* play, TesseractCreatureAffix affix
 
     // A later attack can clear the shared bounce without undoing an earlier resolved guard break.
     // Let any surviving native body hit choose the reaction first.
-    if (shellBreak && this->action == WOLFOS_ACTION_BLOCKING) EnWf_SetupDamaged(this);
+    if ((shellBreak || maskBreak) && this->action == WOLFOS_ACTION_BLOCKING) EnWf_SetupDamaged(this);
 }
 
 typedef enum {

@@ -34,10 +34,10 @@ enum Effect {
     HammerbeatRecovery = 107,
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     RelayCleaveStagger = 111, TremorMailImpact = 112,
-    RooksTradeHeal = 113, BracedVolleyStagger = 115, CounterweightWindup = 116, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
+    RooksTradeHeal = 113, BracedVolleyStagger = 115, CounterweightWindup = 116, DuellingMantleMitigation = 118, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
     CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123, MeasuredStormMana = 127,
     EdgeKeeperDamage = 128, ForecasterPower = 129, HeldLineDisplacement = 130,
-    MoonlitRecoveryCleanse = 131, StormBraceMagic = 132, CinderBankFireDamage = 133, AllEffectCount
+    MoonlitRecoveryCleanse = 131, StormBraceMagic = 132, CinderBankFireDamage = 133, SharedBreathMana = 134, ClearShotMana = 135, AllEffectCount
 };
 enum class FightReward { Miniboss, Boss };
 constexpr u16 BasicPrefixRules = 3;
@@ -56,6 +56,14 @@ void InvalidateMeasuredStormCopy(u32 copy);
 constexpr u8 CinderBankBonusDamage = 2;
 u32 WornCinderBankCopy();
 void InvalidateCinderBankCopy(u32 copy);
+constexpr u32 ClearShotTicks = 30;
+constexpr u16 ClearShotRefund = 2;
+u32 WornClearShotCopy();
+void InvalidateClearShotCopy(u32 copy);
+constexpr u32 SharedBreathWindow = 36;
+constexpr u16 SharedBreathRefund = 2;
+u32 WornSharedBreathCopy();
+void InvalidateSharedBreathCopy(u32 copy);
 constexpr u8 BorrowedCourageTicks = 100;
 constexpr u8 WoundKnotTicks = 80;
 constexpr s32 WoundKnotThreshold = 16;
@@ -248,6 +256,10 @@ u32 WornCityWallCopy();
 constexpr int HeldLineReduction = 25;
 bool WornHeldLine();
 u32 WornOpeningCutCopy();
+constexpr u16 DuellingMantleRules = 126;
+constexpr int DuellingMantlePercent = 25;
+u32 WornDuellingMantleCopy();
+void ClearDuellingMantle(u32 copy);
 u32 WornCounterweightCopy();
 void ClearCounterweight(u32 copy);
 u32 WornStormBraceCopy();

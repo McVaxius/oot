@@ -143,6 +143,9 @@ constexpr s16 StolenBreathMagic = 4;
 constexpr Color_RGBA8 StolenBreathColor{ 176, 151, 237, 255 };
 constexpr u16 CreatureBurningOathRules = 142;
 constexpr u16 CreatureWindingThreadRules = 145;
+constexpr u16 CreatureWardedFeetRules = 150;
+constexpr u16 CreatureHeavyMaskRules = 151;
+constexpr f32 HeavyMaskLowHeight = 30.0f;
 constexpr u32 BellTollFrames = 60;
 constexpr Color_RGBA8 BellTollColor{ 255, 183, 44, 255 };
 constexpr Color_RGBA8 ReformingColor{ 192, 132, 255, 255 };
@@ -546,6 +549,12 @@ constexpr CreatureAffix Affixes[] = {
     { TESS_CREATURE_IRON_RING, Forest, "of the Iron Ring",
       "Holds its guard through the first light stagger without reducing damage",
       "Strike again before the guard drops!" },
+    { TESS_CREATURE_WARDED_FEET, Forest, "of Warded Feet",
+      "Halves ground wave damage while guarding in place",
+      "Wait for it to move before sending a ground wave!" },
+    { TESS_CREATURE_HEAVY_MASK, Forest, "of the Heavy Mask",
+      "Its intact mask softens hits near the ground",
+      "Jump-strike the top of its guard with the Megaton Hammer to break the mask!" },
     { TESS_CREATURE_SPLIT_SHIELD, Forest, "of the Split Shield",
       "Faces two close threats while guarding; exposed from behind",
       "Circle behind its guard!" },
@@ -792,6 +801,9 @@ struct Encounter {
         u16 firstBreaks = 0;
         bool ready = false;
     } shortFuse{};
+    u32 heavyMaskGuardFrame = 0;
+    bool heavyMaskGuardPending = false;
+    bool heavyMaskBroken = false;
     bool vanishingRingGuardPending = false;
     u32 vanishingRingGuardFrame = 0;
     u32 openSeamFrame = 0;
@@ -1138,6 +1150,8 @@ const CreatureAffix* RollCreatureAffix(const TesseractCampaign& save, u8 slot) {
         if (save.rulesVersion < CreatureStolenBreathRules && affix.id == TESS_CREATURE_STOLEN_BREATH) continue;
         if (save.rulesVersion < CreatureBurningOathRules && affix.id == TESS_CREATURE_BURNING_OATH) continue;
         if (save.rulesVersion < CreatureWindingThreadRules && affix.id == TESS_CREATURE_WINDING_THREAD) continue;
+        if (save.rulesVersion < CreatureWardedFeetRules && affix.id == TESS_CREATURE_WARDED_FEET) continue;
+        if (save.rulesVersion < CreatureHeavyMaskRules && affix.id == TESS_CREATURE_HEAVY_MASK) continue;
         if (affix.rooms & roomMask) eligible[count++] = &affix;
     }
     // Use different digits for selection so the gate cannot exclude identities in pools of 10 or 20.
@@ -3741,6 +3755,37 @@ static bool HookRecipient(PlayState* play, const Actor* target) {
            std::fabs(target->world.pos.y - target->floorHeight) <= 1.0f;
 }
 
+extern "C" bool Tesseract_CreatureDodgeAttackReaches(PlayState* play, const Collider* attack) {
+    // These attacks require receiver-specific line, footprint, or reservation rules.
+    for (const auto& segment : current.snareline.segments) {
+        if (attack == &segment.shot.collider.base) return false;
+    }
+    if (attack == &current.motespun.shot.collider.base) return false;
+    if (!current.affix) return true;
+    if (current.affix->id == TESS_CREATURE_GLASS_HALL) {
+        for (const auto& shard : current.glassShards) {
+            if (attack == &shard.shot.collider.base) return false;
+        }
+    }
+    for (const auto& hazard : current.hazards) {
+        if (attack == &hazard.collider.base) return false;
+    }
+    if (attack->actor->id == ACTOR_EN_WF) {
+        const auto* wolf = reinterpret_cast<const EnWf*>(attack->actor);
+        if (attack == &wolf->colliderSpheres.base) {
+            const auto affix = Tesseract_CreatureAffix(attack->actor);
+            const u32 frame = play->gameplayFrames;
+            if (affix == TESS_CREATURE_LOST_TRAIL) {
+                return CastOwnerActive(play, attack->actor) && FormationCombatLive(play) && !play->roomCtx.status &&
+                       WolfosSight(play, *attack->actor, GET_PLAYER(play)->actor);
+            }
+            return (affix != TESS_CREATURE_REARING || EnWf_RearingClawsFresh(wolf, frame)) &&
+                   (affix != TESS_CREATURE_MOONSTRUCK || frame - wolf->affixClawFrame == 1u);
+        }
+    }
+    return true;
+}
+
 extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Collider* receiver) {
     const Actor* target = receiver->actor;
     auto& line = current.snareline;
@@ -5675,7 +5720,7 @@ extern "C" void Tesseract_ObserveWolfosHeavyGuard(PlayState* play, const Collide
         if (!current.threeShellsLayers ||
             (current.threeShellsGuardPending && current.threeShellsGuardFrame == frame)) return;
     } else if (affix != TESS_CREATURE_OPEN_SEAM && affix != TESS_CREATURE_SHORT_FUSE &&
-               affix != TESS_CREATURE_VANISHING_RING) {
+               affix != TESS_CREATURE_VANISHING_RING && affix != TESS_CREATURE_HEAVY_MASK) {
         return;
     }
 
@@ -5708,6 +5753,20 @@ extern "C" void Tesseract_ObserveWolfosHeavyGuard(PlayState* play, const Collide
         if (fuse.contactFrame != frame) fuse.contacts = 0;
         fuse.contactFrame = frame;
         fuse.contacts |= static_cast<u16>(1u << fighter);
+        return;
+    }
+    if (affix == TESS_CREATURE_HEAVY_MASK) {
+        const auto* player = GET_PLAYER(play);
+        if (current.heavyMaskBroken || !PackLeadStanding(actor) || actor->freezeTimer || wolf.actionTimer <= 0 ||
+            receiverInfo != &wolf.colliderSpheresElements[2].info || !player || attack->actor != &player->actor ||
+            player->heldItemAction != PLAYER_IA_HAMMER ||
+            (player->meleeWeaponAnimation != PLAYER_MWA_JUMPSLASH_START &&
+             player->meleeWeaponAnimation != PLAYER_MWA_JUMPSLASH_FINISH) ||
+            attackInfo->toucher.dmgFlags != DMG_HAMMER_JUMP ||
+            !((attack == &player->meleeWeaponQuads[0].base && attackInfo == &player->meleeWeaponQuads[0].info) ||
+              (attack == &player->meleeWeaponQuads[1].base && attackInfo == &player->meleeWeaponQuads[1].info))) return;
+        current.heavyMaskGuardFrame = frame;
+        current.heavyMaskGuardPending = true;
         return;
     }
     if (affix == TESS_CREATURE_VANISHING_RING) {
@@ -5761,6 +5820,18 @@ extern "C" bool Tesseract_ShortFuseGuardBreak(PlayState* play, Actor* actor) {
 extern "C" bool Tesseract_SpendShortFuse(const Actor* actor) {
     if (!current.shortFuse.ready || Tesseract_CreatureAffix(actor) != TESS_CREATURE_SHORT_FUSE) return false;
     current.shortFuse = {};
+    return true;
+}
+
+extern "C" bool Tesseract_HeavyMaskGuardBreak(PlayState* play, Actor* actor) {
+    if (!current.heavyMaskGuardPending) return false;
+    current.heavyMaskGuardPending = false;
+    if (current.heavyMaskBroken || current.heavyMaskGuardFrame != play->gameplayFrames ||
+        !CastOwnerActive(play, actor) || actor->id != ACTOR_EN_WF ||
+        Tesseract_CreatureAffix(actor) != TESS_CREATURE_HEAVY_MASK || !PackLeadStanding(actor) || actor->freezeTimer ||
+        reinterpret_cast<const EnWf*>(actor)->action != WOLFOS_ACTION_BLOCKING) return false;
+    current.heavyMaskBroken = true;
+    DefenseSparks(play, actor, { 216, 191, 154 });
     return true;
 }
 
@@ -6241,6 +6312,8 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
     if (!current.affix || current.affix->id < TESS_CREATURE_LAST_CINDER || !InRoom(play, *current.room) ||
         !attack->actor || !hit->acHitInfo || !(attack->atFlags & AT_TYPE_PLAYER) ||
         ((attack->atFlags & AT_BOUNCED) && current.affix->id != TESS_CREATURE_FADING_CREST &&
+         current.affix->id != TESS_CREATURE_WARDED_FEET &&
+         current.affix->id != TESS_CREATURE_HEAVY_MASK &&
          current.affix->id != TESS_CREATURE_COLD_SHOULDER && current.affix->id != TESS_CREATURE_RUNECLAD) ||
         (target->acFlags & (AC_HARD | AC_NO_DAMAGE))) {
         return damage;
@@ -6252,6 +6325,29 @@ extern "C" f32 Tesseract_CreatureSuffixDamage(PlayState* play, const Collider* a
         return halve(damage);
     };
     switch (current.affix->id) {
+        case TESS_CREATURE_WARDED_FEET: {
+            const auto* actor = target->actor;
+            if (!actor || actor->id != ACTOR_EN_WF || damage <= 1.0f || !CastOwnerActive(play, actor) ||
+                !(actor->bgCheckFlags & BGCHECKFLAG_GROUND) || actor->speedXZ != 0.0f ||
+                actor->prevPos.x != actor->world.pos.x || actor->prevPos.z != actor->world.pos.z) break;
+            const auto& push = actor->colChkInfo.displacement;
+            if (push.x != 0.0f || push.y != 0.0f || push.z != 0.0f) break;
+            const auto& wolf = *reinterpret_cast<const EnWf*>(actor);
+            s16 bearing;
+            if (wolf.action == WOLFOS_ACTION_BLOCKING && wolf.actionTimer > 0 &&
+                WolfosSoftReceiver(attack, target, hit) >= 0 &&
+                Tesseract_DaruniaWaveBearing(attack, hit->acHitInfo, &bearing) &&
+                attack->actor == RiphunterFighter(play, TESS_RECRUIT_DARUNIA)) return halveDamage();
+            break;
+        }
+        case TESS_CREATURE_HEAVY_MASK: {
+            const auto* actor = target->actor;
+            if (!current.heavyMaskBroken && damage > 1.0f && actor && actor->id == ACTOR_EN_WF &&
+                CastOwnerActive(play, actor) && (actor->bgCheckFlags & BGCHECKFLAG_GROUND) &&
+                hit->bumper.hitPos.y - actor->world.pos.y <= HeavyMaskLowHeight &&
+                WolfosSoftReceiver(attack, target, hit) >= 0) return halveDamage();
+            break;
+        }
         case TESS_CREATURE_RUNECLAD: {
             const auto* actor = target->actor;
             if (!actor || actor->id != ACTOR_EN_WF || !CastOwnerActive(play, actor) ||
