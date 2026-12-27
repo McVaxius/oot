@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/tesseract-readme.svg" width="960" alt="Tesseract. An Ocarina of Time campaign built on Ship of Harkinian.">
+  <img src="docs/tesseract-readme.svg" width="960" alt="Ocarina of Tesseract. An action RPG total conversion built on Ship of Harkinian.">
 </p>
 
-Play as Link or Linkle and recruit a party to explore Hyrule. Give allies standing orders for real-time combat, hunt named enemies for gear with new effects, and bring your recruits into a seeded New Game+.
+Ocarina of Tesseract converts Nintendo 64 Ocarina of Time v1.2 into an action RPG. Play as Link or Linkle and lead a party through Hyrule. Recruit allies, set their tactics for real-time combat, and hunt named enemies for new gear. Carry your recruits into a seeded New Game+.
 
 [Gameplay](#gameplay) · [Playing on Windows](#playing-on-windows) · [Credits](#credits)
 
@@ -29,15 +29,16 @@ Saria and Darunia join the fight against Cindering Bramble, a named Wolfos with 
 
 These silent clips show gameplay from the Windows development build.
 
-## What changes in Tesseract
+## What changes in Ocarina of Tesseract
 
-- **Party combat.** Bring up to two active recruits. Set conditions for when they attack, guard, heal, or use abilities while you control the lead.
-- **Encounters and gear.** Named enemies carry distinct traits. Weapons and equipment can roll effects that change how you fight.
-- **Seeded runs.** Enter your own seed in Observed Tesseract (OTESS), or let Unobserved Tesseract (UTESS) generate one. The first campaign follows the story route. New Game+ shuffles progression items and carries over recruits from your completed file.
+- **Party combat.** Bring up to two active recruits and unlock Navi as a fourth fighter. Set tactics for when allies attack, guard, heal, or use abilities.
+- **Stats and progression.** Each fighter has their own attributes and resistances. Level them from 1 to 100 and find gear that suits their role.
+- **Encounters and gear.** Discover 400 prefixes and suffixes across named enemies and equipment. A Towering enemy gains size and reach, while gear affixes can boost stats or change how you fight.
+- **Seeded runs.** Enter your own seed in Observed Tesseract (OTESS), or let Unobserved Tesseract (UTESS) generate one. The first campaign follows the story route. In New Game+, carry over recruits from your completed file and use Ship of Harkinian's randomizer to shuffle dungeon finds and other progression items.
 
 ## Playing on Windows
 
-Tesseract targets Windows and is in development.
+Ocarina of Tesseract targets Windows and is in development.
 
 1. Follow the [Windows build instructions](docs/BUILDING.md#windows) from this checkout, including the Git submodules.
 2. Launch the built game and supply a legally acquired, supported dump of *Ocarina of Time* for asset extraction. You can check compatibility with [Ship Equipment](https://ship.equipment/).
@@ -45,4 +46,4 @@ Tesseract targets Windows and is in development.
 
 ## Credits
 
-Tesseract is built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright), [libultraship](https://github.com/kenix3/libultraship), and the [Ocarina of Time decompilation project](https://github.com/zeldaret/oot). See the [upstream credits](docs/CREDITS.md) for the people and projects behind the port.
+Ocarina of Tesseract is built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright), [libultraship](https://github.com/kenix3/libultraship), and the [Ocarina of Time decompilation project](https://github.com/zeldaret/oot). See the [upstream credits](docs/CREDITS.md) for the people and projects behind the port.
