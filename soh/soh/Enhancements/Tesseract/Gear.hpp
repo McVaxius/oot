@@ -31,10 +31,10 @@ enum Effect {
     HollowGuardRecovery = 99, BrokenRhythmRecovery = 100, RuneplatedSpellWard = 101,
     WardensAnswerSpellWard = 102, OpeningCutDamage = 103,
     HammersongMovement = 104, ShelteredFlameDuration = 105, BorrowedShieldDuration = 106,
-    HammerbeatRecovery = 107,
+    HammerbeatRecovery = 107, LastSlagShockwave = 108,
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     RelayCleaveStagger = 111, TremorMailImpact = 112,
-    RooksTradeHeal = 113, BracedVolleyStagger = 115, CounterweightWindup = 116, DuellingMantleMitigation = 118, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
+    RooksTradeHeal = 113, HeldSparkGuard = 114, BracedVolleyStagger = 115, CounterweightWindup = 116, DuellingMantleMitigation = 118, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
     CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123, MeasuredStormMana = 127,
     EdgeKeeperDamage = 128, ForecasterPower = 129, HeldLineDisplacement = 130,
     MoonlitRecoveryCleanse = 131, StormBraceMagic = 132, CinderBankFireDamage = 133, SharedBreathMana = 134, ClearShotMana = 135, AllEffectCount
@@ -244,6 +244,9 @@ void ClearTremorMail();
 s32 TremorMailArmor();
 u32 WornRooksTradeCopy();
 void ClearRooksTrade();
+u32 WornLastSlagCopy();
+u32 WornHeldSparkCopy();
+void ClearHeldSpark();
 constexpr u8 WardensAnswerTicks = 60;
 constexpr int WardensAnswerResistancePercent = 20;
 u32 WornWardensAnswerCopy();

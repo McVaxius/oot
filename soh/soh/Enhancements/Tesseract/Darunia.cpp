@@ -58,6 +58,17 @@ struct ForgeContact {
     const Actor* attacker;
 };
 
+// The pulse has its own AT so it cannot replace a traveling line or a queued Megaton hit.
+struct SlagPulse {
+    u32 copy;
+    bool queued;
+    bool registered;
+    u32 frame;
+    Vec3f center;
+    Actor* excluded[MaxStrikeTargets * 2];
+    u8 count;
+};
+
 // A collision is a candidate until the same body actually pays HP. A new hit during a
 // committed slam can charge the next counter without changing the one already in flight.
 struct TremorMail {
@@ -79,6 +90,12 @@ struct RookTrade {
     bool counter;
 };
 
+struct HeldSpark {
+    u32 worn, ready, guard;
+    const Collider* missile;
+    u32 frame;
+};
+
 struct Darunia {
     Actor actor;
     SkelAnime skeleton;
@@ -92,6 +109,8 @@ struct Darunia {
     u32 staggerCopy;
     u32 nextRecovery;
     bool quickRecovery;
+    SlagPulse slag;
+    ColliderCylinder pulse;
     const char* label;
     const char* hitLabel;
     s16 cooldown;
@@ -112,6 +131,7 @@ struct Darunia {
     TremorMail mail;
     RookTrade trades[2];
     u32 rookBraceCopy;
+    HeldSpark spark;
     s16 counterTicks;
     bool burst;
     bool credited;
@@ -140,9 +160,11 @@ struct Darunia {
 Darunia* companion = nullptr;
 s16 actorId = -1;
 bool regrouping;
+bool lastSlagSpent;
 bool rookSpent;
 constexpr u32 TradeWindow = 60;
 constexpr int HammerbeatTicks = 8;
+constexpr s16 SlagRadius = 48;
 ColliderCylinderInit hammerInit = {
     { COLTYPE_NONE, AT_ON | AT_TYPE_PLAYER, AC_NONE, OC1_NONE, OC2_NONE, COLSHAPE_CYLINDER },
     { ELEMTYPE_UNK0, { DMG_HAMMER_SWING, 0, 0 }, { 0, 0, 0 }, TOUCH_ON | TOUCH_SFX_NORMAL, BUMP_NONE, OCELEM_NONE },
@@ -213,6 +235,9 @@ void HammerStagger(PlayState* play, Darunia& d, Actor* target, bool guard) {
 
     if (d.staggerCopy == TesseractGear::WornHammerbeatCopy()) {
         d.nextRecovery = d.staggerCopy;
+    } else if (!lastSlagSpent && d.slag.copy == d.staggerCopy && d.slag.copy == TesseractGear::WornLastSlagCopy()) {
+        lastSlagSpent = true;
+        d.slag.queued = true;
     }
 }
 
@@ -253,6 +278,7 @@ void StopSwing(Darunia& darunia) {
 }
 
 void ClearBrace(Darunia& darunia) {
+    darunia.spark.worn = darunia.spark.guard = 0;
     darunia.rookBraceCopy = 0;
     darunia.braceTicks = darunia.cityWallBraceBonus = darunia.counterTicks = 0;
     darunia.braceTarget = darunia.counterTarget = nullptr;
@@ -272,14 +298,17 @@ void Suspend(Darunia& darunia) {
     const bool paused = gPlayState && gPlayState->pauseCtx.state && !Tesseract_TrialRunning() &&
                         !darunia.body.down && gPlayState->roomCtx.curRoom.num == darunia.actor.room;
     const u32 recovery = paused ? darunia.nextRecovery : 0;
+    const u32 slag = paused && !lastSlagSpent ? darunia.slag.copy : 0;
     if (!paused || gPlayState->roomCtx.status || gPlayState->transitionTrigger || gPlayState->transitionMode ||
         gSaveContext.health <= 0) {
         darunia.mail = {};
+        darunia.spark = {};
         TesseractGear::ClearRooksTrade();
     }
     // A menu or a Lead spell can temporarily suspend Darunia without ending the fight.
     if (!KeepSplitGuard(gPlayState, darunia)) TesseractGear::ClearForgeBreak();
     darunia.nextRecovery = recovery;
+    darunia.slag.copy = slag;
     darunia.body.thirdBeatStagger = 0;
     StopSwing(darunia);
     ClearBrace(darunia);
@@ -542,9 +571,56 @@ void StepWave(PlayState* play, Darunia& d) {
     Actor_SpawnFloorDustRing(play, &d.actor, &next, 20, 5, 2.0f, 180, 18, false);
 }
 
+void ExcludeFromSlag(Darunia& d, Actor* target) {
+    auto& pulse = d.slag;
+    if (!d.staggerCopy || (lastSlagSpent && !pulse.queued) || pulse.count >= ARRAY_COUNT(pulse.excluded)) return;
+    auto* end = pulse.excluded + pulse.count;
+    if (std::find(pulse.excluded, end, target) == end) pulse.excluded[pulse.count++] = target;
+}
+
+void ReleaseSlag(PlayState* play, Darunia& d) {
+    auto& pulse = d.slag;
+    if (!pulse.queued || d.swinging) return;
+    pulse.queued = false;
+    if (!pulse.copy || pulse.copy != TesseractGear::WornLastSlagCopy() || !LivingHammerOwner(play, d)) return;
+    pulse.center = d.actor.world.pos;
+    pulse.frame = play->gameplayFrames;
+    Collider_UpdateCylinder(&d.actor, &d.pulse);
+    pulse.registered = CollisionCheck_SetAT(play, &play->colChkCtx, &d.pulse.base) >= 0;
+    if (pulse.registered) {
+        // PilotStep updates world.pos, not actor.floorHeight. Draw the ring at the actual feet.
+        for (s32 i = 0; i < 8; ++i) {
+            const s16 yaw = static_cast<s16>(i * 0x2000);
+            Vec3f velocity{ Math_SinS(yaw) * 2.0f, 0.5f, Math_CosS(yaw) * 2.0f };
+            Vec3f pos{ pulse.center.x + velocity.x * 14.0f, pulse.center.y + 2.0f,
+                       pulse.center.z + velocity.z * 14.0f };
+            Vec3f accel{ 0.0f, 0.1f, 0.0f };
+            func_8002865C(play, &pos, &velocity, &accel, 180, 18);
+        }
+    }
+}
+
+bool SlagAllowsHit(PlayState* play, Darunia& d, Actor* foe) {
+    const auto& pulse = d.slag;
+    if (!pulse.registered || play->gameplayFrames - pulse.frame != 1 || pulse.count >= ARRAY_COUNT(pulse.excluded) ||
+        !pulse.copy || pulse.copy != TesseractGear::WornLastSlagCopy() || !LivingHammerOwner(play, d) ||
+        !Tesseract_FieldCanTarget(play, foe) ||
+        foe->category != ACTORCAT_ENEMY || !foe->colChkInfo.health ||
+        std::find(pulse.excluded, pulse.excluded + pulse.count, foe) != pulse.excluded + pulse.count) return false;
+    Vec3f center = pulse.center;
+    Vec3f to = foe->world.pos;
+    if (std::fabs(center.y - to.y) > 18.0f || Math_Vec3f_DistXZ(&center, &to) > SlagRadius) return false;
+    center.y += 18.0f;
+    to.y += 18.0f;
+    return ClearLine(play, center, to) && ClearLine(play, center, foe->focus.pos);
+}
+
 void StartSwing(PlayState* play, Darunia& d, bool burst) {
+    ReleaseSlag(play, d); // A final line hit can resolve after the NPC's update.
     const u32 beat = Tesseract_TrialRunning() ? 0 : TesseractGear::WornHammerbeatCopy();
     d.staggerCopy = beat;
+    if (!beat && !Tesseract_TrialRunning()) d.staggerCopy = TesseractGear::WornLastSlagCopy();
+    if (!lastSlagSpent) d.slag.count = 0;
     // Spend only on a distinct committed hammer swing. Brace never enters this path.
     d.quickRecovery = beat && d.nextRecovery == beat;
     d.nextRecovery = 0;
@@ -658,6 +734,13 @@ void Update(Actor* actor, PlayState* play) {
         if (Tesseract_TrialRunning() || (darunia.mail.ready && darunia.mail.ready != copy) ||
             (darunia.mail.impact && darunia.mail.impact != copy)) darunia.mail = {};
     }
+    auto& spark = darunia.spark;
+    if (spark.missile) {
+        if (spark.frame == play->gameplayFrames && spark.missile->actor && spark.missile->actor->update) {
+            Tesseract_StopGuardProjectile(spark.missile);
+        }
+        spark.missile = nullptr;
+    }
     const bool braced = BracedContact(play, darunia);
     const s16 ordinaryBraceTicks = darunia.braceTicks - darunia.cityWallBraceBonus;
     const bool perfectBrace = braced && ordinaryBraceTicks >= BraceTicks - 8;
@@ -687,6 +770,7 @@ void Update(Actor* actor, PlayState* play) {
     if (!darunia.braceTicks) {
         darunia.cityWallBraceBonus = 0;
         darunia.braceTarget = nullptr;
+        spark.worn = spark.guard = 0;
         darunia.rookBraceCopy = 0;
     }
     if (darunia.signatureCooldown) --darunia.signatureCooldown;
@@ -737,11 +821,14 @@ void Update(Actor* actor, PlayState* play) {
                     darunia.cityWallBraceBonus = 0;
                     if (LivingHammerOwner(play, darunia)) {
                         darunia.rookBraceCopy = TesseractGear::WornRooksTradeCopy();
-                        if (!darunia.burst && !regrouping && !darunia.rookBraceCopy) {
+                        spark.worn = TesseractGear::WornHeldSparkCopy();
+                        spark.guard = spark.ready == spark.worn ? spark.ready : 0;
+                        if (!darunia.burst && !regrouping && !darunia.rookBraceCopy && !spark.worn) {
                             darunia.cityWallBraceBonus = Tesseract_TakeCityWallGuard(play, TESS_RECRUIT_DARUNIA, *actor);
                             darunia.braceTicks += darunia.cityWallBraceBonus;
                         }
                     }
+                    spark.ready = 0;
                     darunia.signatureCooldown = TechniqueCooldown;
                 } else {
                     StartSwing(play, darunia, false);
@@ -760,6 +847,7 @@ void Update(Actor* actor, PlayState* play) {
             }
         }
     }
+    ReleaseSlag(play, darunia);
     if (darunia.feedbackTicks > 0) {
         --darunia.feedbackTicks;
         darunia.label = darunia.hitLabel;
@@ -792,6 +880,9 @@ void Init(Actor* actor, PlayState* play) {
                        darunia.joints, darunia.morph, 18);
     Collider_InitCylinder(play, &darunia.hammer);
     Collider_SetCylinder(play, &darunia.hammer, actor, &hammerInit);
+    Collider_InitCylinder(play, &darunia.pulse);
+    Collider_SetCylinder(play, &darunia.pulse, actor, &hammerInit);
+    darunia.pulse.dim.radius = SlagRadius;
     Tesseract_InitPartyBody(play, *actor, darunia.body, 20, 58);
     darunia.body.down = Tesseract_InitPartyHealth(*actor, TESS_RECRUIT_DARUNIA);
     if (darunia.body.down) {
@@ -804,6 +895,7 @@ void Init(Actor* actor, PlayState* play) {
 void Destroy(Actor* actor, PlayState* play) {
     auto& darunia = *reinterpret_cast<Darunia*>(actor);
     Collider_DestroyCylinder(play, &darunia.hammer);
+    Collider_DestroyCylinder(play, &darunia.pulse);
     Collider_DestroyCylinder(play, &darunia.body.collider);
     ResourceMgr_UnregisterSkeleton(&darunia.skeleton);
     if (companion == &darunia) {
@@ -870,9 +962,14 @@ void ForgetActor(void* ref) {
         if (trade.victim == ref) trade.victim = nullptr;
         if (trade.source == ref) trade.source = nullptr;
     }
+    if (companion->spark.missile && companion->spark.missile->actor == ref) companion->spark.missile = nullptr;
     for (auto& contact : companion->forge) {
         if (contact.target == ref) contact = {};
         if (contact.attacker == ref) contact.attacker = nullptr;
+    }
+    auto& pulse = companion->slag;
+    for (u8 i = 0; i < pulse.count; ++i) {
+        if (pulse.excluded[i] == ref) pulse.excluded[i] = nullptr;
     }
     if (companion->opening == ref) {
         companion->opening = nullptr;
@@ -1016,13 +1113,14 @@ void RegisterDarunia() {
     hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if (companion && Tesseract_TrialRunning()) {
             TesseractGear::ClearRooksTrade();
+            TesseractGear::ClearHeldSpark();
         }
         if (companion && (companion->mail.ready || companion->mail.impact) && Tesseract_TrialRunning()) {
             companion->mail = {};
         }
         if (companion && !Tesseract_FieldActive(gPlayState)) {
             Suspend(*companion);
-        } else if (companion && (companion->forgeCopy || companion->nextRecovery) &&
+        } else if (companion && (companion->forgeCopy || companion->nextRecovery || companion->slag.copy) &&
                    Tesseract_TrialRunning()) {
             TesseractGear::ClearForgeBreak();
         }
@@ -1038,6 +1136,32 @@ void TesseractGear::ClearSlowAndSure() {
 
 void TesseractGear::ClearTremorMail() {
     if (companion) companion->mail = {};
+}
+
+void TesseractGear::ClearHeldSpark() {
+    if (companion) companion->spark = {};
+}
+
+void Tesseract_ChargeHeldSpark(PlayState* play, Actor& actor) {
+    if (!companion || &actor != &companion->actor || !companion->braceTicks || !companion->braceTarget ||
+        !LivingHammerOwner(play, *companion)) return;
+    auto& spark = companion->spark;
+    if (spark.worn == TesseractGear::WornHeldSparkCopy()) spark.ready = spark.worn;
+}
+
+bool Tesseract_HeldSparkBlocks(PlayState* play, const Collider* attack, const Collider* receiver) {
+    if (!companion || receiver != &companion->body.collider.base || !companion->braceTicks ||
+        !companion->spark.guard || !companion->braceTarget || companion->actor.freezeTimer > 1 ||
+        !Tesseract_FieldCanTarget(play, companion->braceTarget) || !LivingHammerOwner(play, *companion) ||
+        companion->spark.guard != TesseractGear::WornHeldSparkCopy()) return false;
+    // A shield may be processed before or after this body. Never swallow a native bounce.
+    const auto& shield = GET_PLAYER(play)->shieldQuad;
+    if ((attack->atFlags & (AT_HIT | AT_BOUNCED)) &&
+        !((shield.base.acFlags & AC_BOUNCED) && shield.info.acHit == attack)) return false;
+    companion->spark.guard = 0;
+    companion->spark.missile = attack;
+    companion->spark.frame = play->gameplayFrames;
+    return true;
 }
 
 void TesseractGear::ClearRooksTrade() {
@@ -1096,10 +1220,18 @@ void Tesseract_RookInjury(PlayState* play, u8 fighter, const Collider& body, con
 void Tesseract_ResetHammerEncounter() {
     rookSpent = false;
     TesseractGear::ClearRooksTrade();
+    TesseractGear::ClearHeldSpark();
     TesseractGear::ClearTremorMail();
-    if (companion && (companion->staggerCopy || companion->nextRecovery ||
+    lastSlagSpent = false;
+    if (companion && (companion->staggerCopy || companion->nextRecovery || companion->slag.copy ||
                       (companion->forgeCopy && companion->forgeCopy == TesseractGear::WornSplitGuardCopy()))) {
         TesseractGear::ClearForgeBreak();
+    }
+}
+
+void Tesseract_DaruniaLostHalfHealth(PlayState* play) {
+    if (!lastSlagSpent && companion && LivingHammerOwner(play, *companion)) {
+        companion->slag.copy = TesseractGear::WornLastSlagCopy();
     }
 }
 
@@ -1108,6 +1240,7 @@ void TesseractGear::ClearForgeBreak() {
     companion->forgeCopy = 0;
     companion->staggerCopy = companion->nextRecovery = 0;
     companion->quickRecovery = false;
+    companion->slag = {};
     for (auto& contact : companion->forge) contact = {};
 }
 
@@ -1388,9 +1521,17 @@ bool Tesseract_StartDaruniaBurst(PlayState* play, Actor* target) {
 }
 
 f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const Collider* receiver, f32 damage) {
+    if (companion && attacker == &companion->pulse.base) {
+        // Native physical damage once per actor, without bonus damage, Power, or hammer effects.
+        auto& pulse = companion->slag;
+        if (!SlagAllowsHit(play, *companion, receiver->actor)) return 0;
+        pulse.excluded[pulse.count++] = receiver->actor;
+        return damage;
+    }
     if (!companion || attacker != &companion->hammer.base || !Tesseract_FieldCanTarget(play, receiver->actor)) return damage;
     auto& d = *companion;
     Actor* foe = receiver->actor;
+    ExcludeFromSlag(d, foe);
     auto* shieldEnd = d.shieldContacts + d.shieldContactCount;
     if (std::find(d.shieldContacts, shieldEnd, foe) != shieldEnd) return damage;
     const auto* stalfos = Stalfos(foe);
@@ -1517,6 +1658,7 @@ void Tesseract_DaruniaSetOrder(bool, bool regroup) {
 }
 
 extern "C" bool Tesseract_DaruniaAllowsHit(PlayState* play, const Collider* attacker, const Collider* receiver) {
+    if (companion && attacker == &companion->pulse.base) return SlagAllowsHit(play, *companion, receiver->actor);
     if (!attacker->actor || attacker->actor->id != actorId) {
         return true;
     }
@@ -1552,6 +1694,7 @@ extern "C" bool Tesseract_DaruniaAllowsHit(PlayState* play, const Collider* atta
 extern "C" void Tesseract_DaruniaShieldContact(const Collider* attacker, const Collider* receiver) {
     if (!companion || attacker != &companion->hammer.base || !companion->pendingHit || !receiver->actor) return;
     auto& d = *companion;
+    ExcludeFromSlag(d, receiver->actor);
     if (!Tesseract_IsTrialTarget(receiver->actor)) {
         if (receiver->actor->id != ACTOR_EN_TEST) return;
         auto* stalfos = reinterpret_cast<EnTest*>(receiver->actor);

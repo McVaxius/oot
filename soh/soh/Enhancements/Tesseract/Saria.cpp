@@ -382,7 +382,9 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
             if (brace) {
                 damage = std::max(1, damage / 3);
                 damage = std::max(1, damage * (100 - chipResistance) / 100);
+                const bool charging = fighter == TESS_RECRUIT_DARUNIA && !Tesseract_FullPower(fighter);
                 Tesseract_RecordContribution(fighter, TESS_OUTCOME_GUARD);
+                if (charging && Tesseract_FullPower(fighter)) Tesseract_ChargeHeldSpark(play, actor);
             }
             damage = TesseractGear::ResistGearDamage(play, fighter, actor, body.collider.info, sheet, damage);
             if (brace && slowAndSure && damage > 1) --damage;

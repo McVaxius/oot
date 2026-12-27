@@ -2209,17 +2209,7 @@ void ResolveForgeDoor(PlayState* play, Fighter& f) {
         !hit.threat->update || !EquippedArtifact(TESS_RECRUIT_BIGGORON, ArtifactEffect::ForgeDoor)) return;
 
     f.forgeBarrierTicks = 0;
-    if (!(hit.attack->atFlags & AT_BOUNCED)) {
-        const_cast<Collider*>(hit.attack)->atFlags &= ~(AT_ON | AT_TYPE_ENEMY);
-        Actor* threat = const_cast<Actor*>(hit.threat);
-        if (threat->id == ACTOR_EN_ANUBICE_FIRE) {
-            auto& fire = *reinterpret_cast<EnAnubiceFire*>(threat);
-            fire.unk_15A = 0;
-            threat->velocity = {};
-        } else {
-            Actor_Kill(threat);
-        }
-    }
+    Tesseract_StopGuardProjectile(hit.attack);
     Spark(play, hit.position, f.kit->color);
 }
 
@@ -5990,6 +5980,21 @@ void Tesseract_InvalidateCityWall(u32 copy) {
     }
 }
 
+// Resolve only after all receivers have run. A native shield bounce owns the projectile.
+void Tesseract_StopGuardProjectile(const Collider* attack) {
+    if (!(attack->atFlags & AT_BOUNCED)) {
+        const_cast<Collider*>(attack)->atFlags &= ~(AT_ON | AT_TYPE_ENEMY);
+        Actor* threat = const_cast<Actor*>(attack->actor);
+        if (threat->id == ACTOR_EN_ANUBICE_FIRE) {
+            auto& fire = *reinterpret_cast<EnAnubiceFire*>(threat);
+            fire.unk_15A = 0;
+            threat->velocity = {};
+        } else {
+            Actor_Kill(threat);
+        }
+    }
+}
+
 extern "C" void Tesseract_BeginRelayCollision(PlayState* play) {
     auto& relay = relayCleave;
     if (relay.phase != RelayPhase::Cleave && relay.phase != RelayPhase::Single) return;
@@ -6435,6 +6440,7 @@ void Tesseract_ClearSharedWell(u8 fighter) {
 void Tesseract_ClearGearDefense(u8 fighter) {
     if (fighter < TESS_RECRUIT_COUNT) cityWallGrants[fighter] = {};
     Tesseract_ForgetRookVictim(fighter);
+    if (fighter == TESS_RECRUIT_DARUNIA) TesseractGear::ClearHeldSpark();
     Tesseract_ClearBorrowedShield(fighter);
     Tesseract_ClearWatchfulFriend(fighter);
     Tesseract_ClearHammersong(fighter);
@@ -7899,6 +7905,11 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
            AbsorbCarefulReviveWard(play, attack, attackInfo, receiver, receiverInfo, *hit) ||
            AbsorbSharedTorchWard(play, attack, attackInfo, receiver, receiverInfo) ||
            AbsorbCounterspellWard(play, attack, attackInfo, receiver, receiverInfo, *hit) ||
+           (projectile && target == Tesseract_DaruniaActor() && NativeGuardProjectile(play, attack) &&
+            !(receiver->acFlags & AC_NO_DAMAGE) && !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE) &&
+            attackInfo == &reinterpret_cast<const ColliderCylinder*>(attack)->info &&
+            attackInfo->toucher.damage > receiverInfo->bumper.defense &&
+            Tesseract_HeldSparkBlocks(play, attack, receiver)) ||
            Tesseract_TrialAttackMissed(attack, receiver);
 }
 

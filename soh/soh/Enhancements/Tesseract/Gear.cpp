@@ -105,9 +105,9 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
                                    "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape",
                                    "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
-                                  "Guard break follow-up", "Guard break stability", "Fire resist duration", "Individual ward duration", "Hammer recovery", "", "Next ally stagger", "Stationary block",
+                                  "Guard break follow-up", "Guard break stability", "Fire resist duration", "Individual ward duration", "Hammer recovery", "Stagger shockwave", "Next ally stagger", "Stationary block",
                                    "Greatblade stagger", "Counter impact",
-                                   "Counter heal", "", "Stationary shot stagger", "Hammer windup", "", "Focused dodge mitigation", "Cure ally Poison resistance", "Stalfos windup",
+                                   "Counter heal", "Brace projectile block", "Stationary shot stagger", "Hammer windup", "", "Focused dodge mitigation", "Cure ally Poison resistance", "Stalfos windup",
                                    "Guard duration", "Revive healing", "Spell stagger", "", "", "", "Aegis mana refund", "Dodge follow-up damage", "Clean dodge Power",
                                    "Shield Stance pull resist", "Sidestep Slow cleanse", "Nayru Magic cost", "Banked Fire damage", "Recovery support ally mana", "Bow hit Mana refund" };
 const char* const Slots[] = { "Main hand", "Off hand", "Head", "Body", "Hands", "Feet", "Accessory 1", "Accessory 2" };
@@ -143,10 +143,10 @@ enum class Stream : u32 {
     BossWinterDoorSuffix = 87, BossHollowGuardPrefix = 88, BossBrokenRhythmSuffix = 89,
     BossRuneplatedPrefix = 90, BossWardensAnswerPrefix = 91, BossOpeningCutPrefix = 92, BossHammersongPrefix = 93,
     BossShelteredFlameSuffix = 94, BossBorrowedShieldSuffix = 95,
-    BossHammerbeatPrefix = 96,
+    BossHammerbeatPrefix = 96, BossLastSlagPrefix = 97,
     BossSplitGuardPrefix = 98, BossSlowAndSureSuffix = 99,
     BossRelayCleavePrefix = 100, BossTremorMailPrefix = 101,
-    BossRooksTradeSuffix = 102, BossBracedVolleyPrefix = 104, BossCounterweightPrefix = 105, BossDuellingMantlePrefix = 107, BossPaleNotchPrefix = 108,
+    BossRooksTradeSuffix = 102, BossHeldSparkSuffix = 103, BossBracedVolleyPrefix = 104, BossCounterweightPrefix = 105, BossDuellingMantlePrefix = 107, BossPaleNotchPrefix = 108,
     BossHearthGiftSuffix = 109, BossCityWallSuffix = 110, BossQuietLensPrefix = 111,
     BossGuardbrandPrefix = 112, BossMeasuredStormSuffix = 116, BossEdgeKeeperPrefix = 117, BossForecasterSuffix = 118,
     BossHeldLineSuffix = 119, BossMoonlitRecoverySuffix = 120, BossStormBracePrefix = 121, BossCinderBankSuffix = 122,
@@ -289,6 +289,8 @@ constexpr u16 HammersongRules = 111;
 constexpr u8 HammersongId = 74;
 constexpr u16 HammerbeatRules = 115;
 constexpr u8 HammerbeatId = 45;
+constexpr u16 LastSlagRules = 115;
+constexpr u8 LastSlagId = 68;
 constexpr u16 GuardFollowupRules = 118;
 constexpr u8 SplitGuardId = 51;
 constexpr u8 SlowAndSureId = 60;
@@ -304,6 +306,7 @@ constexpr u8 BracedVolleyId = 53;
 constexpr u16 PaleNotchRules = 129;
 constexpr u8 DuellingMantleId = 75;
 constexpr u8 PaleNotchId = 76;
+constexpr u8 HeldSparkId = 77;
 constexpr u16 WardensAnswerRules = 109;
 constexpr u8 WardensAnswerId = 61;
 constexpr u16 OpeningCutRules = 111;
@@ -501,6 +504,10 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         "Hammerbeat", "Recovery -8 ticks", HammerbeatRecovery, BaseBit(TESS_FORGE_HAMMER), Rare,
     };
     if (prefix == HammerbeatId) return &hammerbeat;
+    static constexpr PrefixEntry lastSlag{
+        "Last Slag", "Low HP shockwave", LastSlagShockwave, BaseBit(TESS_FORGE_HAMMER), Legendary,
+    };
+    if (prefix == LastSlagId) return &lastSlag;
     static constexpr PrefixEntry splitGuard{
         "Split Guard", "Ally stagger +6t", SplitGuardStagger, BaseBit(TESS_FORGE_HAMMER), Rare,
     };
@@ -638,6 +645,7 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
             (stat != Stamina && stat != Armor && stat != FireWard && stat != SpellWard)) return false;
     }
     if ((prefix == HammerbeatId || prefix == SplitGuardId) && copy.tier[0] != Rare) return false;
+    if (prefix == LastSlagId && copy.tier[0] != Legendary) return false;
     if (prefix == RelayCleaveId && copy.tier[0] != Rare) return false;
     if (prefix == CircleGuardId && copy.tier[0] != Rare) return false;
     if (prefix == TremorMailId && (copy.tier[0] != Rare || copy.affix[0] != Armor || copy.affix[1] || copy.affix[2])) {
@@ -857,6 +865,9 @@ constexpr SuffixEntry SlowAndSure = {
 constexpr SuffixEntry RooksTrade = {
     "of the Rook's Trade", RooksTradeHeal, 0, 0, BaseBit(TESS_FORGE_HAMMER), Legendary,
 };
+constexpr SuffixEntry HeldSpark = {
+    "of the Held Spark", HeldSparkGuard, 0, 0, BaseBit(TESS_SURESTEP_GREAVES), Legendary,
+};
 constexpr SuffixEntry BorrowedShield = {
     "of the Borrowed Shield", BorrowedShieldDuration, 0, 0, BaseBit(TESS_KITE_SHIELD), Rare,
 };
@@ -946,6 +957,7 @@ static const SuffixEntry* SuffixFor(u8 suffix) {
     if (suffix == WatchfulFriendId) return &WatchfulFriend;
     if (suffix == SlowAndSureId) return &SlowAndSure;
     if (suffix == RooksTradeId) return &RooksTrade;
+    if (suffix == HeldSparkId) return &HeldSpark;
     if (suffix == BorrowedShieldId) return &BorrowedShield;
     if (suffix == SmallMercyId) return &SmallMercy;
     if (suffix == HearthGiftId) return &HearthGift;
@@ -1103,6 +1115,10 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
                          "Once per encounter, follow a landed Counter Slam with another party hit on that foe "
                          "within 60 ticks. Restore 4 HP to its last victim.";
     }
+    if (copy.suffix == HeldSparkId) {
+        return compact ? "Block 1 shot" :
+                         "Fill Power with Brace. Your next Brace blocks one eligible projectile.";
+    }
     if (copy.suffix == HeldLineId) {
         const auto amount = std::to_string(HeldLineReduction);
         return compact ? "Shield Stance pull resist +" + amount + "%" :
@@ -1194,7 +1210,7 @@ bool ValidSuffix(const TesseractGearCopy& copy, u8 suffix) {
     if (suffix == MeasuredStormId && copy.tier[0] != Legendary) return false;
     if (suffix == ForecasterId && copy.tier[0] != Rare) return false;
     if (suffix == MoonlitRecoveryId && copy.tier[0] != Legendary) return false;
-    if ((suffix == RooksTradeId || suffix == HearthGiftId || suffix == CityWallId) &&
+    if ((suffix == RooksTradeId || suffix == HeldSparkId || suffix == HearthGiftId || suffix == CityWallId) &&
         copy.tier[0] != Legendary) return false;
     if ((suffix == WatchfulFriendId || suffix == BorrowedShieldId || suffix == SlowAndSureId) &&
         copy.tier[0] != Rare) return false;
@@ -1352,7 +1368,7 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if ((copy.prefix == EdgeKeeperId || copy.suffix == ForecasterId || copy.suffix == MoonlitRecoveryId) &&
         fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == TremorMailId && fighter != TESS_RECRUIT_DARUNIA) return false;
-    if ((copy.suffix == SlowAndSureId || copy.suffix == RooksTradeId) &&
+    if ((copy.suffix == SlowAndSureId || copy.suffix == RooksTradeId || copy.suffix == HeldSparkId) &&
         fighter != TESS_RECRUIT_DARUNIA) return false;
     if (copy.suffix == WinterDoorId && fighter != TESS_RECRUIT_NONE) return false;
     if (copy.prefix == OverwatcherId && fighter != TESS_RECRUIT_SARIA) return false;
@@ -1694,6 +1710,18 @@ u32 WornRooksTradeCopy() {
     return hammer && hammer->suffix == RooksTradeId && ValidSuffix(*hammer, RooksTradeId) ? hammer->id : 0;
 }
 
+u32 WornLastSlagCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < LastSlagRules) return 0;
+    const auto* hammer = Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
+    return hammer && hammer->prefix == LastSlagId && ValidPrefix(*hammer, LastSlagId) ? hammer->id : 0;
+}
+
+u32 WornHeldSparkCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ForgeDefenseRules) return 0;
+    const auto* boots = Worn(TESS_RECRUIT_DARUNIA, TESS_FEET);
+    return boots && boots->suffix == HeldSparkId && ValidSuffix(*boots, HeldSparkId) ? boots->id : 0;
+}
+
 u32 WornRuneplatedCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < RuneplatedRules) return 0;
     const auto* mirror = Worn(TESS_RECRUIT_NABOORU, TESS_OFF_HAND);
@@ -1988,6 +2016,7 @@ bool Equip(u32 id, u8 fighter, u8 slot) {
         if (prior != c && prior->prefix == RelayCleaveId) ClearRelayCleave();
         if (prior != c && prior->prefix == TremorMailId) ClearTremorMail();
         if (prior != c && prior->suffix == RooksTradeId) ClearRooksTrade();
+        if (prior != c && prior->suffix == HeldSparkId) ClearHeldSpark();
         if (prior != c && prior->base == TESS_FORGE_HAMMER) ClearForgeBreak();
         if (prior != c && prior->prefix == HammersongId) Tesseract_ClearHammersong(TESS_RECRUIT_DARUNIA);
         if (prior != c && prior->prefix == WardensAnswerId) ClearWardensAnswer();
@@ -2051,6 +2080,7 @@ bool Unequip(u32 id) {
     if (c->prefix == RelayCleaveId) ClearRelayCleave();
     if (c->prefix == TremorMailId) ClearTremorMail();
     if (c->suffix == RooksTradeId) ClearRooksTrade();
+    if (c->suffix == HeldSparkId) ClearHeldSpark();
     if (c->base == TESS_FORGE_HAMMER) ClearForgeBreak();
     if (c->prefix == HammersongId) Tesseract_ClearHammersong(TESS_RECRUIT_DARUNIA);
     if (c->prefix == WardensAnswerId) ClearWardensAnswer();
@@ -2316,6 +2346,11 @@ std::string Detail(const TesseractGearCopy& c) {
         if (c.prefix == TremorMailId) {
             value = "When this plate absorbs part of a heavy physical hit, your next Counter Slam deals 1 extra "
                     "damage. Keep equipped.";
+        }
+        if (c.prefix == LastSlagId) {
+            value = "After dropping below half HP, even if healed, the first hammer stun on a Stalfos or stagger "
+                    "on a Wolfos sends a shockwave from the wearer to nearby foes the swing missed. Once per encounter. "
+                    "Keep equipped.";
         }
         if (c.prefix == WardensAnswerId) {
             value = c.suffix == KeptVowId
@@ -3069,6 +3104,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         !copy.prefix && ValidPrefix(copy, HammerbeatId) && Dice(Stream::BossHammerbeatPrefix, claim)() % 3 == 0) {
         copy.prefix = HammerbeatId;
     }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= LastSlagRules &&
+        !copy.prefix && ValidPrefix(copy, LastSlagId) && Dice(Stream::BossLastSlagPrefix, claim)() % 3 == 0) {
+        copy.prefix = LastSlagId;
+    }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= GuardFollowupRules &&
         !copy.prefix && ValidPrefix(copy, SplitGuardId) && Dice(Stream::BossSplitGuardPrefix, claim)() % 3 == 0) {
         copy.prefix = SplitGuardId;
@@ -3088,6 +3127,10 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= ForgeDefenseRules &&
         !copy.suffix && ValidSuffix(copy, RooksTradeId) && Dice(Stream::BossRooksTradeSuffix, claim)() % 3 == 0) {
         copy.suffix = RooksTradeId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= ForgeDefenseRules &&
+        !copy.suffix && ValidSuffix(copy, HeldSparkId) && Dice(Stream::BossHeldSparkSuffix, claim)() % 3 == 0) {
+        copy.suffix = HeldSparkId;
     }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= BracedVolleyRules &&
         (!copy.prefix || copy.prefix == static_cast<u8>(UncommonPrefix::Surechoke)) &&

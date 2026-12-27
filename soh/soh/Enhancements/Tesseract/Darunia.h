@@ -31,8 +31,12 @@ const Actor* Tesseract_SplitGuardAttacker(PlayState* play, const ColliderInfo* h
 bool Tesseract_SplitGuardFighterLive(PlayState* play, const Actor* actor);
 void Tesseract_RookInjury(PlayState* play, u8 fighter, const Collider& body, const ColliderInfo& hit, bool survived);
 void Tesseract_ForgetRookVictim(u8 fighter);
+void Tesseract_ChargeHeldSpark(PlayState* play, Actor& actor);
+bool Tesseract_HeldSparkBlocks(PlayState* play, const Collider* attack, const Collider* receiver);
+void Tesseract_StopGuardProjectile(const Collider* attack);
 void Tesseract_ResetHammerEncounter();
 void Tesseract_TremorMailPaid(PlayState* play, const Actor& actor, s32 armor, s32 armored);
+void Tesseract_DaruniaLostHalfHealth(PlayState* play);
 void Tesseract_ObserveForgeGuard(PlayState* play, const Collider* attack, const ColliderInfo* element,
                                  const Collider* receiver, const ColliderInfo* hit);
 void Tesseract_ForgeIronhide(PlayState* play, Actor* target, const ColliderInfo* hit);

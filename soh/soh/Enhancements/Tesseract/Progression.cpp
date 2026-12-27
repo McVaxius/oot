@@ -900,7 +900,7 @@ bool Tesseract_UseEncounterArtifact(u8 id) {
     encounterArtifactUsers |= static_cast<u16>(1u << id);
     return true;
 }
-static bool RedoubtFight(PlayState* play) {
+static bool InFieldEncounter(PlayState* play) {
     return Tesseract_FieldActive(play) && !trial.active && combatScene == play->sceneNum &&
            combatRoom == play->roomCtx.curRoom.num && (ordinaryParticipants || gSaveContext.ship.tesseract.encounterKey);
 }
@@ -914,7 +914,7 @@ static bool RedoubtLivingAlly(PlayState* play, u8 id, const Actor* actor) {
 
 void Tesseract_RecordRedoubtProtection(PlayState* play, const Actor* wearer, u8 recipient, const Actor* ally) {
     constexpr u8 Nabooru = TESS_RECRUIT_NABOORU;
-    if (redoubt.used || wearer == ally || !RedoubtFight(play) || !RedoubtLivingAlly(play, Nabooru, wearer) ||
+    if (redoubt.used || wearer == ally || !InFieldEncounter(play) || !RedoubtLivingAlly(play, Nabooru, wearer) ||
         !RedoubtLivingAlly(play, recipient, ally)) return;
     const u32 copy = TesseractGear::WornRedoubtCopy();
     if (!copy) return;
@@ -928,7 +928,7 @@ void Tesseract_RecordRedoubtProtection(PlayState* play, const Actor* wearer, u8 
 }
 
 bool Tesseract_RedoubtActive(PlayState* play, const Actor* wearer) {
-    if (!redoubt.used || !redoubt.copy || redoubt.wearer != wearer || !RedoubtFight(play) ||
+    if (!redoubt.used || !redoubt.copy || redoubt.wearer != wearer || !InFieldEncounter(play) ||
         !RedoubtLivingAlly(play, TESS_RECRUIT_NABOORU, wearer) ||
         TesseractGear::WornRedoubtCopy() != redoubt.copy) return false;
     const u32 age = play->gameplayFrames - redoubt.started;
@@ -987,6 +987,11 @@ s32 Tesseract_ChangeFighterHealth(PlayState* play, u8 id, s32 amount, bool& fair
     }
     fighter.hpSpent = sheet.hp - next;
     fighter.downed = next == 0;
+    // A living loss crosses half once, independent of the source of damage or later healing.
+    if (id == TESS_RECRUIT_DARUNIA && !fairyConsumed && next > 0 && sheet.currentHp * 2 >= sheet.hp &&
+        next * 2 < sheet.hp && InFieldEncounter(play)) {
+        Tesseract_DaruniaLostHalfHealth(play);
+    }
     if (fairyConsumed) RememberRevival(play, id);
     return next;
 }
