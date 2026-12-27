@@ -774,7 +774,7 @@ void EnFirefly_UpdateDamage(EnFirefly* this, PlayState* play) {
 void EnFirefly_Update(Actor* thisx, PlayState* play2) {
     EnFirefly* this = (EnFirefly*)thisx;
     PlayState* play = play2;
-    f32 size = Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_DIMINUTIVE ? TESS_CREATURE_DIMINUTIVE_SCALE : 1.0f;
+    f32 size = Tesseract_CreaturePoseScale(&this->actor);
     f32 focusHeight = 10.0f * size;
     Tesseract_CreatureWardUpdate(play, &this->actor);
 
@@ -968,6 +968,7 @@ void EnFirefly_Draw(Actor* thisx, PlayState* play) {
                                             &this->actor, POLY_OPA_DISP);
 
     CLOSE_DISPS(play->state.gfxCtx);
+    Tesseract_DrawNamedCreatureGlow(play, thisx, 255);
 }
 
 void EnFirefly_DrawInvisible(Actor* thisx, PlayState* play) {
@@ -985,4 +986,5 @@ void EnFirefly_DrawInvisible(Actor* thisx, PlayState* play) {
     POLY_XLU_DISP = SkelAnime_DrawSkeleton2(play, &this->skelAnime, EnFirefly_OverrideLimbDraw, EnFirefly_PostLimbDraw,
                                             this, POLY_XLU_DISP);
     CLOSE_DISPS(play->state.gfxCtx);
+    Tesseract_DrawNamedCreatureGlow(play, thisx, 255);
 }

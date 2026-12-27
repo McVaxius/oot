@@ -1393,6 +1393,7 @@ s32 Player_OverrideLimbDrawGameplayCommon(PlayState* play, s32 limbIndex, Gfx** 
 s32 Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot,
                                            void* thisx) {
     Player* this = (Player*)thisx;
+    const char* handPath = NULL;
 
     if (!Player_OverrideLimbDrawGameplayCommon(play, limbIndex, dList, pos, rot, thisx)) {
         if (limbIndex == PLAYER_LIMB_L_HAND) {
@@ -1410,7 +1411,8 @@ s32 Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx**
                 sLeftHandType = PLAYER_MODELTYPE_LH_CLOSED;
             }
 
-            *dList = ResourceMgr_LoadGfxByName(dLists[sDListsLodOffset]);
+            handPath = (const char*)dLists[sDListsLodOffset];
+            *dList = ResourceMgr_LoadGfxByName(handPath);
         } else if (limbIndex == PLAYER_LIMB_R_HAND) {
             Gfx** dLists = this->rightHandDLists;
 
@@ -1422,7 +1424,8 @@ s32 Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx**
                 sRightHandType = PLAYER_MODELTYPE_RH_CLOSED;
             }
 
-            *dList = ResourceMgr_LoadGfxByName(dLists[sDListsLodOffset]);
+            handPath = (const char*)dLists[sDListsLodOffset];
+            *dList = ResourceMgr_LoadGfxByName(handPath);
         } else if (limbIndex == PLAYER_LIMB_SHEATH) {
             Gfx** dLists = this->sheathDLists;
 
@@ -1468,7 +1471,7 @@ s32 Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx**
                             Tesseract_OverrideLinkleForestLimb(play, limbIndex, dList, pos, rot,
                                                               sLeftHandType == PLAYER_MODELTYPE_LH_OPEN,
                                                               sRightHandType == PLAYER_MODELTYPE_RH_OPEN,
-                                                              sDrawEye, sDrawMouth);
+                                                              handPath, sDrawEye, sDrawMouth);
         if (!fittedLinkle) {
             Player_ApplyCampaignLimb(play, limbIndex, dList, outfit);
         }

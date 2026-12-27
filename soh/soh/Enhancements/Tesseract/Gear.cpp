@@ -105,9 +105,11 @@ const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wi
                                    "Counter spell ward", "Guard spell resist", "Foe spell resist",
                                    "Interrupted foe follow-up", "Protected ally spell ward", "Ice escape",
                                    "Spell block recovery", "Unused guard recovery", "Consecutive spell resist", "Spell counter ally ward",
-                                  "Guard break follow-up", "Guard break stability", "Fire resist duration", "Individual ward duration", "Hammer recovery", "Stagger shockwave", "Next ally stagger", "Stationary block",
+                                   "Guard break follow-up", "Guard break stability", "Fire resist duration", "Individual ward duration",
+                                   "Hammer recovery", "Stagger shockwave", "Next ally stagger", "Stationary block",
                                    "Greatblade stagger", "Counter impact",
-                                   "Counter heal", "Brace projectile block", "Stationary shot stagger", "Hammer windup", "Anti-air stagger", "Focused dodge mitigation", "Cure ally Poison resistance", "Stalfos windup",
+                                   "Counter heal", "Brace projectile block", "Stationary shot stagger", "Hammer windup",
+                                   "Anti-air stagger", "Focused dodge mitigation", "Cure ally Poison resistance", "Stalfos windup",
                                    "Guard duration", "Revive healing", "Spell stagger", "Guard break spell damage",
                                    "Ground-shock stagger", "Guard break movement", "Aegis mana refund", "Dodge follow-up damage", "Clean dodge Power",
                                    "Shield Stance pull resist", "Sidestep Slow cleanse", "Nayru Magic cost", "Banked Fire damage", "Recovery support ally mana", "Bow hit Mana refund",
@@ -523,6 +525,10 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         "Counterweight", "After shove: shorter hammer windup", CounterweightWindup, BaseBit(TESS_GUARD_HAMMER), Rare,
     };
     if (prefix == CounterweightId) return &counterweight;
+    static constexpr PrefixEntry edgeKeeper{
+        "Edge Keeper", "Dodge then strike +2", EdgeKeeperDamage, BaseBit(TESS_FIELD_SWORD), Legendary,
+    };
+    if (prefix == EdgeKeeperId) return &edgeKeeper;
     static constexpr PrefixEntry quietLens{
         "Quiet Lens", "Revive within 8 ticks of breaking line of sight to a foe: +4 HP",
         QuietLensRevive, BaseBit(TESS_STAR_LENS), Legendary,
@@ -558,19 +564,15 @@ static const PrefixEntry* PrefixFor(u8 prefix) {
         ForgeRhythmStagger, BaseBit(TESS_FORGE_HAMMER), Legendary,
     };
     if (prefix == ForgeRhythmId) return &forgeRhythm;
-    static constexpr PrefixEntry duskThread{
-        "Dusk Thread", "Shadow flank: ally bow aim +192", DuskThreadAim, BaseBit(TESS_SHADOW_TREADS), Legendary,
-    };
-    if (prefix == DuskThreadId) return &duskThread;
     static constexpr PrefixEntry leadFromFlank{
         "Lead from the Flank", "Two allies flank: brief shared stagger", LeadFromFlankStagger,
         BaseBit(TESS_SCOUT_BLADE), Legendary,
     };
     if (prefix == LeadFromFlankId) return &leadFromFlank;
-    static constexpr PrefixEntry edgeKeeper{
-        "Edge Keeper", "Dodge then strike +2", EdgeKeeperDamage, BaseBit(TESS_FIELD_SWORD), Legendary,
+    static constexpr PrefixEntry duskThread{
+        "Dusk Thread", "Shadow flank: ally bow aim +192", DuskThreadAim, BaseBit(TESS_SHADOW_TREADS), Legendary,
     };
-    if (prefix == EdgeKeeperId) return &edgeKeeper;
+    if (prefix == DuskThreadId) return &duskThread;
     static constexpr PrefixEntry bracedVolley{
         "Braced Volley", "Stationary Long Pin stagger +4 ticks", BracedVolleyStagger, BaseBit(TESS_FAIRY_BOW), Rare,
     };
@@ -747,7 +749,6 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
     if (prefix == ShieldRelayId && copy.tier[0] != Rare) return false;
     if ((prefix == TideguardId || prefix == WindstepId) && copy.tier[0] != Rare) return false;
     if (prefix == EdgeKeeperId && copy.tier[0] != Legendary) return false;
-    if ((prefix == HammersongId || prefix == PaleNotchId) && copy.tier[0] != Legendary) return false;
     if (prefix == QuietLensId && copy.tier[0] != Legendary) return false;
     if ((prefix == OpeningCutId || prefix == BracedVolleyId) && copy.tier[0] != Rare) return false;
     if (prefix == RuneplatedId || prefix == WardensAnswerId) {
@@ -756,6 +757,7 @@ bool ValidPrefix(const TesseractGearCopy& copy, u8 prefix) {
         if (copy.affix[1] || copy.affix[2] ||
             (stat != Stamina && stat != Armor && stat != FireWard && stat != SpellWard)) return false;
     }
+    if ((prefix == HammersongId || prefix == PaleNotchId) && copy.tier[0] != Legendary) return false;
     if ((prefix == HammerbeatId || prefix == SplitGuardId) && copy.tier[0] != Rare) return false;
     if ((prefix == LastSlagId || prefix == IronRepriseId) && copy.tier[0] != Legendary) return false;
     if (prefix == RelayCleaveId && copy.tier[0] != Rare) return false;
@@ -1995,16 +1997,16 @@ u32 WornRooksTradeCopy() {
     return hammer && hammer->suffix == RooksTradeId && ValidSuffix(*hammer, RooksTradeId) ? hammer->id : 0;
 }
 
-u32 WornLastSlagCopy() {
-    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < LastSlagRules) return 0;
-    const auto* hammer = Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
-    return hammer && hammer->prefix == LastSlagId && ValidPrefix(*hammer, LastSlagId) ? hammer->id : 0;
-}
-
 u32 WornHeldSparkCopy() {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < ForgeDefenseRules) return 0;
     const auto* boots = Worn(TESS_RECRUIT_DARUNIA, TESS_FEET);
     return boots && boots->suffix == HeldSparkId && ValidSuffix(*boots, HeldSparkId) ? boots->id : 0;
+}
+
+u32 WornLastSlagCopy() {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < LastSlagRules) return 0;
+    const auto* hammer = Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
+    return hammer && hammer->prefix == LastSlagId && ValidPrefix(*hammer, LastSlagId) ? hammer->id : 0;
 }
 
 u32 WornIronRepriseCopy() {
@@ -3615,18 +3617,6 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
         !copy.suffix && ValidSuffix(copy, CityWallId) && Dice(Stream::BossCityWallSuffix, claim)() % 3 == 0) {
         copy.suffix = CityWallId;
     }
-    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= QuietLensRules &&
-        !copy.prefix && ValidPrefix(copy, QuietLensId) && Dice(Stream::BossQuietLensPrefix, claim)() % 3 == 0) {
-        copy.prefix = QuietLensId;
-    }
-    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= GuardbrandRules &&
-        !copy.prefix && ValidPrefix(copy, GuardbrandId) && Dice(Stream::BossGuardbrandPrefix, claim)() % 3 == 0) {
-        copy.prefix = GuardbrandId;
-    }
-    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= StormBraceRules &&
-        !copy.prefix && ValidPrefix(copy, StormBraceId) && Dice(Stream::BossStormBracePrefix, claim)() % 3 == 0) {
-        copy.prefix = StormBraceId;
-    }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= DodgeRewardRules) {
         if ((!copy.prefix || copy.prefix == static_cast<u8>(UncommonPrefix::Serrated)) &&
             ValidPrefix(copy, EdgeKeeperId) && Dice(Stream::BossEdgeKeeperPrefix, claim)() % 3 == 0) {
@@ -3643,6 +3633,18 @@ bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region) {
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= HeldLineRules &&
         !copy.suffix && ValidSuffix(copy, HeldLineId) && Dice(Stream::BossHeldLineSuffix, claim)() % 3 == 0) {
         copy.suffix = HeldLineId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= QuietLensRules &&
+        !copy.prefix && ValidPrefix(copy, QuietLensId) && Dice(Stream::BossQuietLensPrefix, claim)() % 3 == 0) {
+        copy.prefix = QuietLensId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= GuardbrandRules &&
+        !copy.prefix && ValidPrefix(copy, GuardbrandId) && Dice(Stream::BossGuardbrandPrefix, claim)() % 3 == 0) {
+        copy.prefix = GuardbrandId;
+    }
+    if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= StormBraceRules &&
+        !copy.prefix && ValidPrefix(copy, StormBraceId) && Dice(Stream::BossStormBracePrefix, claim)() % 3 == 0) {
+        copy.prefix = StormBraceId;
     }
     if (source == FightReward::Boss && gSaveContext.ship.tesseract.rulesVersion >= MeasuredStormRules &&
         !copy.suffix && ValidSuffix(copy, MeasuredStormId) && Dice(Stream::BossMeasuredStormSuffix, claim)() % 3 == 0) {

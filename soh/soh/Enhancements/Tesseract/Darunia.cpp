@@ -18,8 +18,10 @@ extern "C" {
 #include "global.h"
 #include "objects/object_du/object_du.h"
 #include "objects/object_gi_hammer/object_gi_hammer.h"
+#include "objects/object_gi_shield_2/object_gi_shield_2.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 #include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
+Gfx* func_80034B28(GraphicsContext* gfxCtx);
 void EnTest_SetupStunned(EnTest* stalfos);
 void EnTest_SlashDown(EnTest* stalfos, PlayState* play);
 void EnTest_Stunned(EnTest* stalfos, PlayState* play);
@@ -1016,35 +1018,265 @@ void Destroy(Actor* actor, PlayState* play) {
     }
 }
 
-s32 DrawStride(PlayState*, s32 limb, Gfx**, Vec3f*, Vec3s* rot, void* arg, Gfx**) {
-    auto& darunia = *static_cast<Darunia*>(arg);
+constexpr int LeftShoulder = 10;
+constexpr int RightShoulder = 13;
+constexpr int LeftHand = LeftShoulder + 2;
+constexpr int RightHand = RightShoulder + 2;
+constexpr float SwingStart = 17.0f;
+constexpr float SwingRaised = 29.0f;
+constexpr float SwingRecovery = 38.0f;
+constexpr float KiteScale = 41.0f;
+
+Vec3f GripAdd(Vec3f a, Vec3f b) {
+    return { a.x + b.x, a.y + b.y, a.z + b.z };
+}
+
+Vec3f GripScale(Vec3f v, float scale) {
+    return { v.x * scale, v.y * scale, v.z * scale };
+}
+
+Vec3f GripDifference(Vec3f a, Vec3f b) {
+    return GripAdd(a, GripScale(b, -1.0f));
+}
+
+float GripDot(Vec3f a, Vec3f b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+Vec3f GripCross(Vec3f a, Vec3f b) {
+    return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
+}
+
+Vec3f GripDirection(Vec3f v) {
+    const float length = std::sqrt(GripDot(v, v));
+    return length > 0.001f ? GripScale(v, 1.0f / length) : Vec3f{ 0.0f, 0.0f, 1.0f };
+}
+
+struct GripAxes {
+    Vec3f x, y, z;
+
+    Vec3f Local(Vec3f direction) const {
+        return { GripDot(x, direction), GripDot(y, direction), GripDot(z, direction) };
+    }
+};
+
+GripAxes GripFrame(Vec3f x, Vec3f y) {
+    x = GripDirection(x);
+    const Vec3f z = GripDirection(GripCross(x, y));
+    return { x, GripCross(z, x), z };
+}
+
+MtxF GripMatrix(GripAxes axes, Vec3f position = {}) {
+    MtxF matrix{};
+    matrix.xx = axes.x.x;
+    matrix.yx = axes.x.y;
+    matrix.zx = axes.x.z;
+    matrix.xy = axes.y.x;
+    matrix.yy = axes.y.y;
+    matrix.zy = axes.y.z;
+    matrix.xz = axes.z.x;
+    matrix.yz = axes.z.y;
+    matrix.zz = axes.z.z;
+    matrix.xw = position.x;
+    matrix.yw = position.y;
+    matrix.zw = position.z;
+    matrix.ww = 1.0f;
+    return matrix;
+}
+
+Vec3s GripRotation(const GripAxes& parent, const GripAxes& desired) {
+    MtxF relative = GripMatrix({ parent.Local(desired.x), parent.Local(desired.y), parent.Local(desired.z) });
+    Vec3s rotation;
+    Matrix_MtxFToZYXRotS(&relative, &rotation, false);
+    return rotation;
+}
+
+struct DrawEquipment {
+    const Darunia& darunia;
+    MtxF base{};
+    MtxF hammer{};
+    MtxF shield{};
+    Vec3s arms[6]{};
+    float hammerScale = 0.0f;
+    bool forge = false;
+    bool kite = false;
+};
+
+void FitArm(DrawEquipment& draw, MtxF& chest, int shoulder, Vec3f palm, Vec3f handle) {
+    const bool left = shoulder == LeftShoulder;
+    void** skeleton = draw.darunia.skeleton.skeleton;
+    const auto* shoulderLimb = static_cast<const StandardLimb*>(SEGMENTED_TO_VIRTUAL(skeleton[shoulder - 1]));
+    const auto* elbowLimb = static_cast<const StandardLimb*>(SEGMENTED_TO_VIRTUAL(skeleton[shoulder]));
+    const auto* wristLimb = static_cast<const StandardLimb*>(SEGMENTED_TO_VIRTUAL(skeleton[shoulder + 1]));
+    Vec3f shoulderOffset{ static_cast<float>(shoulderLimb->jointPos.x), static_cast<float>(shoulderLimb->jointPos.y),
+                          static_cast<float>(shoulderLimb->jointPos.z) };
+    Vec3f origin;
+    SkinMatrix_Vec3fMtxFMultXYZ(&chest, &shoulderOffset, &origin);
+    const GripAxes chestAxes{ { chest.xx, chest.yx, chest.zx }, { chest.xy, chest.yy, chest.zy },
+                              { chest.xz, chest.yz, chest.zz } };
+    const Vec3f reach = GripDifference(palm, origin);
+    const Vec3f handX = GripCross(handle, GripCross(reach, handle));
+    const GripAxes hand = GripFrame(handX, handle);
+    const Vec3f wrist = GripDifference(palm, GripAdd(GripScale(hand.x, 450.0f), GripScale(hand.y, -130.0f)));
+    const Vec3f toWrist = GripDifference(wrist, origin);
+    const Vec3f direction = GripDirection(toWrist);
+    const float upperLength = elbowLimb->jointPos.x;
+    const float forearmLength = wristLimb->jointPos.x;
+    const float distance = std::clamp(std::sqrt(GripDot(toWrist, toWrist)),
+                                      upperLength - forearmLength + 1.0f, upperLength + forearmLength - 1.0f);
+    const float along = (upperLength * upperLength - forearmLength * forearmLength + distance * distance) /
+                        (2.0f * distance);
+    const Vec3f pole{ left ? 1.0f : -1.0f, -0.6f, -0.25f };
+    const Vec3f bend = GripDirection(GripCross(direction, GripCross(pole, direction)));
+    const Vec3f elbow = GripAdd(GripScale(direction, along),
+                               GripScale(bend, std::sqrt(std::max(0.0f, upperLength * upperLength - along * along))));
+    const GripAxes upper = GripFrame(elbow, bend);
+    const GripAxes forearm = GripFrame(GripDifference(GripScale(direction, distance), elbow), bend);
+    Vec3s* arm = draw.arms + (left ? 0 : 3);
+    arm[0] = GripRotation(chestAxes, upper);
+    arm[1] = GripRotation(upper, forearm);
+    arm[2] = GripRotation(forearm, hand);
+}
+
+struct HammerPose {
+    Vec3f hand;
+    Vec3f shaft;
+};
+
+HammerPose BlendHammer(HammerPose a, HammerPose b, float fraction) {
+    const float weight = std::clamp(fraction, 0.0f, 1.0f);
+    return { GripAdd(a.hand, GripScale(GripDifference(b.hand, a.hand), weight)),
+             GripAdd(a.shaft, GripScale(GripDifference(b.shaft, a.shaft), weight)) };
+}
+
+void FitEquipment(DrawEquipment& draw) {
+    const auto& d = draw.darunia;
+    const auto* main = TesseractGear::Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
+    const auto* off = TesseractGear::Worn(TESS_RECRUIT_DARUNIA, TESS_OFF_HAND);
+    draw.forge = main && main->base == TESS_FORGE_HAMMER;
+    // Worn can return the two-handed main item when queried for the off hand.
+    draw.kite = !draw.forge && off && off->base == TESS_KITE_SHIELD;
+    draw.hammerScale = draw.forge ? 55.0f : 43.0f;
+
+    const Vec3s& rootPosition = d.joints[0];
+    const Vec3s& rootRotation = d.joints[1];
+    const Vec3s& chestRotation = d.joints[9];
+    MtxF root;
+    MtxF torso;
+    MtxF chest;
+    SkinMatrix_SetTranslateRotateZYX(&root, rootRotation.x, rootRotation.y, rootRotation.z,
+                                    rootPosition.x, rootPosition.y, rootPosition.z);
+    SkinMatrix_SetTranslateRotateZYX(&torso, chestRotation.x, chestRotation.y, chestRotation.z, 0.0f, 0.0f, 0.0f);
+    SkinMatrix_MtxFMtxFMult(&root, &torso, &chest);
+
+    // Follow the hand order and forward impact of Link's native Megaton swing,
+    // fitted to Darunia's rig and the existing hit frame.
+    constexpr HammerPose ready{ { -950.0f, 3900.0f, 1900.0f }, { -0.55f, 0.73f, 0.38f } };
+    constexpr HammerPose windup{ { -1350.0f, 5300.0f, 1700.0f }, { -0.72f, 0.51f, -0.47f } };
+    constexpr HammerPose impact{ { -700.0f, 3300.0f, 2700.0f }, { -0.31f, -0.76f, 0.57f } };
+    HammerPose hammer = ready;
+    if (d.swinging) {
+        const float frame = d.skeleton.curFrame;
+        // The two-handed basic has four updates to descend from the high grip.
+        // Meet the original impact pose so contact and recovery stay synchronized.
+        if (draw.forge && !d.burst && d.action == TESS_ACTION_BASIC && frame < ImpactFrame) {
+            constexpr float apexFrame = 26.0f;
+            constexpr float forwardFrame = 29.0f;
+            constexpr HammerPose apex{ { -1450.0f, 6720.0f, 1950.0f }, { -0.68f, 0.58f, -0.45f } };
+            constexpr HammerPose forward{ { -1170.0f, 5600.0f, 3010.0f }, { -0.63f, 0.24f, 0.78f } };
+            if (frame < apexFrame) {
+                hammer = BlendHammer(ready, apex, (frame - SwingStart) / (apexFrame - SwingStart));
+            } else if (frame < forwardFrame) {
+                hammer = BlendHammer(apex, forward, (frame - apexFrame) / (forwardFrame - apexFrame));
+            } else {
+                hammer = BlendHammer(forward, impact, (frame - forwardFrame) / (ImpactFrame - forwardFrame));
+            }
+        } else if (frame < SwingRaised) {
+            hammer = BlendHammer(ready, windup, (frame - SwingStart) / (SwingRaised - SwingStart));
+        } else if (frame < ImpactFrame) {
+            hammer = BlendHammer(windup, impact, (frame - SwingRaised) / (ImpactFrame - SwingRaised));
+        } else {
+            hammer = BlendHammer(impact, ready, (frame - ImpactFrame) / (SwingRecovery - ImpactFrame));
+        }
+    }
+    const Vec3f shaft = GripDirection(hammer.shaft);
+    FitArm(draw, chest, RightShoulder, hammer.hand, shaft);
+    if (draw.forge) {
+        // Both palms fit distinct points on the same narrow shaft.
+        FitArm(draw, chest, LeftShoulder, GripAdd(hammer.hand, GripScale(shaft, -18.0f * draw.hammerScale)),
+               GripScale(shaft, -1.0f));
+    } else if (draw.kite) {
+        const bool braced = d.braceTicks > 0;
+        const Vec3f palm = braced ? Vec3f{ 1200.0f, 4200.0f, 2500.0f } : Vec3f{ 2400.0f, 2950.0f, 1000.0f };
+        const Vec3f up{ 0.0f, 1.0f, 0.0f };
+        const Vec3f face = GripDirection(braced ? Vec3f{ 0.22f, 0.0f, 1.0f } : Vec3f{ 1.0f, 0.0f, 0.46f });
+        // The stock Hylian shield faces +Z. Its back sits beside the support palm.
+        FitArm(draw, chest, LeftShoulder, palm, up);
+        draw.shield = GripMatrix({ GripCross(up, face), up, face }, GripAdd(palm, GripScale(face, 210.0f)));
+    }
+
+    // The stock pickup mesh has a diagonal shaft. Orient it using its shaft
+    // and head axes, then bring the main grip station to the right palm.
+    constexpr float diagonal = 0.577350269f;
+    constexpr float halfDiagonal = 0.707106781f;
+    const GripAxes model = GripFrame({ diagonal, diagonal, -diagonal }, { halfDiagonal, 0.0f, halfDiagonal });
+    const GripAxes fitted = GripFrame(shaft, { 0.0f, 0.0f, 1.0f });
+    const auto fitAxis = [&](Vec3f basis) {
+        const Vec3f local = model.Local(basis);
+        return GripAdd(GripScale(fitted.x, local.x),
+                       GripAdd(GripScale(fitted.y, local.y), GripScale(fitted.z, local.z)));
+    };
+    draw.hammer = GripMatrix({ fitAxis({ 1.0f, 0.0f, 0.0f }), fitAxis({ 0.0f, 1.0f, 0.0f }),
+                               fitAxis({ 0.0f, 0.0f, 1.0f }) },
+                             GripAdd(hammer.hand, GripScale(shaft, 23.0f * draw.hammerScale)));
+}
+
+s32 DrawPose(PlayState*, s32 limb, Gfx**, Vec3f*, Vec3s* rot, void* arg, Gfx**) {
+    const auto& draw = *static_cast<DrawEquipment*>(arg);
+    const auto& darunia = draw.darunia;
     if (darunia.walking && (limb == 3 || limb == 6)) {
-        s16 angle = static_cast<s16>(Math_SinS(darunia.stride) * 0x0E00);
+        const s16 angle = static_cast<s16>(Math_SinS(darunia.stride) * 0x0E00);
         rot->y += limb == 3 ? angle : -angle;
+    } else if (limb >= LeftShoulder && limb <= LeftHand && (draw.forge || draw.kite)) {
+        *rot = draw.arms[limb - LeftShoulder];
+    } else if (limb >= RightShoulder && limb <= RightHand) {
+        *rot = draw.arms[3 + limb - RightShoulder];
     }
     return 0;
 }
 
-void DrawHammer(PlayState* play, s32 limb, Gfx**, Vec3s*, void*, Gfx** gfx) {
-    if (limb == 15) {
-        Matrix_Push();
-        Matrix_RotateZ(-M_PI / 2, MTXMODE_APPLY);
-        Matrix_Scale(55.0f, 55.0f, 55.0f, MTXMODE_APPLY);
-        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
-        gSPDisplayList((*gfx)++, (Gfx*)gGiHammerDL);
-        Matrix_Pop();
-    }
+void DrawHandItem(PlayState* play, s32 limb, Gfx**, Vec3s*, void* arg, Gfx** gfx) {
+    auto& draw = *static_cast<DrawEquipment*>(arg);
+    const bool hammer = limb == RightHand;
+    if (!hammer && (limb != LeftHand || !draw.kite)) return;
+    const float scale = hammer ? draw.hammerScale : KiteScale;
+    Matrix_Push();
+    Matrix_Put(&draw.base);
+    Matrix_Mult(hammer ? &draw.hammer : &draw.shield, MTXMODE_APPLY);
+    Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
+    gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+    gSPDisplayList((*gfx)++, hammer ? (Gfx*)gGiHammerDL : (Gfx*)gGiHylianShieldDL);
+    Matrix_Pop();
 }
 
 void Draw(Actor* actor, PlayState* play) {
-    if (Tesseract_FieldActive(play) && Tesseract_IsInParty(TESS_RECRUIT_DARUNIA)) {
-        auto& darunia = *reinterpret_cast<Darunia*>(actor);
-        Gfx*& opa = play->state.gfxCtx->polyOpa.p;
-        gSPSegment(opa++, 0x08, (uintptr_t)gDaruniaEyeOpenTex);
-        gSPSegment(opa++, 0x09, (uintptr_t)gDaruniaMouthSeriousTex);
-        gSPSegment(opa++, 0x0A, (uintptr_t)gDaruniaNoseSeriousTex);
-        func_80034BA0(play, &darunia.skeleton, DrawStride, DrawHammer, actor, 255);
-    }
+    if (!Tesseract_FieldActive(play) || !Tesseract_IsInParty(TESS_RECRUIT_DARUNIA)) return;
+    auto& darunia = *reinterpret_cast<Darunia*>(actor);
+    auto* gfx = play->state.gfxCtx;
+    Gfx*& opa = gfx->polyOpa.p;
+    gSPSegment(opa++, 0x08, (uintptr_t)gDaruniaEyeOpenTex);
+    gSPSegment(opa++, 0x09, (uintptr_t)gDaruniaMouthSeriousTex);
+    gSPSegment(opa++, 0x0A, (uintptr_t)gDaruniaNoseSeriousTex);
+    DrawEquipment equipment{ darunia };
+    Matrix_Get(&equipment.base);
+    FitEquipment(equipment);
+    Gfx_SetupDL_25Opa(gfx);
+    gDPPipeSync(opa++);
+    gDPSetEnvColor(opa++, 0, 0, 0, 255);
+    gDPPipeSync(opa++);
+    gSPSegment(opa++, 0x0C, reinterpret_cast<uintptr_t>(func_80034B28(gfx)));
+    opa = SkelAnime_DrawFlex(play, darunia.skeleton.skeleton, darunia.skeleton.jointTable,
+                            darunia.skeleton.dListCount, DrawPose, DrawHandItem, &equipment, opa);
 }
 
 void EnsureDarunia() {

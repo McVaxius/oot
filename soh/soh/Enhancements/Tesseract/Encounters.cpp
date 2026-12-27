@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <initializer_list>
 #include <random>
 #include <string>
 #include <string_view>
@@ -53,6 +54,8 @@ static void DrawShallows(PlayState* play);
 namespace {
 constexpr u8 NativePackSize = 2;
 constexpr u8 MaxNativePackSize = 4;
+constexpr f32 NamedLeadGrowth = 1.15f;
+constexpr f32 ToweringLeadScale = 1.25f;
 constexpr u16 CreatureDefenseRules = 4;
 constexpr u16 CreatureElementRules = 5;
 constexpr u16 CreaturePackRules = 6;
@@ -802,6 +805,7 @@ struct Encounter {
     u8 count = 0;
     u8 remaining = 0;
     const CreatureAffix* affix = nullptr;
+    bool leadGrowthFits = false;
     std::string label;
     float strength = 1.0f;
     BrokenPattern brokenPattern{};
@@ -1369,6 +1373,40 @@ void Snapshot(u16 key) {
                                           0.012 * (average - expected) + 0.018 * save.cycle);
 }
 
+bool NamedLeadGrowthFits(PlayState* play, const Actor& lead) {
+    // Test the original lead position before the affix roll. A blocked position keeps
+    // the same named lead and affix, with no new growth at that position.
+    auto base = lead.home.pos;
+    if (lead.id == ACTOR_EN_FIREFLY) {
+        base.y += 10.0f * NamedLeadGrowth;
+        return !BgCheck_SphVsFirstPoly(&play->colCtx, &base, 15.0f * NamedLeadGrowth);
+    }
+
+    const bool wolf = lead.id == ACTOR_EN_WF;
+    const f32 radius = (wolf ? 30.0f : 27.0f) * NamedLeadGrowth;
+    const f32 height = (wolf ? 60.0f : 30.0f) * NamedLeadGrowth;
+    base.y += 3.0f;
+    auto upper = base;
+    upper.y += height;
+    if (BgCheck_SphVsFirstWall(&play->colCtx, &base, radius) ||
+        BgCheck_SphVsFirstWall(&play->colCtx, &upper, radius)) return false;
+
+    // Check overhead clearance across the body without treating the native floor
+    // contact or the Stinger's emergence through the floor as an obstruction.
+    const Vec3f offsets[] = { {}, { radius, 0, 0 }, { -radius, 0, 0 }, { 0, 0, radius }, { 0, 0, -radius } };
+    for (const auto& offset : offsets) {
+        Vec3f from = { base.x + offset.x, base.y, base.z + offset.z };
+        Vec3f to = { from.x, upper.y, from.z };
+        Vec3f hit;
+        CollisionPoly* poly;
+        s32 bg;
+        if (BgCheck_EntityLineTest1(&play->colCtx, &from, &to, &hit, &poly, true, false, true, false, &bg)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void Prepare(Member& member, bool lead) {
     Actor* actor = member.actor;
     if (!actor || member.prepared || actor->init || !actor->update || !actor->colChkInfo.health) return;
@@ -1391,8 +1429,12 @@ void Prepare(Member& member, bool lead) {
         current.affixSeen = true;
     }
     const bool small = current.affix->id == TESS_CREATURE_DIMINUTIVE;
-    if (!small && current.affix->id != TESS_CREATURE_TOWERING) return;
-    const float size = small ? TESS_CREATURE_DIMINUTIVE_SCALE : 1.25f;
+    const bool towering = current.affix->id == TESS_CREATURE_TOWERING;
+    // Towering's combined footprint stays at the existing Forest and Fire limit.
+    const f32 size = small ? TESS_CREATURE_DIMINUTIVE_SCALE
+                   : towering ? ToweringLeadScale
+                   : current.leadGrowthFits ? NamedLeadGrowth : 1.0f;
+    if (size == 1.0f) return;
     actor->scale.x *= size;
     actor->scale.y *= size;
     actor->scale.z *= size;
@@ -1401,23 +1443,30 @@ void Prepare(Member& member, bool lead) {
         for (auto* collider : { &wolf->colliderCylinderBody, &wolf->colliderCylinderTail }) {
             collider->dim.radius = static_cast<s16>(collider->dim.radius * size);
             collider->dim.height = static_cast<s16>(collider->dim.height * size);
-            if (small) collider->dim.yShift = static_cast<s16>(collider->dim.yShift * size);
+            if (!towering) collider->dim.yShift = static_cast<s16>(collider->dim.yShift * size);
         }
         for (auto& limb : wolf->colliderSpheresElements) {
             limb.dim.scale *= size;
-            if (small) limb.dim.worldSphere.radius = static_cast<s16>(limb.dim.modelSphere.radius * limb.dim.scale);
+            if (!towering) limb.dim.worldSphere.radius = static_cast<s16>(limb.dim.modelSphere.radius * limb.dim.scale);
         }
-        if (small) {
+        if (!towering) {
             actor->colChkInfo.cylRadius = static_cast<s16>(actor->colChkInfo.cylRadius * size);
             actor->colChkInfo.cylHeight = static_cast<s16>(actor->colChkInfo.cylHeight * size);
             actor->shape.shadowScale *= size;
         }
-    } else {
+    } else if (actor->id == ACTOR_EN_FIREFLY) {
         auto* bat = reinterpret_cast<EnFirefly*>(actor);
         auto& sphere = bat->collider.elements[0].dim.worldSphere;
         sphere.radius = static_cast<s16>(sphere.radius * size);
+    } else if (actor->id == ACTOR_EN_EIYER) {
+        auto& cylinder = reinterpret_cast<EnEiyer*>(actor)->collider.dim;
+        cylinder.radius = static_cast<s16>(cylinder.radius * size);
+        cylinder.height = static_cast<s16>(cylinder.height * size);
+        cylinder.yShift = static_cast<s16>(cylinder.yShift * size);
+        actor->colChkInfo.cylRadius = static_cast<s16>(actor->colChkInfo.cylRadius * size);
+        actor->colChkInfo.cylHeight = static_cast<s16>(actor->colChkInfo.cylHeight * size);
     }
-    current.affixSeen = true;
+    if (small || towering) current.affixSeen = true;
 }
 
 bool InRoom(PlayState* play, const PackRoom& room) {
@@ -1552,7 +1601,10 @@ void SpawnPack() {
         const bool completePack = current.count == room.nativeCount + added;
         current.remaining = current.count;
         Snapshot(slot + 1);
-        if (completePack) current.affix = RollCreatureAffix(save, slot);
+        if (completePack) {
+            current.leadGrowthFits = NamedLeadGrowthFits(play, *current.members[0].actor);
+            current.affix = RollCreatureAffix(save, slot);
+        }
         if (current.affix) {
             current.legacy = save.rulesVersion < 2;
             if (current.legacy) {
@@ -2046,6 +2098,14 @@ extern "C" TesseractCreatureAffix Tesseract_CreatureAffix(const Actor* actor) {
     return actor && actor == lead.actor && lead.prepared && !lead.defeated && current.affix &&
                    gSaveContext.ship.tesseractEnabled && actor->colChkInfo.health
                ? current.affix->id : TESS_CREATURE_ORDINARY;
+}
+
+extern "C" f32 Tesseract_CreaturePoseScale(const Actor* actor) {
+    const auto affix = Tesseract_CreatureAffix(actor);
+    if (affix == TESS_CREATURE_DIMINUTIVE) return TESS_CREATURE_DIMINUTIVE_SCALE;
+    // Towering already has its separate native contact dimensions in Prepare.
+    return affix != TESS_CREATURE_ORDINARY && affix != TESS_CREATURE_TOWERING && current.leadGrowthFits
+               ? NamedLeadGrowth : 1.0f;
 }
 
 extern "C" bool Tesseract_CreatureLegacy(const Actor* actor) {
@@ -3144,6 +3204,27 @@ bool NeedleStepClear(PlayState* play, const Vec3f& from, const Vec3f& to, s16 ha
     return true;
 }
 
+bool HookStepClear(PlayState* play, Vec3f from, Vec3f to) {
+    auto foot = to;
+    foot.y -= HookHeight;
+    return HookFloor(play, foot) && NeedleStepClear(play, from, to);
+}
+
+bool HookLane(PlayState* play, const Actor* wolf, s16 yaw, f32 distance) {
+    if (distance < 42.0f || distance > 92.0f || !HookLive(play, wolf) ||
+        !RootcallGrounded(play, &GET_PLAYER(play)->actor)) return false;
+    auto point = HookMuzzle(*wolf);
+    if (!ClearLine(play, point, HookMuzzle(GET_PLAYER(play)->actor))) return false;
+    for (f32 left = distance; left > 0.0f; left -= ThreadSpeed) {
+        const auto next = Along(point, yaw, ThreadSpeed);
+        if (!HookStepClear(play, point, next)) return false;
+        point = next;
+    }
+    return true;
+}
+
+// The same straight segment must clear the pack and other solid actors. Fighters remain
+// legitimate receivers of the bolt and are screened separately during the flank run.
 bool CrossfireSpace(PlayState* play, const Actor* wolf, const Vec3f& from, const Vec3f& to) {
     const f32 dx = to.x - from.x;
     const f32 dz = to.z - from.z;
@@ -3166,25 +3247,6 @@ bool CrossfireSpace(PlayState* play, const Actor* wolf, const Vec3f& from, const
 
 bool CrossfireStepClear(PlayState* play, const Actor* owner, const Vec3f& from, const Vec3f& to) {
     return NeedleStepClear(play, from, to, 10) && CrossfireSpace(play, owner, from, to);
-}
-
-bool HookStepClear(PlayState* play, Vec3f from, Vec3f to) {
-    auto foot = to;
-    foot.y -= HookHeight;
-    return HookFloor(play, foot) && NeedleStepClear(play, from, to);
-}
-
-bool HookLane(PlayState* play, const Actor* wolf, s16 yaw, f32 distance) {
-    if (distance < 42.0f || distance > 92.0f || !HookLive(play, wolf) ||
-        !RootcallGrounded(play, &GET_PLAYER(play)->actor)) return false;
-    auto point = HookMuzzle(*wolf);
-    if (!ClearLine(play, point, HookMuzzle(GET_PLAYER(play)->actor))) return false;
-    for (f32 left = distance; left > 0.0f; left -= ThreadSpeed) {
-        const auto next = Along(point, yaw, ThreadSpeed);
-        if (!HookStepClear(play, point, next)) return false;
-        point = next;
-    }
-    return true;
 }
 
 // Use the same native screen coordinates as the name tags and view scissor.
@@ -3406,6 +3468,26 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
         if (elapsed >= 0) Strike(play, hazard, radius, 34, 2, true);
         return;
     }
+    if (id == TESS_CREATURE_CROSSFIRE) {
+        const auto next = Along(hazard.point, hazard.yaw, SparkSpeed);
+        if (play->gameplayFrames - current.crossfireFlightFrame != 1u || !FormationCombatLive(play) ||
+            play->roomCtx.status || !CrossfireStepClear(play, owner, hazard.point, next)) {
+            hazard.ticks = 0;
+            return;
+        }
+        current.crossfireStep = hazard.point;
+        current.crossfireFlightFrame = play->gameplayFrames;
+        hazard.point = next;
+        hazard.collider.dim.yShift = -8;
+        Strike(play, hazard, 10, 16, 5, true);
+        if (!hazard.registered) {
+            hazard.ticks = 0;
+            return;
+        }
+        Mark(play, next, { 255, 245, 108, 255 });
+        Mark(play, Along(next, hazard.yaw, -7.0f), { 255, 245, 108, 255 });
+        return;
+    }
     if (id == TESS_CREATURE_BURIED_HOOK) {
         const auto next = Along(hazard.point, hazard.yaw, ThreadSpeed);
         if ((elapsed && play->gameplayFrames - current.buriedHook.flightFrame != 1u) ||
@@ -3430,26 +3512,6 @@ void TickCreatureCast(PlayState* play, Actor* owner, TesseractCreatureAffix id, 
         for (int i = 1; i <= 3; ++i) {
             HookGlint(play, Along(next, hazard.yaw, -i * ThreadSpeed * (elapsed + 1) / 4), hazard.yaw, 900);
         }
-        return;
-    }
-    if (id == TESS_CREATURE_CROSSFIRE) {
-        const auto next = Along(hazard.point, hazard.yaw, SparkSpeed);
-        if (play->gameplayFrames - current.crossfireFlightFrame != 1u || !FormationCombatLive(play) ||
-            play->roomCtx.status || !CrossfireStepClear(play, owner, hazard.point, next)) {
-            hazard.ticks = 0;
-            return;
-        }
-        current.crossfireStep = hazard.point;
-        current.crossfireFlightFrame = play->gameplayFrames;
-        hazard.point = next;
-        hazard.collider.dim.yShift = -8;
-        Strike(play, hazard, 10, 16, 5, true);
-        if (!hazard.registered) {
-            hazard.ticks = 0;
-            return;
-        }
-        Mark(play, next, { 255, 245, 108, 255 });
-        Mark(play, Along(next, hazard.yaw, -7.0f), { 255, 245, 108, 255 });
         return;
     }
     if (IsFollowupCast(id)) {
@@ -4755,7 +4817,7 @@ extern "C" bool Tesseract_CreatureHazardReaches(const Collider* attack, const Co
                                     ? SonicPulseOrigin(*attack->actor, hazard.point, current.affix->id)
                                     : hazard.point;
             if (!ClearLine(play, origin, target->focus.pos)) return false;
-            if (current.affix->id == TESS_CREATURE_BURIED_HOOK || current.affix->id == TESS_CREATURE_CROSSFIRE ||
+            if (current.affix->id == TESS_CREATURE_CROSSFIRE || current.affix->id == TESS_CREATURE_BURIED_HOOK ||
                 current.affix->id == TESS_CREATURE_SAFE_SHORE || Tesseract_CreatureHoardedFire(attack)) {
                 const auto* player = GET_PLAYER(play);
                 if (target == &player->actor && receiver != &player->cylinder.base &&
@@ -9870,7 +9932,163 @@ bool ShoreCueDrawn(PlayState* play) {
 
 } // namespace
 
+namespace {
+struct CreatureGlow {
+    Color_RGBA8 color;
+    u8 priority;
+};
+
+constexpr CreatureGlow CreatureGlowFor(TesseractCreatureAffix affix) {
+    // Elemental effects take precedence, then shape and magic, defense and pack
+    // behavior, then general combat and movement. These are presentation priorities.
+    switch (affix) {
+        case TESS_CREATURE_ORDINARY:
+            return {};
+        case TESS_CREATURE_CINDERING:
+        case TESS_CREATURE_EMBERCLAD:
+        case TESS_CREATURE_LAST_CINDER:
+        case TESS_CREATURE_TEMPERED_ASH:
+        case TESS_CREATURE_BURNING_OATH:
+            return { { 255, 100, 49, 255 }, 4 };
+        case TESS_CREATURE_FROSTBITTEN:
+        case TESS_CREATURE_RIMECLAD:
+        case TESS_CREATURE_COLD_WAKE:
+        case TESS_CREATURE_BITTER_WIND:
+        case TESS_CREATURE_ICE_LENS:
+        case TESS_CREATURE_COLD_SHOULDER:
+            return { { 157, 202, 255, 255 }, 4 };
+        case TESS_CREATURE_VENOMOUS:
+        case TESS_CREATURE_SECOND_VENOM:
+        case TESS_CREATURE_PATIENT_STINGER:
+        case TESS_CREATURE_WOUND_COLLECTOR:
+            return { { 150, 236, 91, 255 }, 4 };
+        case TESS_CREATURE_DRENCHED:
+        case TESS_CREATURE_STEAMING:
+        case TESS_CREATURE_SALTBOUND:
+        case TESS_CREATURE_FLOOD_MARK:
+        case TESS_CREATURE_RETURNING_TIDES:
+        case TESS_CREATURE_SHALLOWSKIPPING:
+        case TESS_CREATURE_SAFE_SHORE:
+            return { { 75, 167, 255, 255 }, 4 };
+        case TESS_CREATURE_LUMINOUS:
+        case TESS_CREATURE_RETURNING_SPARKS:
+        case TESS_CREATURE_SPARKTHROWING:
+        case TESS_CREATURE_HOARDED_SPARK:
+        case TESS_CREATURE_CROSSFIRE:
+            return { { 255, 238, 126, 255 }, 4 };
+        case TESS_CREATURE_TOWERING:
+        case TESS_CREATURE_HULKING:
+        case TESS_CREATURE_REARING:
+            return { { 255, 166, 67, 255 }, 3 };
+        case TESS_CREATURE_DIMINUTIVE:
+        case TESS_CREATURE_ROOTCALLING:
+        case TESS_CREATURE_WOVEN_CAGE:
+            return { { 83, 231, 171, 255 }, 3 };
+        case TESS_CREATURE_PENUMBRA:
+        case TESS_CREATURE_STOLEN_LIGHT:
+        case TESS_CREATURE_POWER_DRAIN:
+        case TESS_CREATURE_HAUNTBOUND:
+        case TESS_CREATURE_HOLLOW_CALL:
+        case TESS_CREATURE_VEILED:
+        case TESS_CREATURE_FADING_FOOTPRINTS:
+        case TESS_CREATURE_FOGCALLER:
+        case TESS_CREATURE_SHADOW_TWIN:
+        case TESS_CREATURE_STOLEN_BREATH:
+            return { { 184, 125, 255, 255 }, 3 };
+        case TESS_CREATURE_FLEET:
+        case TESS_CREATURE_LIGHTFOOT:
+        case TESS_CREATURE_RESTLESS:
+        case TESS_CREATURE_QUICK_RESET:
+            return { { 82, 228, 247, 255 }, 1 };
+        default:
+            if (affix >= TESS_CREATURE_IRONHIDE && affix <= TESS_CREATURE_EXPOSED) {
+                return { { 155, 187, 229, 255 }, 2 };
+            }
+            if (affix >= TESS_CREATURE_DOMINANT && affix <= TESS_CREATURE_TRUCEBOUND) {
+                return { { 245, 128, 182, 255 }, 2 };
+            }
+            return { { 239, 196, 120, 255 }, 1 };
+    }
+}
+
+CreatureGlow StrongestCreatureGlow(std::initializer_list<TesseractCreatureAffix> affixes) {
+    auto strongest = TESS_CREATURE_ORDINARY;
+    CreatureGlow glow{};
+    for (const auto affix : affixes) {
+        const auto candidate = CreatureGlowFor(affix);
+        // The stable affix ID breaks ties independently of selection order.
+        if (candidate.priority > glow.priority || (candidate.priority == glow.priority && affix < strongest)) {
+            strongest = affix;
+            glow = candidate;
+        }
+    }
+    return glow;
+}
+}
+
 // The display-list macros redeclare the engine interpolation functions in their enclosing namespace.
+extern "C" void Tesseract_DrawNamedCreatureGlow(PlayState* play, const Actor* actor, u8 visibility) {
+    const auto affix = Tesseract_CreatureAffix(actor);
+    if (!visibility || affix == TESS_CREATURE_ORDINARY || !InRoom(play, *current.room)) return;
+
+    const auto glow = StrongestCreatureGlow({ affix });
+    const f32 size = affix == TESS_CREATURE_TOWERING ? ToweringLeadScale : Tesseract_CreaturePoseScale(actor);
+    const bool wolf = actor->id == ACTOR_EN_WF;
+    const bool keese = actor->id == ACTOR_EN_FIREFLY;
+    Vec3f center = actor->world.pos;
+    center.y += actor->shape.yOffset * actor->scale.y + (wolf ? 30.0f : keese ? 9.0f : 5.0f) * size;
+    const f32 width = (wolf ? 54.0f : keese ? 34.0f : 41.0f) * size;
+    const f32 height = (wolf ? 50.0f : keese ? 25.0f : 30.0f) * size;
+
+    // Put the soft glow behind the body so the depth test preserves the silhouette
+    // and occludes the effect at walls. The model and its native tells draw normally.
+    const Vec3f away = { center.x - play->view.eye.x, center.y - play->view.eye.y, center.z - play->view.eye.z };
+    const f32 distance = std::sqrt(SQ(away.x) + SQ(away.y) + SQ(away.z));
+    if (distance < 12.0f) return;
+    const f32 setback = (wolf ? 23.0f : keese ? 14.0f : 21.0f) * size / distance;
+    center.x += away.x * setback;
+    center.y += away.y * setback;
+    center.z += away.z * setback;
+
+    auto* gfx = play->state.gfxCtx;
+    constexpr s32 Sides = 8;
+    auto* vertices = static_cast<Vtx*>(Graph_Alloc(gfx, (1 + Sides) * sizeof(Vtx)));
+    if (!vertices) return;
+    for (s32 i = 0; i <= Sides; ++i) {
+        auto& vertex = vertices[i].v;
+        vertices[i] = {};
+        if (i != 0) {
+            const s16 angle = static_cast<s16>((i - 1) * 0x2000);
+            vertex.ob[0] = static_cast<s16>(std::lround(width * Math_CosS(angle)));
+            vertex.ob[1] = static_cast<s16>(std::lround(height * Math_SinS(angle)));
+        }
+        vertex.cn[0] = glow.color.r;
+        vertex.cn[1] = glow.color.g;
+        vertex.cn[2] = glow.color.b;
+        vertex.cn[3] = i == 0 ? static_cast<u8>((118 + glow.priority * 12) * visibility / 255) : 0;
+    }
+
+    OPEN_DISPS(gfx);
+    FrameInterpolation_RecordOpenChild(&actor->focus.pos, 0);
+    Matrix_Push();
+    Matrix_Translate(center.x, center.y, center.z, MTXMODE_NEW);
+    Matrix_ReplaceRotation(&play->billboardMtxF);
+    Gfx_SetupDL_25Xlu(gfx);
+    gSPMatrix(POLY_XLU_DISP++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gSPClearGeometryMode(POLY_XLU_DISP++, G_LIGHTING | G_FOG | G_CULL_BOTH);
+    gSPSetGeometryMode(POLY_XLU_DISP++, G_ZBUFFER | G_SHADE | G_SHADING_SMOOTH);
+    gDPSetRenderMode(POLY_XLU_DISP++, G_RM_PASS, G_RM_AA_ZB_XLU_SURF2);
+    gDPSetCombineMode(POLY_XLU_DISP++, G_CC_SHADE, G_CC_PASS2);
+    gSPVertex(POLY_XLU_DISP++, reinterpret_cast<uintptr_t>(vertices), 1 + Sides, 0);
+    for (s32 i = 0; i < Sides; ++i) {
+        gSP1Triangle(POLY_XLU_DISP++, 0, 1 + i, 1 + (i + 1) % Sides, 0);
+    }
+    Gfx_SetupDL_25Xlu(gfx);
+    Matrix_Pop();
+    FrameInterpolation_RecordCloseChild();
+    CLOSE_DISPS(gfx);
+}
+
 static void DrawShallows(PlayState* play) {
     auto& puddle = current.shallows;
     if (!ShorePuddleLive(play)) return;

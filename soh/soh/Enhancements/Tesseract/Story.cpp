@@ -2,6 +2,8 @@
 #include "Campaign.h"
 #include "DungeonEvents.h"
 #include "Appearance.h"
+#include "Saria.h"
+#include "Gear.hpp"
 #include "soh/ActorDB.h"
 #include "soh/Enhancements/custom-message/CustomMessageManager.h"
 #include "soh/Enhancements/custom-message/CustomMessageTypes.h"
@@ -12,12 +14,17 @@
 
 #include <bit>
 #include <cfloat>
+#include <cstring>
+#include <libultraship/bridge/resourcebridge.h>
 
 extern "C" {
 #include "global.h"
 #include "objects/gameplay_keep/gameplay_keep.h"
 #include "objects/object_link_boy/object_link_boy.h"
 #include "objects/object_link_child/object_link_child.h"
+#include "objects/object_sd/object_sd.h"
+#include "objects/object_gi_hammer/object_gi_hammer.h"
+#include "objects/object_gi_sword_1/object_gi_sword_1.h"
 #include "objects/object_xc/object_xc.h"
 extern PlayState* gPlayState;
 void Player_StartTalking(PlayState* play, Actor* actor);
@@ -311,21 +318,126 @@ void Destroy(Actor* actor, PlayState* play) {
     Forget(actor);
 }
 
-s32 HeroLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot, void*) {
+struct HeroDraw {
+    TesseractHeroCombatPose pose;
+    Vec3f nock{};
+    u8 main = TESS_ITEM_NONE;
+    u8 off = TESS_ITEM_NONE;
+
+    bool Shield() const {
+        return pose == TESS_HERO_COMBAT_SHIELD || off == TESS_TRAILKEEPER_SHIELD ||
+               off == TESS_KITE_SHIELD || off == TESS_REED_BUCKLER;
+    }
+
+    bool Bow() const {
+        return pose == TESS_HERO_COMBAT_BOW || pose == TESS_HERO_COMBAT_BOW_DRAW;
+    }
+};
+
+s32 HeroLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot, void* arg) {
+    const auto& draw = *static_cast<HeroDraw*>(arg);
     if (!LINK_IS_ADULT && limb == PLAYER_LIMB_ROOT) {
         pos->x *= 0.64f;
         pos->y *= 0.64f;
         pos->z *= 0.64f;
     }
-    if (limb == PLAYER_LIMB_L_HAND) *list = (Gfx*)(LINK_IS_ADULT ? gLinkAdultLeftHandNearDL : gLinkChildLeftHandNearDL);
-    if (limb == PLAYER_LIMB_R_HAND) *list = (Gfx*)(LINK_IS_ADULT ? gLinkAdultRightHandNearDL : gLinkChildRightHandNearDL);
-    if (limb == PLAYER_LIMB_SHEATH) *list = (Gfx*)(LINK_IS_ADULT ? gLinkAdultMasterSwordAndSheathNearDL : gLinkChildSwordAndSheathNearDL);
+    const bool sword = draw.pose == TESS_HERO_COMBAT_SWORD &&
+                       draw.main != TESS_SCOUT_BLADE && draw.main != TESS_GUARD_HAMMER;
+    const bool openLeft = draw.pose != TESS_HERO_COMBAT_SWORD && !draw.Bow() && draw.pose != TESS_HERO_COMBAT_SPEAR;
+    const bool openRight = !draw.Bow() && !draw.Shield() && draw.off != TESS_PARRY_KNIFE;
+    const char* hand = nullptr;
+    if (limb == PLAYER_LIMB_L_HAND) {
+        if (sword) {
+            hand = LINK_IS_ADULT ? gLinkAdultLeftHandHoldingMasterSwordNearDL : gLinkChildLeftFistAndKokiriSwordNearDL;
+        } else if (openLeft) {
+            hand = LINK_IS_ADULT ? gLinkAdultLeftHandNearDL : gLinkChildLeftHandNearDL;
+        } else {
+            hand = LINK_IS_ADULT ? gLinkAdultLeftHandClosedNearDL : gLinkChildLeftFistNearDL;
+        }
+    } else if (limb == PLAYER_LIMB_R_HAND) {
+        if (draw.Shield()) {
+            hand = LINK_IS_ADULT ? gLinkAdultRightHandHoldingHylianShieldNearDL : gLinkChildRightFistAndDekuShieldNearDL;
+        } else if (openRight) {
+            hand = LINK_IS_ADULT ? gLinkAdultRightHandNearDL : gLinkChildRightHandNearDL;
+        } else {
+            hand = LINK_IS_ADULT ? gLinkAdultRightHandClosedNearDL : gLinkChildRightHandClosedNearDL;
+        }
+    } else if (limb == PLAYER_LIMB_SHEATH) {
+        *list = sword ? (Gfx*)(LINK_IS_ADULT ? gLinkAdultSheathNearDL : gLinkChildSheathNearDL)
+                      : (Gfx*)(LINK_IS_ADULT ? gLinkAdultMasterSwordAndSheathNearDL : gLinkChildSwordAndSheathNearDL);
+    }
+    if (hand) *list = ResourceMgr_LoadGfxByName(hand);
     if (limb == PLAYER_LIMB_WAIST) *list = (Gfx*)(LINK_IS_ADULT ? gLinkAdultWaistNearDL : gLinkChildWaistNearDL);
     bool linkle = gSaveContext.ship.tesseract.lead == TESS_LEAD_LINK;
-    if (!linkle || !Tesseract_OverrideLinkleForestLimb(play, limb, list, pos, rot, true, true, 0, 0)) {
+    if (!linkle || !Tesseract_OverrideLinkleForestLimb(play, limb, list, pos, rot, openLeft, openRight, hand, 0, 0)) {
         Tesseract_OverrideAppearanceLimb(limb, list, linkle, TESS_OUTFIT_FOREST);
     }
     return 0;
+}
+
+// The guard's spear and fist share one mesh, including one mixed vertex batch.
+// Leave the shaft, point and all material commands intact on a per-draw copy.
+Gfx* ScoutSpear(PlayState* play) {
+    const auto* source = ResourceMgr_LoadGfxByName(gEnHeishiSpearDL);
+    constexpr size_t count = 100;
+    if (!source || ResourceGetSizeByName(gEnHeishiSpearDL) != count * sizeof(Gfx) ||
+        source[99].words.w0 >> 24 != G_ENDDL) return nullptr;
+    auto* copy = static_cast<Gfx*>(Graph_Alloc(play->state.gfxCtx, count * sizeof(Gfx)));
+    if (!copy) return nullptr;
+    std::memcpy(copy, source, count * sizeof(Gfx));
+    constexpr size_t fingers[] = { 33, 34, 35, 56, 57, 58, 73, 85, 86, 87, 88, 89, 90, 91 };
+    for (size_t i : fingers) {
+        const auto op = source[i].words.w0 >> 24;
+        if (op != G_TRI1 && op != G_TRI2) return nullptr;
+        gSPNoOp(&copy[i]);
+    }
+    return copy;
+}
+
+void HeroWeapon(PlayState* play, s32 limb, Gfx**, Vec3s*, void* arg) {
+    auto& draw = *static_cast<HeroDraw*>(arg);
+    Gfx*& opa = play->state.gfxCtx->polyOpa.p;
+    const float palm = LINK_IS_ADULT ? 340.0f : 260.0f;
+    const bool mainBlade = limb == PLAYER_LIMB_L_HAND && draw.pose == TESS_HERO_COMBAT_SWORD &&
+                           draw.main == TESS_SCOUT_BLADE;
+    if (mainBlade || (limb == PLAYER_LIMB_R_HAND && draw.off == TESS_PARRY_KNIFE)) {
+        Matrix_Push();
+        Matrix_Translate(0.0f, palm, 0.0f, MTXMODE_APPLY);
+        Tesseract_DrawScoutBlade(play, &opa, (mainBlade ? 36.0f : 19.0f) * (LINK_IS_ADULT ? 1.0f : 0.76f));
+        Matrix_Pop();
+    } else if (limb == PLAYER_LIMB_L_HAND && draw.pose == TESS_HERO_COMBAT_SWORD && draw.main == TESS_GUARD_HAMMER) {
+        // The get-item handle runs from (-26, -30, 26) toward the head along (+X, +Y, -Z).
+        const float scale = LINK_IS_ADULT ? 45.0f : 34.0f;
+        Matrix_Push();
+        Matrix_Translate(0.0f, palm, 0.0f, MTXMODE_APPLY);
+        Matrix_RotateZ(-0.69f, MTXMODE_APPLY);
+        Matrix_RotateY(-M_PI / 4, MTXMODE_APPLY);
+        Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
+        Matrix_Translate(18.0f, 19.0f, -18.0f, MTXMODE_APPLY);
+        gSPMatrix(opa++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPDisplayList(opa++, (Gfx*)gGiHammerDL);
+        Matrix_Pop();
+    } else if (limb == PLAYER_LIMB_L_HAND && draw.pose == TESS_HERO_COMBAT_SPEAR) {
+        if (auto* spear = ScoutSpear(play)) {
+            // Guard shaft is centered on X=405 and points down -Y. The hero thrusts along +X.
+            Matrix_Push();
+            Matrix_Translate(0.0f, palm, 0.0f, MTXMODE_APPLY);
+            Matrix_RotateZ(M_PI / 2, MTXMODE_APPLY);
+            Matrix_Translate(-405.0f, 0.0f, 45.0f, MTXMODE_APPLY);
+            gSPMatrix(opa++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+            gSPDisplayList(opa++, spear);
+            Matrix_Pop();
+        }
+    } else if (limb == PLAYER_LIMB_L_HAND && draw.pose == TESS_HERO_COMBAT_BOW_DRAW) {
+        Vec3f fingers{ 0.0f, palm, 0.0f };
+        Matrix_MultVec3f(&fingers, &draw.nock);
+    } else if (limb == PLAYER_LIMB_R_HAND && draw.Bow()) {
+        Matrix_Push();
+        Matrix_Translate(0.0f, palm, 0.0f, MTXMODE_APPLY);
+        const auto* nock = draw.pose == TESS_HERO_COMBAT_BOW_DRAW ? &draw.nock : nullptr;
+        Tesseract_DrawCompanionBow(play, opa, nock, LINK_IS_ADULT ? 1.0f : 0.76f, 1.0f);
+        Matrix_Pop();
+    }
 }
 
 bool MeetingScene(PlayState* play, u8 recruit) {
@@ -785,14 +897,40 @@ extern "C" void Tesseract_FairyBlessing() {
     }
 }
 
+// Center the diagonal get-item hilt on the palm with the blade along local +X.
+extern "C" void Tesseract_DrawScoutBlade(PlayState* play, Gfx** gfx, float scale) {
+    Matrix_Push();
+    Matrix_RotateZ(-M_PI / 4, MTXMODE_APPLY);
+    Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
+    Matrix_Translate(17.0f, 17.0f, 0.0f, MTXMODE_APPLY);
+    gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+    gSPDisplayList((*gfx)++, (Gfx*)gGiKokiriSwordDL);
+    Matrix_Pop();
+}
+
+extern "C" Gfx* Tesseract_ScoutSpear(PlayState* play) {
+    return ScoutSpear(play);
+}
+
 extern "C" void Tesseract_DrawOppositeHero(PlayState* play, Vec3s* joints) {
+    Tesseract_DrawOppositeHeroCombat(play, joints, TESS_HERO_COMBAT_REST);
+}
+
+extern "C" void Tesseract_DrawOppositeHeroCombat(PlayState* play, Vec3s* joints, TesseractHeroCombatPose pose) {
+    HeroDraw draw{ pose };
+    if ((pose == TESS_HERO_COMBAT_SWORD || pose == TESS_HERO_COMBAT_SPEAR) && !Tesseract_TrialRunning()) {
+        const auto* main = TesseractGear::Worn(TESS_RECRUIT_COUNTERPART, TESS_MAIN_HAND);
+        const auto* off = TesseractGear::Worn(TESS_RECRUIT_COUNTERPART, TESS_OFF_HAND);
+        if (main) draw.main = main->base;
+        if (off && off != main) draw.off = off->base;
+    }
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     Gfx*& opa = play->state.gfxCtx->polyOpa.p;
     gSPSegment(opa++, 0x08, (uintptr_t)(LINK_IS_ADULT ? gLinkAdultEyesOpenTex : gLinkChildEyesOpenTex));
     gSPSegment(opa++, 0x09, (uintptr_t)(LINK_IS_ADULT ? gLinkAdultMouth1Tex : gLinkChildMouth1Tex));
     gDPSetEnvColor(opa++, 30, 105, 50, 255);
     SkelAnime& skeleton = GET_PLAYER(play)->skelAnime;
-    SkelAnime_DrawFlexLod(play, skeleton.skeleton, joints, skeleton.dListCount, HeroLimb, nullptr, nullptr, 0);
+    SkelAnime_DrawFlexLod(play, skeleton.skeleton, joints, skeleton.dListCount, HeroLimb, HeroWeapon, &draw, 0);
 }
 
 extern "C" void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 recruit) {

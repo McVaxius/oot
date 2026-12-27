@@ -236,7 +236,7 @@ void EnEiyer_SetupAmbush(EnEiyer* this, PlayState* play) {
     this->actor.world.rot.y = this->actor.shape.rot.y;
     this->actor.flags |= ACTOR_FLAG_IGNORE_QUAKE;
     this->collider.base.acFlags &= ~AC_ON;
-    this->actor.shape.shadowScale = 65.0f;
+    this->actor.shape.shadowScale = 65.0f * Tesseract_CreaturePoseScale(&this->actor);
     this->actor.shape.yOffset = 600.0f;
     Audio_PlayActorSound2(&this->actor, NA_SE_EN_OCTAROCK_JUMP);
     EffectSsGSplash_Spawn(play, &this->actor.world.pos, NULL, NULL, 1, 700);
@@ -274,7 +274,7 @@ void EnEiyer_SetupLand(EnEiyer* this) {
     // Update BgCheck info, play sound, and spawn effect on the first frame of the land action
     this->timer = -1;
     this->actor.gravity = 0.0f;
-    this->collider.dim.height = sColCylInit.dim.height;
+    this->collider.dim.height = sColCylInit.dim.height * Tesseract_CreaturePoseScale(&this->actor);
     this->actionFunc = EnEiyer_Land;
 }
 
@@ -320,7 +320,7 @@ void EnEiyer_SetupStunned(EnEiyer* this) {
     this->actor.speedXZ = 0.0f;
     this->actor.velocity.y = 0.0f;
     this->actor.gravity = -1.0f;
-    this->collider.dim.height = sColCylInit.dim.height + 8;
+    this->collider.dim.height = (sColCylInit.dim.height + 8) * Tesseract_CreaturePoseScale(&this->actor);
     Actor_SetColorFilter(&this->actor, 0, 200, 0, 80);
     this->collider.base.atFlags &= ~AT_ON;
     Audio_PlayActorSound2(&this->actor, NA_SE_EN_GOMA_JR_FREEZE);
@@ -607,7 +607,7 @@ void EnEiyer_Stunned(EnEiyer* this, PlayState* play) {
     if (this->timer == 0) {
         this->actor.gravity = 0.0f;
         this->actor.velocity.y = 0.0f;
-        this->collider.dim.height = sColCylInit.dim.height;
+        this->collider.dim.height = sColCylInit.dim.height * Tesseract_CreaturePoseScale(&this->actor);
         EnEiyer_SetupGlide(this);
     }
 }
@@ -668,7 +668,7 @@ void EnEiyer_UpdateDamage(EnEiyer* this, PlayState* play) {
                 Audio_PlayActorSound2(&this->actor, NA_SE_EN_EIER_DAMAGE);
                 EnEiyer_SetupHurt(this);
             } else {
-                this->collider.dim.height = sColCylInit.dim.height;
+                this->collider.dim.height = sColCylInit.dim.height * Tesseract_CreaturePoseScale(&this->actor);
                 EnEiyer_SetupDie(this);
             }
         }
@@ -678,6 +678,7 @@ void EnEiyer_UpdateDamage(EnEiyer* this, PlayState* play) {
 void EnEiyer_Update(Actor* thisx, PlayState* play) {
     EnEiyer* this = (EnEiyer*)thisx;
     s32 pad;
+    const f32 size = Tesseract_CreaturePoseScale(&this->actor);
 
     const bool wasDiving = this->actionFunc == EnEiyer_DiveAttack;
     EnEiyer_UpdateDamage(this, play);
@@ -698,7 +699,7 @@ void EnEiyer_Update(Actor* thisx, PlayState* play) {
     if (this->actionFunc == EnEiyer_Glide || this->actionFunc == EnEiyer_DiveAttack ||
         this->actionFunc == EnEiyer_Stunned || this->actionFunc == EnEiyer_Die || this->actionFunc == EnEiyer_Hurt ||
         (this->actionFunc == EnEiyer_Land && !wasHolding && (wasDiving || this->timer == -1))) {
-        Actor_UpdateBgCheckInfo(play, &this->actor, 5.0f, 27.0f, 30.0f, 7);
+        Actor_UpdateBgCheckInfo(play, &this->actor, 5.0f * size, 27.0f * size, 30.0f * size, 7);
     }
 
     if (this->actor.params == 0xA ||
@@ -728,8 +729,8 @@ void EnEiyer_Update(Actor* thisx, PlayState* play) {
     }
 
     if (this->actor.flags & ACTOR_FLAG_ATTENTION_ENABLED) {
-        this->actor.focus.pos.x = this->actor.world.pos.x + Math_SinS(this->actor.shape.rot.y) * 12.5f;
-        this->actor.focus.pos.z = this->actor.world.pos.z + Math_CosS(this->actor.shape.rot.y) * 12.5f;
+        this->actor.focus.pos.x = this->actor.world.pos.x + Math_SinS(this->actor.shape.rot.y) * 12.5f * size;
+        this->actor.focus.pos.z = this->actor.world.pos.z + Math_CosS(this->actor.shape.rot.y) * 12.5f * size;
         this->actor.focus.pos.y = this->actor.world.pos.y;
     }
 }
@@ -769,4 +770,7 @@ void EnEiyer_Draw(Actor* thisx, PlayState* play) {
             SkelAnime_DrawSkeleton2(play, &this->skelanime, EnEiyer_OverrideLimbDraw, NULL, this, POLY_XLU_DISP);
     }
     CLOSE_DISPS(play->state.gfxCtx);
+    if (this->collider.info.bumper.dmgFlags != 0x19) {
+        Tesseract_DrawNamedCreatureGlow(play, thisx, 255);
+    }
 }

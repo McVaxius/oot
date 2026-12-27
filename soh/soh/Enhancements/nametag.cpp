@@ -164,7 +164,26 @@ void DrawNameTag(PlayState* play, NameTag* nameTag) {
         const float insetTop = viewport.topY + 64.0f + tagHeight;
         const float insetBottom = std::max(insetTop, viewport.bottomY - 102.0f);
         offsetX = (std::clamp(screenX, -insetX + halfTagWidth, insetX - halfTagWidth) - screenX) / unitsX;
-        offsetY = (screenY - std::clamp(screenY, insetTop, insetBottom)) / unitsY;
+        float preferredBottom = screenY;
+        // When a Stinger rises into the top HUD inset, the clamped two-line label
+        // can cover both wings. Put the label and its bar below the body if that
+        // leaves more room, keeping the same viewport limits in either position.
+        if (screenY < insetTop && nameTag->actor->id == ACTOR_EN_EIYER && nameTag->tag &&
+            strcmp(nameTag->tag, "TesseractPack") == 0) {
+            Vec3f body;
+            float bodyDepth;
+            SkinMatrix_Vec3fMtxFMultXYZW(&play->viewProjectionMtxF, &nameTag->actor->world.pos, &body, &bodyDepth);
+            if (bodyDepth > 1.0f) {
+                const float bodyY = viewport.topY + halfHeight - body.y * halfHeight / bodyDepth;
+                const float spaceAbove = bodyY - insetTop;
+                const float spaceBelow = insetBottom - tagHeight - bodyY;
+                if (spaceBelow > spaceAbove) {
+                    // Clear the enlarged glow (30 world units at 1.15x) plus a small screen-space gap.
+                    preferredBottom = bodyY + tagHeight + 4.0f + 36.0f * unitsY;
+                }
+            }
+        }
+        offsetY = (screenY - std::clamp(preferredBottom, insetTop, insetBottom)) / unitsY;
         textboxPadding = 4.0f;
 
         // Keep the uncustomized actor bar beside the name, above the effect and the targeting triangles.
@@ -191,7 +210,7 @@ void DrawNameTag(PlayState* play, NameTag* nameTag) {
                 if (row <= 2.0f * insetX && insetTop + lift <= insetBottom) {
                     const float sign = sMirrorWorldActive ? -1.0f : 1.0f;
                     const float left = std::clamp(sign * screenX - halfTagWidth, -insetX, insetX - row);
-                    const float bottom = std::clamp(screenY, insetTop + lift, insetBottom);
+                    const float bottom = std::clamp(preferredBottom, insetTop + lift, insetBottom);
                     offsetX = (sign * (left + halfTagWidth) - screenX) / unitsX;
                     offsetY = (screenY - bottom) / unitsY;
                     nameTag->barX = left + row - 44.0f;

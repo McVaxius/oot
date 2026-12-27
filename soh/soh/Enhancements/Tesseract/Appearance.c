@@ -1,6 +1,10 @@
 #include "Appearance.h"
 #include "global.h"
+#include "objects/object_link_boy/object_link_boy.h"
+#include "objects/object_link_child/object_link_child.h"
 #include "soh/ResourceManagerHelpers.h"
+#include <libultraship/bridge/resourcebridge.h>
+#include <string.h>
 
 typedef struct {
     const char* head[TESS_OUTFIT_COUNT];
@@ -211,8 +215,66 @@ static Gfx* LinkleDrawForest(PlayState* play, Gfx* body, bool child, bool leftOp
     return commands;
 }
 
+// A native sword and its hand share one display list. Keep the weapon commands in their
+// original order and omit just the hand. The renderer caches pointers in vertex offsets,
+// so identify the reviewed ranges by instruction slot, including both words of extended ops.
+static Gfx* LinkleHeldSword(PlayState* play, Gfx* sword, const char* path, bool child, bool far) {
+    static const char* grips[] = { "objects/tesseract/linkle/Adult/LeftSwordGrip.xml",
+                                   "objects/tesseract/linkle/Child/LeftSwordGrip.xml" };
+    // Master Sword draws its hand last. Kokiri Sword draws it before the hilt's pipe sync.
+    const size_t count = child ? (far ? 90 : 92) : (far ? 167 : 190);
+    const size_t hand = child ? 25 : (far ? 98 : 120);
+    const size_t resume = child ? (far ? 38 : 39) : count - 1;
+    if (ResourceGetDataByName(path) != sword || ResourceGetSizeByName(path) != count * sizeof(Gfx) ||
+        (sword[hand].words.w0 >> 24) != G_VTX_OTR_HASH || (sword[count - 1].words.w0 >> 24) != G_ENDDL ||
+        (child && (sword[resume].words.w0 >> 24) != G_RDPPIPESYNC)) {
+        return NULL;
+    }
+
+    Gfx* grip = ResourceMgr_LoadGfxByName(grips[child]);
+    if (grip == NULL) {
+        return NULL;
+    }
+    const size_t tail = count - 1 - resume;
+    Gfx* draw = Graph_Alloc(play->state.gfxCtx, (hand + tail + 2) * sizeof(Gfx));
+    memcpy(draw, sword, hand * sizeof(Gfx));
+    memcpy(draw + hand, sword + resume, tail * sizeof(Gfx));
+    gSPDisplayList(draw + hand + tail, grip);
+    gSPEndDisplayList(draw + hand + tail + 1);
+    return draw;
+}
+
+static Gfx* LinkleHand(PlayState* play, Gfx* native, const char* path, bool child, bool left) {
+    static const char* fists[][2][2] = {
+        { { gLinkAdultRightHandClosedNearDL, gLinkAdultRightHandClosedFarDL },
+          { gLinkAdultLeftHandClosedNearDL, gLinkAdultLeftHandClosedFarDL } },
+        { { gLinkChildRightHandClosedNearDL, gLinkChildRightHandClosedFarDL },
+          { gLinkChildLeftFistNearDL, gLinkChildLeftFistFarDL } },
+    };
+    static const char* fitted[][2] = {
+        { "objects/tesseract/linkle/Adult/RightFist.xml", "objects/tesseract/linkle/Adult/LeftFist.xml" },
+        { "objects/tesseract/linkle/Child/RightFist.xml", "objects/tesseract/linkle/Child/LeftFist.xml" },
+    };
+    static const char* swords[][2] = {
+        { gLinkAdultLeftHandHoldingMasterSwordNearDL, gLinkAdultLeftHandHoldingMasterSwordFarDL },
+        { gLinkChildLeftFistAndKokiriSwordNearDL, gLinkChildLeftFistAndKokiriSwordFarDL },
+    };
+    if (path != NULL) {
+        // Use the resolved mesh. A shield slot can resolve to a bare fist at either age.
+        for (size_t lod = 0; lod < 2; ++lod) {
+            if (strcmp(path, fists[child][left][lod]) == 0) {
+                return ResourceMgr_LoadGfxByName(fitted[child][left]);
+            }
+            if (left && strcmp(path, swords[child][lod]) == 0) {
+                return LinkleHeldSword(play, native, path, child, lod != 0);
+            }
+        }
+    }
+    return NULL;
+}
+
 bool Tesseract_OverrideLinkleForestLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot,
-                                       bool leftOpen, bool rightOpen, u8 eye, u8 mouth) {
+                                       bool leftOpen, bool rightOpen, const char* handPath, u8 eye, u8 mouth) {
     static const char* paths[] = { "objects/tesseract/linkle/Adult/Body.xml",
                                    "objects/tesseract/linkle/Child/Body.xml" };
     bool child = LINK_IS_CHILD;
@@ -225,15 +287,18 @@ bool Tesseract_OverrideLinkleForestLimb(PlayState* play, s32 limb, Gfx** list, V
             *list = LinkleDrawForest(play, body, child, leftOpen, rightOpen, pos, rot, eye, mouth);
             return true;
         case PLAYER_LIMB_L_HAND:
-            if (!leftOpen) {
-                return false;
+        case PLAYER_LIMB_R_HAND: {
+            bool left = limb == PLAYER_LIMB_L_HAND;
+            if (!(left ? leftOpen : rightOpen)) {
+                Gfx* hand = LinkleHand(play, *list, handPath, child, left);
+                if (hand == NULL) {
+                    return false;
+                }
+                *list = hand;
+                return true;
             }
             break;
-        case PLAYER_LIMB_R_HAND:
-            if (!rightOpen) {
-                return false;
-            }
-            break;
+        }
         case PLAYER_LIMB_WAIST:
         case PLAYER_LIMB_HEAD:
         case PLAYER_LIMB_HAT:

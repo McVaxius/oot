@@ -19,6 +19,17 @@ void Tesseract_CompleteStoryText(PlayState* play, u16 textId, bool skipped);
 void Tesseract_ForgeTektite(PlayState* play, const ColliderInfo* hit);
 void Tesseract_FairyBlessing(void);
 void Tesseract_DrawOppositeHero(PlayState* play, Vec3s* joints);
+enum TesseractHeroCombatPose {
+    TESS_HERO_COMBAT_REST,
+    TESS_HERO_COMBAT_SWORD,
+    TESS_HERO_COMBAT_SPEAR,
+    TESS_HERO_COMBAT_BOW,
+    TESS_HERO_COMBAT_SHIELD,
+    TESS_HERO_COMBAT_BOW_DRAW,
+};
+Gfx* Tesseract_ScoutSpear(PlayState* play);
+void Tesseract_DrawScoutBlade(PlayState* play, Gfx** gfx, float scale);
+void Tesseract_DrawOppositeHeroCombat(PlayState* play, Vec3s* joints, enum TesseractHeroCombatPose pose);
 void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 recruit);
 void Tesseract_CompanionSawGuardBreak(PlayState* play, Actor* target);
 bool Tesseract_NaviWarn(PlayState* play, Actor* threat, const char* line);

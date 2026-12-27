@@ -770,6 +770,8 @@ struct SariaBowDraw {
     Vec3f nock;
     bool burstReady = false;
     s16 burstYaw = 0;
+    bool scoutBlade = false;
+    bool parryKnife = false;
 };
 
 s32 DrawBowPose(PlayState*, s32 limb, Gfx**, Vec3f*, Vec3s* rot, void* arg, Gfx**) {
@@ -809,10 +811,10 @@ Gfx* LinkBowWithoutGlove(PlayState* play) {
         ResourceMgr_GetResourceByNameHandlingMQ(dgLinkAdultRightHandHoldingBowNearDL + 7));
     if (!list) return nullptr;
     const auto& commands = list->Instructions;
-    const auto lastBowVertices = std::find_if(commands.begin(), commands.end(), [](const Gfx& command) {
-        return command.words.w0 == 0x3200600C && command.words.w1 == 0x420;
-    });
-    if (lastBowVertices == commands.end() || commands.end() - lastBowVertices < 4) return nullptr;
+    // The renderer replaces the original 0x420 vertex offset with a cached pointer
+    // once the lead draws this bow. The last bow batch still occupies the same slot.
+    if (commands.size() != 138 || commands[47].words.w0 != 0x3200600C) return nullptr;
+    const auto lastBowVertices = commands.begin() + 47;
     if (lastBowVertices[2].words.w0 >> 24 != G_TRI2 || lastBowVertices[3].words.w0 >> 24 != G_RDPPIPESYNC) {
         return nullptr;
     }
@@ -839,6 +841,14 @@ void DrawNockedArrow(PlayState* play, Gfx*& gfx, Vec3f nock, Vec3f guide) {
 
 void DrawBow(PlayState* play, s32 limb, Gfx**, Vec3s*, void* arg, Gfx** gfx) {
     auto& bow = *static_cast<SariaBowDraw*>(arg);
+    if ((limb == LeftHandLimb && bow.parryKnife) || (limb == RightHandLimb && bow.scoutBlade)) {
+        Matrix_Push();
+        Matrix_Translate(260.0f, 0.0f, 0.0f, MTXMODE_APPLY);
+        Matrix_RotateZ(limb == LeftHandLimb ? -M_PI / 3 : M_PI / 3, MTXMODE_APPLY);
+        Tesseract_DrawScoutBlade(play, gfx, limb == LeftHandLimb ? 14.0f : 23.0f);
+        Matrix_Pop();
+        return;
+    }
     const bool drawn = (bow.saria.windup > 0 || bow.burstReady) && bow.weight == 1.0f;
     if (limb == LeftHandLimb && drawn) {
         Vec3f fingers{ 360.0f, 20.0f, 0.0f };
@@ -848,12 +858,19 @@ void DrawBow(PlayState* play, s32 limb, Gfx**, Vec3s*, void* arg, Gfx** gfx) {
 
     Matrix_Push();
     Matrix_Translate(260.0f, 0.0f, 0.0f, MTXMODE_APPLY);
+    Tesseract_DrawCompanionBow(play, *gfx, drawn ? &bow.nock : nullptr, 0.66f, bow.weight);
+    Matrix_Pop();
+}
+} // namespace
+
+void Tesseract_DrawCompanionBow(PlayState* play, Gfx*& gfx, const Vec3f* nock, float scale, float weight) {
+    Matrix_Push();
     if (Gfx* body = LinkBowWithoutGlove(play)) {
-        Matrix_RotateZ(-(1.0f - bow.weight) * M_PI / 3, MTXMODE_APPLY);
-        Matrix_Scale(0.66f, 0.66f, 0.66f, MTXMODE_APPLY);
+        Matrix_RotateZ(-(1.0f - weight) * M_PI / 3, MTXMODE_APPLY);
+        Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
         Matrix_Translate(0.0f, -340.0f, 0.0f, MTXMODE_APPLY);
-        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
-        gSPDisplayList((*gfx)++, body);
+        gSPMatrix(gfx++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPDisplayList(gfx++, body);
 
         Vec3f arrowGuide{ 100.0f, 560.0f, 0.0f };
         Vec3f guide;
@@ -864,30 +881,31 @@ void DrawBow(PlayState* play, s32 limb, Gfx**, Vec3s*, void* arg, Gfx** gfx) {
         Matrix_MultVec3f(&origin, &midpoint);
         MtxF string;
         Matrix_Get(&string);
-        if (drawn) {
+        if (nock) {
             // Link's string mesh has fixed endpoints on X and its center at Y=-1160.
-            // Aim the Y axis back to Saria's left fingers while her right hand holds the endpoints.
-            string.xy = (midpoint.x - bow.nock.x) / 1160.0f;
-            string.yy = (midpoint.y - bow.nock.y) / 1160.0f;
-            string.zy = (midpoint.z - bow.nock.z) / 1160.0f;
+            // Aim the Y axis at the fingers while the other hand holds the endpoints.
+            string.xy = (midpoint.x - nock->x) / 1160.0f;
+            string.yy = (midpoint.y - nock->y) / 1160.0f;
+            string.zy = (midpoint.z - nock->z) / 1160.0f;
         } else {
             string.xy = string.yy = string.zy = 0.0f;
         }
         Matrix_Put(&string);
-        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
-        gSPDisplayList((*gfx)++, (Gfx*)gLinkAdultBowStringDL);
-        if (drawn) DrawNockedArrow(play, *gfx, bow.nock, guide);
+        gSPMatrix(gfx++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPDisplayList(gfx++, (Gfx*)gLinkAdultBowStringDL);
+        if (nock) DrawNockedArrow(play, gfx, *nock, guide);
     } else {
         Matrix_RotateZ(-M_PI / 2, MTXMODE_APPLY);
         Matrix_RotateY(3 * M_PI / 4, MTXMODE_APPLY);
         Matrix_Scale(26.0f, 26.0f, 26.0f, MTXMODE_APPLY);
         Matrix_Translate(0.0f, -8.0f, 0.0f, MTXMODE_APPLY);
-        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
-        gSPDisplayList((*gfx)++, (Gfx*)gGiBowDL);
+        gSPMatrix(gfx++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPDisplayList(gfx++, (Gfx*)gGiBowDL);
     }
     Matrix_Pop();
 }
 
+namespace {
 void Draw(Actor* actor, PlayState* play) {
     if (!Tesseract_SariaCombatActive(play)) {
         return;
@@ -907,6 +925,13 @@ void Draw(Actor* actor, PlayState* play) {
         }
     }
     SampleBowPose(saria, bow.burstReady, bow.frame, bow.weight);
+    // Her signature shots use both hands from the first ready tick through recovery.
+    if (!saria.windup && !saria.releaseTicks && !bow.burstReady && !Tesseract_TrialRunning()) {
+        const auto* main = TesseractGear::Worn(TESS_RECRUIT_SARIA, TESS_MAIN_HAND);
+        const auto* off = TesseractGear::Worn(TESS_RECRUIT_SARIA, TESS_OFF_HAND);
+        bow.scoutBlade = main && main->base == TESS_SCOUT_BLADE;
+        bow.parryKnife = off && off->base == TESS_PARRY_KNIFE && (!main || bow.scoutBlade);
+    }
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     gDPPipeSync(opa++);
     gDPSetEnvColor(opa++, 0, 0, 0, 255);

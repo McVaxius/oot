@@ -9,6 +9,7 @@ bool Tesseract_InitPartyHealth(Actor& actor, u8 fighter);
 bool Tesseract_UpdatePartyHealth(Actor& actor, u8 fighter, bool& down, TesseractFighterSheet& sheet);
 Actor* Tesseract_PilotAlly(u8 fighter, bool includeDowned = false);
 bool Tesseract_SariaOwnsArrow(const Actor* actor);
+void Tesseract_DrawCompanionBow(PlayState* play, Gfx*& gfx, const Vec3f* nock, float scale, float weight);
 void Tesseract_ObserveOverwatcherDamage(PlayState* play, const Collider* receiver, const ColliderInfo* hit,
                                         u8 accumulated);
 const Actor* Tesseract_SariaArrowOwner(const Actor* arrow);

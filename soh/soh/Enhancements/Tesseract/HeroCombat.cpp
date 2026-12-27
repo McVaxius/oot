@@ -1915,11 +1915,6 @@ extern "C" f32 Tesseract_HeroCollisionDamage(PlayState* play, Collider* receiver
     return std::clamp(std::round(result), 1.0f, 250.0f);
 }
 
-void TesseractGear::InvalidateClearShotCopy(u32 copy) {
-    if (clearShot.copy == copy) clearShot = {};
-    if (clearShotReward.copy == copy) clearShotReward = {};
-}
-
 extern "C" void Tesseract_HeroObserveSkysplit(PlayState* play, const Collider* receiver,
                                             const ColliderInfo* info) {
     Actor* target = receiver->actor;
@@ -1954,6 +1949,11 @@ extern "C" void Tesseract_HeroObserveSkysplit(PlayState* play, const Collider* r
         }
         return;
     }
+}
+
+void TesseractGear::InvalidateClearShotCopy(u32 copy) {
+    if (clearShot.copy == copy) clearShot = {};
+    if (clearShotReward.copy == copy) clearShotReward = {};
 }
 
 extern "C" void Tesseract_HeroObserveClearShot(PlayState* play, const Collider* receiver,
@@ -1999,6 +1999,15 @@ extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
         clearShot.phase = ClearShotPhase::Applying;
     }
     bool sword = impact.source == &GET_PLAYER(gPlayState)->actor;
+    if (impact.pivot.copy && sword && pendingPivotCopy == impact.pivot.copy &&
+        impact.frame == gPlayState->gameplayFrames && NarrowLedgePlayable(gPlayState, GET_PLAYER(gPlayState)) &&
+        impact.pivot.copy == TesseractGear::WornFocusedPivotCopy() &&
+        target->colChkInfo.health == impact.pivot.health && target->colChkInfo.damage &&
+        target->colChkInfo.damage < impact.pivot.health) {
+        target->freezeTimer = std::max<u16>(target->freezeTimer, 4);
+        pendingPivotCopy = 0;
+        pivot.bonus = false;
+    }
     // The native HP sink follows immediately. Any later or additional damage cancels this stagger.
     const auto& skysplit = impact.skysplit;
     if (skysplit.sword && sword && target->id == ACTOR_EN_TEST && impact.frame == gPlayState->gameplayFrames &&
@@ -2010,15 +2019,6 @@ extern "C" void Tesseract_HeroDamageLanded(Actor* target) {
             body.info.acHitInfo == &skysplit.sword->info && SkysplitAirborne(gPlayState, stalfos)) {
             target->freezeTimer = std::max<u16>(target->freezeTimer, TesseractGear::SkysplitStaggerTicks);
         }
-    }
-    if (impact.pivot.copy && sword && pendingPivotCopy == impact.pivot.copy &&
-        impact.frame == gPlayState->gameplayFrames && NarrowLedgePlayable(gPlayState, GET_PLAYER(gPlayState)) &&
-        impact.pivot.copy == TesseractGear::WornFocusedPivotCopy() &&
-        target->colChkInfo.health == impact.pivot.health && target->colChkInfo.damage &&
-        target->colChkInfo.damage < impact.pivot.health) {
-        target->freezeTimer = std::max<u16>(target->freezeTimer, 4);
-        pendingPivotCopy = 0;
-        pivot.bonus = false;
     }
     const auto& edge = impact.edge;
     if (edge.copy && EdgeKeeperReady(gPlayState) && edge.copy == edgeKeeper.sword &&

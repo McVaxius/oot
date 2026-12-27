@@ -34,7 +34,8 @@ enum Effect {
     HammerbeatRecovery = 107, LastSlagShockwave = 108,
     SplitGuardStagger = 109, SlowAndSureGuard = 110,
     RelayCleaveStagger = 111, TremorMailImpact = 112,
-    RooksTradeHeal = 113, HeldSparkGuard = 114, BracedVolleyStagger = 115, CounterweightWindup = 116, SkysplitStagger = 117, DuellingMantleMitigation = 118, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
+    RooksTradeHeal = 113, HeldSparkGuard = 114, BracedVolleyStagger = 115, CounterweightWindup = 116,
+    SkysplitStagger = 117, DuellingMantleMitigation = 118, HearthGiftPoisonResistance = 119, PaleNotchWindup = 120,
     CityWallGuardDuration = 121, QuietLensRevive = 122, GuardbrandStagger = 123,
     BreachwornSpellDamage = 124, GroundShockStagger = 125, PriceOfArmorRecovery = 126, MeasuredStormMana = 127,
     EdgeKeeperDamage = 128, ForecasterPower = 129, HeldLineDisplacement = 130,
@@ -285,12 +286,12 @@ void ClearTremorMail();
 s32 TremorMailArmor();
 u32 WornRooksTradeCopy();
 void ClearRooksTrade();
+u32 WornHeldSparkCopy();
+void ClearHeldSpark();
 u32 WornLastSlagCopy();
 constexpr u32 IronRepriseWindow = 90;
 constexpr s16 IronRepriseTicks = 8;
 u32 WornIronRepriseCopy();
-u32 WornHeldSparkCopy();
-void ClearHeldSpark();
 constexpr u8 WardensAnswerTicks = 60;
 constexpr int WardensAnswerResistancePercent = 20;
 u32 WornWardensAnswerCopy();

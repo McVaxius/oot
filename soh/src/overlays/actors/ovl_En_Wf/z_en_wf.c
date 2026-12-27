@@ -445,9 +445,7 @@ void EnWf_WaitToAppear(EnWf* this, PlayState* play) {
             }
         }
     } else if (this->actionTimer != 0) {
-        f32 shadow = Tesseract_CreatureAffix(&this->actor) == TESS_CREATURE_DIMINUTIVE
-                         ? 70.0f * TESS_CREATURE_DIMINUTIVE_SCALE
-                         : 70.0f;
+        f32 shadow = 70.0f * Tesseract_CreaturePoseScale(&this->actor);
         this->actor.scale.y += this->actor.scale.x * 0.2f;
         this->actor.world.pos.y += 0.5f;
         Math_SmoothStepToF(&this->actor.shape.shadowScale, shadow, 1.0f, 14.0f, 0.0f);
@@ -3283,6 +3281,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     s32 pad;
     EnWf* this = (EnWf*)thisx;
     TesseractCreatureAffix affix = Tesseract_CreatureAffix(&this->actor);
+    const f32 poseScale = Tesseract_CreaturePoseScale(&this->actor);
     s32 before = this->action;
     const f32 beforeSlashFrame = this->skelAnime.curFrame;
     if (this->echoingPhase != WOLFOS_ECHOING_NONE) {
@@ -3473,8 +3472,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
         const bool wasGrounded = this->actor.bgCheckFlags & BGCHECKFLAG_GROUND;
         Actor_MoveXZGravity(&this->actor);
         this->actor.speedXZ = speed;
-        const f32 size = affix == TESS_CREATURE_DIMINUTIVE ? TESS_CREATURE_DIMINUTIVE_SCALE : 1.0f;
-        Actor_UpdateBgCheckInfo(play, &this->actor, 32.0f * size, 30.0f * size, 60.0f * size, 0x1D);
+        Actor_UpdateBgCheckInfo(play, &this->actor, 32.0f * poseScale, 30.0f * poseScale, 60.0f * poseScale, 0x1D);
         // Check the actual landing before the native somersault can face Link or start a slash.
         bool blindLeap = false;
         if (trailLeap) {
@@ -3539,6 +3537,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
             height -= 0.42f * CLAMP_MAX(blend, 1.0f);
         }
         this->actor.scale.y = this->actor.scale.x * height;
+        height *= poseScale;
         this->colliderCylinderBody.dim.height = sBodyCylinderInit.dim.height * height;
         this->colliderCylinderTail.dim.height = sTailCylinderInit.dim.height * height;
         this->colliderCylinderTail.dim.yShift = sTailCylinderInit.dim.yShift * height;
@@ -3668,7 +3667,7 @@ void EnWf_Update(Actor* thisx, PlayState* play) {
     if (affix == TESS_CREATURE_BACKBITER && this->action != WOLFOS_ACTION_SLASH) this->riphunterSlash = false;
 
     this->actor.focus.pos = this->actor.world.pos;
-    this->actor.focus.pos.y += affix == TESS_CREATURE_DIMINUTIVE ? 25.0f * TESS_CREATURE_DIMINUTIVE_SCALE : 25.0f;
+    this->actor.focus.pos.y += 25.0f * poseScale;
 
     if (this->eyeIndex == 0) {
         if ((Rand_ZeroOne() < 0.2f) && ((play->gameplayFrames % 4) == 0) && (this->actor.colorFilterTimer == 0)) {
@@ -3834,8 +3833,11 @@ void EnWf_PostLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, 
             this->affixClawFrame = play->gameplayFrames;
         } else if (EnWf_UsesReachAttack(affix) || affix == TESS_CREATURE_HIGHGUARD) {
             ColliderJntSphElement* claw = &this->colliderSpheresElements[limbIndex == WOLFOS_LIMB_FRONT_LEFT_CLAW];
-            if (affix == TESS_CREATURE_BROADSIDE || affix == TESS_CREATURE_HIGHGUARD) claw->dim.worldSphere.radius = 19;
-            if (EnWf_UsesThrust(affix)) claw->dim.worldSphere.radius = 9;
+            const f32 size = Tesseract_CreaturePoseScale(&this->actor);
+            if (affix == TESS_CREATURE_BROADSIDE || affix == TESS_CREATURE_HIGHGUARD) {
+                claw->dim.worldSphere.radius = 19.0f * size;
+            }
+            if (EnWf_UsesThrust(affix)) claw->dim.worldSphere.radius = 9.0f * size;
             this->affixClawFrame = play->gameplayFrames;
         }
     }
@@ -4212,6 +4214,9 @@ void EnWf_Draw(Actor* thisx, PlayState* play) {
         if (hidden) this->concealedDrawFrame = play->gameplayFrames;
         if (fog || flare || (veil && !hidden)) gSPGrayscale(POLY_OPA_DISP++, false);
         if (coldShoulder) Matrix_Pop();
+        if (!hidden && this->action != WOLFOS_ACTION_WAIT_TO_APPEAR) {
+            Tesseract_DrawNamedCreatureGlow(play, thisx, fog ? 160 : 255 - veil);
+        }
         if (Tesseract_CreatureAffix(thisx) == TESS_CREATURE_RUNECLAD &&
             this->action != WOLFOS_ACTION_WAIT_TO_APPEAR && EnWf_AfterimageRoom(play, thisx)) {
             EnWf_DrawRune(this, play);
