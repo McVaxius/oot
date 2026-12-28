@@ -1,0 +1,316 @@
+# Tesseract Milestone 2 · Feature completion
+
+**Status** — Design and implementation plan. The work below is prospective. The [first Windows checkpoint](tesseract-plan.md#first-windows-release--december-27) records the previous milestone's evidence.
+
+The goal is one complete campaign expansion. A player can discover all 36 additional recruits, build a party from 46 companions, meet other adventurers again, see local trade react to events, explore optional routes and carry their progress into another seeded run. The player lead is separate from the 46. All four regions are in scope from the first stage.
+
+[Stage order](#stage-order) · [Save rules and rank](#choose-the-rules-once) · [Recruitment](#stage-2--recruitment-and-discovery) · [Branches](#stage-5--six-optional-branches-and-18-event-placements) · [Adventurers and trade](#stage-6--six-recurring-adventurer-parties-and-six-regional-markets) · [Verification](#stage-9--integrated-verification-and-release-readiness)
+
+Use the [original design](tesseract-plan.md#the-game) for inherited gameplay rules, the [roster](tesseract-recruit-roster.md#37-candidates-by-region) for clues and quest premises, and the [affix catalog](tesseract-affix-catalog.md) for existing effects. This plan supersedes the earlier candidate shortlist and the old opposite-hero requirement. Biggoron already occupies one of the original ten slots and appears once in the regional source list.
+
+## Feature boundary
+
+**Milestone 2** requires functional, readable visuals for every feature. Players must recognize the fighter, weapon, target, warning, action and result. The visible strike or release must line up with the actual combat event. Fix a missing attachment, misleading pose, invisible hazard, blocked camera or movement failure in the stage that introduces it. Every feature needs a reachable player interaction, a real consequence and a working save path.
+
+**Milestone 3** owns the sustained refinement pass. Review models, proportions, faces, seams, rigging, detailed grips, animation quality, walking, running, flight, turns, stops, catch-up, combat movement, relaxed idle, drawn-weapon stance, transitions and every attack. Keep the approved first-release appearances as references. A rough but readable action can pass Milestone 2. A swing that damages before the attacker visibly moves cannot.
+
+The scope includes all 46 companions, five creation settings, six display ranks, six optional branches, six event types across 18 placements, six recurring parties and six markets. Exact room assignments, party concepts, tactic and preset counts, and numerical tuning below are starting proposals. Resolve them within those totals. Treat additional systems, new regions and full new dungeons as separate scope decisions. A stage closes when its features work together and the relevant checks pass. Detailed visual refinement can continue in Milestone 3.
+
+## Rules that span stages
+
+- **The opposite hero remains the final recruit.** Every locked save, including an existing one, requires the other 45 companions. Count the six sages, Sheik, Biggoron, combat Navi and all 36 additions, including reserves. Talk in free play at the Temple of Time. Preserve every legitimately earned counterpart through upgrade, reload, age changes and New Game+. Switching the lead changes the counterpart's appearance while preserving their separate record.
+- **Every prerequisite must remain obtainable.** No quest may require the opposite hero or a later step in its own chain. Credit previously completed story milestones. Provide a repeatable way to start the optional follow-up if the original giver has moved or a one-time scene has passed. A failed escort, retired adventurer, sold item or expired local job cannot permanently block the roster.
+- **The lead owns progression.** Preserve scripted actors, quest rewards, mount access, songs, tools, keys, puzzles, boss phases and the ending. Keep recruits, jobs, trade and branches optional for the main route. Classic and ordinary randomizer files retain their own behavior.
+- **Respect old saves.** Retain existing identities and earned progress, including original seed data, rolled items, sold offers, pending choices and resolved events. Keep the source of a New Game+ slot unchanged. A reload cannot repeat a payout or change an accepted offer.
+- **All 46 can fight in every normal party area.** This supersedes the earlier field-only and stationary availability ideas. Keep each companion's identity and combat role. Supply a suitable combat form, footprint and navigation behavior for every supported area. Epona's combat presence must coexist safely with normal mount rules. Pierre can hold a position during an action and rejoin the group afterward. Large, flying and spectral companions still obey room, targeting, collision and line-of-sight rules. Use the same party-wide suspensions for loading, scripted scenes and unsupported traversal.
+- **Preserve the first release's combat foundation.** Carry forward the four verified pools of 100 affixes, the ordinary and named encounter rules, the first-recruit density change and the active-fighter scaling rules. Recheck affected interactions as content is added. Existing evidence covers unchanged behavior only. The separate Shared Torch claim 88 award and cold reload still have no direct pass because automatic review blocked that specific check.
+
+## What must change together
+
+| Current assumption | Milestone 2 requirement | Starting points |
+| --- | --- | --- |
+| Recruit and encounter membership use 16-bit fields. The opposite hero is the last existing ID. | Keep IDs 0–10 stable. Represent the lead and all 46 companions wherever membership matters. Use an explicit set of 45 prerequisites independent of numeric order. | [Save layout](../soh/include/z64save.h), [loader](../soh/soh/SaveManager.cpp), [campaign](../soh/soh/Enhancements/Tesseract/Campaign.cpp) |
+| Fighter-indexed arrays, XP and effect recipients use the original count or narrow masks. | Check selection, combat snapshots, downed and revived actors, Power, targeting, XP, trials, stat changes and every affected affix at both ends of the new range. | [Progression](../soh/soh/Enhancements/Tesseract/Progression.cpp), [companions](../soh/soh/Enhancements/Tesseract/Companions.cpp), [encounters](../soh/soh/Enhancements/Tesseract/Encounters.cpp) |
+| The gear catalog treats the opposite hero as an upper bound. The save has fixed space for 128 claims, six offers and three named rooms. | Separate wearer eligibility from roster ordering. Budget identities for new rewards, rooms and markets before assigning them. Protect existing item IDs, finale claim 127 and outstanding choices. | [Gear state](../soh/include/tesseract_gear.h), [catalog](../soh/soh/Enhancements/Tesseract/Gear.cpp), [gear saves](../soh/soh/Enhancements/Tesseract/GearSave.cpp) |
+| Rumors enumerate three cases. The menu and saved orders rely on short fixed lists. | Support discovery, selection, targeting, equipment comparisons and dialogue for a full roster while keeping unrevealed identities hidden. | [Story](../soh/soh/Enhancements/Tesseract/Story.cpp), [party menu](../soh/soh/Enhancements/Tesseract/PartyMenu.cpp), [gear menu](../soh/soh/Enhancements/Tesseract/GearMenu.cpp) |
+| Three dungeon event slots also serve as placement identities. Story, encounter and reward state have different lifetimes. | Distinguish each event type from each location. Preserve partial events and older placement rules. Define what persists and resets for every new system before it writes to a save. | [Dungeon events](../soh/soh/Enhancements/Tesseract/DungeonEvents.cpp), [New Game+](../soh/soh/Enhancements/Tesseract/NewGamePlus.cpp) |
+
+## Stage order
+
+Read down the table for the default implementation order. A stage can start when its prerequisites are ready. Its exit requires the integrated result described below. Work by shared system across the entire roster. Region labels organize content and never determine who ships.
+
+| Stage | Deliverable | Requires | What the player can do at exit |
+| --- | --- | --- | --- |
+| 0 | Campaign rules, compatibility and content allocation | First milestone baseline | Set up a rated save or open a previous campaign with its earned state intact. |
+| 1 | Full party support and selection | 0 | Select, move, fight and regroup with every supported combat form in an unlocked test campaign. |
+| 2 | Recruitment and discovery | 1 | Follow all 36 new leads from a rumor to a saved unlock, then earn the opposite hero. |
+| 3 | Fighter progression, tactics and trials | 1, 2 | Develop each recruit through mastery, level 100 and Rebirth, and use the resulting kit in combat. |
+| 4 | Gear, rewards and wardrobes | 2, 3 | Earn, compare, equip and preview the expanded gear and cosmetic choices. |
+| 5 | Exploration and dungeon events | 0, 1, 4 | Complete optional branches and encounter all six event types without disrupting progression. |
+| 6 | Adventurer society and regional markets | 2, 4, 5 | Revisit parties and merchants and see the effects of prior choices. |
+| 7 | Conversations and complete interface | 2–6 | Understand and manage the whole campaign through normal controls, with context-sensitive conversations. |
+| 8 | Clear history, campaign continuity and New Game+ | 0–7 | Record a clear and start another seeded run with the correct history and permanent progress. |
+| 9 | Integrated verification and release readiness | 0–8 | Install clean builds and exercise key points across the campaign. |
+
+Every stage delivers its own playable UI, save behavior and readable feedback. Stages 7 and 8 exercise how the earlier features work together. Stage 9 verifies the result. Fix defects in the owning stage when they surface.
+
+### Stage 0 · Campaign rules, compatibility and content allocation
+
+#### Choose the rules once
+
+On a new Tesseract file, offer **Use defaults** and **Customize** before final confirmation. Show the five current choices, their effect, the resulting tier and a short warning that these rules stay with this save and its descendants. Let players go back, reset the draft or cancel before they commit. Saving the new file commits the choices together. Continue to allow ordinary equipment, party, tactic, control and accessibility changes.
+
+| Setting | Easier | Middle | Hardest | Default | Points in column order |
+| --- | --- | --- | --- | --- | --- |
+| Enemy damage dealt | 75% | 100% | 125% | 100% | 0 / 2 / 4 |
+| Enemy maximum HP | 75% | 100% | 125% | 100% | 0 / 2 / 4 |
+| Downed allies after combat | Full HP | Half HP | Existing minimal HP | Minimal | 0 / 1 / 2 |
+| Healing from combat supplies | 125% | 100% | 75% | 100% | 0 / 1 / 2 |
+| XP for recruited reserves | Full | Half | None | None | 0 / 1 / 2 |
+
+**Display rank.** Sum the five point values and preview the result after each choice. The two combat settings carry double weight. The default is **Hero, 9/14** (2 + 2 + 2 + 1 + 2). Changing only reserve XP to full would give **Knight, 7/14**. Only the hardest value in every row produces **Grand Sage**. These starting score bands cover all 243 configurations.
+
+| Cucco | Adventurer | Knight | Hero | Sage | Grand Sage |
+| --- | --- | --- | --- | --- | --- |
+| 0–3 | 4–5 | 6–7 | 8–10 | 11–13 | 14 |
+
+Rank describes the chosen rules, independent of player skill or completion. It grants no bonuses, rewards, extra difficulty, unlocks or progression privileges. Seed mode, controls, accessibility, appearance, party composition, subsequent play choices and cycle number do not affect rank. Show the five choices alongside the tier when inspecting a save. The same tier can represent different challenges. Keep the original values and scoring bands for existing rated saves if a later release changes the tuning.
+
+Read the rules from File Select and the in-game campaign view. After creation both are read-only. Copying a file, reloading, changing age, using Rebirth and starting any New Game+ cycle preserve the choices and their scoring version. A new seed or opposite lead does not reopen setup. Existing files without explicit choices retain their previous gameplay values and display **Legacy** through their descendants. Start a separate new campaign to choose different rules.
+
+**Combat application.** Apply the chosen HP and damage factors once to eligible enemy values after ordinary story, active-level and cycle scaling. Preserve immunities, zero damage, positive minima, representable limits and scripted phase thresholds. Never rescale a partially injured actor on reload. Keep environmental, puzzle and scripted damage independent. The recovery setting changes only the post-fight return of downed companions. The supply factor changes HP actually restored by combat consumables, within the normal HP cap. Preserve item count, fairy assignment, revival eligibility, safe rests and ordinary quest use.
+
+**XP application.** An eligible active fighter still receives the full award. The reserve percentage grants additional XP to recruited, inactive fighters and never divides the active award. Determine both groups at the same instant, before a new recruit joins. Never pay both shares to one fighter. Count half shares across small awards so two one-point awards can grant one reserve XP. Reserve XP confers no combat participation, scaling weight, Power, quest witness credit or trial completion.
+
+**Verification.** Check all 243 combinations with focused arithmetic checks, including the default, extremes and every tier boundary. Spot-test fresh creation, back, cancel, read-only inspection, a file copy and two successive NG+ cycles. Compare the same combat, downed ally, potion and XP award under the defaults and the two extremes. Confirm that new rules do not alter identical-seed item placements or ordinary story checks.
+
+#### Save and content allocation
+
+Establish the identity and save rules before adding quests. Reserve stable recruit IDs for the 36 additions, preserving the current counterpart ID. Distinguish the player lead from an empty selection where the existing format uses zero for both. Keep code that tests ownership separate from code that tests who is currently deployed.
+
+Allocate quest, trial, tactic, item, appearance, event, reward and offer identities across the entire expansion. Assign each a lifetime and a source. A quest that needs a particular room, actor, age, item or follow-up must have a reachable place in the authored campaign, an upgraded save and a shuffled run. Resolve conflicting uses of a location here. Keep the optional recruitment routes reachable independently of the later economy and side branches.
+
+**Exit evidence.** Round-trip old campaign saves with an earned and a locked counterpart, partially completed recruitment, a full inventory, a pending reward and a resolved event. Exercise IDs on both sides of the 16- and 32-bit boundaries and the last recruit in selection, equipment, saved orders and combat credit. Check an untouched Classic file. Verify the existing nine alone no longer unlock a locked counterpart, and a previously earned one survives a second reload.
+
+### Stage 1 · Full party support and selection
+
+Keep the controlled lead and two ordinary ally slots. Combat Navi remains a separate fourth fighter. Allow fewer allies. Keep active and reserve assignments visible in every selection view. Support saved party presets with an explicit preview of the lineup and ordered tactics. Applying one at a safe moment must leave all item ownership, equipped copies, current resources, assigned fairies and Navi's unlock intact. Reject an unavailable lineup before changing any slot and explain the conflict.
+
+Start with six editable tactic rows per ally and six preset slots as planning defaults. Preserve the three existing rows in order, with added rows disabled. A preset can remember fighter identities and their rule order independently of other presets. Avoid copying live combat state into it. Check a full lineup, an empty slot, a reserve swap, a rejected duplicate, a level-locked action and a save and reload after switching between two presets.
+
+Build the common fighter behavior for all 46 companions before authoring quest-specific rewards. Give each a recognizable combat form, joining implement or natural attack, basic action, default behavior, damage and recovery, and a way to rejoin after separation. The unlocks for actual play come in Stage 2. An unlocked test campaign only demonstrates behavior.
+
+Handle unusual bodies explicitly. Test a large fighter beside a small one at a narrow door, flight under a low ceiling, spectral movement beside solid walls, a stationary skill followed by Regroup and a mounted-to-foot transition. A story NPC, mount or enemy must never be mistaken for its recruited counterpart. Preserve hostile variants, room-clear counts and progression triggers. Keep the main path usable with companions present or absent.
+
+**Exit evidence.** Check selection, actor creation, an eligible action and reserve return for all 46 identities. In gameplay, sample each movement type in open ground, tight interiors and eligible dungeon spaces. Show a real action, loss of target, retreat and room transition. Include both leads at both ages, both Navi appearances and the unusual bodies above. No silent substitutions or area-specific loss of an otherwise eligible member.
+
+### Stage 2 · Recruitment and discovery
+
+Use the [regional quest premises and anonymous clues](tesseract-recruit-roster.md#37-candidates-by-region). Before discovery, reveal nothing. After discovery, show an anonymous region, clue, next objective and earned progress. Reveal identity, role and selection only on completion. Apply this to portraits, controller focus, speech, gear lists, notifications and dialogue as well as the roster.
+
+Each route needs a trigger, playable objective, recoverable failure or interruption, repeat conversation, and one saved award. Resolve ordinary story rewards independently. Credit the eligible prior party before adding the level-1 recruit. Save the recruit, their applicable tactic reward and quest outcome together. Revisit the area with that recruit active and verify that the original interaction still works.
+
+The following tables allocate every new recruit a distinct job. The last column describes an observable result to prove in Stage 3. Use the detailed [ranch and graveyard routes](tesseract-recruit-roster.md#proposed-malon-and-dampé-quests) for their respective encounters.
+
+#### Forest and ranch · 7
+
+| Recruit | Route to joining | Combat result |
+| --- | --- | --- |
+| Mido | Secure the forest gate patrol route | Intercept a blow aimed at a nearby ally. |
+| Fado | Resolve the loose end on the Lost Woods trade trail | Mark a threat behind cover while retaining normal attack sight checks. |
+| Know-It-All Brother | Complete targeting, block and dodge demonstrations | Call out the next visible enemy windup in time to respond. |
+| Malon | After the adult ranch story, escort both horses home overnight | Clear a slow with Rally Call and let an ally reposition. |
+| Talon | Complete a delivery and defend the supply crate | Push a closing foe away from the protected position. |
+| Ingo | Win a fair rematch after the ranch story | Pressure a foe when another fighter flanks it. |
+| Epona | Complete bond challenges after earning normal mount access | Kick a threat away and regroup safely in both open and confined spaces. |
+
+#### Mountain and water · 6
+
+| Recruit | Route to joining | Combat result |
+| --- | --- | --- |
+| Darunia's son | Complete the training route after freeing the mountain | Roll into guard and retreat behind the lead. |
+| Rolling Goron | Beat the checkpoint course and secure the return path | Scatter eligible foes with a charge that stops safely in confined spaces. |
+| Medigoron | Deliver ore and defend the quarry test | Hold a heavy guard and support an ally's weapon strike. |
+| Zora diving instructor | Complete the expanded diving challenge | Interrupt a ranged windup with a water shot. |
+| Zora shopkeeper | Recover and escort the lost shipment | Protect a teammate with a bubble and use an assigned potion legally. |
+| King Zora | Complete the domain's recovery quest after the thaw | Hold a defensive position without trapping the player. |
+
+#### Village, town and lakeside · 11
+
+| Recruit | Route to joining | Combat result |
+| --- | --- | --- |
+| Dampé | After the race, follow all three lantern marks, defeat the named Poe and return the lantern | Expose a concealed combat target while leaving Lens puzzles intact. |
+| Cucco Lady | Recover the strays and defend their pen | Remedy poison or slow and stagger susceptible foes with Cucco Swarm. |
+| Granny at the potion shop | Follow the herbal trail for an optional recipe | Spend a limited remedy to counter a status or improve resistance. |
+| Lakeside scientist | Test a mixture after the original delivery | Change the party's response to an elemental threat. |
+| Fishing pond owner | Break the record and complete a follow-up challenge | Draw one eligible foe toward bait. |
+| Guru-Guru | Resolve the windmill follow-up after learning the story song | Speed one prepared action without triggering a world song. |
+| Carpenter Boss | Recover materials and defend the repair | Establish a temporary guard position. |
+| Rescued carpenter | Secure the optional return route after the rescue | Shield an ally at a narrow approach without blocking passage. |
+| Poe Collector | Complete a collection milestone and its dangerous follow-up | Weaken a ghost with a spectral shot. |
+| Happy Mask Salesman | Complete the mask milestones and recover the additional mask | Divert an eligible target with a short decoy. |
+| Richard | Return the lost dog and follow a scent trail | Warn the party of danger and briefly distract a threat. |
+
+#### Desert and hidden encounters · 12
+
+| Recruit | Route to joining | Combat result |
+| --- | --- | --- |
+| Gerudo fortress guard | Win the honor match after the rescue | Create and hold an opening with a spear. |
+| Horseback archery attendant | Clear the new score bracket and a foot-combat trial | Prioritize a dangerous ranged attacker. |
+| Training Ground attendant | Complete a timed match after legitimate access | Recognize the first guard-break opportunity. |
+| Skull Kid | Resolve the music challenge and recover the token | Distract a foe at range with a decoy. |
+| Business Scrub | Protect the merchant's route | Interrupt with a nut and provide consumable support. |
+| Pierre | Complete the scarecrow song route and find both hidden locations | Hold attention from a planted position, then move with the party. |
+| Freed Skulltula family member | Reach a curse milestone and complete the family follow-up | Weaken a snare and protect the trapped fighter. |
+| Kaepora Gaebora | Find the perches and finish the pursuit trial | Warn of an approaching pack before contact. |
+| Wandering Poe | Guide the light through the cursed clearing | Draw attention and expose a dark weakness. |
+| Stalfos challenger | Return to a cleared room for an optional duel | Break an undead guard while remaining allied after transition. |
+| Zora Domain courier | Finish the timed escort in the appropriate story phase | Reach a separated ally and remove a movement penalty. |
+| Hyrule guard | Trace the missing watchman and complete the patrol | Cover a threatened caster with shield and spear. |
+
+**Exit evidence.** Verify each route's prerequisites, interruption, completion and single award with focused checks. Play representative quests from all four regions, including an escort and a late pre-expansion save past a one-time trigger. For each prerequisite, remove only that unlock from the eligibility case and verify the final invitation is withheld. At 45, recruit the opposite hero through Talk exactly once and reload. Verify both lead choices, retained old unlocks, the original ten recruitment paths and all 46 selectable identities.
+
+### Stage 3 · Progression, tactics and personal trials
+
+Use the [progression rules](tesseract-plan.md#techniques-through-level-100) for the entire roster. Before implementing abilities, settle the action, target, cost, cooldown, visible cue, combat effect and cancellation conditions for every unlock. Give overlapping roles different reasons to join. For example, Malon keeps a group mobile, the courier reaches an isolated fighter and the Cucco Lady handles both debuffs and a pack interruption.
+
+| Point in progression | Required behavior for each new fighter |
+| --- | --- |
+| Recruitment | Level 1 stats, usable basic and signature actions, a default tactic, a distinct full-Power benefit and a manually commanded Burst. |
+| Levels 10 and 25 | Two techniques that give the player a new targeting or timing choice. |
+| Level 40 | A further technique that works with another role or encounter state. |
+| Level 50 personal trial | An individual challenge demonstrating the role. Check the actual levels of the whole active group at completion. Award the permanent upgrade once. |
+| Levels 55 and 70 | Two additional techniques with working legal and unavailable states in the tactics editor. |
+| Level 85 | A separate mastery challenge after the personal upgrade, with a permanent reward. |
+| Level 100 | A level-only capstone and access to Great Fairy Rebirth. Confirm one permanent stat point, actual level 1 and retained permanent abilities. |
+
+Make learned conditions reusable across compatible fighters. Include **Ally is slowed** from Malon and **Enemy is concealed** from Dampé. Evaluate the first legal, affordable action. Show why an action is unavailable and retain its saved position through Rebirth. Preserve manual Focus, Regroup and Burst commands. Honor the shared pouch, assigned bottle owner and real consumption at resolution. Prevent double spending when two fighters choose the same last supply.
+
+Keep story progress, the mean actual level of participating fighters and cycle as distinct scaling inputs. Capture combat participation and scaling when the fight starts. Changing a reserve, earning a level or receiving a reward during the encounter cannot rescale the current opponent. Keep participation separate from the distribution of earned XP.
+
+**Exit evidence.** Check all listed roles and unlock paths through mastery and Rebirth using focused cases. Sample attacks, support, successful and cancelled commands, a committed miss, a trial and Rebirth in gameplay. Check Power gain from effective support as well as attacks. Exercise the original roster against the new orders. Verify saved orders after a cold reload, including skipped level-only actions that become legal again.
+
+### Stage 4 · Gear, rewards and wardrobes
+
+Give every recruit a legal starting setup and a meaningful equipment choice. Use [the existing gear tables](tesseract-plan.md#proposed-equipment-by-fighter) and extend shared families where the action and fit agree. Include Malon's Ranch Crook and Dampé's Grave Spade and Grave Lantern. Use role-appropriate implements or accessories for nonhumanoid fighters. Preserve two-hand exclusions, one wearer per copy, reserve ownership and the lead's story equipment. The opposite hero shares the lead's eligibility with a separate loadout.
+
+Allocate drops, quest rewards and merchant offers before balancing prices. Keep the ten-copy limit per affixable base, locks, last quest-base sale protection, pending replacement decisions and exact saved rolls. A recruitment reward at capacity must still unlock its recruit and retain the unresolved gear choice. Keep existing reward claims and versions stable when adding new sources.
+
+Separate cosmetic ownership from combat bonuses. Offer purchases, personal quest rewards and level or Rebirth unlocks. Show requirements for discovered looks, preview them at safe moments, equip and remove accessories, and keep the chosen look through age changes and reloads. Preserve ordinary story costumes, functional tunics and Navi's two earned forms.
+
+**Wardrobe minimum.** All 46 companions have at least one alternate appearance and one independently selectable cosmetic accessory each. Count coverage per companion, even where styles are shared. Add two new player outfits beyond Forest, Trail and Wayfarer. Each must fit child and adult Link and Linkle, giving eight lead outfit and body combinations. Check the opposite hero in both identities at both ages. A combat equipment bonus cannot substitute for an appearance unlock.
+
+**Exit evidence.** Test shared transfers between original and new recruits, both accessory slots, an incompatible wearer, a two-handed swap, an inventory at capacity, a locked copy, cancellation and duplicate reward attempts. Check a quest unlock with a pending item across reload. Verify unlock, preview and equipment coverage for all planned appearances. In gameplay sample each distinct body type and both lead outfits across ages. Compare stats, hit behavior and permissions before and after a cosmetic change.
+
+### Stage 5 · Six optional branches and 18 event placements
+
+Provide six connected side routes with an entrance, objective, optional payoff and reliable return. Use existing geography where it works and add side rooms where necessary. Each branch must be playable without a particular recruit. Do not consume progression keys, replace an original check, skip a mandatory gate or strand the lead after a save or age change.
+
+The locations below are proposed assignments for Stage 0 to check against actual layouts, collision, entrances and camera limits. Each placement is a separate playable space. Keep the three shipped placements and add 15. A different random roll in the same spot does not count as another location.
+
+| Branch | Proposed entrance and return | Side objective | Distinct event locations on the branch |
+| --- | --- | --- | --- |
+| B1 · Forest | Forest Temple courtyard to a garden loop | Restore a safe passage for returning scouts | Garden wall rescue, gardener's cache, root shelter campsite |
+| B2 · Foothills | Dodongo's Cavern to a disused freight passage | Clear an optional supply route | Cart track goblin, loading bay fight, injured delver at the lift |
+| B3 · Mountain | Fire Temple to a cooled forge gallery | Recover a lost shipment without disturbing prison gates | Slag walkway goblin, forge vault cache |
+| B4 · Water | Water Temple to a maintenance channel | Reach a landing and return at a valid water level | Dock rescue, dry ledge delver, spillway campsite |
+| B5 · Village | Shadow Temple to a burial passage | Trace a missing patrol through a side crypt | Crypt fight, memorial cache |
+| B6 · Desert | Spirit Temple to a caravan refuge | Reconnect two stops on a desert route | Refuge delver, lookout campsite |
+
+| Event | Existing placement | Additional branches | Completion rule |
+| --- | --- | --- | --- |
+| Loot goblin | Forest Temple room 0 | B2, B3 | Resolve escape or capture once using the actual theft amount and existing payout limits. |
+| Rescue under attack | Fire Temple room 0 | B1, B4 | Require help and survivor success for a payout. A loss leaves the main route open. |
+| Fight already underway | Jabu-Jabu room 9 | B2, B5 | Distinguish intervention from watching another party win. |
+| Cursed cache | New | B1, B3, B5 | Leave it sealed or win the ambush for one gear roll and event XP. |
+| Stranded delver | New | B2, B4, B6 | Heal or escort to safety. Both routes resolve the same claim. |
+| Wrong-era campsite | New | B1, B4, B6 | Follow a time-displaced clue to a cache with a contextual exchange. Provide a solo route. |
+
+Keep the event offer and resolution stable for its seed, rules, cycle and location. Test each event independently of ordinary room clearance. An event actor and a scheduled adventurer representing the same party must agree about who is present, what happened and which reward is due.
+
+**Exit evidence.** Check the identities, reset rules and claims for all 18 locations. Use short visits near the entrances to check physical access and safe return on each branch. Sample each event type in play, distributing success, failure, departure and reload cases across the sites. Demonstrate that rewards cannot be collected twice. Verify an old event save and an example on a shuffled route.
+
+### Stage 6 · Six recurring adventurer parties and six regional markets
+
+Use a local cast with recognizable duties, destinations, relationships, jobs and remembered outcomes. Let the player meet each party during travel, intervene in a job and find them again after the outcome. Time and completed events drive schedules within the campaign. Resolve departures and arrivals when the player revisits. No online service or real-world clock is required.
+
+The following assignments are a design starting point. They tie the same six branches to specific needs, contacts and consequences. The adventuring groups are separate from the 46 recruit slots.
+
+| Market | Recurring party and route | Job and consequence |
+| --- | --- | --- |
+| Forest | Scouts between the forest paths and B1 | Reopen a route. The scouts can offer a later lead and improve local remedy supply. |
+| Ranch and field | Carters between the ranch and B2 | Protect a delivery. A loss increases demand for provisions until the next delivery. |
+| Mountain | Forge crew between the settlement and B3 | Recover a shipment. Local metal goods become easier to obtain. |
+| Lake and river | Divers between the lakeside and B4 | Return salvaged supplies. The next visit reflects the change in restorative stock. |
+| Village | Night watch between the village and B5 | Assist a patrol. A later shift remembers the result and adjusts demand for protective supplies. |
+| Desert | Caravan guards between the fortress and B6 | Reopen a trade stop. The next caravan can replenish travel supplies. |
+
+Give each party a returning contact, a reason to move, a visible job state and a later encounter reflecting help, refusal or failure. Record outcomes once even if a job and a dungeon event share a scene. Keep relationships consequential through dialogue and job availability. Prevent simultaneous appearances, crossed age states, permanently missing essential vendors and story interruptions. Run any urgent encounter on gameplay time and suspend it with normal pauses and transitions.
+
+Regional stock, demand, shortages and prices respond to quests, local trade and adventurer outcomes. Show the relevant cause, current quantity, total price and expected restock conditions before confirmation. Apply changes to eligible optional trade. Preserve progression-shop prices, wallet checks, the existing nine-digit purse, quest sale minimums and the exact rolled equipment listings already presented. Keep all six markets useful after a shortage. Bound price changes and check that immediate buyback or repeated room entry cannot manufacture profit or duplicate stock.
+
+**Exit evidence.** For each party compare two outcomes and their regional effects in focused checks. In gameplay, follow a party through departure, return and reload. Exercise a purchase and sale, a shortage and replenishment, cancellation and insufficient funds across representative markets. Confirm unaffected regions stay independent unless a route explicitly connects them. Recheck an old offer and an ordinary progression shop.
+
+### Stage 7 · Contextual dialogue and campaign UI
+
+Give each new recruit an exploration observation, a useful combat call and a deliberate Talk exchange. Use witnessed events to choose lines, respecting the current age, identity reveals, actual party, active quest, encounter state and events remembered from a previous run. Give each region a party exchange involving two companions and a reaction to meeting someone out of the ordinary timeline. Include reactions to returning adventurers and changed market conditions. The original Navi hint collection stays separate.
+
+Prioritize warnings over casual chatter. Display one readable bubble at a time. Interrupt stale lines at doors, cutscenes, story conversations or a party change. Keep the ordinary Talk target and exit interactions accessible. Avoid revealing a hidden recruit through a relationship, a filter, a saved preset or a vendor preview.
+
+Connect roster, rumors, objectives, tactics, presets, statistics, trials, appearance, gear, market offers, jobs and seed details through consistent controls. Support fast navigation across all 46 entries, a clear return path, readable locked conditions and an empty state on a fresh file. Preserve selection when the player inspects an item and returns. Reuse the [existing UI examples](tesseract-ui-mockups.pdf) for presentation where applicable.
+
+**Exit evidence.** Use a controller from a fresh file and from a full roster. Find a rumor, follow its objective, assemble a party, edit tactics, compare a reward, find an active job and inspect a changed price. Exercise dialogue before and after a reveal, during active combat, on cancellation and after changing age. Test the longest entries and the last recruit in both 4:3 and widescreen. Check that speech and focus text follow the same unlock rules.
+
+### Stage 8 · Clear history, campaign continuity and New Game+
+
+Preserve UTESS generated seeds and OTESS player-entered seeds, including cancellation and error handling. Keep the authored story route for the first cycle. In New Game+, the lead must be able to complete the shuffled progression route without any optional recruit, job, purchase or branch. Keep optional rolls independent of progression placement. Reproduce content with the same seed, cycle, rules version and relevant settings. A saved outcome always takes precedence over a fresh roll.
+
+#### Clear history belongs to the save
+
+Show **clears**, **current cycle** and **rank** separately in File Select. In campaign details, show the completed cycles in order, including the lead, mode, seed and rank for each recorded finish. Count the original story clear as the first. Beating the finale again on the same cycle, reloading the ending, settling a pending reward, copying the file or starting New Game+ never adds another clear.
+
+Record the first successful completion of a cycle together with its completion state. A New Game+ slot inherits the source's record and starts its own next cycle unfinished. Two descendants keep independent results. No global total is shared across saves. A clear cannot change a rank or unlock an easier ruleset. For legacy files, preserve the clear count supported by the saved cycle and completion state. Label prior history as Legacy and leave unknown details unspecified.
+
+| Example | Current cycle | Completed clears | Rank |
+| --- | --- | --- | --- |
+| New default campaign | Original, in progress | 0 | Hero |
+| Original ending saved | Original, complete | 1 | Hero |
+| New slot created from that ending | NG+1, in progress | 1 | Hero |
+| New slot cleared twice at the same finale | NG+1, complete | 2 | Hero |
+| Original source reopened | Original, complete | 1 | Hero |
+
+#### Carryover by feature
+
+| State | Reload and age change | New Game+ in a separate slot |
+| --- | --- | --- |
+| Clears | Keep completed cycles and the current completion flag | Inherit the record and start the next cycle incomplete. |
+| Earned recruits and counterpart | Preserve ownership and valid party assignments | Carry earned identities, including an earlier counterpart. Reflect the chosen lead. |
+| Campaign rules | Show the locked choices and tier or Legacy | Inherit unchanged for every descendant. Choose the next seed under the existing seed mode. |
+| Fighter development | Preserve current levels, XP, Power, permanent bonuses and abilities | Start at level 1 with fresh XP and empty Power. Carry Rebirth points, trial upgrades and mastery. |
+| Tactics, presets, appearance and Navi | Preserve choices, ownership and partial hint progress | Carry choices, learned options, unlocked looks and Navi progress. Keep level-locked orders dormant. |
+| Wallet and gear | Preserve actual balance, inventory, pending choices and prices | Carry the full balance. Apply existing gear reset rules and start the new cycle with usable joining kits. |
+| Quests, encounters, branches and markets | Resume the actual objective, job, claims, stock and event outcomes | Start fresh run objectives, stock, offers, jobs and encounter claims. Keep earned unlocks without issuing duplicate recruitment rewards. |
+| Party memories | Respect witnesses, identity reveals and current age | Acknowledge past events where appropriate. Do not let memories bypass current story checks. |
+
+**Exit evidence.** Compare old and new files, both seed modes and both lead choices. Load saves just before an age change, a recruitment, a pending reward and the finale. Play the transitions. Repeat the ending and verify one clear. Open a completed file, create a second slot with the other lead, play the opening, confirm a reachable shuffled check and reload both slots. Exercise a later cycle and confirm the source file retains its original state. Compare clear counts and locked rules after a copy, a repeated finale and two independent descendants.
+
+### Stage 9 · Integrated verification and release readiness
+
+Use targeted campaign coverage on Windows. Routine builds compile, link, package and run focused checks for changed behavior. A continuous automated playthrough from the opening to the credits is outside the target. Use existing disposable saves near important decisions. Set up the prerequisite, then perform the action being tested through the actual game. A prepared reward or pre-set completion flag cannot prove that its trigger works.
+
+| Windows checkpoint | Observe in the game |
+| --- | --- |
+| Fresh and upgraded files | Create, cancel and reopen. Check both seed modes, lead selection, old earned state and a locked counterpart. |
+| Recruitment and party | Follow a clue, finish a quest, retry after interruption, switch presets and check the 44 to 45 to 46 transition. |
+| Exploration and combat | Cross a doorway with an unusual companion, enter a named fight, use a tactic and a Burst, lose a target and recover. Verify contact and actual effects. |
+| Progression | Award XP, reach a technique threshold, complete a personal trial and mastery, then use Rebirth and reload. |
+| Rewards and appearance | Resolve a full inventory, buy and sell, preview and equip a look, change age and reopen the file. |
+| Optional routes and society | Visit a branch, help or pass a party, revisit a contact, observe a market change and continue the main route. |
+| Endgame and carryover | Play from a late save through the finale transition, open New Game+, enter a shuffled area and reload both files. |
+| Unaffected modes | Start a Classic file and spot-check the ordinary randomizer for unexpected campaign state. |
+
+Use focused checks for complete lists, masks, formulas, saved identities, unlock conditions and reward uniqueness. Spread short in-game checks across the stages as content lands. At integration, select examples from each region, combat role, movement type and high-risk boundary, including the first and last added IDs. Reuse applicable earlier evidence. Repeat changed paths and the features that depend on them. Never present a sampled interaction as proof of every permutation.
+
+**Linux.** Build the Linux package from the same revision as Windows. On native Linux, launch the packaged build with supported user-supplied data, create or open a Tesseract file, enter gameplay, move, issue an ally command in combat, save, quit and reopen. Check input and essential UI. A successful build alone leaves the Linux smoke test open.
+
+**Release decision.** Verify both packages start from clean locations and contain the required port resources without original game data, personal saves or settings. Distinguish build success, focused checks, gameplay observations and unresolved gaps. Keep delivery of the earlier Windows candidate separate from this milestone. Publishing packages or tags is a separate action.
