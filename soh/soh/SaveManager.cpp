@@ -1,4 +1,5 @@
 #include <ship/Context.h>
+#include <algorithm>
 #include <fstream>
 #include <filesystem>
 #include <array>
@@ -14,7 +15,9 @@
 #include "SaveManager.h"
 #include "OTRGlobals.h"
 #include "Enhancements/game-interactor/GameInteractor.h"
+#include "Enhancements/Tesseract/Appearance.h"
 #include "Enhancements/Tesseract/Campaign.h"
+#include "Enhancements/Tesseract/DungeonEvents.h"
 #include "Enhancements/Tesseract/Progression.h"
 #include "Enhancements/Tesseract/GearSave.h"
 #include "Enhancements/Tesseract/Wallet.h"
@@ -178,7 +181,9 @@ std::vector<RandomizerHint> Rando::StaticData::oldVerHintOrder{
 uint16_t Rando::StaticData::oldVerGossipStoneStart = 706;
 
 static constexpr char TesseractSection[] = "tesseract";
-static constexpr int TesseractSectionVersion = 4;
+static constexpr int TesseractSectionVersion = 5;
+static constexpr u64 TesseractFighterMask = (1ULL << TESS_RECRUIT_COUNT) - 1;
+static_assert(static_cast<int>(TESS_EVENT_COUNT) == TESS_DUNGEON_EVENT_SLOTS);
 
 static bool SupportedCampaign(const nlohmann::json& section) {
     if (!section.contains("version") || !section["version"].is_number_integer() ||
@@ -194,12 +199,16 @@ static bool IsTesseractSave(const nlohmann::json& sections) {
     return section != sections.end() && SupportedCampaign(*section);
 }
 
-static u32 CampaignNumber(const nlohmann::json& value, u32 fallback, u32 max) {
-    if (!value.is_number_integer()) {
+static u64 CampaignUnsigned(const nlohmann::json& value, u64 fallback, u64 max) {
+    if (!value.is_number_integer() || (!value.is_number_unsigned() && value.get<s64>() < 0)) {
         return fallback;
     }
-    const auto number = value.get<uint64_t>();
-    return number <= max ? static_cast<u32>(number) : fallback;
+    const auto number = value.get<u64>();
+    return number <= max ? number : fallback;
+}
+
+static u32 CampaignNumber(const nlohmann::json& value, u32 fallback, u32 max) {
+    return static_cast<u32>(CampaignUnsigned(value, fallback, max));
 }
 
 static const nlohmann::json& CampaignField(const nlohmann::json& data, const char* key) {
@@ -235,26 +244,131 @@ static void ReadCampaignArray(const nlohmann::json& data, const char* key, T (&o
     }
 }
 
+static TesseractDifficulty ReadCampaignDifficulty(const nlohmann::json& data) {
+    TesseractDifficulty difficulty;
+    Tesseract_DefaultDifficulty(&difficulty);
+    difficulty.version = 0;
+    const auto& choices = CampaignField(data, "choices");
+    if (CampaignNumber(CampaignField(data, "version"), 0, 1) != 1 || !choices.is_array() ||
+        choices.size() != TESS_RULE_COUNT ||
+        std::any_of(choices.begin(), choices.end(), [](const auto& choice) { return CampaignNumber(choice, 3, 2) > 2; })) {
+        return difficulty;
+    }
+    difficulty.version = 1;
+    ReadCampaignArray(data, "choices", difficulty.choices, 2);
+    return difficulty;
+}
+
+static nlohmann::json SaveCampaignDifficulty(const TesseractDifficulty& difficulty) {
+    return { { "version", difficulty.version }, { "choices", difficulty.choices } };
+}
+
+static void SetCampaignProgressMeta(SaveFileMetaInfo& meta, const TesseractDifficulty& difficulty, u32 cycle,
+                                    bool completed) {
+    meta.tesseractRules = difficulty;
+    meta.tesseractCycle = cycle;
+    meta.tesseractClears = cycle + (completed && cycle < UINT32_MAX);
+    meta.tesseractCompleted = completed;
+}
+
+static void ReadTacticRules(const nlohmann::json& rules, u8 fighter, u8 (&conditions)[TESS_TACTIC_ROWS],
+                           u8 (&targets)[TESS_TACTIC_ROWS], u8 (&actions)[TESS_TACTIC_ROWS]) {
+    for (u8 i = 0; rules.is_array() && i < rules.size() && i < TESS_TACTIC_ROWS; ++i) {
+        const auto& rule = rules[i];
+        if (!rule.is_object()) continue;
+        conditions[i] = CampaignNumber(CampaignField(rule, "condition"), conditions[i], TESS_TACTIC_COUNT - 1);
+        targets[i] = CampaignNumber(CampaignField(rule, "target"), targets[i], TESS_TARGET_COUNT - 1);
+        actions[i] = CampaignNumber(CampaignField(rule, "action"), actions[i], TESS_ORDER_ACTION_COUNT - 1);
+        if (!Tesseract_ValidTacticRule(fighter, conditions[i], targets[i], actions[i])) {
+            conditions[i] = TESS_TACTIC_OFF;
+            targets[i] = TESS_TARGET_NEAREST;
+            actions[i] = TESS_ACTION_BASIC;
+        }
+    }
+}
+
+static nlohmann::json SaveTacticRules(const u8 (&conditions)[TESS_TACTIC_ROWS], const u8 (&targets)[TESS_TACTIC_ROWS],
+                                    const u8 (&actions)[TESS_TACTIC_ROWS]) {
+    auto rules = nlohmann::json::array();
+    for (u8 row = 0; row < TESS_TACTIC_ROWS; ++row) {
+        rules.push_back({ { "condition", conditions[row] }, { "target", targets[row] }, { "action", actions[row] } });
+    }
+    return rules;
+}
+
+static void ReadCampaignClears(const nlohmann::json& data, TesseractCampaign& campaign,
+                              TesseractRepeatablePending* repeatable) {
+    const u32 count = Tesseract_ClearCount(&campaign);
+    // Earlier sections stored the cycle and completion flag without individual clear records.
+    campaign.legacyClears = CampaignNumber(CampaignField(data, "legacyClears"), count, count);
+    if (!repeatable) return;
+
+    auto& records = repeatable->clears;
+    records.clear();
+    const auto& saved = CampaignField(data, "clears");
+    if (!saved.is_array()) return;
+    for (const auto& row : saved) {
+        const u64 cycle = CampaignUnsigned(CampaignField(row, "cycle"), UINT64_MAX, UINT32_MAX);
+        if (cycle > campaign.cycle || (cycle == campaign.cycle && !campaign.completed) ||
+            cycle < campaign.legacyClears || (!records.empty() && cycle <= records.back().cycle)) {
+            continue;
+        }
+        TesseractClearRecord record{};
+        record.cycle = static_cast<u32>(cycle);
+        record.lead = CampaignLead(row);
+        record.mode = CampaignMode(row);
+        record.difficulty = ReadCampaignDifficulty(CampaignField(row, "difficulty"));
+        const auto* seedText = CampaignField(row, "seedText").get_ptr<const std::string*>();
+        if (seedText && seedText->size() < sizeof(record.seedText)) {
+            snprintf(record.seedText, sizeof(record.seedText), "%s", seedText->c_str());
+        }
+        records.push_back(record);
+    }
+}
+
+static void ReadRegionalState(const nlohmann::json& data, TesseractCampaign& campaign) {
+    const auto& parties = CampaignField(data, "regionalParties");
+    const auto& markets = CampaignField(data, "regionalMarkets");
+    for (size_t i = 0; i < TESS_REGIONAL_PARTY_COUNT; ++i) {
+        if (parties.is_array() && i < parties.size()) {
+            const auto& row = parties[i];
+            auto& party = campaign.regionalParties[i];
+            party.job = CampaignNumber(CampaignField(row, "job"), 0, 4);
+            party.arrivalAge = CampaignNumber(CampaignField(row, "arrivalAge"), 0, 2);
+            party.dueDay = CampaignNumber(CampaignField(row, "dueDay"), 0, UINT16_MAX);
+        }
+        if (markets.is_array() && i < markets.size()) {
+            const auto& row = markets[i];
+            auto& market = campaign.regionalMarkets[i];
+            market.lastRestockDay = CampaignNumber(CampaignField(row, "lastRestockDay"), 0, UINT16_MAX);
+            ReadCampaignArray(row, "stock", market.stock, 5);
+            ReadCampaignArray(row, "demand", market.demand, 4);
+        }
+    }
+}
+
 static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& campaign,
-                             TesseractRepeatablePending* repeatable = nullptr) {
+                             TesseractRepeatablePending* repeatable) {
     const auto number = [&](const char* key, u32 fallback, u32 max) {
         return CampaignNumber(CampaignField(data, key), fallback, max);
     };
-    Tesseract_DefaultCampaign(&campaign, CampaignLead(data), number("outfit", TESS_OUTFIT_FOREST, TESS_OUTFIT_COUNT - 1));
+    const u8 savedOutfit = number("outfit", TESS_OUTFIT_FOREST, TESS_OUTFIT_COUNT - 1);
+    Tesseract_DefaultCampaign(&campaign, CampaignLead(data), TESS_OUTFIT_FOREST);
     campaign.ownedOutfits |= CampaignNumber(CampaignField(data, "ownedOutfits"), 0, (1 << TESS_OUTFIT_COUNT) - 1);
-    constexpr u16 eligible = (1u << TESS_RECRUIT_COUNTERPART) - 2;
-    campaign.recruits = number("recruits", 0, UINT16_MAX) & ((1u << TESS_RECRUIT_COUNT) - 2);
-    if ((campaign.recruits & eligible) != eligible) {
-        campaign.recruits &= ~(1u << TESS_RECRUIT_COUNTERPART);
-    }
-    campaign.learnedOrders = number("learnedOrders", 0, TESS_ORDER_ENEMY_CASTING | TESS_ORDER_ENEMY_GROUPED);
-    if (campaign.recruits & (1u << TESS_RECRUIT_SHEIK)) campaign.learnedOrders |= TESS_ORDER_ENEMY_CASTING;
-    if (campaign.recruits & (1u << TESS_RECRUIT_BIGGORON)) campaign.learnedOrders |= TESS_ORDER_ENEMY_GROUPED;
+    campaign.recruits = CampaignUnsigned(CampaignField(data, "recruits"), 0, UINT64_MAX) & (TesseractFighterMask & ~1ULL);
+    campaign.learnedOrders = CampaignUnsigned(CampaignField(data, "learnedOrders"), 0, UINT64_MAX);
+    if (campaign.recruits & (1ULL << TESS_RECRUIT_SHEIK)) campaign.learnedOrders |= TESS_ORDER_ENEMY_CASTING;
+    if (campaign.recruits & (1ULL << TESS_RECRUIT_BIGGORON)) campaign.learnedOrders |= TESS_ORDER_ENEMY_GROUPED;
+    if (campaign.recruits & (1ULL << TESS_RECRUIT_MALON)) campaign.learnedOrders |= TESS_ORDER_ALLY_SLOWED;
+    if (campaign.recruits & (1ULL << TESS_RECRUIT_DAMPE)) campaign.learnedOrders |= TESS_ORDER_CONCEALED;
+    ReadCampaignArray(data, "recruitSteps", campaign.recruitSteps, UINT8_MAX);
+    ReadCampaignArray(data, "wardrobeUnlocked", campaign.wardrobeUnlocked, TESS_WARDROBE_MASK);
+    ReadCampaignArray(data, "wardrobeEquipped", campaign.wardrobeEquipped, TESS_WARDROBE_MASK);
     const auto& party = CampaignField(data, "activeParty");
     if (party.is_array()) {
         for (size_t i = 0; i < ARRAY_COUNT(campaign.activeParty) && i < party.size(); ++i) {
             const u8 recruit = CampaignNumber(party[i], TESS_RECRUIT_NONE, TESS_RECRUIT_COUNT - 1);
-            if (recruit != TESS_RECRUIT_NAVI && (campaign.recruits & (1u << recruit)) &&
+            if (recruit != TESS_RECRUIT_NAVI && (campaign.recruits & (1ULL << recruit)) &&
                 (i == 0 || recruit != campaign.activeParty[0])) {
                 campaign.activeParty[i] = recruit;
             }
@@ -262,34 +376,28 @@ static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& camp
     }
     const auto& tactics = CampaignField(data, "tactics");
     for (u8 id = TESS_RECRUIT_RAURU; tactics.is_array() && id < tactics.size() && id < TESS_RECRUIT_COUNT; ++id) {
-        const auto& rules = tactics[id];
-        for (u8 i = 0; rules.is_array() && i < rules.size() && i < TESS_TACTIC_ROWS; ++i) {
-            const auto& rule = rules[i];
-            if (rule.is_object()) {
-                campaign.tactics[id][i] =
-                    CampaignNumber(CampaignField(rule, "condition"), campaign.tactics[id][i], TESS_TACTIC_COUNT - 1);
-                campaign.tacticTargets[id][i] =
-                    CampaignNumber(CampaignField(rule, "target"), campaign.tacticTargets[id][i], TESS_TARGET_COUNT - 1);
-                campaign.tacticActions[id][i] =
-                    CampaignNumber(CampaignField(rule, "action"), campaign.tacticActions[id][i], TESS_ORDER_ACTION_COUNT - 1);
-                auto& condition = campaign.tactics[id][i];
-                auto& target = campaign.tacticTargets[id][i];
-                auto& action = campaign.tacticActions[id][i];
-                if (!Tesseract_ValidTacticRule(id, condition, target, action)) {
-                    condition = TESS_TACTIC_OFF;
-                    target = TESS_TARGET_NEAREST;
-                    action = TESS_ACTION_BASIC;
-                }
-            }
+        ReadTacticRules(tactics[id], id, campaign.tactics[id], campaign.tacticTargets[id], campaign.tacticActions[id]);
+    }
+    const auto& presets = CampaignField(data, "presets");
+    for (size_t i = 0; presets.is_array() && i < presets.size() && i < TESS_PRESET_COUNT; ++i) {
+        const auto& saved = presets[i];
+        if (!saved.is_object()) continue;
+        auto& preset = campaign.presets[i];
+        preset.saved = true;
+        ReadCampaignArray(saved, "activeParty", preset.activeParty, TESS_RECRUIT_COUNT - 1);
+        const auto& orders = CampaignField(saved, "tactics");
+        for (size_t slot = 0; orders.is_array() && slot < orders.size() && slot < ARRAY_COUNT(preset.activeParty); ++slot) {
+            ReadTacticRules(orders[slot], preset.activeParty[slot], preset.tactics[slot], preset.tacticTargets[slot],
+                            preset.tacticActions[slot]);
         }
     }
     campaign.redPotionAssigned = number("redPotionAssigned", 0, 1);
     ReadCampaignArray(data, "fairyOwner", campaign.fairyOwner, TESS_RECRUIT_COUNT);
-    u16 reserved = 0;
+    u64 reserved = 0;
     for (u8& owner : campaign.fairyOwner) {
         if (!owner) continue;
-        const u16 bit = 1u << (owner - 1);
-        if ((reserved & bit) || !(bit & (campaign.recruits | 1u))) owner = 0;
+        const u64 bit = 1ULL << (owner - 1);
+        if ((reserved & bit) || !(bit & (campaign.recruits | 1ULL))) owner = 0;
         else reserved |= bit;
     }
     // The low four bits keep their original meanings in earlier files.
@@ -297,12 +405,14 @@ static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& camp
     campaign.naviKnown = campaign.naviHeard | number("naviKnown", 0, TESS_NAVI_HINT_MASK);
     campaign.sheikStep = CampaignNumber(CampaignField(data, "sheikStep"), 0, 3);
     campaign.forgeStep = CampaignNumber(CampaignField(data, "forgeStep"), 0, 3);
-    campaign.witnessedMeetings = CampaignNumber(CampaignField(data, "witnessedMeetings"), 0, 1);
+    campaign.witnessedMeetings = CampaignNumber(CampaignField(data, "witnessedMeetings"), 0, UINT8_MAX);
     campaign.completed = number("completed", 0, 1);
     campaign.rulesVersion = number("rulesVersion", 1, UINT16_MAX);
     campaign.cycle = number("cycle", 0, UINT32_MAX);
     campaign.seed = number("seed", 0, UINT32_MAX);
     campaign.mode = CampaignMode(data);
+    campaign.difficulty = ReadCampaignDifficulty(CampaignField(data, "difficulty"));
+    ReadCampaignClears(data, campaign, repeatable);
     const auto* seedText = CampaignField(data, "seedText").get_ptr<const std::string*>();
     if (seedText && seedText->size() < sizeof(campaign.seedText)) {
         snprintf(campaign.seedText, sizeof(campaign.seedText), "%s", seedText->c_str());
@@ -313,7 +423,7 @@ static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& camp
     }
     const auto& fighters = CampaignField(data, "fighters");
     for (u8 id = 0; fighters.is_array() && id < TESS_RECRUIT_COUNT && id < fighters.size(); ++id) {
-        if (id && !(campaign.recruits & (1u << id))) continue;
+        if (id && !(campaign.recruits & (1ULL << id))) continue;
         auto& f = campaign.fighters[id];
         const auto& saved = fighters[id];
         f.level = std::max<u32>(1, CampaignNumber(CampaignField(saved, "level"), 1, 100));
@@ -324,35 +434,52 @@ static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& camp
         f.hpSpent = CampaignNumber(CampaignField(saved, "hpSpent"), 0, UINT32_MAX);
         f.downed = id && CampaignNumber(CampaignField(saved, "downed"), 0, 1);
         f.upgrade = id && CampaignNumber(CampaignField(saved, "upgrade"), 0, 1);
-        // Older saves could record a drill on its own before the upgrade was earned.
-        f.trialCleared = f.upgrade;
+        f.trialCleared = f.upgrade || CampaignNumber(CampaignField(saved, "trialCleared"), 0, 1);
         f.mastery = (!id || f.upgrade) && CampaignNumber(CampaignField(saved, "mastery"), 0, 1);
+        f.reserveHalf = f.level < 100 ? CampaignNumber(CampaignField(saved, "reserveHalf"), 0, 1) : 0;
         ReadCampaignArray(saved, "permanent", f.permanent, 1000000);
     }
+    for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) Tesseract_ReconcileWardrobe(&campaign, id);
+    if (campaign.ownedOutfits & (1 << savedOutfit)) campaign.outfit = savedOutfit;
     campaign.naviLook = campaign.fighters[TESS_RECRUIT_NAVI].upgrade ? number("naviLook", 0, 1) : 0;
     ReadCampaignArray(data, "chestClaims", campaign.chestClaims, UINT32_MAX);
     campaign.bossClaims = number("bossClaims", 0, 0x3FF);
     campaign.encounterKey = number("encounterKey", 0, UINT16_MAX);
-    campaign.encounterParticipants = number("encounterParticipants", 0, (1 << TESS_RECRUIT_COUNT) - 1);
+    campaign.encounterParticipants = CampaignUnsigned(CampaignField(data, "encounterParticipants"), 0, TesseractFighterMask);
+    campaign.encounterReserves = CampaignUnsigned(CampaignField(data, "encounterReserves"), 0, TesseractFighterMask) &
+                                 campaign.recruits & ~campaign.encounterParticipants;
     campaign.encounterLevels = number("encounterLevels", 0, 400);
     campaign.encounterFighters = number("encounterFighters", 0, 4);
     campaign.encounterMilestones = number("encounterMilestones", 0, UINT8_MAX);
     campaign.namedClaims = number("namedClaims", 0, UINT32_MAX);
-    ReadCampaignArray(data, "dungeonEventState", campaign.dungeonEventState, 3);
-    campaign.goblinStolen = number("goblinStolen", 0, 999999999);
+    ReadCampaignArray(data, "dungeonEventState", campaign.dungeonEventState, TESS_EVENT_UNASSISTED);
+    for (u8 slot = 0; slot < TESS_EVENT_COUNT; ++slot) {
+        if (campaign.dungeonEventState[slot] == TESS_EVENT_UNASSISTED && slot != TESS_EVENT_LOADING_FIGHT &&
+            slot != TESS_EVENT_CRYPT_FIGHT) campaign.dungeonEventState[slot] = TESS_EVENT_AVAILABLE;
+    }
+    campaign.goblinStolen = number("goblinStolen", 0, TESSERACT_RUPEE_CAP);
+    ReadCampaignArray(data, "dungeonEventStolen", campaign.dungeonEventStolen, TESSERACT_RUPEE_CAP);
+    ReadCampaignArray(data, "dungeonEventEnemyHealth", campaign.dungeonEventEnemyHealth, UINT16_MAX);
     ReadCampaignArray(data, "eventClock", campaign.eventClock, UINT16_MAX);
     ReadCampaignArray(data, "eventHealth", campaign.eventHealth, UINT8_MAX);
     ReadCampaignArray(data, "eventDefeats", campaign.eventDefeats, UINT8_MAX);
-    campaign.eventParticipation = number("eventParticipation", 0, 7);
+    campaign.eventParticipation = number("eventParticipation", 0, (1u << TESS_EVENT_COUNT) - 1);
+    ReadRegionalState(data, campaign);
     Tesseract_LoadGear(CampaignField(data, "gear"), campaign.gear, repeatable);
 }
 
-bool SaveManager::DecodeCampaign(const nlohmann::json& section, TesseractCampaign& out) {
+bool SaveManager::DecodeCampaign(const nlohmann::json& section, TesseractCampaign& out,
+                                TesseractRepeatablePending* repeatable) {
     if (!SupportedCampaign(section)) return false;
     if (section["version"] == 1) {
         Tesseract_DefaultCampaign(&out, TESS_LEAD_LINK, TESS_OUTFIT_FOREST);
+        if (repeatable) {
+            repeatable->clears.clear();
+            repeatable->copies.clear();
+            out.gear.repeatable = repeatable;
+        }
     } else {
-        ReadCampaignData(section["data"], out);
+        ReadCampaignData(section["data"], out, repeatable);
     }
     return true;
 }
@@ -373,19 +500,29 @@ void SaveManager::SaveCampaign(const SaveContext& saveContext, int, bool) {
     data["outfit"] = campaign.outfit;
     data["ownedOutfits"] = campaign.ownedOutfits;
     data["recruits"] = campaign.recruits;
+    data["recruitSteps"] = campaign.recruitSteps;
+    data["wardrobeUnlocked"] = campaign.wardrobeUnlocked;
+    data["wardrobeEquipped"] = campaign.wardrobeEquipped;
     data["activeParty"] = { campaign.activeParty[0], campaign.activeParty[1] };
     data["learnedOrders"] = campaign.learnedOrders;
     auto rules = nlohmann::json::array();
     rules.push_back(nlohmann::json::array()); // Recruit zero is the empty party slot.
     for (u8 id = TESS_RECRUIT_RAURU; id < TESS_RECRUIT_COUNT; ++id) {
-        auto fighter = nlohmann::json::array();
-        for (u8 i = 0; i < TESS_TACTIC_ROWS; ++i) {
-            fighter.push_back({ { "condition", campaign.tactics[id][i] }, { "target", campaign.tacticTargets[id][i] },
-                                { "action", campaign.tacticActions[id][i] } });
-        }
-        rules.push_back(std::move(fighter));
+        rules.push_back(SaveTacticRules(campaign.tactics[id], campaign.tacticTargets[id], campaign.tacticActions[id]));
     }
     data["tactics"] = std::move(rules);
+    auto& presets = data["presets"] = nlohmann::json::array();
+    for (const auto& preset : campaign.presets) {
+        if (!preset.saved) {
+            presets.push_back(nullptr);
+            continue;
+        }
+        auto orders = nlohmann::json::array();
+        for (size_t slot = 0; slot < ARRAY_COUNT(preset.activeParty); ++slot) {
+            orders.push_back(SaveTacticRules(preset.tactics[slot], preset.tacticTargets[slot], preset.tacticActions[slot]));
+        }
+        presets.push_back({ { "activeParty", preset.activeParty }, { "tactics", std::move(orders) } });
+    }
     data["redPotionAssigned"] = campaign.redPotionAssigned;
     auto& fairyOwner = data["fairyOwner"] = nlohmann::json::array();
     for (u8 slot = SLOT_BOTTLE_1; slot <= SLOT_BOTTLE_4; ++slot) {
@@ -403,28 +540,49 @@ void SaveManager::SaveCampaign(const SaveContext& saveContext, int, bool) {
     data["mode"] = campaign.mode;
     data["seedText"] = campaign.seedText;
     data["rulesVersion"] = campaign.rulesVersion;
+    data["difficulty"] = SaveCampaignDifficulty(campaign.difficulty);
+    data["legacyClears"] = campaign.legacyClears;
+    auto& clears = data["clears"] = nlohmann::json::array();
+    if (campaign.gear.repeatable) {
+        for (const auto& record : campaign.gear.repeatable->clears) {
+            clears.push_back({ { "cycle", record.cycle }, { "lead", record.lead }, { "mode", record.mode },
+                               { "seedText", record.seedText }, { "difficulty", SaveCampaignDifficulty(record.difficulty) } });
+        }
+    }
     data["rupees"] = campaign.rupees;
     data["naviLook"] = campaign.naviLook;
     auto& fighters = data["fighters"] = nlohmann::json::array();
     for (const auto& f : campaign.fighters) {
         fighters.push_back({ {"level",f.level}, {"xp",f.xp}, {"power",f.power}, {"permanent",f.permanent},
             {"manaSpent",f.manaSpent}, {"hpSpent",f.hpSpent}, {"downed",f.downed}, {"trialCleared",f.trialCleared},
-            {"upgrade",f.upgrade}, {"mastery",f.mastery} });
+            {"upgrade",f.upgrade}, {"mastery",f.mastery}, {"reserveHalf",f.reserveHalf} });
     }
     data["chestClaims"] = campaign.chestClaims;
     data["bossClaims"] = campaign.bossClaims;
     data["encounterKey"] = campaign.encounterKey;
     data["encounterParticipants"] = campaign.encounterParticipants;
+    data["encounterReserves"] = campaign.encounterReserves;
     data["encounterLevels"] = campaign.encounterLevels;
     data["encounterFighters"] = campaign.encounterFighters;
     data["encounterMilestones"] = campaign.encounterMilestones;
     data["namedClaims"] = campaign.namedClaims;
     data["dungeonEventState"] = campaign.dungeonEventState;
     data["goblinStolen"] = campaign.goblinStolen;
+    data["dungeonEventStolen"] = campaign.dungeonEventStolen;
+    data["dungeonEventEnemyHealth"] = campaign.dungeonEventEnemyHealth;
     data["eventClock"] = campaign.eventClock;
     data["eventHealth"] = campaign.eventHealth;
     data["eventDefeats"] = campaign.eventDefeats;
     data["eventParticipation"] = campaign.eventParticipation;
+    auto& regionalParties = data["regionalParties"] = nlohmann::json::array();
+    auto& regionalMarkets = data["regionalMarkets"] = nlohmann::json::array();
+    for (size_t i = 0; i < TESS_REGIONAL_PARTY_COUNT; ++i) {
+        const auto& party = campaign.regionalParties[i];
+        const auto& market = campaign.regionalMarkets[i];
+        regionalParties.push_back({{ "job", party.job }, { "arrivalAge", party.arrivalAge }, { "dueDay", party.dueDay }});
+        regionalMarkets.push_back({{ "lastRestockDay", market.lastRestockDay }, { "stock", market.stock },
+                                   { "demand", market.demand }});
+    }
     Tesseract_SaveGear(data["gear"], campaign.gear);
 }
 
@@ -451,6 +609,7 @@ SaveManager::SaveManager() {
     });
     AddLoadFunction(TesseractSection, 2, LoadCampaign);
     AddLoadFunction(TesseractSection, 3, LoadCampaign);
+    AddLoadFunction(TesseractSection, 4, LoadCampaign);
     AddLoadFunction(TesseractSection, TesseractSectionVersion, LoadCampaign);
     AddSaveFunction(TesseractSection, TesseractSectionVersion, SaveCampaign, true, SECTION_PARENT_NONE);
 
@@ -479,6 +638,7 @@ SaveManager::SaveManager() {
         info.quest = QUEST_NORMAL;
         info.tesseractEnabled = false;
         info.tesseractLead = TESS_LEAD_LINK;
+        SetCampaignProgressMeta(info, {}, 0, false);
         info.requiresMasterQuest = 0;
         info.requiresOriginal = 0;
 
@@ -973,6 +1133,11 @@ void SaveManager::StartupCheckAndInitMeta(int fileNum) {
             CampaignSeedLabel(fileMetaInfo[fileNum].tesseractSeed, seedText && !seedText->empty() ? *seedText :
                                isRando && legacyInput ? *legacyInput : std::string{},
                                CampaignNumber(CampaignField(campaign, "seed"), 0, UINT32_MAX));
+            SetCampaignProgressMeta(fileMetaInfo[fileNum], ReadCampaignDifficulty(CampaignField(campaign, "difficulty")),
+                                    CampaignNumber(CampaignField(campaign, "cycle"), 0, UINT32_MAX),
+                                    CampaignNumber(CampaignField(campaign, "completed"), 0, 1) != 0);
+        } else {
+            SetCampaignProgressMeta(fileMetaInfo[fileNum], {}, 0, false);
         }
         nlohmann::json& baseBlock = sections["base"]["data"];
         fileMetaInfo[fileNum].deaths = baseBlock["deaths"];
@@ -1102,6 +1267,9 @@ void SaveManager::InitMeta(int fileNum, const ShipSaveContextData& ship) {
                           *campaign.seedText ? campaign.seedText :
                           ship.quest.id == QUEST_RANDOMIZER ? randoContext->GetSeedString() : std::string{},
                           campaign.seed);
+        SetCampaignProgressMeta(fileMetaInfo[fileNum], campaign.difficulty, campaign.cycle, campaign.completed);
+    } else {
+        SetCampaignProgressMeta(fileMetaInfo[fileNum], {}, 0, false);
     }
     // If the file is marked as a Master Quest file or if we're randomized and have at least one master quest dungeon,
     // we need the mq otr.
@@ -1144,6 +1312,7 @@ void SaveManager::InitFileNormal() {
     gSaveContext.ship.tesseractEnabled = false;
     gSaveContext.ship.tesseract = {};
     Tesseract_ActivePending().copies.clear();
+    Tesseract_ActivePending().clears.clear();
     gSaveContext.totalDays = 0;
     gSaveContext.bgsDayCount = 0;
 
@@ -2839,6 +3008,7 @@ void SaveManager::DeleteZeldaFile(int fileNum) {
     fileMetaInfo[fileNum].quest = QUEST_NORMAL;
     fileMetaInfo[fileNum].tesseractEnabled = false;
     fileMetaInfo[fileNum].tesseractLead = TESS_LEAD_LINK;
+    SetCampaignProgressMeta(fileMetaInfo[fileNum], {}, 0, false);
     fileMetaInfo[fileNum].requiresMasterQuest = false;
     fileMetaInfo[fileNum].requiresOriginal = false;
     GameInteractor::Instance->ExecuteHooks<GameInteractor::OnDeleteFile>(fileNum);

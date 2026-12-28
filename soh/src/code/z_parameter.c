@@ -6693,10 +6693,15 @@ void Interface_Update(PlayState* play) {
     Map_Update(play);
 
     if (gSaveContext.healthAccumulator != 0) {
-        gSaveContext.healthAccumulator -= 4;
-        gSaveContext.health += 4;
+        // Scaled bottle healing can end with less than a quarter heart remaining.
+        s16 pulse = 4;
+        if (gSaveContext.ship.tesseractEnabled && gSaveContext.healthAccumulator > 0) {
+            pulse = MIN(pulse, gSaveContext.healthAccumulator);
+        }
+        gSaveContext.healthAccumulator -= pulse;
+        gSaveContext.health += pulse;
 
-        if ((gSaveContext.health & 0xF) < 4) {
+        if ((gSaveContext.health & 0xF) < pulse) {
             Audio_PlaySfxGeneral(NA_SE_SY_HP_RECOVER, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
                                  &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
         }
@@ -6705,10 +6710,12 @@ void Interface_Update(PlayState* play) {
 
         s16 healthLimit = Tesseract_LeadHealthLimit();
         if (gSaveContext.health >= healthLimit) {
-            if (gSaveContext.ship.tesseractEnabled) {
-                Tesseract_LeadHealthChange(gSaveContext.healthAccumulator);
-            }
+            const s16 overflow = gSaveContext.health - healthLimit;
             gSaveContext.health = healthLimit;
+            if (gSaveContext.ship.tesseractEnabled) {
+                // Put the unused part of this pulse and the remaining healing into reserve health.
+                Tesseract_LeadHealthChange(gSaveContext.healthAccumulator + overflow);
+            }
             osSyncPrintf("S_Private.now_life=%d  S_Private.max_life=%d\n", gSaveContext.health,
                          gSaveContext.healthCapacity);
             gSaveContext.healthAccumulator = 0;

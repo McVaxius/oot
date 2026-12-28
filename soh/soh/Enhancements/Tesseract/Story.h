@@ -7,8 +7,29 @@
 extern "C" {
 #endif
 
+typedef struct {
+    const char* region;
+    const char* clue;
+    const char* objective;
+    u8 progress;
+    u8 total;
+} TesseractRumorInfo;
+
+enum { TESS_RECRUIT_QUEST_HIDDEN, TESS_RECRUIT_QUEST_DISCOVERED, TESS_RECRUIT_QUEST_COMPLETE = 0xFF };
+u8 Tesseract_RecruitQuestStep(u8 recruit);
+bool Tesseract_DiscoverRecruitQuest(PlayState* play, u8 recruit);
+bool Tesseract_AdvanceRecruitQuest(PlayState* play, u8 recruit, u8 expectedStep);
+bool Tesseract_CompleteRecruitQuest(PlayState* play, u8 recruit, u8 expectedStep);
+bool Tesseract_CanInteractRecruitQuest(PlayState* play);
+bool Tesseract_ShowRecruitQuestText(PlayState* play, const char* text);
+void Tesseract_OfferRecruitQuestTalk(PlayState* play, Actor* actor, u8 recruit, u8 expectedStep, const char* text,
+                                    bool advanceOnClose);
+bool Tesseract_SpawnRecruitQuestSign(PlayState* play, u8 recruit, u8 expectedStep, Vec3f pos, s16 yaw, const char* text,
+                                    bool advanceOnClose);
+Actor* Tesseract_FindRecruitQuestSign(PlayState* play, u8 recruit, u8 expectedStep);
 size_t Tesseract_GetRumorCount(void);
 const char* Tesseract_GetRumor(size_t index);
+bool Tesseract_GetRumorInfo(size_t index, TesseractRumorInfo* out);
 unsigned Tesseract_NaviHeardCount(void);
 unsigned Tesseract_NaviKnownCount(void);
 const char* Tesseract_NaviMemoryName(unsigned index);
@@ -35,6 +56,8 @@ void Tesseract_CompanionSawGuardBreak(PlayState* play, Actor* target);
 bool Tesseract_NaviWarn(PlayState* play, Actor* threat, const char* line);
 void Tesseract_StoryNamedPack(PlayState* play, Actor* lead, bool swift, const char* warning);
 void Tesseract_StoryDungeonEvent(PlayState* play, Actor* subject, u8 cue);
+enum { TESS_STORY_PARTY_RETURNED, TESS_STORY_MARKET_SHORTAGE, TESS_STORY_MARKET_RESTOCKED };
+void Tesseract_StoryRegionalOutcome(PlayState* play, Actor* subject, u8 cue);
 
 #ifdef __cplusplus
 }

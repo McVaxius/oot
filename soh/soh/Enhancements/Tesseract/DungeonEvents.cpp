@@ -1,11 +1,14 @@
 #include "DungeonEvents.h"
+#include "Campaign.h"
 #include "Companions.h"
 #include "Darunia.h"
+#include "Gear.hpp"
 #include "Progression.h"
 #include "Story.h"
 #include "Wallet.h"
 #include "soh/ActorDB.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Enhancements/custom-message/CustomMessageManager.h"
 #include "soh/Enhancements/nametag.h"
 #include "soh/Notification/Notification.h"
 #include "soh/ResourceManagerHelpers.h"
@@ -17,6 +20,8 @@
 
 extern "C" {
 #include "global.h"
+#include "objects/gameplay_keep/gameplay_keep.h"
+#include "objects/object_box/object_box.h"
 #include "objects/object_dekunuts/object_dekunuts.h"
 #include "objects/object_sd/object_sd.h"
 #include "objects/object_skb/object_skb.h"
@@ -24,24 +29,58 @@ extern PlayState* gPlayState;
 }
 
 namespace {
-enum Slot : u8 { Goblin, Rescue, Underway, NoEvent };
-enum Outcome : u8 { Available, Active, Won, Lost };
-enum Role : s16 { First, Second, Friend };
+using Slot = u8;
+enum Kind : u8 { Goblin, Rescue, Underway, Cache, Delver, Campsite };
+constexpr Slot NoEvent = TESS_EVENT_COUNT;
+constexpr u8 Available = TESS_EVENT_AVAILABLE;
+constexpr u8 Active = TESS_EVENT_ACTIVE;
+constexpr u8 Won = TESS_EVENT_WON;
+constexpr u8 Lost = TESS_EVENT_LOST;
+enum Role : s16 { First, Second, Friend, Marker };
 struct EventRoom {
     s16 scene;
     s8 room;
     Vec3f center;
-    const char* description;
 };
 
 constexpr EventRoom Rooms[] = {
-    { SCENE_FOREST_TEMPLE, 0, { 100, 309, 350 }, "A loot goblin is eyeing your purse." },
-    { SCENE_FIRE_TEMPLE, 0, { -100, 200, 12 }, "A traveler is cornered. Drive off the monsters." },
-    { SCENE_JABU_JABU, 9, { 1680, -340, -4797 }, "A guard is fighting off monsters. You can join in." },
+    { SCENE_FOREST_TEMPLE, 0, { 100, 309, 350 } },
+    { SCENE_FIRE_TEMPLE, 0, { -100, 200, 12 } },
+    { SCENE_JABU_JABU, 9, { 1680, -340, -4797 } },
 };
-constexpr EventRoom LegacyUnderwayRoom = { SCENE_FOREST_TEMPLE, 6, { 155, 467, -3222 },
-                                           Rooms[Underway].description };
+constexpr EventRoom LegacyUnderwayRoom = { SCENE_FOREST_TEMPLE, 6, { 155, 467, -3222 } };
+
+struct Placement {
+    Kind kind;
+    const char* name;
+    const char* opening;
+    u8 region = TESS_GEAR_REGION_COUNT;
+    u8 claim = 0;
+};
+constexpr Placement Placements[] = {
+    { Goblin, "Loot goblin", "A loot goblin is eyeing your purse." },
+    { Rescue, "Traveler", "A traveler is cornered. Drive off the monsters." },
+    { Underway, "Guard", "A guard is fighting off monsters. You can join in." },
+    { Rescue, "Garden scout", "The garden scout is pinned against the wall." },
+    { Cache, "Gardener's cache", "A sealed cache lies beside the garden walk.", TESS_GEAR_FOREST, 104 },
+    { Campsite, "Root shelter", "Someone left a message at the root shelter." },
+    { Goblin, "Cart-track goblin", "A goblin is waiting on the cart track." },
+    { Underway, "Carter", "A carter is fighting to protect the loading bay." },
+    { Delver, "Injured carter", "A carter near the lift needs medicine or an escort." },
+    { Goblin, "Slag-walkway goblin", "A goblin has slipped onto the slag walkway." },
+    { Cache, "Forge vault", "The lost shipment has a strange seal.", TESS_GEAR_FIRE, 105 },
+    { Rescue, "Dock diver", "Monsters have trapped a diver at the dock." },
+    { Delver, "Stranded diver", "A diver on the dry ledge needs a way back." },
+    { Campsite, "Spillway camp", "A note beside the spillway is dated years from now." },
+    { Underway, "Night watch", "A night-watch patrol is holding the crypt." },
+    { Cache, "Memorial cache", "The patrol left a sealed cache at the memorial.", TESS_GEAR_SHADOW, 106 },
+    { Delver, "Refuge guard", "A wounded caravan guard is waiting at the refuge." },
+    { Campsite, "Lookout camp", "The lookout left a note outside its own time." },
+};
+static_assert(ARRAY_COUNT(Placements) == TESS_EVENT_COUNT && TESS_EVENT_COUNT <= 32);
+static_assert(static_cast<int>(TESS_EVENT_COUNT) == TESS_DUNGEON_EVENT_SLOTS);
 constexpr u16 JabuUnderwayRules = 15;
+constexpr u16 EventTalk = 0x7F65;
 constexpr u8 GuardHealth = 12;
 constexpr u16 SmokeTicks = 50;
 constexpr u8 EnemyCount = 2;
@@ -64,7 +103,9 @@ struct EventActor {
 
 Slot current = NoEvent;
 s16 actorId = -1;
-Actor* actors[3]{};
+Actor* actors[4]{};
+bool eventTalkAccepted = false;
+s8 eventChoice = -1;
 struct ShieldDraw {
     u32 frame;
     s32 acCountBeforeDraw;
@@ -86,14 +127,62 @@ DamageTable damageTable = { {
     2, 4, 3, 3, 0, 0, 1, 4, 2, 2, 8, 4, 1, 2, 5, 1,
 } };
 
-const EventRoom& RoomFor(Slot slot) {
-    if (slot == Underway && gSaveContext.ship.tesseract.rulesVersion < JabuUnderwayRules) return LegacyUnderwayRoom;
+bool Is(Kind kind) {
+    return current != NoEvent && Placements[current].kind == kind;
+}
+
+u32 EventBit(Slot slot) {
+    return u32{1} << slot;
+}
+
+bool Participated(Slot slot) {
+    return (gSaveContext.ship.tesseract.eventParticipation & EventBit(slot)) != 0;
+}
+
+void MarkParticipation(Slot slot) {
+    gSaveContext.ship.tesseract.eventParticipation |= EventBit(slot);
+}
+
+u32& Stolen(Slot slot) {
+    auto& save = gSaveContext.ship.tesseract;
+    if (slot == TESS_EVENT_FOREST_GOBLIN) return save.goblinStolen;
+    return save.dungeonEventStolen[slot == TESS_EVENT_CART_GOBLIN ? 0 : 1];
+}
+
+const EventRoom& LegacyRoom(Slot slot) {
+    if (slot == TESS_EVENT_JABU_UNDERWAY && gSaveContext.ship.tesseract.rulesVersion < JabuUnderwayRules) {
+        return LegacyUnderwayRoom;
+    }
     return Rooms[slot];
 }
 
-bool InRoom(const PlayState* play, Slot slot) {
-    const auto& room = RoomFor(slot);
-    return play && play->sceneNum == room.scene && play->roomCtx.curRoom.num == room.room;
+bool EventPosition(PlayState* play, Slot slot, Vec3f& position) {
+    if (!play || slot >= TESS_EVENT_COUNT) return false;
+    if (slot >= ARRAY_COUNT(Rooms)) return Tesseract_BranchEventPosition(play, slot, &position);
+    const auto& room = LegacyRoom(slot);
+    position = room.center;
+    return play->sceneNum == room.scene && play->roomCtx.curRoom.num == room.room;
+}
+
+bool InRoom(PlayState* play, Slot slot) {
+    Vec3f position;
+    return EventPosition(play, slot, position);
+}
+
+bool EventGrounded(PlayState* play, Vec3f& position) {
+    if (current >= ARRAY_COUNT(Rooms)) return Tesseract_BranchSafeGround(play, &position);
+    Vec3f ray = position;
+    ray.y += 42.0f;
+    CollisionPoly* poly;
+    s32 bg;
+    const f32 floor = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bg, &ray);
+    if (!poly || ray.y - floor > 77.0f || poly->normal.y < 0x4000) return false;
+    position.y = floor;
+    return true;
+}
+
+bool EventDestination(PlayState* play, Vec3f& position) {
+    return Tesseract_BranchEventDestination(play, current, &position);
 }
 
 bool Close(const Vec3f& a, const Vec3f& b, f32 distance) {
@@ -127,7 +216,8 @@ bool Step(PlayState* play, Actor& actor, Vec3f goal, f32 speed) {
 }
 
 bool MovedAway(Actor& actor) {
-    return !Close(actor.world.pos, RoomFor(current).center, current == Goblin ? 145.0f : 125.0f);
+    Vec3f position;
+    return EventPosition(gPlayState, current, position) && !Close(actor.world.pos, position, Is(Goblin) ? 145.0f : 125.0f);
 }
 
 void SetTag(Actor* actor, const char* label, u8 y) {
@@ -137,20 +227,27 @@ void SetTag(Actor* actor, const char* label, u8 y) {
 void RefreshTags() {
     NameTag_RemoveAllByTag(EventTag);
     auto& save = gSaveContext.ship.tesseract;
-    if (current == Goblin && actors[First]) {
-        const bool smoke = (save.eventParticipation & 1u) && save.eventClock[Goblin] <= SmokeTicks;
-        SetTag(actors[First], smoke ? "Loot goblin - Escaping!" : "Loot goblin", 48);
-    } else if (current != NoEvent && actors[Friend]) {
-        const std::string name = current == Rescue ? "Traveler" : "Guard";
+    if (Is(Goblin) && actors[First]) {
+        const bool smoke = Participated(current) && save.eventClock[current] <= SmokeTicks;
+        const std::string label = std::string(Placements[current].name) + (smoke ? " - Escaping!" : "");
+        SetTag(actors[First], label.c_str(), 48);
+    } else if ((Is(Rescue) || Is(Underway)) && actors[Friend]) {
+        const std::string name = Placements[current].name;
         const std::string label = name + "  " + std::to_string(save.eventHealth[current]) + "/" +
                                   std::to_string(GuardHealth);
         SetTag(actors[Friend], label.c_str(), 68);
+    } else if (current != NoEvent && actors[Marker]) {
+        SetTag(actors[Marker], Is(Campsite) && Participated(current) ? "Stashed supplies" : Placements[current].name, 45);
+    } else if (Is(Delver) && actors[Friend]) {
+        SetTag(actors[Friend], Placements[current].name, 68);
     }
 }
 
 void RemoveActors() {
     current = NoEvent;
     shieldDraw = {};
+    eventTalkAccepted = false;
+    eventChoice = -1;
     NameTag_RemoveAllByTag(EventTag);
     for (Actor*& actor : actors) {
         Actor* member = actor;
@@ -163,20 +260,31 @@ void Resolve(PlayState* play, bool won) {
     auto& save = gSaveContext.ship.tesseract;
     const Slot slot = current;
     if (slot == NoEvent || save.dungeonEventState[slot] != Active) return;
-    save.dungeonEventState[slot] = won ? Won : Lost;
+    const Kind kind = Placements[slot].kind;
+    const bool helped = Participated(slot);
+    save.dungeonEventState[slot] = !won ? Lost : kind == Underway && !helped && slot >= ARRAY_COUNT(Rooms)
+                                                ? static_cast<u8>(TESS_EVENT_UNASSISTED) : Won;
     save.eventClock[slot] = 0;
-    if (won && (slot != Underway || (save.eventParticipation & (1u << slot)))) {
-        const s64 payout = slot == Goblin && save.goblinStolen ? 5 * static_cast<s64>(save.goblinStolen) :
-                           slot == Goblin ? 15 : slot == Rescue ? 30 : 40;
+    if (won && kind == Cache) {
+        Tesseract_AwardEncounterXP(12);
+        TesseractGear::AwardFight(play, TesseractGear::FightReward::Miniboss, Placements[slot].claim,
+                                  Placements[slot].region);
+        Notification::Emit({ .message = "The curse is broken. Cache recovered, +12 XP." });
+    } else if (won && (kind != Underway || helped)) {
+        const s64 stolen = kind == Goblin ? Stolen(slot) : 0;
+        const s64 payout = stolen ? 5 * stolen : kind == Goblin ? 15 : kind == Rescue ? 30 :
+                           kind == Campsite ? 20 : kind == Delver ? 35 : 40;
         const s32 paid = Tesseract_ChangeRupees(payout);
-        const u32 xp = slot == Goblin ? 5 : 10;
+        const u32 xp = kind == Goblin || kind == Campsite ? 5 : 10;
         Tesseract_AwardEncounterXP(xp);
-        Notification::Emit({ .message = std::string(slot == Goblin ? "Goblin caught" : "Help rewarded") +
+        Notification::Emit({ .message = std::string(kind == Goblin ? "Goblin caught" : kind == Campsite ?
+                                        "Stashed supplies recovered" : kind == Delver ? "Delver safe" : "Help rewarded") +
                                         "  +" + std::to_string(paid) + " rupees, +" + std::to_string(xp) + " XP" });
     } else if (won) {
         Notification::Emit({ .message = "The guard won the fight." });
     } else {
-        Notification::Emit({ .message = slot == Goblin ? "The loot goblin escaped." : "The rescue failed." });
+        Notification::Emit({ .message = kind == Goblin ? "The loot goblin escaped." : kind == Cache ?
+                                        "You left the ambush." : "The rescue failed." });
     }
     RemoveActors();
     Play_PerformSave(play);
@@ -185,18 +293,18 @@ void Resolve(PlayState* play, bool won) {
 void UpdateGoblin(PlayState* play, EventActor& member, Actor& link) {
     auto& save = gSaveContext.ship.tesseract;
     Actor& actor = member.actor;
-    auto& clock = save.eventClock[Goblin];
-    if (!(save.eventParticipation & 1u)) {
+    auto& clock = save.eventClock[current];
+    if (!Participated(current)) {
         if (Close(actor.world.pos, link.world.pos, 34.0f) && Visible(play, actor, link)) {
             const u32 purse = Tesseract_GetRupees();
             const u64 limit = 20 + 5 * static_cast<u64>(save.cycle);
             const u32 theft = purse ? static_cast<u32>(std::min<u64>(limit, std::max<u32>(1, purse / 100))) : 0;
-            save.goblinStolen = static_cast<u32>(-Tesseract_ChangeRupees(-static_cast<s64>(theft)));
-            save.eventParticipation |= 1u;
+            Stolen(current) = static_cast<u32>(-Tesseract_ChangeRupees(-static_cast<s64>(theft)));
+            MarkParticipation(current);
             clock = 220;
             Play_PerformSave(play);
-            if (save.goblinStolen) {
-                Notification::Emit({ .message = "Loot goblin stole " + std::to_string(save.goblinStolen) + " rupees." });
+            if (Stolen(current)) {
+                Notification::Emit({ .message = "Loot goblin stole " + std::to_string(Stolen(current)) + " rupees." });
             }
         } else {
             const Vec3f goal = MovedAway(actor) ? actor.home.pos : link.world.pos;
@@ -205,7 +313,7 @@ void UpdateGoblin(PlayState* play, EventActor& member, Actor& link) {
         }
         return;
     }
-    if (save.goblinStolen) Tesseract_StoryDungeonEvent(play, &actor, 0);
+    if (Stolen(current)) Tesseract_StoryDungeonEvent(play, &actor, 0);
     if (clock == 0) {
         Resolve(play, false);
         return;
@@ -259,7 +367,7 @@ bool ShieldBlocksGuardStrike(PlayState* play, EventActor& member) {
 
 void RecordDrawnShield() {
     PlayState* play = gPlayState;
-    if (current != Underway || !Tesseract_FieldActive(play) || !InRoom(play, Underway)) return;
+    if (!Is(Underway) || !Tesseract_FieldActive(play) || !InRoom(play, current)) return;
     const auto& collision = play->colChkCtx;
     if (shieldDraw.acCountBeforeDraw >= collision.colACCount) return;
     // Follow the shield's actual AC registration. A skipped actor update can leave old entries in the list.
@@ -285,9 +393,9 @@ void HurtFriend(PlayState* play, Actor& ally) {
 void UpdateAttacker(PlayState* play, EventActor& member, Actor& link) {
     Actor& actor = member.actor;
     Actor* ally = actors[Friend];
-    if (!ally || !ally->update) return;
-    Tesseract_StoryDungeonEvent(play, ally, 2);
-    Actor& target = member.aggro > 0 ? link : *ally;
+    if (!Is(Cache) && (!ally || !ally->update)) return;
+    if (ally) Tesseract_StoryDungeonEvent(play, ally, 2);
+    Actor& target = !ally || member.aggro > 0 ? link : *ally;
     if (member.aggro > 0) --member.aggro;
     if (member.cooldown > 0) --member.cooldown;
     if (member.windup > 0) {
@@ -295,8 +403,8 @@ void UpdateAttacker(PlayState* play, EventActor& member, Actor& link) {
             if (&target == &link) {
                 PositionStrike(member);
                 CollisionCheck_SetAT(play, &play->colChkCtx, &member.attack.base);
-            } else if (current == Underway && ShieldBlocksGuardStrike(play, member)) {
-                gSaveContext.ship.tesseract.eventParticipation |= 1u << Underway;
+            } else if (Is(Underway) && ShieldBlocksGuardStrike(play, member)) {
+                MarkParticipation(current);
             } else {
                 HurtFriend(play, *ally);
             }
@@ -307,7 +415,7 @@ void UpdateAttacker(PlayState* play, EventActor& member, Actor& link) {
         actor.shape.rot.y = Actor_WorldYawTowardActor(&actor, &target);
         if (member.cooldown == 0) {
             member.windup = 13;
-            member.cooldown = current == Rescue ? 36 : 56;
+            member.cooldown = Is(Rescue) ? 36 : 56;
             Animate(member, gStalchildAttackingAnim, false);
         } else if (member.cooldown < 20) {
             Animate(member, gStalchildWalkingAnim, true);
@@ -324,7 +432,7 @@ void UpdateFriend(PlayState* play, EventActor& member) {
     if (!target || !target->update) return;
     Actor& actor = member.actor;
     actor.shape.rot.y = Actor_WorldYawTowardActor(&actor, target);
-    if (current != Underway) return;
+    if (!Is(Underway)) return;
     if (member.cooldown > 0) --member.cooldown;
     if (member.windup > 0) {
         if (--member.windup == 0 && Close(actor.world.pos, target->world.pos, 62.0f) && Visible(play, actor, *target)) {
@@ -347,8 +455,21 @@ void UpdateFriend(PlayState* play, EventActor& member) {
 
 void Init(Actor* actor, PlayState* play) {
     auto& member = *reinterpret_cast<EventActor*>(actor);
+    if (actor->params == Marker) {
+        const bool chest = Is(Cache) || Participated(current);
+        Actor_SetScale(actor, chest ? 0.01f : 0.007f);
+        Actor_SetFocus(actor, 22.0f);
+        if (chest) {
+            member.animation = gTreasureChestAnim_000128;
+            auto* skeleton = reinterpret_cast<SkeletonHeader*>(const_cast<char*>(gTreasureChestSkel));
+            auto* animation = reinterpret_cast<AnimationHeader*>(const_cast<char*>(member.animation));
+            SkelAnime_Init(play, &member.skeleton, skeleton, animation, member.joints, member.morph, 5);
+            Animation_Change(&member.skeleton, animation, 0.0f, 0.0f, 0.0f, ANIMMODE_ONCE, 0.0f);
+        }
+        return;
+    }
     const bool friendly = actor->params == Friend;
-    const bool goblin = current == Goblin;
+    const bool goblin = Is(Goblin);
     const char* skeleton = friendly ? gEnHeishiSkel : goblin ? gDekuNutsSkel : gStalchildSkel;
     member.animation = friendly ? gEnHeishiIdleAnim : goblin ? gDekuNutsStandAnim : gStalchildWalkingAnim;
     SkelAnime_Init(play, &member.skeleton, reinterpret_cast<SkeletonHeader*>(const_cast<char*>(skeleton)),
@@ -360,29 +481,77 @@ void Init(Actor* actor, PlayState* play) {
     actor->targetMode = 3;
     if (friendly) return;
     actor->flags |= ACTOR_FLAG_HOSTILE | ACTOR_FLAG_ATTENTION_ENABLED;
-    actor->colChkInfo.health = goblin ? gSaveContext.ship.tesseract.eventHealth[Goblin] : 6;
+    const auto& save = gSaveContext.ship.tesseract;
+    const u8 shift = actor->params == Second ? 8 : 0;
+    const u8 health = static_cast<u8>(save.dungeonEventEnemyHealth[current] >> shift);
+    actor->colChkInfo.health = goblin ? save.eventHealth[current] : current < ARRAY_COUNT(Rooms)
+                                                          ? static_cast<u8>(Tesseract_ScaleRuleValue(6, TESS_RULE_HEALTH))
+                                                          : health;
     actor->colChkInfo.damageTable = &damageTable;
     actor->colChkInfo.mass = MASS_IMMOVABLE;
     Collider_InitCylinder(play, &member.body);
     Collider_SetCylinder(play, &member.body, actor, &hurtbox);
     Collider_InitCylinder(play, &member.attack);
     Collider_SetCylinder(play, &member.attack, actor, &hitbox);
+    member.attack.info.toucher.damage = static_cast<u8>(Tesseract_ScaleRuleValue(hitbox.info.toucher.damage,
+                                                                               TESS_RULE_DAMAGE));
 }
 
 void Destroy(Actor* actor, PlayState* play) {
     auto& member = *reinterpret_cast<EventActor*>(actor);
-    ResourceMgr_UnregisterSkeleton(&member.skeleton);
-    if (actor->params != Friend) {
+    if (member.animation) ResourceMgr_UnregisterSkeleton(&member.skeleton);
+    if (actor->params == First || actor->params == Second) {
         Collider_DestroyCylinder(play, &member.body);
         Collider_DestroyCylinder(play, &member.attack);
     }
     for (Actor*& item : actors) if (item == actor) item = nullptr;
 }
 
+void OfferEventTalk(PlayState* play, Actor* actor) {
+    if (actor->textId == EventTalk && Actor_ProcessTalkRequest(actor, play)) {
+        eventTalkAccepted = true;
+        return;
+    }
+    if (Tesseract_FieldActive(play) && play->msgCtx.msgMode == MSGMODE_NONE &&
+        Visible(play, GET_PLAYER(play)->actor, *actor) && Actor_OfferTalk(actor, play, 74.0f)) {
+        actor->textId = EventTalk;
+    }
+}
+
+void UpdateDelver(PlayState* play, EventActor& member) {
+    Actor& actor = member.actor;
+    if (!Participated(current)) {
+        OfferEventTalk(play, &actor);
+        SkelAnime_Update(&member.skeleton);
+        return;
+    }
+    Vec3f destination;
+    if (!Tesseract_FieldActive(play) || !EventDestination(play, destination)) return;
+    const auto& lead = GET_PLAYER(play)->actor;
+    if (Close(actor.world.pos, destination, 42.0f) && Close(lead.world.pos, destination, 115.0f)) {
+        Resolve(play, true);
+        return;
+    }
+    const bool walking = !Close(actor.world.pos, lead.world.pos, 30.0f) &&
+                         Close(actor.world.pos, lead.world.pos, 140.0f) && Visible(play, actor, lead) &&
+                         Step(play, actor, lead.world.pos, 2.2f);
+    Animate(member, walking ? gEnHeishiWalkAnim : gEnHeishiIdleAnim, true);
+    SkelAnime_Update(&member.skeleton);
+    Actor_SetFocus(&actor, 55.0f);
+}
+
 void Update(Actor* actor, PlayState* play) {
     if (current == NoEvent || !InRoom(play, current)) return;
-    if (!Tesseract_FieldActive(play)) return;
     auto& member = *reinterpret_cast<EventActor*>(actor);
+    if (actor->params == Marker) {
+        OfferEventTalk(play, actor);
+        return;
+    }
+    if (actor->params == Friend && Is(Delver)) {
+        UpdateDelver(play, member);
+        return;
+    }
+    if (!Tesseract_FieldActive(play)) return;
     auto& save = gSaveContext.ship.tesseract;
     if (actor->params == Friend) {
         UpdateFriend(play, member);
@@ -391,7 +560,7 @@ void Update(Actor* actor, PlayState* play) {
     }
     const bool hit = (member.body.base.acFlags & AC_HIT) != 0;
     const bool damaged = actor->colChkInfo.damage > 0;
-    const bool interrupted = hit && current == Underway && member.windup > 0 &&
+    const bool interrupted = hit && Is(Underway) && member.windup > 0 &&
                              play->gameplayFrames - member.bodyRegistrationFrame == 1u && member.body.info.acHitInfo &&
                              member.body.info.acHitInfo->toucher.dmgFlags == DMG_DEKU_NUT;
     if (hit && (damaged || interrupted)) {
@@ -400,19 +569,24 @@ void Update(Actor* actor, PlayState* play) {
         member.aggro = 75;
         member.windup = 0;
         Actor_SetColorFilter(actor, 0x4000, 255, 0, member.flinch);
-        if (current == Goblin) {
-            save.eventHealth[Goblin] = actor->colChkInfo.health;
-            if ((save.eventParticipation & 1u) && save.eventClock[Goblin] <= SmokeTicks) {
-                save.eventClock[Goblin] = SmokeTicks + 45;
+        if (Is(Goblin)) {
+            save.eventHealth[current] = actor->colChkInfo.health;
+            if (Participated(current) && save.eventClock[current] <= SmokeTicks) {
+                save.eventClock[current] = SmokeTicks + 45;
                 RefreshTags();
                 Notification::Emit({ .message = "Smoke interrupted." });
             }
         } else {
-            save.eventParticipation |= 1u << current;
+            MarkParticipation(current);
         }
     }
+    if (!Is(Goblin) && current >= ARRAY_COUNT(Rooms)) {
+        auto& pool = save.dungeonEventEnemyHealth[current];
+        const u8 shift = actor->params == Second ? 8 : 0;
+        pool = static_cast<u16>((pool & ~(0xFFu << shift)) | (static_cast<u16>(actor->colChkInfo.health) << shift));
+    }
     if (!actor->colChkInfo.health) {
-        if (current == Goblin || ++save.eventDefeats[current] >= EnemyCount) {
+        if (Is(Goblin) || ++save.eventDefeats[current] >= EnemyCount) {
             Resolve(play, true);
         } else {
             actors[actor->params] = nullptr;
@@ -426,8 +600,8 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (member.flinch > 0) {
         --member.flinch;
-        Animate(member, current == Goblin ? gDekuNutsDamageAnim : gStalchildDamagedAnim, false);
-    } else if (current == Goblin) {
+        Animate(member, Is(Goblin) ? gDekuNutsDamageAnim : gStalchildDamagedAnim, false);
+    } else if (Is(Goblin)) {
         UpdateGoblin(play, member, GET_PLAYER(play)->actor);
     } else {
         UpdateAttacker(play, member, GET_PLAYER(play)->actor);
@@ -439,34 +613,42 @@ void Update(Actor* actor, PlayState* play) {
     }
 }
 
+s32 DrawCacheLimb(PlayState*, s32 limb, Gfx** displayList, Vec3f*, Vec3s*, void*) {
+    if (limb == 1) *displayList = (Gfx*)gTreasureChestChestFrontDL;
+    if (limb == 3) *displayList = (Gfx*)gTreasureChestChestSideAndLidDL;
+    return false;
+}
+
 void Draw(Actor* actor, PlayState* play) {
     auto& member = *reinterpret_cast<EventActor*>(actor);
+    if (actor->params == Marker && !member.animation) {
+        Gfx_DrawDListOpa(play, (Gfx*)gSignRectangularDL);
+        return;
+    }
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
-    SkelAnime_DrawSkeletonOpa(play, &member.skeleton, nullptr, nullptr, actor);
+    SkelAnime_DrawSkeletonOpa(play, &member.skeleton, actor->params == Marker ? DrawCacheLimb : nullptr,
+                             nullptr, actor);
 }
 
 bool Spawn(PlayState* play, Role role, Vec3f pos) {
-    CollisionPoly* poly;
-    s32 bg;
-    pos.y += 42.0f;
-    const f32 floor = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bg, &pos);
-    if (!poly || pos.y - floor > 77.0f || poly->normal.y < 0x4000) return false;
-    actors[role] = Actor_Spawn(&play->actorCtx, play, actorId, pos.x, floor, pos.z, 0, 0, 0, role);
+    if (!EventGrounded(play, pos)) return false;
+    actors[role] = Actor_Spawn(&play->actorCtx, play, actorId, pos.x, pos.y, pos.z, 0, 0, 0, role);
     return actors[role] && actors[role]->update;
 }
 
 bool Roll(Slot slot) {
     const auto& save = gSaveContext.ship.tesseract;
+    if (slot >= ARRAY_COUNT(Rooms)) return true; // The branch is the discovery gate at each expansion site.
     const u16 campaignRules = std::min<u16>(save.rulesVersion, 2);
     // The Underway offer keeps its original seed salt when its placement changes.
-    const s16 scene = slot == Underway ? LegacyUnderwayRoom.scene : Rooms[slot].scene;
+    const s16 scene = slot == TESS_EVENT_JABU_UNDERWAY ? LegacyUnderwayRoom.scene : Rooms[slot].scene;
     std::minstd_rand rng(save.seed + 4099u * save.cycle + 131u * campaignRules +
                          65537u * (slot + 1u) + 65521u * scene + 31337u * 3u);
     rng.discard(1);
     return rng() % 100 < 30;
 }
 
-void Start(PlayState* play, Slot slot) {
+void Start(PlayState* play, Slot slot, Vec3f center) {
     auto& save = gSaveContext.ship.tesseract;
     if (actorId < 0) {
         ActorDBInit entry = { "Tesseract_DungeonEvent", "Optional dungeon event", -1, ACTORCAT_NPC,
@@ -475,55 +657,183 @@ void Start(PlayState* play, Slot slot) {
         actorId = ActorDB::Instance->AddEntry(entry).entry.id;
     }
     const bool fresh = save.dungeonEventState[slot] == Available;
-    if (fresh) save.eventHealth[slot] = slot == Goblin ? 6 : GuardHealth;
     current = slot;
-    const auto& room = RoomFor(slot);
-    const Vec3f c = room.center;
-    bool spawned = Spawn(play, First, { c.x - 38, c.y, c.z + 30 });
-    if (slot != Goblin) {
-        if (!save.eventDefeats[slot]) spawned = spawned && Spawn(play, Second, { c.x + 34, c.y, c.z + 32 });
-        spawned = spawned && Spawn(play, Friend, c);
+    bool spawned;
+    if (Is(Delver)) {
+        spawned = Spawn(play, Friend, center);
+    } else if (Is(Campsite) || (Is(Cache) && fresh)) {
+        spawned = Spawn(play, Marker, center);
+    } else {
+        if (fresh) {
+            const auto health = static_cast<u8>(Tesseract_ScaleRuleValue(6, TESS_RULE_HEALTH));
+            save.eventHealth[slot] = Is(Goblin) ? health : GuardHealth;
+            save.dungeonEventEnemyHealth[slot] = static_cast<u16>(health | (health << 8));
+        }
+        const auto pool = save.dungeonEventEnemyHealth[slot];
+        const bool legacy = slot < ARRAY_COUNT(Rooms);
+        const Vec3f first{ center.x - 38, center.y, center.z + 30 };
+        const Vec3f second{ center.x + 34, center.y, center.z + 32 };
+        spawned = (legacy || Is(Goblin) || (pool & 0xFF)) ? Spawn(play, First, first) : true;
+        if (!Is(Goblin)) {
+            const bool needsSecond = legacy ? !save.eventDefeats[slot] : (pool >> 8) != 0;
+            if (needsSecond) spawned = spawned && Spawn(play, Second, second);
+            if (Is(Rescue) || Is(Underway)) spawned = spawned && Spawn(play, Friend, center);
+        }
     }
     if (!spawned) {
         RemoveActors();
         return;
     }
-    save.dungeonEventState[slot] = Active;
+    if (!Is(Cache)) save.dungeonEventState[slot] = Active;
     RefreshTags();
-    Notification::Emit({ .message = room.description });
+    Notification::Emit({ .message = Is(Cache) && !fresh ? "Ambush! Defeat both guardians to recover the cache." :
+                                                          Placements[slot].opening });
+}
+
+std::string EventDialogue() {
+    const auto choose = CustomMessage::TWO_WAY_CHOICE();
+    if (Is(Cache)) return "A curse holds this cache shut.&" + choose + "%gBreak the seal&Leave it sealed%w";
+    if (Is(Delver)) {
+        return "Can you get me to safety?&" + CustomMessage::THREE_WAY_CHOICE() +
+               "%gEscort to safety&Give red potion&Leave%w";
+    }
+    if (Participated(current)) {
+        const char* opening = LINK_IS_CHILD ? "The note led you here. You'll understand&its date when you're older.&"
+                                           : "These supplies survived the years.&";
+        return opening + choose + "%gTake the supplies&Leave them%w";
+    }
+    switch (current) {
+        case TESS_EVENT_ROOT_CAMPSITE:
+            return "A scout's note from another year.&'Look west along the garden wall.'&" + choose +
+                   "%gRemember the clue&Leave%w";
+        case TESS_EVENT_SPILLWAY_CAMPSITE:
+            return "This diver's note is dated years away.&'Follow the west ledge to the north.'&" + choose +
+                   "%gRemember the clue&Leave%w";
+        default:
+            return "A future traveler left these words.&'Follow this wall back toward the entrance.'&" + choose +
+                   "%gRemember the clue&Leave%w";
+    }
+}
+
+bool GiveMedicine(PlayState* play) {
+    auto* items = gSaveContext.inventory.items;
+    auto* bottle = std::find(items + SLOT_BOTTLE_1, items + SLOT_BOTTLE_4 + 1, ITEM_POTION_RED);
+    if (bottle == items + SLOT_BOTTLE_4 + 1) return false;
+    const auto slot = static_cast<u8>(bottle - items);
+    *bottle = ITEM_BOTTLE;
+    auto& equips = gSaveContext.equips;
+    for (u8 i = 0; i < ARRAY_COUNT(equips.cButtonSlots); ++i) {
+        if (equips.cButtonSlots[i] != slot) continue;
+        equips.buttonItems[i + 1] = ITEM_BOTTLE;
+        Interface_LoadItemIcon1(play, static_cast<u16>(i + 1));
+    }
+    if (Tesseract_RedPotionStock() == 0) Tesseract_AssignRedPotion(false);
+    return true;
+}
+
+void CommitChoice(PlayState* play, s8 choice) {
+    if (Is(Delver) && choice == 1) {
+        if (GiveMedicine(play)) Resolve(play, true);
+        else Notification::Emit({ .message = "You have no red potion. You can still escort the delver." });
+        return;
+    }
+    if (choice != 0) return;
+    if (Is(Delver)) {
+        MarkParticipation(current);
+        Notification::Emit({ .message = "Stay beside the delver and walk to the safe landing." });
+        Play_PerformSave(play);
+    } else if (Is(Campsite)) {
+        if (Participated(current)) {
+            Resolve(play, true);
+        } else {
+            MarkParticipation(current);
+            RemoveActors();
+            Play_PerformSave(play);
+        }
+    } else if (Is(Cache)) {
+        const Slot slot = current;
+        Vec3f center;
+        if (!EventPosition(play, slot, center)) return;
+        auto& save = gSaveContext.ship.tesseract;
+        const auto health = static_cast<u8>(Tesseract_ScaleRuleValue(6, TESS_RULE_HEALTH));
+        save.dungeonEventEnemyHealth[slot] = static_cast<u16>(health | (health << 8));
+        save.dungeonEventState[slot] = Active;
+        RemoveActors();
+        Start(play, slot, center);
+        if (current != slot) save.dungeonEventState[slot] = Available;
+        else Play_PerformSave(play);
+    }
 }
 
 void Tick() {
     PlayState* play = gPlayState;
     if (!play || !gSaveContext.ship.tesseractEnabled || play->roomCtx.status) return;
     auto& save = gSaveContext.ship.tesseract;
-    if (current != NoEvent && !InRoom(play, current)) {
-        if (current == Goblin && !(save.eventParticipation & 1u)) {
-            save.dungeonEventState[Goblin] = Available;
+    Vec3f activeCenter;
+    const bool leftArea = current != NoEvent &&
+                          (!EventPosition(play, current, activeCenter) ||
+                           (current >= ARRAY_COUNT(Rooms) && !Is(Delver) && !Is(Campsite) &&
+                            save.dungeonEventState[current] == Active && Tesseract_FieldActive(play) &&
+                            !Close(GET_PLAYER(play)->actor.world.pos, activeCenter, 325.0f)));
+    if (leftArea) {
+        if ((Is(Goblin) && !Participated(current)) || save.dungeonEventState[current] == Available) {
+            save.dungeonEventState[current] = Available;
+            RemoveActors();
+        } else if (Is(Delver) || Is(Campsite)) {
             RemoveActors();
         } else {
             Resolve(play, false);
         }
     }
+    if (current != NoEvent && eventTalkAccepted && play->msgCtx.textId == EventTalk &&
+        Message_GetState(&play->msgCtx) == TEXT_STATE_CHOICE && Message_ShouldAdvance(play)) {
+        const u16 pressed = play->state.input[0].press.button;
+        eventChoice = (pressed & (BTN_A | BTN_CUP)) ? static_cast<s8>(play->msgCtx.choiceIndex) : -1;
+        eventTalkAccepted = false;
+        Message_CloseTextbox(play);
+    }
+    if (current != NoEvent && play->msgCtx.msgMode == MSGMODE_NONE) {
+        eventTalkAccepted = false;
+        const s8 choice = eventChoice;
+        eventChoice = -1;
+        if (choice >= 0) CommitChoice(play, choice);
+        if (current >= ARRAY_COUNT(Rooms) && current < NoEvent && Tesseract_FieldActive(play)) {
+            const auto* contact = actors[Marker] ? actors[Marker] : Is(Delver) ? actors[Friend] : nullptr;
+            if (contact && !Close(GET_PLAYER(play)->actor.world.pos, contact->world.pos, 245.0f)) RemoveActors();
+        }
+    }
     if (!Tesseract_FieldActive(play) || current != NoEvent || IS_CUTSCENE_LAYER ||
         ResourceMgr_IsSceneMasterQuest(play->sceneNum)) return;
     for (u8 i = 0; i < NoEvent; ++i) {
-        const Slot slot = static_cast<Slot>(i);
+        const Slot slot = i;
         auto& state = save.dungeonEventState[slot];
-        if (!InRoom(play, slot)) {
-            if (state == Active) state = slot == Goblin && !(save.eventParticipation & 1u) ? Available : Lost;
+        Vec3f center;
+        if (!EventPosition(play, slot, center)) {
+            if (i < ARRAY_COUNT(Rooms) && state == Active) {
+                state = slot == TESS_EVENT_FOREST_GOBLIN && !Participated(slot) ? Available : Lost;
+            }
             continue;
         }
-        const auto& room = RoomFor(slot);
+        if (Placements[slot].kind == Campsite && Participated(slot) &&
+            !Tesseract_BranchEventDestination(play, slot, &center)) continue;
         if (state >= Won || (state == Available && !Roll(slot)) ||
-            !Close(GET_PLAYER(play)->actor.world.pos, room.center, 165.0f)) continue;
+            !Close(GET_PLAYER(play)->actor.world.pos, center, 165.0f)) continue;
         // Jabu's native Boomerang chest records permanent clear after the Stingers die.
-        if (room.scene == SCENE_JABU_JABU && !Flags_GetClear(play, room.room)) return;
-        // Start after the native room fight so the event cannot delay an ordinary room-clear check.
-        for (Actor* actor = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; actor; actor = actor->next) {
-            if (actor->room == room.room && actor->update && (actor->init || actor->colChkInfo.health)) return;
+        const auto room = play->roomCtx.curRoom.num;
+        if (slot == TESS_EVENT_JABU_UNDERWAY && play->sceneNum == SCENE_JABU_JABU && !Flags_GetClear(play, room)) {
+            return;
         }
-        Start(play, slot);
+        // Start after the native room fight so the event cannot delay an ordinary room-clear check.
+        bool occupied = false;
+        for (Actor* actor = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; actor; actor = actor->next) {
+            if (actor->room != room || !actor->update || (!actor->init && !actor->colChkInfo.health)) continue;
+            if (i < ARRAY_COUNT(Rooms) || Close(actor->world.pos, center, 245.0f)) {
+                occupied = true;
+                break;
+            }
+        }
+        if (occupied) continue;
+        Start(play, slot, center);
         return;
     }
 }
@@ -531,8 +841,15 @@ void Tick() {
 void Register() {
     auto* gi = GameInteractor::Instance;
     gi->RegisterGameHook<GameInteractor::OnPlayerUpdate>(Tick);
+    gi->RegisterGameHook<GameInteractor::OnOpenText>([](u16* id, bool* loadDefault) {
+        if (*id != EventTalk || current == NoEvent || !(Is(Cache) || Is(Delver) || Is(Campsite))) return;
+        CustomMessage message(EventDialogue());
+        message.AutoFormat();
+        message.LoadIntoFont();
+        *loadDefault = false;
+    });
     gi->RegisterGameHook<GameInteractor::OnPlayDrawBegin>([] {
-        if (current != Underway || !gPlayState) return;
+        if (!Is(Underway) || !gPlayState) return;
         shieldDraw = {};
         shieldDraw.acCountBeforeDraw = gPlayState->colChkCtx.colACCount;
     });
@@ -540,6 +857,8 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
         current = NoEvent;
         shieldDraw = {};
+        eventTalkAccepted = false;
+        eventChoice = -1;
         for (Actor*& actor : actors) actor = nullptr;
         NameTag_RemoveAllByTag(EventTag);
     });
@@ -547,16 +866,34 @@ void Register() {
 static RegisterShipInitFunc init(Register);
 }
 
+extern "C" u8 Tesseract_DungeonEventOutcome(u8 placement) {
+    if (!gSaveContext.ship.tesseractEnabled || placement >= NoEvent) return Available;
+    const auto state = gSaveContext.ship.tesseract.dungeonEventState[placement];
+    return placement == TESS_EVENT_JABU_UNDERWAY && state == Won && !Participated(placement)
+               ? static_cast<u8>(TESS_EVENT_UNASSISTED) : state;
+}
+
+extern "C" bool Tesseract_DungeonEventOffered(u8 placement) {
+    return gSaveContext.ship.tesseractEnabled && placement < NoEvent &&
+           (gSaveContext.ship.tesseract.dungeonEventState[placement] != Available || Roll(placement));
+}
+
+extern "C" Actor* Tesseract_DungeonEventContact(u8 placement) {
+    auto* actor = current == placement && current < NoEvent ? actors[Friend] : nullptr;
+    return actor && actor->update && InRoom(gPlayState, current) ? actor : nullptr;
+}
+
 extern "C" bool Tesseract_IsEventTarget(const Actor* actor) {
-    return current != NoEvent && actor && actor->id == actorId && actor->params != Friend && actor->update &&
+    return current != NoEvent && actor && actor->id == actorId && (actor->params == First || actor->params == Second) &&
+           actors[actor->params] == actor && actor->update &&
            actor->colChkInfo.health;
 }
 
 extern "C" bool Tesseract_EventWindingUp(const Actor* actor) {
     if (!Tesseract_IsEventTarget(actor)) return false;
-    if (current != Goblin) return reinterpret_cast<const EventActor*>(actor)->windup > 0;
+    if (!Is(Goblin)) return reinterpret_cast<const EventActor*>(actor)->windup > 0;
     const auto& save = gSaveContext.ship.tesseract;
-    return (save.eventParticipation & 1u) && save.eventClock[Goblin] <= SmokeTicks;
+    return Participated(current) && save.eventClock[current] <= SmokeTicks;
 }
 
 extern "C" Actor* Tesseract_FindEventTarget(PlayState* play, Actor* origin) {

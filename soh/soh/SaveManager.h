@@ -39,6 +39,10 @@ typedef struct {
     u8 tesseractLead;
     u8 tesseractMode;
     char tesseractSeed[TESS_SEED_TEXT_SIZE];
+    TesseractDifficulty tesseractRules;
+    u32 tesseractCycle;
+    u32 tesseractClears;
+    bool tesseractCompleted;
 } SaveFileMetaInfo;
 
 typedef enum {
@@ -94,7 +98,7 @@ class SaveManager {
     void SaveGlobal();
     void LoadFile(int fileNum);
     bool SaveFile_Exist(int fileNum);
-    bool ReadClearedCampaign(int slot, TesseractCampaign& campaign);
+    bool ReadClearedCampaign(int slot, TesseractCampaign& campaign, TesseractRepeatablePending* repeatable = nullptr);
     bool CanCreateCampaign(int slot);
     void ThreadPoolWait();
 
@@ -181,7 +185,8 @@ class SaveManager {
     static void SaveRandomizer(const SaveContext& saveContext, int sectionID, bool fullSave);
 
     static void LoadCampaign();
-    static bool DecodeCampaign(const nlohmann::json& section, TesseractCampaign& out);
+    static bool DecodeCampaign(const nlohmann::json& section, TesseractCampaign& out,
+                               TesseractRepeatablePending* repeatable = nullptr);
     static void SaveCampaign(const SaveContext& saveContext, int sectionID, bool fullSave);
 
     static void LoadBaseVersion1();

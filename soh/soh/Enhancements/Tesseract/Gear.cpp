@@ -21,28 +21,70 @@ extern PlayState* gPlayState;
 }
 
 namespace TesseractGear {
-enum WearerMask {
-    Hero = 1u << 0,
-    Rauru = 1u << TESS_RECRUIT_RAURU,
-    Saria = 1u << TESS_RECRUIT_SARIA,
-    Darunia = 1u << TESS_RECRUIT_DARUNIA,
-    Ruto = 1u << TESS_RECRUIT_RUTO,
-    Impa = 1u << TESS_RECRUIT_IMPA,
-    Nabooru = 1u << TESS_RECRUIT_NABOORU,
-    Navi = 1u << TESS_RECRUIT_NAVI,
-    Sheik = 1u << TESS_RECRUIT_SHEIK,
-    Biggoron = 1u << TESS_RECRUIT_BIGGORON,
-    All = (1u << TESS_RECRUIT_COUNTERPART) - 1
+static_assert(TESS_RECRUIT_COUNT < 64);
+constexpr u64 WearerBit(u8 fighter) {
+    return u64{ 1 } << fighter;
+}
+
+enum WearerMask : u64 {
+    Hero = WearerBit(TESS_RECRUIT_NONE),
+    Rauru = WearerBit(TESS_RECRUIT_RAURU),
+    Saria = WearerBit(TESS_RECRUIT_SARIA),
+    Darunia = WearerBit(TESS_RECRUIT_DARUNIA),
+    Ruto = WearerBit(TESS_RECRUIT_RUTO),
+    Impa = WearerBit(TESS_RECRUIT_IMPA),
+    Nabooru = WearerBit(TESS_RECRUIT_NABOORU),
+    Navi = WearerBit(TESS_RECRUIT_NAVI),
+    Sheik = WearerBit(TESS_RECRUIT_SHEIK),
+    Biggoron = WearerBit(TESS_RECRUIT_BIGGORON),
+    Malon = WearerBit(TESS_RECRUIT_MALON),
+    Dampe = WearerBit(TESS_RECRUIT_DAMPE),
+    All = (WearerBit(TESS_RECRUIT_COUNT) - 1) & ~WearerBit(TESS_RECRUIT_COUNTERPART)
 };
+
+// Shared accessories cover natural attacks and combat forms that cannot hold conventional gear.
+constexpr u64 NewGuardWearers =
+    WearerBit(TESS_RECRUIT_MIDO) | WearerBit(TESS_RECRUIT_DARUNIAS_SON) | WearerBit(TESS_RECRUIT_ROLLING_GORON) |
+    WearerBit(TESS_RECRUIT_MEDIGORON) | WearerBit(TESS_RECRUIT_KING_ZORA) | WearerBit(TESS_RECRUIT_CARPENTER_BOSS) |
+    WearerBit(TESS_RECRUIT_RESCUED_CARPENTER) | WearerBit(TESS_RECRUIT_TRAINING_GROUND_ATTENDANT) |
+    WearerBit(TESS_RECRUIT_STALFOS_CHALLENGER) | WearerBit(TESS_RECRUIT_HYRULE_GUARD);
+constexpr u64 NewInterruptWearers =
+    WearerBit(TESS_RECRUIT_KNOW_IT_ALL_BROTHER) | WearerBit(TESS_RECRUIT_INGO) |
+    WearerBit(TESS_RECRUIT_ZORA_DIVING_INSTRUCTOR) | WearerBit(TESS_RECRUIT_CUCCO_LADY) |
+    WearerBit(TESS_RECRUIT_GERUDO_GUARD) | WearerBit(TESS_RECRUIT_ARCHERY_ATTENDANT) |
+    WearerBit(TESS_RECRUIT_SKULL_KID) | WearerBit(TESS_RECRUIT_BUSINESS_SCRUB) | WearerBit(TESS_RECRUIT_ZORA_COURIER);
+constexpr u64 NewFocusWearers =
+    WearerBit(TESS_RECRUIT_ZORA_SHOPKEEPER) | WearerBit(TESS_RECRUIT_GRANNY) | WearerBit(TESS_RECRUIT_LAKESIDE_SCIENTIST) |
+    WearerBit(TESS_RECRUIT_FISHING_POND_OWNER) | WearerBit(TESS_RECRUIT_GURU_GURU) | WearerBit(TESS_RECRUIT_POE_COLLECTOR) |
+    WearerBit(TESS_RECRUIT_WANDERING_POE);
+constexpr u64 NewWardWearers =
+    WearerBit(TESS_RECRUIT_FADO) | WearerBit(TESS_RECRUIT_DAMPE) | WearerBit(TESS_RECRUIT_HAPPY_MASK_SALESMAN) |
+    WearerBit(TESS_RECRUIT_PIERRE) | WearerBit(TESS_RECRUIT_SKULLTULA_FAMILY) | WearerBit(TESS_RECRUIT_KAEPORA_GAEBORA);
+constexpr u64 NewRanchWearers =
+    WearerBit(TESS_RECRUIT_MALON) | WearerBit(TESS_RECRUIT_TALON) | WearerBit(TESS_RECRUIT_INGO) |
+    WearerBit(TESS_RECRUIT_EPONA) | WearerBit(TESS_RECRUIT_RICHARD);
+static_assert((NewGuardWearers | NewInterruptWearers | NewFocusWearers | NewWardWearers | NewRanchWearers) ==
+              (All & ~(WearerBit(TESS_RECRUIT_MIDO) - 1)));
+
+constexpr u64 NewHammerWearers = WearerBit(TESS_RECRUIT_DARUNIAS_SON) | WearerBit(TESS_RECRUIT_ROLLING_GORON) |
+                                WearerBit(TESS_RECRUIT_MEDIGORON) | WearerBit(TESS_RECRUIT_CARPENTER_BOSS) |
+                                WearerBit(TESS_RECRUIT_RESCUED_CARPENTER);
+constexpr u64 NewSpearWearers = WearerBit(TESS_RECRUIT_ZORA_DIVING_INSTRUCTOR) | WearerBit(TESS_RECRUIT_ZORA_SHOPKEEPER) |
+                               WearerBit(TESS_RECRUIT_KING_ZORA) | WearerBit(TESS_RECRUIT_GERUDO_GUARD) |
+                               WearerBit(TESS_RECRUIT_ZORA_COURIER) | WearerBit(TESS_RECRUIT_INGO);
+constexpr u64 NewRodWearers = WearerBit(TESS_RECRUIT_GRANNY) | WearerBit(TESS_RECRUIT_LAKESIDE_SCIENTIST) |
+                              WearerBit(TESS_RECRUIT_POE_COLLECTOR);
+constexpr u64 NewShieldWearers = WearerBit(TESS_RECRUIT_MIDO) | WearerBit(TESS_RECRUIT_TALON);
 
 const Item Catalog[TESS_GEAR_BASE_COUNT] = {
     { "None", TESS_MAIN_HAND, 0, None, false },
     { "Field Sword", TESS_MAIN_HAND, Hero | Impa | Nabooru, Strength, false },
-    { "Scout Blade", TESS_MAIN_HAND, Hero | Saria | Impa | Sheik, Dexterity, false },
-    { "Scout Bow", TESS_MAIN_HAND, Hero | Saria, Interrupt, true },
-    { "Guard Hammer", TESS_MAIN_HAND, Hero | Darunia | Biggoron, Stagger, false },
-    { "Scout Spear", TESS_MAIN_HAND, Hero | Ruto, Dexterity, false },
-    { "Channeling Rod", TESS_MAIN_HAND, Rauru, Intelligence, false },
+    { "Scout Blade", TESS_MAIN_HAND, Hero | Saria | Impa | Sheik | WearerBit(TESS_RECRUIT_TRAINING_GROUND_ATTENDANT),
+      Dexterity, false },
+    { "Scout Bow", TESS_MAIN_HAND, Hero | Saria | WearerBit(TESS_RECRUIT_ARCHERY_ATTENDANT), Interrupt, true },
+    { "Guard Hammer", TESS_MAIN_HAND, Hero | Darunia | Biggoron | NewHammerWearers, Stagger, false },
+    { "Scout Spear", TESS_MAIN_HAND, Hero | Ruto | Malon | NewSpearWearers, Dexterity, false },
+    { "Channeling Rod", TESS_MAIN_HAND, Rauru | NewRodWearers, Intelligence, false },
     { "Fairy Bow", TESS_MAIN_HAND, Saria, Interrupt, true },
     { "Forge Hammer", TESS_MAIN_HAND, Darunia, Stagger, true },
     { "Water Tether", TESS_MAIN_HAND, Ruto, Wisdom, false },
@@ -50,35 +92,38 @@ const Item Catalog[TESS_GEAR_BASE_COUNT] = {
     { "Fairy Focus", TESS_MAIN_HAND, Navi, Intelligence, false },
     { "Needle Set", TESS_MAIN_HAND, Sheik, Interrupt, false },
     { "Forge Greatblade", TESS_MAIN_HAND, Biggoron, Strength, true },
-    { "Trailkeeper Shield", TESS_OFF_HAND, Hero | Impa | Nabooru, Armor, false },
+    { "Trailkeeper Shield", TESS_OFF_HAND, Hero | Impa | Nabooru | NewShieldWearers, Armor, false },
     { "Kite Shield", TESS_OFF_HAND, Hero | Darunia | Nabooru | Biggoron, Armor, false },
-    { "Reed Buckler", TESS_OFF_HAND, Hero | Ruto, Dexterity, false },
+    { "Reed Buckler", TESS_OFF_HAND, Hero | Ruto | Malon | Dampe, Dexterity, false },
     { "Parry Knife", TESS_OFF_HAND, Hero | Saria | Impa | Sheik, Interrupt, false },
     { "Prism Focus", TESS_OFF_HAND, Hero | Rauru | Ruto, Intelligence, false },
     { "Star Lens", TESS_OFF_HAND, Rauru | Navi, Wisdom, false },
     { "Spirit Mirror", TESS_OFF_HAND, Nabooru, SpellWard, false },
     { "Smoke Kit", TESS_OFF_HAND, Sheik, Dexterity, false },
-    { "Traveler Hood", TESS_HEAD, Hero | Saria | Impa | Sheik, Dexterity, false },
+    { "Traveler Hood", TESS_HEAD, Hero | Saria | Impa | Sheik | Malon, Dexterity, false },
     { "Forge Helm", TESS_HEAD, Hero | Darunia | Nabooru | Biggoron, Armor, false },
-    { "Spirit Circlet", TESS_HEAD, Hero | Rauru | Ruto | Navi, Wisdom, false },
-    { "Field Coat", TESS_BODY, Hero | Saria | Impa | Sheik, Stamina, false },
+    { "Spirit Circlet", TESS_HEAD, Hero | Rauru | Ruto | Navi | Dampe, Wisdom, false },
+    { "Field Coat", TESS_BODY, Hero | Saria | Impa | Sheik | Malon, Stamina, false },
     { "Forge Plate", TESS_BODY, Hero | Darunia | Nabooru | Biggoron, Armor, false },
-    { "Ward Mantle", TESS_BODY, Hero | Rauru | Ruto | Impa | Navi, SpellWard, false },
-    { "Leather Wraps", TESS_HANDS, Hero | Saria | Impa | Sheik | Biggoron, Strength, false },
-    { "Focus Bands", TESS_HANDS, Hero | Rauru | Saria | Ruto | Navi, Intelligence, false },
+    { "Ward Mantle", TESS_BODY, Hero | Rauru | Ruto | Impa | Navi | Dampe, SpellWard, false },
+    { "Leather Wraps", TESS_HANDS, Hero | Saria | Impa | Sheik | Biggoron | Malon | Dampe, Strength, false },
+    { "Focus Bands", TESS_HANDS, Hero | Rauru | Saria | Ruto | Navi | Dampe, Intelligence, false },
     { "Forge Gauntlets", TESS_HANDS, Hero | Darunia | Nabooru | Biggoron, Stagger, false },
-    { "Trail Boots", TESS_FEET, Hero | Saria | Impa | Sheik, Dexterity, false },
+    { "Trail Boots", TESS_FEET, Hero | Saria | Impa | Sheik | Malon, Dexterity, false },
     { "Surestep Greaves", TESS_FEET, Hero | Darunia | Nabooru | Biggoron, Armor, false },
-    { "Reed Sandals", TESS_FEET, Hero | Rauru | Ruto, Wisdom, false },
+    { "Reed Sandals", TESS_FEET, Hero | Rauru | Ruto | Malon | Dampe, Wisdom, false },
     { "Shadow Treads", TESS_FEET, Impa, Dexterity, false },
     { "Fairy Anklets", TESS_FEET, Navi, SpellWard, false },
-    { "Thorn Guard", TESS_ACCESSORY_ONE, Hero | Darunia | Nabooru | Biggoron, Stagger, false },
-    { "Quicksilver Wrap", TESS_ACCESSORY_ONE, Hero | Saria | Ruto | Impa | Sheik, Interrupt, false },
-    { "Stillwater Band", TESS_ACCESSORY_ONE, Hero | Rauru | Saria | Ruto | Navi, Wisdom, false },
-    { "Echo Pendant", TESS_ACCESSORY_ONE, Hero | Rauru | Saria | Impa | Nabooru | Navi, SpellWard, false },
-    { "Ranch Bell", TESS_ACCESSORY_ONE, Hero | Saria | Impa, Stamina, false },
-    { "Iron Knot", TESS_ACCESSORY_ONE, Hero | Darunia | Impa | Sheik, Strength, false },
+    { "Thorn Guard", TESS_ACCESSORY_ONE, Hero | Darunia | Nabooru | Biggoron | NewGuardWearers, Stagger, false },
+    { "Quicksilver Wrap", TESS_ACCESSORY_ONE, Hero | Saria | Ruto | Impa | Sheik | NewInterruptWearers, Interrupt, false },
+    { "Stillwater Band", TESS_ACCESSORY_ONE, Hero | Rauru | Saria | Ruto | Navi | NewFocusWearers, Wisdom, false },
+    { "Echo Pendant", TESS_ACCESSORY_ONE, Hero | Rauru | Saria | Impa | Nabooru | Navi | NewWardWearers, SpellWard, false },
+    { "Ranch Bell", TESS_ACCESSORY_ONE, Hero | Saria | Impa | Dampe | NewRanchWearers, Stamina, false },
+    { "Iron Knot", TESS_ACCESSORY_ONE, Hero | Darunia | Impa | Sheik | Dampe, Strength, false },
     { "Field Bead", TESS_ACCESSORY_ONE, All, Stamina, false },
+    { "Ranch Crook", TESS_MAIN_HAND, Malon, Stagger, false },
+    { "Grave Spade", TESS_MAIN_HAND, Dampe, Stagger, false },
+    { "Grave Lantern", TESS_OFF_HAND, Dampe, SpellWard, false },
 };
 const char* const Tiers[] = { "Basic", "Common", "Uncommon", "Magic", "Rare", "Legendary", "Artifact" };
 const char* const Effects[] = { "", "Strength", "Dexterity", "Intelligence", "Wisdom", "Stamina", "Armor",
@@ -265,6 +310,9 @@ constexpr u16 FirstAidRules = 24;
 constexpr int FacetsetResistance = 15;
 constexpr int FirstNamedClaim = 64;
 constexpr int FirstQuestClaim = 112;
+constexpr int RanchCrookClaim = 120;
+constexpr int GraveToolsClaim = 121;
+static_assert(GraveToolsClaim < TESS_GEAR_FINALE_CLAIM);
 constexpr int FixedPendingSlots = TESS_GEAR_CLAIMS * 2;
 constexpr u16 WarmetalRules = 21;
 constexpr u16 IronrootRules = 34;
@@ -1571,7 +1619,8 @@ const char* LastReward() { return lastReward.c_str(); }
 
 bool Eligible(u8 fighter, u8 base) {
     if (fighter >= TESS_RECRUIT_COUNT || base == 0 || base >= TESS_GEAR_BASE_COUNT) return false;
-    return Catalog[base].wearers & (1u << (fighter == TESS_RECRUIT_COUNTERPART ? 0 : fighter));
+    if (fighter == TESS_RECRUIT_COUNTERPART) fighter = TESS_RECRUIT_NONE;
+    return Catalog[base].wearers & WearerBit(fighter);
 }
 bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
     if (copy.suffix == TemperedHeartId &&
@@ -1633,8 +1682,17 @@ bool Eligible(u8 fighter, const TesseractGearCopy& copy) {
 }
 bool Recruited(u8 fighter) { return fighter == 0 || Tesseract_HasRecruit(fighter); }
 const char* FighterName(u8 fighter) {
-    static const char* const names[] = { "", "Rauru", "Saria", "Darunia", "Ruto", "Impa", "Nabooru", "Sheik",
-                                         "Biggoron", "Navi" };
+    static constexpr const char* names[] = {
+        "", "Rauru", "Saria", "Darunia", "Ruto", "Impa", "Nabooru", "Sheik", "Biggoron", "Navi", "",
+        "Mido", "Fado", "Know-It-All Brother", "Malon", "Talon", "Ingo", "Epona",
+        "Darunia's son", "Rolling Goron", "Medigoron", "Zora diving instructor", "Zora shopkeeper", "King Zora",
+        "Dampe", "Cucco Lady", "Granny", "Lakeside scientist", "Fishing pond owner", "Guru-Guru", "Carpenter Boss",
+        "Rescued carpenter", "Poe Collector", "Happy Mask Salesman", "Richard",
+        "Gerudo fortress guard", "Horseback archery attendant", "Training Ground attendant", "Skull Kid",
+        "Business Scrub", "Pierre", "Freed Skulltula family member", "Kaepora Gaebora", "Wandering Poe",
+        "Stalfos challenger", "Zora Domain courier", "Hyrule guard",
+    };
+    static_assert(ARRAY_COUNT(names) == TESS_RECRUIT_COUNT);
     if (!fighter || fighter == TESS_RECRUIT_COUNTERPART) {
         return ((gSaveContext.ship.tesseract.lead == TESS_LEAD_LINKLE) != (fighter == TESS_RECRUIT_COUNTERPART)) ? "Linkle" : "Link";
     }
@@ -1655,6 +1713,14 @@ TesseractGearCopy* Worn(u8 fighter, u8 slot) {
             (c.slot == slot || (slot == TESS_OFF_HAND && Catalog[c.base].twoHanded))) return &c;
     }
     return nullptr;
+}
+bool WearsRanchCrook() {
+    const auto* copy = Worn(TESS_RECRUIT_MALON, TESS_MAIN_HAND);
+    return copy && copy->base == TESS_RANCH_CROOK;
+}
+bool WearsGraveLantern() {
+    const auto* copy = Worn(TESS_RECRUIT_DAMPE, TESS_OFF_HAND);
+    return copy && copy->base == TESS_GRAVE_LANTERN;
 }
 u32 WornSpareStepCopy(u8 fighter) {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < SpareStepRules) return 0;
@@ -2722,6 +2788,14 @@ std::string AffixValue(const TesseractGearCopy& c, int index) {
     return std::string(Effects[std::abs(c.affix[index])]) + (c.affix[index] > 0 ? " +" : " -") +
            std::to_string(Magnitude(c.tier[index]));
 }
+const char* BasePower(u8 base) {
+    switch (base) {
+        case TESS_RANCH_CROOK: return "Rally Call range +20%";
+        case TESS_GRAVE_SPADE: return "Grave Strike +1 damage to a foe revealed by Dampe";
+        case TESS_GRAVE_LANTERN: return "Dampe's reveal lasts 30 more ticks";
+        default: return nullptr;
+    }
+}
 std::string Detail(const TesseractGearCopy& c) {
     std::string out;
     if (const char* prefix = PrefixName(c)) {
@@ -2854,6 +2928,10 @@ std::string Detail(const TesseractGearCopy& c) {
             out += " - ";
         }
         out += value;
+    }
+    if (const char* power = BasePower(c.base)) {
+        if (!out.empty()) out += ". ";
+        out += power;
     }
     return out.empty() ? "Unrolled" : out;
 }
@@ -3096,11 +3174,57 @@ static void RevealReward(const TesseractGearCopy& copy, bool pending) {
     Notification::Emit({ .message = lastReward });
 }
 
-static void Grant(const TesseractGearCopy& copy, int claim) {
+static void Grant(const TesseractGearCopy& copy, int claim, int roll = 0) {
     auto* free = AcquisitionCell(copy.base, 0);
     if (free) *free = copy;
-    else State().pending[claim][0] = copy;
+    else State().pending[claim][roll] = copy;
     RevealReward(copy, !free);
+}
+
+struct RecruitKit {
+    u8 fighter;
+    u8 claim;
+    u8 bases[2];
+};
+
+constexpr RecruitKit RecruitKits[] = {
+    { TESS_RECRUIT_MALON, RanchCrookClaim, { TESS_RANCH_CROOK } },
+    { TESS_RECRUIT_DAMPE, GraveToolsClaim, { TESS_GRAVE_SPADE, TESS_GRAVE_LANTERN } },
+};
+
+void AwardRecruitGear(u8 fighter) {
+    if (!gSaveContext.ship.tesseractEnabled || !Recruited(fighter)) return;
+    const auto* kit = std::find_if(std::begin(RecruitKits), std::end(RecruitKits),
+                                   [fighter](const auto& kit) { return kit.fighter == fighter; });
+    if (kit == std::end(RecruitKits) || State().claims[kit->claim]) return;
+    State().claims[kit->claim] = 1;
+    for (int roll = 0; roll < ARRAY_COUNT(kit->bases) && kit->bases[roll]; ++roll) {
+        auto rng = Dice(Stream::Quest, kit->claim, roll);
+        const auto copy = Roll(kit->bases[roll], rng, Common);
+        const u8 slot = Catalog[copy.base].slot;
+        const bool emptySlot = !Worn(fighter, slot);
+        Grant(copy, kit->claim, roll);
+        State().questBase[copy.base] = 1;
+        if (emptySlot) Equip(copy.id, fighter, slot);
+    }
+}
+
+void EquipInheritedKits() {
+    auto& gear = State();
+    if (!gSaveContext.ship.tesseractEnabled || !gSaveContext.ship.tesseract.cycle || gear.lastId) return;
+    // New cycles give inherited recruits basic copies before any reward can allocate a gear ID.
+    for (const auto& kit : RecruitKits) {
+        if (!Recruited(kit.fighter)) continue;
+        for (u8 base : kit.bases) {
+            if (!base) continue;
+            auto& copy = gear.owned[base][0];
+            copy = {};
+            copy.id = ++gear.lastId;
+            copy.base = base;
+            gear.questBase[base] = 1;
+            Equip(copy.id, kit.fighter, Catalog[base].slot);
+        }
+    }
 }
 
 int PendingSlots() {
@@ -3156,6 +3280,7 @@ static void QuestGear(GetItemEntry item) {
         { ITEM_HOOKSHOT, TESS_WATER_TETHER, SCENE_WINDMILL_AND_DAMPES_GRAVE },
         { ITEM_TUNIC_GORON, TESS_FORGE_PLATE }, { ITEM_TUNIC_ZORA,TESS_WARD_MANTLE },
     };
+    static_assert(FirstQuestClaim + ARRAY_COUNT(rewards) <= RanchCrookClaim);
     for (int i = 0; i < ARRAY_COUNT(rewards); ++i) {
         const auto& reward = rewards[i];
         const int claim = FirstQuestClaim + i;

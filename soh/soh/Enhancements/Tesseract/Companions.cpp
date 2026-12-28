@@ -1,4 +1,5 @@
 #include "Companions.h"
+#include "Appearance.h"
 #include "Campaign.h"
 #include "Darunia.h"
 #include "DungeonEvents.h"
@@ -33,8 +34,43 @@ extern "C" {
 #include "objects/object_xc/object_xc.h"
 #include "objects/object_oF1d_map/object_oF1d_map.h"
 #include "objects/object_geldb/object_geldb.h"
+#include "objects/object_ane/object_ane.h"
+#include "objects/object_boj/object_boj.h"
+#include "objects/object_daiku/object_daiku.h"
+#include "objects/object_dog/object_dog.h"
+#include "objects/object_ds/object_ds.h"
+#include "objects/object_fa/object_fa.h"
+#include "objects/object_fish/object_fish.h"
+#include "objects/object_fu/object_fu.h"
+#include "objects/object_ge1/object_ge1.h"
+#include "objects/object_gla/object_gla.h"
+#include "objects/object_horse_link_child/object_horse_link_child.h"
+#include "objects/object_hs/object_hs.h"
+#include "objects/object_in/object_in.h"
+#include "objects/object_ka/object_ka.h"
+#include "objects/object_km1/object_km1.h"
+#include "objects/object_kw1/object_kw1.h"
+#include "objects/object_kz/object_kz.h"
+#include "objects/object_ma2/object_ma2.h"
+#include "objects/object_masterzoora/object_masterzoora.h"
+#include "objects/object_md/object_md.h"
+#include "objects/object_mk/object_mk.h"
+#include "objects/object_os_anime/object_os_anime.h"
+#include "objects/object_owl/object_owl.h"
+#include "objects/object_poh/object_poh.h"
+#include "objects/object_ps/object_ps.h"
+#include "objects/object_sd/object_sd.h"
+#include "objects/object_shopnuts/object_shopnuts.h"
+#include "objects/object_sk2/object_sk2.h"
+#include "objects/object_skj/object_skj.h"
+#include "objects/object_ta/object_ta.h"
+#include "objects/object_tk/object_tk.h"
+#include "objects/object_toryo/object_toryo.h"
+#include "objects/object_zo/object_zo.h"
+#include "overlays/ovl_En_Sth/ovl_En_Sth.h"
 #include "objects/object_gi_arrow/object_gi_arrow.h"
 #include "objects/object_gi_bomb_1/object_gi_bomb_1.h"
+#include "objects/object_gi_bow/object_gi_bow.h"
 #include "objects/object_gi_glasses/object_gi_glasses.h"
 #include "objects/object_gi_hammer/object_gi_hammer.h"
 #include "objects/object_gi_hookshot/object_gi_hookshot.h"
@@ -48,8 +84,11 @@ extern "C" {
 #include "src/overlays/actors/ovl_En_Anubice_Fire/z_en_anubice_fire.h"
 #include "src/overlays/actors/ovl_En_Nutsball/z_en_nutsball.h"
 #include "src/overlays/actors/ovl_En_Okuta/z_en_okuta.h"
+#include "src/overlays/actors/ovl_En_Poh/z_en_poh.h"
 #include "src/overlays/actors/ovl_En_Bb/z_en_bb.h"
+#include "src/overlays/actors/ovl_En_Ge1/z_en_ge1.h"
 #include "src/overlays/actors/ovl_En_Ik/z_en_ik.h"
+#include "src/overlays/actors/ovl_En_Ma2/z_en_ma2.h"
 #include "src/overlays/actors/ovl_En_Mb/z_en_mb.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 #include "src/overlays/actors/ovl_En_Tite/z_en_tite.h"
@@ -58,6 +97,7 @@ extern "C" {
 void SkelAnime_GetFrameData(AnimationHeader*, s32, s32, Vec3s*);
 void EnAnubice_ShootFireball(EnAnubice*, PlayState*);
 void EnAnubice_SetupIdle(EnAnubice*, PlayState*);
+void EnPoh_Idle(EnPoh*, PlayState*);
 void EnBb_Green(EnBb*, PlayState*);
 void EnMb_SpearGuardPrepareAndCharge(EnMb*, PlayState*);
 void EnMb_SpearPatrolPrepareAndCharge(EnMb*, PlayState*);
@@ -126,6 +166,9 @@ constexpr f32 WindstepDistance = 30.0f;
 constexpr f32 SheikNeedleSpeed = 28.0f;
 constexpr float FeintStrikeRange = 84.0f;
 
+enum class RecruitRole : u8 { Attack, Guard, Support };
+enum class RecruitRig : u8 { Flex, Rigid, Horse };
+
 struct Kit {
     u8 id;
     const char *skeleton, *idle, *walk, *strike, *eye, *face;
@@ -133,9 +176,15 @@ struct Kit {
     int windup, cooldown;
     u32 damage;
     Color_RGBA8 color;
+    RecruitRole role = RecruitRole::Attack;
+    RecruitRig rig = RecruitRig::Flex;
+    float scale = 0.01f;
+    u8 bodyRadius = 0;
+    u8 bodyHeight = 0;
+    u8 lift = 0;
 };
 
-const Kit kits[] = {
+constexpr Kit kits[] = {
     { TESS_RECRUIT_RAURU, object_rl_Skel_007B38, object_rl_Anim_000A3C, object_rl_Anim_000A3C,
       object_rl_Anim_00040C, object_rl_Tex_003620, object_rl_Tex_003620, 360, 9, 34, DMG_ARROW_LIGHT, {255,215,75,255} },
     { TESS_RECRUIT_RUTO, gAdultRutoSkel, gAdultRutoIdleAnim, gAdultRutoIdleAnim, gAdultRutoRaisingArmsUpAnim,
@@ -154,7 +203,139 @@ const Kit kits[] = {
       {105,210,255,255} },
     { TESS_RECRUIT_COUNTERPART, nullptr, gPlayerAnim_link_normal_wait, gPlayerAnim_link_normal_run_free,
       gPlayerAnim_link_fighter_normal_kiru, nullptr, nullptr, 65, 6, 26, DMG_SLASH_MASTER, {120,220,120,255} },
+    { TESS_RECRUIT_MIDO, gMidoSkel, gMidoHandsOnHipsIdleAnim, gMidoWalkingAnim,
+      gMidoSlamAnim, gMidoEyeOpenTex, nullptr, 56, 8, 24, DMG_SLASH_KOKIRI,
+      { 96, 205, 120, 255 }, RecruitRole::Guard },
+    { TESS_RECRUIT_FADO, gKw1Skel, gKokiriIdleAnim, gKokiriIdleAnim,
+      gKokiriStandingRightArmUpAnim, nullptr, nullptr, 200, 8, 28, DMG_ARROW_LIGHT,
+      { 110, 224, 150, 255 } },
+    { TESS_RECRUIT_KNOW_IT_ALL_BROTHER, gKm1Skel, gKokiriIdleAnim, gKokiriIdleAnim,
+      gKokiriPunchingAnim, nullptr, nullptr, 52, 7, 24, DMG_SLASH_KOKIRI,
+      { 130, 210, 65, 255 } },
+    { TESS_RECRUIT_MALON, gMalonAdultSkel, gMalonAdultIdleAnim, gMalonAdultIdleAnim,
+      gMalonAdultSingAnim, gMalonAdultEyeOpenTex, gMalonAdultMouthNeutralTex, 59, 8, 27, DMG_DEKU_STICK,
+      { 245, 148, 114, 255 }, RecruitRole::Support },
+    { TESS_RECRUIT_TALON, gTalonSkel, gTalonStandAnim, gTalonRunAnim,
+      gTalonSitHandsUpAnim, gTalonEyeOpenTex, gTalonHeadSkinTex, 57, 8, 28, DMG_DEKU_STICK,
+      { 231, 146, 101, 255 }, RecruitRole::Guard },
+    { TESS_RECRUIT_INGO, gIngoSkel, object_in_Anim_001CC0, object_in_Anim_013C6C,
+      object_in_Anim_014CA8, gIngoEyeOpenTex, gIngoHeadGradient2Tex, 69, 9, 28, DMG_SLASH_MASTER,
+      { 215, 140, 60, 255 } },
+    { TESS_RECRUIT_EPONA, gChildEponaSkel, gChildEponaIdleAnim, gChildEponaTrottingAnim,
+      gChildEponaWhinnyAnim, gChildEponaEyeOpenTex, nullptr, 61, 9, 31, DMG_DEKU_STICK,
+      { 239, 160, 100, 255 }, RecruitRole::Attack, RecruitRig::Horse, 0.004f, 17, 36 },
+    { TESS_RECRUIT_DARUNIAS_SON, gGoronSkel, gGoronAnim_003768, gGoronAnim_010590,
+      gGoronAnim_0038E4, gGoronCsEyeOpenTex, gGoronCsMouthSmileTex, 61, 9, 25, DMG_HAMMER,
+      { 242, 170, 95, 255 }, RecruitRole::Attack, RecruitRig::Flex, 0.0075f, 14, 34 },
+    { TESS_RECRUIT_ROLLING_GORON, gGoronSkel, gGoronAnim_003768, gGoronAnim_010590,
+      gGoronAnim_0038E4, gGoronCsEyeOpenTex, gGoronCsMouthNeutralTex, 68, 10, 27, DMG_HAMMER,
+      { 239, 148, 61, 255 }, RecruitRole::Attack, RecruitRig::Flex, 0.009f, 16, 40 },
+    { TESS_RECRUIT_MEDIGORON, gGoronSkel, gGoronAnim_003768, gGoronAnim_010590,
+      gGoronAnim_0038E4, gGoronCsEyeOpenTex, gGoronCsMouthNeutralTex, 74, 13, 34, DMG_HAMMER,
+      { 248, 162, 76, 255 }, RecruitRole::Guard, RecruitRig::Flex, 0.0105f, 18, 44 },
+    { TESS_RECRUIT_ZORA_DIVING_INSTRUCTOR, gZoraSkel, gZoraHandsOnHipsTappingFootAnim, gZoraIdleAnim,
+      gZoraThrowRupeesAnim, gZoraEyeOpenTex, nullptr, 190, 8, 28, DMG_ARROW_NORMAL,
+      { 93, 191, 246, 255 } },
+    { TESS_RECRUIT_ZORA_SHOPKEEPER, gZoraSkel, gZoraShopkeeperAnim, gZoraIdleAnim,
+      gZoraThrowRupeesAnim, gZoraEyeOpenTex, nullptr, 68, 8, 29, DMG_SLASH_MASTER,
+      { 106, 203, 238, 255 }, RecruitRole::Support },
+    { TESS_RECRUIT_KING_ZORA, gKzSkel, gKzIdleAnim, gKzMweepAnim,
+      gKzMweepAnim, gKzEyeOpenTex, nullptr, 62, 10, 34, DMG_DEKU_STICK,
+      { 154, 194, 252, 255 }, RecruitRole::Support, RecruitRig::Flex, 0.005f, 19, 44 },
+    { TESS_RECRUIT_DAMPE, gDampeSkel, gDampeRestAnim, gDampeWalkAnim,
+      gDampeDigAnim, gDampeEyeOpenTex, nullptr, 64, 10, 28, DMG_HAMMER,
+      { 251, 186, 106, 255 }, RecruitRole::Attack, RecruitRig::Flex, 0.01f, 14, 42, 6 },
+    { TESS_RECRUIT_CUCCO_LADY, gCuccoLadySkel, gObjOsAnim_07D0, gObjOsAnim_07D0,
+      gObjOsAnim_A630, gCuccoLadyEyeOpenTex, nullptr, 170, 8, 29, DMG_SLINGSHOT,
+      { 240, 174, 130, 255 }, RecruitRole::Support },
+    { TESS_RECRUIT_GRANNY, gPotionShopLadySkel, gPotionShopLadyAnim, gPotionShopLadyAnim,
+      gPotionShopLadyAnim, nullptr, nullptr, 162, 9, 32, DMG_ARROW_FIRE,
+      { 224, 116, 179, 255 }, RecruitRole::Support },
+    { TESS_RECRUIT_LAKESIDE_SCIENTIST, object_mk_Skel_005DF0, object_mk_Anim_000D88, object_mk_Anim_000AC0,
+      object_mk_Anim_000724, nullptr, nullptr, 192, 9, 30, DMG_ARROW_ICE,
+      { 146, 214, 242, 255 }, RecruitRole::Support },
+    { TESS_RECRUIT_FISHING_POND_OWNER, gFishingOwnerSkel, gFishingOwnerAnim, gFishingOwnerAnim,
+      gFishingOwnerAnim, gFishingOwnerEyeOpenTex, nullptr, 190, 10, 30, DMG_HOOKSHOT,
+      { 118, 214, 179, 255 } },
+    { TESS_RECRUIT_GURU_GURU, gWindmillManSkel, gWindmillManPlayStillAnim, gWindmillManPlayAndMoveHeadAnim,
+      gWindmillManPlayAndMoveHeadAnim, gWindmillManEyeClosedTex, gWindmillManMouthOpenTex, 156, 8, 25, DMG_ARROW_NORMAL,
+      { 242, 204, 107, 255 }, RecruitRole::Support },
+    { TESS_RECRUIT_CARPENTER_BOSS, object_toryo_Skel_007150, object_toryo_Anim_000E50, object_daiku_Anim_008164,
+      object_daiku_Anim_007DE0, nullptr, nullptr, 66, 9, 29, DMG_HAMMER,
+      { 240, 171, 102, 255 }, RecruitRole::Guard },
+    { TESS_RECRUIT_RESCUED_CARPENTER, object_daiku_Skel_007958, object_daiku_Anim_007DE0, object_daiku_Anim_008164,
+      object_daiku_Anim_001AB0, nullptr, nullptr, 63, 8, 26, DMG_HAMMER,
+      { 220, 159, 94, 255 }, RecruitRole::Guard },
+    { TESS_RECRUIT_POE_COLLECTOR, gPoeSellerSkel, gPoeSellerIdleAnim, gPoeSellerIdleAnim,
+      gPoeSellerSwingStickAnim, nullptr, nullptr, 184, 10, 31, DMG_MAGIC_LIGHT,
+      { 230, 158, 95, 255 } },
+    { TESS_RECRUIT_HAPPY_MASK_SALESMAN, object_hs_Skel_006260, object_hs_Anim_0005C0, object_hs_Anim_0005C0,
+      object_hs_Anim_000304, nullptr, nullptr, 190, 10, 29, DMG_ARROW_NORMAL,
+      { 238, 174, 135, 255 } },
+    { TESS_RECRUIT_RICHARD, gDogSkel, gDogSitAnim, gDogRunAnim,
+      gDogBarkAnim, nullptr, nullptr, 48, 7, 22, DMG_DEKU_STICK,
+      { 255, 230, 210, 255 }, RecruitRole::Attack, RecruitRig::Flex, 0.0075f, 11, 21 },
+    { TESS_RECRUIT_GERUDO_GUARD, gGerudoPurpleSkel, gGerudoPurpleLookingAboutAnim, gGerudoPurpleWalkingAnim,
+      gGerudoPurpleChargingAnim, gGerudoPurpleEyeOpenTex, nullptr, 84, 8, 27, DMG_SLASH_MASTER,
+      { 209, 137, 249, 255 } },
+    { TESS_RECRUIT_ARCHERY_ATTENDANT, gGerudoWhiteSkel, gGerudoWhiteIdleAnim, gGerudoWhiteIdleAnim,
+      gGerudoWhiteClapAnim, gGerudoWhiteEyeOpenTex, nullptr, 240, 8, 23, DMG_ARROW_NORMAL,
+      { 240, 204, 144, 255 } },
+    { TESS_RECRUIT_TRAINING_GROUND_ATTENDANT, gGerudoWhiteSkel, gGerudoWhiteUnusedFoldingArmsAnim, gGerudoWhiteIdleAnim,
+      gGerudoWhiteDismissiveAnim, gGerudoWhiteEyeOpenTex, nullptr, 72, 8, 27, DMG_SLASH_MASTER,
+      { 236, 128, 110, 255 } },
+    { TESS_RECRUIT_SKULL_KID, gSkullKidSkel, gSkullKidPlayFluteAnim, gSkullKidWalkToPlayerAnim,
+      gSkullKidShootNeedleAnim, nullptr, nullptr, 200, 7, 23, DMG_SLINGSHOT,
+      { 240, 180, 86, 255 } },
+    { TESS_RECRUIT_BUSINESS_SCRUB, gBusinessScrubSkel, gBusinessScrubNervousIdleAnim, gBusinessScrubLeaveBurrowAnim,
+      gBusinessScrubLookAroundAnim, nullptr, nullptr, 174, 8, 26, DMG_SLINGSHOT,
+      { 171, 224, 110, 255 }, RecruitRole::Attack, RecruitRig::Flex, 0.01f, 12, 27 },
+    { TESS_RECRUIT_PIERRE, object_ka_Skel_0065B0, object_ka_Anim_000214, object_ka_Anim_000214,
+      object_ka_Anim_000214, nullptr, nullptr, 59, 9, 30, DMG_DEKU_STICK,
+      { 230, 164, 96, 255 }, RecruitRole::Guard },
+    { TESS_RECRUIT_SKULLTULA_FAMILY, object_boj_Skel_0000F0, sChildDanceAnim, sChildDanceAnim,
+      sChildDanceAnim, nullptr, nullptr, 61, 8, 26, DMG_SLASH_KOKIRI,
+      { 222, 183, 101, 255 } },
+    { TESS_RECRUIT_KAEPORA_GAEBORA, gOwlFlyingSkel, gOwlGlideAnim, gOwlFlyAnim,
+      gOwlFlyAnim, gObjOwlEyeOpenTex, nullptr, 62, 8, 27, DMG_DEKU_STICK,
+      { 228, 202, 128, 255 }, RecruitRole::Attack, RecruitRig::Flex, 0.006f, 13, 30, 19 },
+    { TESS_RECRUIT_WANDERING_POE, gPoeSkel, gPoeFloatAnim, gPoeFloatAnim,
+      gPoeAttackAnim, nullptr, nullptr, 185, 9, 30, DMG_ARROW_FIRE,
+      { 141, 174, 250, 255 }, RecruitRole::Attack, RecruitRig::Rigid, 0.008f, 12, 30, 12 },
+    { TESS_RECRUIT_STALFOS_CHALLENGER, gStalfosSkel, gStalfosMiddleGuardAnim, gStalfosSlowAdvanceAnim,
+      gStalfosDownSlashAnim, nullptr, nullptr, 73, 10, 26, DMG_SLASH_MASTER,
+      { 210, 216, 193, 255 }, RecruitRole::Attack, RecruitRig::Rigid, 0.0115f, 16, 52 },
+    { TESS_RECRUIT_ZORA_COURIER, gZoraSkel, gZoraIdleAnim, gZoraIdleAnim,
+      gZoraSurfaceAnim, gZoraEyeOpenTex, nullptr, 68, 7, 24, DMG_SLASH_MASTER,
+      { 102, 223, 239, 255 }, RecruitRole::Support },
+    { TESS_RECRUIT_HYRULE_GUARD, gEnHeishiSkel, gEnHeishiIdleAnim, gEnHeishiWalkAnim,
+      gEnHeishiSlamSpearAnim, nullptr, nullptr, 83, 9, 28, DMG_SLASH_MASTER,
+      { 213, 206, 148, 255 }, RecruitRole::Guard, RecruitRig::Rigid },
 };
+
+constexpr bool ExpansionRecruit(u8 id) {
+    return id >= TESS_RECRUIT_MIDO && id < TESS_RECRUIT_COUNT;
+}
+
+constexpr const Kit* FindKit(u8 id) {
+    for (const auto& kit : kits) {
+        if (kit.id == id) return &kit;
+    }
+    return nullptr;
+}
+
+static_assert([] {
+    for (u8 id = TESS_RECRUIT_MIDO; id < TESS_RECRUIT_COUNT; ++id) {
+        const auto* kit = FindKit(id);
+        if (!kit || !kit->skeleton || !kit->idle || !kit->walk || !kit->strike) return false;
+    }
+    for (size_t left = 0; left < ARRAY_COUNT(kits); ++left) {
+        for (size_t right = left + 1; right < ARRAY_COUNT(kits); ++right) {
+            if (kits[left].id == kits[right].id) return false;
+        }
+    }
+    return true;
+}());
 
 // Keep the shield's eligibility on the individual ward, so replacing or spending it
 // cannot pass time to a new grant. Party clocks never take part.
@@ -273,12 +454,13 @@ struct FighterAnimation {
     int blendTicks, releaseAge, dodgeTicks;
     TesseractHeroCombatPose grip, releaseGrip;
     u8 mainModel, offModel, releaseAction, rejoinTicks, naviCastTicks;
-    bool releaseBurst, releaseSpear, releaseSmoke;
+    bool releaseBurst, releaseSpear, releaseSmoke, releaseLantern;
 };
 
 struct Fighter {
     Actor actor;
     SkelAnime skel;
+    Skin skin;
     Vec3s heroJoints[PLAYER_LIMB_MAX + 1];
     ColliderCylinder attack;
     ColliderCylinder body;
@@ -290,6 +472,7 @@ struct Fighter {
     Actor* opening;
     Actor* weakenedGuard;
     Actor* dispelled;
+    Actor* lanternTarget;
     u32 lightReturnsCastCopy;
     Actor* lightReturnsBubble;
     u32 lightReturnsBubbleFrame;
@@ -298,6 +481,7 @@ struct Fighter {
     u32 openingFrame;
     u32 guardFrame;
     u32 dispelFrame;
+    u32 lanternFrame;
     u32 suppressionFrame;
     int suppressedFlameTicks;
     const char* pose;
@@ -307,12 +491,13 @@ struct Fighter {
     Vec3f strikeBearingVector;
     StrikeBearing strikeBearing;
     int windup, cooldown, flight, recovery, guarding, signatureCooldown, poseWindup;
-    u8 hitProtection;
+    u8 hitProtection, blockedFormation;
     u8 actionStagger;
     int ward, recentBlock, recentFeint, evade, follow, recoverGuard, temperedGuard, steadyCleave;
     bool down;
     u8 action, remedyRecipient;
     bool signature, moving, burst, credited, cleanLanding, quickCounter, shortenedSuppression;
+    bool recruitSlowOrder, recruitRevealOrder, lanternPending, lanternExtension;
     bool protectRecovery;
     bool counterpartComboSecond;
     u32 counterpartDodgeTell;
@@ -679,7 +864,8 @@ bool Clear(PlayState* play, Vec3f from, Vec3f to) {
 Vec3f Origin(Fighter& f) {
     Vec3f start = f.actor.world.pos;
     if (f.kit->id != TESS_RECRUIT_NAVI) {
-        start.y += 31.0f;
+        start.y += f.kit->bodyHeight ? f.kit->bodyHeight * 0.7f : 31.0f;
+        if (f.kit->lift) start.y += f.body.dim.yShift;
     }
     return start;
 }
@@ -692,6 +878,42 @@ bool CanReach(PlayState* play, Fighter& f, Actor* target, float distance) {
     return Math_Vec3f_DistXYZ(&origin, &target->focus.pos) <= distance && Clear(play, origin, target->focus.pos);
 }
 
+bool ConcealedPoe(const Actor* foe) {
+    if (!foe || foe->id != ACTOR_EN_POH || foe->category != ACTORCAT_ENEMY ||
+        !foe->update || !foe->draw || !foe->colChkInfo.health || !(foe->flags & ACTOR_FLAG_HOSTILE)) return false;
+    const auto& poe = *reinterpret_cast<const EnPoh*>(foe);
+    return poe.actionFunc == EnPoh_Idle && poe.lightColor.a == 0 && poe.visibilityTimer > 1;
+}
+
+bool RecruitSignature(u8 action) {
+    return action == TESS_ACTION_SIGNATURE || action == TESS_ACTION_PERSONAL || action == TESS_ACTION_MASTERY;
+}
+
+bool RecruitRoll(u8 id, u8 action, bool burst) {
+    return (id == TESS_RECRUIT_DARUNIAS_SON || id == TESS_RECRUIT_ROLLING_GORON) &&
+           (burst || RecruitSignature(action));
+}
+
+constexpr std::array<u8, 5> OpeningFighters = {
+    TESS_RECRUIT_RUTO, TESS_RECRUIT_SHEIK, TESS_RECRUIT_FADO,
+    TESS_RECRUIT_GERUDO_GUARD, TESS_RECRUIT_TRAINING_GROUND_ATTENDANT,
+};
+
+bool RecruitReveal(u8 id, u8 action) {
+    return (id == TESS_RECRUIT_DAMPE || id == TESS_RECRUIT_FADO || id == TESS_RECRUIT_POE_COLLECTOR) &&
+           (RecruitSignature(action) || action == TESS_ACTION_L40 || action == TESS_ACTION_L100);
+}
+
+bool CanReachRecruitAction(PlayState* play, Fighter& f, Actor* foe, float range, u8 action) {
+    if (ExpansionRecruit(f.kit->id) && ConcealedPoe(foe)) {
+        if (!RecruitReveal(f.kit->id, action) ||
+            (foe->room >= 0 && foe->room != play->roomCtx.curRoom.num)) return false;
+        Vec3f from = Origin(f);
+        return Math_Vec3f_DistXYZ(&from, &foe->focus.pos) <= range && Clear(play, from, foe->focus.pos);
+    }
+    return CanReach(play, f, foe, range);
+}
+
 bool Mastered(u8 id) {
     return !Tesseract_TrialRunning() && Tesseract_IsInParty(id) && Tesseract_CanUseTechnique(id, TESS_ACTION_MASTERY);
 }
@@ -701,6 +923,88 @@ Actor* LivingAlly(PlayState* play, u8 id) {
                  Tesseract_IsInParty(id) ? Tesseract_ActiveCompanion(id) : nullptr;
     return ally && !ally->init && ally->update && (ally->room < 0 || ally->room == play->roomCtx.curRoom.num) &&
                    (id == TESS_RECRUIT_NONE ? gSaveContext.health > 0 : ally->colChkInfo.health > 0) ? ally : nullptr;
+}
+
+struct RecruitAid {
+    Actor* ally = nullptr;
+    u8 id = TESS_RECRUIT_NONE;
+    bool slow = false;
+};
+
+RecruitAid FindRecruitAid(PlayState* play, Fighter& f, bool slowOnly, u64 excluded = 0, bool preferSlow = true) {
+    const u8 id = f.kit->id;
+    const float reach = id == TESS_RECRUIT_MALON && preferSlow && TesseractGear::WearsRanchCrook()
+                            ? 156.0f : 130.0f;
+    RecruitAid wounded{};
+    float lowest = 1.0f;
+    Vec3f from = Origin(f);
+    for (u8 recipient = 0; recipient < TESS_RECRUIT_COUNT; ++recipient) {
+        if (recipient == id || (excluded & (1ULL << recipient))) continue;
+        Actor* ally = LivingAlly(play, recipient);
+        if (!ally || Math_Vec3f_DistXYZ(&from, &ally->focus.pos) > reach ||
+            !Clear(play, from, ally->focus.pos)) continue;
+        if ((slowOnly || (preferSlow && id == TESS_RECRUIT_MALON)) &&
+            Tesseract_RecruitSlow(play, recipient, false)) {
+            return { ally, recipient, true };
+        }
+        TesseractFighterSheet sheet{};
+        if (slowOnly || !Tesseract_GetFighterSheet(recipient, &sheet) || !sheet.hp || !sheet.currentHp) continue;
+        const float remaining = static_cast<float>(sheet.currentHp) / sheet.hp;
+        if (remaining < lowest) {
+            lowest = remaining;
+            wounded = { ally, recipient, false };
+        }
+    }
+    return wounded;
+}
+
+bool ApplyRecruitAid(PlayState* play, const RecruitAid& aid, s32 amount) {
+    if (!aid.ally) return false;
+    if (aid.slow) return Tesseract_RecruitSlow(play, aid.id, true);
+    TesseractFighterSheet before{}, after{};
+    if (!Tesseract_GetFighterSheet(aid.id, &before) || before.currentHp >= before.hp) return false;
+    amount = std::min(amount, before.hp - before.currentHp);
+    if (aid.id != TESS_RECRUIT_NONE) {
+        return Tesseract_ChangeFighterHealth(play, aid.id, amount) > before.currentHp;
+    }
+    Health_ChangeBy(play, static_cast<s16>(amount));
+    return Tesseract_GetFighterSheet(aid.id, &after) && after.currentHp > before.currentHp;
+}
+
+Actor* RallyRetreat(PlayState* play, Fighter& f, Actor& threat) {
+    Actor& lead = GET_PLAYER(play)->actor;
+    const float leadDistance = Actor_WorldDistXZToActor(&threat, &lead);
+    for (const u8 id : gSaveContext.ship.tesseract.activeParty) {
+        if (!id || id == f.kit->id) continue;
+        Actor* ally = LivingAlly(play, id);
+        if (!ally || Actor_WorldDistXZToActor(&f.actor, ally) > 110.0f) continue;
+        const float danger = Actor_WorldDistXZToActor(&threat, ally);
+        if (danger < 75.0f && leadDistance > danger + 15.0f &&
+            std::fabs(ally->world.pos.y - lead.world.pos.y) <= 20.0f &&
+            Clear(play, Origin(f), ally->focus.pos)) return ally;
+    }
+    return nullptr;
+}
+
+void ResolveRecruitLantern(PlayState* play, Fighter& f) {
+    Actor* target = f.lanternTarget;
+    if (!target) return;
+    const u32 age = play->gameplayFrames - f.lanternFrame;
+    if (!target->update || target->category != ACTORCAT_ENEMY || !target->colChkInfo.health ||
+        (target->room >= 0 && target->room != play->roomCtx.curRoom.num) ||
+        age > (f.lanternPending ? 45u : 120u)) {
+        f.lanternTarget = nullptr;
+        return;
+    }
+    auto& poe = *reinterpret_cast<EnPoh*>(target);
+    if (f.lanternPending && age && poe.lightColor.a == 255 && poe.actionFunc == EnPoh_Idle) {
+        f.lanternPending = false;
+        f.lanternFrame = play->gameplayFrames;
+        if (f.lanternExtension && TesseractGear::WearsGraveLantern()) {
+            poe.visibilityTimer = static_cast<s16>(std::min<int>(poe.visibilityTimer + 30,
+                                                                 std::numeric_limits<s16>::max()));
+        }
+    }
 }
 
 constexpr u8 CityWallRecipients[] = {
@@ -3181,6 +3485,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
               bool* focusedMarkLocked = nullptr, bool allowInspect = true, bool* interruptOrder = nullptr) {
     auto& campaign = gSaveContext.ship.tesseract;
     const int id = f.kit->id;
+    f.recruitSlowOrder = f.recruitRevealOrder = false;
     if (Tesseract_TrialRunning()) {
         Actor* target = Tesseract_TrialTarget(play, id, action);
         return CanReach(play, f, target, 450) ? target : nullptr;
@@ -3189,6 +3494,13 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
     if (focusing) {
         action = f.signatureCooldown > KeptVowRecovery(f, TESS_ACTION_SIGNATURE) ?
                      TESS_ACTION_BASIC : TESS_ACTION_SIGNATURE;
+        if (ExpansionRecruit(id) && f.kit->role == RecruitRole::Support && action == TESS_ACTION_SIGNATURE) {
+            TesseractFighterSheet sheet{};
+            if (!FindRecruitAid(play, f, id == TESS_RECRUIT_MALON).ally || !CombatNearby(play, f) ||
+                !Tesseract_GetFighterSheet(id, &sheet) || sheet.currentMana < TesseractRecruitAidManaCost) {
+                action = TESS_ACTION_BASIC;
+            }
+        }
         return CanReach(play, f, lock, 450) ? lock : nullptr;
     }
     Actor* inspectionTarget = nullptr;
@@ -3255,7 +3567,25 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
               (sheikTechnique && action == TESS_ACTION_L70) || IsWardTechnique(id, action, false)))) {
             continue;
         }
-        if (mastery) action = TESS_ACTION_SIGNATURE;
+        if (mastery && !ExpansionRecruit(id)) action = TESS_ACTION_SIGNATURE;
+        const bool recruitSupport = ExpansionRecruit(id) && f.kit->role == RecruitRole::Support &&
+                                    (RecruitSignature(action) ||
+                                     (id == TESS_RECRUIT_MALON && action == TESS_ACTION_L100));
+        const bool needsSlow = tactic == TESS_TACTIC_ALLY_SLOWED;
+        const bool needsConceal = tactic == TESS_TACTIC_CONCEALED;
+        if (needsSlow && !FindRecruitAid(play, f, true).ally) continue;
+        if (needsConceal && !RecruitReveal(id, action)) continue;
+        if (recruitSupport && (!CombatNearby(play, f) ||
+            !FindRecruitAid(play, f, id == TESS_RECRUIT_MALON).ally)) continue;
+        if (recruitSupport) {
+            TesseractFighterSheet sheet{};
+            if (!Tesseract_GetFighterSheet(id, &sheet) || sheet.currentMana < TesseractRecruitAidManaCost) continue;
+        }
+        const bool firstAid = id == TESS_RECRUIT_MALON && (action == TESS_ACTION_L10 || action == TESS_ACTION_L55);
+        const bool rallyRetreat = id == TESS_RECRUIT_MALON && action == TESS_ACTION_L25;
+        const bool setLantern = id == TESS_RECRUIT_DAMPE && action == TESS_ACTION_L25;
+        if (firstAid && (!PouchReady(play) || !CombatNearby(play, f) ||
+                         !FindRecruitAid(play, f, false, 0, false).ally)) continue;
         if (ManaCost(id, action)) {
             TesseractFighterSheet sheet{};
             if (!Tesseract_GetFighterSheet(id, &sheet) || sheet.currentMana < ManaCost(id, action)) {
@@ -3275,6 +3605,18 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             if (requiresLock && foe != lock) {
                 return;
             }
+            if (needsConceal && !ConcealedPoe(foe)) return;
+            if (rallyRetreat && !RallyRetreat(play, f, *foe)) return;
+            if (setLantern && !CanBait(f, foe)) return;
+            if (ExpansionRecruit(id)) {
+                if (action == TESS_ACTION_L10 && !firstAid && !WindingUp(foe)) return;
+                if (action == TESS_ACTION_L25 && !rallyRetreat && !setLantern &&
+                    (WindingUp(foe) || GuardUp(foe))) return;
+                if (action == TESS_ACTION_L40 &&
+                    (foe != lock && !ConcealedPoe(foe))) return;
+                if (id == TESS_RECRUIT_DAMPE && action == TESS_ACTION_L70 &&
+                    (foe != f.lanternTarget || f.lanternPending)) return;
+            }
             if (warning && ((foe->id != ACTOR_EN_TEST && foe->id != ACTOR_EN_ANUBICE) ||
                             !foe->draw || !foe->isDrawn)) {
                 return;
@@ -3292,15 +3634,15 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
                                    waterAttack ? RutoWaterTarget(play, f, foe) :
                                    biggoron ? BiggoronOrderTarget(play, f, foe, action) :
                                    counterpart ? CounterpartOrderTarget(play, f, foe, action, false, true) :
-                                   CanReach(play, f, foe, warning || focusedMark || inspect || allyWard ||
-                                                            spellWard ? f.kit->range : 450);
+                                   CanReachRecruitAction(play, f, foe, warning || focusedMark || inspect || allyWard ||
+                                                                          spellWard ? f.kit->range : 450, action);
             if (focusedMark && (!reachable || !FocusedMarkThreat(play, foe, false))) return;
             const bool thrustInterrupt = impaTechnique && action == TESS_ACTION_L70 && tactic == TESS_TACTIC_INTERRUPT;
             const bool cleaveGuard = biggoron && action == TESS_ACTION_L40 && tactic == TESS_TACTIC_GUARD_UP;
             const bool inspectWeakness = inspect && tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS;
             if (!reachable || (!thrustInterrupt && !cleaveGuard &&
-                               !(inspectWeakness ? NaviWeaknesses(foe) != 0 :
-                                 Tesseract_FieldTacticMatches(play, foe, tactic, f.kit->damage)))) {
+                               !(needsSlow || needsConceal || (inspectWeakness ? NaviWeaknesses(foe) != 0 :
+                                 Tesseract_FieldTacticMatches(play, foe, tactic, f.kit->damage))))) {
                 return;
             }
             if (sheikTechnique && action == TESS_ACTION_L100 && !SecondNeedleTarget(play, f, foe)) return;
@@ -3346,6 +3688,8 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         if (event && event->category != ACTORCAT_ENEMY) consider(event);
         if (best) {
             if (!inspect) {
+                f.recruitSlowOrder = needsSlow;
+                f.recruitRevealOrder = needsConceal;
                 if (focusedMarkLocked) *focusedMarkLocked = focusedMark && requiresLock;
                 if (interruptOrder && id == TESS_RECRUIT_SHEIK) {
                     *interruptOrder = tactic == TESS_TACTIC_CASTING || tactic == TESS_TACTIC_INTERRUPT;
@@ -3421,9 +3765,53 @@ float OathweightPace(const Fighter& f) {
     return f.oathweight.copy ? TesseractGear::OathweightSpeed : 1.0f;
 }
 
+bool RecruitStep(PlayState* play, Fighter& f, Vec3f goal, float speed) {
+    Vec3f start = f.actor.world.pos;
+    const s16 yaw = f.actor.shape.rot.y;
+    if (!Step(play, f.actor, goal, speed)) return false;
+    if (!f.kit->bodyRadius) return true;
+
+    Vec3f end = f.actor.world.pos;
+    const s16 travel = Math_Vec3f_Yaw(&start, &end);
+    const float radius = f.kit->bodyRadius * 0.72f;
+    const float x = Math_CosS(travel) * radius;
+    const float z = -Math_SinS(travel) * radius;
+    const float height = f.kit->bodyHeight * 0.7f;
+    const bool open = Clear(play, { start.x + x, start.y + height, start.z + z },
+                            { end.x + x, end.y + height, end.z + z }) &&
+                      Clear(play, { start.x - x, start.y + height, start.z - z },
+                            { end.x - x, end.y + height, end.z - z }) &&
+                      Clear(play, { end.x, end.y + 3.0f, end.z },
+                            { end.x, end.y + f.kit->bodyHeight, end.z });
+    if (open) return true;
+    f.actor.world.pos = start;
+    f.actor.shape.rot.y = yaw;
+    return false;
+}
+
 void Formation(PlayState* play, Fighter& f) {
     Player* link = GET_PLAYER(play);
     const Vec3f goal = FormationPoint(play, f);
+    if (ExpansionRecruit(f.kit->id)) {
+        const float distance = f.actor.xzDistToPlayer;
+        const float speed = (distance > 90 ? 7.0f : 4.0f) * Tesseract_GearFootSpeed(f.kit->id);
+        f.moving = RecruitStep(play, f, goal, speed);
+        if (f.moving || distance < 85.0f) {
+            f.blockedFormation = 0;
+        } else if (f.blockedFormation < 45) {
+            ++f.blockedFormation;
+        }
+        if ((distance > 260.0f || f.blockedFormation == 45) &&
+            Tesseract_SafePartyAnchor(play, *link) && link->actor.floorPoly &&
+            std::fabs(link->actor.world.pos.y - link->actor.floorHeight) <= 1.0f &&
+            !HazardousFloor(play, link->actor.floorPoly, link->actor.floorBgId)) {
+            f.actor.world.pos = link->actor.world.pos;
+            f.animation.moveStart = f.actor.world.pos;
+            f.animation.rejoinTicks = RejoinPoseTicks + 1;
+            f.blockedFormation = 0;
+        }
+        return;
+    }
     if (f.actor.xzDistToPlayer > 260.0f && (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
         f.actor.world.pos = link->actor.world.pos;
         f.animation.moveStart = f.actor.world.pos;
@@ -3726,6 +4114,7 @@ void ShowRelease(Fighter& f, TesseractHeroCombatPose grip) {
     visual.releaseBurst = f.burst;
     visual.releaseSpear = f.kit->id == TESS_RECRUIT_RUTO && visual.releaseClip == gAdultRutoIdleAnim;
     visual.releaseSmoke = false;
+    visual.releaseLantern = false;
     visual.releaseAge = 0;
     visual.dodgeTicks = 0;
     if (f.kit->id == TESS_RECRUIT_NAVI) visual.naviCastTicks = NaviCastPoseTicks + 1;
@@ -3866,6 +4255,9 @@ void MarkTarget(Actor* enemy, int ticks) {
 
 bool IsGuardTechnique(const Fighter& f) {
     const u8 action = f.action;
+    if (ExpansionRecruit(f.kit->id) && f.kit->role == RecruitRole::Guard) {
+        return f.burst || RecruitSignature(action);
+    }
     switch (f.kit->id) {
         case TESS_RECRUIT_NABOORU: return f.burst || (f.signature && action != TESS_ACTION_L55 && !f.recentBlock);
         case TESS_RECRUIT_BIGGORON: return action == TESS_ACTION_L10;
@@ -3882,7 +4274,8 @@ bool IsGuardTechnique(const Fighter& f) {
 }
 
 bool BasicScoutSpear(u8 fighter, u8 action) {
-    if (action != TESS_ACTION_BASIC || (fighter != TESS_RECRUIT_RUTO && fighter != TESS_RECRUIT_COUNTERPART) ||
+    if (action != TESS_ACTION_BASIC ||
+        (fighter != TESS_RECRUIT_RUTO && fighter != TESS_RECRUIT_COUNTERPART && !ExpansionRecruit(fighter)) ||
         gSaveContext.ship.tesseract.rulesVersion < TesseractGear::BasicPrefixRules || Tesseract_TrialRunning()) {
         return false;
     }
@@ -3901,6 +4294,17 @@ bool LiveWindstepNeedle(PlayState* play, const Fighter& f) {
 }
 
 f32 WindstepNeedleRange(PlayState* play, const Fighter& f, const Actor* target, u8 action) {
+    if (ExpansionRecruit(f.kit->id)) {
+        const float range = f.kit->range;
+        const float extension = range < 100.0f ? 13.0f : 38.0f;
+        if (f.kit->role == RecruitRole::Support && (RecruitSignature(action) ||
+            (f.kit->id == TESS_RECRUIT_MALON && (action == TESS_ACTION_L10 || action == TESS_ACTION_L25 ||
+                                                action == TESS_ACTION_L55 || action == TESS_ACTION_L100)))) {
+            return std::max(165.0f, range);
+        }
+        if (action == TESS_ACTION_L55) return range + extension;
+        if (RecruitReveal(f.kit->id, action) && ConcealedPoe(target)) return 155.0f;
+    }
     return f.kit->range +
            (action == TESS_ACTION_BASIC && LiveWindstepNeedle(play, f) &&
             !(f.sureFeint && HasFeintOpening(play, f, target))
@@ -4144,7 +4548,8 @@ void LaunchShot(PlayState* play, Fighter& f, Vec3f from, Vec3f aim, float speed)
     }
     const float ratio = speed / std::max(1.0f, Math_Vec3f_DistXYZ(&from, &aim));
     f.velocity = { (aim.x-from.x)*ratio, (aim.y-from.y)*ratio, (aim.z-from.z)*ratio };
-    const float range = IsCounterpartTechnique(f) && f.action == TESS_ACTION_L70 ? CounterpartFocusRange : f.kit->range;
+    const float range = IsCounterpartTechnique(f) && f.action == TESS_ACTION_L70 ? CounterpartFocusRange :
+                        ExpansionRecruit(id) ? WindstepNeedleRange(play, f, f.target, f.action) : f.kit->range;
     f.flight = static_cast<int>(std::ceil(range / speed));
     if (id == TESS_RECRUIT_SHEIK && flags == DMG_SLINGSHOT && LiveWindstepNeedle(play, f)) {
         f.flight += TesseractGear::WindstepExtraFlight;
@@ -4162,6 +4567,110 @@ bool LiveSharedWell(PlayState* play, const Fighter& rauru) {
 
 void Fire(PlayState* play, Fighter& f) {
     const u8 id = f.kit->id;
+    if (ExpansionRecruit(id)) {
+        if ((!f.burst && !Tesseract_CanUseTechnique(id, f.action)) ||
+            (f.recruitRevealOrder && !ConcealedPoe(f.target)) ||
+            (f.recruitSlowOrder && !FindRecruitAid(play, f, true).ally)) return;
+        if (!f.burst && id == TESS_RECRUIT_MALON &&
+            (f.action == TESS_ACTION_L10 || f.action == TESS_ACTION_L55)) {
+            const auto aid = FindRecruitAid(play, f, false, 0, false);
+            if (!aid.ally || !PouchReady(play) || !CombatNearby(play, f) ||
+                !Tesseract_UseRedPotion(play, id, aid.id)) return;
+            ShowRelease(f);
+            Spark(play, aid.ally->focus.pos, f.kit->color);
+            f.cooldown = f.action == TESS_ACTION_L55 ? f.kit->cooldown / 2 : f.kit->cooldown;
+            f.signatureCooldown = f.cooldown + 20;
+            Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+            return;
+        }
+        if (!f.burst && id == TESS_RECRUIT_MALON && f.action == TESS_ACTION_L25) {
+            Actor* ally = RallyRetreat(play, f, *f.target);
+            if (!ally) return;
+            const float danger = Actor_WorldDistXZToActor(f.target, ally);
+            Vec3f goal = GET_PLAYER(play)->actor.world.pos;
+            const Vec3f start = ally->world.pos;
+            const s16 yaw = ally->shape.rot.y;
+            if (!Step(play, *ally, goal, 22.0f)) return;
+            if (Actor_WorldDistXZToActor(f.target, ally) <= danger) {
+                ally->world.pos = start;
+                ally->shape.rot.y = yaw;
+                return;
+            }
+            ShowRelease(f);
+            Spark(play, ally->world.pos, f.kit->color);
+            f.cooldown = f.kit->cooldown;
+            f.signatureCooldown = f.cooldown + 20;
+            Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+            return;
+        }
+        if (!f.burst && id == TESS_RECRUIT_DAMPE && f.action == TESS_ACTION_L25) {
+            if (!CanBait(f, f.target)) return;
+            const s16 yaw = Actor_WorldYawTowardPoint(f.target, &f.actor.world.pos);
+            if (std::abs(static_cast<s16>(f.target->shape.rot.y - yaw)) < 0x1000) return;
+            f.target->shape.rot.y = f.target->world.rot.y = yaw;
+            ShowRelease(f);
+            f.animation.releaseLantern = true;
+            Spark(play, Origin(f), f.kit->color);
+            f.cooldown = f.kit->cooldown;
+            f.signatureCooldown = f.cooldown + 20;
+            Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+            return;
+        }
+        const bool allTogether = id == TESS_RECRUIT_MALON && !f.burst && f.action == TESS_ACTION_L100;
+        const bool aidAction = f.kit->role == RecruitRole::Support &&
+                               (f.burst || RecruitSignature(f.action) || allTogether);
+        if (aidAction) {
+            const bool trial = Tesseract_TrialRunning();
+            const bool slowOnly = id == TESS_RECRUIT_MALON && !trial && !f.burst;
+            const int limit = f.burst || allTogether ? 3 :
+                              f.action == TESS_ACTION_PERSONAL && id == TESS_RECRUIT_MALON ? 2 : 1;
+            const auto first = FindRecruitAid(play, f, slowOnly, 0, !f.burst);
+            const u16 cost = f.burst ? 0 : TesseractRecruitAidManaCost;
+            if (!first.ally || (!trial && !CombatNearby(play, f)) ||
+                (cost && !Tesseract_TrySpendMana(id, cost))) return;
+            const int amount = f.burst ? 24 : 8 + (Tesseract_FullPower(id) ? 4 : 0) +
+                               (f.action == TESS_ACTION_PERSONAL || f.action == TESS_ACTION_MASTERY ? 4 : 0);
+            u64 helped = 0;
+            for (int i = 0; i < limit; ++i) {
+                const auto aid = i == 0 ? first : FindRecruitAid(play, f, slowOnly, helped, !f.burst);
+                if (!ApplyRecruitAid(play, aid, amount)) break;
+                helped |= 1ULL << aid.id;
+                Spark(play, aid.ally->focus.pos, f.kit->color);
+            }
+            if (helped) {
+                ShowRelease(f);
+                f.cooldown = f.kit->cooldown;
+                f.signatureCooldown = f.cooldown + (allTogether ? 60 : 20);
+                if (!f.burst) Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+                Tesseract_TrialEvent(id, TESS_TRIAL_COMPANION_SUPPORT, f.target);
+            } else if (cost) {
+                Tesseract_RestoreMana(id, cost);
+            }
+            return;
+        }
+        if (RecruitReveal(id, f.action) && ConcealedPoe(f.target)) {
+            auto& poe = *reinterpret_cast<EnPoh*>(f.target);
+            poe.visibilityTimer = 1;
+            if (id == TESS_RECRUIT_DAMPE) {
+                f.lanternTarget = f.target;
+                f.lanternFrame = play->gameplayFrames;
+                f.lanternPending = true;
+                f.lanternExtension = TesseractGear::WearsGraveLantern();
+            }
+            ShowRelease(f);
+            f.animation.releaseLantern = true;
+            Spark(play, f.target->focus.pos, f.kit->color);
+            f.cooldown = f.kit->cooldown;
+            f.signatureCooldown = f.cooldown + 20;
+            if (!f.burst) Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+            return;
+        }
+        if (RecruitRoll(id, f.action, f.burst)) {
+            const float speed = f.burst || id == TESS_RECRUIT_ROLLING_GORON ? 18.0f : 12.0f;
+            f.moving = RecruitStep(play, f, f.target->world.pos, speed);
+            if (f.moving) Collider_UpdateCylinder(&f.actor, &f.body);
+        }
+    }
     const bool counterpart = IsCounterpartTechnique(f);
     if (counterpart && !CounterpartOrderTarget(play, f, f.target, f.action, f.action == TESS_ACTION_L40)) return;
     const bool forgeFollowup = BiggoronField(f) && f.forge.phase == ForgePhase::Windup;
@@ -4281,6 +4790,7 @@ void Fire(PlayState* play, Fighter& f) {
     f.guardDrawback = {};
     f.answerGuardCopy = 0;
     f.cooldown = f.kit->cooldown - (f.cleanLanding ? 8 : 0);
+    if (ExpansionRecruit(id) && f.action == TESS_ACTION_L70) f.cooldown = std::max(8, f.cooldown - 12);
     f.protectRecovery = false;
     f.cleanLanding = false;
     if (f.signature) {
@@ -4423,6 +4933,7 @@ void Fire(PlayState* play, Fighter& f) {
             f.ward = f.action == TESS_ACTION_L100 ? 110 : 65;
         } else {
             f.guarding = f.burst ? 58 : shieldStance ? f.shieldStance.ticks : 23;
+            if (ExpansionRecruit(id) && Tesseract_FullPower(id)) f.guarding += 8;
             f.cityWallGuardBonus = !shieldStance && !mirrorReturn && PlainCityWallGuard(f) ?
                                        Tesseract_TakeCityWallGuard(play, id, f.actor) : 0;
             f.guarding += f.cityWallGuardBonus;
@@ -4569,7 +5080,8 @@ void Fire(PlayState* play, Fighter& f) {
                                  4, gSaveContext.ship.tesseract.lead == TESS_LEAD_LINK ? &linklePitch : &linkPitch,
                                  &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
         }
-        float reach = std::min(f.kit->range - 16, Actor_WorldDistXZToActor(&f.actor, f.target));
+        const float range = ExpansionRecruit(id) ? WindstepNeedleRange(play, f, f.target, f.action) : f.kit->range;
+        float reach = std::min(range - 16, Actor_WorldDistXZToActor(&f.actor, f.target));
         from.x += Math_SinS(f.actor.shape.rot.y) * reach;
         from.z += Math_CosS(f.actor.shape.rot.y) * reach;
         const int radius = f.burst || (f.action == TESS_ACTION_L100 && !counterpart) ? 62 :
@@ -4579,8 +5091,9 @@ void Fire(PlayState* play, Fighter& f) {
         return;
     }
     if (id == TESS_RECRUIT_RAURU && f.action == TESS_ACTION_L55) f.dispelled = nullptr;
-    const float speed = sheikTechnique && f.action == TESS_ACTION_L55 ? 56.0f :
+    float speed = sheikTechnique && f.action == TESS_ACTION_L55 ? 56.0f :
                         sheikTechnique && f.action == TESS_ACTION_L25 ? 42.0f : id == TESS_RECRUIT_SHEIK ? SheikNeedleSpeed : 20.0f;
+    if (ExpansionRecruit(id) && !f.burst && Tesseract_FullPower(id)) speed *= 1.2f;
     ReleaseCinderShot(play, f);
     LaunchShot(play, f, from, aim, speed);
 }
@@ -4840,6 +5353,18 @@ void ResolveHit(PlayState* play, Fighter& f) {
         return;
     }
     if (bounced) {
+        if (id == TESS_RECRUIT_STALFOS_CHALLENGER && hit == f.target && (f.signature || f.burst) &&
+            !Tesseract_TrialRunning() && hit->id == ACTOR_EN_TEST && VisibleInRoom(play, hit)) {
+            auto& foe = *reinterpret_cast<EnTest*>(hit);
+            if (f.attack.info.atHit == &foe.shieldCollider.base &&
+                foe.shieldCollider.info.acHit == &f.attack.base &&
+                foe.shieldCollider.info.acHitInfo == &f.attack.info) {
+                EnTest_OpenFirstThroughGuard(&foe);
+                Spark(play, hit->focus.pos, f.kit->color);
+                if (!f.burst) Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
+            }
+            return;
+        }
         if (id == TESS_RECRUIT_BIGGORON && f.signature && Tesseract_IsTrialTarget(hit)) {
             Tesseract_TrialEvent(id, TESS_TRIAL_GUARD_BREAK, hit);
             f.recoverGuard = 15;
@@ -5073,9 +5598,10 @@ void Animate(Fighter& f, PlayState* play) {
     const float distance = f.moving ? Math_Vec3f_DistXZ(&animation.moveStart, &f.actor.world.pos) : 0.0f;
     const PoseSample sample = SamplePose(f, distance);
     const bool hero = f.kit->id == TESS_RECRUIT_COUNTERPART;
-    Vec3s* joints = hero ? f.heroJoints : f.skel.jointTable;
-    Vec3s* previous = hero ? animation.heroMorph : f.skel.morphTable;
-    const int limbCount = hero ? static_cast<int>(PLAYER_LIMB_MAX) : f.skel.limbCount;
+    SkelAnime& skel = f.kit->rig == RecruitRig::Horse ? f.skin.skelAnime : f.skel;
+    Vec3s* joints = hero ? f.heroJoints : skel.jointTable;
+    Vec3s* previous = hero ? animation.heroMorph : skel.morphTable;
+    const int limbCount = hero ? static_cast<int>(PLAYER_LIMB_MAX) : skel.limbCount;
     constexpr int BlendTicks = 3;
     if (!sample.blend) {
         animation.blendTicks = 0;
@@ -5176,6 +5702,7 @@ void Cancel(Fighter& f, bool keepFieldEffects = false, bool finishRelease = fals
 
 void ClearMastery(Fighter& f) {
     f.opening = f.weakenedGuard = nullptr;
+    f.lanternTarget = nullptr;
     f.temperedGuard = f.steadyCleave = 0;
 }
 
@@ -5273,6 +5800,7 @@ void ObserveQuietLens(PlayState* play, Fighter& f) {
 
 void Fight(PlayState* play, Fighter& f) {
     ObserveQuietLens(play, f);
+    if (ExpansionRecruit(f.kit->id) && f.guarding) return;
     if (!f.actionStagger && f.interceptHit.body) {
         if (CanContinueTwinIntercept(play, f)) return;
         f.interceptHit = {};
@@ -5294,6 +5822,10 @@ void Fight(PlayState* play, Fighter& f) {
         return;
     }
     if (f.flight) {
+        if (ExpansionRecruit(f.kit->id)) {
+            TickShot(play, f);
+            return;
+        }
         if (IsCounterpartTechnique(f) && f.action == TESS_ACTION_L70) {
             if (Tesseract_CanUseTechnique(f.kit->id, f.action) && VisibleInRoom(play, f.target) &&
                 Tesseract_FieldCanTarget(play, f.target)) TickShot(play, f);
@@ -5406,7 +5938,7 @@ void Fight(PlayState* play, Fighter& f) {
         const float range = !f.burst && BasicScoutSpear(f.kit->id, f.action) ? ScoutSpearRange :
                             WindstepNeedleRange(play, f, f.target, f.action);
         if ((counterpart ? !CounterpartOrderTarget(play, f, f.target, f.action) :
-                           !CanReach(play, f, f.target, range)) ||
+                           !CanReachRecruitAction(play, f, f.target, range, f.action)) ||
             (focusing && f.target != GET_PLAYER(play)->focusActor)) {
             f.windup = 0;
             f.cleanLanding = false;
@@ -5590,14 +6122,17 @@ void Fight(PlayState* play, Fighter& f) {
     const float range = counterpartFocus ? CounterpartFocusRange :
                         BasicScoutSpear(f.kit->id, action) ? ScoutSpearRange :
                         WindstepNeedleRange(play, f, f.target, action);
-    if (f.kit->id != TESS_RECRUIT_NAVI && !CanReach(play, f, f.target, range)) {
-        f.moving = Step(play, f.actor, f.target->world.pos, 5.0f * Tesseract_GearFootSpeed(f.kit->id) * OathweightPace(f));
+    if (f.kit->id != TESS_RECRUIT_NAVI && !CanReachRecruitAction(play, f, f.target, range, action)) {
+        const float speed = 5.0f * Tesseract_GearFootSpeed(f.kit->id) * OathweightPace(f);
+        f.moving = ExpansionRecruit(f.kit->id) ? RecruitStep(play, f, f.target->world.pos, speed) :
+                                                Step(play, f.actor, f.target->world.pos, speed);
         return;
     }
     const int basicRecovery = f.protectRecovery && action == TESS_ACTION_BASIC ?
         std::min(8, SuffixBonus(f.kit->id, UncommonSuffix::RestedHand)) : 0;
     const int guardRecovery = KeptVowRecovery(f, action);
-    if (f.cooldown <= std::max(basicRecovery, guardRecovery) && !f.flight && CanReach(play, f, f.target, range)) {
+    if (f.cooldown <= std::max(basicRecovery, guardRecovery) && !f.flight &&
+        CanReachRecruitAction(play, f, f.target, range, action)) {
         const bool impaTechnique = f.kit->id == TESS_RECRUIT_IMPA && !Tesseract_TrialRunning() && IsImpaTechnique(action);
         Vec3f flank{};
         if (f.kit->id == TESS_RECRUIT_IMPA && action != TESS_ACTION_BASIC && !impaTechnique) {
@@ -5663,6 +6198,7 @@ void Fight(PlayState* play, Fighter& f) {
         const bool reaction = f.kit->id == TESS_RECRUIT_RAURU && (action == TESS_ACTION_L40 || action == TESS_ACTION_L55);
         const bool casterInterrupt = f.kit->id == TESS_RECRUIT_SHEIK && action == TESS_ACTION_L55;
         f.windup = reaction ? RauruReactionWindup : casterInterrupt ? 1 : f.kit->windup - (f.cleanLanding ? 2 : 0);
+        if (ExpansionRecruit(f.kit->id) && action == TESS_ACTION_L10) f.windup = std::max(2, f.windup / 2);
         if (f.windup > 1 && f.kit->id == TESS_RECRUIT_SHEIK && !Tesseract_TrialRunning() &&
             (action == TESS_ACTION_BASIC || IsSheikCasterNeedle(action) || action == TESS_ACTION_L100) &&
             EquippedBasicPrefix(f.kit->id, BasicPrefix::Quickdraw)) {
@@ -5755,6 +6291,7 @@ void Update(Actor* actor, PlayState* play) {
         return;
     }
     UpdateSuppression(play, f);
+    if (id == TESS_RECRUIT_DAMPE) ResolveRecruitLantern(play, f);
     f.moving = false;
     f.animation.moveStart = actor->world.pos;
     if (f.oathweight.copy && f.oathweight.copy != TesseractGear::WornOathweightCopy()) f.oathweight = {};
@@ -5881,6 +6418,14 @@ void Update(Actor* actor, PlayState* play) {
         f.cleanLanding = false;
     }
     const bool windstep = id == TESS_RECRUIT_SHEIK && UpdateWindstep(play, f);
+    if (const u8 lift = f.kit->lift) {
+        const Vec3f& at = actor->world.pos;
+        const bool headroom = Clear(play, { at.x, at.y + 3.0f, at.z },
+                                        { at.x, at.y + f.kit->bodyHeight + lift, at.z });
+        const s16 height = headroom ? lift : 0;
+        f.body.dim.yShift = height ? static_cast<s16>(std::min<int>(height, f.body.dim.yShift + 4)) : 0;
+        actor->shape.yOffset = f.body.dim.yShift / f.kit->scale;
+    }
     if (!f.recovery && !f.hitProtection) {
         Collider_UpdateCylinder(actor, &f.body);
         const auto slot = CollisionCheck_SetAC(play, &play->colChkCtx, &f.body.base);
@@ -6061,21 +6606,39 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (recoveringPass && f.oathweight.ticks && !--f.oathweight.ticks) f.oathweight = {};
     Animate(f, play);
-    Actor_SetFocus(actor, 42);
+    Actor_SetFocus(actor, f.kit->bodyHeight ? f.kit->bodyHeight + f.body.dim.yShift : 42.0f);
 }
 
 void Init(Actor* actor, PlayState* play) {
     auto& f = *reinterpret_cast<Fighter*>(actor);
-    f.kit = &kits[actor->params];
+    f.kit = actor->params > TESS_RECRUIT_NONE && actor->params < TESS_RECRUIT_COUNT
+                ? FindKit(static_cast<u8>(actor->params)) : nullptr;
+    if (!f.kit) {
+        Actor_Kill(actor);
+        return;
+    }
+    if (ExpansionRecruit(f.kit->id) &&
+        (!ResourceMgr_LoadSkeletonByName(f.kit->skeleton, nullptr) ||
+         !ResourceMgr_LoadAnimByName(f.kit->idle) || !ResourceMgr_LoadAnimByName(f.kit->walk) ||
+         !ResourceMgr_LoadAnimByName(f.kit->strike))) {
+        f.kit = nullptr;
+        Actor_Kill(actor);
+        return;
+    }
     active[f.kit->id] = &f;
     f.down = Tesseract_InitPartyHealth(*actor, f.kit->id);
     if (f.down) actor->draw = nullptr;
     actor->colChkInfo.mass = MASS_IMMOVABLE;
-    Actor_SetScale(actor, 0.01f);
+    Actor_SetScale(actor, f.kit->scale);
     if (f.kit->id != TESS_RECRUIT_NAVI) {
         ActorShape_Init(&actor->shape, 0, ActorShadow_DrawCircle, 14.0f);
     }
-    if (f.kit->skeleton) {
+    if (f.kit->rig == RecruitRig::Horse) {
+        Skin_Init(play, &f.skin, (SkeletonHeader*)f.kit->skeleton, (AnimationHeader*)f.kit->idle);
+    } else if (f.kit->rig == RecruitRig::Rigid) {
+        SkelAnime_Init(play, &f.skel, (SkeletonHeader*)f.kit->skeleton, (AnimationHeader*)f.kit->idle,
+                       nullptr, nullptr, 0);
+    } else if (f.kit->skeleton) {
         SkelAnime_InitFlex(play, &f.skel, (FlexSkeletonHeader*)f.kit->skeleton, (AnimationHeader*)f.kit->idle,
                            nullptr, nullptr, 0);
     }
@@ -6083,6 +6646,8 @@ void Init(Actor* actor, PlayState* play) {
     Collider_SetCylinder(play, &f.attack, actor, &attackInit);
     Collider_InitCylinder(play, &f.body);
     Collider_SetCylinder(play, &f.body, actor, &bodyInit);
+    if (f.kit->bodyRadius) f.body.dim.radius = f.kit->bodyRadius;
+    if (f.kit->bodyHeight) f.body.dim.height = f.kit->bodyHeight;
     if (f.kit->id == TESS_RECRUIT_NAVI) {
         f.body.dim.radius = 8;
         f.body.dim.height = 16;
@@ -6093,6 +6658,7 @@ void Init(Actor* actor, PlayState* play) {
 
 void Destroy(Actor* actor, PlayState* play) {
     auto& f = *reinterpret_cast<Fighter*>(actor);
+    if (!f.kit) return;
     if (active[f.kit->id] == &f) {
         if (f.kit->id == TESS_RECRUIT_BIGGORON) TesseractGear::ClearFirstThrough();
         if (f.kit->id == TESS_RECRUIT_NABOORU) Tesseract_InvalidateRedoubt();
@@ -6103,7 +6669,9 @@ void Destroy(Actor* actor, PlayState* play) {
         marks.clear();
         warnedWindups.clear();
     }
-    if (f.kit->skeleton) {
+    if (f.kit->rig == RecruitRig::Horse) {
+        Skin_Free(play, &f.skin);
+    } else if (f.kit->skeleton) {
         SkelAnime_Free(&f.skel, play);
     }
     Collider_DestroyCylinder(play, &f.attack);
@@ -6122,7 +6690,18 @@ EquipmentMounts HandMounts(u8 id) {
         case TESS_RECRUIT_IMPA: return { 15, 12, 11, 350.0f, 350.0f, 410.0f };
         case TESS_RECRUIT_NABOORU: return { 14, 11, 10, 400.0f, 400.0f, 470.0f };
         case TESS_RECRUIT_SHEIK: return { 15, 12, 11, 300.0f, 300.0f, 0.0f };
-        case TESS_RECRUIT_BIGGORON: return { 13, 16, 15, 590.0f, 590.0f, 850.0f };
+        case TESS_RECRUIT_MIDO: return { 15, 12, 11, 230.0f, 230.0f, 330.0f };
+        case TESS_RECRUIT_TALON: return { 14, 11, 10, 340.0f, 340.0f, 430.0f };
+        case TESS_RECRUIT_CARPENTER_BOSS:
+        case TESS_RECRUIT_RESCUED_CARPENTER: return { 14, 11, 10, 360.0f, 360.0f, 430.0f };
+        case TESS_RECRUIT_ZORA_DIVING_INSTRUCTOR:
+        case TESS_RECRUIT_ZORA_SHOPKEEPER:
+        case TESS_RECRUIT_ZORA_COURIER: return { 14, 11, 10, 360.0f, 360.0f, 430.0f };
+        case TESS_RECRUIT_KING_ZORA: return { 10, 9, 9, 520.0f, 520.0f, 590.0f };
+        case TESS_RECRUIT_BIGGORON:
+        case TESS_RECRUIT_DARUNIAS_SON:
+        case TESS_RECRUIT_ROLLING_GORON:
+        case TESS_RECRUIT_MEDIGORON: return { 13, 16, 15, 590.0f, 590.0f, 850.0f };
         default: return {};
     }
 }
@@ -6348,6 +6927,161 @@ s32 TravelLimb(PlayState*, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot, void* r
     return false;
 }
 
+const char* RecruitHead(u8 id) {
+    switch (id) {
+        case TESS_RECRUIT_FADO: return gFaDL;
+        case TESS_RECRUIT_KNOW_IT_ALL_BROTHER: return gKm1DL;
+        case TESS_RECRUIT_SKULLTULA_FAMILY: return D_80B0A050;
+        default: return nullptr;
+    }
+}
+
+s32 RecruitLimb(PlayState*, s32 limb, Gfx** list, Vec3f*, Vec3s*, void* ref, Gfx**) {
+    const auto& f = *static_cast<Fighter*>(ref);
+    const u8 id = f.kit->id;
+    if ((id == TESS_RECRUIT_WANDERING_POE && limb == 18) || (limb == 15 && RecruitHead(id)) ||
+        (id == TESS_RECRUIT_GERUDO_GUARD && limb == 11 && f.animation.mainModel == TESS_SCOUT_SPEAR)) {
+        *list = nullptr;
+    }
+    return false;
+}
+
+void RecruitEquipment(PlayState* play, s32 limb, Gfx** list, Vec3s* rotation, void* ref, Gfx** gfx) {
+    const auto& f = *static_cast<Fighter*>(ref);
+    const u8 id = f.kit->id;
+    if (const char* head = limb == 15 ? RecruitHead(id) : nullptr) {
+        if (id == TESS_RECRUIT_FADO) gSPSegment((*gfx)++, 0x0A, (uintptr_t)gFaEyeOpenTex);
+        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPDisplayList((*gfx)++, (Gfx*)head);
+        if (id == TESS_RECRUIT_SKULLTULA_FAMILY) gSPDisplayList((*gfx)++, (Gfx*)D_80B0A3C0);
+    }
+    // These props are aligned to their stock rigs by their original actor draw callbacks.
+    if (id == TESS_RECRUIT_DAMPE && limb == 14) {
+        const bool lantern = (f.animation.releaseClip && f.animation.releaseLantern) ||
+                             (!f.windup && !f.animation.releaseClip && f.animation.offModel == TESS_GRAVE_LANTERN) ||
+                             (f.windup && (f.action == TESS_ACTION_L25 ||
+                               (RecruitReveal(id, f.action) && ConcealedPoe(f.target))));
+        if (lantern) {
+            gDPPipeSync((*gfx)++);
+            gDPSetEnvColor((*gfx)++, 255, 210, 125, 128);
+            gSPDisplayList((*gfx)++, (Gfx*)gDampeLanternDL);
+        } else {
+            gSPDisplayList((*gfx)++, (Gfx*)gDampeShovelDL);
+        }
+    } else if (id == TESS_RECRUIT_INGO && limb == 15) {
+        auto* spear = f.animation.mainModel == TESS_SCOUT_SPEAR ? Tesseract_ScoutSpear(play) : nullptr;
+        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPDisplayList((*gfx)++, spear ? spear : (Gfx*)gIngoChildEraPitchForkDL);
+    } else if (id == TESS_RECRUIT_WANDERING_POE && limb == 18) {
+        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPDisplayList((*gfx)++, (Gfx*)gPoeLanternDL);
+    }
+    if (limb == GE1_LIMB_HEAD &&
+        (id == TESS_RECRUIT_ARCHERY_ATTENDANT || id == TESS_RECRUIT_TRAINING_GROUND_ATTENDANT)) {
+        const char* hair = id == TESS_RECRUIT_ARCHERY_ATTENDANT ? gGerudoWhiteHairstyleBobDL :
+                                                                gGerudoWhiteHairstyleStraightFringeDL;
+        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPDisplayList((*gfx)++, (Gfx*)hair);
+    }
+    Matrix_Push();
+    if (id == TESS_RECRUIT_MALON && limb == MALON_ADULT_RIGHT_HAND_LIMB) {
+        if (f.animation.mainModel == TESS_SCOUT_SPEAR) {
+            if (Gfx* spear = Tesseract_ScoutSpear(play)) {
+                gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+                gSPDisplayList((*gfx)++, spear);
+            }
+        } else {
+            const float scale = f.animation.mainModel == TESS_RANCH_CROOK ? 39.0f : 33.0f;
+            DiagonalProp(play, gfx, gGiStickDL, scale, { -15.0f, -14.0f, 16.0f });
+        }
+    } else if (id == TESS_RECRUIT_MALON && f.animation.offModel == TESS_REED_BUCKLER &&
+               limb == MALON_ADULT_LEFT_ARM_LIMB) {
+        Matrix_Translate(180.0f, 0.0f, 140.0f, MTXMODE_APPLY);
+        Matrix_RotateZ(-M_PI / 2, MTXMODE_APPLY);
+        EquipmentMesh(play, gfx, gGiDekuShieldDL, 14.0f);
+    } else if (id == TESS_RECRUIT_ARCHERY_ATTENDANT && limb == GE1_LIMB_L_HAND) {
+        EquipmentMesh(play, gfx, gGiBowDL, 14.0f);
+    } else if (id == TESS_RECRUIT_TRAINING_GROUND_ATTENDANT && limb == GE1_LIMB_R_HAND) {
+        Matrix_RotateZ(-M_PI / 2, MTXMODE_APPLY);
+        Tesseract_DrawScoutBlade(play, gfx, f.animation.mainModel == TESS_SCOUT_BLADE ? 39.0f : 31.0f);
+    } else if (id == TESS_RECRUIT_GERUDO_GUARD && limb == 11 && f.animation.mainModel == TESS_SCOUT_SPEAR) {
+        if (Gfx* spear = Tesseract_ScoutSpear(play)) {
+            gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+            gSPDisplayList((*gfx)++, spear);
+        } else {
+            gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+            gSPDisplayList((*gfx)++, (Gfx*)gGerudoPurpleGlaiveDL);
+        }
+    }
+    Matrix_Pop();
+    Equipment(play, limb, list, rotation, ref, gfx);
+}
+
+void DrawRecruit(Actor* actor, PlayState* play, Fighter& f) {
+    GraphicsContext* gfx = play->state.gfxCtx;
+    const u8 id = f.kit->id;
+    switch (id) {
+        case TESS_RECRUIT_TALON:
+        case TESS_RECRUIT_KING_ZORA:
+        case TESS_RECRUIT_GRANNY:
+        case TESS_RECRUIT_LAKESIDE_SCIENTIST:
+        case TESS_RECRUIT_GURU_GURU:
+        case TESS_RECRUIT_HAPPY_MASK_SALESMAN:
+        case TESS_RECRUIT_GERUDO_GUARD:
+        case TESS_RECRUIT_ARCHERY_ATTENDANT:
+        case TESS_RECRUIT_TRAINING_GROUND_ATTENDANT:
+        case TESS_RECRUIT_SKULLTULA_FAMILY:
+        case TESS_RECRUIT_KAEPORA_GAEBORA:
+            Gfx_SetupDL_37Opa(gfx);
+            break;
+        default: Gfx_SetupDL_25Opa(gfx);
+    }
+    Gfx*& opa = gfx->polyOpa.p;
+    const bool rolling = RecruitRoll(id, f.action, f.burst) &&
+                         ((f.windup && f.windup <= f.kit->windup / 2) ||
+                          (f.animation.releaseClip && f.animation.releaseAge < 5));
+    if (rolling) {
+        Matrix_Push();
+        Matrix_Translate(0.0f, 1700.0f, 0.0f, MTXMODE_APPLY);
+        Matrix_RotateX(static_cast<float>(play->gameplayFrames) * 0.60f, MTXMODE_APPLY);
+        gSPMatrix(opa++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        gSPDisplayList(opa++, (Gfx*)gGoronDL_00C140);
+        Matrix_Pop();
+        return;
+    }
+    if (f.kit->eye) gSPSegment(opa++, 0x08, (uintptr_t)f.kit->eye);
+    if (f.kit->face) gSPSegment(opa++, 0x09, (uintptr_t)f.kit->face);
+    gSPSegment(opa++, 0x0C, (uintptr_t)gEmptyDL);
+    if (id == TESS_RECRUIT_FADO || id == TESS_RECRUIT_KNOW_IT_ALL_BROTHER) {
+        const bool fado = id == TESS_RECRUIT_FADO;
+        gSPSegment(opa++, 0x08, (uintptr_t)Gfx_EnvColor(gfx, fado ? 70 : 0, fado ? 190 : 130, fado ? 60 : 70, 255));
+        gSPSegment(opa++, 0x09, (uintptr_t)Gfx_EnvColor(gfx, fado ? 100 : 110, fado ? 30 : 170, fado ? 0 : 20, 255));
+    } else if (id == TESS_RECRUIT_SKULLTULA_FAMILY) {
+        gSPSegment(opa++, 0x08, (uintptr_t)Gfx_EnvColor(gfx, 0, 180, 110, 255));
+        gSPSegment(opa++, 0x09, (uintptr_t)Gfx_EnvColor(gfx, 90, 110, 130, 255));
+    } else if (id == TESS_RECRUIT_SKULL_KID) {
+        gSPSegment(opa++, 0x0C, (uintptr_t)Gfx_EnvColor(gfx, 0, 0, 0, 255));
+    }
+    if (id == TESS_RECRUIT_RICHARD) {
+        gDPSetEnvColor(opa++, 255, 255, 255, 0);
+    } else if (id == TESS_RECRUIT_RESCUED_CARPENTER) {
+        gDPSetEnvColor(opa++, 170, 200, 255, 255);
+    }
+    if (id == TESS_RECRUIT_WANDERING_POE) {
+        gDPSetEnvColor(opa++, 141, 174, 250, 255);
+        gSPSegment(opa++, 0x08, (uintptr_t)(D_80116280 + 2));
+    }
+    SelectEquipment(f);
+    if (f.kit->rig == RecruitRig::Horse) {
+        func_800A6360(actor, play, &f.skin, nullptr, nullptr, true);
+    } else if (f.kit->rig == RecruitRig::Rigid) {
+        opa = SkelAnime_Draw(play, f.skel.skeleton, f.skel.jointTable, RecruitLimb, RecruitEquipment, actor, opa);
+    } else {
+        opa = SkelAnime_DrawFlex(play, f.skel.skeleton, f.skel.jointTable, f.skel.dListCount,
+                                RecruitLimb, RecruitEquipment, actor, opa);
+    }
+}
+
 void Draw(Actor* actor, PlayState* play) {
     auto& f = *reinterpret_cast<Fighter*>(actor);
     if (!FieldActive(play) || f.down || !Tesseract_IsInParty(f.kit->id)) {
@@ -6363,12 +7097,19 @@ void Draw(Actor* actor, PlayState* play) {
     }
     if (f.kit->id == TESS_RECRUIT_COUNTERPART) {
         Tesseract_DrawOppositeHeroCombat(play, f.heroJoints, f.animation.grip);
+    } else if (ExpansionRecruit(f.kit->id)) {
+        DrawRecruit(actor, play, f);
     } else if (f.kit->skeleton) {
         SelectEquipment(f);
         Gfx*& opa = play->state.gfxCtx->polyOpa.p;
         gSPSegment(opa++, 0x08, (uintptr_t)f.kit->eye);
         gSPSegment(opa++, 0x09, (uintptr_t)f.kit->face);
         func_80034BA0(play, &f.skel, TravelLimb, Equipment, actor, 255);
+    }
+    if (f.kit->id != TESS_RECRUIT_NAVI) {
+        Tesseract_DrawWardrobe(play, actor, f.kit->id, f.body.dim.height, f.body.dim.radius);
+    } else if (!Tesseract_CanUseTechnique(TESS_RECRUIT_NAVI, TESS_ACTION_PERSONAL)) {
+        Tesseract_DrawWardrobe(play, actor, TESS_RECRUIT_NAVI, 11.0f, 6.0f);
     }
     if (rejoining) Matrix_Pop();
 }
@@ -6397,7 +7138,7 @@ void SpawnParty() {
             continue;
         }
         Actor_Spawn(&play->actorCtx, play, actorId, link.world.pos.x, link.world.pos.y, link.world.pos.z,
-                    0, link.shape.rot.y, 0, static_cast<s16>(i));
+                    0, link.shape.rot.y, 0, kits[i].id);
     }
 }
 
@@ -6672,6 +7413,7 @@ void Forget(void* ref) {
             f->sureFeint = false;
         }
         if (f->opening == ref) f->opening = nullptr;
+        if (f->lanternTarget == ref) f->lanternTarget = nullptr;
         if (f->flanked == ref) f->flanked = nullptr;
         if (f->duskThread.target == ref) f->duskThread = {};
         if (f->mirrorProjectile == ref) {
@@ -7763,9 +8505,21 @@ bool Tesseract_FieldAttackBearing(PlayState* play, const Collider* attack, const
     return false;
 }
 
+u8 Tesseract_ExpansionTrialEvent(u8 fighter) {
+    const Kit* kit = FindKit(fighter);
+    if (!kit || !ExpansionRecruit(fighter)) return TESS_TRIAL_COMPANION_HIT;
+    switch (kit->role) {
+        case RecruitRole::Support: return TESS_TRIAL_COMPANION_SUPPORT;
+        case RecruitRole::Guard: return TESS_TRIAL_BLOCK;
+        default: return TESS_TRIAL_COMPANION_HIT;
+    }
+}
+
 Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned) {
-    if (fighter >= ARRAY_COUNT(active)) return nullptr;
-    if (active[fighter] && (includeDowned || !active[fighter]->down)) return &active[fighter]->actor;
+    if (fighter >= ARRAY_COUNT(active) || !Tesseract_IsInParty(fighter)) return nullptr;
+    if (active[fighter] && active[fighter]->actor.update && (includeDowned || !active[fighter]->down)) {
+        return &active[fighter]->actor;
+    }
     return Tesseract_PilotAlly(fighter, includeDowned);
 }
 
@@ -7911,19 +8665,21 @@ f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Ac
 }
 
 f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target) {
-    if (!active[TESS_RECRUIT_RUTO] && !active[TESS_RECRUIT_SHEIK]) return 0.0f;
+    if (std::none_of(OpeningFighters.begin(), OpeningFighters.end(), [](u8 id) { return active[id] != nullptr; })) {
+        return 0.0f;
+    }
     if (!FieldActive(play) || regrouping || Tesseract_TrialRunning() || !Tesseract_FieldCanTarget(play, target) ||
         LeadOpeningBlocked(target)) return 0.0f;
-    bool opened = false;
-    for (u8 id : { TESS_RECRUIT_RUTO, TESS_RECRUIT_SHEIK }) {
+    float bonus = 0.0f;
+    for (u8 id : OpeningFighters) {
         Fighter* f = active[id];
         if (f && f->opening == target && play->gameplayFrames - f->openingFrame <= 36 &&
-            LivingAlly(play, id) == &f->actor && Mastered(id)) {
+            LivingAlly(play, id) == &f->actor && (ExpansionRecruit(id) || Mastered(id))) {
             f->opening = nullptr;
-            opened = true;
+            bonus = std::max(bonus, !ExpansionRecruit(id) || Mastered(id) ? 2.0f : 1.0f);
         }
     }
-    return opened ? 2.0f : 0.0f;
+    return bonus;
 }
 
 bool Tesseract_FieldDimWard(PlayState* play, u8 id, const Actor* target, const Collider* attack, bool absorbed) {
@@ -8347,6 +9103,13 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
     if (!FieldActive(play) || f.down || !Tesseract_FieldCanTarget(play, receiver->actor)) {
         return false;
     }
+    if (ExpansionRecruit(f.kit->id)) {
+        if (!Tesseract_IsInParty(f.kit->id) || attacker != &f.attack.base || ConcealedPoe(receiver->actor)) return false;
+        if (f.strikeBearing == StrikeBearing::Projectile) {
+            return receiver->actor == f.target && Clear(play, f.shot, receiver->actor->focus.pos);
+        }
+        return (f.burst || receiver->actor == f.target) && Clear(play, Origin(f), receiver->actor->focus.pos);
+    }
     if (IsCounterpartTechnique(f)) {
         Actor* foe = f.target;
         if (attacker != &f.attack.base || receiver->actor != foe || !VisibleInRoom(play, foe) ||
@@ -8489,16 +9252,23 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
     Fighter& f = *active[id];
     Actor* foe = GET_PLAYER(play)->focusActor;
     TesseractFighterSheet sheet{};
+    const float range = ExpansionRecruit(id) ? WindstepNeedleRange(play, f, foe, TESS_ACTION_SIGNATURE) : f.kit->range;
     if (f.down || f.actionStagger || f.flight || f.actor.room != play->roomCtx.curRoom.num ||
-        !CanReach(play, f, foe, f.kit->range) ||
+        !CanReachRecruitAction(play, f, foe, range, TESS_ACTION_SIGNATURE) ||
         !Tesseract_GetFighterSheet(id, &sheet) || sheet.currentHp == 0) {
         return false;
     }
+    if (ExpansionRecruit(id) && f.kit->role == RecruitRole::Support &&
+        (!FindRecruitAid(play, f, false, 0, false).ally || !CombatNearby(play, f))) return false;
     ShadowPassRoute route{};
     if (id == TESS_RECRUIT_IMPA && (f.recovery || IsShadowPass(f) || !FindShadowPass(play, f, foe, route))) {
         return false;
     }
     if (!Tesseract_TrySpendPower(id)) return false;
+    if (ExpansionRecruit(id)) {
+        f.guarding = f.follow = 0;
+        f.recruitSlowOrder = f.recruitRevealOrder = false;
+    }
     if (id == TESS_RECRUIT_IMPA && !Tesseract_TrialRunning()) {
         f.oathweight = {};
         f.duskThread = { nullptr, TesseractGear::WornDuskThreadCopy(), 0 };
@@ -8853,7 +9623,9 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     }
     TesseractFighterSheet sheet{};
     if (Tesseract_GetFighterSheet(id, &sheet)) {
-        damage += std::min(8, (IsCaster(id) && !spearThrust ? sheet.spell : sheet.melee) / 15);
+        const bool recruitMagic = ExpansionRecruit(id) && (f.attack.info.toucher.dmgFlags &
+            (DMG_FIRE | DMG_ARROW_ICE | DMG_MAGIC_ICE | DMG_ARROW_LIGHT | DMG_MAGIC_LIGHT));
+        damage += std::min(8, ((IsCaster(id) && !spearThrust) || recruitMagic ? sheet.spell : sheet.melee) / 15);
     }
     if (f.burst || (f.action == TESS_ACTION_L100 && !(id == TESS_RECRUIT_IMPA && f.interceptSecond))) {
         // Twin Needles carries its existing two-point technique bonus as contact Poison.
@@ -8907,9 +9679,26 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     }
 
     damage += CinderShotDamage(play, f, attack, target, cleanHit);
+    if (ExpansionRecruit(id) && cleanHit && attack == &f.attack.base && hurtbox == target &&
+        receiver == f.target && !f.credited) {
+        Tesseract_TrialEvent(id, TESS_TRIAL_COMPANION_HIT, receiver);
+        if (id == TESS_RECRUIT_DAMPE && f.action == TESS_ACTION_L10 && !f.burst &&
+            !Tesseract_TrialRunning() && f.lanternTarget == receiver && !f.lanternPending &&
+            play->gameplayFrames - f.lanternFrame <= 120 &&
+            WornBase(id, TESS_MAIN_HAND) == TESS_GRAVE_SPADE) damage += 1.0f;
+        if (!Tesseract_TrialRunning() && (f.burst || RecruitSignature(f.action)) &&
+            std::find(OpeningFighters.begin(), OpeningFighters.end(), id) != OpeningFighters.end()) {
+            OpenForLead(play, f, f.target);
+        }
+        if (!f.burst && !Tesseract_TrialRunning() && f.action == TESS_ACTION_L25) damage += 1.0f;
+        if (!f.burst && !Tesseract_TrialRunning() && f.action == TESS_ACTION_L40 &&
+            GET_PLAYER(play)->focusActor == receiver) damage += 1.0f;
+        if (!f.burst && !Tesseract_TrialRunning() &&
+            (f.action == TESS_ACTION_PERSONAL || f.action == TESS_ACTION_MASTERY)) damage += 2.0f;
+    }
     if (sweepHit) ApplyGuardSweepPush(play, f.guardSweep, *sweepHit);
     else if (riposte) f.credited = true;
-    else CreditHit(f);
+    else if (!ExpansionRecruit(id) || cleanHit) CreditHit(f);
     return damage;
 }
 
@@ -9247,8 +10036,13 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         if (id == TESS_RECRUIT_RUTO && projectile &&
             AbsorbRutoWaterGuard(play, f, attack, attackInfo, receiver, receiverInfo, *hit)) return true;
         if (!f.guarding && !f.ward) continue;
+        const bool recruitGuard = ExpansionRecruit(id) && f.kit->role == RecruitRole::Guard && f.guarding;
+        const float guardReach = f.burst ? 68.0f : f.action == TESS_ACTION_PERSONAL ? 50.0f : 35.0f;
+        const bool guardingAlly = recruitGuard && !projectile && !f.recovery && !f.hitProtection &&
+                                  Actor_WorldDistXZToActor(&f.actor, target) <= guardReach &&
+                                  Clear(play, Origin(f), *hit) && !(attack->atFlags & AT_BOUNCED);
         if (&f.actor != target && (Actor_WorldDistXZToActor(&f.actor, target) > 83 ||
-            (!f.ward && id != TESS_RECRUIT_NABOORU))) continue;
+            (!f.ward && id != TESS_RECRUIT_NABOORU && !guardingAlly))) continue;
         if (std::fabs(target->world.pos.y - f.actor.world.pos.y) > 60) continue;
         if (f.ward) {
             if (id == TESS_RECRUIT_RUTO && !projectile) continue;
@@ -9261,6 +10055,9 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             if (std::abs(static_cast<int>(angle)) > 0x4800) continue;
             const bool realContact = !(receiver->acFlags & AC_NO_DAMAGE) && !(receiverInfo->bumperFlags & BUMP_NO_DAMAGE) &&
                 attackInfo->toucher.damage > receiverInfo->bumper.defense;
+            if (recruitGuard && (!realContact || f.recovery || f.hitProtection ||
+                (!guardingAlly && !Clear(play, Origin(f), *hit)) || (attack->atFlags & AT_BOUNCED) ||
+                (target == &GET_PLAYER(play)->actor && GET_PLAYER(play)->invincibilityTimer))) continue;
             if (f.cityWallGuardBonus && f.guarding <= f.cityWallGuardBonus &&
                 (projectile || !realContact || !PlainCityWallGuard(f))) continue;
             const bool setFeet = BiggoronField(f) && f.action == TESS_ACTION_L10;
@@ -9376,7 +10173,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             }
             f.answerGuardCopy = 0;
             Tesseract_TrialEvent(id, projectile ? TESS_TRIAL_PROJECTILE_GUARD : TESS_TRIAL_BLOCK, threat);
-            Tesseract_RecordContribution(id, TESS_OUTCOME_GUARD);
+            if (!recruitGuard || !f.burst) Tesseract_RecordContribution(id, TESS_OUTCOME_GUARD);
         }
         Spark(play, *hit, f.kit->color);
         f.blockedThreat = threat;
@@ -9434,6 +10231,13 @@ extern "C" bool Tesseract_DrawNaviForm(PlayState* play, Actor* fairy) {
     const float reach = navi.windup ? 0.50f : cast;
     Color_RGBA8 skin{208,233,252,255}, hair{211,226,255,255}, ink{22,57,94,255};
     Color_RGBA8 mantle{44,139,210,255}, hem{127,224,255,255}, wings{171,240,255,200};
+    const u8 wardrobe = Tesseract_WardrobeVisible(TESS_RECRUIT_NAVI);
+    Color_RGB8 cloth{}, trim{};
+    if ((wardrobe & TESS_WARDROBE_LOOK) && Tesseract_WardrobeColors(TESS_RECRUIT_NAVI, &cloth, &trim)) {
+        mantle = { cloth.r, cloth.g, cloth.b, 255 };
+        hem = { trim.r, trim.g, trim.b, 255 };
+        wings = { trim.r, trim.g, trim.b, 200 };
+    }
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     Gfx*& gfx = play->state.gfxCtx->polyOpa.p;
     gDPPipeSync(gfx++);
@@ -9466,6 +10270,10 @@ extern "C" bool Tesseract_DrawNaviForm(PlayState* play, Actor* fairy) {
     }
     FairyPiece(play,gfx,{0,1*h,0},{3,4*h,1.8f},0,mantle);
     FairyPiece(play,gfx,{0,-2*h,0},{tall?3.9f:4.8f,2.9f*h,2.7f},0,hem);
+    if (wardrobe & TESS_WARDROBE_ACCESSORY) {
+        FairyPiece(play, gfx, { 1.8f, h + 1.0f, 1.85f }, { 0.45f, 0.92f, 0.25f }, 0.18f,
+                   { 251, 222, 155, 255 });
+    }
     FairyPiece(play,gfx,{0,6*h,0.15f},{2.5f,3,2.2f},0,skin);
     FairyPiece(play,gfx,{0,7.6f*h,-0.8f},{2.9f,2.6f,2.45f},0,hair);
     FairyPiece(play,gfx,{0,6*h,-2},{1.6f,tall?5.3f:2.2f,1.4f},-0.15f,hair);

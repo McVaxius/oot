@@ -1,4 +1,5 @@
 #include "Darunia.h"
+#include "Appearance.h"
 #include "Saria.h"
 #include "Campaign.h"
 #include "Companions.h"
@@ -1277,6 +1278,7 @@ void Draw(Actor* actor, PlayState* play) {
     gSPSegment(opa++, 0x0C, reinterpret_cast<uintptr_t>(func_80034B28(gfx)));
     opa = SkelAnime_DrawFlex(play, darunia.skeleton.skeleton, darunia.skeleton.jointTable,
                             darunia.skeleton.dListCount, DrawPose, DrawHandItem, &equipment, opa);
+    Tesseract_DrawWardrobe(play, actor, TESS_RECRUIT_DARUNIA, 58.0f, 20.0f);
 }
 
 void EnsureDarunia() {

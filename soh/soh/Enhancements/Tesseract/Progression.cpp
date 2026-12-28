@@ -1,4 +1,5 @@
 #include "Progression.h"
+#include "Appearance.h"
 #include "Campaign.h"
 #include "Companions.h"
 #include "Darunia.h"
@@ -27,7 +28,7 @@ struct Profile {
     u8 base[TESS_STAT_COUNT], growth[TESS_STAT_COUNT]; // Growth points per ten levels.
     u8 affinity;
 };
-constexpr Profile profiles[TESS_RECRUIT_COUNT] = {
+constexpr Profile profiles[] = {
     {{7,7,5,5,7}, {6,6,4,4,6}, TESS_AFFINITY_PHYSICAL}, // Lead
     {{3,4,9,9,5}, {3,4,9,8,4}, TESS_AFFINITY_LIGHT},
     {{4,10,5,6,5}, {4,9,5,6,4}, TESS_AFFINITY_SLOW},
@@ -39,8 +40,45 @@ constexpr Profile profiles[TESS_RECRUIT_COUNT] = {
     {{11,3,3,3,11}, {10,3,2,3,10}, TESS_AFFINITY_FIRE},
     {{2,8,9,10,3}, {2,7,8,9,2}, TESS_AFFINITY_LIGHT},
     {{7,7,5,5,7}, {6,6,4,4,6}, TESS_AFFINITY_PHYSICAL},
+    {{6,7,4,5,7}, {6,7,4,5,7}, TESS_AFFINITY_PHYSICAL}, // Mido
+    {{3,8,7,8,4}, {3,8,7,8,4}, TESS_AFFINITY_MAGIC}, // Fado
+    {{4,6,8,8,5}, {4,6,8,8,5}, TESS_AFFINITY_LIGHT}, // Know-It-All Brother
+    {{4,7,6,9,6}, {4,7,6,9,6}, TESS_AFFINITY_SLOW}, // Malon
+    {{8,4,4,6,8}, {8,4,4,5,8}, TESS_AFFINITY_PHYSICAL}, // Talon
+    {{7,8,4,4,7}, {7,8,4,3,6}, TESS_AFFINITY_PHYSICAL}, // Ingo
+    {{9,7,3,3,9}, {8,7,2,3,8}, TESS_AFFINITY_SLOW}, // Epona
+    {{8,5,4,4,9}, {8,5,3,4,9}, TESS_AFFINITY_FIRE}, // Darunia's son
+    {{9,6,3,3,9}, {9,5,3,3,8}, TESS_AFFINITY_FIRE}, // Rolling Goron
+    {{9,3,5,5,10}, {8,3,5,5,9}, TESS_AFFINITY_FIRE}, // Medigoron
+    {{5,8,7,6,5}, {5,8,7,6,5}, TESS_AFFINITY_WATER}, // Diving Instructor
+    {{4,6,7,9,6}, {4,6,7,8,6}, TESS_AFFINITY_WATER}, // Zora Shopkeeper
+    {{8,3,6,7,10}, {8,3,5,6,9}, TESS_AFFINITY_WATER}, // King Zora
+    {{6,5,8,7,6}, {5,5,8,7,6}, TESS_AFFINITY_SHADOW}, // Dampé
+    {{4,8,6,8,5}, {4,7,6,8,5}, TESS_AFFINITY_POISON}, // Cucco Lady
+    {{3,5,8,10,5}, {3,5,8,9,5}, TESS_AFFINITY_POISON}, // Granny
+    {{3,5,10,8,5}, {3,5,9,8,5}, TESS_AFFINITY_ICE}, // Lakeside Scientist
+    {{6,8,5,6,6}, {6,8,5,6,5}, TESS_AFFINITY_WATER}, // Fishing Pond Owner
+    {{4,6,8,8,5}, {4,6,8,8,5}, TESS_AFFINITY_MAGIC}, // Guru-Guru
+    {{8,4,4,5,9}, {8,4,4,5,8}, TESS_AFFINITY_PHYSICAL}, // Carpenter Boss
+    {{7,6,4,5,8}, {7,6,4,5,8}, TESS_AFFINITY_PHYSICAL}, // Rescued Carpenter
+    {{4,6,9,8,5}, {4,6,8,8,5}, TESS_AFFINITY_SHADOW}, // Poe Collector
+    {{4,7,8,7,5}, {4,7,8,7,5}, TESS_AFFINITY_MAGIC}, // Happy Mask Salesman
+    {{5,9,4,5,6}, {5,8,4,5,6}, TESS_AFFINITY_SLOW}, // Richard
+    {{7,8,4,5,7}, {7,8,4,5,6}, TESS_AFFINITY_PHYSICAL}, // Gerudo Guard
+    {{5,10,5,5,5}, {5,9,5,5,5}, TESS_AFFINITY_SLOW}, // Archery Attendant
+    {{7,7,5,5,7}, {7,7,5,5,7}, TESS_AFFINITY_PHYSICAL}, // Training Ground Attendant
+    {{3,9,8,7,4}, {3,8,8,7,4}, TESS_AFFINITY_SHADOW}, // Skull Kid
+    {{4,8,7,7,5}, {4,8,7,6,5}, TESS_AFFINITY_POISON}, // Business Scrub
+    {{5,5,7,7,9}, {5,5,7,7,8}, TESS_AFFINITY_PHYSICAL}, // Pierre
+    {{4,8,7,7,6}, {4,7,7,7,6}, TESS_AFFINITY_POISON}, // Skulltula Family Member
+    {{5,8,7,8,5}, {5,7,7,8,5}, TESS_AFFINITY_LIGHT}, // Kaepora Gaebora
+    {{4,7,9,7,5}, {4,7,8,7,5}, TESS_AFFINITY_SHADOW}, // Wandering Poe
+    {{8,7,4,4,8}, {8,7,4,4,8}, TESS_AFFINITY_SHADOW}, // Stalfos Challenger
+    {{4,9,6,8,5}, {4,8,6,8,5}, TESS_AFFINITY_WATER}, // Zora Courier
+    {{7,6,4,6,8}, {7,6,4,6,8}, TESS_AFFINITY_PHYSICAL}, // Hyrule Guard
 };
-constexpr const char* moves[TESS_RECRUIT_COUNT][TESS_ACTION_COUNT] = {
+static_assert(ARRAY_COUNT(profiles) == TESS_RECRUIT_COUNT);
+constexpr const char* moves[][TESS_ACTION_COUNT] = {
     {"Attack","Sword and Guard","Shield Counter","Focused Strike","Dodge Counter","Guard Follow-up","Focus Shot","", "Knight's Recovery","Shield-break Combo"},
     {"Attack","Light Shot","Ward","Dispelling Shot","Spell Ward","Dispel Follow-up","Suppress Magic","Radiant Shot","Guard Weakener","Dispelling Circle"},
     {"Attack","Cover Shot","Pinning Arrow","Interrupt Shot","Long Pin","Slowing Arrow","Overwatch","Split Shot","Rescue Shot","Forest Volley"},
@@ -55,6 +93,17 @@ constexpr const char* moves[TESS_RECRUIT_COUNT][TESS_ACTION_COUNT] = {
 };
 constexpr const char* bursts[] = {"Hero's Sweep","Daybreak","Canopy Volley","Fault Line","Undertow","Shadow Pass",
                                   "Sun Mirror","Vanishing Act","Forge Splitter","Fairy Flare","Hero's Sweep"};
+constexpr const char* expansionBursts[] = {
+    "Forest Watch", "Hidden Trail", "Patrol Warning", "Ranch Rally", "Crate Break", "Saddle Sweep", "Wild Gallop",
+    "Cinder Roll", "Mountain Charge", "Quarry Stand", "Deep Current", "Reef Bubble", "Royal Bulwark",
+    "Lantern Light", "Cucco Swarm", "Herbal Reserve", "Elemental Mixture", "Big Catch", "Windmill Tempo",
+    "Timber Stand", "Narrow Defense", "Spirit Lantern", "Masked Diversion", "Pack Alarm",
+    "Desert Opening", "Steady Volley", "First Breach", "Lost Woods Echo", "Scrub Volley", "Scarecrow Stand",
+    "Web Break", "Overhead Warning", "Will-o'-the-Wisp", "Bone Breaker", "River Rescue", "Castle Watch",
+};
+static_assert(ARRAY_COUNT(moves) == TESS_RECRUIT_MIDO);
+static_assert(ARRAY_COUNT(bursts) == TESS_RECRUIT_MIDO);
+static_assert(ARRAY_COUNT(expansionBursts) + TESS_RECRUIT_MIDO == TESS_RECRUIT_COUNT);
 constexpr const char* affinities[] = {"Physical","Fire","Ice","Water","Light","Shadow","Magic","Slow","Poison"};
 constexpr u8 PersonalTrialLevel = 50;
 constexpr u8 MasteryTrialLevel = 85;
@@ -64,7 +113,7 @@ struct Drill {
     u8 events[4];
     u8 secondOpponentAt = 0;
 };
-constexpr Drill personalDrills[TESS_RECRUIT_COUNT] = {
+constexpr Drill personalDrills[] = {
     {},
     {1,{TESS_TRIAL_LIGHT_OPENING}},
     {2,{TESS_TRIAL_INTERRUPT,TESS_TRIAL_MOVING_SHOT}},
@@ -77,7 +126,7 @@ constexpr Drill personalDrills[TESS_RECRUIT_COUNT] = {
     {2,{TESS_TRIAL_MARK,TESS_TRIAL_WARD}},
     {2,{TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER}},
 };
-constexpr Drill masteryDrills[TESS_RECRUIT_COUNT] = {
+constexpr Drill masteryDrills[] = {
     {4,{TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER,TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER},2},
     {2,{TESS_TRIAL_LIGHT_OPENING,TESS_TRIAL_LIGHT_OPENING},1},
     {2,{TESS_TRIAL_RESCUE_SHOT,TESS_TRIAL_RESCUE_SHOT},1},
@@ -90,6 +139,8 @@ constexpr Drill masteryDrills[TESS_RECRUIT_COUNT] = {
     {3,{TESS_TRIAL_WARD,TESS_TRIAL_WARD,TESS_TRIAL_MARK},1},
     {4,{TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER,TESS_TRIAL_BLOCK,TESS_TRIAL_COUNTER},2},
 };
+static_assert(ARRAY_COUNT(personalDrills) == TESS_RECRUIT_MIDO);
+static_assert(ARRAY_COUNT(masteryDrills) == TESS_RECRUIT_MIDO);
 constexpr const char* objectives[] = {
     "Light Shot through the open spell ward", "Interrupt the windup with an arrow", "Swing as Saria's arrow lands",
     "Break the armored guard", "Get through the counterattack", "Tether the moving opponent", "Run away from the tether",
@@ -97,13 +148,17 @@ constexpr const char* objectives[] = {
     "Mirror Guard a shot aimed at you", "Block the telegraphed blow", "Counter through the opening",
     "Use Smoke Feint to draw the strike", "Lock the other foe and interrupt its cast", "Mark the opponent",
     "Have Navi ward the incoming spell", "Interrupt the strike aimed at the lead", "Strike while the opening lasts",
+    "Land the fighter's ordered action on the practice opponent",
+    "Use the fighter's ordered support action on an ally",
 };
+static_assert(ARRAY_COUNT(objectives) == TESS_TRIAL_COMPANION_SUPPORT + 1);
 constexpr s16 bossIds[] = { ACTOR_BOSS_GOMA, ACTOR_BOSS_DODONGO, ACTOR_BOSS_VA, ACTOR_BOSS_GANONDROF, ACTOR_BOSS_FD2,
                             ACTOR_BOSS_MO, ACTOR_BOSS_SST, ACTOR_BOSS_TW, ACTOR_BOSS_GANON, ACTOR_BOSS_GANON2 };
 
 struct Trial {
     bool active, mastery, ordered, complete, failed, strip, hit;
     u8 fighter, step, misses;
+    Drill drill;
     s16 clock;
     u16 elapsed;
     u32 stripReadyFrame;
@@ -139,7 +194,11 @@ ColliderCylinderInit practiceAttack = {
     { ELEMTYPE_UNK0, { DMG_DEKU_STICK, 0, 4 }, { 0, 0, 0 }, TOUCH_ON | TOUCH_SFX_NORMAL, BUMP_NONE, OCELEM_NONE },
     { 23, 35, 0, { 0, 0, 0 } },
 };
-u16 ordinaryParticipants;
+struct XPRecipients {
+    u64 active = 0;
+    u64 reserves = 0;
+};
+XPRecipients ordinaryRecipients;
 u16 trackedEncounter;
 s16 combatScene = -1, combatRoom = -1;
 u8 quietFrames;
@@ -181,9 +240,9 @@ void TrackLeadRevival(PlayState* play) {
         RememberRevival(play, 0);
     }
 }
-u16 encounterArtifactUsers;
-u16 encounterPaidRevivers;
-u16 encounterTemperedHeartUsers;
+u64 encounterArtifactUsers;
+u64 encounterPaidRevivers;
+u64 encounterTemperedHeartUsers;
 struct EarlyParry {
     s16 scene = -1;
     s16 room = -1;
@@ -214,13 +273,21 @@ bool Owned(u8 id) {
 bool Active(u8 id) {
     return Owned(id) && (id == 0 || Tesseract_IsInParty(id));
 }
-u16 ActiveMask() {
-    u16 mask = 0;
+u64 ActiveMask() {
+    u64 mask = 0;
     for (u8 i = 0; i < TESS_RECRUIT_COUNT; ++i) {
-        if (Active(i)) mask |= 1u << i;
+        if (Active(i)) mask |= 1ULL << i;
     }
     return mask;
 }
+
+XPRecipients CaptureXPRecipients(u64 eligible = std::numeric_limits<u64>::max()) {
+    const u64 active = ActiveMask();
+    // A deployed fighter outside the combat snapshot is ineligible for both shares.
+    const u64 reserves = gSaveContext.ship.tesseract.recruits & ~active & ~1ULL;
+    return { active & eligible, reserves };
+}
+
 bool FightNearby(PlayState* play, float range = 380.0f) {
     for (auto category : { ACTORCAT_ENEMY, ACTORCAT_BOSS }) {
         for (Actor* a = play->actorCtx.actorLists[category].head; a; a = a->next) {
@@ -233,17 +300,19 @@ bool FightNearby(PlayState* play, float range = 380.0f) {
 }
 
 void RecoverDowned() {
+    const u8 recovery = Tesseract_RuleChoice(&gSaveContext.ship.tesseract.difficulty, TESS_RULE_RECOVERY);
     for (u8 id = TESS_RECRUIT_RAURU; id < TESS_RECRUIT_COUNT; ++id) {
         auto& fighter = gSaveContext.ship.tesseract.fighters[id];
         if (!fighter.downed) continue;
         TesseractFighterSheet sheet{};
         if (!Tesseract_GetFighterSheet(id, &sheet)) continue;
-        fighter.hpSpent = sheet.hp - 1;
+        const s32 restored = recovery == 0 ? sheet.hp : recovery == 1 ? std::max(1, sheet.hp / 2) : 1;
+        fighter.hpSpent = sheet.hp - restored;
         fighter.downed = false;
     }
 }
 
-const Drill& CurrentDrill() { return (trial.mastery ? masteryDrills : personalDrills)[trial.fighter]; }
+const Drill& CurrentDrill() { return trial.drill; }
 u8 TrialPhase() { return CurrentDrill().events[trial.step]; }
 bool UseSecondOpponent() {
     const u8 secondOpponentAt = CurrentDrill().secondOpponentAt;
@@ -267,6 +336,16 @@ bool IsAttackPhase(u8 phase) {
     return phase == TESS_TRIAL_BLOCK || phase == TESS_TRIAL_EVADE || phase == TESS_TRIAL_FEINT ||
            phase == TESS_TRIAL_RECOVERY || phase == TESS_TRIAL_INTERRUPT ||
            phase == TESS_TRIAL_RESCUE_SHOT || IsProjectilePhase(phase);
+}
+
+bool HasWoundedAlly(u8 fighter) {
+    for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+        TesseractFighterSheet sheet{};
+        if (id != fighter && Active(id) && (!id || Tesseract_ActiveCompanion(id)) &&
+            Tesseract_GetFighterSheet(id, &sheet) &&
+            sheet.currentHp > 0 && sheet.currentHp < sheet.hp) return true;
+    }
+    return false;
 }
 
 void PracticeSpark(PlayState* play, Vec3f pos, Color_RGBA8 color) {
@@ -333,7 +412,8 @@ void PracticeUpdate(Actor* actor, PlayState* play) {
     const u8 phase = TrialPhase();
     const bool current = actor == CurrentOpponent();
     auto* player = GET_PLAYER(play);
-    const bool moving = current && (phase == TESS_TRIAL_MOVING_SHOT || phase == TESS_TRIAL_TETHER);
+    const bool moving = current && (phase == TESS_TRIAL_MOVING_SHOT || phase == TESS_TRIAL_TETHER ||
+                                    (phase == TESS_TRIAL_COMPANION_HIT && trial.mastery && trial.step == 1));
     actor->speedXZ = moving ? 1.0f : 0.0f;
     if (moving) {
         Vec3f prior = actor->world.pos;
@@ -472,10 +552,10 @@ void TickTrial(PlayState* play) {
             fighter.mastery = true;
         } else {
             std::string blockers;
-            const u16 lineup = ActiveMask();
+            const u64 lineup = ActiveMask();
             for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
                 const u8 level = gSaveContext.ship.tesseract.fighters[id].level;
-                if (!(lineup & (1u << id)) || level >= PersonalTrialLevel) continue;
+                if (!(lineup & (1ULL << id)) || level >= PersonalTrialLevel) continue;
                 blockers += '\n';
                 blockers += TesseractGear::FighterName(id);
                 blockers += " Lv " + std::to_string(level);
@@ -486,6 +566,7 @@ void TickTrial(PlayState* play) {
                 return;
             }
             fighter.trialCleared = fighter.upgrade = true;
+            Tesseract_UpdateWardrobeProgress(trial.fighter);
         }
         Tesseract_CancelTrial();
         Notification::Emit({ .message = mastery ? "Mastery learned." : "Personal upgrade learned." });
@@ -599,7 +680,7 @@ void Tick() {
         leadReviving = false;
         combatScene = play->sceneNum;
         combatRoom = room;
-        ordinaryParticipants = 0;
+        ordinaryRecipients = {};
         trackedEncounter = 0;
         quietFrames = 0;
         encounterArtifactUsers = encounterPaidRevivers = encounterTemperedHeartUsers = 0;
@@ -618,13 +699,13 @@ void Tick() {
     trackedEncounter = encounterKey;
     if (!trial.active && !play->pauseCtx.state && !play->transitionTrigger && !play->transitionMode &&
         !play->roomCtx.status) {
-        if (FightNearby(play, ordinaryParticipants ? 450.0f : 380.0f) ||
+        if (FightNearby(play, ordinaryRecipients.active ? 450.0f : 380.0f) ||
             Tesseract_FindEventTarget(play, &GET_PLAYER(play)->actor)) {
-            if (!ordinaryParticipants) ordinaryParticipants = ActiveMask();
+            if (!ordinaryRecipients.active) ordinaryRecipients = CaptureXPRecipients();
             quietFrames = 0;
-        } else if (ordinaryParticipants && !encounterKey && Tesseract_FieldActive(play) && ++quietFrames >= 30) {
+        } else if (ordinaryRecipients.active && !encounterKey && Tesseract_FieldActive(play) && ++quietFrames >= 30) {
             RecoverDowned();
-            ordinaryParticipants = 0;
+            ordinaryRecipients = {};
             quietFrames = 0;
             encounterArtifactUsers = encounterPaidRevivers = encounterTemperedHeartUsers = 0;
             Tesseract_ResetHammerEncounter();
@@ -633,22 +714,35 @@ void Tick() {
         }
 
         // A timed projectile guard can precede or occur outside ordinary proximity tracking.
-        if (!ordinaryParticipants && !encounterKey && earlyParry.sawGuard &&
+        if (!ordinaryRecipients.active && !encounterKey && earlyParry.sawGuard &&
             Tesseract_FieldActive(play) && ++earlyParry.orphanQuietFrames >= 30) {
             earlyParry = {};
         }
     }
 }
-void Award(u16 participants, u32 amount) {
+void Award(XPRecipients recipients, u32 amount) {
     if (!gSaveContext.ship.tesseractEnabled || !amount) return;
+    auto& campaign = gSaveContext.ship.tesseract;
+    const u8 reserveShare = Tesseract_RuleChoice(&campaign.difficulty, TESS_RULE_RESERVE_XP);
     for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
-        if (!(participants & (1u << id)) || !Owned(id)) continue;
-        auto& f = gSaveContext.ship.tesseract.fighters[id];
-        u64 remaining = static_cast<u64>(f.xp) + amount;
+        const u64 bit = 1ULL << id;
+        const bool active = recipients.active & bit;
+        if ((!active && (reserveShare == 2 || !(recipients.reserves & bit))) || !Owned(id)) continue;
+        auto& f = campaign.fighters[id];
+        const u8 startingLevel = f.level;
+        u64 xp = amount;
+        if (!active && reserveShare == 1) {
+            xp += f.reserveHalf;
+            f.reserveHalf = static_cast<u8>(xp % 2);
+            xp /= 2;
+        }
+        u64 remaining = f.xp + xp;
         while (f.level < 100 && remaining >= Tesseract_XpToNextLevel(f.level)) {
             remaining -= Tesseract_XpToNextLevel(f.level++);
         }
         f.xp = f.level == 100 ? 0 : static_cast<u32>(remaining);
+        if (f.level == 100) f.reserveHalf = 0;
+        if (f.level > startingLevel) Tesseract_UpdateWardrobeProgress(id);
     }
 }
 void BossDefeat(void* ptr) {
@@ -690,7 +784,8 @@ bool QuestFlag(s16 flag) {
 void ResetRuntime() {
     std::fill_n(recentRevivals, TESS_RECRUIT_COUNT, RecentRevival{});
     leadReviving = false;
-    ordinaryParticipants = trackedEncounter = quietFrames = 0;
+    ordinaryRecipients = {};
+    trackedEncounter = quietFrames = 0;
     combatScene = combatRoom = -1;
     trial = {};
     earlyParry = {};
@@ -709,7 +804,7 @@ void RegisterProgression() {
     gi->RegisterGameHook<GameInteractor::OnSceneFlagSet>([](s16 scene, s16 type, s16 flag) {
         if (type == FLAG_SCENE_CLEAR && gPlayState && gSaveContext.ship.tesseractEnabled &&
             scene == gPlayState->sceneNum && flag == gPlayState->roomCtx.curRoom.num &&
-            ordinaryParticipants && !gSaveContext.ship.tesseract.encounterKey && !trial.active) {
+            ordinaryRecipients.active && !gSaveContext.ship.tesseract.encounterKey && !trial.active) {
             RecoverDowned();
         }
         auto& claims = gSaveContext.ship.tesseract.chestClaims;
@@ -717,7 +812,7 @@ void RegisterProgression() {
             static_cast<size_t>(scene) < ARRAY_COUNT(claims) && flag >= 0 && flag < 32 &&
             !(claims[scene] & (1u << flag))) {
             claims[scene] |= 1u << flag;
-            Award(ActiveMask(), 40);
+            Award(CaptureXPRecipients(), 40);
         }
     });
     gi->RegisterGameHook<GameInteractor::OnFlagSet>([](s16 type, s16 flag) {
@@ -731,19 +826,21 @@ u32 Tesseract_XpToNextLevel(u8 level) {
     return level >= 100 ? 0 : 15u + 3u * level;
 }
 void Tesseract_AwardQuestXP(void) {
-    Award(ActiveMask(), 100);
+    Award(CaptureXPRecipients(), 100);
 }
-void Tesseract_BeginEncounter(u16 participants) {
+void Tesseract_BeginEncounter(u64 participants) {
     if (!gSaveContext.ship.tesseractEnabled) return;
     earlyParry = {};
     encounterArtifactUsers = encounterPaidRevivers = encounterTemperedHeartUsers = 0;
     Tesseract_ResetHammerEncounter();
     redoubt = {};
     auto& campaign = gSaveContext.ship.tesseract;
-    campaign.encounterParticipants = (participants | 1u) & ActiveMask();
+    const auto recipients = CaptureXPRecipients(participants | 1ULL);
+    campaign.encounterParticipants = recipients.active;
+    campaign.encounterReserves = recipients.reserves;
     campaign.encounterLevels = campaign.encounterFighters = 0;
     for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
-        if (campaign.encounterParticipants & (1u << id)) {
+        if (campaign.encounterParticipants & (1ULL << id)) {
             campaign.encounterLevels += campaign.fighters[id].level;
             ++campaign.encounterFighters;
         }
@@ -751,8 +848,10 @@ void Tesseract_BeginEncounter(u16 participants) {
 }
 void Tesseract_AwardEncounterXP(u32 xp) {
     const auto& campaign = gSaveContext.ship.tesseract;
-    const u16 snapshot = campaign.encounterKey ? campaign.encounterParticipants : ordinaryParticipants;
-    Award(snapshot ? snapshot : ActiveMask(), xp);
+    const auto recipients = campaign.encounterKey
+                                ? XPRecipients{ campaign.encounterParticipants, campaign.encounterReserves }
+                                : ordinaryRecipients;
+    Award(recipients.active ? recipients : CaptureXPRecipients(), xp);
 }
 f32 Tesseract_ActiveAverage(void) {
     unsigned total = 0, count = 0;
@@ -818,6 +917,7 @@ bool Tesseract_Rebirth(u8 id, u8 stat) {
     ++f.permanent[stat];
     f.level = 1;
     f.xp = 0;
+    f.reserveHalf = 0;
     return true;
 }
 bool Tesseract_CanUseTechnique(u8 id, u8 action) {
@@ -834,10 +934,46 @@ bool Tesseract_CanUseTechnique(u8 id, u8 action) {
 }
 u8 Tesseract_TechniqueLevel(u8 action) { return action < TESS_ACTION_COUNT ? requiredLevels[action] : 0; }
 const char* Tesseract_TechniqueName(u8 id, u8 action) {
-    return id < TESS_RECRUIT_COUNT && action < TESS_ACTION_COUNT ? moves[id][action] : "";
+    if (id >= TESS_RECRUIT_COUNT || action >= TESS_ACTION_COUNT) return "";
+    if (id < TESS_RECRUIT_MIDO) return moves[id][action];
+    constexpr const char* expansionMoves[] = {
+        "Attack", "Focused Attack", "Quick Strike", "Opening Strike", "Coordinated Strike",
+        "Extended Reach", "Quick Follow-up", "Improved Attack", "Mastered Attack", "Finishing Strike",
+    };
+    if (id == TESS_RECRUIT_MALON) {
+        if (action == TESS_ACTION_SIGNATURE) return "Rally Call";
+        if (action == TESS_ACTION_L10) return "First Aid";
+        if (action == TESS_ACTION_L25) return "Regroup Call";
+        if (action == TESS_ACTION_L55) return "Quick First Aid";
+        if (action == TESS_ACTION_PERSONAL) return "Shared Rally";
+        if (action == TESS_ACTION_MASTERY) return "Mastered Rally";
+    }
+    if (action == TESS_ACTION_L40 &&
+        (id == TESS_RECRUIT_DAMPE || id == TESS_RECRUIT_FADO || id == TESS_RECRUIT_POE_COLLECTOR))
+        return "Reveal";
+    if (id == TESS_RECRUIT_DAMPE) {
+        if (action == TESS_ACTION_SIGNATURE) return "Lantern Strike";
+        if (action == TESS_ACTION_L10) return "Grave Strike";
+        if (action == TESS_ACTION_L25) return "Lantern Diversion";
+    }
+    const u8 role = Tesseract_ExpansionTrialEvent(id);
+    if (role == TESS_TRIAL_BLOCK) {
+        if (action == TESS_ACTION_SIGNATURE) return "Brace";
+        if (action == TESS_ACTION_PERSONAL) return "Improved Brace";
+        if (action == TESS_ACTION_MASTERY) return "Mastered Brace";
+    }
+    if (role == TESS_TRIAL_COMPANION_SUPPORT) {
+        if (action == TESS_ACTION_SIGNATURE) return "Support";
+        if (action == TESS_ACTION_PERSONAL) return "Improved Support";
+        if (action == TESS_ACTION_MASTERY) return "Mastered Support";
+    }
+    return expansionMoves[action];
 }
 const char* Tesseract_AffinityName(u8 id) { return id < TESS_AFFINITY_COUNT ? affinities[id] : ""; }
-const char* Tesseract_BurstName(u8 id) { return id < TESS_RECRUIT_COUNT ? bursts[id] : ""; }
+const char* Tesseract_BurstName(u8 id) {
+    if (id >= TESS_RECRUIT_COUNT) return "";
+    return id < TESS_RECRUIT_MIDO ? bursts[id] : expansionBursts[id - TESS_RECRUIT_MIDO];
+}
 void Tesseract_RecordContribution(u8 id, u8 outcome) {
     constexpr u8 charge[] = { 12, 16, 20, 16 };
     if (!Active(id) || trial.active || outcome >= ARRAY_COUNT(charge)) return;
@@ -897,13 +1033,14 @@ void Tesseract_InvalidateEarlyParry(u32 copy) {
 }
 
 bool Tesseract_UseEncounterArtifact(u8 id) {
-    if (id >= TESS_RECRUIT_COUNT || !Active(id) || trial.active || (encounterArtifactUsers & (1u << id))) return false;
-    encounterArtifactUsers |= static_cast<u16>(1u << id);
+    if (id >= TESS_RECRUIT_COUNT || !Active(id) || trial.active || (encounterArtifactUsers & (1ULL << id))) return false;
+    encounterArtifactUsers |= 1ULL << id;
     return true;
 }
 static bool InFieldEncounter(PlayState* play) {
     return Tesseract_FieldActive(play) && !trial.active && combatScene == play->sceneNum &&
-           combatRoom == play->roomCtx.curRoom.num && (ordinaryParticipants || gSaveContext.ship.tesseract.encounterKey);
+           combatRoom == play->roomCtx.curRoom.num &&
+           (ordinaryRecipients.active || gSaveContext.ship.tesseract.encounterKey);
 }
 
 static bool RedoubtLivingAlly(PlayState* play, u8 id, const Actor* actor) {
@@ -1020,7 +1157,7 @@ bool Tesseract_ReviveAlly(u8 caster, u8 recipient, bool quietLens) {
 
 bool Tesseract_UseTemperedHeart(PlayState* play, u8 fighter) {
     if (!fighter || fighter >= TESS_RECRUIT_COUNT || !InFieldEncounter(play)) return false;
-    const u16 bit = 1u << fighter;
+    const u64 bit = 1ULL << fighter;
     if ((encounterTemperedHeartUsers & bit) || !TesseractGear::WearsTemperedHeart(fighter) ||
         !Tesseract_FieldHasWard(play, fighter)) return false;
     encounterTemperedHeartUsers |= bit;
@@ -1030,7 +1167,7 @@ bool Tesseract_UseTemperedHeart(PlayState* play, u8 fighter) {
 bool Tesseract_RecordFirstPaidCombatRevive(u8 caster) {
     if (caster >= TESS_RECRUIT_COUNT ||
         gSaveContext.ship.tesseract.rulesVersion < TesseractGear::LegendarySupportRules) return false;
-    const u16 bit = static_cast<u16>(1u << caster);
+    const u64 bit = 1ULL << caster;
     if (encounterPaidRevivers & bit) return false;
     encounterPaidRevivers |= bit;
     return true;
@@ -1141,9 +1278,21 @@ const char* Tesseract_StartTrial(u8 id, bool mastery) {
     if (!id && !CUR_EQUIP_VALUE(EQUIP_TYPE_SHIELD)) return "Equip the lead's shield.";
     TesseractFighterSheet sheet{};
     if (!Tesseract_GetFighterSheet(id, &sheet) || sheet.currentHp == 0) return "Wait for the fighter to recover.";
+    Drill drill{};
+    if (id < TESS_RECRUIT_MIDO) {
+        drill = (mastery ? masteryDrills : personalDrills)[id];
+    } else {
+        const u8 event = Tesseract_ExpansionTrialEvent(id);
+        if (event == TESS_TRIAL_COMPANION_SUPPORT) {
+            if (!HasWoundedAlly(id)) return "Bring a wounded, standing ally to practice support.";
+            if (sheet.currentMana < TesseractRecruitAidManaCost) return "Restore this fighter's mana before practice.";
+        }
+        drill = mastery ? Drill{2,{event, TESS_TRIAL_COMPANION_HIT},1} : Drill{1,{event}};
+    }
     trial.active = true;
     trial.mastery = mastery;
     trial.fighter = id;
+    trial.drill = drill;
     return nullptr;
 }
 void Tesseract_CancelTrial(void) {
@@ -1163,6 +1312,8 @@ const char* Tesseract_TrialObjective(void) {
     if (!trial.active) return "";
     if (trial.mastery && trial.fighter == TESS_RECRUIT_DARUNIA && TrialPhase() == TESS_TRIAL_GUARD_BREAK)
         return "Stay beside Darunia as he breaks the guard";
+    if (TrialPhase() == TESS_TRIAL_COMPANION_HIT && trial.mastery && trial.step == 1)
+        return "Use the fighter's basic attack on the moving second opponent";
     return objectives[TrialPhase()];
 }
 bool Tesseract_TrialNeeds(u8 id, u8 event) {
@@ -1170,6 +1321,7 @@ bool Tesseract_TrialNeeds(u8 id, u8 event) {
 }
 void Tesseract_TrialEvent(u8 id, u8 event, const Actor* opponent) {
     if (!Tesseract_TrialNeeds(id, event) || !opponent || opponent != CurrentOpponent()) return;
+    if (id >= TESS_RECRUIT_MIDO && !trial.ordered) return;
     if (trial.mastery && id == TESS_RECRUIT_DARUNIA && event == TESS_TRIAL_GUARD_BREAK) {
         Actor* darunia = Tesseract_ActiveCompanion(id);
         if (!darunia || Actor_WorldDistXZToActor(darunia, &GET_PLAYER(gPlayState)->actor) > 65.0f) return;
@@ -1198,7 +1350,8 @@ Actor* Tesseract_TrialTarget(PlayState* play, u8 id, u8& action) {
     Actor* foe = CurrentOpponent();
     if (foe != GET_PLAYER(play)->focusActor && phase != TESS_TRIAL_COUNTER) return nullptr;
     if (phase == TESS_TRIAL_RESCUE_SHOT) action = TESS_ACTION_MASTERY;
-    else if (id == TESS_RECRUIT_SARIA || phase == TESS_TRIAL_COUNTER || phase == TESS_TRIAL_CASTER_INTERRUPT)
+    else if ((id >= TESS_RECRUIT_MIDO && trial.mastery && trial.step == 1) ||
+             id == TESS_RECRUIT_SARIA || phase == TESS_TRIAL_COUNTER || phase == TESS_TRIAL_CASTER_INTERRUPT)
         action = TESS_ACTION_BASIC;
     else action = TESS_ACTION_SIGNATURE;
     return foe;
@@ -1338,6 +1491,12 @@ const char* Tesseract_TrialPrompt() {
         case TESS_TRIAL_RECOVERY: return "Watch for the return strike";
         case TESS_TRIAL_MOVING_SHOT:
             return trial.ordered ? "Press B as the arrow lands" : "Z + D-Up to call Cover Shot";
+        case TESS_TRIAL_COMPANION_SUPPORT:
+            return trial.ordered ? "Keep the wounded ally in reach" : "Z + D-Up to order support";
+        case TESS_TRIAL_COMPANION_HIT:
+            if (trial.mastery && trial.step == 1)
+                return trial.ordered ? "Keep the second opponent in reach" : "Z + D-Up to order a basic attack";
+            break;
     }
     return trial.ordered ? "Order ready. Keep Z-targeting" : "Z + D-Up to order the joining move";
 }

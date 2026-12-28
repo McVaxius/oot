@@ -7,10 +7,10 @@
 #include <string.h>
 
 typedef struct {
-    const char* head[TESS_OUTFIT_COUNT];
-    const char* linkTorso[TESS_OUTFIT_COUNT];
-    const char* linkleTorso[TESS_OUTFIT_COUNT];
-    const char* waist[TESS_OUTFIT_COUNT];
+    const char* head[TESS_STARTING_OUTFIT_COUNT];
+    const char* linkTorso[TESS_STARTING_OUTFIT_COUNT];
+    const char* linkleTorso[TESS_STARTING_OUTFIT_COUNT];
+    const char* waist[TESS_STARTING_OUTFIT_COUNT];
     const char* sleeve;
     const char* leg;
     const char* boot;
@@ -31,6 +31,40 @@ static const LeadMeshes sMeshes[] = {
       CHILD("Sleeve"), CHILD("Leg"), CHILD("Boot") },
 };
 
+extern PlayState* gPlayState;
+
+static u8 OutfitCut(u8 outfit) {
+    if (outfit == TESS_OUTFIT_CRIMSON_MANTLE) return TESS_OUTFIT_TRAIL;
+    if (outfit == TESS_OUTFIT_MOONWEAVE) return TESS_OUTFIT_WAYFARER;
+    return outfit;
+}
+
+static Gfx* OutfitMaterial(GraphicsContext* gfx, const char* path, u8 outfit) {
+    Gfx* original = ResourceMgr_LoadGfxByName(path);
+    if (!original || !gfx || outfit < TESS_STARTING_OUTFIT_COUNT) return original;
+
+    static const u32 colors[][3][2] = {
+        { { 0x1E4851FF, 0x772A3BFF }, { 0x326C70FF, 0xC0524DFF }, { 0xB78C4EFF, 0xECD096FF } },
+        { { 0x865B3EFF, 0x353F68FF }, { 0x46486EFF, 0x64859AFF }, { 0x54557AFF, 0x87B2BAFF } },
+    };
+    const size_t count = ResourceGetSizeByName(path) / sizeof(Gfx);
+    if (!count || original[count - 1].words.w0 >> 24 != G_ENDDL) return original;
+    Gfx* shaded = Graph_Alloc(gfx, count * sizeof(Gfx));
+    if (!shaded) return original;
+    memcpy(shaded, original, count * sizeof(Gfx));
+    const u32 (*palette)[2] = colors[outfit - TESS_STARTING_OUTFIT_COUNT];
+    for (size_t i = 0; i < count; ++i) {
+        if (shaded[i].words.w0 >> 24 != G_SETPRIMCOLOR) continue;
+        for (size_t j = 0; j < ARRAY_COUNT(colors[0]); ++j) {
+            if (shaded[i].words.w1 == palette[j][0]) {
+                shaded[i].words.w1 = palette[j][1];
+                break;
+            }
+        }
+    }
+    return shaded;
+}
+
 Gfx* Tesseract_AnimatedHead(PlayState* play, u8 outfit, u8 eye, u8 mouth) {
     static const char* eyes[][8] = {
         { ADULT("EyesOpen"), ADULT("EyesHalf"), ADULT("EyesClosed"), ADULT("EyesLeft"), ADULT("EyesRight"),
@@ -46,11 +80,12 @@ Gfx* Tesseract_AnimatedHead(PlayState* play, u8 outfit, u8 eye, u8 mouth) {
     static const char* hoods[][2] = { { ADULT("HoodForest"), ADULT("HoodTrail") },
                                       { CHILD("HoodForest"), CHILD("HoodTrail") } };
     bool child = LINK_IS_CHILD;
+    const u8 cut = OutfitCut(outfit);
     Gfx* parts[] = {
         ResourceMgr_LoadGfxByName(heads[child]),
         ResourceMgr_LoadGfxByName(eyes[child][eye]),
         ResourceMgr_LoadGfxByName(mouths[child][mouth]),
-        outfit <= TESS_OUTFIT_TRAIL ? ResourceMgr_LoadGfxByName(hoods[child][outfit]) : NULL,
+        cut <= TESS_OUTFIT_TRAIL ? OutfitMaterial(play->state.gfxCtx, hoods[child][cut], outfit) : NULL,
     };
     Gfx* commands = Graph_Alloc(play->state.gfxCtx, (ARRAY_COUNT(parts) + 1) * sizeof(Gfx));
     Gfx* cursor = commands;
@@ -65,13 +100,14 @@ Gfx* Tesseract_AnimatedHead(PlayState* play, u8 outfit, u8 eye, u8 mouth) {
 #undef CHILD
 #undef ADULT
 
-Gfx* Tesseract_GetOutfitPreviewTorso(bool child, bool linkle, u8 outfit) {
+Gfx* Tesseract_GetOutfitPreviewTorso(GraphicsContext* gfx, bool child, bool linkle, u8 outfit) {
     if (outfit >= TESS_OUTFIT_COUNT) {
         return NULL;
     }
     const LeadMeshes* meshes = &sMeshes[child];
-    const char* path = linkle ? meshes->linkleTorso[outfit] : meshes->linkTorso[outfit];
-    return path ? ResourceMgr_LoadGfxByName(path) : NULL;
+    const u8 cut = OutfitCut(outfit);
+    const char* path = linkle ? meshes->linkleTorso[cut] : meshes->linkTorso[cut];
+    return path ? OutfitMaterial(gfx, path, outfit) : NULL;
 }
 
 bool Tesseract_OverrideAppearanceLimb(s32 limb, Gfx** list, bool linkle, u8 outfit) {
@@ -80,13 +116,18 @@ bool Tesseract_OverrideAppearanceLimb(s32 limb, Gfx** list, bool linkle, u8 outf
     }
 
     const LeadMeshes* meshes = &sMeshes[LINK_IS_CHILD];
+    const u8 cut = OutfitCut(outfit);
     const char* path = NULL;
     switch (limb) {
         case PLAYER_LIMB_HEAD:
             if (!linkle) {
                 return false;
             }
-            path = meshes->head[outfit];
+            if (outfit >= TESS_STARTING_OUTFIT_COUNT && gPlayState != NULL) {
+                *list = Tesseract_AnimatedHead(gPlayState, outfit, 0, 0);
+                return true;
+            }
+            path = meshes->head[cut];
             break;
         case PLAYER_LIMB_HAT:
             if (!linkle) {
@@ -100,10 +141,10 @@ bool Tesseract_OverrideAppearanceLimb(s32 limb, Gfx** list, bool linkle, u8 outf
             *list = NULL;
             return true;
         case PLAYER_LIMB_TORSO:
-            path = linkle ? meshes->linkleTorso[outfit] : meshes->linkTorso[outfit];
+            path = linkle ? meshes->linkleTorso[cut] : meshes->linkTorso[cut];
             break;
         case PLAYER_LIMB_WAIST:
-            path = meshes->waist[outfit];
+            path = meshes->waist[cut];
             break;
         case PLAYER_LIMB_R_SHOULDER:
         case PLAYER_LIMB_L_SHOULDER:
@@ -120,7 +161,7 @@ bool Tesseract_OverrideAppearanceLimb(s32 limb, Gfx** list, bool linkle, u8 outf
         default:
             return false;
     }
-    Gfx* mesh = ResourceMgr_LoadGfxByName(path);
+    Gfx* mesh = OutfitMaterial(gPlayState ? gPlayState->state.gfxCtx : NULL, path, outfit);
     if (mesh == NULL) {
         return false;
     }

@@ -145,7 +145,7 @@ enum class ArtifactEffect : u8 {
 struct Item {
     const char* name;
     u8 slot;
-    u16 wearers;
+    u64 wearers;
     u8 effect;
     bool twoHanded;
 };
@@ -202,6 +202,7 @@ s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const Col
 const char* ArtifactName(const TesseractGearCopy& copy);
 bool ValidArtifact(u8 base, u8 artifact);
 bool EquippedArtifact(u8 fighter, ArtifactEffect effect);
+const char* BasePower(u8 base);
 std::string AffixValue(const TesseractGearCopy& copy, int index);
 std::string Detail(const TesseractGearCopy& copy);
 std::string Value(u32 value);
@@ -219,9 +220,13 @@ void OrdinaryDefeat(PlayState* play, u32 identity, u8 region);
 void NamedDefeat(PlayState* play, u8 encounter, u8 region);
 bool AwardFight(PlayState* play, FightReward source, u16 claim, u8 region);
 bool AwardFinale();
+void AwardRecruitGear(u8 fighter);
+void EquipInheritedKits();
 void PrepareOffers(PlayState* play, int merchant);
 TesseractGearCopy* Find(u32 id);
 TesseractGearCopy* Worn(u8 fighter, u8 slot);
+bool WearsRanchCrook();
+bool WearsGraveLantern();
 u32 WornSpareStepCopy(u8 fighter);
 TesseractGearCopy* WornThirdCup(u8 fighter);
 u32 WornBorrowedCourageCopy(u8 fighter);

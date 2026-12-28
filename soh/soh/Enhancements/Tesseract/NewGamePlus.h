@@ -13,9 +13,11 @@ u32 Tesseract_ClearPurse(int slot);
 u32 Tesseract_ClearCycle(int slot);
 // An unavailable source or the first campaign selection uses the new-file appearance.
 void Tesseract_ClearAppearance(int slot, u8* lead, u8* outfit);
+u8 Tesseract_ClearOwnedOutfits(int slot);
 u8 Tesseract_ClearMode(int slot);
 const char* Tesseract_ModeLabel(u8 mode);
-bool Tesseract_PrepareFirstCampaign(int destination, u8 lead, u8 outfit, u8 mode, const char* seed);
+bool Tesseract_PrepareFirstCampaign(int destination, u8 lead, u8 outfit, u8 mode, const char* seed,
+                                    const TesseractDifficulty* difficulty);
 bool Tesseract_PrepareNewCycle(int source, int destination, u8 lead, u8 outfit, const char* seed);
 bool Tesseract_CampaignSaved(int slot);
 bool Tesseract_ValidSeed(const char* seed);

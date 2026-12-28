@@ -31,16 +31,21 @@ extern "C" {
 #include "overlays/actors/ovl_Boss_Goma/z_boss_goma.h"
 #include "overlays/actors/ovl_En_Anubice_Fire/z_en_anubice_fire.h"
 #include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
+#include "overlays/actors/ovl_En_Bili/z_en_bili.h"
 #include "overlays/actors/ovl_En_Bom/z_en_bom.h"
 #include "overlays/actors/ovl_En_Boom/z_en_boom.h"
+#include "overlays/actors/ovl_En_Dekubaba/z_en_dekubaba.h"
+#include "overlays/actors/ovl_En_Dodongo/z_en_dodongo.h"
 #include "overlays/actors/ovl_En_M_Fire1/z_en_m_fire1.h"
 #include "overlays/actors/ovl_En_M_Thunder/z_en_m_thunder.h"
 #include "overlays/actors/ovl_Magic_Fire/z_magic_fire.h"
 #include "overlays/actors/ovl_En_Eiyer/z_en_eiyer.h"
 #include "overlays/actors/ovl_En_Firefly/z_en_firefly.h"
 #include "overlays/actors/ovl_En_Ishi/z_en_ishi.h"
+#include "overlays/actors/ovl_En_Test/z_en_test.h"
 #include "overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "overlays/actors/ovl_En_Wf/z_en_wf.h"
+#include "overlays/actors/ovl_En_Zf/z_en_zf.h"
 #include "overlays/effects/ovl_Effect_Ss_KiraKira/z_eff_ss_kirakira.h"
 s32 BgCheck_SphVsFirstWall(CollisionContext* colCtx, Vec3f* center, f32 radius);
 void EnEiyer_DiveAttack(EnEiyer* thisx, PlayState* play);
@@ -54,6 +59,7 @@ static void DrawShallows(PlayState* play);
 namespace {
 constexpr u8 NativePackSize = 2;
 constexpr u8 MaxNativePackSize = 4;
+static_assert(TESS_RECRUIT_COUNT <= 64);
 constexpr f32 NamedLeadGrowth = 1.15f;
 constexpr f32 ToweringLeadScale = 1.25f;
 constexpr u16 CreatureDefenseRules = 4;
@@ -791,7 +797,7 @@ struct FairFight {
     u32 contactFrame = 0;
     u32 startFrame = 0;
     u32 lastFrame = 0;
-    u16 contributors = 0;
+    u64 contributors = 0;
     u8 lastFighter = TESS_RECRUIT_COUNT;
     bool spent = false;
 };
@@ -930,8 +936,8 @@ struct Encounter {
     u32 threeShellsGuardFrame = 0;
     struct {
         u32 contactFrame = 0;
-        u16 contacts = 0;
-        u16 firstBreaks = 0;
+        u64 contacts = 0;
+        u64 firstBreaks = 0;
         bool ready = false;
     } shortFuse{};
     u32 heavyMaskGuardFrame = 0;
@@ -1351,16 +1357,17 @@ u8 StoryMilestones() {
 
 void ClearSnapshot() {
     auto& save = gSaveContext.ship.tesseract;
-    save.encounterKey = save.encounterParticipants = save.encounterLevels = 0;
+    save.encounterKey = save.encounterLevels = 0;
+    save.encounterParticipants = save.encounterReserves = 0;
     save.encounterFighters = save.encounterMilestones = 0;
 }
 
 void Snapshot(u16 key) {
     auto& save = gSaveContext.ship.tesseract;
     if (save.encounterKey != key || !save.encounterFighters) {
-        u16 fighters = 1;
+        u64 fighters = 1;
         for (u8 id = 1; id < TESS_RECRUIT_COUNT; ++id) {
-            if (Tesseract_IsInParty(id)) fighters |= (1u << id);
+            if (Tesseract_IsInParty(id)) fighters |= u64{1} << id;
         }
         save.encounterKey = key;
         save.encounterMilestones = StoryMilestones();
@@ -1407,12 +1414,17 @@ bool NamedLeadGrowthFits(PlayState* play, const Actor& lead) {
     return true;
 }
 
+u8 ScaleEnemyHealth(s32 health, s32 limit, f32 strength) {
+    const auto baseline = static_cast<s32>(std::clamp(std::ceil(static_cast<f32>(health) * strength), 1.0f,
+                                                      static_cast<f32>(limit)));
+    return static_cast<u8>(std::min(Tesseract_ScaleRuleValue(baseline, TESS_RULE_HEALTH), limit));
+}
+
 void Prepare(Member& member, bool lead) {
     Actor* actor = member.actor;
     if (!actor || member.prepared || actor->init || !actor->update || !actor->colChkInfo.health) return;
     member.prepared = true;
-    actor->colChkInfo.health = static_cast<u8>(std::clamp(std::ceil(actor->colChkInfo.health * current.strength),
-                                                          1.0f, 255.0f));
+    actor->colChkInfo.health = ScaleEnemyHealth(actor->colChkInfo.health, 255, current.strength);
     member.maxHealth = actor->colChkInfo.health;
     SetActorMaximumHealth(actor, member.maxHealth);
     if (!lead || !current.affix) return;
@@ -1474,6 +1486,44 @@ bool InRoom(PlayState* play, const PackRoom& room) {
            !IS_CUTSCENE_LAYER && !ResourceMgr_IsSceneMasterQuest(play->sceneNum);
 }
 
+bool OrdinaryCombatEnemy(const PlayState* play, const Actor* actor) {
+    if (!play || gSaveContext.gameMode != GAMEMODE_NORMAL || IS_CUTSCENE_LAYER || Tesseract_TrialRunning() ||
+        actor->category != ACTORCAT_ENEMY || !(actor->flags & ACTOR_FLAG_HOSTILE) || !actor->update || actor->init ||
+        !actor->colChkInfo.health || actor->room != play->roomCtx.curRoom.num) return false;
+
+    // Each eligible variant has an independent native HP pool and a normal enemy attack collider.
+    switch (actor->id) {
+        case ACTOR_EN_BW:
+        case ACTOR_EN_SKB:
+            return true;
+        case ACTOR_EN_BILI:
+            return actor->params == EN_BILI_TYPE_NORMAL;
+        case ACTOR_EN_DEKUBABA:
+            return actor->params == DEKUBABA_NORMAL || actor->params == DEKUBABA_BIG;
+        case ACTOR_EN_DODONGO:
+            return actor->params == EN_DODONGO_NORMAL;
+        case ACTOR_EN_EIYER:
+            return actor->params == 0xA; // Independent Stinger, outside the circling group.
+        case ACTOR_EN_FIREFLY:
+            return actor->params >= KEESE_FIRE_FLY && actor->params <= KEESE_ICE_FLY;
+        case ACTOR_EN_TEST:
+            return actor->params >= STALFOS_TYPE_INVISIBLE && actor->params <= STALFOS_TYPE_CEILING;
+        case ACTOR_EN_TITE:
+            return actor->params == TEKTITE_RED || actor->params == TEKTITE_BLUE;
+        case ACTOR_EN_WF:
+            return actor->params == WOLFOS_NORMAL || actor->params == WOLFOS_WHITE;
+        case ACTOR_EN_ZF:
+            return actor->params == ENZF_TYPE_DINOLFOS || actor->params == ENZF_TYPE_LIZALFOS_LONE;
+        default:
+            return false;
+    }
+}
+
+struct OrdinaryHealthAtInit {
+    u8 health;
+};
+static ObjectExtension::Register<OrdinaryHealthAtInit> OrdinaryHealthAtInitRegister;
+
 void ClearDepartedNamedLeads(PlayState* play) {
     if (!play || !gSaveContext.ship.tesseractEnabled || play->roomCtx.curRoom.num < 0) return;
     auto& defeated = gSaveContext.ship.tesseract.gear.namedLeadDefeated;
@@ -1511,8 +1561,9 @@ u16 BossEncounterKey(PlayState* play) {
     }
 }
 
-u8 ScaleBossAttack(u8 damage) {
-    return damage ? static_cast<u8>(std::clamp(std::round(damage * current.strength), 1.0f, 255.0f)) : 0;
+f32 ScaleEnemyAttack(f32 damage, f32 strength) {
+    const auto baseline = static_cast<s32>(std::clamp(std::round(damage * strength), 1.0f, 255.0f));
+    return static_cast<f32>(std::min(Tesseract_ScaleRuleValue(baseline, TESS_RULE_DAMAGE), 255));
 }
 
 void PrepareBoss(Actor* actor) {
@@ -1529,7 +1580,7 @@ void PrepareBoss(Actor* actor) {
         return;
     }
     Snapshot(key);
-    const auto maximum = static_cast<u8>(std::clamp(std::ceil(hp * current.strength), 1.0f, king ? 255.0f : 127.0f));
+    const auto maximum = ScaleEnemyHealth(hp, king ? 255 : 127, current.strength);
     ColliderJntSph* body;
     if (king) {
         king->health = maximum;
@@ -1541,7 +1592,7 @@ void PrepareBoss(Actor* actor) {
     SetActorMaximumHealth(actor, maximum);
     for (s32 i = 0; i < body->count; ++i) {
         auto& damage = body->elements[i].info.toucher.damage;
-        damage = ScaleBossAttack(damage);
+        if (damage) damage = static_cast<u8>(ScaleEnemyAttack(damage, current.strength));
     }
 }
 
@@ -1850,8 +1901,29 @@ void Register() {
     });
     gi->RegisterGameHook<GameInteractor::OnSceneSpawnActors>(SpawnPack);
     gi->RegisterGameHook<GameInteractor::OnActorInit>([](void* ptr) {
-        if (ptr && ptr == current.boss) PrepareBoss(current.boss);
-        if (auto* m = Find(static_cast<Actor*>(ptr))) Prepare(*m, m == &current.members[0]);
+        auto* actor = static_cast<Actor*>(ptr);
+        if (!actor) return;
+        if (actor == current.boss) PrepareBoss(actor);
+        if (auto* m = Find(actor)) {
+            Prepare(*m, m == &current.members[0]);
+        } else if (Tesseract_ScaleRuleValue(100, TESS_RULE_HEALTH) != 100 && OrdinaryCombatEnemy(gPlayState, actor)) {
+            // The room's scene-spawn hook assigns named pack membership after native initialization.
+            ObjectExtension::GetInstance().Set<OrdinaryHealthAtInit>(actor, { actor->colChkInfo.health });
+        }
+    });
+    gi->RegisterGameHook<GameInteractor::OnActorUpdate>([](void* ptr) {
+        auto* actor = static_cast<Actor*>(ptr);
+        if (!gSaveContext.ship.tesseractEnabled || !actor || actor->category != ACTORCAT_ENEMY) return;
+        auto& extensions = ObjectExtension::GetInstance();
+        const auto* initial = extensions.Get<OrdinaryHealthAtInit>(actor);
+        if (!initial) return;
+        const bool prepare = actor->colChkInfo.health == initial->health && !Find(actor) &&
+                             OrdinaryCombatEnemy(gPlayState, actor);
+        extensions.Remove<OrdinaryHealthAtInit>(actor);
+        if (prepare) {
+            actor->colChkInfo.health = ScaleEnemyHealth(actor->colChkInfo.health, 255, 1.0f);
+            SetActorMaximumHealth(actor, actor->colChkInfo.health);
+        }
     });
     gi->RegisterGameHook<GameInteractor::OnEnemyDefeat>(Defeat);
     // Filter hooks run after the general defeat hooks that credit XP and recover the party.
@@ -2044,7 +2116,7 @@ static f32 EncounterDefense(f32 damage) {
 extern "C" u8 Tesseract_KingDodongoBreathDamage(PlayState* play, const Actor* fire, u8 damage) {
     if (!fire || fire->id != ACTOR_EN_BDFIRE || fire->params < 0 || !ScaledBoss(play, fire->parent) ||
         fire->room != fire->parent->room || fire->parent->id != ACTOR_BOSS_DODONGO) return damage;
-    return ScaleBossAttack(damage);
+    return damage ? static_cast<u8>(ScaleEnemyAttack(damage, current.strength)) : 0;
 }
 
 // These boss scripts debit sword HP directly after testing their own vulnerability window.
@@ -2054,22 +2126,30 @@ extern "C" u8 Tesseract_BossSwordDamage(PlayState* play, const Actor* boss, u8 d
 
 extern "C" f32 Tesseract_ScaleEncounterDamage(PlayState* play, const Collider* attack, const Actor* defender,
                                               f32 damage, f32* steadyDamage) {
-    if (!current.room || current.strength == 1.0f || damage <= 0.0f || !attack || !attack->actor || !defender ||
-        !gSaveContext.ship.tesseractEnabled || gSaveContext.ship.tesseract.rulesVersion < EncounterDamageRules ||
-        !InRoom(play, *current.room)) return damage;
+    if (damage <= 0.0f || !attack || !attack->actor || !defender || !gSaveContext.ship.tesseractEnabled) return damage;
+
+    const bool trackedRoom = current.room && gSaveContext.ship.tesseract.rulesVersion >= EncounterDamageRules &&
+                             InRoom(play, *current.room);
+    const bool customDamage = Tesseract_ScaleRuleValue(100, TESS_RULE_DAMAGE) != 100;
+    if (!customDamage && (!trackedRoom || current.strength == 1.0f)) return damage;
 
     const auto fighting = [](const Actor* actor) {
         const auto* member = Find(actor);
         return member && member->prepared && !member->defeated && actor->update && actor->colChkInfo.health &&
                actor->room == current.room->room;
     };
-    if ((attack->atFlags & AT_TYPE_ENEMY) && fighting(attack->actor) && GET_PLAYER(play) &&
+    if ((attack->atFlags & AT_TYPE_ENEMY) && play && GET_PLAYER(play) &&
         RiphunterFighter(play, FighterId(play, defender)) == defender) {
-        const auto scaled = [](f32 amount) { return std::clamp(std::round(amount * current.strength), 1.0f, 255.0f); };
-        if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage = scaled(*steadyDamage);
-        return scaled(damage);
+        f32 strength = 1.0f;
+        if (trackedRoom && fighting(attack->actor)) {
+            strength = current.strength;
+        } else if (!customDamage || (attack->atFlags & AT_BOUNCED) || !OrdinaryCombatEnemy(play, attack->actor)) {
+            return damage;
+        }
+        if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage = ScaleEnemyAttack(*steadyDamage, strength);
+        return ScaleEnemyAttack(damage, strength);
     }
-    if ((attack->atFlags & AT_TYPE_PLAYER) && fighting(defender)) {
+    if (trackedRoom && current.strength != 1.0f && (attack->atFlags & AT_TYPE_PLAYER) && fighting(defender)) {
         return EncounterDefense(damage);
     }
     return damage;
@@ -6056,7 +6136,6 @@ bool Tesseract_SplitGuardFighterLive(PlayState* play, const Actor* actor) {
 
 extern "C" void Tesseract_ObserveFairFightDamage(PlayState* play, const Collider* receiver,
                                                  const ColliderInfo* hit, u8 accumulated) {
-    static_assert(TESS_RECRUIT_COUNT <= 16);
     auto& fight = current.fairFight;
     if (fight.spent || !FairFightOwner(play, receiver->actor)) return;
     // Only positive increments of the same native damage pool can share one HP debit.
@@ -6071,14 +6150,14 @@ extern "C" void Tesseract_ObserveFairFightDamage(PlayState* play, const Collider
         fight.contributors = 0;
         return;
     }
-    fight.contributors |= static_cast<u16>(1u << fighter);
+    fight.contributors |= u64{1} << fighter;
 }
 
 extern "C" void Tesseract_FairFightDamageLanded(PlayState* play, Actor* actor) {
     auto& fight = current.fairFight;
     const u32 frame = play->gameplayFrames;
     if (!fight.contributors || fight.contactFrame != frame || !FairFightOwner(play, actor) || fight.spent) return;
-    const u16 fighters = fight.contributors;
+    const u64 fighters = fight.contributors;
     fight.contributors = 0;
     const bool first = fight.lastFighter == TESS_RECRUIT_COUNT;
     if (!first && !FairFightActive(frame)) return;
@@ -6812,12 +6891,21 @@ extern "C" Actor* Tesseract_PouchsniffTarget(PlayState* play, const Actor* hunte
 }
 
 extern "C" void Tesseract_ClearMoonlitSlow(PlayState* play, const Actor* source) {
-    if (Tesseract_CreatureAffix(source) == TESS_CREATURE_ORDINARY || !current.room || !InRoom(play, *current.room)) return;
-    auto& until = current.frostSlowUntil[TESS_RECRUIT_NONE];
-    if (until && static_cast<s32>(until - play->gameplayFrames) > 0) {
-        until = 0;
-        current.spareStep[TESS_RECRUIT_NONE] = {};
+    if (Tesseract_CreatureAffix(source) != TESS_CREATURE_ORDINARY) {
+        Tesseract_RecruitSlow(play, TESS_RECRUIT_NONE, true);
     }
+}
+
+extern "C" bool Tesseract_RecruitSlow(PlayState* play, u8 fighter, bool clear) {
+    if (!gSaveContext.ship.tesseractEnabled || fighter >= TESS_RECRUIT_COUNT || !current.room ||
+        !InRoom(play, *current.room)) return false;
+    auto& until = current.frostSlowUntil[fighter];
+    if (!until || static_cast<s32>(until - play->gameplayFrames) <= 0) return false;
+    if (clear) {
+        until = 0;
+        current.spareStep[fighter] = {};
+    }
+    return true;
 }
 
 extern "C" void Tesseract_CreatureMarkDodgeRewardSlash(PlayState* play, Actor* actor) {
@@ -7091,13 +7179,12 @@ extern "C" void Tesseract_ObserveWolfosHeavyGuard(PlayState* play, const Collide
         return;
     }
     if (affix == TESS_CREATURE_SHORT_FUSE) {
-        static_assert(TESS_RECRUIT_COUNT <= 16);
         const auto fighter = ShortFuseFighter(play, receiver, receiverInfo);
         if (fighter >= TESS_RECRUIT_COUNT) return;
         auto& fuse = current.shortFuse;
         if (fuse.contactFrame != frame) fuse.contacts = 0;
         fuse.contactFrame = frame;
-        fuse.contacts |= static_cast<u16>(1u << fighter);
+        fuse.contacts |= u64{1} << fighter;
         return;
     }
     if (affix == TESS_CREATURE_HEAVY_MASK) {
@@ -7148,7 +7235,7 @@ extern "C" bool Tesseract_ShortFuseGuardBreak(PlayState* play, Actor* actor) {
     if (!fuse.contacts || fuse.contactFrame != play->gameplayFrames || !CastOwnerActive(play, actor) ||
         Tesseract_CreatureAffix(actor) != TESS_CREATURE_SHORT_FUSE || actor->id != ACTOR_EN_WF ||
         reinterpret_cast<const EnWf*>(actor)->action != WOLFOS_ACTION_BLOCKING) return false;
-    const u16 fighters = fuse.contacts;
+    const u64 fighters = fuse.contacts;
     fuse.contacts = 0;
     // Two quads or spheres still break one guard. A simultaneous break by two fighters has no sole owner.
     if (!fuse.ready && std::has_single_bit(fighters)) {

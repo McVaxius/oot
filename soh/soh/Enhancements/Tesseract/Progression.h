@@ -18,7 +18,8 @@ typedef enum {
     TESS_TRIAL_LIGHT_OPENING, TESS_TRIAL_INTERRUPT, TESS_TRIAL_MOVING_SHOT, TESS_TRIAL_GUARD_BREAK, TESS_TRIAL_RECOVERY,
     TESS_TRIAL_TETHER, TESS_TRIAL_RESCUE, TESS_TRIAL_HOVER, TESS_TRIAL_EVADE, TESS_TRIAL_FLANK,
     TESS_TRIAL_PROJECTILE_GUARD, TESS_TRIAL_BLOCK, TESS_TRIAL_COUNTER, TESS_TRIAL_FEINT, TESS_TRIAL_CASTER_INTERRUPT,
-    TESS_TRIAL_MARK, TESS_TRIAL_WARD, TESS_TRIAL_RESCUE_SHOT, TESS_TRIAL_FOLLOW_UP
+    TESS_TRIAL_MARK, TESS_TRIAL_WARD, TESS_TRIAL_RESCUE_SHOT, TESS_TRIAL_FOLLOW_UP,
+    TESS_TRIAL_COMPANION_HIT, TESS_TRIAL_COMPANION_SUPPORT
 } TesseractTrialEvent;
 typedef struct {
     u8 level, power;
@@ -40,7 +41,7 @@ u32 Tesseract_XpToNextLevel(u8 level);
 f32 Tesseract_ActiveAverage(void);
 void Tesseract_AwardQuestXP(void);
 void Tesseract_AwardEncounterXP(u32 xp);
-void Tesseract_BeginEncounter(u16 participants);
+void Tesseract_BeginEncounter(u64 participants);
 bool Tesseract_Rebirth(u8 fighter, u8 stat);
 bool Tesseract_CanUseTechnique(u8 fighter, u8 action);
 const char* Tesseract_TechniqueName(u8 fighter, u8 action);
@@ -92,8 +93,10 @@ bool Tesseract_RedoubtActive(PlayState* play, const Actor* wearer);
 void Tesseract_InvalidateRedoubt();
 void Tesseract_OpenQuickCast(PlayState* play, u8 fighter);
 bool Tesseract_UseQuickCast(PlayState* play, u8 fighter);
+u8 Tesseract_ExpansionTrialEvent(u8 fighter);
 void Tesseract_TrialLeadStrike(const Actor* opponent);
 constexpr u16 TesseractReviveManaCost = 3;
+constexpr u16 TesseractRecruitAidManaCost = 3;
 Actor* Tesseract_ActiveCompanion(u8 fighter, bool includeDowned = false);
 void Tesseract_EndTrialTechniques(u8 fighter);
 bool Tesseract_TrialReady(u8 fighter, const Actor* target, int windup);

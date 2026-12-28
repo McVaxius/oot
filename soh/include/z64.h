@@ -1625,6 +1625,7 @@ typedef struct FileChooseContext {
     u8 tesseractMode;
     u8 tesseractSeedCursor;
     char tesseractSeed[TESS_SEED_TEXT_SIZE];
+    TesseractDifficulty tesseractDifficulty;
 } FileChooseContext;
 
 // Macros for `EntranceInfo.field`

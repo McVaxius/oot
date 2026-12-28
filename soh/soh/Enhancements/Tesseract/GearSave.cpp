@@ -6,6 +6,8 @@
 
 using Json = nlohmann::json;
 namespace {
+static_assert(TESS_RECRUIT_COUNT <= UINT8_MAX);
+
 static Json Encode(const TesseractGearCopy& c, bool owned = false) {
     Json roll = Json::array();
     for (int i = 0; i < 3 && c.affix[i]; ++i) roll.push_back({c.affix[i], c.tier[i]});
@@ -41,6 +43,7 @@ static TesseractGearCopy Decode(const Json& obj) {
     c.id = Number(obj,"id",UINT32_MAX);
     c.base = Number(obj,"base",TESS_GEAR_BASE_COUNT-1);
     if (!c.id || !c.base) return {};
+    // The wearer is a saved fighter identity, including fighters assigned to reserve.
     c.wearer = Number(obj,"wearer",TESS_RECRUIT_COUNT);
     c.slot = Number(obj,"slot",TESS_GEAR_SLOT_COUNT-1);
     c.locked = Flag(obj,"locked");

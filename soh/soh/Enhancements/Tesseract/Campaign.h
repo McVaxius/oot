@@ -10,6 +10,19 @@ extern "C" {
 
 #define TESSERACT_NEW_RUN_RULES_VERSION 190
 
+void Tesseract_DefaultDifficulty(TesseractDifficulty* out);
+u8 Tesseract_RuleChoice(const TesseractDifficulty* rules, u8 rule);
+u8 Tesseract_DifficultyScore(const TesseractDifficulty* rules);
+const char* Tesseract_DifficultyRank(const TesseractDifficulty* rules);
+const char* Tesseract_RuleLabel(u8 rule);
+const char* Tesseract_RuleValue(const TesseractDifficulty* rules, u8 rule);
+s32 Tesseract_ScaleRuleValue(s32 value, u8 rule);
+u32 Tesseract_ClearCount(const TesseractCampaign* campaign);
+const TesseractClearRecord* Tesseract_GetClear(u32 index);
+bool Tesseract_SavePartyPreset(u8 slot);
+bool Tesseract_ApplyPartyPreset(u8 slot);
+const char* Tesseract_PartyPresetConflict(const TesseractPartyPreset* preset);
+
 void Tesseract_InitCampaign(u8 lead, u8 outfit);
 void Tesseract_InitRun(u8 lead, u8 outfit, u8 mode, const char* seed);
 void Tesseract_DefaultCampaign(TesseractCampaign* out, u8 lead, u8 outfit);

@@ -38,6 +38,7 @@
 #include "soh/Enhancements/Tesseract/Gear.h"
 #include "soh/Enhancements/Tesseract/HeroCombat.h"
 #include "soh/Enhancements/Tesseract/Encounters.h"
+#include "soh/Enhancements/Tesseract/Progression.h"
 #include "soh/frame_interpolation.h"
 #include "soh/OTRGlobals.h"
 #include "soh/Enhancements/savestate_serialize.h"
@@ -14707,6 +14708,21 @@ void Player_Action_8084E9AC(Player* this, PlayState* play) {
     }
 }
 
+static s16 Player_CombatBottleHealing(PlayState* play, Player* this, s32 amount) {
+    if (this != GET_PLAYER(play) || !gSaveContext.ship.tesseractEnabled ||
+        Tesseract_RuleChoice(&gSaveContext.ship.tesseract.difficulty, TESS_RULE_SUPPLIES) == 1) {
+        return amount;
+    }
+
+    TesseractFighterSheet lead;
+    if (!Tesseract_GetFighterSheet(TESS_RECRUIT_NONE, &lead)) {
+        return amount;
+    }
+
+    const s32 missing = MAX(0, lead.hp - lead.currentHp);
+    return MIN(missing, Tesseract_ScaleRuleValue(MIN(amount, missing), TESS_RULE_SUPPLIES));
+}
+
 static void Player_ConsumeCombatBottle(PlayState* play, Player* this) {
     const u8 button = this->heldItemButton;
     const u8 slot = button > 0 && button <= ARRAY_COUNT(gSaveContext.equips.cButtonSlots)
@@ -14745,15 +14761,15 @@ void Player_Action_8084EAC0(Player* this, PlayState* play) {
                 if (rand < 0) {
                     Health_ChangeBy(play, -FULL_HEART_HEALTH);
                 } else {
-                    gSaveContext.healthAccumulator = rand * FULL_HEART_HEALTH;
+                    gSaveContext.healthAccumulator = Player_CombatBottleHealing(play, this, rand * FULL_HEART_HEALTH);
                 }
             } else {
                 if (GameInteractor_Should(VB_EMPTY_BOTTLE_OI, this->itemAction != PLAYER_IA_BOTTLE)) {
                     s32 sp28 = D_808549FC[this->itemAction - PLAYER_IA_BOTTLE_POTION_RED];
 
                     if (sp28 & 1) {
-                        gSaveContext.healthAccumulator =
-                            this == GET_PLAYER(play) ? Tesseract_GearOwnPotionHeal(MAX_HEALTH) : MAX_HEALTH;
+                        s32 amount = this == GET_PLAYER(play) ? Tesseract_GearOwnPotionHeal(MAX_HEALTH) : MAX_HEALTH;
+                        gSaveContext.healthAccumulator = Player_CombatBottleHealing(play, this, amount);
                     }
 
                     if (sp28 & 2) {
@@ -14761,7 +14777,7 @@ void Player_Action_8084EAC0(Player* this, PlayState* play) {
                     }
 
                     if (sp28 & 4) {
-                        gSaveContext.healthAccumulator = 0x50;
+                        gSaveContext.healthAccumulator = Player_CombatBottleHealing(play, this, 5 * FULL_HEART_HEALTH);
                     }
                 }
             }
@@ -14898,7 +14914,7 @@ void Player_Action_8084EED8(Player* this, PlayState* play) {
         Player_PlaySfx(this, NA_SE_EV_BOTTLE_CAP_OPEN);
         Player_PlaySfx(this, NA_SE_EV_FIATY_HEAL - SFX_FLAG);
     } else if (LinkAnimation_OnFrame(&this->skelAnime, 47.0f)) {
-        gSaveContext.healthAccumulator = MAX_HEALTH;
+        gSaveContext.healthAccumulator = Player_CombatBottleHealing(play, this, MAX_HEALTH);
     }
 }
 

@@ -17,6 +17,11 @@ extern "C" {
 }
 
 namespace {
+constexpr TesseractDifficulty defaultRules = { 1, { 1, 1, 2, 1, 2 } };
+constexpr u64 allRecruits = (1ULL << TESS_RECRUIT_COUNT) - 2;
+constexpr u64 heroPrerequisites = allRecruits & ~(1ULL << TESS_RECRUIT_COUNTERPART);
+static_assert(TESS_RECRUIT_COUNTERPART == 10 && TESS_RECRUIT_COUNT == 47);
+
 // Forest, Fire and Water store the blue-warp event. Spirit and Shadow store the
 // dungeon-clear flags even in the original quest. Shuffled reward ownership is independent.
 struct SageMilestone {
@@ -69,13 +74,82 @@ void RegisterRecruitment() {
 static RegisterShipInitFunc registerRecruitment(RegisterRecruitment);
 } // namespace
 
+void Tesseract_DefaultDifficulty(TesseractDifficulty* out) {
+    *out = defaultRules;
+}
+
+u8 Tesseract_RuleChoice(const TesseractDifficulty* rules, u8 rule) {
+    if (rule >= TESS_RULE_COUNT) return 0;
+    if (!rules || rules->version != defaultRules.version || rules->choices[rule] > 2) {
+        return defaultRules.choices[rule];
+    }
+    return rules->choices[rule];
+}
+
+u8 Tesseract_DifficultyScore(const TesseractDifficulty* rules) {
+    if (!rules || rules->version != defaultRules.version) return 0;
+    u8 score = 0;
+    for (u8 rule = 0; rule < TESS_RULE_COUNT; ++rule) {
+        score += Tesseract_RuleChoice(rules, rule) * ((rule == TESS_RULE_DAMAGE || rule == TESS_RULE_HEALTH) ? 2 : 1);
+    }
+    return score;
+}
+
+const char* Tesseract_DifficultyRank(const TesseractDifficulty* rules) {
+    if (!rules || rules->version != defaultRules.version) return "Legacy";
+    const u8 points = Tesseract_DifficultyScore(rules);
+    if (points < 4) return "Cucco";
+    if (points < 6) return "Adventurer";
+    if (points < 8) return "Knight";
+    if (points < 11) return "Hero";
+    return points < 14 ? "Sage" : "Grand Sage";
+}
+
+const char* Tesseract_RuleLabel(u8 rule) {
+    static const char* const labels[] = { "Enemy damage", "Enemy HP", "Ally recovery", "Supply healing", "Reserve XP" };
+    static_assert(ARRAY_COUNT(labels) == TESS_RULE_COUNT);
+    return rule < TESS_RULE_COUNT ? labels[rule] : "";
+}
+
+const char* Tesseract_RuleValue(const TesseractDifficulty* rules, u8 rule) {
+    static const char* const values[][3] = {
+        { "75%", "100%", "125%" }, { "75%", "100%", "125%" }, { "Full HP", "Half HP", "Minimal" },
+        { "125%", "100%", "75%" }, { "Full", "Half", "None" },
+    };
+    static_assert(ARRAY_COUNT(values) == TESS_RULE_COUNT);
+    return rule < TESS_RULE_COUNT ? values[rule][Tesseract_RuleChoice(rules, rule)] : "";
+}
+
+s32 Tesseract_ScaleRuleValue(s32 value, u8 rule) {
+    if (!gSaveContext.ship.tesseractEnabled || value <= 0 ||
+        (rule != TESS_RULE_HEALTH && rule != TESS_RULE_DAMAGE && rule != TESS_RULE_SUPPLIES)) return value;
+    const int choice = Tesseract_RuleChoice(&gSaveContext.ship.tesseract.difficulty, rule);
+    const int quarters = rule == TESS_RULE_SUPPLIES ? 5 - choice : 3 + choice;
+    return static_cast<s32>(std::clamp<s64>((static_cast<s64>(value) * quarters + 2) / 4, 1, INT32_MAX));
+}
+
+u32 Tesseract_ClearCount(const TesseractCampaign* campaign) {
+    return campaign->cycle + static_cast<u32>(campaign->completed && campaign->cycle != UINT32_MAX);
+}
+
+const TesseractClearRecord* Tesseract_GetClear(u32 index) {
+    const auto& campaign = gSaveContext.ship.tesseract;
+    if (!gSaveContext.ship.tesseractEnabled || !campaign.gear.repeatable || index < campaign.legacyClears) return nullptr;
+    const auto& entries = campaign.gear.repeatable->clears;
+    const auto record = std::lower_bound(entries.begin(), entries.end(), index,
+                                         [](const TesseractClearRecord& entry, u32 cycle) { return entry.cycle < cycle; });
+    return record != entries.end() && record->cycle == index ? &*record : nullptr;
+}
+
 void Tesseract_DefaultCampaign(TesseractCampaign* out, u8 lead, u8 outfit) {
     TesseractCampaign& campaign = *out;
     campaign = {};
     campaign.rulesVersion = 1;
+    campaign.difficulty = defaultRules;
+    campaign.difficulty.version = 0;
     campaign.lead = lead < TESS_LEAD_COUNT ? lead : TESS_LEAD_LINK;
     campaign.ownedOutfits = (1 << TESS_OUTFIT_FOREST) | (1 << TESS_OUTFIT_TRAIL) | (1 << TESS_OUTFIT_WAYFARER);
-    campaign.outfit = outfit < TESS_OUTFIT_COUNT ? outfit : TESS_OUTFIT_FOREST;
+    campaign.outfit = outfit < TESS_STARTING_OUTFIT_COUNT ? outfit : TESS_OUTFIT_FOREST;
     for (auto& fighter : campaign.fighters) {
         fighter.level = 1;
     }
@@ -86,6 +160,13 @@ void Tesseract_DefaultCampaign(TesseractCampaign* out, u8 lead, u8 outfit) {
         campaign.tacticActions[recruit][0] = TESS_ACTION_SIGNATURE;
         campaign.tacticTargets[recruit][1] = TESS_TARGET_LINK;
     }
+    for (u8 recruit : { TESS_RECRUIT_ZORA_SHOPKEEPER, TESS_RECRUIT_KING_ZORA, TESS_RECRUIT_CUCCO_LADY,
+                        TESS_RECRUIT_GRANNY, TESS_RECRUIT_LAKESIDE_SCIENTIST, TESS_RECRUIT_GURU_GURU,
+                        TESS_RECRUIT_ZORA_COURIER }) {
+        campaign.tactics[recruit][0] = TESS_TACTIC_ATTACK;
+    }
+    campaign.tactics[TESS_RECRUIT_MALON][0] = TESS_TACTIC_ALLY_SLOWED;
+    campaign.tactics[TESS_RECRUIT_DAMPE][0] = TESS_TACTIC_CONCEALED;
 }
 
 void Tesseract_InitCampaign(u8 lead, u8 outfit) {
@@ -93,6 +174,7 @@ void Tesseract_InitCampaign(u8 lead, u8 outfit) {
     Tesseract_DefaultCampaign(&gSaveContext.ship.tesseract, lead, outfit);
     auto& pending = Tesseract_ActivePending();
     pending.copies.clear();
+    pending.clears.clear();
     gSaveContext.ship.tesseract.gear.repeatable = &pending;
     Tesseract_CancelTrial();
 }
@@ -104,6 +186,7 @@ void Tesseract_InitRun(u8 lead, u8 outfit, u8 mode, const char* seed) {
     campaign.seed = SohUtils::Hash(seed);
     snprintf(campaign.seedText, sizeof(campaign.seedText), "%s", seed);
     campaign.rulesVersion = TESSERACT_NEW_RUN_RULES_VERSION;
+    campaign.difficulty = defaultRules;
 }
 
 void Tesseract_InheritCampaign(const TesseractCampaign* source) {
@@ -112,9 +195,18 @@ void Tesseract_InheritCampaign(const TesseractCampaign* source) {
     next.cycle = source->cycle == UINT32_MAX ? UINT32_MAX : source->cycle + 1;
     next.rupees = source->rupees;
     next.ownedOutfits |= source->ownedOutfits;
+    memcpy(next.wardrobeUnlocked, source->wardrobeUnlocked, sizeof(next.wardrobeUnlocked));
+    memcpy(next.wardrobeEquipped, source->wardrobeEquipped, sizeof(next.wardrobeEquipped));
     next.recruits = source->recruits;
     next.learnedOrders = source->learnedOrders;
+    next.difficulty = source->difficulty;
+    next.legacyClears = source->legacyClears;
+    if (source->gear.repeatable && next.gear.repeatable) {
+        next.gear.repeatable->clears = source->gear.repeatable->clears;
+    }
+    memcpy(next.presets, source->presets, sizeof(next.presets));
     next.naviLook = source->naviLook;
+    next.witnessedMeetings = source->witnessedMeetings;
     next.naviKnown = source->naviKnown;
     next.naviHeard = source->naviHeard;
     memcpy(next.activeParty, source->activeParty, sizeof(next.activeParty));
@@ -133,26 +225,26 @@ void Tesseract_InheritCampaign(const TesseractCampaign* source) {
 
 void Tesseract_RestoreLegacySages(void) {
     if (Flags_GetEventChkInf(EVENTCHKINF_TIME_TRAVELED_TO_ADULT)) {
-        gSaveContext.ship.tesseract.recruits |= 1u << TESS_RECRUIT_RAURU;
+        gSaveContext.ship.tesseract.recruits |= 1ULL << TESS_RECRUIT_RAURU;
     }
     for (const auto& milestone : milestones) {
         bool reached = milestone.type == FLAG_EVENT_CHECK_INF
                            ? Flags_GetEventChkInf(milestone.flag)
                            : Flags_GetRandomizerInf(static_cast<RandomizerInf>(milestone.flag));
         if (reached) {
-            gSaveContext.ship.tesseract.recruits |= 1u << milestone.recruit;
+            gSaveContext.ship.tesseract.recruits |= 1ULL << milestone.recruit;
         }
     }
 }
 
 bool Tesseract_HasRecruit(u8 recruit) {
     return gSaveContext.ship.tesseractEnabled && IsRecruit(recruit) &&
-           (gSaveContext.ship.tesseract.recruits & (1u << recruit));
+           (gSaveContext.ship.tesseract.recruits & (1ULL << recruit));
 }
 
 bool Tesseract_CanRecruitCounterpart(void) {
-    constexpr u16 required = (1u << TESS_RECRUIT_COUNTERPART) - (1u << TESS_RECRUIT_RAURU);
-    return gSaveContext.ship.tesseractEnabled && (gSaveContext.ship.tesseract.recruits & required) == required;
+    return gSaveContext.ship.tesseractEnabled &&
+           (gSaveContext.ship.tesseract.recruits & heroPrerequisites) == heroPrerequisites;
 }
 
 bool Tesseract_UnlockRecruit(u8 recruit) {
@@ -162,11 +254,15 @@ bool Tesseract_UnlockRecruit(u8 recruit) {
     }
     auto& campaign = gSaveContext.ship.tesseract;
     Tesseract_AwardQuestXP();
-    campaign.recruits |= 1u << recruit;
+    campaign.recruits |= 1ULL << recruit;
     if (recruit == TESS_RECRUIT_SHEIK) {
         campaign.learnedOrders |= TESS_ORDER_ENEMY_CASTING;
     } else if (recruit == TESS_RECRUIT_BIGGORON) {
         campaign.learnedOrders |= TESS_ORDER_ENEMY_GROUPED;
+    } else if (recruit == TESS_RECRUIT_MALON) {
+        campaign.learnedOrders |= TESS_ORDER_ALLY_SLOWED;
+    } else if (recruit == TESS_RECRUIT_DAMPE) {
+        campaign.learnedOrders |= TESS_ORDER_CONCEALED;
     }
     return true;
 }
@@ -220,6 +316,63 @@ bool Tesseract_SetPartySlot(u8 slot, u8 recruit) {
     return true;
 }
 
+const char* Tesseract_PartyPresetConflict(const TesseractPartyPreset* preset) {
+    if (!gSaveContext.ship.tesseractEnabled || !preset || !preset->saved) return "Empty preset";
+    const auto& party = preset->activeParty;
+    if (party[0] && party[0] == party[1]) return "Duplicate ally";
+    for (u8 slot = 0; slot < ARRAY_COUNT(party); ++slot) {
+        const u8 id = party[slot];
+        if (!id) continue;
+        if (id == TESS_RECRUIT_NAVI) return "Navi has her own slot";
+        if (!Tesseract_HasRecruit(id)) return "Ally unavailable";
+        for (u8 row = 0; row < TESS_TACTIC_ROWS; ++row) {
+            const u8 tactic = preset->tactics[slot][row];
+            if (!Tesseract_CanUseTactic(id, tactic) ||
+                !Tesseract_ValidTacticRule(id, tactic, preset->tacticTargets[slot][row],
+                                           preset->tacticActions[slot][row])) return "Order unavailable";
+        }
+    }
+    return nullptr;
+}
+
+bool Tesseract_SavePartyPreset(u8 slot) {
+    auto& campaign = gSaveContext.ship.tesseract;
+    if (!gSaveContext.ship.tesseractEnabled || slot >= TESS_PRESET_COUNT) return false;
+    TesseractPartyPreset next{};
+    next.saved = true;
+    for (u8 i = 0; i < ARRAY_COUNT(next.activeParty); ++i) {
+        const u8 id = campaign.activeParty[i];
+        if (id == TESS_RECRUIT_NONE) continue;
+        if (!Tesseract_HasRecruit(id)) return false;
+        next.activeParty[i] = id;
+        memcpy(next.tactics[i], campaign.tactics[id], TESS_TACTIC_ROWS);
+        memcpy(next.tacticTargets[i], campaign.tacticTargets[id], TESS_TACTIC_ROWS);
+        memcpy(next.tacticActions[i], campaign.tacticActions[id], TESS_TACTIC_ROWS);
+    }
+    if (Tesseract_PartyPresetConflict(&next)) return false;
+    campaign.presets[slot] = next;
+    return true;
+}
+
+bool Tesseract_ApplyPartyPreset(u8 slot) {
+    auto& campaign = gSaveContext.ship.tesseract;
+    if (slot >= TESS_PRESET_COUNT) return false;
+    const auto& preset = campaign.presets[slot];
+    if (Tesseract_PartyPresetConflict(&preset)) return false;
+    // Move retained fighters before replacing a slot so they keep their active effects.
+    const u8 first = preset.activeParty[1] && campaign.activeParty[0] == preset.activeParty[1] ? 1 : 0;
+    for (u8 i = 0; i < ARRAY_COUNT(preset.activeParty); ++i) {
+        const u8 dest = first ^ i;
+        const u8 id = preset.activeParty[dest];
+        Tesseract_SetPartySlot(dest, id);
+        if (!id) continue;
+        memcpy(campaign.tactics[id], preset.tactics[dest], TESS_TACTIC_ROWS);
+        memcpy(campaign.tacticTargets[id], preset.tacticTargets[dest], TESS_TACTIC_ROWS);
+        memcpy(campaign.tacticActions[id], preset.tacticActions[dest], TESS_TACTIC_ROWS);
+    }
+    return true;
+}
+
 bool Tesseract_SetOutfit(u8 outfit) {
     auto& campaign = gSaveContext.ship.tesseract;
     if (!gSaveContext.ship.tesseractEnabled || outfit >= TESS_OUTFIT_COUNT || !(campaign.ownedOutfits & (1 << outfit))) {
@@ -233,9 +386,11 @@ bool Tesseract_CanUseTactic(u8 recruit, u8 tactic) {
     if (!Tesseract_HasRecruit(recruit) || tactic >= TESS_TACTIC_COUNT) {
         return false;
     }
-    const u8 learned = gSaveContext.ship.tesseract.learnedOrders;
+    const u64 learned = gSaveContext.ship.tesseract.learnedOrders;
     return (tactic != TESS_TACTIC_CASTING || (learned & TESS_ORDER_ENEMY_CASTING)) &&
            (tactic != TESS_TACTIC_GROUP || (learned & TESS_ORDER_ENEMY_GROUPED)) &&
+           (tactic != TESS_TACTIC_ALLY_SLOWED || (learned & TESS_ORDER_ALLY_SLOWED)) &&
+           (tactic != TESS_TACTIC_CONCEALED || (learned & TESS_ORDER_CONCEALED)) &&
            (tactic != TESS_TACTIC_WOUNDED || recruit == TESS_RECRUIT_RAURU) &&
            (tactic != TESS_TACTIC_DOWNED || CanLearnRevive(recruit));
 }
@@ -314,10 +469,11 @@ bool Tesseract_UseRedPotion(PlayState* play, u8 provider, u8 recipient) {
             bonus += SuffixBonus(provider, PouchSuffix::LastRemedy);
         }
         amount = std::min<int>(MAX_HEALTH * (100 + bonus) / 100, missing);
+        amount = std::min(missing, Tesseract_ScaleRuleValue(amount, TESS_RULE_SUPPLIES));
         Health_ChangeBy(play, static_cast<s16>(amount));
         Tesseract_GetFighterSheet(recipient, &sheet);
         if (sheet.currentHp <= hpBefore) return false;
-    } else if (Tesseract_ChangeFighterHealth(play, recipient, amount) <= hpBefore) {
+    } else if (Tesseract_ChangeFighterHealth(play, recipient, Tesseract_ScaleRuleValue(amount, TESS_RULE_SUPPLIES)) <= hpBefore) {
         return false;
     }
 

@@ -268,7 +268,7 @@ bool Sram_InitSave(FileChooseContext* fileChooseCtx) {
     } else if (tesseract) {
         if (!Tesseract_PrepareFirstCampaign(fileChooseCtx->buttonIndex, fileChooseCtx->tesseractLead,
                                            fileChooseCtx->tesseractOutfit, fileChooseCtx->tesseractMode,
-                                           fileChooseCtx->tesseractSeed)) {
+                                           fileChooseCtx->tesseractSeed, &fileChooseCtx->tesseractDifficulty)) {
             return false;
         }
     } else if (currentQuest == QUEST_RANDOMIZER && (Randomizer_IsSeedGenerated() || Randomizer_IsSpoilerLoaded())) {

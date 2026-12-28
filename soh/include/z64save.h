@@ -268,7 +268,11 @@ typedef struct ShipQuestSaveContextData {
 } ShipQuestSaveContextData;
 
 typedef enum { TESS_LEAD_LINK, TESS_LEAD_LINKLE, TESS_LEAD_COUNT } TesseractLead;
-typedef enum { TESS_OUTFIT_FOREST, TESS_OUTFIT_TRAIL, TESS_OUTFIT_WAYFARER, TESS_OUTFIT_COUNT } TesseractOutfit;
+typedef enum {
+    TESS_OUTFIT_FOREST, TESS_OUTFIT_TRAIL, TESS_OUTFIT_WAYFARER,
+    TESS_OUTFIT_CRIMSON_MANTLE, TESS_OUTFIT_MOONWEAVE, TESS_OUTFIT_COUNT
+} TesseractOutfit;
+enum { TESS_STARTING_OUTFIT_COUNT = TESS_OUTFIT_CRIMSON_MANTLE };
 typedef enum {
     TESS_RECRUIT_NONE,
     TESS_RECRUIT_RAURU,
@@ -281,6 +285,43 @@ typedef enum {
     TESS_RECRUIT_BIGGORON,
     TESS_RECRUIT_NAVI,
     TESS_RECRUIT_COUNTERPART,
+    // Keep the original ten save IDs stable. New IDs follow the regional quest order.
+    TESS_RECRUIT_MIDO,
+    TESS_RECRUIT_FADO,
+    TESS_RECRUIT_KNOW_IT_ALL_BROTHER,
+    TESS_RECRUIT_MALON,
+    TESS_RECRUIT_TALON,
+    TESS_RECRUIT_INGO,
+    TESS_RECRUIT_EPONA,
+    TESS_RECRUIT_DARUNIAS_SON,
+    TESS_RECRUIT_ROLLING_GORON,
+    TESS_RECRUIT_MEDIGORON,
+    TESS_RECRUIT_ZORA_DIVING_INSTRUCTOR,
+    TESS_RECRUIT_ZORA_SHOPKEEPER,
+    TESS_RECRUIT_KING_ZORA,
+    TESS_RECRUIT_DAMPE,
+    TESS_RECRUIT_CUCCO_LADY,
+    TESS_RECRUIT_GRANNY,
+    TESS_RECRUIT_LAKESIDE_SCIENTIST,
+    TESS_RECRUIT_FISHING_POND_OWNER,
+    TESS_RECRUIT_GURU_GURU,
+    TESS_RECRUIT_CARPENTER_BOSS,
+    TESS_RECRUIT_RESCUED_CARPENTER,
+    TESS_RECRUIT_POE_COLLECTOR,
+    TESS_RECRUIT_HAPPY_MASK_SALESMAN,
+    TESS_RECRUIT_RICHARD,
+    TESS_RECRUIT_GERUDO_GUARD,
+    TESS_RECRUIT_ARCHERY_ATTENDANT,
+    TESS_RECRUIT_TRAINING_GROUND_ATTENDANT,
+    TESS_RECRUIT_SKULL_KID,
+    TESS_RECRUIT_BUSINESS_SCRUB,
+    TESS_RECRUIT_PIERRE,
+    TESS_RECRUIT_SKULLTULA_FAMILY,
+    TESS_RECRUIT_KAEPORA_GAEBORA,
+    TESS_RECRUIT_WANDERING_POE,
+    TESS_RECRUIT_STALFOS_CHALLENGER,
+    TESS_RECRUIT_ZORA_COURIER,
+    TESS_RECRUIT_HYRULE_GUARD,
     TESS_RECRUIT_COUNT
 } TesseractRecruit;
 typedef enum {
@@ -294,6 +335,8 @@ typedef enum {
     TESS_TACTIC_GUARD_UP,
     TESS_TACTIC_ELEMENTAL_WEAKNESS,
     TESS_TACTIC_DOWNED,
+    TESS_TACTIC_ALLY_SLOWED,
+    TESS_TACTIC_CONCEALED,
     TESS_TACTIC_COUNT
 } TesseractTactic;
 typedef enum { TESS_TARGET_NEAREST, TESS_TARGET_LINK, TESS_TARGET_WOUNDED, TESS_TARGET_DOWNED, TESS_TARGET_COUNT } TesseractTarget;
@@ -316,19 +359,59 @@ typedef struct {
     u8 upgrade;
     u8 mastery;
     u8 downed;
+    u8 reserveHalf;
 } TesseractFighter;
-enum { TESS_TACTIC_ROWS = 3, TESS_ORDER_ENEMY_CASTING = 1, TESS_ORDER_ENEMY_GROUPED = 2 };
+enum {
+    TESS_TACTIC_ROWS = 6, TESS_PRESET_COUNT = 6,
+    TESS_ORDER_ENEMY_CASTING = 1, TESS_ORDER_ENEMY_GROUPED = 2,
+    TESS_ORDER_ALLY_SLOWED = 4, TESS_ORDER_CONCEALED = 8
+};
 enum { TESS_NAVI_HINT_COUNT = 27, TESS_NAVI_HINT_MASK = (1u << TESS_NAVI_HINT_COUNT) - 1 };
 typedef enum { TESS_MODE_OBSERVED, TESS_MODE_UNOBSERVED, TESS_MODE_COUNT } TesseractMode;
 enum { TESS_SEED_TEXT_SIZE = 25 };
+enum { TESS_DUNGEON_EVENT_SLOTS = 18, TESS_DUNGEON_EVENT_GOBLIN_SLOTS = 2 };
+
+typedef enum {
+    TESS_RULE_DAMAGE, TESS_RULE_HEALTH, TESS_RULE_RECOVERY, TESS_RULE_SUPPLIES, TESS_RULE_RESERVE_XP, TESS_RULE_COUNT
+} TesseractRule;
+typedef struct {
+    u8 version; // Zero preserves an unrated legacy lineage.
+    u8 choices[TESS_RULE_COUNT];
+} TesseractDifficulty;
+typedef struct {
+    u32 cycle;
+    u8 lead;
+    u8 mode;
+    char seedText[TESS_SEED_TEXT_SIZE];
+    TesseractDifficulty difficulty;
+} TesseractClearRecord;
+typedef struct {
+    u8 saved;
+    u8 activeParty[2];
+    u8 tactics[2][TESS_TACTIC_ROWS];
+    u8 tacticTargets[2][TESS_TACTIC_ROWS];
+    u8 tacticActions[2][TESS_TACTIC_ROWS];
+} TesseractPartyPreset;
+
+enum { TESS_REGIONAL_PARTY_COUNT = 6, TESS_MARKET_GOOD_COUNT = 3 };
+typedef struct {
+    u8 job;
+    u8 arrivalAge;
+    u16 dueDay;
+} TesseractRegionalParty;
+typedef struct {
+    u16 lastRestockDay;
+    u8 stock[TESS_MARKET_GOOD_COUNT];
+    u8 demand[TESS_MARKET_GOOD_COUNT];
+} TesseractRegionalMarket;
 
 typedef struct {
     u8 lead;
     u8 outfit;
     u8 ownedOutfits;
-    u16 recruits; // Bit (1 << recruit ID). NONE has no bit.
+    u64 recruits; // Bit (1ULL << recruit ID). NONE has no bit.
     u8 activeParty[2];
-    u8 learnedOrders;
+    u64 learnedOrders;
     u8 tactics[TESS_RECRUIT_COUNT][TESS_TACTIC_ROWS];
     u8 tacticTargets[TESS_RECRUIT_COUNT][TESS_TACTIC_ROWS];
     u8 tacticActions[TESS_RECRUIT_COUNT][TESS_TACTIC_ROWS];
@@ -347,23 +430,34 @@ typedef struct {
     u32 chestClaims[124];
     u16 bossClaims;
     u16 encounterKey;
-    u16 encounterParticipants;
+    u64 encounterParticipants;
+    u64 encounterReserves;
     u16 encounterLevels;
     u8 encounterFighters;
     u8 encounterMilestones;
     u32 namedClaims;
-    u8 dungeonEventState[3];
+    u8 dungeonEventState[TESS_DUNGEON_EVENT_SLOTS];
     u32 goblinStolen;
-    u16 eventClock[3];
-    u8 eventHealth[3];
-    u8 eventDefeats[3];
-    u8 eventParticipation;
+    u16 eventClock[TESS_DUNGEON_EVENT_SLOTS];
+    u8 eventHealth[TESS_DUNGEON_EVENT_SLOTS];
+    u8 eventDefeats[TESS_DUNGEON_EVENT_SLOTS];
+    u32 eventParticipation;
+    u32 dungeonEventStolen[TESS_DUNGEON_EVENT_GOBLIN_SLOTS];
+    u16 dungeonEventEnemyHealth[TESS_DUNGEON_EVENT_SLOTS];
     TesseractGearState gear;
     u32 naviKnown;
     u32 naviHeard;
     u8 fairyOwner[4]; // By bottle slot. Zero leaves native protection available; otherwise fighter ID plus one.
     u8 mode;
     char seedText[TESS_SEED_TEXT_SIZE];
+    TesseractDifficulty difficulty;
+    u32 legacyClears;
+    TesseractPartyPreset presets[TESS_PRESET_COUNT];
+    u8 recruitSteps[TESS_RECRUIT_COUNT];
+    u8 wardrobeUnlocked[TESS_RECRUIT_COUNT];
+    u8 wardrobeEquipped[TESS_RECRUIT_COUNT];
+    TesseractRegionalParty regionalParties[TESS_REGIONAL_PARTY_COUNT];
+    TesseractRegionalMarket regionalMarkets[TESS_REGIONAL_PARTY_COUNT];
 } TesseractCampaign;
 
 typedef struct ShipSaveContextData {

@@ -18,6 +18,7 @@
 #include "objects/object_link_child/object_link_child.h"
 #include "soh_assets.h"
 #include "soh/Enhancements/Tesseract/Appearance.h"
+#include "soh/Enhancements/Tesseract/Campaign.h"
 #include "soh/Enhancements/Tesseract/NewGamePlus.h"
 #include "soh/Enhancements/boss-rush/BossRush.h"
 #include "soh/Enhancements/speedrun/Speedrun.h"
@@ -443,6 +444,11 @@ static s8 sTesseractAppearanceSource = -1;
 static const char sTesseractSeedKeys[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
 enum { TESS_SEED_KEY_COLS = 8, TESS_SEED_KEY_ROWS = 8 };
 enum { TESS_SEED_NO_ERROR, TESS_SEED_EMPTY, TESS_SEED_FAILED };
+typedef enum { TESS_RULES_DEFAULTS, TESS_RULES_CUSTOMIZE, TESS_RULES_EDIT } FileChooseRulesPage;
+static FileChooseRulesPage sTesseractRulesPage;
+static bool sTesseractChoosingRules;
+static bool sTesseractInspectRules;
+static u8 sTesseractRuleCursor;
 
 /**
  * Update the cursor and wait for the player to select a button to change menus accordingly.
@@ -524,6 +530,7 @@ void FileChoose_UpdateMainMenu(GameState* thisx) {
                 this->actionTimer = 8;
                 this->selectMode = SM_FADE_MAIN_TO_SELECT;
                 this->selectedFileIndex = this->buttonIndex;
+                sTesseractInspectRules = false;
                 this->menuMode = FS_MENU_MODE_SELECT;
                 this->nextTitleLabel = FS_TITLE_OPEN_FILE;
             } else if (!this->n64ddFlags[this->buttonIndex]) {
@@ -791,15 +798,18 @@ typedef struct {
 
 static const AppearanceLabels* FileChoose_GetAppearanceLabels(void) {
     static const AppearanceLabels english = {
-        "Choose your character", "Choose an outfit", { "Forest starter", "Trail mantle", "Wayfarer tunic" },
+        "Choose your character", "Choose an outfit",
+        { "Forest starter", "Trail mantle", "Wayfarer tunic", "Crimson mantle", "Moonweave tunic" },
         { "Adult", "Child" }, "A Select     B Back", "R Preview age"
     };
     static const AppearanceLabels french = {
-        "Choisir un personnage", "Choisir une tenue", { "Tenue sylvestre", "Cape des sentiers", "Tunique de voyage" },
+        "Choisir un personnage", "Choisir une tenue",
+        { "Tenue sylvestre", "Cape des sentiers", "Tunique de voyage", "Cape cramoisie", "Tunique lunaire" },
         { "Adulte", "Enfant" }, "A Choisir     B Retour", "R Changer d'âge"
     };
     static const AppearanceLabels german = {
-        "Figur auswählen", "Kleidung auswählen", { "Waldkleidung", "Wandermantel", "Reisetunika" },
+        "Figur auswählen", "Kleidung auswählen",
+        { "Waldkleidung", "Wandermantel", "Reisetunika", "Scharlachmantel", "Mondwebtunika" },
         { "Erwachsen", "Kind" }, "A Wählen     B Zurück", "R Alter wechseln"
     };
     switch (gSaveContext.language) {
@@ -813,18 +823,42 @@ static char* FileChoose_HeroName(u8 lead) {
     return lead == TESS_LEAD_LINKLE ? "Linkle" : "Link";
 }
 
+static u8 FileChoose_ListOutfits(FileChooseContext* this, u8 outfits[TESS_OUTFIT_COUNT]) {
+    const u8 owned = Tesseract_ClearOwnedOutfits(this->tesseractSourceSlot);
+    u8 count = 0;
+    for (u8 outfit = 0; outfit < TESS_OUTFIT_COUNT; ++outfit) {
+        if (owned & (1u << outfit)) {
+            outfits[count++] = outfit;
+        }
+    }
+    return count;
+}
+
 static bool FileChoose_HasClearSource(void) {
     return Tesseract_IsClearSource(0) || Tesseract_IsClearSource(1) || Tesseract_IsClearSource(2);
 }
 
-static void FileChoose_DescribeCycle(FileChooseContext* this, char* out, size_t length) {
-    int source = this->tesseractSourceSlot;
-    if (source < 0) {
-        snprintf(out, length, "First campaign");
+static void FileChoose_DescribeRank(const TesseractDifficulty* difficulty, char* out, size_t length) {
+    const char* rank = Tesseract_DifficultyRank(difficulty);
+    if (difficulty->version == 0) {
+        snprintf(out, length, "Rank: %s", rank);
     } else {
-        snprintf(out, length, "File %d   Cycle %u   %u rupees", source + 1, Tesseract_ClearCycle(source) + 1,
-                 Tesseract_ClearPurse(source));
+        snprintf(out, length, "Rank: %s   %u/14", rank, (unsigned)Tesseract_DifficultyScore(difficulty));
     }
+}
+
+static void FileChoose_AnnounceSavedRules(const SaveFileMetaInfo* meta, const char* heading) {
+    char rank[48];
+    char message[512];
+    FileChoose_DescribeRank(&meta->tesseractRules, rank, sizeof(rank));
+    snprintf(message, sizeof(message), "%s %s. Clears %u. Current cycle %llu.", heading, rank,
+             meta->tesseractClears, (unsigned long long)meta->tesseractCycle + 1);
+    for (u8 row = 0; row < TESS_RULE_COUNT; ++row) {
+        size_t length = strlen(message);
+        snprintf(message + length, sizeof(message) - length, " %s. %s.", Tesseract_RuleLabel(row),
+                 Tesseract_RuleValue(&meta->tesseractRules, row));
+    }
+    SohFileSelect_SpeakAppearance(message);
 }
 
 static void FileChoose_AnnounceAppearance(FileChooseContext* this) {
@@ -848,8 +882,10 @@ void FileChoose_StartSettings(GameState* thisx) {
         this->configMode = CM_SETTINGS_MENU;
         if (this->tesseractChoosingSource) {
             SohFileSelect_SpeakAppearance("Choose a campaign. Left or right selects a completed file for New Game Plus.");
-        } else {
+        } else if (this->tesseractChoosingMode) {
             SohFileSelect_SpeakAppearance("Choose a Tesseract mode. Observed uses a seed you enter. Unobserved generates one.");
+        } else {
+            FileChoose_AnnounceAppearance(this);
         }
     } else if (!IS_SPEEDRUN) {
         FileChoose_StartListMenu(this, &this->randomizerUIAlpha, &this->randomizerArrowOffset, CM_SETTINGS_MENU);
@@ -910,6 +946,10 @@ void FileChoose_UpdateQuestMenu(GameState* thisx) {
         s8 quest = this->questType[this->buttonIndex];
         if (quest == QUEST_TESSERACT) {
             Tesseract_RefreshClearFiles(this->buttonIndex);
+            Tesseract_DefaultDifficulty(&this->tesseractDifficulty);
+            sTesseractChoosingRules = false;
+            sTesseractRulesPage = TESS_RULES_DEFAULTS;
+            sTesseractRuleCursor = 0;
             this->tesseractSourceSlot = -1;
             this->tesseractChoosingSource = FileChoose_HasClearSource();
             this->tesseractWaitingForSeed = false;
@@ -996,6 +1036,16 @@ void FileChoose_UpdateRandomizerMenu(GameState* thisx) {
     }
 }
 
+static void FileChoose_AnnounceTesseractSeed(FileChooseContext* this) {
+    if (this->tesseractMode == TESS_MODE_UNOBSERVED) {
+        char line[80];
+        snprintf(line, sizeof(line), "Unobserved Tesseract. Generated seed %s. Press A to continue.", this->tesseractSeed);
+        SohFileSelect_SpeakAppearance(line);
+    } else {
+        SohFileSelect_SpeakAppearance("Enter a seed. A adds a character. B deletes or goes back. Start accepts.");
+    }
+}
+
 static void FileChoose_EnterTesseractSeed(FileChooseContext* this) {
     Tesseract_DiscardPreset();
     this->tesseractChoosingSeed = true;
@@ -1004,12 +1054,8 @@ static void FileChoose_EnterTesseractSeed(FileChooseContext* this) {
     this->tesseractSeed[0] = '\0';
     if (this->tesseractMode == TESS_MODE_UNOBSERVED) {
         Tesseract_GenerateSeedText(this->tesseractSeed);
-        char line[80];
-        snprintf(line, sizeof(line), "Unobserved Tesseract. Generated seed %s. Press A to continue.", this->tesseractSeed);
-        SohFileSelect_SpeakAppearance(line);
-    } else {
-        SohFileSelect_SpeakAppearance("Enter a seed. A adds a character. B deletes or goes back. Start accepts.");
     }
+    FileChoose_AnnounceTesseractSeed(this);
 }
 
 void FileChoose_TesseractSaveFailed(FileChooseContext* this) {
@@ -1019,18 +1065,56 @@ void FileChoose_TesseractSaveFailed(FileChooseContext* this) {
     this->tesseractChoosingSource = FileChoose_HasClearSource();
     this->tesseractChoosingMode = !this->tesseractChoosingSource;
     this->tesseractChoosingOutfit = false;
+    sTesseractChoosingRules = false;
     this->tesseractSeed[0] = '\0';
     SohFileSelect_SpeakAppearance("Could not create the campaign file.");
 }
 
+static const TesseractDifficulty* FileChoose_PreviewDifficulty(FileChooseContext* this,
+                                                             TesseractDifficulty* defaults) {
+    if (sTesseractRulesPage == TESS_RULES_DEFAULTS) {
+        Tesseract_DefaultDifficulty(defaults);
+        return defaults;
+    }
+    return &this->tesseractDifficulty;
+}
+
+static void FileChoose_AnnounceRules(FileChooseContext* this, bool controls) {
+    TesseractDifficulty defaults;
+    const TesseractDifficulty* difficulty = FileChoose_PreviewDifficulty(this, &defaults);
+    char rank[48];
+    char message[256];
+    FileChoose_DescribeRank(difficulty, rank, sizeof(rank));
+    if (sTesseractRulesPage == TESS_RULES_EDIT) {
+        snprintf(message, sizeof(message), "%s. %s. %s.%s", Tesseract_RuleLabel(sTesseractRuleCursor),
+                 Tesseract_RuleValue(difficulty, sTesseractRuleCursor), rank,
+                 controls ? " Up or down picks a setting. Left or right changes it. A continues. Z resets. B goes back."
+                          : "");
+    } else {
+        snprintf(message, sizeof(message), "%s. %s.%s",
+                 sTesseractRulesPage == TESS_RULES_DEFAULTS ? "Use defaults" : "Customize", rank,
+                 controls ? " A selects. Left or right changes the option. B goes back. Z cancels setup."
+                            " The rules stay with this file and its descendants."
+                          : "");
+    }
+    SohFileSelect_SpeakAppearance(message);
+}
+
 static void FileChoose_ConfirmTesseractSeed(FileChooseContext* this) {
-    if (this->tesseractSourceSlot != sTesseractAppearanceSource) {
+    const u8 ownedOutfits = Tesseract_ClearOwnedOutfits(this->tesseractSourceSlot);
+    if (this->tesseractSourceSlot != sTesseractAppearanceSource || this->tesseractOutfit >= TESS_OUTFIT_COUNT ||
+        !(ownedOutfits & (1u << this->tesseractOutfit))) {
         Tesseract_ClearAppearance(this->tesseractSourceSlot, &this->tesseractLead, &this->tesseractOutfit);
         sTesseractAppearanceSource = this->tesseractSourceSlot;
     }
     this->tesseractChoosingSeed = false;
     this->tesseractChoosingOutfit = false;
-    FileChoose_AnnounceAppearance(this);
+    if (this->tesseractSourceSlot < 0) {
+        sTesseractChoosingRules = true;
+        FileChoose_AnnounceRules(this, true);
+    } else {
+        FileChoose_AnnounceAppearance(this);
+    }
 }
 
 static void FileChoose_UpdateTesseractSeed(FileChooseContext* this, u16 buttons, bool dpad) {
@@ -1113,6 +1197,68 @@ static void FileChoose_UpdateTesseractSeed(FileChooseContext* this, u16 buttons,
     }
 }
 
+static void FileChoose_UpdateTesseractRules(FileChooseContext* this, u16 buttons, bool left, bool right) {
+    if (CHECK_BTN_ALL(buttons, BTN_B)) {
+        Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CLOSE);
+        if (sTesseractRulesPage == TESS_RULES_EDIT) {
+            sTesseractRulesPage = TESS_RULES_CUSTOMIZE;
+            FileChoose_AnnounceRules(this, true);
+        } else {
+            sTesseractChoosingRules = false;
+            this->tesseractChoosingSeed = true;
+            FileChoose_AnnounceTesseractSeed(this);
+        }
+        return;
+    }
+
+    if (sTesseractRulesPage != TESS_RULES_EDIT && CHECK_BTN_ALL(buttons, BTN_Z)) {
+        Tesseract_DefaultDifficulty(&this->tesseractDifficulty);
+        sTesseractChoosingRules = false;
+        this->tesseractSeed[0] = '\0';
+        this->configMode = CM_SETTINGS_MENU_TO_QUEST;
+        Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CLOSE);
+        return;
+    }
+
+    if (CHECK_BTN_ALL(buttons, BTN_A)) {
+        Sfx_PlaySfxCentered(NA_SE_SY_FSEL_DECIDE_L);
+        if (sTesseractRulesPage == TESS_RULES_CUSTOMIZE) {
+            sTesseractRulesPage = TESS_RULES_EDIT;
+            FileChoose_AnnounceRules(this, true);
+        } else {
+            if (sTesseractRulesPage == TESS_RULES_DEFAULTS) {
+                Tesseract_DefaultDifficulty(&this->tesseractDifficulty);
+            }
+            sTesseractChoosingRules = false;
+            FileChoose_AnnounceAppearance(this);
+        }
+        return;
+    }
+
+    if (sTesseractRulesPage == TESS_RULES_EDIT) {
+        if (CHECK_BTN_ALL(buttons, BTN_Z)) {
+            Tesseract_DefaultDifficulty(&this->tesseractDifficulty);
+        } else if (FileChoose_MoveListCursor(this, &sTesseractRuleCursor, NULL, TESS_RULE_COUNT, 0)) {
+            FileChoose_AnnounceRules(this, false);
+            return;
+        } else if (left || right) {
+            u8 choice = Tesseract_RuleChoice(&this->tesseractDifficulty, sTesseractRuleCursor);
+            this->tesseractDifficulty.choices[sTesseractRuleCursor] = (choice + (right ? 1 : 2)) % 3;
+        } else {
+            return;
+        }
+    } else {
+        FileChooseRulesPage page = right ? TESS_RULES_CUSTOMIZE : TESS_RULES_DEFAULTS;
+        if ((!left && !right) || sTesseractRulesPage == page) {
+            return;
+        }
+        sTesseractRulesPage = page;
+    }
+
+    Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CURSOR);
+    FileChoose_AnnounceRules(this, false);
+}
+
 static void FileChoose_UpdateAppearance(FileChooseContext* this) {
     Input* input = &this->state.input[0];
     const u16 buttons = input->press.button;
@@ -1121,6 +1267,10 @@ static void FileChoose_UpdateAppearance(FileChooseContext* this) {
     const bool left = this->stickRelX < -30 || (dpad && CHECK_BTN_ALL(buttons, BTN_DLEFT));
     if (this->tesseractChoosingSeed || this->tesseractWaitingForSeed) {
         FileChoose_UpdateTesseractSeed(this, buttons, dpad);
+        return;
+    }
+    if (sTesseractChoosingRules) {
+        FileChoose_UpdateTesseractRules(this, buttons, left, right);
         return;
     }
     if (this->tesseractChoosingSource) {
@@ -1142,9 +1292,13 @@ static void FileChoose_UpdateAppearance(FileChooseContext* this) {
                 next = (next + direction + 4) % 4;
             } while (next > 0 && !Tesseract_IsClearSource(next - 1));
             this->tesseractSourceSlot = next - 1;
-            char line[80];
-            FileChoose_DescribeCycle(this, line, sizeof(line));
-            SohFileSelect_SpeakAppearance(line);
+            if (next > 0) {
+                char line[80];
+                snprintf(line, sizeof(line), "New Game Plus from File %d. The source rules carry over.", next);
+                FileChoose_AnnounceSavedRules(Save_GetSaveMetaInfo(next - 1), line);
+            } else {
+                SohFileSelect_SpeakAppearance("First campaign");
+            }
             Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CURSOR);
         }
         return;
@@ -1166,7 +1320,13 @@ static void FileChoose_UpdateAppearance(FileChooseContext* this) {
     }
     if (CHECK_BTN_ALL(input->press.button, BTN_B)) {
         if (!this->tesseractChoosingOutfit) {
-            FileChoose_EnterTesseractSeed(this);
+            if (this->tesseractSourceSlot < 0) {
+                sTesseractChoosingRules = true;
+                Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CLOSE);
+                FileChoose_AnnounceRules(this, true);
+            } else {
+                FileChoose_EnterTesseractSeed(this);
+            }
             return;
         }
         this->tesseractChoosingOutfit = false;
@@ -1196,8 +1356,17 @@ static void FileChoose_UpdateAppearance(FileChooseContext* this) {
         if (CHECK_BTN_ALL(input->press.button, BTN_R)) {
             this->tesseractPreviewChild = !this->tesseractPreviewChild;
             Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CURSOR);
-        } else if (!FileChoose_MoveListCursor(this, &this->tesseractOutfit, NULL, TESS_OUTFIT_COUNT, 0)) {
-            return;
+        } else {
+            u8 outfits[TESS_OUTFIT_COUNT];
+            const u8 count = FileChoose_ListOutfits(this, outfits);
+            u8 row = 0;
+            while (row + 1 < count && outfits[row] != this->tesseractOutfit) {
+                ++row;
+            }
+            if (!FileChoose_MoveListCursor(this, &row, NULL, count, 0)) {
+                return;
+            }
+            this->tesseractOutfit = outfits[row];
         }
     } else {
         if (!left && !right) {
@@ -2194,6 +2363,90 @@ static void FileChoose_AppearanceTextSetup(GraphicsContext* gfx) {
     CLOSE_DISPS(gfx);
 }
 
+static void FileChoose_DrawRuleRows(GraphicsContext* gfx, const TesseractDifficulty* difficulty, s16 top,
+                                    int selectedRow) {
+    for (u8 row = 0; row < TESS_RULE_COUNT; ++row) {
+        bool selected = row == selectedRow;
+        s16 y = top + 16 * row;
+        if (selected) {
+            FileChoose_AppearancePanel(gfx, 27, y - 2, 292, y + 12, 46, 64, 62);
+            FileChoose_AppearancePanel(gfx, 27, y - 2, 29, y + 12, 247, 198, 103);
+            FileChoose_AppearanceTextSetup(gfx);
+        }
+        Interface_DrawTextLine(gfx, (char*)Tesseract_RuleLabel(row), 36, y, 236, 230, 208, 255, 0.85f, false);
+        Interface_DrawTextLine(gfx, (char*)Tesseract_RuleValue(difficulty, row), 210, y,
+                               245, selected ? 202 : 233, selected ? 110 : 227, 255, 0.85f, false);
+    }
+}
+
+static void FileChoose_DrawTesseractRules(FileChooseContext* this) {
+    GraphicsContext* gfx = this->state.gfxCtx;
+    bool editing = sTesseractRulesPage == TESS_RULES_EDIT;
+    TesseractDifficulty defaults;
+    const TesseractDifficulty* difficulty = FileChoose_PreviewDifficulty(this, &defaults);
+    char rank[48];
+    FileChoose_DescribeRank(difficulty, rank, sizeof(rank));
+    Interface_DrawTextLine(gfx, editing ? "Customize campaign rules" : "Choose campaign rules",
+                           27, 16, 245, 231, 202, 255, 1.1f, false);
+    if (!editing) {
+        bool useDefaults = sTesseractRulesPage == TESS_RULES_DEFAULTS;
+        s16 x = useDefaults ? 30 : 167;
+        FileChoose_AppearancePanel(gfx, x, 47, x + 122, 67, 46, 64, 62);
+        FileChoose_AppearanceTextSetup(gfx);
+        Interface_DrawTextLine(gfx, "Use defaults", 38, 51, 245, useDefaults ? 202 : 231, useDefaults ? 110 : 202,
+                               255, 1.0f, false);
+        Interface_DrawTextLine(gfx, "Customize", 175, 51, 245, useDefaults ? 231 : 202, useDefaults ? 202 : 110,
+                               255, 1.0f, false);
+    }
+    Interface_DrawTextLine(gfx, rank, 36, editing ? 51 : 76, 247, 205, 127, 255, 0.95f, false);
+    FileChoose_DrawRuleRows(gfx, difficulty, editing ? 73 : 98, editing ? sTesseractRuleCursor : -1);
+    Interface_DrawTextLine(gfx, "Rules stay with this file and its descendants.",
+                           33, 179, 206, 224, 216, 255, 0.8f, false);
+    if (editing) {
+        Interface_DrawTextLine(gfx, "Up/Down: Setting    Left/Right: Change",
+                               33, 198, 242, 225, 184, 255, 0.8f, false);
+        Interface_DrawTextLine(gfx, "A: Continue    Z: Reset defaults    B: Back",
+                               33, 213, 242, 225, 184, 255, 0.8f, false);
+    } else {
+        Interface_DrawTextLine(gfx, "Left/Right: Option    A: Select",
+                               33, 198, 242, 225, 184, 255, 0.8f, false);
+        Interface_DrawTextLine(gfx, "B: Back    Z: Cancel setup", 33, 213, 242, 225, 184, 255, 0.8f, false);
+    }
+}
+
+static void FileChoose_DrawTesseractFileInfo(GraphicsContext* gfx, const SaveFileMetaInfo* meta) {
+    char line[80];
+    if (sTesseractInspectRules) {
+        FileChoose_AppearancePanel(gfx, 8, 7, 312, 232, 15, 31, 34);
+        FileChoose_AppearancePanel(gfx, 24, 36, 296, 37, 55, 77, 77);
+        FileChoose_AppearanceTextSetup(gfx);
+        Interface_DrawTextLine(gfx, "Saved campaign rules", 27, 16, 245, 231, 202, 255, 1.1f, false);
+        snprintf(line, sizeof(line), "Clears %u   Current cycle %llu", meta->tesseractClears,
+                 (unsigned long long)meta->tesseractCycle + 1);
+        Interface_DrawTextLine(gfx, line, 36, 47, 236, 230, 208, 255, 0.9f, false);
+        FileChoose_DescribeRank(&meta->tesseractRules, line, sizeof(line));
+        Interface_DrawTextLine(gfx, line, 36, 66, 247, 205, 127, 255, 0.95f, false);
+        FileChoose_DrawRuleRows(gfx, &meta->tesseractRules, 88, -1);
+        Interface_DrawTextLine(gfx, "These rules carry over to New Game+.",
+                               36, 179, 206, 224, 216, 255, 0.8f, false);
+        Interface_DrawTextLine(gfx, "B or R: Back", 36, 205, 242, 225, 184, 255, 0.85f, false);
+        return;
+    }
+
+    FileChoose_AppearanceTextSetup(gfx);
+    snprintf(line, sizeof(line), "%s %s", Tesseract_ModeLabel(meta->tesseractMode),
+             FileChoose_HeroName(meta->tesseractLead));
+    Interface_DrawTextLine(gfx, line, 35, 9, 236, 230, 208, 255, 0.8f, true);
+    FileChoose_DescribeRank(&meta->tesseractRules, line, sizeof(line));
+    Interface_DrawTextLine(gfx, line, 35, 23, 247, 205, 127, 255, 0.8f, true);
+    snprintf(line, sizeof(line), "Clears %u   Cycle %llu", meta->tesseractClears,
+             (unsigned long long)meta->tesseractCycle + 1);
+    Interface_DrawTextLine(gfx, line, 128, 9, 236, 230, 208, 255, 0.75f, true);
+    Interface_DrawTextLine(gfx, "R: View rules", 220, 23, 247, 205, 127, 255, 0.8f, true);
+    snprintf(line, sizeof(line), "Seed: %s", meta->tesseractSeed);
+    Interface_DrawTextLine(gfx, line, 35, 36, 236, 230, 208, 255, 0.75f, true);
+}
+
 static void FileChoose_DrawHeroCard(FileChooseContext* this, u8 lead, s16 center) {
     GraphicsContext* gfx = this->state.gfxCtx;
     bool selected = this->tesseractLead == lead;
@@ -2213,7 +2466,7 @@ static void FileChoose_DrawOutfitPreview(FileChooseContext* this) {
     bool linkle = this->tesseractLead == TESS_LEAD_LINKLE;
     Gfx* torso = !linkle && this->tesseractOutfit == TESS_OUTFIT_FOREST
                      ? ResourceMgr_LoadGfxByName(child ? gLinkChildTorsoNearDL : gLinkAdultTorsoNearDL)
-                     : Tesseract_GetOutfitPreviewTorso(child, linkle, this->tesseractOutfit);
+                     : Tesseract_GetOutfitPreviewTorso(gfx, child, linkle, this->tesseractOutfit);
     f32 scale = child ? 0.079f : 0.064f;
     if (torso == NULL) {
         return;
@@ -2247,16 +2500,27 @@ static void FileChoose_DrawAppearance(FileChooseContext* this) {
     FileChoose_AppearanceTextSetup(gfx);
     if (this->tesseractChoosingSource) {
         char line[80];
-        FileChoose_DescribeCycle(this, line, sizeof(line));
         Interface_DrawTextLine(gfx, "Choose a campaign", 27, 16, 245, 231, 202, 255, 1.1f, false);
-        Interface_DrawTextLine(gfx, this->tesseractSourceSlot >= 0 ? "New Game+" : "Start a new file",
-                               36, 61, 250, 207, 104, 255, 1.15f, false);
-        Interface_DrawTextLine(gfx, line, 36, 87, 236, 230, 208, 255, 0.9f, false);
-        if (this->tesseractSourceSlot >= 0) {
-            u8 mode = Tesseract_ClearMode(this->tesseractSourceSlot);
-            snprintf(line, sizeof(line), "%s   %s seed for this cycle", Tesseract_ModeLabel(mode),
-                     mode == TESS_MODE_UNOBSERVED ? "Generate a new" : "Enter a new");
-            Interface_DrawTextLine(gfx, line, 36, 120, 206, 224, 216, 255, 0.9f, false);
+        int source = this->tesseractSourceSlot;
+        if (source >= 0) {
+            const SaveFileMetaInfo* meta = Save_GetSaveMetaInfo(source);
+            u8 mode = Tesseract_ClearMode(source);
+            snprintf(line, sizeof(line), "New Game+   Next cycle %llu",
+                     (unsigned long long)Tesseract_ClearCycle(source) + 2);
+            Interface_DrawTextLine(gfx, line, 36, 45, 250, 207, 104, 255, 1.05f, false);
+            snprintf(line, sizeof(line), "File %d   Clears %u   Rupees %u", source + 1, meta->tesseractClears,
+                     Tesseract_ClearPurse(source));
+            Interface_DrawTextLine(gfx, line, 36, 62, 236, 230, 208, 255, 0.85f, false);
+            FileChoose_DescribeRank(&meta->tesseractRules, line, sizeof(line));
+            Interface_DrawTextLine(gfx, line, 36, 77, 247, 205, 127, 255, 0.9f, false);
+            FileChoose_DrawRuleRows(gfx, &meta->tesseractRules, 94, -1);
+            snprintf(line, sizeof(line), "%s   %s a new seed   Rules carry over", Tesseract_ModeLabel(mode),
+                     mode == TESS_MODE_UNOBSERVED ? "Generate" : "Enter");
+            Interface_DrawTextLine(gfx, line, 36, 176, 206, 224, 216, 255, 0.8f, false);
+        } else {
+            Interface_DrawTextLine(gfx, "Start a new file", 36, 61, 250, 207, 104, 255, 1.15f, false);
+            Interface_DrawTextLine(gfx, "Choose a mode, seed, and campaign rules.",
+                                   36, 87, 236, 230, 208, 255, 0.9f, false);
         }
         Interface_DrawTextLine(gfx, "Left/Right: Source     A: Select     B: Back",
                                25, 201, 242, 225, 184, 255, 0.8f, false);
@@ -2311,18 +2575,26 @@ static void FileChoose_DrawAppearance(FileChooseContext* this) {
         }
         return;
     }
+    if (sTesseractChoosingRules) {
+        FileChoose_DrawTesseractRules(this);
+        return;
+    }
     if (this->tesseractChoosingOutfit) {
         Interface_DrawTextLine(gfx, labels->outfitTitle, 25, 15, 245, 231, 202, 255, 1.15f, false);
         Interface_DrawTextLine(gfx, FileChoose_HeroName(this->tesseractLead), 36, 52, 222, 233, 227, 255, 1.0f, false);
-        for (u8 i = 0; i < TESS_OUTFIT_COUNT; ++i) {
-            s16 y = 79 + 27 * i;
-            bool selected = i == this->tesseractOutfit;
+        u8 outfits[TESS_OUTFIT_COUNT];
+        const u8 count = FileChoose_ListOutfits(this, outfits);
+        const s16 spacing = count > TESS_STARTING_OUTFIT_COUNT ? 22 : 27;
+        for (u8 i = 0; i < count; ++i) {
+            const u8 outfit = outfits[i];
+            s16 y = 79 + spacing * i;
+            bool selected = outfit == this->tesseractOutfit;
             if (selected) {
                 FileChoose_AppearancePanel(gfx, 29, y - 3, 147, y + 16, 46, 64, 62);
                 FileChoose_AppearancePanel(gfx, 29, y - 3, 31, y + 16, 247, 198, 103);
                 FileChoose_AppearanceTextSetup(gfx);
             }
-            Interface_DrawTextLine(gfx, labels->outfits[i], 36, y, 245, selected ? 202 : 234,
+            Interface_DrawTextLine(gfx, labels->outfits[outfit], 36, y, 245, selected ? 202 : 234,
                                    selected ? 110 : 222, 255, 0.92f, false);
         }
         FileChoose_AppearancePanel(gfx, 156, 43, 294, 193, 34, 51, 52);
@@ -3090,6 +3362,21 @@ void FileChoose_ConfirmFile(GameState* thisx) {
     FileChooseContext* this = (FileChooseContext*)thisx;
     Input* input = &this->state.input[0];
     bool dpad = CVarGetInteger(CVAR_SETTING("DpadInText"), 0);
+    const SaveFileMetaInfo* meta = Save_GetSaveMetaInfo(this->selectedFileIndex);
+
+    if (sTesseractInspectRules) {
+        if (CHECK_BTN_ANY(input->press.button, BTN_B | BTN_R)) {
+            sTesseractInspectRules = false;
+            Sfx_PlaySfxCentered(NA_SE_SY_FSEL_CLOSE);
+        }
+        return;
+    }
+    if (meta->tesseractEnabled && CHECK_BTN_ALL(input->press.button, BTN_R)) {
+        sTesseractInspectRules = true;
+        Sfx_PlaySfxCentered(NA_SE_SY_FSEL_DECIDE_S);
+        FileChoose_AnnounceSavedRules(meta, "Saved campaign rules. B or R goes back.");
+        return;
+    }
 
     if (CHECK_BTN_ALL(input->press.button, BTN_START) || (CHECK_BTN_ALL(input->press.button, BTN_A))) {
         if (this->confirmButtonIndex == FS_BTN_CONFIRM_YES) {
@@ -3351,13 +3638,7 @@ void FileChoose_SelectModeDraw(GameState* thisx) {
     if (this->selectMode == SM_CONFIRM_FILE) {
         const SaveFileMetaInfo* meta = Save_GetSaveMetaInfo(this->selectedFileIndex);
         if (meta->tesseractEnabled) {
-            char label[64];
-            FileChoose_AppearanceTextSetup(this->state.gfxCtx);
-            snprintf(label, sizeof(label), "%s   %s", Tesseract_ModeLabel(meta->tesseractMode),
-                     FileChoose_HeroName(meta->tesseractLead));
-            Interface_DrawTextLine(this->state.gfxCtx, label, 126, 21, 247, 205, 127, 255, 0.9f, true);
-            snprintf(label, sizeof(label), "Seed: %s", meta->tesseractSeed);
-            Interface_DrawTextLine(this->state.gfxCtx, label, 95, 33, 225, 213, 163, 255, 0.8f, true);
+            FileChoose_DrawTesseractFileInfo(this->state.gfxCtx, meta);
         }
     }
     gDPPipeSync(POLY_OPA_DISP++);
@@ -3600,9 +3881,10 @@ void FileChoose_Main(GameState* thisx) {
     gFileSelectDrawFuncs[this->menuMode](&this->state);
     FrameInterpolation_StopRecord();
 
-    // do not draw controls text in the options menu
+    // Do not draw the standard controls behind custom panels or the options menu.
     if (((this->configMode <= CM_NAME_ENTRY_TO_MAIN) || (this->configMode >= CM_UNUSED_DELAY)) &&
-        !(this->configMode == CM_SETTINGS_MENU && this->questType[this->buttonIndex] == QUEST_TESSERACT)) {
+        !(this->configMode == CM_SETTINGS_MENU && this->questType[this->buttonIndex] == QUEST_TESSERACT) &&
+        !(this->menuMode == FS_MENU_MODE_SELECT && sTesseractInspectRules)) {
         Gfx_SetupDL_39Opa(this->state.gfxCtx);
 
         gDPSetCombineLERP(POLY_OPA_DISP++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0,

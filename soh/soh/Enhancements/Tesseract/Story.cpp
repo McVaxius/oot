@@ -9,7 +9,9 @@
 #include "soh/Enhancements/custom-message/CustomMessageTypes.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/nametag.h"
+#include "soh/Notification/Notification.h"
 #include "soh/ResourceManagerHelpers.h"
+#include "soh/SaveManager.h"
 #include "soh/ShipInit.hpp"
 
 #include <bit>
@@ -34,7 +36,7 @@ namespace {
 enum StoryText : u16 {
     // Navi uses negative signed IDs for forced dialogue. Keep optional clues in the positive range.
     FirstLesson = 0x7E20, EmberLesson, IceLesson, TrialIntro, TrialComplete, ForgeRequest,
-    ForgeProof, ForgeBlessing, ForgeJoin, MeetHero, PartyTalk, FourthMember, HeroJoined
+    ForgeProof, ForgeBlessing, ForgeJoin, MeetHero, PartyTalk, FourthMember, HeroJoined, QuestTalk, QuestNotice
 };
 
 // Bits 0-3 are the saved identities from the original four-entry log.
@@ -128,20 +130,51 @@ struct Visitor {
     const char* cue;
 };
 
+struct QuestDialogue {
+    Actor* actor;
+    const char* text;
+    u8 recruit;
+    u8 step;
+    bool advance;
+};
+
+struct QuestSign {
+    Actor actor;
+    const char* text;
+    u32 refreshedFrame;
+    u8 step;
+    bool advance;
+};
+
+enum class RemarkPriority : u8 { Ambient, Context, Warning, Urgent };
+
+struct FollowupRemark {
+    u8 recruit;
+    u8 partner;
+    const char* line;
+    const char* talk;
+};
+
 s16 visitorId = -1;
+s16 questSignId = -1;
 Visitor* visitor;
+QuestDialogue offeredQuestDialogue;
+QuestDialogue activeQuestDialogue;
+const char* questNotice;
 s8 replay = -1;
 u16 notification;
 const char* longerRemark;
 Actor* bubbleActor;
 Actor* bubbleSubject;
 Actor* speakers[TESS_RECRUIT_COUNT] = {};
-u32 talkCandidates;
+u64 talkCandidates;
 u8 bubbleOwner;
 unsigned bubbleTimer;
+RemarkPriority bubblePriority;
+FollowupRemark followup;
 bool roomRemark;
 unsigned roomEvents;
-u32 witnessMask;
+u64 witnessMask;
 s16 currentRoom = -1;
 constexpr char BubbleTag[] = "TesseractPartyDialogue";
 constexpr char DrillTag[] = "TesseractPractice";
@@ -196,27 +229,35 @@ void ClearBubble() {
     }
     bubbleActor = bubbleSubject = nullptr;
     bubbleTimer = bubbleOwner = 0;
+    bubblePriority = RemarkPriority::Ambient;
+    followup = {};
     longerRemark = nullptr;
 }
 
-void Speak(Actor* actor, u8 recruit, Actor* subject, const char* shortText, const char* longText) {
+bool Speak(Actor* actor, u8 recruit, Actor* subject, const char* shortText, const char* longText,
+           RemarkPriority priority = RemarkPriority::Ambient) {
+    if (!actor || !shortText || (bubbleActor && bubblePriority >= priority)) return false;
     ClearBubble();
     bubbleActor = actor;
     bubbleSubject = subject;
     bubbleOwner = recruit;
+    bubblePriority = priority;
     bubbleTimer = 75;
     longerRemark = longText;
     NameTag_RegisterForActorWithOptions(actor, shortText, { BubbleTag, 8, { 249, 240, 198, 255 }, true, true });
+    return true;
 }
 
 void Forget(void* a) {
     if (a == visitor) visitor = nullptr;
+    if (a == offeredQuestDialogue.actor) offeredQuestDialogue = {};
+    if (a == activeQuestDialogue.actor) activeQuestDialogue = {};
     if (a == bubbleActor || a == bubbleSubject) ClearBubble();
     for (u8 recruit = 1; recruit < TESS_RECRUIT_COUNT; ++recruit) {
         if (a != speakers[recruit]) continue;
         speakers[recruit] = nullptr;
-        talkCandidates &= ~(1u << recruit);
-        witnessMask &= ~(1u << recruit);
+        talkCandidates &= ~(1ULL << recruit);
+        witnessMask &= ~(1ULL << recruit);
         auto* player = Campaign() ? GET_PLAYER(gPlayState) : nullptr;
         if (player && player->talkActor == a && !(player->actor.flags & ACTOR_FLAG_TALK)) {
             player->talkActor = nullptr;
@@ -228,6 +269,9 @@ void Forget(void* a) {
 
 void Reset() {
     visitor = nullptr;
+    offeredQuestDialogue = {};
+    activeQuestDialogue = {};
+    questNotice = nullptr;
     replay = -1;
     notification = 0;
     witnessMask = 0;
@@ -255,8 +299,169 @@ const Lines Remarks[] = {
     { "Listen before we move.", "Watch its hands.", "Watch an attacker's hands. A small motion can give away the whole strike." },
     { "Room for a good swing.", "Clear the blade!", "This charm keeps me light on my feet. Give the blade a little room, brother." },
     { "I'll stay close.", "Follow the light!", "Watch the light on your target. That is where our next strike can count." },
-    { "Ready when you are.", "Take the other side!", "I'll cover you while you work. The choice of where we go is yours." }
+    { "Ready when you are.", "Take the other side!", "I'll cover you while you work. The choice of where we go is yours." },
+    { "I'll watch the path.", "Behind me!", "I know what it means to keep a gate. Stay close and I'll take the first blow." },
+    { "Listen past the trees.", "Something behind there!", "I can show you where it's hiding. You'll still need a clear path for the strike." },
+    { "Ready for a quick review?", "Watch the windup!", "Look at its shoulders. A fighter usually tells you where the next blow is going." },
+    { "No need to hurry the herd.", "Keep moving. I've got you!", "If your feet feel heavy, listen for my call and take one good step at a time." },
+    { "Looks like a fine rest stop.", "Back from the wagon!", "A firm shove gives everyone room to breathe. I'll hold here while you move." },
+    { "I know a better angle.", "Put it between us!", "Take the far side. I'll make sure it can't watch us both." },
+    { "Easy there.", "Look out for the hooves!", "Epona noses your hand, then turns to keep the trail in sight." },
+    { "I can roll through here.", "I'll roll in first!", "I'll roll in under its swing, then tuck back behind you if it gets rough." },
+    { "A good stretch to roll.", "Clear my path!", "Point me at a gap. I'll stop short if the passage is too tight." },
+    { "That stone holds a good edge.", "Set your feet!", "Brace with me before swinging. A weapon hits truer from solid footing." },
+    { "Check the depth first.", "I'll stop that shot!", "Leave the distant trouble to me for a moment. My water shot can spoil its aim." },
+    { "Keep the bottles upright.", "I'll cover you!", "Keep a potion ready if you want me to share it. I can buy us a moment with a bubble." },
+    { "A broad path is best.", "Hold here with me!", "Choose where we need to stand. I'll defend the spot and keep the passage clear." },
+    { "Watch where the light falls.", "The lantern caught it!", "A lantern helps the eye when a ghost hides. Look at what the light touches." },
+    { "Mind your step, dear.", "I'll bring the flock!", "I've a remedy for a bad step or a sting. If we're crowded, the flock can make room." },
+    { "There may be herbs nearby.", "Don't rub that sting!", "A remedy goes farther if we use it for the right ailment. Tell me what hit you." },
+    { "Interesting air here.", "Watch how it reacts!", "Look at the effect before you swing again. The right mixture can change how a blow feels." },
+    { "Worth waiting a moment.", "Let it take the bait.", "Some foes will follow a lure. Wait for one to turn away before you close in." },
+    { "There's a rhythm to this.", "On the next beat!", "Hold the move you've prepared. I'll give you the beat to bring it out sooner." },
+    { "Plenty of work here.", "Hold this corner!", "I'll make us somewhere to brace. Don't let the scuffle move behind it." },
+    { "Check the doorway first.", "Step past my shield!", "I'll turn my shield sideways in a narrow passage. There's room for you to get through." },
+    { "I hear the lanterns.", "That ghost will weaken!", "A shot through the lantern can take some fight out of a ghost. Watch for the light to dip." },
+    { "A face for every occasion.", "Look at my little double!", "Let the decoy take its attention for a moment. It won't hold the foe much longer than that." },
+    { "Richard sniffs the ground.", "Richard barks at a threat!", "Richard circles once, then sniffs toward the next bend in the trail." },
+    { "The watch route is clear.", "Strike past my spear!", "I'll keep my spear between you and their guard. Take the opening when it comes." },
+    { "There's a clear sightline.", "I'll take the archer!", "I'll look for whoever is shooting across the fight. Keep the near threats busy." },
+    { "Remember the way back.", "Its guard is open!", "The first lapse in a guard is often the best. I'll call it when I see it." },
+    { "Hear my echo?", "Follow the wrong tune!", "I'll play a note from the other side. See which sound the foe tries to follow." },
+    { "Clear enough for a trade.", "A nut will stop that!", "Hold onto the supplies you need. A nut at the right moment may do the job." },
+    { "Good soil to stand in.", "Come look this way!", "I can plant myself where there's room. Draw the foe past me and I'll get its attention." },
+    { "Check the low corners.", "Don't pull on the snare!", "I've had enough practice with webs. Hold still and I'll help loosen the snare." },
+    { "The road bends up ahead.", "A pack on the move!", "Watch the bend where the road disappears. I'll call if I see a group coming through." },
+    { "My light will stay close.", "Look inside the shadow!", "I'll lead it toward my lantern. You may see where the darkness is weakest." },
+    { "Your step is steady.", "I'll split its guard!", "An undead guard can still be turned aside. I'll open it for your next strike." },
+    { "The shortest route is clear.", "I'll reach the straggler!", "Keep moving with the group. If someone gets slowed, I'll go back for them." },
+    { "This road is under watch.", "Caster, behind my shield!", "I'll stand between a threatened caster and the next blow. Take the opening I leave." },
 };
+static_assert(ARRAY_COUNT(Remarks) == TESS_RECRUIT_COUNT);
+
+struct RecruitQuest {
+    u8 recruit;
+    const char* region;
+    const char* clue;
+    const char* objectives[6];
+};
+
+constexpr RecruitQuest RecruitQuests[] = {
+    { TESS_RECRUIT_MIDO, "Kokiri Forest", "Someone still watches the first gate.",
+      { "Ask about the gate patrol.", "Secure the forest gate path.", "Report back at the gate." } },
+    { TESS_RECRUIT_FADO, "Lost Woods", "A forest voice remembers a traveler who never came back.",
+      { "Ask about the missing traveler.", "Check the Lost Woods trade trail.", "Recover what the traveler left.",
+        "Bring it back to the clearing." } },
+    { TESS_RECRUIT_KNOW_IT_ALL_BROTHER, "Kokiri Forest", "A forest teacher is waiting to quiz a traveler.",
+      { "Ask to practice.", "Lock on to the practice target.", "Guard against the marked strike.",
+        "Dodge the next marked strike." } },
+    { TESS_RECRUIT_MALON, "Lon Lon Ranch", "A familiar melody carries from the corral after dark.",
+      { "Ask about the restless horses at dusk.", "Guide the first horse to the paddock.",
+        "Find the second horse.", "Drive off the pack and bring the horse home.", "Report at the gate at dawn." } },
+    { TESS_RECRUIT_TALON, "Lon Lon Ranch", "A ranch hand keeps losing count before the gate closes.",
+      { "Ask about the late delivery.", "Take the supplies to the marked crate.", "Defend the supplies.",
+        "Report that the delivery is safe." } },
+    { TESS_RECRUIT_INGO, "Lon Lon Ranch", "A challenger at the fence has asked for one fair rematch.",
+      { "Accept the fair rematch.", "Win the rematch.", "Speak at the finish." } },
+    { TESS_RECRUIT_EPONA, "Lon Lon Ranch", "A trusted partner may follow a second call after the race.",
+      { "Call your mount at the ranch.", "Finish the riding course.", "Regroup with your mount.",
+        "Return to the corral." } },
+    { TESS_RECRUIT_DARUNIAS_SON, "Goron City", "A young defender is practicing a roll under the mountain.",
+      { "Ask about the training route.", "Clear the rolling course.", "Defend the end of the route.",
+        "Report in Goron City." } },
+    { TESS_RECRUIT_ROLLING_GORON, "Death Mountain", "The rider no one can catch wants a worthy course.",
+      { "Accept the checkpoint course.", "Pass the mountain checkpoints.", "Secure the return path.",
+        "Return to the course start." } },
+    { TESS_RECRUIT_MEDIGORON, "Goron City", "A forge on the trail is still waiting for a usable ingot.",
+      { "Ask what the forge needs.", "Collect the ore on the trail.", "Deliver the ore to the forge.",
+        "Defend the quarry test.", "Return to the forge." } },
+    { TESS_RECRUIT_ZORA_DIVING_INSTRUCTOR, "Zora's Domain", "A bell rings from the water when the last coin is found.",
+      { "Ask about a longer dive.", "Finish the expanded diving challenge.", "Report at the waterfall." } },
+    { TESS_RECRUIT_ZORA_SHOPKEEPER, "Zora's Domain", "A shuttered stall is missing a shipment from upriver.",
+      { "Ask about the late cargo.", "Find the lost shipment.", "Escort the shipment to safety.",
+        "Report at the shop." } },
+    { TESS_RECRUIT_KING_ZORA, "Zora's Domain", "The throne room still owes a favor after the ice melts.",
+      { "Ask how to help the thaw.", "Follow the recovery route.", "Protect the recovery supplies.",
+        "Report at the throne room." } },
+    { TESS_RECRUIT_DAMPE, "Graveyard", "After the race, watch where the runner's lantern stops.",
+      { "Look for the lantern below the graveyard.", "Follow the lantern to its first mark.",
+        "Follow the lantern to its second mark.", "Follow the lantern to its last mark.",
+        "Defeat the named Poe.", "Return the lantern to the grave." } },
+    { TESS_RECRUIT_CUCCO_LADY, "Kakariko Village", "A keeper of lost birds is counting again at dusk.",
+      { "Ask about the new strays.", "Return the first stray to the pen.", "Return the second stray to the pen.", "Defend the pen.",
+        "Report that the pen is safe." } },
+    { TESS_RECRUIT_GRANNY, "Kakariko Village", "The oldest bottle in the village needs three ingredients.",
+      { "Ask about the optional recipe.", "Collect the first herb.", "Collect the second herb.",
+        "Collect the third herb.", "Bring the herbs to the shop." } },
+    { TESS_RECRUIT_LAKESIDE_SCIENTIST, "Lake Hylia", "A delivery across the lake came with a second request.",
+      { "Ask at the laboratory.", "Collect the test ingredients.", "Test the mixture.", "Report at the laboratory." } },
+    { TESS_RECRUIT_FISHING_POND_OWNER, "Fishing Pond", "A record catch earns more than a prize if you stay afterward.",
+      { "Ask about the follow-up catch.", "Land the requested catch.", "Report at the fishing counter." } },
+    { TESS_RECRUIT_GURU_GURU, "Kakariko Windmill", "An old tune sounds wrong until a storm passes twice.",
+      { "Ask what changed in the tune.", "Play the requested tune.", "Speak again in the windmill." } },
+    { TESS_RECRUIT_CARPENTER_BOSS, "Kakariko Village", "The foreman wants a finished job outside the village.",
+      { "Ask about the repair.", "Recover the repair materials.", "Defend the repair site.", "Report the repair." } },
+    { TESS_RECRUIT_RESCUED_CARPENTER, "Gerudo Valley", "One worker came home from the desert with unfinished business.",
+      { "Ask about the return route.", "Follow the optional route.", "Defend its narrow approach.",
+        "Report that the route is clear." } },
+    { TESS_RECRUIT_POE_COLLECTOR, "Castle Town", "The last lantern on the road is worth a different kind of payment.",
+      { "Ask about the missing lantern.", "Track the lantern from the town.", "Defeat the dangerous Poe.",
+        "Return to the lantern collection." } },
+    { TESS_RECRUIT_HAPPY_MASK_SALESMAN, "Castle Town", "A merchant has one more mask to retrieve after the trade.",
+      { "Ask about the missing mask.", "Follow the extra mask trail.", "Recover the mask.", "Return the mask to the shop." } },
+    { TESS_RECRUIT_RICHARD, "Castle Town", "At night, one pair of tracks leads away from the square.",
+      { "Check the square at night.", "Follow the scent trail.", "Clear the way home.", "Return to the owner." } },
+    { TESS_RECRUIT_GERUDO_GUARD, "Gerudo Fortress", "A watchpost offers a challenge once its prisoners are safe.",
+      { "Accept the honor match.", "Win the honor match.", "Report at the watchpost." } },
+    { TESS_RECRUIT_ARCHERY_ATTENDANT, "Gerudo Fortress", "A clean round opens one more archery bracket.",
+      { "Ask about the extra bracket.", "Clear the new archery bracket.", "Finish the trial on foot.",
+        "Report at the archery range." } },
+    { TESS_RECRUIT_TRAINING_GROUND_ATTENDANT, "Gerudo Training Ground", "A personal trial waits behind the keyed doors.",
+      { "Accept the timed match.", "Win the match before time runs out.", "Report at the training ground." } },
+    { TESS_RECRUIT_SKULL_KID, "Lost Woods", "Play the old melody where the woods turn back on themselves.",
+      { "Seek the old melody's clearing.", "Play the requested melody.", "Recover the missing token.",
+        "Return the token to the clearing." } },
+    { TESS_RECRUIT_BUSINESS_SCRUB, "Hyrule trade route", "A merchant under the floor needs help keeping a route open.",
+      { "Ask about the trade route.", "Check the trade route.", "Protect the route from attack.",
+        "Report that the route is clear." } },
+    { TESS_RECRUIT_PIERRE, "Lake Hylia", "A song played at the wrong time is remembered in an empty place.",
+      { "Play the remembered song.", "Find the first hidden location.", "Find the second hidden location.",
+        "Return to the lakeside." } },
+    { TESS_RECRUIT_SKULLTULA_FAMILY, "Kakariko Village", "The house remembers a favor after the curse is lifted.",
+      { "Ask about the remaining favor.", "Follow the family's clue.", "Resolve the encounter.", "Return to the house." } },
+    { TESS_RECRUIT_KAEPORA_GAEBORA, "Hyrule Field", "Look above the road where the same traveler keeps waiting.",
+      { "Check the first perch for a clue.", "Find the next perch.", "Find the last perch.", "Finish the pursuit trial.",
+        "Return to the roadside." } },
+    { TESS_RECRUIT_WANDERING_POE, "Cursed clearing", "A lantern follows without attacking when the road is quiet.",
+      { "Approach the quiet light.", "Guide the light through the clearing.", "Protect the light from threats.",
+        "Guide the light to safety." } },
+    { TESS_RECRUIT_STALFOS_CHALLENGER, "Forest Temple", "An enemy waits for a salute in a room everyone else clears.",
+      { "Salute the waiting challenger.", "Win the optional duel.", "Return to the challenger." } },
+    { TESS_RECRUIT_ZORA_COURIER, "Zora's River", "A messenger keeps carrying the same sealed letter back upstream.",
+      { "Accept the timed escort.", "Follow the courier upstream.", "Protect the courier on the road.",
+        "Report that the letter arrived." } },
+    { TESS_RECRUIT_HYRULE_GUARD, "Hyrule Field", "A watchman missed the last shift when the road went dark.",
+      { "Ask at the watchpost.", "Trace the missing watchman's route.", "Complete the patrol.", "Report at the watchpost." } },
+};
+
+static_assert(ARRAY_COUNT(RecruitQuests) == TESS_RECRUIT_COUNT - TESS_RECRUIT_MIDO);
+static_assert([] {
+    for (size_t i = 0; i < ARRAY_COUNT(RecruitQuests); ++i) {
+        if (RecruitQuests[i].recruit != TESS_RECRUIT_MIDO + i) return false;
+    }
+    return true;
+}());
+
+const RecruitQuest* QuestFor(u8 recruit) {
+    return recruit >= TESS_RECRUIT_MIDO && recruit < TESS_RECRUIT_COUNT ?
+               &RecruitQuests[recruit - TESS_RECRUIT_MIDO] : nullptr;
+}
+
+u8 QuestLength(const RecruitQuest& quest) {
+    u8 count = 0;
+    while (count < ARRAY_COUNT(quest.objectives) && quest.objectives[count]) ++count;
+    return count;
+}
 
 const char* MessageFor(u16 id) {
     switch (id) {
@@ -520,12 +725,14 @@ void Practice(Visitor& v, PlayState* play) {
 
 bool MayOffer(PlayState* play, Actor* actor) {
     auto* player = GET_PLAYER(play);
+    const bool targetedQuest = actor->id == questSignId && player->focusActor == actor;
     if (player->doorType != PLAYER_DOORTYPE_NONE || player->interactRangeActor || player->heldActor ||
         (player->focusActor && player->focusActor != actor) ||
-        (player->talkActor && player->talkActor != actor) || !Player_IsFacingActor(actor, 0x3000, play) ||
+        (player->talkActor && player->talkActor != actor && !targetedQuest) ||
+        !Player_IsFacingActor(actor, 0x3000, play) ||
         actor->xzDistToPlayer > 76.0f || ABS(actor->yDistToPlayer) > 48.0f) return false;
-    // Visitors offer during their own update, before some of the original NPCs.
-    if (actor->id == visitorId) {
+    // Quest actors can offer during their own update, before some original NPCs.
+    if (actor->id == visitorId || (actor->id == questSignId && !targetedQuest)) {
         for (Actor* npc = play->actorCtx.actorLists[ACTORCAT_NPC].head; npc; npc = npc->next) {
             if (npc != actor && npc->id < ACTOR_ID_MAX && npc->update && npc->draw && npc->isDrawn &&
                 (npc->flags & ACTOR_FLAG_ATTENTION_ENABLED) && npc->xzDistToPlayer < 95.0f) return false;
@@ -576,6 +783,7 @@ void EnsureVisitor(PlayState* play) {
 }
 
 Actor* Speaker(u8 recruit);
+void ContinuePartyRemark(PlayState* play);
 
 void OpenText(u16* id, bool* loadDefault) {
     if (!Campaign()) return;
@@ -586,6 +794,17 @@ void OpenText(u16* id, bool* loadDefault) {
         if (record.forgeStep == 3) *id = ForgeJoin;
     }
     const char* text = MessageFor(*id);
+    if (*id == QuestTalk) {
+        auto* player = GET_PLAYER(gPlayState);
+        if (offeredQuestDialogue.actor && player && player->talkActor == offeredQuestDialogue.actor) {
+            activeQuestDialogue = offeredQuestDialogue;
+            text = activeQuestDialogue.text;
+        }
+        offeredQuestDialogue = {};
+    } else if (*id == QuestNotice) {
+        text = questNotice;
+        questNotice = nullptr;
+    }
     if (*id == PartyTalk) {
         // Player_StartTalking sets the chosen actor before Message_OpenText runs.
         auto* player = GET_PLAYER(gPlayState);
@@ -697,6 +916,8 @@ void Tick() {
         roomRemark = false;
         roomEvents = 0;
         witnessMask = 0;
+        offeredQuestDialogue = {};
+        activeQuestDialogue = {};
         ClearBubble();
     }
     auto* player = GET_PLAYER(play);
@@ -705,7 +926,7 @@ void Tick() {
         gSaveContext.ship.tesseract.naviKnown |= MemoryMask(play->msgCtx.textId);
     }
     if (!Free(play)) return;
-    if (bubbleActor && (bubbleTimer == 0 || --bubbleTimer == 0)) ClearBubble();
+    if (bubbleActor && (bubbleTimer == 0 || --bubbleTimer == 0)) ContinuePartyRemark(play);
     if (!player || !player->naviActor || !player->naviActor->update) return;
     Discover(play);
     if (notification && !HasThreat(play)) {
@@ -741,7 +962,7 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>(Reset);
     gi->RegisterGameHook<GameInteractor::OnSceneInit>([](s16) { Reset(); });
     gi->RegisterGameHook<GameInteractor::OnCameraState>([](PlayState* play) {
-        const u32 candidates = talkCandidates;
+        const u64 candidates = talkCandidates;
         talkCandidates = 0;
         const bool switchingRooms = play->transitionMode != TRANS_MODE_OFF ||
                                     play->transitionTrigger != TRANS_TRIGGER_OFF || play->roomCtx.status != 0;
@@ -762,12 +983,15 @@ void Register() {
         }
         if (bubbleActor && (!Tesseract_IsInParty(bubbleOwner) || !Visible(play, &player->actor, bubbleActor) ||
                             (bubbleSubject && !Visible(play, bubbleActor, bubbleSubject)))) ClearBubble();
+        if (bubbleActor && followup.recruit && (!Speaker(followup.recruit) || !Speaker(followup.partner))) {
+            ClearBubble();
+        }
 
         // Native actors have already offered Talk, doors and other interactions for the next player update.
         if (!candidates || player->talkActor || HasThreat(play)) return;
         Actor* chosen = nullptr;
         for (u8 recruit = 1; recruit < TESS_RECRUIT_COUNT; ++recruit) {
-            if (!(candidates & (1u << recruit))) continue;
+            if (!(candidates & (1ULL << recruit))) continue;
             Actor* actor = Speaker(recruit);
             if (actor && MayOffer(play, actor) && Visible(play, &player->actor, actor) &&
                 (!chosen || actor->xzDistToPlayer < chosen->xzDistToPlayer)) chosen = actor;
@@ -782,7 +1006,7 @@ void Register() {
             for (u8 recruit : gSaveContext.ship.tesseract.activeParty) {
                 Actor* actor = Speaker(recruit);
                 if (actor && actor->draw && actor->isDrawn && Visible(gPlayState, actor, rock))
-                    witnessMask |= 1u << recruit;
+                    witnessMask |= 1ULL << recruit;
             }
         }
     });
@@ -790,7 +1014,8 @@ void Register() {
 static RegisterShipInitFunc registerStory(Register);
 
 Actor* Speaker(u8 recruit) {
-    if (recruit == TESS_RECRUIT_NONE || recruit > TESS_RECRUIT_COUNTERPART || !Tesseract_IsInParty(recruit)) return nullptr;
+    if (!Campaign() || recruit == TESS_RECRUIT_NONE || recruit >= TESS_RECRUIT_COUNT || !Tesseract_IsInParty(recruit))
+        return nullptr;
     // Compare borrowed addresses with the live room list before dereferencing.
     for (Actor* a = gPlayState->actorCtx.actorLists[ACTORCAT_NPC].head; a; a = a->next) {
         if (a == speakers[recruit] && a->update && (a->room < 0 || a->room == gPlayState->roomCtx.curRoom.num)) return a;
@@ -798,8 +1023,145 @@ Actor* Speaker(u8 recruit) {
     return nullptr;
 }
 
-const char* Rumor(unsigned type) {
-    if (!Campaign()) return nullptr;
+constexpr unsigned PartyExchangeSeen = 1u << 8;
+constexpr unsigned TimelineMeetingSeen = 1u << 9;
+constexpr unsigned QuestRemarkSeen = 1u << 10;
+
+struct PartyExchange {
+    s16 scene;
+    u8 first;
+    u8 second;
+    const char* call;
+    const char* response;
+    const char* talk;
+};
+
+constexpr PartyExchange exchanges[] = {
+    { SCENE_KOKIRI_FOREST, TESS_RECRUIT_SARIA, TESS_RECRUIT_MIDO, "Mido, who watches the gate now?",
+      "We all take turns.", "We used to leave one person at the gate. Now every patrol knows the way home." },
+    { SCENE_LON_LON_RANCH, TESS_RECRUIT_MALON, TESS_RECRUIT_TALON, "Leave the gate open, Dad.",
+      "I'll count them from here.", "The infield is quieter after dusk. That's when we count the horses." },
+    { SCENE_ZORAS_DOMAIN, TESS_RECRUIT_RUTO, TESS_RECRUIT_KING_ZORA, "Father, the water is moving again.",
+      "Then the ways will open.", "The water near the old stalls is the first to thaw. The upper route takes longer." },
+    { SCENE_GORON_CITY, TESS_RECRUIT_DARUNIA, TESS_RECRUIT_DARUNIAS_SON, "Ready for another lap, son?",
+      "I'll take the inside bend!", "The inside bend is quicker. The outer path is the safe way down with company." },
+    { SCENE_GRAVEYARD, TESS_RECRUIT_DAMPE, TESS_RECRUIT_CUCCO_LADY, "The path is quiet tonight.",
+      "Good. Let the village rest.", "People take the upper path in daylight. After dark the low path goes easier underfoot." },
+    { SCENE_KAKARIKO_VILLAGE, TESS_RECRUIT_CARPENTER_BOSS, TESS_RECRUIT_RESCUED_CARPENTER, "Still have your hammer?",
+      "And a dry board to work on.", "We carried the good wood out of the rain. The rest can wait until tomorrow." },
+    { SCENE_GERUDOS_FORTRESS, TESS_RECRUIT_NABOORU, TESS_RECRUIT_GERUDO_GUARD, "Any trouble at the post?",
+      "The watch is settled.", "The guards here trade news at the end of each shift. The road is safer when they know who's out." },
+};
+
+struct TimelineMeeting {
+    s16 scene;
+    s16 nativeActor;
+    u8 recruit;
+    u8 memory;
+    const char* call;
+    const char* talk;
+};
+
+constexpr TimelineMeeting meetings[] = {
+    { SCENE_KOKIRI_FOREST, ACTOR_EN_MD, TESS_RECRUIT_MIDO, 1u << 1, "I remember that look.",
+      "That's me at the gate again. Leave him to his watch. He'll speak for himself." },
+    { SCENE_GRAVEYARD, ACTOR_EN_TK, TESS_RECRUIT_DAMPE, 1u << 2, "I used to carry that shovel.",
+      "He's still walking his rounds. Best put the light away and let him finish in peace." },
+    { SCENE_SPIRIT_TEMPLE, ACTOR_EN_NB, TESS_RECRUIT_NABOORU, 1u << 3, "I know why she's waiting.",
+      "She has her own work here. Whatever I remember, let her make the choice this time." },
+};
+
+void ContinuePartyRemark(PlayState* play) {
+    const auto reply = followup;
+    ClearBubble();
+    if (!reply.recruit || HasThreat(play)) return;
+    Actor* actor = Speaker(reply.recruit);
+    Actor* partner = Speaker(reply.partner);
+    if (actor && Visible(play, actor, partner)) {
+        Speak(actor, reply.recruit, partner, reply.line, reply.talk, RemarkPriority::Context);
+    }
+}
+
+bool ContextRemark(PlayState* play, Actor* actor, u8 recruit) {
+    auto& save = gSaveContext.ship.tesseract;
+    if (LINK_IS_CHILD && !(roomEvents & TimelineMeetingSeen)) {
+        for (const auto& meeting : meetings) {
+            if (meeting.scene != play->sceneNum || meeting.recruit != recruit) continue;
+            for (Actor* native = play->actorCtx.actorLists[ACTORCAT_NPC].head; native; native = native->next) {
+                if (native->id != meeting.nativeActor || !Visible(play, actor, native)) continue;
+                const bool remembered = save.witnessedMeetings & meeting.memory;
+                if (remembered && !save.cycle) break;
+                const char* line = remembered ? "We've met here before." : meeting.call;
+                if (Speak(actor, recruit, native, line, meeting.talk, RemarkPriority::Context)) {
+                    save.witnessedMeetings |= meeting.memory;
+                    roomEvents |= TimelineMeetingSeen;
+                    return true;
+                }
+            }
+        }
+    }
+    if (!(roomEvents & PartyExchangeSeen)) {
+        for (const auto& exchange : exchanges) {
+            if (exchange.scene != play->sceneNum || exchange.first != recruit) continue;
+            Actor* other = Speaker(exchange.second);
+            if (Visible(play, actor, other) && Speak(actor, recruit, other, exchange.call, exchange.talk,
+                                                     RemarkPriority::Context)) {
+                roomEvents |= PartyExchangeSeen;
+                followup = { exchange.second, recruit, exchange.response, exchange.talk };
+                return true;
+            }
+        }
+    }
+    // Comment only on optional work the player has already accepted in this scene's region.
+    if (!(roomEvents & QuestRemarkSeen)) {
+        struct LocalQuest { s16 scene; u8 recruit; };
+        static constexpr LocalQuest local[] = {
+            { SCENE_LON_LON_RANCH, TESS_RECRUIT_MALON }, { SCENE_GORON_CITY, TESS_RECRUIT_MEDIGORON },
+            { SCENE_GRAVEYARD, TESS_RECRUIT_DAMPE }, { SCENE_GERUDOS_FORTRESS, TESS_RECRUIT_GERUDO_GUARD },
+        };
+        for (const auto& quest : local) {
+            if (quest.scene != play->sceneNum) continue;
+            const u8 step = Tesseract_RecruitQuestStep(quest.recruit);
+            if (step > TESS_RECRUIT_QUEST_DISCOVERED && step != TESS_RECRUIT_QUEST_COMPLETE &&
+                Speak(actor, recruit, nullptr, "Still work to do here.", "Check the rumor. We can pick up where we stopped.",
+                      RemarkPriority::Context)) {
+                roomEvents |= QuestRemarkSeen;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void InitQuestSign(Actor* actor, PlayState*) {
+    Actor_SetScale(actor, 0.01f);
+    Actor_SetFocus(actor, 44.0f);
+    actor->targetMode = 6;
+}
+
+void UpdateQuestSign(Actor* actor, PlayState* play) {
+    const auto& sign = *reinterpret_cast<QuestSign*>(actor);
+    const u8 recruit = static_cast<u8>(actor->params);
+    const auto* player = GET_PLAYER(play);
+    const bool talking = (play->msgCtx.talkActor == actor && play->msgCtx.msgMode != MSGMODE_NONE) ||
+                         (player && player->talkActor == actor && (player->actor.flags & ACTOR_FLAG_TALK));
+    if (!Campaign() || actor->room != play->roomCtx.curRoom.num || sign.step != Tesseract_RecruitQuestStep(recruit) ||
+        (Tesseract_CanInteractRecruitQuest(play) && play->gameplayFrames - sign.refreshedFrame > 1)) {
+        if (talking) Actor_ProcessTalkRequest(actor, play);
+        else Actor_Kill(actor);
+        return;
+    }
+    // During the drill A must remain available for the actual side hop or backflip.
+    if (recruit == TESS_RECRUIT_KNOW_IT_ALL_BROTHER && sign.step >= 2 && sign.step <= 4) return;
+    Tesseract_OfferRecruitQuestTalk(play, actor, recruit, sign.step, sign.text, sign.advance);
+}
+
+void DrawQuestSign(Actor*, PlayState* play) {
+    Matrix_Translate(0.0f, 0.0f, -100.0f, MTXMODE_APPLY);
+    Gfx_DrawDListOpa(play, (Gfx*)gSignRectangularDL);
+}
+
+const char* LegacyRumor(unsigned type) {
     auto& r = gSaveContext.ship.tesseract;
     if (type == 0 && Revealed() && !Tesseract_HasRecruit(TESS_RECRUIT_SHEIK) && r.sheikStep < 4)
         return SheikHints[r.sheikStep];
@@ -811,18 +1173,147 @@ const char* Rumor(unsigned type) {
 }
 } // namespace
 
+extern "C" u8 Tesseract_RecruitQuestStep(u8 recruit) {
+    const auto* quest = QuestFor(recruit);
+    if (!Campaign() || !quest) return TESS_RECRUIT_QUEST_HIDDEN;
+    if (Tesseract_HasRecruit(recruit)) return TESS_RECRUIT_QUEST_COMPLETE;
+    const u8 step = gSaveContext.ship.tesseract.recruitSteps[recruit];
+    return step <= QuestLength(*quest) ? step : TESS_RECRUIT_QUEST_HIDDEN;
+}
+
+extern "C" bool Tesseract_DiscoverRecruitQuest(PlayState* play, u8 recruit) {
+    if (!Campaign() || play != gPlayState || !QuestFor(recruit) ||
+        Tesseract_RecruitQuestStep(recruit) != TESS_RECRUIT_QUEST_HIDDEN) return false;
+    gSaveContext.ship.tesseract.recruitSteps[recruit] = TESS_RECRUIT_QUEST_DISCOVERED;
+    return true;
+}
+
+extern "C" bool Tesseract_AdvanceRecruitQuest(PlayState* play, u8 recruit, u8 expectedStep) {
+    const auto* quest = QuestFor(recruit);
+    if (!Campaign() || play != gPlayState || !quest || expectedStep < TESS_RECRUIT_QUEST_DISCOVERED ||
+        expectedStep >= QuestLength(*quest) || expectedStep != Tesseract_RecruitQuestStep(recruit)) return false;
+    gSaveContext.ship.tesseract.recruitSteps[recruit] = expectedStep + 1;
+    return true;
+}
+
+extern "C" bool Tesseract_CompleteRecruitQuest(PlayState* play, u8 recruit, u8 expectedStep) {
+    const auto* quest = QuestFor(recruit);
+    if (!Campaign() || play != gPlayState || gSaveContext.gameMode != GAMEMODE_NORMAL ||
+        gSaveContext.fileNum >= SaveManager::MaxFiles || !quest || expectedStep != QuestLength(*quest) ||
+        expectedStep != Tesseract_RecruitQuestStep(recruit) || !Tesseract_UnlockRecruit(recruit)) return false;
+
+    gSaveContext.ship.tesseract.recruitSteps[recruit] = TESS_RECRUIT_QUEST_COMPLETE;
+    Tesseract_UpdateWardrobeProgress(recruit);
+    TesseractGear::AwardRecruitGear(recruit);
+    Notification::Emit({ .message = std::string(TesseractGear::FighterName(recruit)) + " joined the party." });
+    Audio_PlaySfxGeneral(NA_SE_SY_CORRECT_CHIME, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                         &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+    Play_PerformSave(play);
+    return true;
+}
+
+extern "C" bool Tesseract_CanInteractRecruitQuest(PlayState* play) {
+    return Campaign() && play == gPlayState && gSaveContext.gameMode == GAMEMODE_NORMAL && Free(play);
+}
+
+extern "C" bool Tesseract_ShowRecruitQuestText(PlayState* play, const char* text) {
+    if (!text || !Tesseract_CanInteractRecruitQuest(play)) return false;
+    questNotice = text;
+    Message_StartTextbox(play, QuestNotice, nullptr);
+    return true;
+}
+
+extern "C" void Tesseract_OfferRecruitQuestTalk(PlayState* play, Actor* actor, u8 recruit, u8 expectedStep,
+                                               const char* text, bool advanceOnClose) {
+    if (!Campaign() || play != gPlayState || !actor) return;
+    if (actor->textId == QuestTalk) Actor_ProcessTalkRequest(actor, play);
+    if (!text || !QuestFor(recruit) || expectedStep != Tesseract_RecruitQuestStep(recruit) ||
+        !Tesseract_CanInteractRecruitQuest(play) || !MayOffer(play, actor) || HasThreat(play) ||
+        !Visible(play, &GET_PLAYER(play)->actor, actor)) return;
+    if (Actor_OfferTalk(actor, play, 76.0f)) {
+        actor->textId = QuestTalk;
+        offeredQuestDialogue = { actor, text, recruit, expectedStep, advanceOnClose };
+    }
+}
+
+extern "C" Actor* Tesseract_FindRecruitQuestSign(PlayState* play, u8 recruit, u8 expectedStep) {
+    if (!Campaign() || play != gPlayState || questSignId < 0 || !QuestFor(recruit) ||
+        Tesseract_RecruitQuestStep(recruit) != expectedStep) return nullptr;
+    for (Actor* actor = play->actorCtx.actorLists[ACTORCAT_NPC].head; actor; actor = actor->next) {
+        if (actor->id == questSignId && actor->params == recruit && actor->room == play->roomCtx.curRoom.num &&
+            actor->update && reinterpret_cast<QuestSign*>(actor)->step == expectedStep) return actor;
+    }
+    return nullptr;
+}
+
+extern "C" bool Tesseract_SpawnRecruitQuestSign(PlayState* play, u8 recruit, u8 expectedStep, Vec3f pos, s16 yaw,
+                                               const char* text, bool advanceOnClose) {
+    if (!text || !QuestFor(recruit) || !Tesseract_CanInteractRecruitQuest(play) ||
+        Tesseract_RecruitQuestStep(recruit) != expectedStep) return false;
+    if (questSignId < 0) {
+        ActorDBInit entry = { "Tesseract_RecruitQuest", "Recruitment quest sign", -1, ACTORCAT_NPC,
+                              ACTOR_FLAG_FRIENDLY | ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_UPDATE_CULLING_DISABLED,
+                              OBJECT_GAMEPLAY_KEEP, sizeof(QuestSign), InitQuestSign, nullptr, UpdateQuestSign,
+                              DrawQuestSign, nullptr };
+        questSignId = ActorDB::Instance->AddEntry(entry).entry.id;
+    }
+    if (auto* actor = Tesseract_FindRecruitQuestSign(play, recruit, expectedStep)) {
+        auto& sign = *reinterpret_cast<QuestSign*>(actor);
+        sign.refreshedFrame = play->gameplayFrames;
+        sign.text = text;
+        sign.advance = advanceOnClose;
+        return true;
+    }
+    pos.y += 55.0f;
+    CollisionPoly* floor;
+    s32 bg;
+    const f32 floorY = BgCheck_EntityRaycastFloor3(&play->colCtx, &floor, &bg, &pos);
+    if (!floor || bg != BGCHECK_SCENE || floor->normal.y < 0x4000 || pos.y - floorY > 110.0f) return false;
+    auto* actor = Actor_Spawn(&play->actorCtx, play, questSignId, pos.x, floorY, pos.z, 0, yaw, 0, recruit);
+    if (!actor || !actor->update) return false;
+    auto& sign = *reinterpret_cast<QuestSign*>(actor);
+    sign.refreshedFrame = play->gameplayFrames;
+    sign.step = expectedStep;
+    sign.advance = advanceOnClose;
+    sign.text = text;
+    return true;
+}
+
 extern "C" size_t Tesseract_GetRumorCount() {
+    if (!Campaign()) return 0;
     size_t count = 0;
-    for (unsigned i = 0; i < 3; ++i) if (Rumor(i)) ++count;
+    for (unsigned i = 0; i < 3; ++i) if (LegacyRumor(i)) ++count;
+    for (const auto& quest : RecruitQuests) {
+        const u8 step = Tesseract_RecruitQuestStep(quest.recruit);
+        if (step >= TESS_RECRUIT_QUEST_DISCOVERED && step <= QuestLength(quest)) ++count;
+    }
     return count;
 }
 
-extern "C" const char* Tesseract_GetRumor(size_t index) {
+extern "C" bool Tesseract_GetRumorInfo(size_t index, TesseractRumorInfo* out) {
+    if (!out || !Campaign()) return false;
     for (unsigned i = 0; i < 3; ++i) {
-        const char* line = Rumor(i);
-        if (line && index-- == 0) return line;
+        const char* line = LegacyRumor(i);
+        if (line && index-- == 0) {
+            *out = { nullptr, line, nullptr, 0, 0 };
+            return true;
+        }
     }
-    return nullptr;
+    for (const auto& quest : RecruitQuests) {
+        const u8 step = Tesseract_RecruitQuestStep(quest.recruit);
+        const u8 total = QuestLength(quest);
+        if (step >= TESS_RECRUIT_QUEST_DISCOVERED && step <= total && index-- == 0) {
+            const u8 progress = step - 1;
+            *out = { quest.region, quest.clue, quest.objectives[progress], progress, total };
+            return true;
+        }
+    }
+    return false;
+}
+
+extern "C" const char* Tesseract_GetRumor(size_t index) {
+    TesseractRumorInfo info{};
+    return Tesseract_GetRumorInfo(index, &info) ? info.clue : nullptr;
 }
 
 extern "C" unsigned Tesseract_NaviHeardCount() {
@@ -850,6 +1341,21 @@ extern "C" bool Tesseract_ReplayNavi(unsigned i) {
 
 extern "C" void Tesseract_CompleteStoryText(PlayState* play, u16 id, bool skipped) {
     if (!Campaign() || play != gPlayState || play->transitionTrigger != TRANS_TRIGGER_OFF) return;
+    if (id == QuestTalk) {
+        const QuestDialogue dialogue = activeQuestDialogue;
+        activeQuestDialogue = {};
+        if (!skipped && dialogue.actor && play->msgCtx.talkActor == dialogue.actor && dialogue.advance) {
+            const auto* quest = QuestFor(dialogue.recruit);
+            if (dialogue.step == TESS_RECRUIT_QUEST_HIDDEN) {
+                Tesseract_DiscoverRecruitQuest(play, dialogue.recruit);
+            } else if (quest && dialogue.step == QuestLength(*quest)) {
+                Tesseract_CompleteRecruitQuest(play, dialogue.recruit, dialogue.step);
+            } else {
+                Tesseract_AdvanceRecruitQuest(play, dialogue.recruit, dialogue.step);
+            }
+        }
+        return;
+    }
     auto& r = gSaveContext.ship.tesseract;
     auto* player = GET_PLAYER(play);
     if (player && player->naviActor && play->msgCtx.talkActor == player->naviActor) {
@@ -874,7 +1380,10 @@ extern "C" void Tesseract_CompleteStoryText(PlayState* play, u16 id, bool skippe
         visitor->drill = 0;
         visitor->target.base.acFlags &= ~AC_HIT;
     } else if (id == MeetHero && visitor && visitor->actor.params == TESS_RECRUIT_COUNTERPART && MeetingScene(play, TESS_RECRUIT_COUNTERPART)) {
-        if (Tesseract_UnlockRecruit(TESS_RECRUIT_COUNTERPART)) notification = HeroJoined;
+        if (Tesseract_UnlockRecruit(TESS_RECRUIT_COUNTERPART)) {
+            notification = HeroJoined;
+            Play_PerformSave(play);
+        }
     } else if (id == ForgeRequest && gSaveContext.bgsFlag && !r.forgeStep) {
         r.forgeStep = 1;
     } else if (id == ForgeJoin && r.forgeStep == 3 && gSaveContext.bgsFlag) {
@@ -934,34 +1443,44 @@ extern "C" void Tesseract_DrawOppositeHeroCombat(PlayState* play, Vec3s* joints,
 }
 
 extern "C" void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 recruit) {
-    if (!Campaign() || !actor || recruit == TESS_RECRUIT_NONE || recruit > TESS_RECRUIT_COUNTERPART ||
-        !(Tesseract_IsInParty(recruit) || (recruit == TESS_RECRUIT_NAVI && Tesseract_HasRecruit(recruit)))) return;
+    if (!Campaign() || play != gPlayState || !actor || recruit == TESS_RECRUIT_NONE || recruit >= TESS_RECRUIT_COUNT ||
+        !Tesseract_IsInParty(recruit)) return;
     speakers[recruit] = actor;
     if (actor->textId == PartyTalk) Actor_ProcessTalkRequest(actor, play);
     if (!Free(play) || !actor->isDrawn) return;
-    talkCandidates |= 1u << recruit;
+    talkCandidates |= 1ULL << recruit;
     const bool danger = HasThreat(play);
-    if (!danger && (witnessMask & (1u << recruit)) && Flags_GetEventChkInf(EVENTCHKINF_BOMBED_DODONGOS_CAVERN_ENTRANCE)) {
-        witnessMask = 0;
-        Speak(actor, recruit, nullptr, "There's our way in.", "The blast cleared the entrance. We can reach the cavern now.");
-        return;
+    if (!danger && (witnessMask & (1ULL << recruit)) && Flags_GetEventChkInf(EVENTCHKINF_BOMBED_DODONGOS_CAVERN_ENTRANCE)) {
+        if (Speak(actor, recruit, nullptr, "There's our way in.", "The blast cleared the entrance. We can reach the cavern now.",
+                  RemarkPriority::Context)) {
+            witnessMask = 0;
+            return;
+        }
     }
     if (recruit == TESS_RECRUIT_DARUNIA && LINK_IS_CHILD && !danger) {
-        if (play->sceneNum == SCENE_GORON_CITY && !(gSaveContext.ship.tesseract.witnessedMeetings & 1)) {
+        auto& save = gSaveContext.ship.tesseract;
+        const bool remembered = save.witnessedMeetings & 1;
+        if (play->sceneNum == SCENE_GORON_CITY && !(roomEvents & TimelineMeetingSeen) && (!remembered || save.cycle)) {
             for (Actor* npc = play->actorCtx.actorLists[ACTORCAT_NPC].head; npc; npc = npc->next) {
                 if (npc->id != ACTOR_EN_DU || !Visible(play, actor, npc)) continue;
-                Speak(actor, recruit, npc, "That's me all right.", "I know that scowl. Let him speak for himself, brother.");
-                gSaveContext.ship.tesseract.witnessedMeetings |= 1;
-                return;
+                const char* line = remembered ? "There's that scowl again." : "That's me all right.";
+                if (Speak(actor, recruit, npc, line, "I know that scowl. Let him speak for himself, brother.",
+                          RemarkPriority::Context)) {
+                    save.witnessedMeetings |= 1;
+                    roomEvents |= TimelineMeetingSeen;
+                    return;
+                }
             }
         }
         if (!(roomEvents & 1) && play->sceneNum == SCENE_DEATH_MOUNTAIN_TRAIL &&
             !Flags_GetEventChkInf(EVENTCHKINF_BOMBED_DODONGOS_CAVERN_ENTRANCE)) {
             for (Actor* rock = play->actorCtx.actorLists[ACTORCAT_PROP].head; rock; rock = rock->next) {
                 if (rock->id != ACTOR_BG_SPOT16_BOMBSTONE || rock->params != 0xFF || !Visible(play, actor, rock)) continue;
-                Speak(actor, recruit, rock, "The cavern's\nstill sealed.", "Back here already, brother? That boulder is still in our way.");
-                roomEvents |= 1;
-                return;
+                if (Speak(actor, recruit, rock, "The cavern's\nstill sealed.",
+                          "Back here already, brother? That boulder is still in our way.", RemarkPriority::Context)) {
+                    roomEvents |= 1;
+                    return;
+                }
             }
         }
     }
@@ -973,21 +1492,23 @@ extern "C" void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 
             const s16 side = Actor_WorldYawTowardActor(sheik, e) - sheik->shape.rot.y;
             const s16 approach = Actor_WorldYawTowardActor(e, sheik) - e->world.rot.y;
             if (side < -0x1800 && side > -0x6000 && ABS((s32)approach) < 0x2600 && Visible(play, actor, e)) {
-                Speak(actor, recruit, e, "Sheik. On your left.", "The enemy was closing on your ally's left flank.");
-                roomEvents |= 2;
-                return;
+                if (Speak(actor, recruit, e, "Sheik. On your left.", "The enemy was closing on your ally's left flank.",
+                          RemarkPriority::Warning)) {
+                    roomEvents |= 2;
+                    return;
+                }
             }
         }
     }
-    if (danger && !bubbleActor && !(roomEvents & 4)) {
+    if (danger && !(roomEvents & 4)) {
         Actor* enemy = GET_PLAYER(play)->focusActor;
-        if (enemy && (enemy->flags & ACTOR_FLAG_HOSTILE) && Visible(play, actor, enemy)) {
-            Speak(actor, recruit, enemy, Remarks[recruit].danger, Remarks[recruit].talk);
+        if (enemy && (enemy->flags & ACTOR_FLAG_HOSTILE) && Visible(play, actor, enemy) &&
+            Speak(actor, recruit, enemy, Remarks[recruit].danger, Remarks[recruit].talk, RemarkPriority::Warning)) {
             roomEvents |= 4;
         }
-    } else if (!danger && !bubbleActor && !roomRemark && actor->xzDistToPlayer < 150.0f && play->gameplayFrames > 45) {
-        roomRemark = true;
-        Speak(actor, recruit, nullptr, Remarks[recruit].look, Remarks[recruit].talk);
+    } else if (!danger && actor->xzDistToPlayer < 150.0f && play->gameplayFrames > 45) {
+        if (ContextRemark(play, actor, recruit)) return;
+        if (!roomRemark && Speak(actor, recruit, nullptr, Remarks[recruit].look, Remarks[recruit].talk)) roomRemark = true;
     }
 }
 
@@ -995,9 +1516,9 @@ extern "C" void Tesseract_CompanionSawGuardBreak(PlayState* play, Actor* target)
     if (!Campaign() || !Free(play) || (roomEvents & 8)) return;
     Actor* saria = Speaker(TESS_RECRUIT_SARIA);
     if (saria && Visible(play, saria, target)) {
-        roomEvents |= 8;
         const char* line = gSaveContext.ship.tesseract.lead == TESS_LEAD_LINK ? "Now, Link!" : "Now, Linkle!";
-        Speak(saria, TESS_RECRUIT_SARIA, target, line, "The guard dropped just then. That's our opening.");
+        if (Speak(saria, TESS_RECRUIT_SARIA, target, line, "The guard dropped just then. That's our opening.",
+                  RemarkPriority::Urgent)) roomEvents |= 8;
     }
 }
 
@@ -1009,7 +1530,7 @@ extern "C" bool Tesseract_NaviWarn(PlayState* play, Actor* threat, const char* l
         !Visible(play, &player->actor, navi) || !Visible(play, navi, threat)) {
         return false;
     }
-    Speak(navi, TESS_RECRUIT_NAVI, threat, line, nullptr);
+    if (!Speak(navi, TESS_RECRUIT_NAVI, threat, line, nullptr, RemarkPriority::Urgent)) return false;
     bubbleTimer = 28;
     return true;
 }
@@ -1018,15 +1539,11 @@ extern "C" void Tesseract_StoryNamedPack(PlayState* play, Actor* lead, bool swif
     if (!Campaign() || !Free(play) || (roomEvents & 16)) return;
     for (u8 recruit : gSaveContext.ship.tesseract.activeParty) {
         Actor* actor = Speaker(recruit);
-        if (actor && Visible(play, actor, lead)) {
+        const char* call = warning ? warning : swift ? "That one moves fast!" : "Watch its reach!";
+        const char* response = warning ? nullptr : swift ? "The leader crosses the gap quickly. Keep space around you." :
+                                                            "That leader has a long reach. Step outside its swing.";
+        if (actor && Visible(play, actor, lead) && Speak(actor, recruit, lead, call, response, RemarkPriority::Urgent)) {
             roomEvents |= 16;
-            if (warning) {
-                Speak(actor, recruit, lead, warning, nullptr);
-            } else {
-                Speak(actor, recruit, lead, swift ? "That one moves fast!" : "Watch its reach!",
-                      swift ? "We saw how quickly the leader could cross the gap. Keep space around you." :
-                              "That leader has a longer reach than the others. Step outside its swing.");
-            }
             break;
         }
     }
@@ -1041,9 +1558,29 @@ extern "C" void Tesseract_StoryDungeonEvent(PlayState* play, Actor* subject, u8 
     if (roomEvents & seen) return;
     for (u8 recruit : gSaveContext.ship.tesseract.activeParty) {
         Actor* speaker = Speaker(recruit);
-        if (speaker && Visible(play, speaker, subject)) {
+        if (speaker && Visible(play, speaker, subject) &&
+            Speak(speaker, recruit, subject, calls[cue], replies[cue], RemarkPriority::Urgent)) {
             roomEvents |= seen;
-            Speak(speaker, recruit, subject, calls[cue], replies[cue]);
+            break;
+        }
+    }
+}
+
+extern "C" void Tesseract_StoryRegionalOutcome(PlayState* play, Actor* subject, u8 cue) {
+    static const char* calls[] = { "They're back.", "Some stalls are running low.", "The supplies are back." };
+    static const char* replies[] = {
+        "The returning party has had time to report. Ask them what happened before you set out.",
+        "The stall has fewer goods than usual. Read the current price before you commit to a trade.",
+        "The merchant has fresh stock again. Check what's on offer before you leave.",
+    };
+    if (!Campaign() || play != gPlayState || !Free(play) || cue >= ARRAY_COUNT(calls)) return;
+    const unsigned seen = 1u << (12 + cue);
+    if (roomEvents & seen) return;
+    for (u8 recruit : gSaveContext.ship.tesseract.activeParty) {
+        Actor* actor = Speaker(recruit);
+        if (actor && Visible(play, actor, subject) &&
+            Speak(actor, recruit, subject, calls[cue], replies[cue], RemarkPriority::Context)) {
+            roomEvents |= seen;
             break;
         }
     }

@@ -284,6 +284,7 @@ void Tesseract_CancelStingerDive(const Actor* actor);
 s16 Tesseract_ObserveStingerDive(PlayState* play, const Actor* actor, u8 attackFlags, bool landing);
 void Tesseract_CreatureMarkDodgeRewardSlash(PlayState* play, Actor* actor);
 void Tesseract_ClearMoonlitSlow(PlayState* play, const Actor* source);
+bool Tesseract_RecruitSlow(PlayState* play, u8 fighter, bool clear);
 void Tesseract_TetherSalveCommitted(PlayState* play, u8 provider, u8 recipient);
 void Tesseract_ClearTetherSalveFighter(u8 fighter);
 bool Tesseract_ObserveChaserDodge(PlayState* play, Actor* wolf, bool started, f32 slashFrame);
