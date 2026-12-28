@@ -866,7 +866,7 @@ struct Encounter {
         CreatureHazard shot{};
         u8 fighter = TESS_RECRUIT_COUNT;
     } glassShards[8]{};
-    struct {
+    struct Snareline {
         Actor* owner = nullptr;
         Vec3f origin{}, center{};
         s16 yaw = 0;
@@ -1552,7 +1552,7 @@ void SpawnPack() {
     if (current.room && InRoom(play, *current.room)) return;
     if (current.room) {
         ClearSnapshot();
-        current = {};
+        current = Encounter();
     }
     if (BossEncounterKey(play) && !Flags_GetClear(play, play->roomCtx.curRoom.num)) {
         const s16 id = play->sceneNum == SCENE_DEKU_TREE_BOSS ? ACTOR_BOSS_GOMA : ACTOR_BOSS_DODONGO;
@@ -1943,7 +1943,7 @@ void Register() {
         if (!current.room) return;
         if (!InRoom(gPlayState, *current.room)) {
             ClearSnapshot();
-            current = {};
+            current = Encounter();
             return;
         }
         for (u8 fighter = 1; fighter < TESS_RECRUIT_COUNT; ++fighter) {
@@ -2014,7 +2014,7 @@ void Register() {
                                      current.legacy ? nullptr : current.affix->warning);
         }
     });
-    gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] { current = {}; });
+    gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] { current = Encounter(); });
 }
 static RegisterShipInitFunc init(Register);
 }
@@ -9717,7 +9717,7 @@ extern "C" s16 Tesseract_BeginSnareline(PlayState* play, Actor* actor, s16 yaw) 
     if (Tesseract_CreatureAffix(actor) != TESS_CREATURE_SNARELINE ||
         !Tesseract_CreatureCastReady(play, actor, yaw)) return 0;
     auto& line = current.snareline;
-    line = {};
+    line = Encounter::Snareline();
     line.owner = actor;
     line.origin = CastMuzzle(*actor);
     line.center = GET_PLAYER(play)->actor.world.pos;
