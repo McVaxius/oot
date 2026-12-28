@@ -174,7 +174,7 @@ bool Safe(PlayState* play) {
         Play_InCsMode(play)) {
         return false;
     }
-    if (Tesseract_FindEventTarget(play, &player->actor)) return false;
+    if (Tesseract_RecruitEncounterFoe(play, false) || Tesseract_FindEventTarget(play, &player->actor)) return false;
     // Nearby hostile actors and boss arenas cover encounters that do not use the ordinary enemy music.
     for (const u8 category : { ACTORCAT_ENEMY, ACTORCAT_BOSS, ACTORCAT_NPC }) {
         for (Actor* actor = play->actorCtx.actorLists[category].head; actor; actor = actor->next) {
@@ -1512,12 +1512,12 @@ void BurstResult(bool committed, const char* blocked = nullptr) {
 } // namespace
 
 // Keep the display-list macro declarations in the global C API's namespace.
-static void DrawBursts() {
-    if (!CanCommand(gPlayState)) {
+extern "C" void Tesseract_DrawCombatPanel(PlayState* play) {
+    if (!CanCommand(play)) {
         return;
     }
     if (Tesseract_TrialRunning()) {
-        OPEN_DISPS(gPlayState->state.gfxCtx);
+        OPEN_DISPS(play->state.gfxCtx);
         Gfx* start = POLY_OPA_DISP;
         Gfx* gfx = Graph_GfxPlusOne(start);
         gSPDisplayList(OVERLAY_DISP++, gfx);
@@ -1533,7 +1533,7 @@ static void DrawBursts() {
         gSPEndDisplayList(gfx++);
         Graph_BranchDlist(start, gfx);
         POLY_OPA_DISP = gfx;
-        CLOSE_DISPS(gPlayState->state.gfxCtx);
+        CLOSE_DISPS(play->state.gfxCtx);
         return;
     }
     if (!bursts.open && !bursts.feedbackTicks) return;
@@ -1541,7 +1541,7 @@ static void DrawBursts() {
     constexpr int rowHeight = 20;
     const int rows = bursts.open ? active.count : 0;
     const int bottom = 115 + rows * rowHeight;
-    OPEN_DISPS(gPlayState->state.gfxCtx);
+    OPEN_DISPS(play->state.gfxCtx);
     Gfx* start = POLY_OPA_DISP;
     Gfx* gfx = Graph_GfxPlusOne(start);
     gSPDisplayList(OVERLAY_DISP++, gfx);
@@ -1574,7 +1574,7 @@ static void DrawBursts() {
     gSPEndDisplayList(gfx++);
     Graph_BranchDlist(start, gfx);
     POLY_OPA_DISP = gfx;
-    CLOSE_DISPS(gPlayState->state.gfxCtx);
+    CLOSE_DISPS(play->state.gfxCtx);
 }
 
 namespace {
@@ -1589,7 +1589,6 @@ void RegisterMenu() {
     auto* hooks = GameInteractor::Instance;
     hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>(ResetVisit);
     hooks->RegisterGameHook<GameInteractor::OnSceneInit>([](s16) { ResetVisit(); });
-    hooks->RegisterGameHook<GameInteractor::OnPlayDrawEnd>(DrawBursts);
     hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if ((bursts.open || bursts.consume || bursts.feedbackTicks) && !CanCommand(gPlayState)) {
             bursts = {};

@@ -4,7 +4,7 @@
 
 Ocarina of Tesseract converts Nintendo 64 Ocarina of Time v1.2 into an action RPG. Play as Link or Linkle and lead a party through Hyrule. Recruit allies, set their tactics for real-time combat, and hunt named enemies for new gear. Carry your recruits into a seeded New Game+.
 
-[Gameplay](#gameplay) · [Playing on Windows](#playing-on-windows) · [Credits](#credits)
+[Gameplay](#gameplay) · [Milestone 2 preview](docs/tesseract-plan-2.md#gameplay-preview) · [Playing on Windows](#playing-on-windows) · [Credits](#credits)
 
 ## Gameplay
 

@@ -905,30 +905,44 @@ extern "C" Actor* Tesseract_DungeonEventContact(u8 placement) {
     return actor && actor->update && InRoom(gPlayState, current) ? actor : nullptr;
 }
 
-extern "C" bool Tesseract_IsEventTarget(const Actor* actor) {
+namespace {
+bool IsDungeonEventTarget(const Actor* actor) {
     return current != NoEvent && actor && actor->id == actorId && (actor->params == First || actor->params == Second) &&
            actors[actor->params] == actor && actor->update &&
            actor->colChkInfo.health;
 }
+}
+
+extern "C" bool Tesseract_IsEventTarget(const Actor* actor) {
+    return IsDungeonEventTarget(actor) || (actor && actor == Tesseract_RecruitEncounterFoe(gPlayState, true));
+}
 
 extern "C" bool Tesseract_EventWindingUp(const Actor* actor) {
-    if (!Tesseract_IsEventTarget(actor)) return false;
+    if (actor && actor == Tesseract_RecruitEncounterFoe(gPlayState, true)) {
+        return Tesseract_RecruitFoeWindingUp(actor);
+    }
+    if (!IsDungeonEventTarget(actor)) return false;
     if (!Is(Goblin)) return reinterpret_cast<const EventActor*>(actor)->windup > 0;
     const auto& save = gSaveContext.ship.tesseract;
     return Participated(current) && save.eventClock[current] <= SmokeTicks;
 }
 
 extern "C" Actor* Tesseract_FindEventTarget(PlayState* play, Actor* origin) {
-    if (!origin || current == NoEvent || !InRoom(play, current)) return nullptr;
+    if (!play || !origin) return nullptr;
     Actor* closest = nullptr;
     f32 best = 0;
-    for (Actor* actor : actors) {
-        if (actor == origin || !Tesseract_IsEventTarget(actor) || !Visible(play, *origin, *actor)) continue;
-        const f32 distance = Actor_WorldDistXZToActor(origin, actor);
-        if (!closest || distance < best) {
-            closest = actor;
-            best = distance;
+    if (current != NoEvent && InRoom(play, current)) {
+        for (Actor* actor : actors) {
+            if (actor == origin || !IsDungeonEventTarget(actor) || !Visible(play, *origin, *actor)) continue;
+            const f32 distance = Actor_WorldDistXZToActor(origin, actor);
+            if (!closest || distance < best) {
+                closest = actor;
+                best = distance;
+            }
         }
     }
+    Actor* recruitFoe = Tesseract_RecruitEncounterFoe(play, true);
+    if (recruitFoe && recruitFoe != origin && Visible(play, *origin, *recruitFoe) &&
+        (!closest || Actor_WorldDistXZToActor(origin, recruitFoe) < best)) return recruitFoe;
     return closest;
 }

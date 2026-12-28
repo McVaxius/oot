@@ -201,7 +201,9 @@ bool Revealed() {
 }
 
 bool HasThreat(PlayState* play) {
-    if (Tesseract_FindEventTarget(play, &GET_PLAYER(play)->actor)) return true;
+    if (Tesseract_RecruitEncounterFoe(play, false) || Tesseract_FindEventTarget(play, &GET_PLAYER(play)->actor)) {
+        return true;
+    }
     for (int category : { ACTORCAT_ENEMY, ACTORCAT_BOSS }) {
         for (Actor* a = play->actorCtx.actorLists[category].head; a; a = a->next) {
             if (a->update && (a->flags & ACTOR_FLAG_HOSTILE) && a->xzDistToPlayer < 380.0f &&

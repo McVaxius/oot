@@ -854,3 +854,23 @@ void Register() {
 static RegisterShipInitFunc registerRecruitment(Register);
 
 } // namespace
+
+extern "C" Actor* Tesseract_RecruitEncounterFoe(PlayState* play, bool protectOnly) {
+    Actor* foe = encounter.foe;
+    const Stage* stage = encounter.stage;
+    if (!play || play != gPlayState || !gSaveContext.ship.tesseractEnabled || !encounter.active || !stage || !foe ||
+        (protectOnly && stage->task != Task::Protect) || encounter.room != play->roomCtx.curRoom.num ||
+        !SameSite(play, *stage) || Tesseract_RecruitQuestStep(stage->recruit) != stage->step ||
+        foe->id != actorId || foe->params != static_cast<s16>(Role::Foe) || foe->room != encounter.room ||
+        foe->init || !foe->update || !foe->colChkInfo.health ||
+        !CHECK_FLAG_ALL(foe->flags, ACTOR_FLAG_HOSTILE | ACTOR_FLAG_ATTENTION_ENABLED)) {
+        return nullptr;
+    }
+    return foe;
+}
+
+extern "C" bool Tesseract_RecruitFoeWindingUp(const Actor* actor) {
+    if (!actor || actor != Tesseract_RecruitEncounterFoe(gPlayState, true)) return false;
+    const auto& foe = *reinterpret_cast<const RecruitActor*>(actor);
+    return foe.attacking && !foe.spentStrike;
+}

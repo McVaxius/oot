@@ -1,5 +1,6 @@
 #include "global.h"
 #include "soh/Enhancements/Tesseract/GearMenu.h"
+#include "soh/Enhancements/Tesseract/PartyMenu.h"
 #include "vt.h"
 
 #include <string.h>
@@ -1293,6 +1294,8 @@ void Play_DrawOverlayElements(PlayState* play) {
 
     if (gSaveContext.gameMode == GAMEMODE_NORMAL) {
         Interface_Draw(play);
+        // Draw the command labels over the lock-on reticle and enemy health bar.
+        Tesseract_DrawCombatPanel(play);
     }
 
     Message_Draw(play);
