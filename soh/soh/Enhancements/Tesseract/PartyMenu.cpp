@@ -97,6 +97,18 @@ const char* FighterName(u8 id) {
     return id == 0 ? LeadName() : Name(id);
 }
 
+const char* VisibleName(u8 recruit, size_t columns) {
+    const char* name = Name(recruit);
+    if (std::char_traits<char>::length(name) <= columns) return name;
+    if (recruit == TESS_RECRUIT_SKULLTULA_FAMILY) return "Skulltula family member";
+    if (recruit == TESS_RECRUIT_ARCHERY_ATTENDANT) return "Horseback archer";
+    return name;
+}
+
+const char* VisibleFighterName(u8 id, size_t columns) {
+    return id == TESS_RECRUIT_NONE ? LeadName() : VisibleName(id, columns);
+}
+
 const char* PartyRole(u8 recruit) {
     const auto& party = gSaveContext.ship.tesseract.activeParty;
     if (recruit == TESS_RECRUIT_NONE) return "Lead";
@@ -584,7 +596,7 @@ void Text(GfxPrint& printer, int x, int y, const std::string& text, Ink ink = In
     GfxPrint_Printf(&printer, "%s", text.c_str());
 }
 
-void Lines(GfxPrint& printer, int y, std::string line, int columns = 34, int lastY = 187) {
+void Lines(GfxPrint& printer, int y, std::string line, int columns = 34, int lastY = 187, Ink ink = Ink::White) {
     while (!line.empty() && y <= lastY) {
         size_t cut = line.size();
         if (cut > static_cast<size_t>(columns)) {
@@ -593,7 +605,7 @@ void Lines(GfxPrint& printer, int y, std::string line, int columns = 34, int las
                 cut = columns;
             }
         }
-        Text(printer, 23, y, line.substr(0, cut));
+        Text(printer, 23, y, line.substr(0, cut), ink);
         line.erase(0, cut);
         line.erase(0, line.find_first_not_of(' '));
         y += 11;
@@ -612,15 +624,16 @@ void Footer(GfxPrint& printer, const char* first, const char* second = "L/R Page
     Text(printer, 18, 212, second);
 }
 
-std::string AllyLabel(int slot, u8 recruit) {
-    return "Ally " + std::to_string(slot + 1) + "  " + Name(recruit);
+std::string AllyLabel(int slot, u8 recruit, size_t nameColumns = 0) {
+    const char* name = nameColumns ? VisibleName(recruit, nameColumns) : Name(recruit);
+    return "Ally " + std::to_string(slot + 1) + "  " + name;
 }
 
 void DrawParty(GfxPrint& printer, const Choices& choices) {
     const auto& data = gSaveContext.ship.tesseract;
     Text(printer, 18, 42, std::string(LeadName()) + " leads", Ink::Sage);
-    Text(printer, 18, 55, AllyLabel(0, data.activeParty[0]));
-    Text(printer, 18, 67, AllyLabel(1, data.activeParty[1]));
+    Text(printer, 18, 55, AllyLabel(0, data.activeParty[0], 28));
+    Text(printer, 18, 67, AllyLabel(1, data.activeParty[1], 28));
     if (!choices.count) {
         Lines(printer, 90, "No allies have joined yet.");
         Footer(printer, "Explore to discover recruit rumors.");
@@ -630,7 +643,7 @@ void DrawParty(GfxPrint& printer, const Choices& choices) {
     for (int i = first; i < choices.count && i < first + PartyRows; ++i) {
         const u8 id = choices.id[i];
         const int y = 84 + 11 * (i - first);
-        Row(printer, y, Name(id), i == menu.cursor);
+        Row(printer, y, VisibleName(id, 26), i == menu.cursor);
         Text(printer, 242, y, PartyRole(id), Ink::Sage);
     }
     const u8 selected = choices.At(menu.cursor);
@@ -692,7 +705,7 @@ void DrawOrders(GfxPrint& printer, const Choices& choices) {
     const u8 fairyFighter = Available(Page::Stats).At(menu.fairyFighter);
     const bool fairyAssigned = Tesseract_HasAssignedFairy(fairyFighter);
     const u8 fairyStock = Tesseract_UnassignedFairyStock();
-    const std::string fairy = std::string("Fairy   ") + FighterName(fairyFighter);
+    const std::string fairy = std::string("Fairy   ") + VisibleFighterName(fairyFighter, 26);
     const std::string fairyStatus = fairyAssigned ? "Protected" : std::to_string(fairyStock) + " unassigned";
     const char* fairyHint = fairyAssigned ? "Left/Right Fighter   A Unassign"
                             : fairyStock ? "Left/Right Fighter   A Assign" : "Left/Right Fighter   No free fairy";
@@ -707,7 +720,7 @@ void DrawOrders(GfxPrint& printer, const Choices& choices) {
     }
     const u8 id = choices.At(menu.fighter);
     if (menu.editRow >= 0) {
-        Text(printer, 19, 45, std::string(Name(id)) + "   Rule " + std::to_string(menu.editRow + 1), Ink::Gold);
+        Text(printer, 19, 45, std::string(VisibleName(id, 26)) + "   Rule " + std::to_string(menu.editRow + 1), Ink::Gold);
         const char* labels[] = { "Condition", "Target", "Action" };
         const std::string values[] = { ConditionSummary(menu.draft.condition),
                                        menu.draft.target < ARRAY_COUNT(Targets) ? Targets[menu.draft.target] :
@@ -755,8 +768,8 @@ void DrawPresets(GfxPrint& printer) {
             Row(printer, 47 + slot * 14, "Preset " + std::to_string(slot + 1) + "   " + status, menu.cursor == slot);
         }
         if (preset.saved) {
-            Text(printer, 26, 137, AllyLabel(0, preset.activeParty[0]), Ink::Sage);
-            Text(printer, 26, 150, AllyLabel(1, preset.activeParty[1]), Ink::Sage);
+            Text(printer, 26, 137, AllyLabel(0, preset.activeParty[0], 26), Ink::Sage);
+            Text(printer, 26, 150, AllyLabel(1, preset.activeParty[1], 26), Ink::Sage);
         }
         const char* message = menu.result ? menu.result : preset.saved ? Tesseract_PartyPresetConflict(&preset) : nullptr;
         if (message) Text(printer, 26, 178, message, Ink::Gold);
@@ -768,7 +781,7 @@ void DrawPresets(GfxPrint& printer) {
     Text(printer, 18, 45, std::string(verb) + " preset " + std::to_string(menu.cursor + 1), Ink::Gold);
     const auto& party = saving ? data.activeParty : preset.activeParty;
     for (int slot = 0; slot < 2; ++slot) {
-        Text(printer, 26, 58 + slot * 12, AllyLabel(slot, party[slot]), slot == menu.fighter ? Ink::Gold : Ink::Sage);
+        Text(printer, 26, 58 + slot * 12, AllyLabel(slot, party[slot], 26), slot == menu.fighter ? Ink::Gold : Ink::Sage);
     }
     const u8 recruit = party[menu.fighter];
     if (recruit == TESS_RECRUIT_NONE || !Tesseract_HasRecruit(recruit)) {
@@ -1120,7 +1133,7 @@ void DrawPage(GfxPrint& printer) {
             u8 id = choices.At(menu.fighter);
             TesseractFighterSheet sheet{};
             if (Tesseract_GetFighterSheet(id, &sheet)) {
-                Text(printer, 18, 42, FighterName(id), Ink::Gold);
+                Text(printer, 18, 42, VisibleFighterName(id, 26), Ink::Gold);
                 Text(printer, 233, 42, PartyRole(id), Ink::Sage);
                 Text(printer, 18, 55,
                      "Actual level " + std::to_string(sheet.level) + "   Rebirths " + std::to_string(sheet.rebirths),
@@ -1508,13 +1521,13 @@ static void DrawBursts() {
         Gfx* start = POLY_OPA_DISP;
         Gfx* gfx = Graph_GfxPlusOne(start);
         gSPDisplayList(OVERLAY_DISP++, gfx);
-        Panel(gfx, 7, 156, 312, 216, GPACK_RGBA5551(12, 31, 32, 1));
+        Panel(gfx, 7, 156, 312, 220, GPACK_RGBA5551(12, 31, 32, 1));
         GfxPrint p;
         GfxPrint_Init(&p);
         GfxPrint_Open(&p, gfx);
         Lines(p, 160, Tesseract_TrialObjective());
-        Text(p, 17, 185, Tesseract_TrialPrompt(), Ink::Gold);
-        Text(p, 17, 202, "Z + D-Down Exit    Hits left " + std::to_string(3 - Tesseract_TrialMisses()));
+        Lines(p, 184, Tesseract_TrialPrompt(), 35, 195, Ink::Gold);
+        Text(p, 17, 207, "Z + D-Down Exit    Hits left " + std::to_string(3 - Tesseract_TrialMisses()));
         gfx = GfxPrint_Close(&p);
         GfxPrint_Destroy(&p);
         gSPEndDisplayList(gfx++);
@@ -1525,8 +1538,9 @@ static void DrawBursts() {
     }
     if (!bursts.open && !bursts.feedbackTicks) return;
     Choices active = ActiveFighters();
-    int rows = bursts.open ? active.count : 0;
-    int bottom = 115 + rows * 13;
+    constexpr int rowHeight = 20;
+    const int rows = bursts.open ? active.count : 0;
+    const int bottom = 115 + rows * rowHeight;
     OPEN_DISPS(gPlayState->state.gfxCtx);
     Gfx* start = POLY_OPA_DISP;
     Gfx* gfx = Graph_GfxPlusOne(start);
@@ -1540,10 +1554,12 @@ static void DrawBursts() {
         u8 id = active.id[i];
         TesseractFighterSheet sheet{};
         if (Tesseract_GetFighterSheet(id, &sheet)) {
-            int y = 94 + i * 13;
-            Row(p, y, std::string(FighterName(id)) + "  " + Tesseract_BurstName(id), bursts.selected == i);
+            const int y = 94 + i * rowHeight;
+            const bool selected = bursts.selected == i;
+            Row(p, y, VisibleFighterName(id, 28), selected);
             Text(p, 261, y, sheet.power == 100 ? "READY" : std::to_string(sheet.power) + "%",
                  sheet.power == 100 ? Ink::Gold : Ink::Sage);
+            Text(p, 26, y + 10, Tesseract_BurstName(id), selected ? Ink::Gold : Ink::Sage);
         }
     }
     Text(p, 17, bottom - 14, bursts.feedbackTicks ? bursts.feedback : "D-Pad Choose    A Use    B Back");

@@ -29,6 +29,7 @@ extern "C" {
 #include "overlays/actors/ovl_Arms_Hook/z_arms_hook.h"
 #include "overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.h"
 #include "overlays/actors/ovl_Boss_Goma/z_boss_goma.h"
+#include "overlays/actors/ovl_Boss_Sst/z_boss_sst.h"
 #include "overlays/actors/ovl_En_Anubice_Fire/z_en_anubice_fire.h"
 #include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 #include "overlays/actors/ovl_En_Bili/z_en_bili.h"
@@ -1486,12 +1487,16 @@ bool InRoom(PlayState* play, const PackRoom& room) {
            !IS_CUTSCENE_LAYER && !ResourceMgr_IsSceneMasterQuest(play->sceneNum);
 }
 
-bool OrdinaryCombatEnemy(const PlayState* play, const Actor* actor) {
-    if (!play || gSaveContext.gameMode != GAMEMODE_NORMAL || IS_CUTSCENE_LAYER || Tesseract_TrialRunning() ||
-        actor->category != ACTORCAT_ENEMY || !(actor->flags & ACTOR_FLAG_HOSTILE) || !actor->update || actor->init ||
-        !actor->colChkInfo.health || actor->room != play->roomCtx.curRoom.num) return false;
+bool LiveRoomCombatActor(const PlayState* play, const Actor& actor) {
+    return play && gSaveContext.gameMode == GAMEMODE_NORMAL && !IS_CUTSCENE_LAYER && !Tesseract_TrialRunning() &&
+           actor.update && !actor.init && actor.room >= 0 && actor.room == play->roomCtx.curRoom.num;
+}
 
-    // Each eligible variant has an independent native HP pool and a normal enemy attack collider.
+bool OrdinaryCombatEnemy(const PlayState* play, const Actor* actor) {
+    if (actor->category != ACTORCAT_ENEMY || !(actor->flags & ACTOR_FLAG_HOSTILE) || !actor->colChkInfo.health ||
+        !LiveRoomCombatActor(play, *actor)) return false;
+
+    // These variants have independent native HP pools.
     switch (actor->id) {
         case ACTOR_EN_BW:
         case ACTOR_EN_SKB:
@@ -1506,8 +1511,16 @@ bool OrdinaryCombatEnemy(const PlayState* play, const Actor* actor) {
             return actor->params == 0xA; // Independent Stinger, outside the circling group.
         case ACTOR_EN_FIREFLY:
             return actor->params >= KEESE_FIRE_FLY && actor->params <= KEESE_ICE_FLY;
+        case ACTOR_EN_MB:
+            return actor->params >= -1 && actor->params <= 1; // Guard, club, and normalized patrol.
+        case ACTOR_EN_RD:
+            return actor->params >= -2 && actor->params <= 3; // Ordinary ReDead and Gibdo starts.
+        case ACTOR_EN_ST:
+            return actor->params >= 0 && actor->params <= 2; // Includes the Lens variant.
         case ACTOR_EN_TEST:
-            return actor->params >= STALFOS_TYPE_INVISIBLE && actor->params <= STALFOS_TYPE_CEILING;
+            // Forest Temple's lower hall uses -1 for a standard ground spawn.
+            return actor->params == -1 ||
+                   (actor->params >= STALFOS_TYPE_INVISIBLE && actor->params <= STALFOS_TYPE_CEILING);
         case ACTOR_EN_TITE:
             return actor->params == TEKTITE_RED || actor->params == TEKTITE_BLUE;
         case ACTOR_EN_WF:
@@ -1519,10 +1532,28 @@ bool OrdinaryCombatEnemy(const PlayState* play, const Actor* actor) {
     }
 }
 
-struct OrdinaryHealthAtInit {
+bool RatedNativeHealth(PlayState* play, const Actor* actor) {
+    // Bongo's head spends this pool only after the native vulnerable-phase check.
+    return OrdinaryCombatEnemy(play, actor) ||
+           (actor->id == ACTOR_BOSS_SST && actor->category == ACTORCAT_BOSS && actor->params == BONGO_HEAD &&
+            actor->colChkInfo.health && LiveRoomCombatActor(play, *actor) && play->sceneNum == SCENE_SHADOW_TEMPLE_BOSS &&
+            !Flags_GetClear(play, actor->room));
+}
+
+bool NativeHostileProjectile(const PlayState* play, const Collider& attack) {
+    const Actor& actor = *attack.actor;
+    if (actor.category != ACTORCAT_PROP || (attack.atFlags & AT_TYPE_PLAYER) || !LiveRoomCombatActor(play, actor)) {
+        return false;
+    }
+    // Octorok rocks and ordinary or Business Scrub nuts. Hint and stage nuts have scripted uses.
+    return (actor.id == ACTOR_EN_OKUTA && actor.params == 0x10) ||
+           (actor.id == ACTOR_EN_NUTSBALL && (actor.params == 0 || actor.params == 2));
+}
+
+struct RatedHealthAtInit {
     u8 health;
 };
-static ObjectExtension::Register<OrdinaryHealthAtInit> OrdinaryHealthAtInitRegister;
+static ObjectExtension::Register<RatedHealthAtInit> RatedHealthAtInitRegister;
 
 void ClearDepartedNamedLeads(PlayState* play) {
     if (!play || !gSaveContext.ship.tesseractEnabled || play->roomCtx.curRoom.num < 0) return;
@@ -1906,20 +1937,21 @@ void Register() {
         if (actor == current.boss) PrepareBoss(actor);
         if (auto* m = Find(actor)) {
             Prepare(*m, m == &current.members[0]);
-        } else if (Tesseract_ScaleRuleValue(100, TESS_RULE_HEALTH) != 100 && OrdinaryCombatEnemy(gPlayState, actor)) {
+        } else if (Tesseract_ScaleRuleValue(100, TESS_RULE_HEALTH) != 100 && RatedNativeHealth(gPlayState, actor)) {
             // The room's scene-spawn hook assigns named pack membership after native initialization.
-            ObjectExtension::GetInstance().Set<OrdinaryHealthAtInit>(actor, { actor->colChkInfo.health });
+            ObjectExtension::GetInstance().Set<RatedHealthAtInit>(actor, { actor->colChkInfo.health });
         }
     });
     gi->RegisterGameHook<GameInteractor::OnActorUpdate>([](void* ptr) {
         auto* actor = static_cast<Actor*>(ptr);
-        if (!gSaveContext.ship.tesseractEnabled || !actor || actor->category != ACTORCAT_ENEMY) return;
+        if (!gSaveContext.ship.tesseractEnabled || !actor ||
+            (actor->category != ACTORCAT_ENEMY && actor->category != ACTORCAT_BOSS)) return;
         auto& extensions = ObjectExtension::GetInstance();
-        const auto* initial = extensions.Get<OrdinaryHealthAtInit>(actor);
+        const auto* initial = extensions.Get<RatedHealthAtInit>(actor);
         if (!initial) return;
         const bool prepare = actor->colChkInfo.health == initial->health && !Find(actor) &&
-                             OrdinaryCombatEnemy(gPlayState, actor);
-        extensions.Remove<OrdinaryHealthAtInit>(actor);
+                             RatedNativeHealth(gPlayState, actor);
+        extensions.Remove<RatedHealthAtInit>(actor);
         if (prepare) {
             actor->colChkInfo.health = ScaleEnemyHealth(actor->colChkInfo.health, 255, 1.0f);
             SetActorMaximumHealth(actor, actor->colChkInfo.health);
@@ -2124,6 +2156,12 @@ extern "C" u8 Tesseract_BossSwordDamage(PlayState* play, const Actor* boss, u8 d
     return damage && ScaledBoss(play, boss) ? static_cast<u8>(EncounterDefense(damage)) : damage;
 }
 
+extern "C" s32 Tesseract_ScaleDirectEnemyDamage(const PlayState* play, const Actor* actor, s32 damage, bool bounced) {
+    // The actor's own attack script is responsible for accepting the hit before asking for its damage.
+    if (bounced || !actor || !(actor->flags & ACTOR_FLAG_HOSTILE) || !LiveRoomCombatActor(play, *actor)) return damage;
+    return Tesseract_ScaleRuleValue(damage, TESS_RULE_DAMAGE);
+}
+
 extern "C" f32 Tesseract_ScaleEncounterDamage(PlayState* play, const Collider* attack, const Actor* defender,
                                               f32 damage, f32* steadyDamage) {
     if (damage <= 0.0f || !attack || !attack->actor || !defender || !gSaveContext.ship.tesseractEnabled) return damage;
@@ -2143,7 +2181,8 @@ extern "C" f32 Tesseract_ScaleEncounterDamage(PlayState* play, const Collider* a
         f32 strength = 1.0f;
         if (trackedRoom && fighting(attack->actor)) {
             strength = current.strength;
-        } else if (!customDamage || (attack->atFlags & AT_BOUNCED) || !OrdinaryCombatEnemy(play, attack->actor)) {
+        } else if (!customDamage || (attack->atFlags & AT_BOUNCED) ||
+                   (!OrdinaryCombatEnemy(play, attack->actor) && !NativeHostileProjectile(play, *attack))) {
             return damage;
         }
         if (steadyDamage && *steadyDamage > 0.0f) *steadyDamage = ScaleEnemyAttack(*steadyDamage, strength);

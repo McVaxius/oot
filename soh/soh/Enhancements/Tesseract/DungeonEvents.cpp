@@ -228,19 +228,20 @@ void SetTag(Actor* actor, const char* label, u8 y) {
 void RefreshTags() {
     NameTag_RemoveAllByTag(EventTag);
     auto& save = gSaveContext.ship.tesseract;
+    const auto* partyMember = actors[Friend] ? Tesseract_GetAssignedEventPartyMember(current) : nullptr;
     if (Is(Goblin) && actors[First]) {
         const bool smoke = Participated(current) && save.eventClock[current] <= SmokeTicks;
         const std::string label = std::string(Placements[current].name) + (smoke ? " - Escaping!" : "");
         SetTag(actors[First], label.c_str(), 48);
     } else if ((Is(Rescue) || Is(Underway)) && actors[Friend]) {
-        const std::string name = Placements[current].name;
+        const std::string name = partyMember ? partyMember->name : Placements[current].name;
         const std::string label = name + "  " + std::to_string(save.eventHealth[current]) + "/" +
                                   std::to_string(GuardHealth);
         SetTag(actors[Friend], label.c_str(), 68);
     } else if (current != NoEvent && actors[Marker]) {
         SetTag(actors[Marker], Is(Campsite) && Participated(current) ? "Stashed supplies" : Placements[current].name, 45);
     } else if (Is(Delver) && actors[Friend]) {
-        SetTag(actors[Friend], Placements[current].name, 68);
+        SetTag(actors[Friend], partyMember ? partyMember->name : Placements[current].name, 68);
     }
 }
 
@@ -689,7 +690,9 @@ void Start(PlayState* play, Slot slot, Vec3f center) {
     }
     if (!Is(Cache)) save.dungeonEventState[slot] = Active;
     RefreshTags();
+    const auto* partyMember = actors[Friend] ? Tesseract_GetAssignedEventPartyMember(slot) : nullptr;
     Notification::Emit({ .message = Is(Cache) && !fresh ? "Ambush! Defeat both guardians to recover the cache." :
+                                                          partyMember ? partyMember->opening :
                                                           Placements[slot].opening });
 }
 
@@ -697,7 +700,9 @@ std::string EventDialogue() {
     const auto choose = CustomMessage::TWO_WAY_CHOICE();
     if (Is(Cache)) return "A curse holds this cache shut.&" + choose + "%gBreak the seal&Leave it sealed%w";
     if (Is(Delver)) {
-        return "Can you get me to safety?&" + CustomMessage::THREE_WAY_CHOICE() +
+        const char* opening = Tesseract_GetAssignedEventPartyMember(current)
+                                  ? "The caravan sent you. Can you get me to safety?&" : "Can you get me to safety?&";
+        return opening + CustomMessage::THREE_WAY_CHOICE() +
                "%gEscort to safety&Give red potion&Leave%w";
     }
     if (Participated(current)) {

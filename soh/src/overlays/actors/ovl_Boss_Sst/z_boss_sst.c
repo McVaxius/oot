@@ -10,6 +10,7 @@
 #include "objects/gameplay_keep/gameplay_keep.h"
 #include "overlays/actors/ovl_Bg_Sst_Floor/z_bg_sst_floor.h"
 #include "overlays/actors/ovl_Door_Warp1/z_door_warp1.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/frame_interpolation.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
@@ -1900,7 +1901,7 @@ void BossSst_HandCrush(BossSst* this, PlayState* play) {
                 Player_PlaySfx(&player->actor, NA_SE_VO_LI_DAMAGE_S);
             }
 
-            play->damagePlayer(play, -8);
+            play->damagePlayer(play, -Tesseract_ScaleDirectEnemyDamage(play, &this->actor, 8, false));
         }
         if (Animation_OnFrame(&this->skelAnime, 0.0f)) {
             Audio_PlayActorSound2(&this->actor, NA_SE_EN_SHADEST_CATCH);

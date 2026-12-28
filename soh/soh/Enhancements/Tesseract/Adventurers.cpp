@@ -81,6 +81,7 @@ struct Region {
     const char* job;
     const char* helped;
     const char* failed;
+    TesseractEventPartyMember branchMember{};
 };
 constexpr Region regions[] = {
     { SCENE_KOKIRI_FOREST, SCENE_FOREST_TEMPLE, TESS_EVENT_GARDEN_RESCUE, TESS_RECRUIT_MIDO,
@@ -88,13 +89,15 @@ constexpr Region regions[] = {
       "Forest market", "Forest scouts", "Lark, scout captain", "Forest Temple garden",
       "Help the scout caught at the garden wall.",
       "The scout is home and the forest remedies are back in stock.",
-      "The scout's pack was lost. Remedies are short until our next delivery." },
+      "The scout's pack was lost. Remedies are short until our next delivery.",
+      { "Forest scout", "The forest scouts' lookout is pinned against the garden wall." } },
     { SCENE_LON_LON_RANCH, SCENE_DODONGOS_CAVERN, TESS_EVENT_LOADING_FIGHT, TESS_RECRUIT_TALON,
       { Good::Seed, Good::Red, Good::Nut },
       "Ranch market", "Field carters", "Orin, lead carter", "Dodongo's Cavern loading bay",
       "Protect the freight delivery in the loading bay.",
       "We brought the cart back whole. The ranch stall is stocked again.",
-      "The freight was lost. We need more provisions until the next cart." },
+      "The freight was lost. We need more provisions until the next cart.",
+      { "Field carter", "The field carters are under attack. Help defend the loading bay." } },
     { SCENE_GORON_CITY, SCENE_FIRE_TEMPLE, TESS_EVENT_FORGE_CACHE, TESS_RECRUIT_MEDIGORON,
       { Good::Bomb, Good::Nut, Good::Red },
       "Mountain market", "Forge crew", "Flint, forge hauler", "Fire Temple forge vault",
@@ -106,19 +109,22 @@ constexpr Region regions[] = {
       "Lake market", "Lakeside divers", "Neri, dive leader", "Water Temple maintenance dock",
       "Save the diver at the dock so the salvage can come home.",
       "The diver brought the salvage back. We can restock the restorative shelf.",
-      "We lost the salvage. Restoratives are short until the next dive." },
+      "We lost the salvage. Restoratives are short until the next dive.",
+      { "Lakeside diver", "Monsters have cornered a member of the lakeside party at the dock." } },
     { SCENE_KAKARIKO_VILLAGE, SCENE_SHADOW_TEMPLE, TESS_EVENT_CRYPT_FIGHT, TESS_RECRUIT_HYRULE_GUARD,
       { Good::Nut, Good::Red, Good::Stick },
       "Village market", "Night watch", "Linn, watch lead", "Shadow Temple side crypt",
       "Help the watch finish its fight in the side crypt.",
       "The watch remembers your help. Protective supplies are back on the shelf.",
-      "The watch came back short of supplies. The next shift will resupply us." },
+      "The watch came back short of supplies. The next shift will resupply us.",
+      { "Night watch guard", "The night watch is fighting in the crypt. You can join in." } },
     { SCENE_GERUDO_VALLEY, SCENE_SPIRIT_TEMPLE, TESS_EVENT_REFUGE_DELVER, TESS_RECRUIT_GERUDO_GUARD,
       { Good::Arrow, Good::Green, Good::Bomb },
       "Desert market", "Caravan guards", "Sahra, caravan escort", "Spirit Temple caravan refuge",
       "Heal or escort the stranded guard at the caravan refuge.",
       "The guard made it back. The reopened stop can supply the next caravan.",
-      "The guard did not make it back with supplies. Another caravan must restock us." },
+      "The guard did not make it back with supplies. Another caravan must restock us.",
+      { "Caravan guard", "The caravan guards' escort is wounded and waiting at the refuge." } },
 };
 static_assert(ARRAY_COUNT(regions) == TESS_REGIONAL_PARTY_COUNT && ARRAY_COUNT(poses) == ARRAY_COUNT(regions));
 
@@ -181,6 +187,15 @@ auto& PartyState(u8 region) {
     return gSaveContext.ship.tesseract.regionalParties[region];
 }
 
+bool HasMatchingAcceptedJob(u8 region) {
+    const auto& party = PartyState(region);
+    return party.job == Accepted && party.arrivalAge == Age();
+}
+
+bool CanRetryDeclinedJob(const TesseractRegionalParty& party) {
+    return party.job == Refused && party.arrivalAge == Age() && Day() >= party.dueDay;
+}
+
 auto& MarketState(u8 region) {
     return gSaveContext.ship.tesseract.regionalMarkets[region];
 }
@@ -230,13 +245,15 @@ const char* JobStatus(u8 region) {
     if (party.job == Helped) return Day() < party.dueDay ? "Returning with supplies" : "Returned safely";
     if (party.job == Failed) return Day() < party.dueDay ? "Returning short of supplies" : "Returned after a loss";
     const u8 outcome = Tesseract_DungeonEventOutcome(regions[region].event);
-    if (party.job == Refused && outcome == TESS_EVENT_UNASSISTED) return "Party finished without help";
+    if (outcome == TESS_EVENT_UNASSISTED) return "Fight ended without your help";
     if (outcome >= TESS_EVENT_WON) return "Job closed";
+    if ((party.job == Accepted || party.job == Refused) && party.arrivalAge != Age()) {
+        return party.arrivalAge == 1 ? "Continue as an adult" : "Continue as a child";
+    }
     if (party.job == Accepted) {
-        if (party.arrivalAge != Age()) return party.arrivalAge == 1 ? "Continue as an adult" : "Continue as a child";
         return outcome == TESS_EVENT_ACTIVE ? "Job underway" : "On the route";
     }
-    if (party.job == Refused) return "Help declined";
+    if (party.job == Refused && !CanRetryDeclinedJob(party)) return "Help declined";
     if (ResourceMgr_IsSceneMasterQuest(regions[region].branch)) return "Route unavailable in this layout";
     return LINK_IS_CHILD && regions[region].event != TESS_EVENT_LOADING_FIGHT ? "Help wanted as an adult" : "Help wanted";
 }
@@ -254,8 +271,8 @@ void SaveChange(PlayState* play) {
 }
 
 void ResolveJob(u8 region, u8 outcome) {
+    if (!HasMatchingAcceptedJob(region)) return;
     auto& party = PartyState(region);
-    if (party.job != Accepted || party.arrivalAge != Age()) return;
     auto market = CurrentMarket(region);
     const bool won = outcome == TESS_EVENT_WON;
     party.job = won ? Helped : outcome == TESS_EVENT_UNASSISTED ? Refused : Failed;
@@ -341,16 +358,19 @@ std::string JobTextFor(const Actor* actor) {
         if (region == 0) return std::string(record.helped) + "^The scouts also found an old campsite by the roots.";
         return record.helped;
     }
-    if (party.job == Failed) return record.failed;
+    if (party.job == Failed) {
+        return Day() < party.dueDay ? record.failed : "Replacement supplies arrived at dawn. The market is open.";
+    }
     const u8 outcome = Tesseract_DungeonEventOutcome(record.event);
-    if (party.job == Refused && outcome == TESS_EVENT_UNASSISTED)
-        return "Our crew finished that job on its own. The usual stock is on the shelf.";
+    if (outcome == TESS_EVENT_UNASSISTED) return "The fight ended without your help. The usual stock is on the shelf.";
     if (outcome >= TESS_EVENT_WON) return std::string("The work at ") + record.destination + " has ended.";
+    if ((party.job == Accepted || party.job == Refused) && party.arrivalAge != Age()) {
+        return std::string(JobStatus(region)) + " to meet this party again.";
+    }
     if (party.job == Accepted) {
-        if (party.arrivalAge != Age()) return std::string(JobStatus(region)) + " to meet this party again.";
         return std::string(record.job) + "&Meet us at " + record.destination + ".";
     }
-    if (party.job == Refused && Day() < party.dueDay)
+    if (party.job == Refused && !CanRetryDeclinedJob(party))
         return "We remember you passed on the job. Check back after our next shift.";
     if (ResourceMgr_IsSceneMasterQuest(record.branch))
         return "The path we use is closed in this layout. The market is open.";
@@ -434,7 +454,7 @@ void ActOnChoice(Actor* actor, PlayState* play) {
             if (selected < 2 && !ResourceMgr_IsSceneMasterQuest(regions[region].branch) &&
                 (LINK_IS_ADULT || regions[region].event == TESS_EVENT_LOADING_FIGHT) &&
                 Tesseract_DungeonEventOutcome(regions[region].event) < TESS_EVENT_WON &&
-                (party.job == Offered || (party.job == Refused && Day() >= party.dueDay))) {
+                (party.job == Offered || CanRetryDeclinedJob(party))) {
                 party.job = selected == 0 ? Accepted : Refused;
                 party.arrivalAge = Age();
                 party.dueDay = Day() + 1u;
@@ -533,11 +553,12 @@ void ContactUpdate(Actor* actor, PlayState* play) {
     if (KindOf(actor) == Party && (party.job == Helped || party.job == Failed)) {
         Tesseract_StoryRegionalOutcome(play, actor, TESS_STORY_PARTY_RETURNED);
     } else if (KindOf(actor) == Merchant) {
-        const auto market = CurrentMarket(region);
+        auto& market = MarketState(region);
+        const u32 previousDay = market.lastRestockDay;
+        market = CurrentMarket(region);
         if (!market.stock[0] || (party.job == Failed && Day() < party.dueDay)) {
             Tesseract_StoryRegionalOutcome(play, actor, TESS_STORY_MARKET_SHORTAGE);
-        } else if ((MarketState(region).lastRestockDay && MarketState(region).lastRestockDay < market.lastRestockDay) ||
-                   party.job == Helped) {
+        } else if (previousDay && previousDay < market.lastRestockDay) {
             Tesseract_StoryRegionalOutcome(play, actor, TESS_STORY_MARKET_RESTOCKED);
         }
     }
@@ -629,9 +650,11 @@ void Tick() {
     bool home = false, partyHere = false, branch = false;
     for (u8 region = 0; region < ARRAY_COUNT(regions); ++region) {
         const auto& party = PartyState(region);
+        const auto& route = regions[region];
         Vec3f point{};
-        if (!branch && party.job == Accepted && party.arrivalAge == Age() &&
-            Tesseract_DungeonEventOutcome(regions[region].event) == TESS_EVENT_AVAILABLE &&
+        // Events with a friendly actor already represent the party at the job site.
+        if (!branch && !route.branchMember.name && HasMatchingAcceptedJob(region) &&
+            Tesseract_DungeonEventOutcome(route.event) == TESS_EVENT_AVAILABLE &&
             AtBranch(region, play, &point)) {
             branch = true;
             Spawn(play, region, BranchContact, point, Math_Vec3f_Yaw(&point, &GET_PLAYER(play)->actor.world.pos));
@@ -675,6 +698,17 @@ void Register() {
 }
 static RegisterShipInitFunc initRegionalAdventurers(Register);
 } // namespace
+
+const TesseractEventPartyMember* Tesseract_GetAssignedEventPartyMember(u8 placement) {
+    if (!gSaveContext.ship.tesseractEnabled || gSaveContext.gameMode != GAMEMODE_NORMAL) return nullptr;
+    for (u8 region = 0; region < ARRAY_COUNT(regions); ++region) {
+        const auto& route = regions[region];
+        if (route.event == placement && route.branchMember.name && HasMatchingAcceptedJob(region)) {
+            return &route.branchMember;
+        }
+    }
+    return nullptr;
+}
 
 void Tesseract_OnDungeonEventResolved(u8 placement, u8 outcome) {
     for (u8 region = 0; region < ARRAY_COUNT(regions); ++region) {

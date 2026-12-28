@@ -272,7 +272,7 @@ constexpr Kit kits[] = {
       { 146, 214, 242, 255 }, RecruitRole::Support },
     { TESS_RECRUIT_FISHING_POND_OWNER, gFishingOwnerSkel, gFishingOwnerAnim, gFishingOwnerAnim,
       gFishingOwnerAnim, gFishingOwnerEyeOpenTex, nullptr, 190, 10, 30, DMG_HOOKSHOT,
-      { 118, 214, 179, 255 } },
+      { 118, 214, 179, 255 }, RecruitRole::Attack, RecruitRig::Flex, 0.0065f },
     { TESS_RECRUIT_GURU_GURU, gWindmillManSkel, gWindmillManPlayStillAnim, gWindmillManPlayAndMoveHeadAnim,
       gWindmillManPlayAndMoveHeadAnim, gWindmillManEyeClosedTex, gWindmillManMouthOpenTex, 156, 8, 25, DMG_ARROW_NORMAL,
       { 242, 204, 107, 255 }, RecruitRole::Support },
@@ -284,7 +284,7 @@ constexpr Kit kits[] = {
       { 220, 159, 94, 255 }, RecruitRole::Guard },
     { TESS_RECRUIT_POE_COLLECTOR, gPoeSellerSkel, gPoeSellerIdleAnim, gPoeSellerIdleAnim,
       gPoeSellerSwingStickAnim, nullptr, nullptr, 184, 10, 31, DMG_MAGIC_LIGHT,
-      { 230, 158, 95, 255 } },
+      { 230, 158, 95, 255 }, RecruitRole::Attack, RecruitRig::Flex, 0.00625f },
     { TESS_RECRUIT_HAPPY_MASK_SALESMAN, object_hs_Skel_006260, object_hs_Anim_0005C0, object_hs_Anim_0005C0,
       object_hs_Anim_000304, nullptr, nullptr, 190, 10, 29, DMG_ARROW_NORMAL,
       { 238, 174, 135, 255 } },
@@ -526,7 +526,7 @@ struct Fighter {
     bool signature, moving, burst, credited, cleanLanding, quickCounter, shortenedSuppression;
     bool recruitSlowOrder, recruitRevealOrder, lanternPending, lanternExtension;
     std::array<RecruitProtection, 3> recruitProtection;
-    SkelAnime cuccoSkel;
+    SkelAnime auxiliarySkel;
     struct {
         Vec3f start, step;
         Actor* target;
@@ -1811,7 +1811,7 @@ RecruitAid PlanSupport(PlayState* play, Fighter& f, const RecruitAidCast& cast, 
 bool ReadyRecruitAid(PlayState* play, Fighter& f, u8 action, Actor* foe, bool burst = false) {
     const auto cast = AidCast(f.kit->id, action, burst);
     if (!Tesseract_TrialRunning() && !CombatNearby(play, f)) return false;
-    if (cast.kind == RecruitAidKind::Swarm) return f.cuccoSkel.skeleton && CuccoSwarmTarget(play, foe);
+    if (cast.kind == RecruitAidKind::Swarm) return f.auxiliarySkel.skeleton && CuccoSwarmTarget(play, foe);
     if (cast.kind == RecruitAidKind::Potion && !PouchReady(play)) return false;
     TesseractFighterSheet sheet{};
     return (!cast.mana || (Tesseract_GetFighterSheet(f.kit->id, &sheet) && sheet.currentMana >= cast.mana)) &&
@@ -5467,7 +5467,7 @@ void TickCuccoRush(PlayState* play, Fighter& f) {
         return;
     }
     --rush.ticks;
-    SkelAnime_Update(&f.cuccoSkel);
+    SkelAnime_Update(&f.auxiliarySkel);
     Spark(play, point, f.kit->color);
     if (rush.count >= rush.contacted.size()) return;
     float nearest = 53.0f;
@@ -6099,6 +6099,13 @@ void Animate(Fighter& f, PlayState* play) {
                              ? std::min(distance / 4.0f, 1.0f) : 0.0f;
     animation.strideAmount += std::clamp(stride - animation.strideAmount, -0.33f, 0.5f);
     if (distance > 0.0f) animation.stridePhase = std::fmod(animation.stridePhase + distance / 30.0f, 1.0f);
+    if (f.kit->id == TESS_RECRUIT_FISHING_POND_OWNER && f.auxiliarySkel.skeleton) {
+        const auto* clip = distance > 0.0f ? object_daiku_Anim_000C44 : object_daiku_Anim_000600;
+        const int frame = distance > 0.0f ? static_cast<int>(animation.stridePhase * (LastFrame(clip) + 1)) : 0;
+        auto& legs = f.auxiliarySkel;
+        SkelAnime_GetFrameData((AnimationHeader*)clip, frame, legs.limbCount, legs.jointTable);
+        skel.jointTable[0] = legs.jointTable[0];
+    }
 }
 
 void ClearActionPose(Fighter& f) {
@@ -7225,8 +7232,13 @@ void Init(Actor* actor, PlayState* play) {
     }
     if (f.kit->id == TESS_RECRUIT_CUCCO_LADY && ResourceMgr_LoadSkeletonByName(gCuccoSkel, nullptr) &&
         ResourceMgr_LoadAnimByName(gCuccoAnim)) {
-        SkelAnime_InitFlex(play, &f.cuccoSkel, (FlexSkeletonHeader*)gCuccoSkel, (AnimationHeader*)gCuccoAnim,
+        SkelAnime_InitFlex(play, &f.auxiliarySkel, (FlexSkeletonHeader*)gCuccoSkel, (AnimationHeader*)gCuccoAnim,
                            nullptr, nullptr, 0);
+    } else if (f.kit->id == TESS_RECRUIT_FISHING_POND_OWNER &&
+               ResourceMgr_LoadSkeletonByName(object_daiku_Skel_007958, nullptr) &&
+               ResourceMgr_LoadAnimByName(object_daiku_Anim_000600) && ResourceMgr_LoadAnimByName(object_daiku_Anim_000C44)) {
+        SkelAnime_InitFlex(play, &f.auxiliarySkel, (FlexSkeletonHeader*)object_daiku_Skel_007958,
+                           (AnimationHeader*)object_daiku_Anim_000600, nullptr, nullptr, 0);
     }
     Collider_InitCylinder(play, &f.attack);
     Collider_SetCylinder(play, &f.attack, actor, &attackInit);
@@ -7238,6 +7250,16 @@ void Init(Actor* actor, PlayState* play) {
         f.body.dim.radius = 8;
         f.body.dim.height = 16;
         f.body.dim.yShift = -8;
+    }
+    // These three recruits share the same body and can wear the same gear.
+    const char* role = nullptr;
+    switch (f.kit->id) {
+        case TESS_RECRUIT_ZORA_DIVING_INSTRUCTOR: role = "Diving instructor"; break;
+        case TESS_RECRUIT_ZORA_SHOPKEEPER: role = "Shopkeeper"; break;
+        case TESS_RECRUIT_ZORA_COURIER: role = "Courier"; break;
+    }
+    if (role) {
+        NameTag_RegisterForActorWithOptions(actor, role, { "TesseractZoraRole", 4, f.kit->color, false, true });
     }
     Animate(f, play);
 }
@@ -7255,7 +7277,7 @@ void Destroy(Actor* actor, PlayState* play) {
         marks.clear();
         warnedWindups.clear();
     }
-    if (f.cuccoSkel.skeleton) SkelAnime_Free(&f.cuccoSkel, play);
+    if (f.auxiliarySkel.skeleton) SkelAnime_Free(&f.auxiliarySkel, play);
     if (f.kit->rig == RecruitRig::Horse) {
         Skin_Free(play, &f.skin);
     } else if (f.kit->skeleton) {
@@ -7523,9 +7545,15 @@ const char* RecruitHead(u8 id) {
     }
 }
 
-s32 RecruitLimb(PlayState*, s32 limb, Gfx** list, Vec3f*, Vec3s*, void* ref, Gfx**) {
+s32 RecruitLimb(PlayState*, s32 limb, Gfx** list, Vec3f* position, Vec3s*, void* ref, Gfx**) {
     const auto& f = *static_cast<Fighter*>(ref);
     const u8 id = f.kit->id;
+    if (id == TESS_RECRUIT_POE_COLLECTOR && limb == 1) {
+        // The shop occupies the root display list. Preserve its matrix slot for the seated figure's children.
+        *list = nullptr;
+        position->y -= 1000.0f;
+        position->z -= 2000.0f;
+    }
     if ((id == TESS_RECRUIT_WANDERING_POE && limb == 18) || (limb == 15 && RecruitHead(id)) ||
         (id == TESS_RECRUIT_GERUDO_GUARD && limb == 11 && f.animation.mainModel == TESS_SCOUT_SPEAR)) {
         *list = nullptr;
@@ -7555,6 +7583,9 @@ void RecruitEquipment(PlayState* play, s32 limb, Gfx** list, Vec3s* rotation, vo
         } else {
             gSPDisplayList((*gfx)++, (Gfx*)gDampeShovelDL);
         }
+    } else if (id == TESS_RECRUIT_FISHING_POND_OWNER && limb == 8) {
+        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPDisplayList((*gfx)++, (Gfx*)gFishingOwnerHatDL);
     } else if (id == TESS_RECRUIT_INGO && limb == 15) {
         auto* spear = f.animation.mainModel == TESS_SCOUT_SPEAR ? Tesseract_ScoutSpear(play) : nullptr;
         gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
@@ -7604,6 +7635,12 @@ void RecruitEquipment(PlayState* play, s32 limb, Gfx** list, Vec3s* rotation, vo
     Equipment(play, limb, list, rotation, ref, gfx);
 }
 
+s32 FishingOwnerLegs(PlayState*, s32 limb, Gfx** list, Vec3f*, Vec3s*, void*, Gfx**) {
+    // The pond counter hides the missing lower body. Keep the carpenter's hips, legs and boots only.
+    if (limb >= 8) *list = nullptr;
+    return false;
+}
+
 void DrawRecruit(Actor* actor, PlayState* play, Fighter& f) {
     GraphicsContext* gfx = play->state.gfxCtx;
     const u8 id = f.kit->id;
@@ -7635,6 +7672,13 @@ void DrawRecruit(Actor* actor, PlayState* play, Fighter& f) {
         gSPDisplayList(opa++, (Gfx*)gGoronDL_00C140);
         Matrix_Pop();
         return;
+    }
+    if (id == TESS_RECRUIT_FISHING_POND_OWNER && f.auxiliarySkel.skeleton) {
+        auto& legs = f.auxiliarySkel;
+        gDPSetEnvColor(opa++, 86, 128, 110, 255);
+        opa = SkelAnime_DrawFlex(play, legs.skeleton, legs.jointTable, legs.dListCount,
+                                FishingOwnerLegs, nullptr, actor, opa);
+        Gfx_SetupDL_25Opa(gfx);
     }
     if (f.kit->eye) gSPSegment(opa++, 0x08, (uintptr_t)f.kit->eye);
     if (f.kit->face) gSPSegment(opa++, 0x09, (uintptr_t)f.kit->face);
@@ -7677,7 +7721,7 @@ s32 CuccoWing(PlayState* play, s32 limb, Gfx**, Vec3f*, Vec3s* rotation, void*) 
 }
 
 void DrawCuccoRush(PlayState* play, Fighter& f) {
-    if (!f.cuccoRush.ticks || !f.cuccoSkel.skeleton) return;
+    if (!f.cuccoRush.ticks || !f.auxiliarySkel.skeleton) return;
     const auto& rush = f.cuccoRush;
     const s16 yaw = Math_Atan2S(rush.step.z, rush.step.x);
     const int step = 15 - rush.ticks;
@@ -7694,7 +7738,7 @@ void DrawCuccoRush(PlayState* play, Fighter& f) {
         Matrix_Translate(point.x, point.y, point.z, MTXMODE_NEW);
         Matrix_RotateY(BINANG_TO_RAD(yaw), MTXMODE_APPLY);
         Matrix_Scale(0.01f, 0.01f, 0.01f, MTXMODE_APPLY);
-        SkelAnime_DrawSkeletonOpa(play, &f.cuccoSkel, CuccoWing, nullptr, nullptr);
+        SkelAnime_DrawSkeletonOpa(play, &f.auxiliarySkel, CuccoWing, nullptr, nullptr);
     }
     Matrix_Pop();
 }

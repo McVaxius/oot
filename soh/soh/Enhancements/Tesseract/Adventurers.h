@@ -17,6 +17,12 @@ struct TesseractRegionSummary {
     u8 bundle;
 };
 
+struct TesseractEventPartyMember {
+    const char* name;
+    const char* opening;
+};
+
 std::size_t Tesseract_RegionCount();
 bool Tesseract_GetRegionSummary(u8 region, TesseractRegionSummary* out);
+const TesseractEventPartyMember* Tesseract_GetAssignedEventPartyMember(u8 placement);
 void Tesseract_OnDungeonEventResolved(u8 placement, u8 outcome);

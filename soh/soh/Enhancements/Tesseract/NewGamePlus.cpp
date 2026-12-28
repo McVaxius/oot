@@ -38,6 +38,8 @@ constexpr u8 StarterOutfits = (1u << TESS_STARTING_OUTFIT_COUNT) - 1;
 
 bool SaveManager::ReadClearedCampaign(int slot, TesseractCampaign& campaign, TesseractRepeatablePending* repeatable) {
     if (slot < 0 || slot >= MaxFiles) return false;
+    const auto& meta = fileMetaInfo[slot];
+    if (!meta.valid || !meta.tesseractEnabled || !meta.tesseractCompleted) return false;
     std::ifstream input(GetFileName(slot));
     if (!input) return false;
     try {

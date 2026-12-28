@@ -1,5 +1,6 @@
 #include "z_en_rd.h"
 #include "objects/object_rd/object_rd.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 
@@ -500,7 +501,7 @@ void EnRd_Grab(EnRd* this, PlayState* play) {
         case 1:
             Animation_PlayLoop(&this->skelAnime, &gGibdoRedeadGrabAttackAnim);
             this->grabState++;
-            play->damagePlayer(play, -8);
+            play->damagePlayer(play, -Tesseract_ScaleDirectEnemyDamage(play, &this->actor, 8, false));
             Rumble_Request(this->actor.xzDistToPlayer, 0xFF, 1, 0xC);
             this->grabDamageTimer = 20;
         case 0:
@@ -534,7 +535,7 @@ void EnRd_Grab(EnRd* this, PlayState* play) {
             this->grabDamageTimer--;
 
             if (this->grabDamageTimer == 0) {
-                play->damagePlayer(play, -8);
+                play->damagePlayer(play, -Tesseract_ScaleDirectEnemyDamage(play, &this->actor, 8, false));
                 Rumble_Request(this->actor.xzDistToPlayer, 0xF0, 1, 0xC);
                 this->grabDamageTimer = 20;
                 Player_PlaySfx(&player->actor, NA_SE_VO_LI_DAMAGE_S + player->ageProperties->unk_92);

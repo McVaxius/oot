@@ -847,12 +847,22 @@ static void FileChoose_DescribeRank(const TesseractDifficulty* difficulty, char*
     }
 }
 
+static void FileChoose_DescribeCycle(u32 cycle, char* out, size_t length) {
+    if (cycle == 0) {
+        snprintf(out, length, "Original");
+    } else {
+        snprintf(out, length, "NG+%u", cycle);
+    }
+}
+
 static void FileChoose_AnnounceSavedRules(const SaveFileMetaInfo* meta, const char* heading) {
     char rank[48];
+    char cycle[16];
     char message[512];
     FileChoose_DescribeRank(&meta->tesseractRules, rank, sizeof(rank));
-    snprintf(message, sizeof(message), "%s %s. Clears %u. Current cycle %llu.", heading, rank,
-             meta->tesseractClears, (unsigned long long)meta->tesseractCycle + 1);
+    FileChoose_DescribeCycle(meta->tesseractCycle, cycle, sizeof(cycle));
+    snprintf(message, sizeof(message), "%s %s. Clears %u. Current cycle %s.", heading, rank,
+             meta->tesseractClears, cycle);
     for (u8 row = 0; row < TESS_RULE_COUNT; ++row) {
         size_t length = strlen(message);
         snprintf(message + length, sizeof(message) - length, " %s. %s.", Tesseract_RuleLabel(row),
@@ -1293,8 +1303,11 @@ static void FileChoose_UpdateAppearance(FileChooseContext* this) {
             } while (next > 0 && !Tesseract_IsClearSource(next - 1));
             this->tesseractSourceSlot = next - 1;
             if (next > 0) {
-                char line[80];
-                snprintf(line, sizeof(line), "New Game Plus from File %d. The source rules carry over.", next);
+                char cycle[16];
+                char line[96];
+                FileChoose_DescribeCycle(Tesseract_ClearCycle(next - 1) + 1, cycle, sizeof(cycle));
+                snprintf(line, sizeof(line), "New Game Plus from File %d. Next cycle %s. The source rules carry over.",
+                         next, cycle);
                 FileChoose_AnnounceSavedRules(Save_GetSaveMetaInfo(next - 1), line);
             } else {
                 SohFileSelect_SpeakAppearance("First campaign");
@@ -2416,17 +2429,20 @@ static void FileChoose_DrawTesseractRules(FileChooseContext* this) {
 
 static void FileChoose_DrawTesseractFileInfo(GraphicsContext* gfx, const SaveFileMetaInfo* meta) {
     char line[80];
+    char cycle[16];
+    FileChoose_DescribeCycle(meta->tesseractCycle, cycle, sizeof(cycle));
     if (sTesseractInspectRules) {
         FileChoose_AppearancePanel(gfx, 8, 7, 312, 232, 15, 31, 34);
         FileChoose_AppearancePanel(gfx, 24, 36, 296, 37, 55, 77, 77);
         FileChoose_AppearanceTextSetup(gfx);
         Interface_DrawTextLine(gfx, "Saved campaign rules", 27, 16, 245, 231, 202, 255, 1.1f, false);
-        snprintf(line, sizeof(line), "Clears %u   Current cycle %llu", meta->tesseractClears,
-                 (unsigned long long)meta->tesseractCycle + 1);
+        snprintf(line, sizeof(line), "Clears %u", meta->tesseractClears);
         Interface_DrawTextLine(gfx, line, 36, 47, 236, 230, 208, 255, 0.9f, false);
+        snprintf(line, sizeof(line), "Current cycle %s", cycle);
+        Interface_DrawTextLine(gfx, line, 36, 63, 236, 230, 208, 255, 0.9f, false);
         FileChoose_DescribeRank(&meta->tesseractRules, line, sizeof(line));
-        Interface_DrawTextLine(gfx, line, 36, 66, 247, 205, 127, 255, 0.95f, false);
-        FileChoose_DrawRuleRows(gfx, &meta->tesseractRules, 88, -1);
+        Interface_DrawTextLine(gfx, line, 36, 79, 247, 205, 127, 255, 0.95f, false);
+        FileChoose_DrawRuleRows(gfx, &meta->tesseractRules, 99, -1);
         Interface_DrawTextLine(gfx, "These rules carry over to New Game+.",
                                36, 179, 206, 224, 216, 255, 0.8f, false);
         Interface_DrawTextLine(gfx, "B or R: Back", 36, 205, 242, 225, 184, 255, 0.85f, false);
@@ -2439,9 +2455,8 @@ static void FileChoose_DrawTesseractFileInfo(GraphicsContext* gfx, const SaveFil
     Interface_DrawTextLine(gfx, line, 35, 9, 236, 230, 208, 255, 0.8f, true);
     FileChoose_DescribeRank(&meta->tesseractRules, line, sizeof(line));
     Interface_DrawTextLine(gfx, line, 35, 23, 247, 205, 127, 255, 0.8f, true);
-    snprintf(line, sizeof(line), "Clears %u   Cycle %llu", meta->tesseractClears,
-             (unsigned long long)meta->tesseractCycle + 1);
-    Interface_DrawTextLine(gfx, line, 128, 9, 236, 230, 208, 255, 0.75f, true);
+    snprintf(line, sizeof(line), "Clears %u   %s", meta->tesseractClears, cycle);
+    Interface_DrawTextLine(gfx, line, 128, 9, 236, 230, 208, 255, strlen(line) > 25 ? 0.575f : 0.75f, true);
     Interface_DrawTextLine(gfx, "R: View rules", 220, 23, 247, 205, 127, 255, 0.8f, true);
     snprintf(line, sizeof(line), "Seed: %s", meta->tesseractSeed);
     Interface_DrawTextLine(gfx, line, 35, 36, 236, 230, 208, 255, 0.75f, true);
@@ -2505,12 +2520,13 @@ static void FileChoose_DrawAppearance(FileChooseContext* this) {
         if (source >= 0) {
             const SaveFileMetaInfo* meta = Save_GetSaveMetaInfo(source);
             u8 mode = Tesseract_ClearMode(source);
-            snprintf(line, sizeof(line), "New Game+   Next cycle %llu",
-                     (unsigned long long)Tesseract_ClearCycle(source) + 2);
+            char cycle[16];
+            FileChoose_DescribeCycle(Tesseract_ClearCycle(source) + 1, cycle, sizeof(cycle));
+            snprintf(line, sizeof(line), "Next cycle %s", cycle);
             Interface_DrawTextLine(gfx, line, 36, 45, 250, 207, 104, 255, 1.05f, false);
             snprintf(line, sizeof(line), "File %d   Clears %u   Rupees %u", source + 1, meta->tesseractClears,
                      Tesseract_ClearPurse(source));
-            Interface_DrawTextLine(gfx, line, 36, 62, 236, 230, 208, 255, 0.85f, false);
+            Interface_DrawTextLine(gfx, line, 36, 62, 236, 230, 208, 255, strlen(line) > 38 ? 0.7f : 0.85f, false);
             FileChoose_DescribeRank(&meta->tesseractRules, line, sizeof(line));
             Interface_DrawTextLine(gfx, line, 36, 77, 247, 205, 127, 255, 0.9f, false);
             FileChoose_DrawRuleRows(gfx, &meta->tesseractRules, 94, -1);

@@ -233,6 +233,7 @@ typedef enum {
 void Tesseract_MarkNativeDarkLink(const PlayState* play, const Actor* illusionRoom, const Actor* darkLink);
 f32 Tesseract_ScaleEncounterDamage(PlayState* play, const Collider* attack, const Actor* defender, f32 damage,
                                    f32* steadyDamage);
+s32 Tesseract_ScaleDirectEnemyDamage(const PlayState* play, const Actor* actor, s32 damage, bool bounced);
 u8 Tesseract_BossSwordDamage(PlayState* play, const Actor* boss, u8 damage);
 u8 Tesseract_KingDodongoBreathDamage(PlayState* play, const Actor* fire, u8 damage);
 bool Tesseract_IsEncounterMember(const Actor* actor);

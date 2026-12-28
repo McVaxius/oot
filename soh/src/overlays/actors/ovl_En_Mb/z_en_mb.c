@@ -6,6 +6,7 @@
 
 #include "z_en_mb.h"
 #include "objects/object_mb/object_mb.h"
+#include "soh/Enhancements/Tesseract/Encounters.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 
@@ -873,7 +874,8 @@ void EnMb_ClubAttack(EnMb* this, PlayState* play) {
                     player->invincibilityTimer = 0;
                 } else {
                     player->invincibilityTimer = 0;
-                    play->damagePlayer(play, -8);
+                    const bool bounced = this->attackCollider.base.atFlags & AT_BOUNCED;
+                    play->damagePlayer(play, -Tesseract_ScaleDirectEnemyDamage(play, &this->actor, 8, bounced));
                 }
             }
 
@@ -958,7 +960,8 @@ void EnMb_SpearPatrolPrepareAndCharge(EnMb* this, PlayState* play) {
                         player->invincibilityTimer = 0;
                     } else {
                         player->invincibilityTimer = 0;
-                        play->damagePlayer(play, -8);
+                        const bool bounced = this->attackCollider.base.atFlags & AT_BOUNCED;
+                        play->damagePlayer(play, -Tesseract_ScaleDirectEnemyDamage(play, &this->actor, 8, bounced));
                     }
                 }
                 if (!(this->attackCollider.base.atFlags & AT_BOUNCED)) {
@@ -1027,7 +1030,8 @@ void EnMb_SpearPatrolImmediateCharge(EnMb* this, PlayState* play) {
                         player->invincibilityTimer = 0;
                     } else {
                         player->invincibilityTimer = 0;
-                        play->damagePlayer(play, -8);
+                        const bool bounced = this->attackCollider.base.atFlags & AT_BOUNCED;
+                        play->damagePlayer(play, -Tesseract_ScaleDirectEnemyDamage(play, &this->actor, 8, bounced));
                     }
                 }
                 if (!(this->attackCollider.base.atFlags & AT_BOUNCED)) {
