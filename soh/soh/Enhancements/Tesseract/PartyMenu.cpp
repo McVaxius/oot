@@ -263,18 +263,16 @@ void EditRule(u8 recruit, u16 pressed, int vertical, int horizontal) {
                 menu.draft.target = TESS_TARGET_NEAREST;
                 menu.draft.action = TESS_ACTION_BASIC;
             }
-            if (next == TESS_TACTIC_CONCEALED && !Tesseract_CanRevealWithTechnique(recruit, menu.draft.action)) {
-                menu.draft.action = TESS_ACTION_SIGNATURE;
+            if (Tesseract_TacticActionConflict(recruit, next, menu.draft.action)) {
+                menu.draft.action = next == TESS_TACTIC_CONCEALED ? TESS_ACTION_SIGNATURE : TESS_ACTION_BASIC;
             }
             menu.draft.condition = next;
         } else if (menu.field == 1) {
             menu.draft.target = Wrap(menu.draft.target + horizontal, TESS_TARGET_WOUNDED);
         } else {
-            const bool revealOnly = menu.draft.condition == TESS_TACTIC_CONCEALED &&
-                                    Tesseract_CanRevealWithTechnique(recruit, TESS_ACTION_SIGNATURE);
             do {
                 menu.draft.action = Wrap(menu.draft.action + horizontal, TESS_ACTION_COUNT);
-            } while (revealOnly && !Tesseract_CanRevealWithTechnique(recruit, menu.draft.action));
+            } while (Tesseract_TacticActionConflict(recruit, menu.draft.condition, menu.draft.action));
         }
     }
     if (pressed & BTN_A) {

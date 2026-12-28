@@ -9961,6 +9961,39 @@ bool Tesseract_CanRevealWithTechnique(u8 fighter, u8 action) {
     return RecruitReveal(fighter, action);
 }
 
+const char* Tesseract_TacticActionConflict(u8 fighter, u8 tactic, u8 action) {
+    if (tactic == TESS_TACTIC_CONCEALED && RecruitReveal(fighter, TESS_ACTION_SIGNATURE) &&
+        !RecruitReveal(fighter, action)) {
+        return "Choose a reveal technique.";
+    }
+    const bool mirrorReturn = fighter == TESS_RECRUIT_NABOORU && IsMirrorReturn(action);
+    if (tactic == TESS_TACTIC_GUARD_UP && mirrorReturn) return "Reflection requires a caster.";
+
+    if (tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS) {
+        // Match the action filtering before mastery is mapped to a signature.
+        const bool naviWarningOrWard = fighter == TESS_RECRUIT_NAVI &&
+            (action == TESS_ACTION_L10 || action == TESS_ACTION_L55 || action == TESS_ACTION_MASTERY ||
+             action == TESS_ACTION_PERSONAL);
+        const bool shieldStance = fighter == TESS_RECRUIT_NABOORU && action == TESS_ACTION_L70;
+        const bool smoke = fighter == TESS_RECRUIT_SHEIK && action == TESS_ACTION_L70;
+        const bool waterWard = fighter == TESS_RECRUIT_RUTO && IsWardTechnique(fighter, action, false);
+        if (naviWarningOrWard || IsNaviAllyWard(fighter, action) || IsRauruWard(fighter, action) ||
+            mirrorReturn || shieldStance || smoke || waterWard) {
+            return "Choose a move that tests weakness.";
+        }
+    }
+
+    if (action != TESS_ACTION_L25 || !ExpansionRecruit(fighter) || fighter == TESS_RECRUIT_DAMPE ||
+        Tesseract_ExpansionTrialEvent(fighter) == TESS_TRIAL_COMPANION_SUPPORT) {
+        return nullptr;
+    }
+    if (tactic == TESS_TACTIC_GUARD_UP) return "Needs a target with guard down.";
+    if (tactic == TESS_TACTIC_INTERRUPT || tactic == TESS_TACTIC_CASTING) {
+        return "Needs a target outside windup.";
+    }
+    return nullptr;
+}
+
 extern "C" bool Tesseract_FieldTacticMatches(PlayState* play, Actor* target, u8 tactic, u32 attackDamageFlags) {
     if (!Tesseract_FieldCanTarget(play, target)) return false;
     switch (tactic) {

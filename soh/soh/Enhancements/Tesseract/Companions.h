@@ -59,6 +59,7 @@ void Tesseract_ObserveElementalHit(PlayState* play, u8 fighter, const Collider* 
 bool Tesseract_FieldDimWard(PlayState* play, u8 fighter, const Actor* target, const Collider* attack, bool absorbed);
 u8 Tesseract_FieldFighterId(const Actor* actor);
 bool Tesseract_CanRevealWithTechnique(u8 fighter, u8 action);
+const char* Tesseract_TacticActionConflict(u8 fighter, u8 tactic, u8 action);
 
 extern "C" {
 #endif

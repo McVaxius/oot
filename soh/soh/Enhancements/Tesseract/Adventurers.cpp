@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <iterator>
 #include <string>
 #include <utility>
 
@@ -552,7 +553,9 @@ void ContactUpdate(Actor* actor, PlayState* play) {
         market = CurrentMarket(region);
         // The day's delivery belongs to the market. Its conversation belongs to this visit.
         if (previousDay && previousDay < market.lastRestockDay) contact.restocked = true;
-        if (!market.stock[0] || (party.job == Failed && Day() < party.dueDay)) {
+        const bool soldOut = std::any_of(std::begin(market.stock), std::end(market.stock),
+                                         [](u8 stock) { return stock == 0; });
+        if (soldOut || (party.job == Failed && Day() < party.dueDay)) {
             contact.restocked = false;
             Tesseract_StoryRegionalOutcome(play, actor, TESS_STORY_MARKET_SHORTAGE);
         } else if (contact.restocked) {

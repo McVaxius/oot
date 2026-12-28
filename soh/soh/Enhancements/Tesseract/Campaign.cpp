@@ -433,10 +433,7 @@ const char* Tesseract_TacticEditConflict(u8 recruit, u8 tactic, u8 target, u8 ac
         return "This rule is unavailable.";
     }
     if (const char* conflict = UnsupportedTacticCondition(recruit, tactic)) return conflict;
-    if (tactic == TESS_TACTIC_CONCEALED && !Tesseract_CanRevealWithTechnique(recruit, action)) {
-        return "Choose a reveal technique.";
-    }
-    return nullptr;
+    return Tesseract_TacticActionConflict(recruit, tactic, action);
 }
 
 bool Tesseract_SetTacticRule(u8 recruit, u8 row, u8 tactic, u8 target, u8 action) {
