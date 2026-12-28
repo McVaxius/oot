@@ -7662,8 +7662,15 @@ const char* RecruitHead(u8 id) {
     }
 }
 
+struct RecruitDraw {
+    Fighter& fighter;
+    s32 wardrobeLimb;
+    MtxF wardrobeMatrix{};
+    bool wardrobeMatrixReady = false;
+};
+
 s32 RecruitLimb(PlayState*, s32 limb, Gfx** list, Vec3f* position, Vec3s*, void* ref, Gfx**) {
-    const auto& f = *static_cast<Fighter*>(ref);
+    const auto& f = static_cast<RecruitDraw*>(ref)->fighter;
     const u8 id = f.kit->id;
     if (id == TESS_RECRUIT_POE_COLLECTOR && limb == 1) {
         // The shop occupies the root display list. Preserve its matrix slot for the seated figure's children.
@@ -7679,7 +7686,12 @@ s32 RecruitLimb(PlayState*, s32 limb, Gfx** list, Vec3f* position, Vec3s*, void*
 }
 
 void RecruitEquipment(PlayState* play, s32 limb, Gfx** list, Vec3s* rotation, void* ref, Gfx** gfx) {
-    const auto& f = *static_cast<Fighter*>(ref);
+    auto& draw = *static_cast<RecruitDraw*>(ref);
+    const auto& f = draw.fighter;
+    if (limb == draw.wardrobeLimb) {
+        Matrix_Get(&draw.wardrobeMatrix);
+        draw.wardrobeMatrixReady = true;
+    }
     const u8 id = f.kit->id;
     if (const char* head = limb == 15 ? RecruitHead(id) : nullptr) {
         if (id == TESS_RECRUIT_FADO) gSPSegment((*gfx)++, 0x0A, (uintptr_t)gFaEyeOpenTex);
@@ -7749,7 +7761,7 @@ void RecruitEquipment(PlayState* play, s32 limb, Gfx** list, Vec3s* rotation, vo
         }
     }
     Matrix_Pop();
-    Equipment(play, limb, list, rotation, ref, gfx);
+    Equipment(play, limb, list, rotation, &draw.fighter, gfx);
 }
 
 s32 FishingOwnerLegs(PlayState*, s32 limb, Gfx** list, Vec3f*, Vec3s*, void*, Gfx**) {
@@ -7821,15 +7833,25 @@ void DrawRecruit(Actor* actor, PlayState* play, Fighter& f) {
         gSPSegment(opa++, 0x08, (uintptr_t)(D_80116280 + 2));
     }
     SelectEquipment(f);
+    const s32 fittedLimb = Tesseract_FittedWardrobeLimb(id);
+    const u8 fittedParts = fittedLimb ? Tesseract_WardrobeVisible(id) : 0;
+    RecruitDraw draw{ f, fittedParts ? fittedLimb : 0 };
     if (f.kit->rig == RecruitRig::Horse) {
         func_800A6360(actor, play, &f.skin, nullptr, nullptr, true);
     } else if (f.kit->rig == RecruitRig::Rigid) {
-        opa = SkelAnime_Draw(play, f.skel.skeleton, f.skel.jointTable, RecruitLimb, RecruitEquipment, actor, opa);
+        opa = SkelAnime_Draw(play, f.skel.skeleton, f.skel.jointTable, RecruitLimb, RecruitEquipment, &draw, opa);
     } else {
         opa = SkelAnime_DrawFlex(play, f.skel.skeleton, f.skel.jointTable, f.skel.dListCount,
-                                RecruitLimb, RecruitEquipment, actor, opa);
+                                RecruitLimb, RecruitEquipment, &draw, opa);
     }
-    Tesseract_DrawWardrobe(play, actor, id, f.body.dim.height, f.body.dim.radius);
+    if (draw.wardrobeMatrixReady) {
+        Matrix_Push();
+        Matrix_Put(&draw.wardrobeMatrix);
+        Tesseract_DrawFittedWardrobe(play, actor, id, fittedParts);
+        Matrix_Pop();
+    } else if (!fittedLimb) {
+        Tesseract_DrawWardrobe(play, actor, id, f.body.dim.height, f.body.dim.radius);
+    }
 }
 
 s32 CuccoWing(PlayState* play, s32 limb, Gfx**, Vec3f*, Vec3s* rotation, void*) {

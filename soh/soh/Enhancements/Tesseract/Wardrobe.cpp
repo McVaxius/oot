@@ -40,6 +40,42 @@ constexpr OutfitFamily styles[] = {
 };
 static_assert(ARRAY_COUNT(styles) == Fairy + 1);
 
+struct FittedPanel {
+    Vec3f origin;
+    Vec3s rotation;
+    Vec3f scale;
+};
+
+struct FittedWardrobe {
+    u8 recruit, limb;
+    FittedPanel panels[2];
+    Vec3f accessory;
+    float accessoryScale;
+};
+
+// These pieces sit just above the stock torso or cloak in the named limb's frame.
+constexpr FittedWardrobe fittedWardrobes[] = {
+    { TESS_RECRUIT_KAEPORA_GAEBORA, 1,
+      { { { 0.4122f, 1.8727f, 3.7968f }, { 220, 2218, -29632 }, { 0.255f, 0.15f, 0.04f } },
+        { { 0.3753f, 1.8568f, -3.6485f }, { -32539, 2442, 3136 }, { 0.255f, 0.15f, 0.04f } } },
+      { -0.0368f, 1.5783f, 3.7705f }, 0.1425f },
+    { TESS_RECRUIT_WANDERING_POE, 5,
+      { { { 3.2609f, -7.79f, -11.9114f }, { -31759, -9048, -17152 }, { 0.42f, 0.248f, 0.04f } },
+        { { -2.0343f, 12.3349f, -1.7904f }, { 0, 16384, 16889 }, { 0.945f, 0.558f, 0.04f } } },
+      { 2.9767f, -8.393f, -11.3378f }, 0.2356f },
+    { TESS_RECRUIT_KING_ZORA, 8,
+      { { { 26.3635f, 25.5114f, 13.8796f }, { 30268, -15679, 16384 }, { 0.51f, 0.24f, 0.04f } },
+        { { 9.3212f, -15.8799f, 9.1427f }, { 515, 15611, -16384 }, { 0.935f, 0.44f, 0.04f } } },
+      { 26.6156f, 25.6009f, 14.8959f }, 0.2280f },
+};
+
+const FittedWardrobe* FindFittedWardrobe(u8 recruit) {
+    for (const auto& fit : fittedWardrobes) {
+        if (fit.recruit == recruit) return &fit;
+    }
+    return nullptr;
+}
+
 struct LeadOutfit {
     const char* name;
     const char* requirement;
@@ -93,6 +129,15 @@ void SewPiece(PlayState* play, Gfx*& gfx, Vec3f position, Vec3f scale, Color_RGB
         gSP2Triangles(gfx++, 0, 2, 4, 0, 0, 4, 1, 0);
         gSP1Triangle(gfx++, 1, 4, 3, 0);
     }
+    Matrix_Pop();
+}
+
+void SewFittedPiece(PlayState* play, Gfx*& gfx, const Vec3f& origin, const Vec3s& rotation,
+                    const Vec3f& scale, Color_RGB8 color, bool pin) {
+    Matrix_Push();
+    Matrix_Translate(origin.x, origin.y, origin.z, MTXMODE_APPLY);
+    Matrix_RotateZYX(rotation.x, rotation.y, rotation.z, MTXMODE_APPLY);
+    SewPiece(play, gfx, {}, scale, color, pin);
     Matrix_Pop();
 }
 
@@ -228,6 +273,32 @@ extern "C" void Tesseract_DrawWardrobe(PlayState* play, const Actor* actor, u8 r
     if (parts & TESS_WARDROBE_ACCESSORY) {
         const float size = height / 33;
         SewPiece(play, gfx, { width * 0.48f, chest + 1.5f, depth + 1.5f }, { size, size, size }, style.trim, true);
+    }
+    Matrix_Pop();
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
+}
+
+s32 Tesseract_FittedWardrobeLimb(u8 recruit) {
+    const auto* fit = FindFittedWardrobe(recruit);
+    return fit ? fit->limb : 0;
+}
+
+void Tesseract_DrawFittedWardrobe(PlayState* play, const Actor* actor, u8 recruit, u8 parts) {
+    if (!parts || !actor || actor->scale.x <= 0.0f || actor->scale.y <= 0.0f || actor->scale.z <= 0.0f) return;
+    const auto* fit = FindFittedWardrobe(recruit);
+    if (!fit) return;
+    const auto& style = styles[families[recruit]];
+    Matrix_Push();
+    Matrix_Scale(1.0f / actor->scale.x, 1.0f / actor->scale.y, 1.0f / actor->scale.z, MTXMODE_APPLY);
+    Gfx*& gfx = BeginWardrobeDraw(play);
+    if (parts & TESS_WARDROBE_LOOK) {
+        for (const auto& panel : fit->panels) {
+            SewFittedPiece(play, gfx, panel.origin, panel.rotation, panel.scale, style.cloth, false);
+        }
+    }
+    if (parts & TESS_WARDROBE_ACCESSORY) {
+        const float size = fit->accessoryScale;
+        SewFittedPiece(play, gfx, fit->accessory, fit->panels[0].rotation, { size, size, 0.04f }, style.trim, true);
     }
     Matrix_Pop();
     Gfx_SetupDL_25Opa(play->state.gfxCtx);

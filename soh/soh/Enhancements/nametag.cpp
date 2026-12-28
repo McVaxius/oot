@@ -53,7 +53,7 @@ void FreeNameTag(NameTag* nameTag) {
         nameTag->vtx = nullptr;
     }
     if (nameTag->mtx != nullptr) {
-        free(nameTag->mtx);
+        delete nameTag->mtx;
         nameTag->mtx = nullptr;
     }
 }
@@ -385,9 +385,9 @@ void UpdateNameTags() {
     // However, XLU surfaces do not calculate depth with regards to other XLU surfaces.
     // With multiple name tags, a tag can only obscure other tags based on draw order.
     // Here we sort the tags so that actors further away from the camera are ordered first.
-    std::sort(nameTags.begin(), nameTags.end(), [](NameTag a, NameTag b) {
+    std::sort(nameTags.begin(), nameTags.end(), [](const NameTag& a, const NameTag& b) {
         if (a.actor == nullptr || b.actor == nullptr) {
-            return true;
+            return a.actor != nullptr;
         }
 
         f32 aDistToCamera = Actor_WorldDistXZToPoint(a.actor, &gPlayState->mainCamera.eye);

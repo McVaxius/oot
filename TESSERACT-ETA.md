@@ -1,4 +1,25 @@
-# Tesseract Windows RC progress and ETA
+# Tesseract progress and ETA
+
+## Milestone 2 · December 28, 2026
+
+**In verification.** The feature branch has the 46-companion roster, locked creation rules and ranks, expanded tactics and wardrobes, 18 event placements on six routes, six regional parties and markets, and clear history. [The plan](docs/tesseract-plan-2.md) separates source checks from what was actually played. [Browse 11 clips and 8 stills](docs/tesseract-plan-2.md#gameplay-preview).
+
+**Working estimate.** Allow 3–6 more hours of active testing and repairs. The remaining gameplay checks share one Windows test slot. The largest variables are combat setup, visibility of small accessories and the time needed for both packages to build. The estimate covers remaining work that can run autonomously. Release timing also depends on closing the rated finale check. Publication is separate.
+
+| Stage | Remaining for feature completion |
+| --- | --- |
+| 0 · Rules and saves | The three-setting comparison passed. In Cucco, Hero and Grand Sage order, one enemy hit cost 5/7/9 HP, ally recovery gave 34/1/1 HP, reserve XP was 2/0/0 and milk restored 100/80/60 HP. All three red potion checks passed. |
+| 1 · Companions | Check that a benched fighter cannot land or absorb a hit after unpausing. Verify Pierre’s planted redirect and return. Epona kicked, recovered and moved the target. Her Power gain still needs a closed-save check. |
+| 2 · Recruitment | Darunia’s son joined after the shield and sword defense and the Goron City report. A fresh launch showed him in reserve. Fado’s two opening conversations advanced an older file to step 2 after the trade. A marked Trail fight stopped responding during a bow draw. It did not recur with the sword. |
+| 3 · Progression | Ingo earned level 100, reopened and defeated another Wolfos with the unchanged sixth order. Canopy's paid miss and the one-potion debit are recorded. 288 focused cases charged the last potion once. Simultaneous windups remain unconfirmed on screen. |
+| 4 · Equipment and appearance | All eight lead and outfit combinations have been worn. Matched hits, shield and spell use passed. Check the new torso and cloak attachments on the owl, King and Poe during movement. Prism wings appeared under lock. Verify the two rolling outfits and Navi’s charm and fade. |
+| 5 · Exploration | All six branches have entry and return evidence and all six event types have payouts. The Shadow sign and door crossing were separate runs. The older goblin and current escort runs cover cold reloads. |
+| 6 · Regions | Three local labels stayed separate in Kakariko. Earlier checks cover returning carters, failure, shortages, restocking, insufficient funds and cancellation. |
+| 7 · Dialogue and menus | Verify active-companion Talk after a pedestal transition. The guard and dodge cues, long join notice and speech eligibility checks passed. Audible output is unverified. Keyboard input meets the agreed scope. |
+| 8 · History and NG+ | Automatic review stopped the rated ending check after sword recovery. Phase two, the final blow, the Sages transition, one reward, a saved clear and a repeat with no second reward or clear remain unverified. Legacy and staged rated descendants already cover inheritance. |
+| 9 · Integration | Both [build jobs](https://github.com/McVaxius/oot/actions/runs/52376281684) passed at `e84aba10b`. Linux combat, command, save and cold reopen passed on a pre-AVX host. Windows Moonweave, roster and cold reopen passed. The local build passed with the wardrobe and name-tag fixes. Both updated packages still need verification. |
+
+**Scope.** Model and animation refinement, walking, running and idle stances belong to Milestone 3. The first milestone's 400 focused and 400 shared checks remain complete. The separate Shared Torch award check remains unverified.
 
 ## 2026-12-27 · America/Toronto
 

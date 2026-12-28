@@ -43,4 +43,7 @@ f32 Tesseract_HeroVoiceRatio(void);
 
 #ifdef __cplusplus
 }
+
+s32 Tesseract_FittedWardrobeLimb(u8 recruit);
+void Tesseract_DrawFittedWardrobe(PlayState* play, const Actor* actor, u8 recruit, u8 parts);
 #endif
