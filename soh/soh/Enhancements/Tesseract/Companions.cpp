@@ -7111,17 +7111,22 @@ void Update(Actor* actor, PlayState* play) {
         f.cleanLanding = false;
     }
     const bool windstep = id == TESS_RECRUIT_SHEIK && UpdateWindstep(play, f);
-    if (const u8 lift = f.kit->lift) {
-        const Vec3f& at = actor->world.pos;
+    const u8 lift = f.kit->lift;
+    const Vec3f liftCheckPos = actor->world.pos;
+    const s16 previousLift = f.body.dim.yShift;
+    // Reach uses the starting pose. A move can cross a low ceiling, but only grant one rise per tick.
+    const auto updateLift = [&](const Vec3f& at) {
         const bool headroom = Clear(play, { at.x, at.y + 3.0f, at.z },
                                         { at.x, at.y + f.kit->bodyHeight + lift, at.z });
-        const s16 height = headroom ? lift : 0;
-        f.body.dim.yShift = height ? static_cast<s16>(std::min<int>(height, f.body.dim.yShift + 4)) : 0;
+        f.body.dim.yShift = headroom ? static_cast<s16>(std::min<int>(lift, previousLift + 4)) : 0;
         actor->shape.yOffset = f.body.dim.yShift / f.kit->scale;
-    }
+    };
+    if (lift) updateLift(liftCheckPos);
+    bool bodyRegistered = false;
     if (!f.recovery && !f.hitProtection) {
         Collider_UpdateCylinder(actor, &f.body);
         const auto slot = CollisionCheck_SetAC(play, &play->colChkCtx, &f.body.base);
+        bodyRegistered = slot >= 0;
         if (windstep) {
             f.windstep.bodySlot = slot;
             f.windstep.bodyFrame = play->gameplayFrames;
@@ -7299,6 +7304,12 @@ void Update(Actor* actor, PlayState* play) {
         Fight(play, f);
     }
     if (recoveringPass && f.oathweight.ticks && !--f.oathweight.ticks) f.oathweight = {};
+    const Vec3f& finalPos = actor->world.pos;
+    if (lift && (finalPos.x != liftCheckPos.x || finalPos.y != liftCheckPos.y || finalPos.z != liftCheckPos.z)) {
+        updateLift(finalPos);
+        // The collision list holds this cylinder by reference until the next collision pass.
+        if (bodyRegistered) Collider_UpdateCylinder(actor, &f.body);
+    }
     Animate(f, play);
     Actor_SetFocus(actor, f.kit->bodyHeight ? f.kit->bodyHeight + f.body.dim.yShift : 42.0f);
 }

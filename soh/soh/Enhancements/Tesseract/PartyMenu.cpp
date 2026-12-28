@@ -1340,6 +1340,7 @@ void SpeakFocus(bool entering) {
         }
         case Page::Appearance: {
             add(FighterName(fighter));
+            add(PartyRole(fighter));
             if (!fighter) {
                 const u8 outfit = static_cast<u8>(menu.cursor);
                 add(Tesseract_OutfitName(outfit));
@@ -1362,8 +1363,13 @@ void SpeakFocus(bool entering) {
             break;
         }
         case Page::Navi: {
-            const char* hint = Tesseract_NaviMemoryName(choices.At(menu.cursor));
-            add(choices.count && hint ? hint : "No hints found");
+            const u8 id = choices.At(menu.cursor);
+            const char* hint = choices.count ? Tesseract_NaviMemoryName(id) : nullptr;
+            add(hint ? hint : "No hints found");
+            if (hint) add(Tesseract_NaviMemoryHeard(id) ? "Heard" : "Found");
+            if (Tesseract_CanUseTechnique(TESS_RECRUIT_NAVI, TESS_ACTION_PERSONAL)) {
+                add(data.naviLook ? "Humanoid fairy" : "Compact fairy");
+            }
             break;
         }
         case Page::Stats:

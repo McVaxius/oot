@@ -49,7 +49,11 @@ void SohModalWindow::DrawElement() {
             }
             ImGui::Text("%s", curModal.message_.c_str());
             UIWidgets::PushStyleButton(THEME_COLOR);
-            if (ImGui::Button(curModal.button1_.c_str())) {
+            // A modal blocks mapped keyboard input. Wait for release so a rebound Enter cannot select a file.
+            const bool acknowledgeSaveWarning = curModal.title_ == "Unreadable Save" && ImGui::IsWindowFocused() &&
+                                                (ImGui::IsKeyReleased(ImGuiKey_Enter) ||
+                                                 ImGui::IsKeyReleased(ImGuiKey_KeypadEnter));
+            if (ImGui::Button(curModal.button1_.c_str()) || acknowledgeSaveWarning) {
                 if (curModal.button1callback_ != nullptr) {
                     curModal.button1callback_();
                 }
