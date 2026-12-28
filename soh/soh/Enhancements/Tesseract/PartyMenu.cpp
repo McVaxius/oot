@@ -197,7 +197,11 @@ bool WriteRule(u8 recruit, int row, Rule rule) {
     return Tesseract_SetTacticRule(recruit, row, rule.condition, rule.target, rule.action);
 }
 
-bool CanWriteRule(u8 recruit, Rule rule) {
+const char* RuleEditConflict(u8 recruit, Rule rule) {
+    return Tesseract_TacticEditConflict(recruit, rule.condition, rule.target, rule.action);
+}
+
+bool CanMoveRule(u8 recruit, Rule rule) {
     return Tesseract_CanUseTactic(recruit, rule.condition) &&
            Tesseract_ValidTacticRule(recruit, rule.condition, rule.target, rule.action);
 }
@@ -246,7 +250,7 @@ void EditRule(u8 recruit, u16 pressed, int vertical, int horizontal) {
             int next = menu.draft.condition;
             do {
                 next = Wrap(next + horizontal, TESS_TACTIC_COUNT);
-            } while (!Tesseract_CanUseTactic(recruit, next));
+            } while (!Tesseract_CanEditTacticCondition(recruit, next));
             if (next == TESS_TACTIC_WOUNDED) {
                 menu.draft.target = TESS_TARGET_WOUNDED;
                 menu.draft.action = TESS_ACTION_RED_POTION;
@@ -257,11 +261,18 @@ void EditRule(u8 recruit, u16 pressed, int vertical, int horizontal) {
                 menu.draft.target = TESS_TARGET_NEAREST;
                 menu.draft.action = TESS_ACTION_BASIC;
             }
+            if (next == TESS_TACTIC_CONCEALED && !Tesseract_CanRevealWithTechnique(recruit, menu.draft.action)) {
+                menu.draft.action = TESS_ACTION_SIGNATURE;
+            }
             menu.draft.condition = next;
         } else if (menu.field == 1) {
             menu.draft.target = Wrap(menu.draft.target + horizontal, TESS_TARGET_WOUNDED);
         } else {
-            menu.draft.action = Wrap(menu.draft.action + horizontal, TESS_ACTION_COUNT);
+            const bool revealOnly = menu.draft.condition == TESS_TACTIC_CONCEALED &&
+                                    Tesseract_CanRevealWithTechnique(recruit, TESS_ACTION_SIGNATURE);
+            do {
+                menu.draft.action = Wrap(menu.draft.action + horizontal, TESS_ACTION_COUNT);
+            } while (revealOnly && !Tesseract_CanRevealWithTechnique(recruit, menu.draft.action));
         }
     }
     if (pressed & BTN_A) {
@@ -269,7 +280,8 @@ void EditRule(u8 recruit, u16 pressed, int vertical, int horizontal) {
             menu.result = nullptr;
             menu.editRow = -1;
         } else {
-            menu.result = "This rule is unavailable.";
+            const char* conflict = RuleEditConflict(recruit, menu.draft);
+            menu.result = conflict ? conflict : "This rule is unavailable.";
         }
     } else if (pressed & BTN_B) {
         menu.result = nullptr;
@@ -317,9 +329,11 @@ void UpdateOrders(const Choices& choices, u16 pressed, int vertical, int horizon
     if (other >= 0 && other < TESS_TACTIC_ROWS && other != row) {
         const Rule first = ReadRule(recruit, row);
         const Rule second = ReadRule(recruit, other);
-        if (CanWriteRule(recruit, first) && CanWriteRule(recruit, second)) {
-            WriteRule(recruit, row, second);
-            WriteRule(recruit, other, first);
+        if (CanMoveRule(recruit, first) && CanMoveRule(recruit, second)) {
+            auto& data = gSaveContext.ship.tesseract;
+            std::swap(data.tactics[recruit][row], data.tactics[recruit][other]);
+            std::swap(data.tacticTargets[recruit][row], data.tacticTargets[recruit][other]);
+            std::swap(data.tacticActions[recruit][row], data.tacticActions[recruit][other]);
             menu.cursor = other + 1;
             menu.result = "Rule moved.";
         } else {
@@ -689,7 +703,9 @@ void DrawRuleDetail(GfxPrint& printer, int y, u8 recruit, Rule rule) {
     if (rule.condition == TESS_TACTIC_OFF) return;
     const char* target = rule.target < ARRAY_COUNT(Targets) ? Targets[rule.target] : "Unavailable";
     Text(printer, 26, y, target, Ink::Sage);
-    Lines(printer, y + 11, ActionStatus(recruit, rule.action), 35, y + 22);
+    const char* conflict = RuleEditConflict(recruit, rule);
+    Lines(printer, y + 11, ActionStatus(recruit, rule.action), 35, conflict ? y + 11 : y + 22);
+    if (conflict) Text(printer, 26, y + 22, conflict, Ink::Gold);
 }
 
 void DrawOrders(GfxPrint& printer, const Choices& choices) {
@@ -731,7 +747,8 @@ void DrawOrders(GfxPrint& printer, const Choices& choices) {
             Row(printer, y, labels[i], menu.field == i);
             Lines(printer, y + 13, values[i], 35, y + 24);
         }
-        if (menu.result) Text(printer, 26, 179, menu.result, Ink::Gold);
+        const char* message = menu.result ? menu.result : RuleEditConflict(id, menu.draft);
+        if (message) Text(printer, 26, 179, message, Ink::Gold);
         Footer(printer,
                menu.draft.condition == TESS_TACTIC_WOUNDED || menu.draft.condition == TESS_TACTIC_DOWNED ?
                    "Left/Right Change condition" : "Up/Down Field    Left/Right Change",
@@ -1232,7 +1249,10 @@ void SpeakFocus(bool entering) {
     const auto addRule = [&](u8 owner, Rule rule) {
         add(ConditionSummary(rule.condition));
         if (rule.condition != TESS_TACTIC_OFF && rule.target < ARRAY_COUNT(Targets)) add(Targets[rule.target]);
-        if (rule.condition != TESS_TACTIC_OFF) add(ActionStatus(owner, rule.action));
+        if (rule.condition != TESS_TACTIC_OFF) {
+            add(ActionStatus(owner, rule.action));
+            if (const char* conflict = RuleEditConflict(owner, rule)) add(conflict);
+        }
     };
     switch (menu.page) {
         case Page::Party: {
@@ -1264,6 +1284,7 @@ void SpeakFocus(bool entering) {
                     if (menu.field == 0) add(ConditionSummary(menu.draft.condition));
                     else if (menu.field == 1 && menu.draft.target < ARRAY_COUNT(Targets)) add(Targets[menu.draft.target]);
                     else if (menu.field == 2) add(ActionStatus(fighter, menu.draft.action));
+                    if (const char* conflict = RuleEditConflict(fighter, menu.draft)) add(conflict);
                 } else if (menu.cursor > 0) {
                     add("Rule " + std::to_string(menu.cursor));
                     addRule(fighter, ReadRule(fighter, menu.cursor - 1));
@@ -1502,11 +1523,33 @@ bool CanCommand(PlayState* play) {
            !(GET_PLAYER(play)->stateFlags2 & PLAYER_STATE2_CRAWLING);
 }
 
+bool BurstFighterDown(u8 id, const TesseractFighterSheet& sheet) {
+    if (!sheet.currentHp) return true;
+    return id != 0 && Tesseract_ActiveCompanion(id, true) && !Tesseract_ActiveCompanion(id);
+}
+
+void SpeakBurstFocus(u8 id, bool opening) {
+    if (!CVarGetInteger(CVAR_SETTING("A11yTTS"), 0)) return;
+    TesseractFighterSheet sheet{};
+    if (!Tesseract_GetFighterSheet(id, &sheet)) return;
+    std::string text = opening ? "Power Bursts. " : "";
+    text += std::string(FighterName(id)) + ". " + Tesseract_BurstName(id) + ". ";
+    if (BurstFighterDown(id, sheet)) {
+        text += "Downed. " + std::to_string(sheet.power) + " percent charge.";
+    } else if (sheet.power == 100) {
+        text += "Ready.";
+    } else {
+        text += std::to_string(sheet.power) + " percent charge.";
+    }
+    SohFileSelect_SpeakAppearance(text.c_str());
+}
+
 void BurstResult(bool committed, const char* blocked = nullptr) {
     bursts.heroRequested = false;
     bursts.feedback = committed ? "Burst released" : blocked ? blocked : "No opening. Charge retained.";
     bursts.feedbackTicks = 24;
     bursts.open = !committed;
+    SohFileSelect_SpeakAppearance(bursts.feedback);
 }
 
 } // namespace
@@ -1562,8 +1605,14 @@ extern "C" void Tesseract_DrawCombatPanel(PlayState* play) {
             const int y = 94 + i * rowHeight;
             const bool selected = bursts.selected == i;
             Row(p, y, VisibleFighterName(id, 28), selected);
-            Text(p, 261, y, sheet.power == 100 ? "READY" : std::to_string(sheet.power) + "%",
-                 sheet.power == 100 ? Ink::Gold : Ink::Sage);
+            const std::string power = std::to_string(sheet.power) + "%";
+            if (BurstFighterDown(id, sheet)) {
+                Text(p, 261, y, "DOWNED", Ink::Sage);
+                Text(p, 261, y + 10, power, Ink::Sage);
+            } else {
+                const bool ready = sheet.power == 100;
+                Text(p, 261, y, ready ? "READY" : power, ready ? Ink::Gold : Ink::Sage);
+            }
             Text(p, 26, y + 10, Tesseract_BurstName(id), selected ? Ink::Gold : Ink::Sage);
         }
     }
@@ -1648,8 +1697,10 @@ extern "C" void Tesseract_BurstInput(PlayState* play, Player* player, Input* inp
         bursts.selected = 0;
         bursts.feedbackTicks = 0;
         bursts.consume |= BTN_DRIGHT;
+        SpeakBurstFocus(0, true);
     } else if (bursts.open) {
         Choices choices = ActiveFighters();
+        const int previous = bursts.selected;
         int step = static_cast<int>((pressed & BTN_DDOWN) != 0) - static_cast<int>((pressed & BTN_DUP) != 0);
         bursts.selected = Wrap(bursts.selected + step, choices.count);
         if (step) bursts.feedbackTicks = 0;
@@ -1662,6 +1713,7 @@ extern "C" void Tesseract_BurstInput(PlayState* play, Player* player, Input* inp
             if (!Tesseract_FullPower(id)) {
                 bursts.feedback = "Power Meter is not full.";
                 bursts.feedbackTicks = 24;
+                SohFileSelect_SpeakAppearance(bursts.feedback);
             } else if (id == 0) {
                 bursts.heroRequested = true;
             } else {
@@ -1672,6 +1724,8 @@ extern "C" void Tesseract_BurstInput(PlayState* play, Player* player, Input* inp
                 if (committed) Tesseract_CreatureBurstCommitted(play, id);
                 BurstResult(committed, blocked);
             }
+        } else if (bursts.selected != previous) {
+            SpeakBurstFocus(choices.At(bursts.selected), false);
         }
     }
     input->press.button &= ~bursts.consume;

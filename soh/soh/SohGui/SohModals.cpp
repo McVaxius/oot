@@ -34,16 +34,19 @@ void SohModalWindow::DrawElement() {
         if (!ImGui::IsPopupOpen(curModal.title_.c_str())) {
             ImGui::OpenPopup(curModal.title_.c_str());
         }
-        if (closePopup) {
-            ImGui::CloseCurrentPopup();
-            modals.erase(modals.begin());
-            closePopup = false;
-        }
         ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
         if (ImGui::BeginPopupModal(curModal.title_.c_str(), NULL,
                                    ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize |
                                        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
                                        ImGuiWindowFlags_NoSavedSettings)) {
+            // ImGui can only close a modal from within its Begin/End pair.
+            if (closePopup) {
+                ImGui::CloseCurrentPopup();
+                ImGui::EndPopup();
+                modals.erase(modals.begin());
+                closePopup = false;
+                return;
+            }
             ImGui::Text("%s", curModal.message_.c_str());
             UIWidgets::PushStyleButton(THEME_COLOR);
             if (ImGui::Button(curModal.button1_.c_str())) {

@@ -35,6 +35,8 @@ bool Tesseract_IsInParty(u8 recruit);
 bool Tesseract_SetPartySlot(u8 slot, u8 recruit);
 bool Tesseract_SetOutfit(u8 outfit);
 bool Tesseract_CanUseTactic(u8 recruit, u8 tactic);
+bool Tesseract_CanEditTacticCondition(u8 recruit, u8 tactic);
+const char* Tesseract_TacticEditConflict(u8 recruit, u8 tactic, u8 target, u8 action);
 bool Tesseract_SetTacticRule(u8 recruit, u8 row, u8 tactic, u8 target, u8 action);
 bool Tesseract_IsRedPotionOrder(u8 recruit, u8 tactic, u8 target, u8 action);
 bool Tesseract_IsReviveOrder(u8 recruit, u8 tactic, u8 target, u8 action);

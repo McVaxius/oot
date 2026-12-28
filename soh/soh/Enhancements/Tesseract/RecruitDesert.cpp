@@ -720,7 +720,13 @@ void Begin(PlayState* play) {
     }
     if (!duel) {
         encounter.guide = Spawn(play, Role::Guide, encounter.points[0], yaw);
-        if (encounter.guide) Tag(encounter.guide, stage.task == Task::Protect ? "Protect" : "Follow", 63);
+        if (encounter.guide) {
+            if (stage.task == Task::Protect) {
+                encounter.guide->flags &= ~ACTOR_FLAG_ATTENTION_ENABLED;
+            } else {
+                Tag(encounter.guide, "Follow", 63);
+            }
+        }
     }
     if ((!duel && !encounter.guide) || ((duel || stage.task == Task::Protect) && !encounter.foe)) {
         EndEncounter(play, false);
@@ -829,11 +835,13 @@ static void DrawDesertRecruitStatus() {
     GfxPrint_Init(&printer);
     GfxPrint_Open(&printer, list);
     GfxPrint_SetColor(&printer, 255, 224, 164, 255);
-    GfxPrint_SetPosPx(&printer, 105, 174);
     if (task == Task::Protect) {
-        GfxPrint_Printf(&printer, "Guard %u/3", static_cast<unsigned>(encounter.guardHealth));
+        GfxPrint_SetPosPx(&printer, 84, 65);
+        GfxPrint_Printf(&printer, "Protect - Guard %u/3", static_cast<unsigned>(encounter.guardHealth));
     } else {
-        GfxPrint_Printf(&printer, "Time %us", static_cast<unsigned>((encounter.timer + 19) / 20));
+        const unsigned seconds = (encounter.timer + 19) / 20;
+        GfxPrint_SetPosPx(&printer, seconds < 10 ? 132 : 128, 65);
+        GfxPrint_Printf(&printer, "Time %us", seconds);
     }
     list = GfxPrint_Close(&printer);
     GfxPrint_Destroy(&printer);

@@ -412,9 +412,34 @@ bool Tesseract_ValidTacticRule(u8 recruit, u8 tactic, u8 target, u8 action) {
            Tesseract_IsReviveOrder(recruit, tactic, target, action);
 }
 
+static const char* UnsupportedTacticCondition(u8 recruit, u8 tactic) {
+    if (tactic == TESS_TACTIC_ALLY_SLOWED && (recruit == TESS_RECRUIT_SARIA || recruit == TESS_RECRUIT_DARUNIA)) {
+        return "This ally can't react to Slow.";
+    }
+    if (tactic == TESS_TACTIC_CONCEALED && !Tesseract_CanRevealWithTechnique(recruit, TESS_ACTION_SIGNATURE)) {
+        return "This ally can't reveal enemies.";
+    }
+    return nullptr;
+}
+
+bool Tesseract_CanEditTacticCondition(u8 recruit, u8 tactic) {
+    return Tesseract_CanUseTactic(recruit, tactic) && !UnsupportedTacticCondition(recruit, tactic);
+}
+
+const char* Tesseract_TacticEditConflict(u8 recruit, u8 tactic, u8 target, u8 action) {
+    // Save decoding and preset copying also accept the stored form of older rules.
+    if (!Tesseract_CanUseTactic(recruit, tactic) || !Tesseract_ValidTacticRule(recruit, tactic, target, action)) {
+        return "This rule is unavailable.";
+    }
+    if (const char* conflict = UnsupportedTacticCondition(recruit, tactic)) return conflict;
+    if (tactic == TESS_TACTIC_CONCEALED && !Tesseract_CanRevealWithTechnique(recruit, action)) {
+        return "Choose a reveal technique.";
+    }
+    return nullptr;
+}
+
 bool Tesseract_SetTacticRule(u8 recruit, u8 row, u8 tactic, u8 target, u8 action) {
-    if (row >= TESS_TACTIC_ROWS || !Tesseract_CanUseTactic(recruit, tactic) ||
-        !Tesseract_ValidTacticRule(recruit, tactic, target, action)) {
+    if (row >= TESS_TACTIC_ROWS || Tesseract_TacticEditConflict(recruit, tactic, target, action)) {
         return false;
     }
     auto& campaign = gSaveContext.ship.tesseract;

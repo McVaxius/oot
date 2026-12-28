@@ -1041,7 +1041,8 @@ void SaveManager::Init() {
 static void RegisterUnreadableSavePopup(int fileNum) {
     SohGui::RegisterPopup("Unreadable Save", "The file in slot " + std::to_string(fileNum + 1) +
                                                  " could not be read, so the slot is shown as empty.\n" +
-                                                 "The file has been left on disk untouched.");
+                                                 "The file has been left on disk untouched.",
+                          "OK (A or Start)");
 }
 
 void SaveManager::StartupCheckAndInitMeta(int fileNum) {

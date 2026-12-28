@@ -1054,6 +1054,16 @@ void ResolveRecruitLantern(PlayState* play, Fighter& f) {
     }
 }
 
+bool GraveStrikeLanternBonus(PlayState* play, const Fighter& f, const Actor* target) {
+    if (f.kit->id != TESS_RECRUIT_DAMPE || !target || target->id != ACTOR_EN_POH ||
+        target != f.lanternTarget || f.lanternPending || Tesseract_TrialRunning() ||
+        play->gameplayFrames - f.lanternFrame > 120 || !Tesseract_FieldCanTarget(play, target) ||
+        reinterpret_cast<const EnPoh*>(target)->lightColor.a != 255) return false;
+
+    const auto* spade = TesseractGear::Worn(TESS_RECRUIT_DAMPE, TESS_MAIN_HAND);
+    return spade && spade->base == TESS_GRAVE_SPADE;
+}
+
 constexpr u8 CityWallRecipients[] = {
     TESS_RECRUIT_DARUNIA, TESS_RECRUIT_NABOORU, TESS_RECRUIT_BIGGORON, TESS_RECRUIT_COUNTERPART,
 };
@@ -1731,7 +1741,8 @@ RecruitAidCast AidCast(u8 id, u8 action, bool burst) {
             break;
         case RecruitAidKind::Tempo:
             cast.reach += reach + (mastered ? 28.0f : 0.0f);
-            cast.strength = burst ? 12 : 2 + (full ? 2 : 0) + (mastered ? 2 : 0) + (shared ? 2 : 0);
+            cast.strength = burst ? 12 : 2 + (full ? 2 : 0) + (mastered ? 2 : 0) + (shared ? 2 : 0) +
+                                         (action == TESS_ACTION_L100 ? 3 : 0);
             break;
         case RecruitAidKind::Dispatch:
             cast.reach = 205.0f + reach + (full ? 45.0f : 0.0f) + (mastered ? 35.0f : 0.0f);
@@ -3819,7 +3830,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             if (rallyRetreat && !RallyRetreat(play, f, *foe)) return;
             if (setLantern && !CanBait(f, foe)) return;
             if (ExpansionRecruit(id) && !recruitSupport) {
-                if (action == TESS_ACTION_L10 && !WindingUp(foe)) return;
+                if (action == TESS_ACTION_L10 && !WindingUp(foe) && !GraveStrikeLanternBonus(play, f, foe)) return;
                 if (action == TESS_ACTION_L25 && !rallyRetreat && !setLantern &&
                     (WindingUp(foe) || GuardUp(foe))) return;
                 if (action == TESS_ACTION_L40 &&
@@ -4980,6 +4991,9 @@ void Fire(PlayState* play, Fighter& f) {
         if ((!f.burst && !Tesseract_CanUseTechnique(id, f.action)) ||
             (f.recruitRevealOrder && !ConcealedPoe(f.target)) ||
             (f.recruitSlowOrder && !FindRecruitAid(play, f, true).ally)) return;
+        if (id == TESS_RECRUIT_DAMPE && f.action == TESS_ACTION_L10 && !f.burst &&
+            !Tesseract_TrialRunning() && f.target->id == ACTOR_EN_POH &&
+            !GraveStrikeLanternBonus(play, f, f.target)) return;
         if (!Tesseract_TrialRunning() && id == TESS_RECRUIT_SKULLTULA_FAMILY && RecruitFinisher(f)) {
             const auto aid = FindRecruitAid(play, f, true);
             if (aid.ally && Actor_WorldDistXZToActor(&f.actor, aid.ally) <= 83.0f &&
@@ -9932,6 +9946,10 @@ extern "C" void Tesseract_WitnessWindstep() {
     active[TESS_RECRUIT_SHEIK]->windstep.witnessed = true;
 }
 
+bool Tesseract_CanRevealWithTechnique(u8 fighter, u8 action) {
+    return RecruitReveal(fighter, action);
+}
+
 extern "C" bool Tesseract_FieldTacticMatches(PlayState* play, Actor* target, u8 tactic, u32 attackDamageFlags) {
     if (!Tesseract_FieldCanTarget(play, target)) return false;
     switch (tactic) {
@@ -10552,10 +10570,7 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
     if (ExpansionRecruit(id) && cleanHit && attack == &f.attack.base && hurtbox == target &&
         receiver == f.target && !f.credited) {
         Tesseract_TrialEvent(id, TESS_TRIAL_COMPANION_HIT, receiver);
-        if (id == TESS_RECRUIT_DAMPE && f.action == TESS_ACTION_L10 && !f.burst &&
-            !Tesseract_TrialRunning() && f.lanternTarget == receiver && !f.lanternPending &&
-            play->gameplayFrames - f.lanternFrame <= 120 &&
-            WornBase(id, TESS_MAIN_HAND) == TESS_GRAVE_SPADE) damage += 1.0f;
+        if (f.action == TESS_ACTION_L10 && !f.burst && GraveStrikeLanternBonus(play, f, receiver)) damage += 1.0f;
         if (!Tesseract_TrialRunning() && RecruitFinisher(f)) {
             if (std::find(OpeningFighters.begin(), OpeningFighters.end(), id) != OpeningFighters.end() &&
                 (id != TESS_RECRUIT_POE_COLLECTOR || receiver->id == ACTOR_EN_POH))
@@ -10575,8 +10590,13 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
         if (!f.burst && !Tesseract_TrialRunning() &&
             (f.action == TESS_ACTION_PERSONAL || f.action == TESS_ACTION_MASTERY)) damage += 2.0f;
     }
+    // Stalfos ignore the native sling response. Preserve contact bookkeeping without awarding hit Power.
+    const bool rejectedBasic = ExpansionRecruit(id) && f.action == TESS_ACTION_BASIC && !f.burst &&
+        !Tesseract_TrialRunning() && cleanHit && attack == &f.attack.base && receiver->id == ACTOR_EN_TEST &&
+        target == &reinterpret_cast<const EnTest*>(receiver)->bodyCollider.base &&
+        f.attack.info.toucher.dmgFlags == DMG_SLINGSHOT;
     if (sweepHit) ApplyGuardSweepPush(play, f.guardSweep, *sweepHit);
-    else if (riposte) f.credited = true;
+    else if (riposte || rejectedBasic) f.credited = true;
     else if (!ExpansionRecruit(id) || cleanHit) CreditHit(f);
     return damage;
 }

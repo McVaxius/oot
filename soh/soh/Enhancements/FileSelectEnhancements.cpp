@@ -108,6 +108,15 @@ const char* SohFileSelect_GetSettingText(uint8_t optionIndex, uint8_t language) 
     return RandomizerSettingsMenuText[optionIndex][language].c_str();
 }
 
+bool SohFileSelect_HandleSaveWarning(bool acknowledge) {
+    if (!SohGui::PopupsQueued()) return false;
+    auto modal = std::static_pointer_cast<SohModalWindow>(
+        Ship::Context::GetRawInstance()->GetWindow()->GetGui()->GetGuiWindow("Modal Window"));
+    if (!modal || !modal->IsVisible() || !modal->IsPopupOpen("Unreadable Save")) return false;
+    if (acknowledge) modal->DismissPopup();
+    return true;
+}
+
 void SohFileSelect_ShowPresetMenu() {
     SohGui::ShowEscMenu();
     CVarSetString(CVAR_SETTING("Menu.ActiveHeader"), "Settings");

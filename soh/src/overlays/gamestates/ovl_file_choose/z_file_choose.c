@@ -472,6 +472,10 @@ void FileChoose_UpdateMainMenu(GameState* thisx) {
     u8* defaultName;
     u8 isDefaultNameOptionSet;
 
+    // Acknowledge the warning without also opening the slot underneath.
+    if (SohFileSelect_HandleSaveWarning(CHECK_BTN_ANY(input->press.button, BTN_A | BTN_START | BTN_B))) {
+        return;
+    }
     FileChoose_UpdateRandomizer();
     if (generating) {
         return;
