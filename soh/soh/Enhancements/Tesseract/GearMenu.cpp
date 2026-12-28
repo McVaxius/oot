@@ -2,10 +2,13 @@
 #include "Campaign.h"
 #include "Gear.hpp"
 #include "Wallet.h"
+#include "soh/Enhancements/FileSelectEnhancements.h"
+#include "soh/cvar_prefixes.h"
 #include <algorithm>
 #include <cctype>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 extern "C" {
@@ -35,6 +38,7 @@ struct Screen {
     Action action = Action::Equip;
     Filters filters;
     std::string status;
+    std::string spokenFocus;
 };
 Screen ui;
 PlayState* vendorPlay;
@@ -606,6 +610,108 @@ const char* Title() {
     return "";
 }
 
+const char* GearControlHint(bool canChoose, int pages, bool accessory, bool equip) {
+    if (ui.page == Page::Groups) return "A Open    C-Up Filters    B Back";
+    if (ui.page == Page::Fighters || (ui.page == Page::Wearers && canChoose)) return "A Select  Left/Right Page  B Back";
+    if (ui.page == Page::Wearers) return "Left/Right Page  B Back";
+    if (ui.page == Page::Loadout) return "A Open  Left/Right Fighter  B Back";
+    if (ui.page == Page::Details && pages > 1) return "Left/Right Text  A Select  B Back";
+    if (ui.page == Page::Compare && (ui.offer >= 0 || ui.pending >= 0)) {
+        return canChoose ? "A Pick C-Left Read C-Up List B Back" : "C-Left Read  C-Up List  B Back";
+    }
+    if (ui.page == Page::Compare) {
+        if (accessory) return canChoose ? "A Equip C-Down Slot C-Up List B Back" : "C-Down Slot  C-Up Wearers  B Back";
+        if (canChoose) return equip ? "A Equip  C-Up Wearers  B Back" : "A Choose  C-Up Wearers  B Back";
+        return "C-Up Wearers  B Back";
+    }
+    return "A Select    B Back";
+}
+
+void SpeakGearFocus(const Input& input) {
+    if (!CVarGetInteger(CVAR_SETTING("A11yTTS"), 0)) {
+        ui.spokenFocus.clear();
+        return;
+    }
+    if (!ui.open || (!ui.spokenFocus.empty() && !input.press.button &&
+                     input.cur.stick_x == input.prev.stick_x && input.cur.stick_y == input.prev.stick_y)) return;
+
+    const auto rows = Choices();
+    const auto* row = ui.cursor >= 0 && ui.cursor < static_cast<int>(rows.size()) ? &rows[ui.cursor] : nullptr;
+    const auto* copy = Incoming();
+    const bool offer = ui.offer >= 0 && ui.offer < TESS_GEAR_OFFERS;
+    const bool equip = copy && copy->id && !offer && ui.pending < 0 &&
+                       (ui.page == Page::Compare || (ui.page == Page::Confirm && ui.action == Action::Equip));
+    const bool accessory = equip && IsAccessory(Catalog[copy->base].slot);
+    int pages = 1;
+    std::string text = ui.readingOffer ? "Gear details" : Title();
+    const auto add = [&text](std::string_view part) {
+        if (part.empty()) return;
+        if (!text.empty()) text += ". ";
+        text += part;
+    };
+    if (ui.merchant >= 0 && (ui.page == Page::Home || ui.page == Page::Offers || ui.page == Page::Compare ||
+                            ui.page == Page::Sale || ui.page == Page::Confirm)) {
+        add("Purse " + Value(Tesseract_GetRupees()) + " rupees");
+    }
+    if (copy && copy->id && (ui.page == Page::Details || ui.readingOffer || ui.page == Page::Compare ||
+                            ui.page == Page::Confirm || ui.page == Page::Sale)) {
+        add(Catalog[copy->base].name);
+        add(CopyLabel(*copy));
+        if (ui.page == Page::Details || ui.readingOffer) {
+            const auto lines = DetailLines(*copy);
+            pages = PageCount(static_cast<int>(lines.size()));
+            const int page = std::min(ui.detailPage, pages - 1);
+            if (pages > 1) add("Text page " + std::to_string(page + 1) + " of " + std::to_string(pages));
+            std::string description;
+            for (int i = page * DetailRows; i < (page + 1) * DetailRows && i < static_cast<int>(lines.size()); ++i) {
+                if (!description.empty()) description += ' ';
+                description += lines[i];
+            }
+            add(description);
+            add("Wearers " + PrintableWearers(*copy));
+        } else if (ui.merchant >= 0 && (ui.page == Page::Sale || (ui.page == Page::Confirm && ui.action == Action::Sell))) {
+            const u32 payment = SaleQuote(*copy, ui.merchant).Total();
+            add("Payment " + Value(payment) + " rupees");
+            if (const char* reason = SaleBlockReason(*copy, Count(copy->base), payment)) add(reason);
+        } else if (offer) {
+            add("Price " + Value(Data().offers[ui.offer].price) + " rupees");
+        } else if (equip) {
+            const int slot = EquipSlot(copy->base);
+            add(Slots[slot]);
+            if (!EquipBlockReason(ui.fighter, *copy)) {
+                const auto* current = Worn(ui.fighter, slot);
+                if (current && current != copy) add("Will unequip " + std::string(Catalog[current->base].name));
+                if (Catalog[copy->base].twoHanded) {
+                    const auto* off = Worn(ui.fighter, TESS_OFF_HAND);
+                    if (off && off != current && off != copy) add("Will unequip " + std::string(Catalog[off->base].name));
+                }
+            }
+        }
+    }
+    if (ui.readingOffer) {
+        add(pages > 1 ? "Left or right for text. B back" : "B back");
+    } else if (ui.page == Page::Search) {
+        add(ui.filters.search.empty() ? "Empty search" : ui.filters.search);
+        add(ui.letter == 26 ? "Space" : std::string(1, static_cast<char>('a' + ui.letter)));
+        add("Directions choose a letter. A add. C-Left delete. R search");
+    } else {
+        if (ui.page == Page::Loadout && Recruited(ui.fighter)) add(FighterName(ui.fighter));
+        if (row) {
+            add(row->text);
+            if (row->blocked) add(row->blocked);
+        } else if (rows.empty()) {
+            add("No matches");
+        }
+        if (!row || !row->blocked || ui.status != row->blocked) add(ui.status);
+        if (ui.page == Page::Filters) add("Left or right changes the filter");
+        add(GearControlHint(row && !row->blocked, pages, accessory, equip));
+    }
+    text = VisibleEffect(std::move(text));
+    if (text == ui.spokenFocus) return;
+    ui.spokenFocus = text;
+    SohFileSelect_SpeakAppearance(ui.spokenFocus.c_str());
+}
+
 void DrawContent(GfxPrint& pr) {
     const auto rows = Choices();
     const auto* copy = Incoming();
@@ -744,29 +850,7 @@ void DrawContent(GfxPrint& pr) {
              std::to_string(ui.cursor + 1) + "/" + std::to_string(count), Ink::Muted);
     }
     if (!status.empty()) Text(pr, 20, comparison ? 205 : 197, status, Ink::Gold);
-    if (ui.page == Page::Groups) {
-        Text(pr, 20, 210, "A Open    C-Up Filters    B Back", Ink::Green);
-    } else if (ui.page == Page::Fighters || (ui.page == Page::Wearers && canChoose)) {
-        Text(pr, 20, controlsY, "A Select  Left/Right Page  B Back", Ink::Green);
-    } else if (ui.page == Page::Wearers) {
-        Text(pr, 20, controlsY, "Left/Right Page  B Back", Ink::Green);
-    } else if (ui.page == Page::Loadout) {
-        Text(pr, 20, controlsY, "A Open  Left/Right Fighter  B Back", Ink::Green);
-    } else if (ui.page == Page::Details && pages > 1) {
-        Text(pr, 20, controlsY, "Left/Right Text  A Select  B Back", Ink::Green);
-    } else if (ui.page == Page::Compare && (offer || ui.pending >= 0)) {
-        Text(pr, 20, controlsY, canChoose ? "A Pick C-Left Read C-Up List B Back" : "C-Left Read  C-Up List  B Back", Ink::Green);
-    } else if (ui.page == Page::Compare) {
-        const char* controls = "C-Up Wearers  B Back";
-        if (accessory) {
-            controls = canChoose ? "A Equip C-Down Slot C-Up List B Back" : "C-Down Slot  C-Up Wearers  B Back";
-        } else if (canChoose) {
-            controls = equip ? "A Equip  C-Up Wearers  B Back" : "A Choose  C-Up Wearers  B Back";
-        }
-        Text(pr, 20, controlsY, controls, Ink::Green);
-    } else {
-        Text(pr, 20, controlsY, "A Select    B Back", Ink::Green);
-    }
+    Text(pr, 20, controlsY, GearControlHint(canChoose, pages, accessory, equip), Ink::Green);
 }
 
 void Draw(PlayState* play) {
@@ -811,6 +895,7 @@ extern "C" bool Tesseract_UpdateGearMenu(PlayState* play) {
         return false;
     }
     Handle(play);
+    SpeakGearFocus(play->state.input[0]);
     return true;
 }
 
@@ -838,6 +923,7 @@ extern "C" s32 Tesseract_UpdateGearShop(PlayState* play, s16 shopkeeperType) {
     } else {
         Handle(play);
     }
+    SpeakGearFocus(input);
     input.press.button &= ~(BTN_A | BTN_B | BTN_START | BTN_CUP | BTN_CDOWN | BTN_CLEFT | BTN_CRIGHT |
                             BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT | BTN_R);
     return ui.open ? 1 : -1;

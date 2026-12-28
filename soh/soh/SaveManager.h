@@ -116,7 +116,7 @@ class SaveManager {
     // versions.
     void AddPostFunction(const std::string& name, PostFunc func);
 
-    void CopyZeldaFile(int from, int to);
+    bool CopyZeldaFile(int from, int to);
     void DeleteZeldaFile(int fileNum);
     bool IsRandoFile();
 
@@ -222,6 +222,7 @@ void Save_SaveFile(void);
 void Save_SaveSection(int sectionID);
 void Save_SaveGlobal(void);
 SaveFileMetaInfo* Save_GetSaveMetaInfo(int fileNum);
-void Save_CopyFile(int from, int to);
+int Save_CanCopyTo(int to);
+int Save_CopyFile(int from, int to);
 void Save_DeleteFile(int fileNum);
 #endif

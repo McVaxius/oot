@@ -198,7 +198,7 @@ void FileChoose_SelectCopyDest(GameState* thisx) {
         Audio_PlaySfxGeneral(NA_SE_SY_FSEL_CLOSE, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
                              &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
     } else if (CHECK_BTN_ANY(input->press.button, BTN_A | BTN_START)) {
-        if (!Save_GetSaveMetaInfo(this->buttonIndex)->valid) {
+        if (Save_CanCopyTo(this->buttonIndex)) {
             this->copyDestFileIndex = this->buttonIndex;
             this->nextTitleLabel = FS_TITLE_COPY_CONFIRM;
             this->actionTimer = 8;
@@ -391,8 +391,16 @@ void FileChoose_CopyConfirm(GameState* thisx) {
                              &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
     } else if (CHECK_BTN_ANY(input->press.button, BTN_A | BTN_START)) {
         dayTime = gSaveContext.dayTime;
-        Save_CopyFile(this->selectedFileIndex, this->copyDestFileIndex);
+        const int copied = Save_CopyFile(this->selectedFileIndex, this->copyDestFileIndex);
         gSaveContext.dayTime = dayTime;
+        if (!copied) {
+            this->actionTimer = 8;
+            this->nextTitleLabel = FS_TITLE_COPY_TO;
+            this->configMode = CM_RETURN_TO_COPY_DEST;
+            Audio_PlaySfxGeneral(NA_SE_SY_FSEL_ERROR, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
+                                 &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
+            return;
+        }
         this->fileInfoAlpha[this->copyDestFileIndex] = this->nameAlpha[this->copyDestFileIndex] = 0;
         this->nextTitleLabel = FS_TITLE_COPY_COMPLETE;
         this->actionTimer = 8;

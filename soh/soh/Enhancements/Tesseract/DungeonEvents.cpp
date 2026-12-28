@@ -768,6 +768,32 @@ void CommitChoice(PlayState* play, s8 choice) {
     }
 }
 
+void LeaveEvent(PlayState* play) {
+    auto& state = gSaveContext.ship.tesseract.dungeonEventState[current];
+    if (Is(Goblin) && !Participated(current)) state = Available;
+    if (state == Active && !Is(Delver) && !Is(Campsite)) {
+        Resolve(play, false);
+    } else {
+        RemoveActors();
+    }
+}
+
+// Warps can stop player updates before the room changes. Closing the game has no outgoing transfer.
+void CheckDeparture() {
+    PlayState* play = gPlayState;
+    if (current == NoEvent || !play || play->transitionTrigger != TRANS_TRIGGER_START ||
+        !gSaveContext.ship.tesseractEnabled || gSaveContext.gameMode != GAMEMODE_NORMAL) return;
+    const auto& warp = gSaveContext.respawn[RESPAWN_MODE_TOP];
+    if (gSaveContext.respawnFlag == RESPAWN_MODE_TOP + 1 && warp.entranceIndex == play->nextEntranceIndex &&
+        warp.entranceIndex >= 0 && warp.entranceIndex < ENTR_MAX &&
+        gEntranceTable[warp.entranceIndex].scene == play->sceneNum && warp.roomIndex == play->roomCtx.curRoom.num) {
+        Vec3f center;
+        if (EventPosition(play, current, center) &&
+            (current < ARRAY_COUNT(Rooms) || Close(warp.pos, center, 325.0f))) return;
+    }
+    LeaveEvent(play);
+}
+
 void Tick() {
     PlayState* play = gPlayState;
     if (!play || !gSaveContext.ship.tesseractEnabled || play->roomCtx.status) return;
@@ -778,16 +804,7 @@ void Tick() {
                            (current >= ARRAY_COUNT(Rooms) && !Is(Delver) && !Is(Campsite) &&
                             save.dungeonEventState[current] == Active && Tesseract_FieldActive(play) &&
                             !Close(GET_PLAYER(play)->actor.world.pos, activeCenter, 325.0f)));
-    if (leftArea) {
-        if ((Is(Goblin) && !Participated(current)) || save.dungeonEventState[current] == Available) {
-            save.dungeonEventState[current] = Available;
-            RemoveActors();
-        } else if (Is(Delver) || Is(Campsite)) {
-            RemoveActors();
-        } else {
-            Resolve(play, false);
-        }
-    }
+    if (leftArea) LeaveEvent(play);
     if (current != NoEvent && eventTalkAccepted && play->msgCtx.textId == EventTalk &&
         Message_GetState(&play->msgCtx) == TEXT_STATE_CHOICE && Message_ShouldAdvance(play)) {
         const u16 pressed = play->state.input[0].press.button;
@@ -812,7 +829,8 @@ void Tick() {
         auto& state = save.dungeonEventState[slot];
         Vec3f center;
         if (!EventPosition(play, slot, center)) {
-            if (i < ARRAY_COUNT(Rooms) && state == Active) {
+            // File Select reopens dungeons at the entrance. A live room departure was handled above.
+            if (i < ARRAY_COUNT(Rooms) && state == Active && play->sceneNum != LegacyRoom(slot).scene) {
                 state = slot == TESS_EVENT_FOREST_GOBLIN && !Participated(slot) ? Available : Lost;
             }
             continue;
@@ -844,6 +862,7 @@ void Tick() {
 void Register() {
     auto* gi = GameInteractor::Instance;
     gi->RegisterGameHook<GameInteractor::OnPlayerUpdate>(Tick);
+    gi->RegisterGameHook<GameInteractor::OnGameFrameUpdate>(CheckDeparture);
     gi->RegisterGameHook<GameInteractor::OnOpenText>([](u16* id, bool* loadDefault) {
         if (*id != EventTalk || current == NoEvent || !(Is(Cache) || Is(Delver) || Is(Campsite))) return;
         CustomMessage message(EventDialogue());

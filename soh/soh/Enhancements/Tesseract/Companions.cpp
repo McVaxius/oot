@@ -7839,13 +7839,14 @@ void DrawReefBubbles() {
         Matrix_Translate(pos.x, pos.y + height * 0.5f, pos.z, MTXMODE_NEW);
         Matrix_ReplaceRotation(&play->billboardMtxF);
         Matrix_Scale(radius, radius, 1.0f, MTXMODE_APPLY);
-        Gfx_SetupDL_25Xlu(gfx);
+        // Use the bubble's intensity as opacity. Setup 25 writes an opaque rectangle even on polyXlu.
+        Gfx_SetupDL_27Xlu(gfx);
         gSPMatrix(xlu++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
-        gSPClearGeometryMode(xlu++, G_LIGHTING | G_CULL_BOTH);
-        gSPTexture(xlu++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON);
-        gDPSetCombineMode(xlu++, G_CC_MODULATEIA_PRIM, G_CC_PASS2);
+        gSPClearGeometryMode(xlu++, G_CULL_BOTH);
+        gDPSetCombineLERP(xlu++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0,
+                         0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0);
         gDPSetPrimColor(xlu++, 0, 0, 108, 229, 255, 190);
-        gDPLoadTextureBlock(xlu++, gEffBubble1Tex, G_IM_FMT_IA, G_IM_SIZ_8b, 16, 16, 0,
+        gDPLoadTextureBlock(xlu++, gEffBubble1Tex, G_IM_FMT_I, G_IM_SIZ_8b, 16, 16, 0,
                             G_TX_CLAMP, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
         gSPVertex(xlu++, reinterpret_cast<uintptr_t>(quad), 4, 0);
         gSP2Triangles(xlu++, 0, 1, 2, 0, 0, 2, 3, 0);

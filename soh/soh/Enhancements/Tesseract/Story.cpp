@@ -29,6 +29,7 @@ extern "C" {
 #include "objects/object_gi_hammer/object_gi_hammer.h"
 #include "objects/object_gi_sword_1/object_gi_sword_1.h"
 #include "objects/object_xc/object_xc.h"
+#include "overlays/actors/ovl_Bg_Ice_Shelter/z_bg_ice_shelter.h"
 extern PlayState* gPlayState;
 float OTRGetAspectRatio(void);
 void Player_StartTalking(PlayState* play, Actor* actor);
@@ -172,6 +173,7 @@ Actor* speakers[TESS_RECRUIT_COUNT] = {};
 u64 talkCandidates;
 u8 bubbleOwner;
 u8 bubbleMeeting;
+unsigned bubbleWarning;
 unsigned bubbleTimer;
 RemarkPriority bubblePriority;
 FollowupRemark followup;
@@ -233,6 +235,7 @@ void ClearBubble() {
     }
     bubbleActor = bubbleSubject = nullptr;
     bubbleTimer = bubbleOwner = bubbleMeeting = 0;
+    bubbleWarning = 0;
     bubblePriority = RemarkPriority::Ambient;
     followup = {};
     longerRemark = nullptr;
@@ -788,7 +791,7 @@ void EnsureVisitor(PlayState* play) {
 
 Actor* Speaker(u8 recruit);
 void ContinuePartyRemark(PlayState* play);
-void RememberVisibleMeeting();
+void CommitVisibleDialogue();
 
 void OpenText(u16* id, bool* loadDefault) {
     if (!Campaign()) return;
@@ -965,7 +968,7 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnActorKill>(Forget);
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>(Forget);
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>(Reset);
-    gi->RegisterGameHook<GameInteractor::OnPlayDrawEnd>(RememberVisibleMeeting);
+    gi->RegisterGameHook<GameInteractor::OnPlayDrawEnd>(CommitVisibleDialogue);
     gi->RegisterGameHook<GameInteractor::OnSceneInit>([](s16) { Reset(); });
     gi->RegisterGameHook<GameInteractor::OnCameraState>([](PlayState* play) {
         const u64 candidates = talkCandidates;
@@ -1033,6 +1036,15 @@ constexpr unsigned PartyExchangeSeen = 1u << 8;
 constexpr unsigned TimelineMeetingSeen = 1u << 9;
 constexpr unsigned QuestRemarkSeen = 1u << 10;
 
+enum TimelineMemory : u8 {
+    DaruniaMeeting = 1u << 0,
+    MidoMeeting = 1u << 1,
+    DampeMeeting = 1u << 2,
+    NabooruMeeting = 1u << 3,
+    IngoMeeting = 1u << 4,
+    KingZoraMeeting = 1u << 5,
+};
+
 struct PartyExchange {
     s16 scene;
     u8 first;
@@ -1047,8 +1059,8 @@ constexpr PartyExchange exchanges[] = {
       "We all take turns.", "We used to leave one person at the gate. Now every patrol knows the way home." },
     { SCENE_LON_LON_RANCH, TESS_RECRUIT_MALON, TESS_RECRUIT_TALON, "Leave the gate open, Dad.",
       "I'll count them from here.", "The infield is quieter after dusk. That's when we count the horses." },
-    { SCENE_ZORAS_DOMAIN, TESS_RECRUIT_RUTO, TESS_RECRUIT_KING_ZORA, "Father, the water is moving again.",
-      "Then the ways will open.", "The water near the old stalls is the first to thaw. The upper route takes longer." },
+    { SCENE_ZORAS_DOMAIN, TESS_RECRUIT_RUTO, TESS_RECRUIT_KING_ZORA, "Father, the court can help again.",
+      "Keep the supply road clear.", "The ice is off the throne. Getting supplies back to the Domain will take longer." },
     { SCENE_GORON_CITY, TESS_RECRUIT_DARUNIA, TESS_RECRUIT_DARUNIAS_SON, "Ready for another lap, son?",
       "I'll take the inside bend!", "The inside bend is quicker. The outer path is the safe way down with company." },
     { SCENE_GRAVEYARD, TESS_RECRUIT_DAMPE, TESS_RECRUIT_CUCCO_LADY, "The path is quiet tonight.",
@@ -1059,6 +1071,16 @@ constexpr PartyExchange exchanges[] = {
       "The watch is settled.", "The guards here trade news at the end of each shift. The road is safer when they know who's out." },
 };
 
+bool RoyalCourtThawed(PlayState* play) {
+    if (!LINK_IS_ADULT || play->roomCtx.curRoom.num != 0 || !Flags_GetInfTable(INFTABLE_138)) return false;
+    for (Actor* ice = play->actorCtx.actorLists[ACTORCAT_BG].head; ice; ice = ice->next) {
+        if (ice->id == ACTOR_BG_ICE_SHELTER && ice->update && ((ice->params >> 8) & 7) == RED_ICE_KING_ZORA) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool SpeakMeeting(PlayState* play, Actor* actor, u8 recruit, Actor* subject, u8 meeting,
                   const char* call, const char* talk) {
     auto* player = GET_PLAYER(play);
@@ -1068,25 +1090,46 @@ bool SpeakMeeting(PlayState* play, Actor* actor, u8 recruit, Actor* subject, u8 
     return true;
 }
 
-void RememberVisibleMeeting() {
-    if (!bubbleMeeting || !Campaign()) return;
-    PlayState* play = gPlayState;
-    auto* player = GET_PLAYER(play);
-    if (!player || !LINK_IS_CHILD || !Free(play) || currentRoom != play->roomCtx.curRoom.num ||
-        !Tesseract_IsInParty(bubbleOwner) || !Visible(play, &player->actor, bubbleActor) ||
-        !Visible(play, bubbleActor, bubbleSubject) || bubbleActor->xyzDistToPlayerSq >= 440000.0f) return;
-
+bool DialogueAnchorVisible(PlayState* play, Actor* actor) {
+    if (actor->xyzDistToPlayerSq >= 440000.0f) return false;
     // Check the dialogue anchor against the same depth and viewport limits as the name tag.
-    Vec3f anchor = bubbleActor->world.pos;
-    anchor.y = std::max(anchor.y, bubbleActor->focus.pos.y) + BubbleOffset + 16;
+    Vec3f anchor = actor->world.pos;
+    anchor.y = std::max(anchor.y, actor->focus.pos.y) + BubbleOffset + 16;
     Vec3f projected{};
     float depth = 0.0f;
     SkinMatrix_Vec3fMtxFMultXYZW(&play->viewProjectionMtxF, &anchor, &projected, &depth);
     const auto& viewport = play->view.viewport;
     const float halfWidth = (viewport.rightX - viewport.leftX) * 0.5f;
     const float visibleHalfWidth = halfWidth * (OTRGetAspectRatio() / (4.0f / 3.0f));
-    if (depth <= 1.0f || projected.z < -depth || visibleHalfWidth <= 8.0f ||
-        ABS(projected.x) * halfWidth > (visibleHalfWidth + 8.0f) * depth) return;
+    return depth > 1.0f && projected.z >= -depth && visibleHalfWidth > 8.0f &&
+           ABS(projected.x) * halfWidth <= (visibleHalfWidth + 8.0f) * depth;
+}
+
+bool SpeakWarning(PlayState* play, Actor* actor, u8 recruit, Actor* subject, const char* call, const char* talk,
+                  unsigned seen, RemarkPriority priority = RemarkPriority::Warning) {
+    auto* player = GET_PLAYER(play);
+    if (!player || !Visible(play, &player->actor, actor) || !DialogueAnchorVisible(play, actor) ||
+        !Speak(actor, recruit, subject, call, talk, priority)) return false;
+    bubbleWarning = seen;
+    return true;
+}
+
+void CommitVisibleDialogue() {
+    if ((!bubbleMeeting && !bubbleWarning) || !Campaign()) return;
+    PlayState* play = gPlayState;
+    auto* player = GET_PLAYER(play);
+    if (!player || !Free(play) || currentRoom != play->roomCtx.curRoom.num || !Tesseract_IsInParty(bubbleOwner) ||
+        !Visible(play, &player->actor, bubbleActor) || !Visible(play, bubbleActor, bubbleSubject)) return;
+    if (!DialogueAnchorVisible(play, bubbleActor)) {
+        if (bubbleWarning) bubbleTimer = 0;
+        return;
+    }
+
+    if (bubbleWarning) {
+        roomEvents |= bubbleWarning;
+        bubbleWarning = 0;
+    }
+    if (!bubbleMeeting || !LINK_IS_CHILD) return;
 
     gSaveContext.ship.tesseract.witnessedMeetings |= bubbleMeeting;
     roomEvents |= TimelineMeetingSeen;
@@ -1100,15 +1143,20 @@ struct TimelineMeeting {
     u8 memory;
     const char* call;
     const char* talk;
+    s16 alternateScene = -1;
 };
 
 constexpr TimelineMeeting meetings[] = {
-    { SCENE_KOKIRI_FOREST, ACTOR_EN_MD, TESS_RECRUIT_MIDO, 1u << 1, "I remember that look.",
+    { SCENE_KOKIRI_FOREST, ACTOR_EN_MD, TESS_RECRUIT_MIDO, MidoMeeting, "I remember that look.",
       "That's me at the gate again. Leave him to his watch. He'll speak for himself." },
-    { SCENE_GRAVEYARD, ACTOR_EN_TK, TESS_RECRUIT_DAMPE, 1u << 2, "I used to carry that shovel.",
+    { SCENE_GRAVEYARD, ACTOR_EN_TK, TESS_RECRUIT_DAMPE, DampeMeeting, "I used to carry that shovel.",
       "He's still walking his rounds. Best put the light away and let him finish in peace." },
-    { SCENE_SPIRIT_TEMPLE, ACTOR_EN_NB, TESS_RECRUIT_NABOORU, 1u << 3, "I know why she's waiting.",
+    { SCENE_SPIRIT_TEMPLE, ACTOR_EN_NB, TESS_RECRUIT_NABOORU, NabooruMeeting, "I know why she's waiting.",
       "She has her own work here. Whatever I remember, let her make the choice this time." },
+    { SCENE_LON_LON_RANCH, ACTOR_EN_IN, TESS_RECRUIT_INGO, IngoMeeting, "I know that work.",
+      "That's me on the old shift. Let him finish his work before you ask him anything.", SCENE_STABLE },
+    { SCENE_ZORAS_DOMAIN, ACTOR_EN_KZ, TESS_RECRUIT_KING_ZORA, KingZoraMeeting, "I know that seat.",
+      "I sat there when you were this age. Let this court answer for itself." },
 };
 
 void ContinuePartyRemark(PlayState* play) {
@@ -1126,7 +1174,8 @@ bool ContextRemark(PlayState* play, Actor* actor, u8 recruit) {
     auto& save = gSaveContext.ship.tesseract;
     if (LINK_IS_CHILD && !(roomEvents & TimelineMeetingSeen)) {
         for (const auto& meeting : meetings) {
-            if (meeting.scene != play->sceneNum || meeting.recruit != recruit) continue;
+            if (meeting.recruit != recruit ||
+                (meeting.scene != play->sceneNum && meeting.alternateScene != play->sceneNum)) continue;
             for (Actor* native = play->actorCtx.actorLists[ACTORCAT_NPC].head; native; native = native->next) {
                 if (native->id != meeting.nativeActor || !Visible(play, actor, native)) continue;
                 const bool remembered = save.witnessedMeetings & meeting.memory;
@@ -1139,6 +1188,7 @@ bool ContextRemark(PlayState* play, Actor* actor, u8 recruit) {
     if (!(roomEvents & PartyExchangeSeen)) {
         for (const auto& exchange : exchanges) {
             if (exchange.scene != play->sceneNum || exchange.first != recruit) continue;
+            if (exchange.scene == SCENE_ZORAS_DOMAIN && !RoyalCourtThawed(play)) continue;
             Actor* other = Speaker(exchange.second);
             if (Visible(play, actor, other) && Speak(actor, recruit, other, exchange.call, exchange.talk,
                                                      RemarkPriority::Context)) {
@@ -1495,12 +1545,12 @@ extern "C" void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 
     }
     if (recruit == TESS_RECRUIT_DARUNIA && LINK_IS_CHILD && !danger) {
         auto& save = gSaveContext.ship.tesseract;
-        const bool remembered = save.witnessedMeetings & 1;
+        const bool remembered = save.witnessedMeetings & DaruniaMeeting;
         if (play->sceneNum == SCENE_GORON_CITY && !(roomEvents & TimelineMeetingSeen) && (!remembered || save.cycle)) {
             for (Actor* npc = play->actorCtx.actorLists[ACTORCAT_NPC].head; npc; npc = npc->next) {
                 if (npc->id != ACTOR_EN_DU || !Visible(play, actor, npc)) continue;
                 const char* line = remembered ? "There's that scowl again." : "That's me all right.";
-                if (SpeakMeeting(play, actor, recruit, npc, 1, line,
+                if (SpeakMeeting(play, actor, recruit, npc, DaruniaMeeting, line,
                                  "I know that scowl. Let him speak for himself, brother.")) return;
             }
         }
@@ -1524,19 +1574,15 @@ extern "C" void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 
             const s16 side = Actor_WorldYawTowardActor(sheik, e) - sheik->shape.rot.y;
             const s16 approach = Actor_WorldYawTowardActor(e, sheik) - e->world.rot.y;
             if (side < -0x1800 && side > -0x6000 && ABS((s32)approach) < 0x2600 && Visible(play, actor, e)) {
-                if (Speak(actor, recruit, e, "Sheik. On your left.", "The enemy was closing on your ally's left flank.",
-                          RemarkPriority::Warning)) {
-                    roomEvents |= 2;
-                    return;
-                }
+                if (SpeakWarning(play, actor, recruit, e, "Sheik. On your left.",
+                                 "The enemy was closing on your ally's left flank.", 2)) return;
             }
         }
     }
     if (danger && !(roomEvents & 4)) {
         Actor* enemy = GET_PLAYER(play)->focusActor;
-        if (enemy && (enemy->flags & ACTOR_FLAG_HOSTILE) && Visible(play, actor, enemy) &&
-            Speak(actor, recruit, enemy, Remarks[recruit].danger, Remarks[recruit].talk, RemarkPriority::Warning)) {
-            roomEvents |= 4;
+        if (enemy && (enemy->flags & ACTOR_FLAG_HOSTILE) && Visible(play, actor, enemy)) {
+            SpeakWarning(play, actor, recruit, enemy, Remarks[recruit].danger, Remarks[recruit].talk, 4);
         }
     } else if (!danger && actor->xzDistToPlayer < 150.0f && play->gameplayFrames > 45) {
         if (ContextRemark(play, actor, recruit)) return;
@@ -1549,8 +1595,8 @@ extern "C" void Tesseract_CompanionSawGuardBreak(PlayState* play, Actor* target)
     Actor* saria = Speaker(TESS_RECRUIT_SARIA);
     if (saria && Visible(play, saria, target)) {
         const char* line = gSaveContext.ship.tesseract.lead == TESS_LEAD_LINK ? "Now, Link!" : "Now, Linkle!";
-        if (Speak(saria, TESS_RECRUIT_SARIA, target, line, "The guard dropped just then. That's our opening.",
-                  RemarkPriority::Urgent)) roomEvents |= 8;
+        SpeakWarning(play, saria, TESS_RECRUIT_SARIA, target, line, "The guard dropped just then. That's our opening.",
+                     8, RemarkPriority::Urgent);
     }
 }
 
@@ -1584,10 +1630,8 @@ extern "C" void Tesseract_StoryNamedPack(PlayState* play, Actor* lead, bool swif
         const char* call = warning ? warning : swift ? "That one moves fast!" : "Watch its reach!";
         const char* response = warning ? nullptr : swift ? "The leader crosses the gap quickly. Keep space around you." :
                                                             "That leader has a long reach. Step outside its swing.";
-        if (actor && Visible(play, actor, lead) && Speak(actor, recruit, lead, call, response, RemarkPriority::Urgent)) {
-            roomEvents |= 16;
-            break;
-        }
+        if (actor && Visible(play, actor, lead) &&
+            SpeakWarning(play, actor, recruit, lead, call, response, 16, RemarkPriority::Urgent)) break;
     }
 }
 
@@ -1601,10 +1645,7 @@ extern "C" void Tesseract_StoryDungeonEvent(PlayState* play, Actor* subject, u8 
     for (u8 recruit : gSaveContext.ship.tesseract.activeParty) {
         Actor* speaker = Speaker(recruit);
         if (speaker && Visible(play, speaker, subject) &&
-            Speak(speaker, recruit, subject, calls[cue], replies[cue], RemarkPriority::Urgent)) {
-            roomEvents |= seen;
-            break;
-        }
+            SpeakWarning(play, speaker, recruit, subject, calls[cue], replies[cue], seen, RemarkPriority::Urgent)) break;
     }
 }
 

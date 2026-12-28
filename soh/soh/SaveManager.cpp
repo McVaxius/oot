@@ -3,11 +3,15 @@
 #include <fstream>
 #include <filesystem>
 #include <array>
+#include <cstdio>
 #include <mutex>
 #ifdef _WIN32
 #include <io.h>
-#elif !defined(__SWITCH__) && !defined(__WIIU__)
+#else
 #include <unistd.h>
+#endif
+#if defined(__SWITCH__) || defined(__WIIU__)
+#include <fcntl.h>
 #endif
 #include <spdlog/spdlog.h>
 #include <libultraship/bridge/consolevariablebridge.h>
@@ -2989,15 +2993,47 @@ void SaveManager::LoadStruct(const std::string& name, LoadStructFunc func) {
     }
 }
 
-void SaveManager::CopyZeldaFile(int from, int to) {
-    assert(std::filesystem::exists(GetFileName(from)));
-    DeleteZeldaFile(to);
-#if defined(__WIIU__) || defined(__SWITCH__)
-    copy_file(GetFileName(from).c_str(), GetFileName(to).c_str());
+bool SaveManager::CopyZeldaFile(int from, int to) {
+    std::lock_guard<std::mutex> guard(saveMtx);
+    if (from < 0 || from >= MaxFiles || from == to || !fileMetaInfo[from].valid || !CanCreateCampaign(to)) {
+        return false;
+    }
+
+    const auto destination = GetFileName(to);
+    std::error_code error;
+#if defined(__SWITCH__) || defined(__WIIU__)
+    // The console copy helper opens the destination for replacement. Copy must create it exclusively.
+    std::ifstream source(GetFileName(from), std::ios::binary);
+    if (!source) {
+        return false;
+    }
+    const int fd = open(destination.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
+    if (fd < 0) {
+        return false;
+    }
+    FILE* output = fdopen(fd, "wb");
+    if (!output) close(fd);
+
+    char buffer[4096];
+    bool written = output != nullptr;
+    while (source && written) {
+        source.read(buffer, sizeof(buffer));
+        const auto count = static_cast<size_t>(source.gcount());
+        written = fwrite(buffer, 1, count, output) == count;
+    }
+    if (!output || fclose(output) != 0 || !written || !source.eof() || source.bad()) {
+        std::filesystem::remove(destination, error);
+        return false;
+    }
 #else
-    std::filesystem::copy_file(GetFileName(from), GetFileName(to));
+    if (!std::filesystem::copy_file(GetFileName(from), destination, std::filesystem::copy_options::none, error) ||
+        error) {
+        return false;
+    }
 #endif
+
     fileMetaInfo[to] = fileMetaInfo[from];
+    return true;
 }
 
 void SaveManager::DeleteZeldaFile(int fileNum) {
@@ -3408,8 +3444,12 @@ extern "C" SaveFileMetaInfo* Save_GetSaveMetaInfo(int fileNum) {
     return &SaveManager::Instance->fileMetaInfo[fileNum];
 }
 
-extern "C" void Save_CopyFile(int from, int to) {
-    SaveManager::Instance->CopyZeldaFile(from, to);
+extern "C" int Save_CanCopyTo(int to) {
+    return SaveManager::Instance->CanCreateCampaign(to);
+}
+
+extern "C" int Save_CopyFile(int from, int to) {
+    return SaveManager::Instance->CopyZeldaFile(from, to);
 }
 
 extern "C" void Save_DeleteFile(int fileNum) {

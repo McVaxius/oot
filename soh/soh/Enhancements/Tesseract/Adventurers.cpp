@@ -226,7 +226,9 @@ const char* MarketCause(u8 region, u8 good, const TesseractRegionalMarket& marke
         return "Shipment lost";
     if (market.stock[good] == 0) return "Sold out";
     if (market.demand[good] >= 2) return "Local demand is high";
-    if (PartyState(region).job == Helped) return "The party returned with supplies";
+    if (PartyState(region).job == Helped) {
+        return Day() < PartyState(region).dueDay ? "Supplies on the way" : "The party returned with supplies";
+    }
     if (good == 0 && Tesseract_HasRecruit(regions[region].localRecruit)) return "Local quest improved supply";
     return "Regular supply";
 }
@@ -345,6 +347,7 @@ std::string JobTextFor(const Actor* actor) {
     const auto& record = regions[region];
     const auto& party = PartyState(region);
     if (party.job == Helped) {
+        if (Day() < party.dueDay) return "The party is on the way back with supplies. Check again at dawn.";
         if (region == 0) return std::string(record.helped) + "^The scouts also found an old campsite by the roots.";
         return record.helped;
     }
