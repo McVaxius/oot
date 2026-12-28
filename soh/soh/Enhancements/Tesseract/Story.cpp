@@ -1442,7 +1442,11 @@ extern "C" void Tesseract_CompleteStoryText(PlayState* play, u16 id, bool skippe
     if (id == QuestTalk) {
         const QuestDialogue dialogue = activeQuestDialogue;
         activeQuestDialogue = {};
-        if (!skipped && dialogue.actor && play->msgCtx.talkActor == dialogue.actor && dialogue.advance) {
+        if (!skipped && dialogue.actor && play->msgCtx.talkActor == dialogue.actor) {
+            if (!dialogue.advance) {
+                Tesseract_AcceptRecruitEncounter(play, dialogue.actor, dialogue.recruit, dialogue.step);
+                return;
+            }
             const auto* quest = QuestFor(dialogue.recruit);
             if (dialogue.step == TESS_RECRUIT_QUEST_HIDDEN) {
                 Tesseract_DiscoverRecruitQuest(play, dialogue.recruit);

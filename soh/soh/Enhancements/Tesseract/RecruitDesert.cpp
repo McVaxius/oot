@@ -124,11 +124,11 @@ constexpr Stage Stages[] = {
     { TESS_RECRUIT_SKULLTULA_FAMILY, 1, SCENE_HOUSE_OF_SKULLTULA, 0, Entrance, Task::Notice, Model::Guard,
       "A family's favor", "Someone has been freed. Follow the signs in the graveyard and look "
                           "for a trail marker." },
-    { TESS_RECRUIT_SKULLTULA_FAMILY, 2, SCENE_GRAVEYARD, 0, Entrance, Task::Trail, Model::Poe, "Family trail",
+    { TESS_RECRUIT_SKULLTULA_FAMILY, 2, SCENE_GRAVEYARD, AnyRoom, Entrance, Task::Trail, Model::Poe, "Family trail",
       "The glimmer will show where "
       "someone disappeared. Stay close "
       "through each turn." },
-    { TESS_RECRUIT_SKULLTULA_FAMILY, 3, SCENE_GRAVEYARD, 0, Entrance, Task::Protect, Model::Poe,
+    { TESS_RECRUIT_SKULLTULA_FAMILY, 3, SCENE_GRAVEYARD, AnyRoom, Entrance, Task::Protect, Model::Poe,
       "Free the trapped traveler", "Stay near the trapped traveler and beat the creature guarding the path." },
     { TESS_RECRUIT_SKULLTULA_FAMILY, 4, SCENE_HOUSE_OF_SKULLTULA, 0, Entrance, Task::Report, Model::Guard,
       "Family report", "You found our missing traveler. Let me watch for snares on your next "
@@ -621,7 +621,6 @@ void Update(Actor* actor, PlayState* play) {
     const auto role = static_cast<Role>(actor->params);
     if (role == Role::Contact) {
         const auto& stage = *encounter.stage;
-        if (play->msgCtx.talkActor == actor && play->msgCtx.msgMode != MSGMODE_NONE) encounter.pending = true;
         Tesseract_OfferRecruitQuestTalk(play, actor, stage.recruit, stage.step, stage.text, false);
     } else if (encounter.active && Tesseract_FieldActive(play)) {
         if (role == Role::Guide)
@@ -787,6 +786,11 @@ void Tick() {
         return;
     }
     if (encounter.pending) {
+        if (!encounter.stage || !encounter.contact || !encounter.contact->update ||
+            Tesseract_RecruitQuestStep(encounter.stage->recruit) != encounter.stage->step) {
+            ClearEncounter();
+            return;
+        }
         Begin(play);
         return;
     }
@@ -862,6 +866,15 @@ void Register() {
 static RegisterShipInitFunc registerRecruitment(Register);
 
 } // namespace
+
+extern "C" void Tesseract_AcceptRecruitEncounter(PlayState* play, Actor* contact, u8 recruit, u8 step) {
+    const Stage* stage = encounter.stage;
+    if (!play || !contact || encounter.contact != contact || !contact->update || !stage || encounter.active ||
+        stage->recruit != recruit || stage->step != step || Tesseract_RecruitQuestStep(recruit) != step ||
+        encounter.room != play->roomCtx.curRoom.num || !SameSite(play, *stage)) return;
+    // Begin on the first free update after the player confirms this encounter's instructions.
+    encounter.pending = true;
+}
 
 extern "C" Actor* Tesseract_RecruitEncounterFoe(PlayState* play, bool protectOnly) {
     Actor* foe = encounter.foe;

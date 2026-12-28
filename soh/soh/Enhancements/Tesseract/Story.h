@@ -27,6 +27,7 @@ void Tesseract_OfferRecruitQuestTalk(PlayState* play, Actor* actor, u8 recruit, 
 bool Tesseract_SpawnRecruitQuestSign(PlayState* play, u8 recruit, u8 expectedStep, Vec3f pos, s16 yaw, const char* text,
                                     bool advanceOnClose);
 Actor* Tesseract_FindRecruitQuestSign(PlayState* play, u8 recruit, u8 expectedStep);
+void Tesseract_AcceptRecruitEncounter(PlayState* play, Actor* contact, u8 recruit, u8 step);
 Actor* Tesseract_RecruitEncounterFoe(PlayState* play, bool protectOnly);
 bool Tesseract_RecruitFoeWindingUp(const Actor* actor);
 size_t Tesseract_GetRumorCount(void);
