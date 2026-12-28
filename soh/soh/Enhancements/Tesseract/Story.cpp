@@ -482,7 +482,7 @@ const char* MessageFor(u16 id) {
         case ForgeRequest: return "Brother, prove my blade in a real fight! Finish a Tektite with my sword. Ask a Great Fairy to bless my travel charm afterward.";
         case ForgeProof: return "That cut will do. Take the smith's charm to a Great Fairy and ask for her blessing.";
         case ForgeBlessing: return "The Great Fairy enchanted the travel charm. Return to its maker at the mountain summit.";
-        case ForgeJoin: return "Biggoron joined the party. You learned Two or more enemies close together. Use a wide cleave against a gathered group.";
+        case ForgeJoin: return "Let me come with you, brother. My wide cleave works well with the tactic Two or more enemies close together.";
         case MeetHero: return gSaveContext.ship.tesseract.lead == TESS_LEAD_LINK ?
             "I'm Linkle. Looks like we took different roads to get here. Let me take the next one with you!" :
             "I'm Link. We made it here from opposite directions. I'll walk the next stretch with you.";
@@ -1133,7 +1133,9 @@ void CommitVisibleDialogue() {
     }
     if (!bubbleMeeting || !LINK_IS_CHILD) return;
 
-    gSaveContext.ship.tesseract.witnessedMeetings |= bubbleMeeting;
+    auto& save = gSaveContext.ship.tesseract;
+    save.witnessedMeetings |= bubbleMeeting;
+    save.meetingsThisCycle |= bubbleMeeting;
     roomEvents |= TimelineMeetingSeen;
     bubbleMeeting = 0;
 }
@@ -1176,12 +1178,11 @@ bool ContextRemark(PlayState* play, Actor* actor, u8 recruit) {
     auto& save = gSaveContext.ship.tesseract;
     if (LINK_IS_CHILD && !(roomEvents & TimelineMeetingSeen)) {
         for (const auto& meeting : meetings) {
-            if (meeting.recruit != recruit ||
+            if (meeting.recruit != recruit || (save.meetingsThisCycle & meeting.memory) ||
                 (meeting.scene != play->sceneNum && meeting.alternateScene != play->sceneNum)) continue;
             for (Actor* native = play->actorCtx.actorLists[ACTORCAT_NPC].head; native; native = native->next) {
                 if (native->id != meeting.nativeActor || !Visible(play, actor, native)) continue;
                 const bool remembered = save.witnessedMeetings & meeting.memory;
-                if (remembered && !save.cycle) break;
                 const char* line = remembered ? "We've met here before." : meeting.call;
                 if (SpeakMeeting(play, actor, recruit, native, meeting.memory, line, meeting.talk)) return true;
             }
@@ -1459,6 +1460,7 @@ extern "C" void Tesseract_CompleteStoryText(PlayState* play, u16 id, bool skippe
             return;
         }
     }
+    if (skipped) return;
     if (id >= FirstLesson && id <= IceLesson && AtLesson(play, r.sheikStep) && id == FirstLesson + r.sheikStep) {
         ++r.sheikStep;
     } else if (id == TrialIntro && visitor && visitor->actor.params == TESS_RECRUIT_SHEIK && MeetingScene(play, TESS_RECRUIT_SHEIK)) {
@@ -1475,7 +1477,9 @@ extern "C" void Tesseract_CompleteStoryText(PlayState* play, u16 id, bool skippe
     } else if (id == ForgeRequest && gSaveContext.bgsFlag && !r.forgeStep) {
         r.forgeStep = 1;
     } else if (id == ForgeJoin && r.forgeStep == 3 && gSaveContext.bgsFlag) {
-        Tesseract_UnlockRecruit(TESS_RECRUIT_BIGGORON);
+        if (Tesseract_UnlockRecruit(TESS_RECRUIT_BIGGORON)) {
+            Notification::Emit({ .message = "Biggoron joined the party." });
+        }
     }
 }
 
@@ -1548,7 +1552,8 @@ extern "C" void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 
     if (recruit == TESS_RECRUIT_DARUNIA && LINK_IS_CHILD && !danger) {
         auto& save = gSaveContext.ship.tesseract;
         const bool remembered = save.witnessedMeetings & DaruniaMeeting;
-        if (play->sceneNum == SCENE_GORON_CITY && !(roomEvents & TimelineMeetingSeen) && (!remembered || save.cycle)) {
+        if (play->sceneNum == SCENE_GORON_CITY && !(roomEvents & TimelineMeetingSeen) &&
+            !(save.meetingsThisCycle & DaruniaMeeting)) {
             for (Actor* npc = play->actorCtx.actorLists[ACTORCAT_NPC].head; npc; npc = npc->next) {
                 if (npc->id != ACTOR_EN_DU || !Visible(play, actor, npc)) continue;
                 const char* line = remembered ? "There's that scowl again." : "That's me all right.";

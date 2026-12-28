@@ -207,6 +207,7 @@ void Tesseract_InheritCampaign(const TesseractCampaign* source) {
     memcpy(next.presets, source->presets, sizeof(next.presets));
     next.naviLook = source->naviLook;
     next.witnessedMeetings = source->witnessedMeetings;
+    next.meetingsThisCycle = 0;
     next.naviKnown = source->naviKnown;
     next.naviHeard = source->naviHeard;
     memcpy(next.activeParty, source->activeParty, sizeof(next.activeParty));

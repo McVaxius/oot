@@ -416,7 +416,8 @@ typedef struct {
     u8 tacticTargets[TESS_RECRUIT_COUNT][TESS_TACTIC_ROWS];
     u8 tacticActions[TESS_RECRUIT_COUNT][TESS_TACTIC_ROWS];
     u8 redPotionAssigned;
-    u8 reservedNaviLog[2]; // Preserve offsets of the following campaign state.
+    u8 meetingsThisCycle;
+    u8 reservedNaviLog; // Preserve offsets of the following campaign state.
     u8 sheikStep;
     u8 forgeStep;
     u8 witnessedMeetings;

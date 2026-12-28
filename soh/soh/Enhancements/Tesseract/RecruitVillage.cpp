@@ -170,8 +170,10 @@ bool Eligible(u8 recruit, u8 step) {
             return LINK_IS_ADULT && (Flags_GetItemGetInf(ITEMGETINF_30) ||
                    (trade >= ITEM_ODD_POTION && trade <= ITEM_CLAIM_CHECK));
         case TESS_RECRUIT_LAKESIDE_SCIENTIST:
-            // A saved request proves the delivery even if the Eyedrops expired or reverted on load.
-            return LINK_IS_ADULT && ((step >= TESS_RECRUIT_QUEST_DISCOVERED && step < TESS_RECRUIT_QUEST_COMPLETE) ||
+            // Only this cycle's quest record proves delivery after the Eyedrops revert.
+            // An inherited recruit also reports COMPLETE, but has no local quest record.
+            return LINK_IS_ADULT && ((step >= TESS_RECRUIT_QUEST_DISCOVERED &&
+                                      gSaveContext.ship.tesseract.recruitSteps[recruit] == step) ||
                                      (trade >= ITEM_EYEDROPS && trade <= ITEM_CLAIM_CHECK) || gSaveContext.bgsFlag ||
                                      Flags_GetRandomizerInf(RAND_INF_ADULT_TRADES_LH_TRADE_FROG));
         case TESS_RECRUIT_FISHING_POND_OWNER:
