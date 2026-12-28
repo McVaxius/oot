@@ -56,6 +56,8 @@ Every stage delivers its own playable UI, save behavior and readable feedback. S
 
 ### Windows verification so far
 
+The [Windows and Linux jobs for `87b0e2ad3`](https://github.com/McVaxius/oot/actions/runs/52235798312) both passed. The Windows archive and Linux AppImage contained the expected x86-64 executables and all 1,171 port resource entries. The only Windows resource differences from the local candidate were line endings in two shaders. Neither package contained a ROM, an extracted game archive, saves or personal settings. Gameplay results below use the local Windows builds. Clean package launches and the native Linux gameplay check remain open.
+
 | Check | Observed result | Scope |
 | --- | --- | --- |
 | Creation and upgrade | All eight checks passed on the first development build. OTESS saved Hero 9, UTESS saved Knight 7, and cancellation left its slot empty. A version 3 file kept its Legacy designation and earned roster after saving as version 5. | A fresh process showed both ranks, two saved presets and Rauru's level-locked Ward in row six. All three saves stayed byte-identical. |
@@ -72,6 +74,8 @@ Every stage delivers its own playable UI, save behavior and readable feedback. S
 | Recruitment at capacity | On `6c9dedea7`, Graveyard Talk recruited Dampé at 44→45 and recorded claim 121 once. Magic Grave Lantern #12 equipped in the off hand while Common Grave Spade #11 remained pending. | The cold save was byte-identical. The menu rejected locked #3, preserved the choice after cancellation and replaced #2 with the exact earned roll. Talking again gave the revisit line and no further award. |
 | Temple equipment | On `6c9dedea7`, the opposite hero could equip a plain Guard Hammer. Counterweight showed an affix restriction. Saria's Scout Bow showed both displaced copies in Compare and Confirm. | C-Down switched Field Bead to Accessory 2 and left Ranch Bell in Accessory 1. Both equipped copies persisted in the save. |
 | Linkle outfits | Adult Linkle wore Crimson and Moonweave on `6c9dedea7`. Moonweave cost 180 rupees once. The adult stats were unchanged. Returning the Master Sword preserved Crimson and restored the child Kokiri Sword. | Child Moonweave persisted after a cold reopen. The 90,503-byte save remained byte-identical. The Moonweave name touched the Worn label. The revised spacing needs a visual check. |
+| Ranch and field | On `87b0e2ad3`, adult Link accepted Orin’s job through Talk. The carters named the loading bay and the event remained fresh. The same-day Ranch merchant quoted 16 rupees for five nuts, 17 after a purchase and 16 after selling the bundle for 5. The last bundle rose to 20. | Empty stock, 15 nuts and 36 rupees persisted. Two ordinary Sun’s Songs crossed dawn. A fresh quote showed three bundles at 16. Buying one saved two bundles remaining, 20 nuts and 20 rupees. Other markets were unchanged. |
+| Payment refusal and XP | In a separate Ranch file with 15 rupees, the merchant refused a 16-rupee purchase. The save stayed byte-identical and the bag held zero nuts. | In Forest combat the active Hyrule Guard reached level 10 from level 9 with 40 XP. The lead earned two XP and reserves 16, 32 and 45 earned one each with no remainder. A fresh process has not rechecked those XP values. |
 
 ### Stage 0 · Campaign rules, compatibility and content allocation
 
