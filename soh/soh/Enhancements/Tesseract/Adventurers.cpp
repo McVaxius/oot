@@ -132,6 +132,7 @@ struct Contact {
     Actor actor;
     SkelAnime skeleton;
     bool animated;
+    bool restocked;
 };
 struct TradeQuote {
     u32 day = 0;
@@ -491,6 +492,7 @@ void ContactInit(Actor* actor, PlayState* play) {
                        animation, nullptr, nullptr, 0);
     }
     contact.animated = true;
+    contact.restocked = false;
     ActorShape_Init(&actor->shape, 0, ActorShadow_DrawCircle, 16.0f);
     Actor_SetScale(actor, pose.scale);
     Actor_SetFocus(actor, pose.focus);
@@ -556,9 +558,12 @@ void ContactUpdate(Actor* actor, PlayState* play) {
         auto& market = MarketState(region);
         const u32 previousDay = market.lastRestockDay;
         market = CurrentMarket(region);
+        // The day's delivery belongs to the market. Its conversation belongs to this visit.
+        if (previousDay && previousDay < market.lastRestockDay) contact.restocked = true;
         if (!market.stock[0] || (party.job == Failed && Day() < party.dueDay)) {
+            contact.restocked = false;
             Tesseract_StoryRegionalOutcome(play, actor, TESS_STORY_MARKET_SHORTAGE);
-        } else if (previousDay && previousDay < market.lastRestockDay) {
+        } else if (contact.restocked) {
             Tesseract_StoryRegionalOutcome(play, actor, TESS_STORY_MARKET_RESTOCKED);
         }
     }

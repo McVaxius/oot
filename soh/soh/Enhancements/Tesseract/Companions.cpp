@@ -3783,10 +3783,12 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             continue;
         }
         if (mastery && !ExpansionRecruit(id)) action = TESS_ACTION_SIGNATURE;
-        const bool recruitSupport = FieldAid(id, action, false) != RecruitAidKind::None;
+        const auto aidKind = FieldAid(id, action, false);
+        const bool recruitSupport = aidKind != RecruitAidKind::None;
         const bool needsSlow = tactic == TESS_TACTIC_ALLY_SLOWED;
+        const bool checksSlowAtRelease = aidKind == RecruitAidKind::Rally || aidKind == RecruitAidKind::Dispatch;
         const bool needsConceal = tactic == TESS_TACTIC_CONCEALED;
-        if (needsSlow && !FindRecruitAid(play, f, true).ally) continue;
+        if (needsSlow && !checksSlowAtRelease && !FindRecruitAid(play, f, true).ally) continue;
         if (needsConceal && !RecruitReveal(id, action)) continue;
         if (recruitSupport && !ReadyRecruitAid(play, f, action, lock)) continue;
         const bool rallyRetreat = id == TESS_RECRUIT_MALON && action == TESS_ACTION_L25;
@@ -3896,7 +3898,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
         if (event && event->category != ACTORCAT_ENEMY) consider(event);
         if (best) {
             if (!inspect) {
-                f.recruitSlowOrder = needsSlow;
+                f.recruitSlowOrder = needsSlow && !checksSlowAtRelease;
                 f.recruitRevealOrder = needsConceal;
                 if (focusedMarkLocked) *focusedMarkLocked = focusedMark && requiresLock;
                 if (interruptOrder && id == TESS_RECRUIT_SHEIK) {
@@ -4332,13 +4334,82 @@ void ShowRelease(Fighter& f) {
     ShowRelease(f, AttackGrip(f));
 }
 
+constexpr int EponaLimbCount = 46;
+constexpr int EponaRightHindHoof = 35;
+constexpr int EponaLeftHindHoof = 43;
+constexpr int EponaKickRecoveryTicks = 6;
+
+bool EponaHindKick(const Fighter& f, u8 action, bool burst) {
+    return f.kit->id == TESS_RECRUIT_EPONA && !burst && RecruitSignature(action) &&
+           f.skin.skelAnime.limbCount == EponaLimbCount + 1;
+}
+
+float EponaKickEase(float t) {
+    return t * t * (3.0f - 2.0f * t);
+}
+
+void PoseEponaHindKick(Vec3s* joints, float turn, float coil, float spring) {
+    // Turn around the actor origin while retaining the stock limb hierarchy.
+    const s16 yaw = static_cast<s16>(static_cast<s32>(std::lround(turn * 65536.0f)));
+    const float x = joints[0].x;
+    const float z = joints[0].z;
+    const float cosine = Math_CosS(yaw);
+    const float sine = Math_SinS(yaw);
+    joints[0].x = static_cast<s16>(std::lround(cosine * x + sine * z));
+    joints[0].y += static_cast<s16>(std::lround(1000.0f * spring - 125.0f * coil));
+    joints[0].z = static_cast<s16>(std::lround(cosine * z - sine * x + 1000.0f * spring));
+    joints[1].y += yaw;
+
+    // Joint-table entries for the two rear hips, knees, hocks and hooves.
+    constexpr struct {
+        int right, left;
+        s16 folded, extended;
+    } rearLeg[] = {
+        { 32, 40, -31000, -8500 },
+        { 33, 41,  22600, -1000 },
+        { 34, 42, -15500,  1000 },
+        { 35, 43,   5600,  2000 },
+    };
+    for (const auto& joint : rearLeg) {
+        for (const int index : { joint.right, joint.left }) {
+            s16& angle = joints[index].z;
+            angle += static_cast<s16>(std::lround((joint.folded - angle) * coil +
+                                                 (joint.extended - angle) * spring));
+        }
+    }
+}
+
+int LastFrame(const char* clip);
+int ContactFrame(const char* clip, int last);
+
+Vec3f EponaKickContact(Fighter& f) {
+    std::array<Vec3s, EponaLimbCount + 1> joints{};
+    auto* clip = (AnimationHeader*)f.kit->strike;
+    SkelAnime_GetFrameData(clip, ContactFrame(f.kit->strike, LastFrame(f.kit->strike)),
+                           EponaLimbCount + 1, joints.data());
+    PoseEponaHindKick(joints.data(), 0.5f, 0.0f, 1.0f);
+
+    Skin skin = f.skin;
+    skin.skelAnime.jointTable = joints.data();
+    std::array<MtxF, EponaLimbCount> limbMatrices{};
+    Skin_ApplyAnimTransformations(&skin, limbMatrices.data(), &f.actor, true);
+    const auto& right = limbMatrices[EponaRightHindHoof];
+    const auto& left = limbMatrices[EponaLeftHindHoof];
+    Vec3f midpoint{ (right.xw + left.xw) * 0.5f, (right.yw + left.yw) * 0.5f,
+                    (right.zw + left.zw) * 0.5f };
+    Vec3f world{};
+    SkinMatrix_Vec3fMtxFMultXYZ(&skin.mtx, &midpoint, &world);
+    return world;
+}
+
 void SubmitHit(PlayState* play, Fighter& f, Vec3f pos, int radius,
-               StrikeBearing bearing = StrikeBearing::Unknown) {
+               StrikeBearing bearing = StrikeBearing::Unknown, int halfHeight = 0) {
     if (bearing != StrikeBearing::Projectile) ShowRelease(f);
+    if (!halfHeight) halfHeight = radius;
     auto& dim = f.attack.dim;
     dim.radius = radius;
-    dim.height = radius * 2;
-    dim.pos = { static_cast<s16>(pos.x), static_cast<s16>(pos.y - radius), static_cast<s16>(pos.z) };
+    dim.height = halfHeight * 2;
+    dim.pos = { static_cast<s16>(pos.x), static_cast<s16>(pos.y - halfHeight), static_cast<s16>(pos.z) };
     f.attack.base.atFlags |= AT_ON;
     const s32 slot = CollisionCheck_SetAT(play, &play->colChkCtx, &f.attack.base);
     f.strikeBearing = slot >= 0 ? bearing : StrikeBearing::Unknown;
@@ -5401,6 +5472,17 @@ void Fire(PlayState* play, Fighter& f) {
         LaunchShot(play, f, from, aim, CounterpartFocusSpeed);
         return;
     }
+    if (EponaHindKick(f, f.action, f.burst)) {
+        f.actor.shape.rot.y = Actor_WorldYawTowardActor(&f.actor, f.target);
+        const Vec3f hooves = EponaKickContact(f);
+        constexpr int Radius = 25;
+        constexpr int HalfHeight = 9;
+        Vec3f hit = hooves;
+        hit.y = std::clamp(hit.y, from.y - Radius + HalfHeight, from.y + Radius - HalfHeight);
+        SubmitHit(play, f, hit, Radius, StrikeBearing::Melee, HalfHeight);
+        Spark(play, hooves, f.kit->color);
+        return;
+    }
     if (f.kit->range < 100) {
         if (id == TESS_RECRUIT_COUNTERPART) {
             static f32 linkPitch = 1.0f, linklePitch = 1.122462f;
@@ -6093,6 +6175,16 @@ void Animate(Fighter& f, PlayState* play) {
     if (animation.blendTicks) {
         SkelAnime_InterpFrameTable(limbCount, joints, joints, previous, animation.blendTicks-- / (BlendTicks + 1.0f));
     }
+    if (EponaHindKick(f, f.action, f.burst) && f.windup && sample.clip == f.kit->strike) {
+        const float turn = 1.0f - static_cast<float>(f.windup) / f.poseWindup;
+        const float coil = std::clamp((turn - 0.3f) / 0.7f, 0.0f, 1.0f);
+        PoseEponaHindKick(joints, 0.5f * EponaKickEase(turn), EponaKickEase(coil), 0.0f);
+    } else if (animation.releaseClip && sample.clip == f.kit->strike &&
+               EponaHindKick(f, animation.releaseAction, animation.releaseBurst)) {
+        const float age = static_cast<float>(animation.releaseAge - 1) / EponaKickRecoveryTicks;
+        const float settle = EponaKickEase(std::clamp(age, 0.0f, 1.0f));
+        PoseEponaHindKick(joints, 0.5f + 0.5f * settle, 0.0f, 1.0f - settle);
+    }
     f.pose = sample.clip;
     animation.grip = sample.grip;
     const float stride = sample.clip == f.kit->idle && f.kit->walk == f.kit->idle
@@ -6338,7 +6430,7 @@ void Fight(PlayState* play, Fighter& f) {
         TickCuccoRush(play, f);
         return;
     }
-    if (IsRecruitGuard(f) && f.guarding) {
+    if (f.guarding && (IsRecruitGuard(f) || f.kit->id == TESS_RECRUIT_KING_ZORA)) {
         const u8 id = f.kit->id;
         if ((id == TESS_RECRUIT_TALON || id == TESS_RECRUIT_PIERRE) && !f.recruitGuardUsed &&
             !Tesseract_TrialRunning() && RecruitGuardReady(play, f) &&
@@ -9926,21 +10018,34 @@ extern "C" void Tesseract_FieldOrder(bool focus, bool regroup) {
     }
 }
 
-extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
-    if (id >= TESS_RECRUIT_COUNT || !FieldActive(play) || !active[id] || !Tesseract_IsInParty(id)) {
+extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id, const char** blocked) {
+    const auto refuse = [blocked](const char* reason) {
+        if (blocked) *blocked = reason;
         return false;
+    };
+    if (id >= TESS_RECRUIT_COUNT || !FieldActive(play) || !active[id] || !Tesseract_IsInParty(id)) {
+        return refuse("Ally unavailable. Charge kept.");
     }
     Fighter& f = *active[id];
     Actor* foe = GET_PLAYER(play)->focusActor;
     TesseractFighterSheet sheet{};
+    if (f.down || !Tesseract_GetFighterSheet(id, &sheet) || !sheet.currentHp)
+        return refuse("Ally down. Charge kept.");
+    if (f.actionStagger || f.flight) return refuse("Ally busy. Charge kept.");
+    if (f.actor.room != play->roomCtx.curRoom.num) return refuse("Regroup first. Charge kept.");
+    if (!foe) return refuse("Lock on first. Charge kept.");
     const float range = ExpansionRecruit(id) ? WindstepNeedleRange(play, f, foe, TESS_ACTION_SIGNATURE) : f.kit->range;
-    if (f.down || f.actionStagger || f.flight || f.actor.room != play->roomCtx.curRoom.num ||
-        !CanReachRecruitAction(play, f, foe, range, TESS_ACTION_SIGNATURE) ||
-        !Tesseract_GetFighterSheet(id, &sheet) || sheet.currentHp == 0) {
-        return false;
+    if (!CanReachRecruitAction(play, f, foe, range, TESS_ACTION_SIGNATURE)) {
+        if (!Tesseract_FieldCanTarget(play, foe)) return refuse("Choose a foe. Charge kept.");
+        Vec3f from = Origin(f);
+        return refuse(Math_Vec3f_DistXYZ(&from, &foe->focus.pos) > range
+                          ? "Beyond ally reach. Charge kept." : "Path blocked. Charge kept.");
     }
-    if (FieldAid(id, TESS_ACTION_SIGNATURE, true) != RecruitAidKind::None &&
-        !ReadyRecruitAid(play, f, TESS_ACTION_SIGNATURE, foe, true)) return false;
+    const auto aid = FieldAid(id, TESS_ACTION_SIGNATURE, true);
+    if (aid != RecruitAidKind::None && !ReadyRecruitAid(play, f, TESS_ACTION_SIGNATURE, foe, true)) {
+        return refuse(aid == RecruitAidKind::Swarm ? "Can't stun target. Charge kept."
+                                                   : "No eligible ally. Charge kept.");
+    }
     ShadowPassRoute route{};
     if (id == TESS_RECRUIT_IMPA && (f.recovery || IsShadowPass(f) || !FindShadowPass(play, f, foe, route))) {
         return false;
@@ -10655,12 +10760,27 @@ bool ResolveRecruitProtection(PlayState* play, const Collider& attack, const Col
         strike.toucher.damage <= body.bumper.defense || !attack.actor->update ||
         (attack.actor->room >= 0 && attack.actor->room != play->roomCtx.curRoom.num)) return false;
     auto* link = GET_PLAYER(play);
-    const bool lead = receiver.actor == &link->actor;
-    const u8 recipient = lead ? TESS_RECRUIT_NONE : Tesseract_FieldFighterId(receiver.actor);
-    if (lead ? (&receiver != &link->cylinder.base || &body != &link->cylinder.info || link->invincibilityTimer ||
-                (link->stateFlags1 & PLAYER_STATE1_SHIELDING)) :
-               (recipient >= TESS_RECRUIT_COUNT || &receiver != &active[recipient]->body.base ||
-                &body != &active[recipient]->body.info)) return false;
+    u8 recipient = TESS_RECRUIT_NONE;
+    if (receiver.actor == &link->actor) {
+        if (&receiver != &link->cylinder.base || &body != &link->cylinder.info || link->invincibilityTimer ||
+            (link->stateFlags1 & PLAYER_STATE1_SHIELDING)) return false;
+    } else {
+        recipient = Tesseract_FieldFighterId(receiver.actor);
+        if (recipient < TESS_RECRUIT_COUNT) {
+            if (&receiver != &active[recipient]->body.base || &body != &active[recipient]->body.info) return false;
+        } else {
+            // Pilot allies register a native damage cylinder outside the field fighter array.
+            if (receiver.shape != COLSHAPE_CYLINDER ||
+                &body != &reinterpret_cast<const ColliderCylinder&>(receiver).info) return false;
+            for (u8 pilot : { TESS_RECRUIT_SARIA, TESS_RECRUIT_DARUNIA }) {
+                if (Tesseract_PilotAlly(pilot) == receiver.actor && LivingAlly(play, pilot) == receiver.actor) {
+                    recipient = pilot;
+                    break;
+                }
+            }
+            if (recipient >= TESS_RECRUIT_COUNT) return false;
+        }
+    }
     for (const u8 id : { TESS_RECRUIT_ZORA_SHOPKEEPER, TESS_RECRUIT_KING_ZORA, TESS_RECRUIT_LAKESIDE_SCIENTIST }) {
         Fighter* source = active[id];
         if (!source) continue;

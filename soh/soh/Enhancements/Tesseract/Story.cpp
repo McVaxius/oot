@@ -14,6 +14,7 @@
 #include "soh/SaveManager.h"
 #include "soh/ShipInit.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <cfloat>
 #include <cstring>
@@ -29,6 +30,7 @@ extern "C" {
 #include "objects/object_gi_sword_1/object_gi_sword_1.h"
 #include "objects/object_xc/object_xc.h"
 extern PlayState* gPlayState;
+float OTRGetAspectRatio(void);
 void Player_StartTalking(PlayState* play, Actor* actor);
 }
 
@@ -169,6 +171,7 @@ Actor* bubbleSubject;
 Actor* speakers[TESS_RECRUIT_COUNT] = {};
 u64 talkCandidates;
 u8 bubbleOwner;
+u8 bubbleMeeting;
 unsigned bubbleTimer;
 RemarkPriority bubblePriority;
 FollowupRemark followup;
@@ -177,6 +180,7 @@ unsigned roomEvents;
 u64 witnessMask;
 s16 currentRoom = -1;
 constexpr char BubbleTag[] = "TesseractPartyDialogue";
+constexpr int BubbleOffset = 8;
 constexpr char DrillTag[] = "TesseractPractice";
 
 bool Campaign() {
@@ -228,7 +232,7 @@ void ClearBubble() {
         NameTag_RemoveAllByTag(BubbleTag);
     }
     bubbleActor = bubbleSubject = nullptr;
-    bubbleTimer = bubbleOwner = 0;
+    bubbleTimer = bubbleOwner = bubbleMeeting = 0;
     bubblePriority = RemarkPriority::Ambient;
     followup = {};
     longerRemark = nullptr;
@@ -244,7 +248,7 @@ bool Speak(Actor* actor, u8 recruit, Actor* subject, const char* shortText, cons
     bubblePriority = priority;
     bubbleTimer = 75;
     longerRemark = longText;
-    NameTag_RegisterForActorWithOptions(actor, shortText, { BubbleTag, 8, { 249, 240, 198, 255 }, true, true });
+    NameTag_RegisterForActorWithOptions(actor, shortText, { BubbleTag, BubbleOffset, { 249, 240, 198, 255 }, true, true });
     return true;
 }
 
@@ -784,6 +788,7 @@ void EnsureVisitor(PlayState* play) {
 
 Actor* Speaker(u8 recruit);
 void ContinuePartyRemark(PlayState* play);
+void RememberVisibleMeeting();
 
 void OpenText(u16* id, bool* loadDefault) {
     if (!Campaign()) return;
@@ -960,6 +965,7 @@ void Register() {
     gi->RegisterGameHook<GameInteractor::OnActorKill>(Forget);
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>(Forget);
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>(Reset);
+    gi->RegisterGameHook<GameInteractor::OnPlayDrawEnd>(RememberVisibleMeeting);
     gi->RegisterGameHook<GameInteractor::OnSceneInit>([](s16) { Reset(); });
     gi->RegisterGameHook<GameInteractor::OnCameraState>([](PlayState* play) {
         const u64 candidates = talkCandidates;
@@ -1053,6 +1059,40 @@ constexpr PartyExchange exchanges[] = {
       "The watch is settled.", "The guards here trade news at the end of each shift. The road is safer when they know who's out." },
 };
 
+bool SpeakMeeting(PlayState* play, Actor* actor, u8 recruit, Actor* subject, u8 meeting,
+                  const char* call, const char* talk) {
+    auto* player = GET_PLAYER(play);
+    if (!player || !Visible(play, &player->actor, actor) ||
+        !Speak(actor, recruit, subject, call, talk, RemarkPriority::Context)) return false;
+    bubbleMeeting = meeting;
+    return true;
+}
+
+void RememberVisibleMeeting() {
+    if (!bubbleMeeting || !Campaign()) return;
+    PlayState* play = gPlayState;
+    auto* player = GET_PLAYER(play);
+    if (!player || !LINK_IS_CHILD || !Free(play) || currentRoom != play->roomCtx.curRoom.num ||
+        !Tesseract_IsInParty(bubbleOwner) || !Visible(play, &player->actor, bubbleActor) ||
+        !Visible(play, bubbleActor, bubbleSubject) || bubbleActor->xyzDistToPlayerSq >= 440000.0f) return;
+
+    // Check the dialogue anchor against the same depth and viewport limits as the name tag.
+    Vec3f anchor = bubbleActor->world.pos;
+    anchor.y = std::max(anchor.y, bubbleActor->focus.pos.y) + BubbleOffset + 16;
+    Vec3f projected{};
+    float depth = 0.0f;
+    SkinMatrix_Vec3fMtxFMultXYZW(&play->viewProjectionMtxF, &anchor, &projected, &depth);
+    const auto& viewport = play->view.viewport;
+    const float halfWidth = (viewport.rightX - viewport.leftX) * 0.5f;
+    const float visibleHalfWidth = halfWidth * (OTRGetAspectRatio() / (4.0f / 3.0f));
+    if (depth <= 1.0f || projected.z < -depth || visibleHalfWidth <= 8.0f ||
+        ABS(projected.x) * halfWidth > (visibleHalfWidth + 8.0f) * depth) return;
+
+    gSaveContext.ship.tesseract.witnessedMeetings |= bubbleMeeting;
+    roomEvents |= TimelineMeetingSeen;
+    bubbleMeeting = 0;
+}
+
 struct TimelineMeeting {
     s16 scene;
     s16 nativeActor;
@@ -1092,11 +1132,7 @@ bool ContextRemark(PlayState* play, Actor* actor, u8 recruit) {
                 const bool remembered = save.witnessedMeetings & meeting.memory;
                 if (remembered && !save.cycle) break;
                 const char* line = remembered ? "We've met here before." : meeting.call;
-                if (Speak(actor, recruit, native, line, meeting.talk, RemarkPriority::Context)) {
-                    save.witnessedMeetings |= meeting.memory;
-                    roomEvents |= TimelineMeetingSeen;
-                    return true;
-                }
+                if (SpeakMeeting(play, actor, recruit, native, meeting.memory, line, meeting.talk)) return true;
             }
         }
     }
@@ -1464,12 +1500,8 @@ extern "C" void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 
             for (Actor* npc = play->actorCtx.actorLists[ACTORCAT_NPC].head; npc; npc = npc->next) {
                 if (npc->id != ACTOR_EN_DU || !Visible(play, actor, npc)) continue;
                 const char* line = remembered ? "There's that scowl again." : "That's me all right.";
-                if (Speak(actor, recruit, npc, line, "I know that scowl. Let him speak for himself, brother.",
-                          RemarkPriority::Context)) {
-                    save.witnessedMeetings |= 1;
-                    roomEvents |= TimelineMeetingSeen;
-                    return;
-                }
+                if (SpeakMeeting(play, actor, recruit, npc, 1, line,
+                                 "I know that scowl. Let him speak for himself, brother.")) return;
             }
         }
         if (!(roomEvents & 1) && play->sceneNum == SCENE_DEATH_MOUNTAIN_TRAIL &&
@@ -1588,7 +1620,7 @@ extern "C" void Tesseract_StoryRegionalOutcome(PlayState* play, Actor* subject, 
     if (roomEvents & seen) return;
     for (u8 recruit : gSaveContext.ship.tesseract.activeParty) {
         Actor* actor = Speaker(recruit);
-        if (actor && Visible(play, actor, subject) &&
+        if (actor && Visible(play, &GET_PLAYER(play)->actor, actor) && Visible(play, actor, subject) &&
             Speak(actor, recruit, subject, calls[cue], replies[cue], RemarkPriority::Context)) {
             roomEvents |= seen;
             break;

@@ -88,7 +88,7 @@ u8 Tesseract_FirstThroughDamageBonus(Actor* actor);
 bool Tesseract_NaviMarked(const Actor* target);
 bool Tesseract_DrawNaviForm(PlayState* play, Actor* fairy);
 void Tesseract_FieldOrder(bool focus, bool regroup);
-bool Tesseract_StartFieldBurst(PlayState* play, u8 fighter);
+bool Tesseract_StartFieldBurst(PlayState* play, u8 fighter, const char** blocked);
 bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
                             const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f* hit);
 bool Tesseract_FieldBreaksGuard(PlayState* play, const Collider* attack, Actor* receiver);

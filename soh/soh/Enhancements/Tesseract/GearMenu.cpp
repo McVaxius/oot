@@ -23,6 +23,9 @@ struct Filters {
 };
 struct Screen {
     bool open = false, selling = false;
+    bool readingOffer = false;
+    int detailPage = 0;
+    int previousRow[static_cast<int>(Page::Confirm) + 1]{};
     int merchant = -1;
     Page page = Page::Home, detailOrigin = Page::Copies, compareOrigin = Page::Details, afterConfirm = Page::Details;
     Page groupsOrigin = Page::Home, wearersOrigin = Page::Details;
@@ -67,7 +70,13 @@ const char* EquipBlockReason(int fighter, const TesseractGearCopy& copy) {
     if (!Eligible(fighter, copy)) return "Affix restricted for this fighter";
     return nullptr;
 }
-void Go(Page p) { ui.page=p; ui.cursor=0; ui.status.clear(); }
+void Go(Page p) {
+    ui.previousRow[static_cast<int>(ui.page)] = ui.cursor;
+    ui.page = p;
+    ui.cursor = ui.detailPage = 0;
+    ui.readingOffer = false;
+    ui.status.clear();
+}
 int Wrap(int x,int n) { return n ? (x+n)%n : 0; }
 bool IsAccessory(int slot) { return slot==TESS_ACCESSORY_ONE || slot==TESS_ACCESSORY_TWO; }
 int EquipSlot(u8 base) {
@@ -94,6 +103,47 @@ int FilterEffect(int effect) {
     }
 }
 
+// Gear can roll before its intended wearer joins. Search the same text that the player can read.
+std::string VisibleEffect(std::string text) {
+    const auto word = [](unsigned char ch) { return std::isalnum(ch) || ch == '_'; };
+    for (u8 id : { TESS_RECRUIT_RAURU, TESS_RECRUIT_SARIA, TESS_RECRUIT_DARUNIA, TESS_RECRUIT_RUTO,
+                   TESS_RECRUIT_IMPA, TESS_RECRUIT_NABOORU, TESS_RECRUIT_SHEIK, TESS_RECRUIT_BIGGORON,
+                   TESS_RECRUIT_NAVI, TESS_RECRUIT_DAMPE }) {
+        if (Recruited(id)) continue;
+        const std::string_view name = FighterName(id);
+        size_t at = 0;
+        while ((at = text.find(name, at)) != std::string::npos) {
+            const size_t end = at + name.size();
+            if ((at && word(text[at - 1])) || (end < text.size() && word(text[end]))) {
+                at = end;
+            } else {
+                text.replace(at, name.size(), "???");
+                at += 3;
+            }
+        }
+    }
+    return text;
+}
+
+constexpr int DetailRows = 5;
+std::vector<std::string> DetailLines(const TesseractGearCopy& copy) {
+    const std::string text = VisibleEffect(Detail(copy));
+    std::vector<std::string> lines;
+    for (size_t at = 0; at < text.size();) {
+        size_t end = std::min(text.size(), at + 34);
+        if (end < text.size()) {
+            const size_t space = text.rfind(' ', end);
+            if (space != std::string::npos && space > at) end = space;
+        }
+        lines.emplace_back(text, at, end - at);
+        at = end;
+        while (at < text.size() && text[at] == ' ') ++at;
+    }
+    return lines;
+}
+
+int PageCount(int lines) { return std::max(1, (lines + DetailRows - 1) / DetailRows); }
+
 bool Match(const TesseractGearCopy& c) {
     auto& f=ui.filters;
     if (!c.id || (f.slot && Catalog[c.base].slot!=f.slot-1 && !(IsAccessory(Catalog[c.base].slot)&&IsAccessory(f.slot-1)))) return false;
@@ -112,7 +162,7 @@ bool Match(const TesseractGearCopy& c) {
     }
     if ((f.protection==1&&!c.locked)||(f.protection==2&&!c.wearer)||(f.protection==3&&(c.locked||c.wearer))) return false;
     return f.search.empty() || Fold(Catalog[c.base].name).find(f.search) != std::string::npos ||
-           Fold(Detail(c)).find(f.search) != std::string::npos;
+           Fold(VisibleEffect(Detail(c))).find(f.search) != std::string::npos;
 }
 std::string CopyLabel(const TesseractGearCopy& c) {
     std::string s="#"+std::to_string(c.id)+" "+Tiers[Tier(c)];
@@ -177,7 +227,7 @@ Rows Choices() {
             add("Search: "+(f.search.empty()?std::string("Any"):f.search),0);
             add("Slot: "+std::string(f.slot ? Slots[f.slot-1] : "Any"),1);
             add("Fighter: "+std::string(f.fighter ? FighterName(f.fighter-1):"Any"),2);
-            add("Affix: "+std::string(f.effect ? Effects[f.effect] : "Any"),3);
+            add("Affix: " + VisibleEffect(f.effect ? Effects[f.effect] : "Any"), 3);
             add("Tier: "+std::string(f.tier ? Tiers[f.tier-1] : "Any"),4);
             add("Status: "+std::string(Protection[f.protection]),5);add("Sort: "+std::string(Orders[f.sort]),6);
             add("Clear filters",7);break;
@@ -236,21 +286,26 @@ int NextFighter(int f,int direction) {
 void Confirm(Action action,Page after) {
     ui.action=action;ui.afterConfirm=after;Go(Page::Confirm);
 }
+void ReturnTo(Page page) {
+    Go(page);
+    const int last = std::max(0, static_cast<int>(Choices().size()) - 1);
+    ui.cursor = std::clamp(ui.previousRow[static_cast<int>(page)], 0, last);
+}
 void Back() {
     switch (ui.page) {
         case Page::Home:ui.open=false;break;
-        case Page::Groups:ui.selling=false;Go(ui.groupsOrigin);break;
+        case Page::Groups:ui.selling=false;ReturnTo(ui.groupsOrigin);break;
         case Page::Pending:case Page::Offers:case Page::Fighters:
-            ui.pending=ui.offer=-1;ui.selling=false;Go(Page::Home);break;
+            ui.pending=ui.offer=-1;ui.selling=false;ReturnTo(Page::Home);break;
         case Page::Loadout:OpenFighterList(Page::Fighters);break;
-        case Page::Copies:Go(Page::Groups);break;
-        case Page::Filters:Go(Page::Groups);break;
-        case Page::Search:Go(Page::Filters);break;
-        case Page::Details:Go(ui.detailOrigin);break;
-        case Page::Wearers:Go(ui.wearersOrigin);break;
-        case Page::Compare:Go(ui.compareOrigin);break;
-        case Page::Sale:Go(Page::Details);break;
-        case Page::Confirm:Go(ui.afterConfirm);break;
+        case Page::Copies:ReturnTo(Page::Groups);break;
+        case Page::Filters:ReturnTo(Page::Groups);break;
+        case Page::Search:ReturnTo(Page::Filters);break;
+        case Page::Details:ReturnTo(ui.detailOrigin);break;
+        case Page::Wearers:ReturnTo(ui.wearersOrigin);break;
+        case Page::Compare:ReturnTo(ui.compareOrigin);break;
+        case Page::Sale:ReturnTo(Page::Details);break;
+        case Page::Confirm:ReturnTo(ui.afterConfirm);break;
     }
 }
 void AdjustFilter(int row,int dir) {
@@ -357,7 +412,23 @@ void Handle(PlayState* play) {
                  (p&BTN_DUP || (in.cur.stick_y > 28 && in.prev.stick_y <= 28)) ? -1 : 0;
     int horiz=(p&BTN_DRIGHT || (in.cur.stick_x > 28 && in.prev.stick_x <= 28)) ? 1 :
               (p&BTN_DLEFT || (in.cur.stick_x < -28 && in.prev.stick_x >= -28)) ? -1 : 0;
+    if (ui.readingOffer && (p & (BTN_B | BTN_CLEFT))) {
+        ui.readingOffer = false;
+        ui.detailPage = 0;
+        return;
+    }
     if (p&BTN_B) {Back();return;}
+    if (ui.page == Page::Compare && (ui.offer >= 0 || ui.pending >= 0) && (p & BTN_CLEFT)) {
+        ui.readingOffer = true;
+        return;
+    }
+    if (ui.readingOffer || (ui.page == Page::Details && horiz)) {
+        if (const auto* copy = Incoming(); copy && horiz) {
+            const int pages = PageCount(static_cast<int>(DetailLines(*copy).size()));
+            ui.detailPage = Wrap(ui.detailPage + horiz, pages);
+        }
+        return;
+    }
     if (ui.page==Page::Search) {
         if (horiz||vertical) ui.letter=Wrap(ui.letter+horiz+vertical,27);
         else if (p&BTN_A && ui.filters.search.size()<SearchLength) ui.filters.search+=ui.letter==26?' ':char('a'+ui.letter);
@@ -418,7 +489,7 @@ constexpr int CompareLeftX = 16;
 constexpr int CompareRightX = 164;
 constexpr int CompareHeadingY = 34;
 constexpr int CompareItemY = 44;
-constexpr int EquipColumnEndY = 172;
+constexpr int CompareColumnEndY = 172;
 
 void CompareAffix(GfxPrint& pr, int x, int& y, int tier, std::string_view value, const char* name, int endY) {
     if (endY && y >= endY) return;
@@ -470,19 +541,19 @@ int CopyColumn(GfxPrint& pr, int x, const TesseractGearCopy* c, int endY) {
     int y = CompareItemY + 3 * CompareLineHeight;
     const int detailEndY = endY ? endY - CompareLineHeight : 0;
     if (const char* name = PrefixName(*c)) {
-        CompareAffix(pr, x, y, PrefixTier(*c), PrefixValue(*c), name, detailEndY);
+        CompareAffix(pr, x, y, PrefixTier(*c), VisibleEffect(PrefixValue(*c)), name, detailEndY);
     }
     if (const char* name = SuffixName(*c)) {
-        CompareAffix(pr, x, y, SuffixTier(*c), CompareSuffixValue(*c), name, detailEndY);
+        CompareAffix(pr, x, y, SuffixTier(*c), VisibleEffect(CompareSuffixValue(*c)), name, detailEndY);
     }
     for (int i = 0; i < 3 && c->affix[i]; ++i) {
         const bool last = i == 2 || !c->affix[i + 1];
         const char* name = last && c->tier[i] == 6 ? ArtifactName(*c) : nullptr;
-        const auto value = AffixValue(*c, i);
+        const auto value = VisibleEffect(AffixValue(*c, i));
         if (!value.empty()) CompareAffix(pr, x, y, c->tier[i], value, name, detailEndY);
     }
     if (const char* power = BasePower(c->base)) {
-        Lines(pr, x, y, power, CompareColumnChars, Ink::Green, CompareLineHeight, detailEndY);
+        Lines(pr, x, y, VisibleEffect(power), CompareColumnChars, Ink::Green, CompareLineHeight, detailEndY);
     }
     if (detailEndY && y >= detailEndY) {
         Text(pr, x, y, "More in Details", Ink::Muted);
@@ -552,10 +623,27 @@ void DrawContent(GfxPrint& pr) {
         status = selected->blocked;
     }
 
-    Text(pr, 19, 21, Title(), Ink::Gold);
+    Text(pr, 19, 21, ui.readingOffer ? "Gear details" : Title(), Ink::Gold);
     const std::string balance = "Rupees " + Value(Tesseract_GetRupees());
     Text(pr, 301 - 8 * static_cast<int>(balance.size()), comparison ? 21 : 34, balance, Ink::Green);
-    if (ui.page == Page::Home && ui.merchant >= 0) {
+    int pages = 1;
+    if ((ui.page == Page::Details || ui.readingOffer) && copy) {
+        Text(pr, 20, 48, Catalog[copy->base].name, Ink::Gold);
+        Text(pr, 20, 62, CopyLabel(*copy), Ink::Green);
+        const auto lines = DetailLines(*copy);
+        pages = PageCount(static_cast<int>(lines.size()));
+        const int first = std::min(ui.detailPage, pages - 1) * DetailRows;
+        for (int i = 0; i < DetailRows && first + i < static_cast<int>(lines.size()); ++i)
+            Text(pr, 20, 76 + 10 * i, lines[first + i]);
+        Text(pr, 20, 126, "Wearers " + PrintableWearers(*copy), Ink::Green);
+        if (Data().questBase[copy->base]) Text(pr, 20, 136, "Quest sale minimum 1", Ink::Muted);
+        if (pages > 1) Text(pr, 242, 48, std::to_string(first / DetailRows + 1) + "/" + std::to_string(pages), Ink::Gold);
+        if (ui.readingOffer) {
+            Text(pr, 20, 210, pages > 1 ? "Left/Right Text    B Back" : "B Back", Ink::Green);
+            return;
+        }
+        rowY = 146;
+    } else if (ui.page == Page::Home && ui.merchant >= 0) {
         const auto& preference = Preferences[ui.merchant];
         Text(pr, 20, 43, std::string(preference.family) + " / " + Effects[preference.affix], Ink::Green);
     } else if (ui.page == Page::Search) {
@@ -611,14 +699,13 @@ void DrawContent(GfxPrint& pr) {
         else if (offHand) heading = "Will unequip";
         else if (equipBlocked) heading = "Unavailable";
         Text(pr, CompareRightX, CompareHeadingY, heading, Ink::Gold);
-        const int columnEndY = equip ? EquipColumnEndY : 0;
-        const int incomingEnd = CopyColumn(pr, CompareLeftX, copy, columnEndY);
+        const int incomingEnd = CopyColumn(pr, CompareLeftX, copy, CompareColumnEndY);
         int replacementEnd = CompareItemY;
         if (offHand) {
             if (other && other != copy) DrawUnequippedCopy(pr, replacementEnd, *other);
             DrawUnequippedCopy(pr, replacementEnd, *offHand);
         } else if (!equipBlocked) {
-            replacementEnd = CopyColumn(pr, CompareRightX, other, columnEndY);
+            replacementEnd = CopyColumn(pr, CompareRightX, other, CompareColumnEndY);
         }
         const int columnsEnd = std::max(incomingEnd, replacementEnd);
         if (offer) {
@@ -633,14 +720,6 @@ void DrawContent(GfxPrint& pr) {
         } else {
             rowY = std::max(149, columnsEnd + 6);
         }
-    } else if (ui.page == Page::Details && copy) {
-        Text(pr, 20, 48, Catalog[copy->base].name, Ink::Gold);
-        Text(pr, 20, 62, CopyLabel(*copy), Ink::Green);
-        int detailY = 76;
-        Lines(pr, 20, detailY, Detail(*copy), 34);
-        Lines(pr, 20, detailY, "Wearers " + PrintableWearers(*copy), 34, Ink::Green);
-        if (Data().questBase[copy->base]) Text(pr, 20, detailY, "Quest sale minimum 1", Ink::Muted);
-        rowY = std::max(121, detailY + 12);
     } else if (ui.page == Page::Loadout) {
         Text(pr, 20, 43, FighterName(ui.fighter), Ink::Green);
         Text(pr, 252, 43, ui.fighter == TESS_RECRUIT_NONE || Tesseract_IsInParty(ui.fighter) ? "Active" : "Reserve",
@@ -661,7 +740,7 @@ void DrawContent(GfxPrint& pr) {
     if (rows.empty() && ui.page != Page::Search) Text(pr, 20, rowY, "No matches", Ink::Muted);
     const int controlsY = comparison ? 216 : 210;
     if (count > 1 && capacity < count) {
-        Text(pr, comparison ? 268 : 256, comparison ? controlsY : 187,
+        Text(pr, comparison ? 262 : 256, comparison ? 205 : 187,
              std::to_string(ui.cursor + 1) + "/" + std::to_string(count), Ink::Muted);
     }
     if (!status.empty()) Text(pr, 20, comparison ? 205 : 197, status, Ink::Gold);
@@ -673,6 +752,10 @@ void DrawContent(GfxPrint& pr) {
         Text(pr, 20, controlsY, "Left/Right Page  B Back", Ink::Green);
     } else if (ui.page == Page::Loadout) {
         Text(pr, 20, controlsY, "A Open  Left/Right Fighter  B Back", Ink::Green);
+    } else if (ui.page == Page::Details && pages > 1) {
+        Text(pr, 20, controlsY, "Left/Right Text  A Select  B Back", Ink::Green);
+    } else if (ui.page == Page::Compare && (offer || ui.pending >= 0)) {
+        Text(pr, 20, controlsY, canChoose ? "A Pick C-Left Read C-Up List B Back" : "C-Left Read  C-Up List  B Back", Ink::Green);
     } else if (ui.page == Page::Compare) {
         const char* controls = "C-Up Wearers  B Back";
         if (accessory) {

@@ -887,7 +887,7 @@ void DrawWardrobe(GfxPrint& printer, const Choices& choices) {
             const int y = 61 + 15 * outfit;
             const char* name = Tesseract_OutfitName(outfit);
             Row(printer, y, name ? name : "Unavailable", menu.cursor == outfit);
-            if (outfit == data.outfit) Text(printer, 146, y, "Worn", Ink::Sage);
+            if (outfit == data.outfit) Text(printer, 160, y, "Worn", Ink::Sage);
         }
         const u8 outfit = static_cast<u8>(menu.cursor);
         if (!OutfitOwned(outfit)) {
@@ -1502,9 +1502,9 @@ bool CanCommand(PlayState* play) {
            !(GET_PLAYER(play)->stateFlags2 & PLAYER_STATE2_CRAWLING);
 }
 
-void BurstResult(bool committed) {
+void BurstResult(bool committed, const char* blocked = nullptr) {
     bursts.heroRequested = false;
-    bursts.feedback = committed ? "Burst released" : "No opening. Charge retained.";
+    bursts.feedback = committed ? "Burst released" : blocked ? blocked : "No opening. Charge retained.";
     bursts.feedbackTicks = 24;
     bursts.open = !committed;
 }
@@ -1647,6 +1647,7 @@ extern "C" void Tesseract_BurstInput(PlayState* play, Player* player, Input* inp
         Choices choices = ActiveFighters();
         int step = static_cast<int>((pressed & BTN_DDOWN) != 0) - static_cast<int>((pressed & BTN_DUP) != 0);
         bursts.selected = Wrap(bursts.selected + step, choices.count);
+        if (step) bursts.feedbackTicks = 0;
         bursts.consume |= pressed & (BTN_DDOWN | BTN_DUP | BTN_A | BTN_B | BTN_DRIGHT);
         if (pressed & (BTN_B | BTN_DRIGHT)) {
             bursts.open = false;
@@ -1659,11 +1660,12 @@ extern "C" void Tesseract_BurstInput(PlayState* play, Player* player, Input* inp
             } else if (id == 0) {
                 bursts.heroRequested = true;
             } else {
+                const char* blocked = nullptr;
                 const bool committed = (id == TESS_RECRUIT_DARUNIA || id == TESS_RECRUIT_SARIA)
                                            ? Tesseract_StartPilotBurst(play, id)
-                                           : Tesseract_StartFieldBurst(play, id);
+                                           : Tesseract_StartFieldBurst(play, id, &blocked);
                 if (committed) Tesseract_CreatureBurstCommitted(play, id);
-                BurstResult(committed);
+                BurstResult(committed, blocked);
             }
         }
     }
