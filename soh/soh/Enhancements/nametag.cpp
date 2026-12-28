@@ -87,7 +87,55 @@ extern "C" void NameTag_PositionPackBar(Actor* actor, float* x, float* y) {
     }
 }
 
-void DrawNameTag(PlayState* play, NameTag* nameTag) {
+// A recruit encounter has one objective, one party remark and up to two Zora role labels.
+// Their anchors can all hit the same HUD inset in a close camera view.
+struct PartyLabelLayout {
+    struct Box {
+        float left, right, top, bottom;
+    };
+    Box placed[4];
+    int count = 0;
+    bool hasObjective = false;
+
+    float Place(float center, float halfWidth, float height, float preferred, float first, float last) {
+        // The guard counter and timer occupy y=65..73. Leave their row clear during recruitment.
+        if (hasObjective) first = std::min(last, std::max(first, 75.0f + height));
+        const float start = std::clamp(preferred, first, last);
+        float best = start;
+        float leastOverlap = height * (count + 1);
+        auto consider = [&](float bottom) {
+            if (bottom < first || bottom > last) return;
+            float overlap = 0.0f;
+            for (int i = 0; i < count; ++i) {
+                const auto& other = placed[i];
+                if (center + halfWidth <= other.left || center - halfWidth >= other.right) continue;
+                const float topEdge = std::max(bottom - height, other.top - 1.0f);
+                overlap += std::max(0.0f, std::min(bottom, other.bottom + 1.0f) - topEdge);
+            }
+            if (overlap < leastOverlap || (overlap == leastOverlap && fabsf(bottom - start) < fabsf(best - start))) {
+                best = bottom;
+                leastOverlap = overlap;
+            }
+        };
+        consider(start);
+        if (leastOverlap > 0.0f) {
+            consider(first);
+            consider(last);
+        }
+        for (int i = 0; i < count; ++i) {
+            consider(placed[i].top - 1.0f);
+            consider(placed[i].bottom + 1.0f + height);
+        }
+        if (count < 4) placed[count++] = { center - halfWidth, center + halfWidth, best - height, best };
+        return best;
+    }
+};
+
+static bool IsRecruitLabel(const NameTag& label) {
+    return label.tag && strcmp(label.tag, "TesseractDesertRecruit") == 0;
+}
+
+static void DrawNameTag(PlayState* play, NameTag* nameTag, PartyLabelLayout& partyLabels) {
     nameTag->barY = 0.0f;
     nameTag->packHalfWidth = 0.0f;
     if (nameTag->actor == nullptr || nameTag->actor->draw == nullptr || !nameTag->actor->isDrawn ||
@@ -183,7 +231,13 @@ void DrawNameTag(PlayState* play, NameTag* nameTag) {
                 }
             }
         }
-        offsetY = (screenY - std::clamp(preferredBottom, insetTop, insetBottom)) / unitsY;
+        float labelBottom = std::clamp(preferredBottom, insetTop, insetBottom);
+        if (IsRecruitLabel(*nameTag) || (nameTag->tag && (strcmp(nameTag->tag, "TesseractZoraRole") == 0 ||
+                                                         strcmp(nameTag->tag, "TesseractPartyDialogue") == 0))) {
+            labelBottom = partyLabels.Place(screenX + offsetX * unitsX, halfTagWidth, tagHeight, labelBottom,
+                                             insetTop, insetBottom);
+        }
+        offsetY = (screenY - labelBottom) / unitsY;
         textboxPadding = 4.0f;
 
         // Keep the uncustomized actor bar beside the name, above the effect and the targeting triangles.
@@ -296,6 +350,9 @@ void DrawNameTags() {
 
     bool zbufferEnabled = false;
 
+    PartyLabelLayout partyLabels;
+    partyLabels.hasObjective = std::any_of(nameTags.begin(), nameTags.end(), IsRecruitLabel);
+
     // Add all the name tags
     for (auto& nameTag : nameTags) {
         // Toggle ZBuffer mode based on last state and next tag
@@ -309,7 +366,7 @@ void DrawNameTags() {
             }
         }
 
-        DrawNameTag(gPlayState, &nameTag);
+        DrawNameTag(gPlayState, &nameTag, partyLabels);
     }
 
     // End the display list buffer
