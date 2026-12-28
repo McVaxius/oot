@@ -480,6 +480,10 @@ void FileChoose_UpdateMainMenu(GameState* thisx) {
     if (CHECK_BTN_ALL(input->press.button, BTN_START) || CHECK_BTN_ALL(input->press.button, BTN_A)) {
         if (this->buttonIndex <= FS_BTN_MAIN_FILE_3) {
             if (!Save_GetSaveMetaInfo(this->buttonIndex)->valid) {
+                if (!Save_IsSlotFree(this->buttonIndex)) {
+                    Sfx_PlaySfxCentered(NA_SE_SY_FSEL_ERROR);
+                    return;
+                }
                 Audio_PlaySfxGeneral(NA_SE_SY_FSEL_DECIDE_L, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
                                      &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
                 this->prevConfigMode = this->configMode;
@@ -1068,7 +1072,26 @@ static void FileChoose_EnterTesseractSeed(FileChooseContext* this) {
     FileChoose_AnnounceTesseractSeed(this);
 }
 
-void FileChoose_TesseractSaveFailed(FileChooseContext* this) {
+void FileChoose_CancelNameEntry(FileChooseContext* this) {
+    if (this->prevConfigMode == CM_QUEST_MENU) {
+        this->configMode = CM_NAME_ENTRY_TO_QUEST_MENU;
+    } else if (this->prevConfigMode == CM_SETTINGS_MENU) {
+        this->configMode = CM_NAME_ENTRY_TO_SETTINGS_MENU;
+    } else {
+        this->configMode = CM_NAME_ENTRY_TO_MAIN;
+    }
+    this->prevConfigMode = CM_NAME_ENTRY;
+    sLastCharIndex = -1;
+    CVarSetInteger(CVAR_GENERAL("OnFileSelectNameEntry"), 0);
+}
+
+void FileChoose_SaveFailed(FileChooseContext* this) {
+    if (this->questType[this->buttonIndex] != QUEST_TESSERACT) {
+        FileChoose_CancelNameEntry(this);
+        return;
+    }
+    this->configMode = CM_NAME_ENTRY_TO_SETTINGS_MENU;
+    CVarSetInteger(CVAR_GENERAL("OnFileSelectNameEntry"), 0);
     Tesseract_DiscardPreset();
     Tesseract_RefreshClearFiles(this->buttonIndex);
     this->tesseractSourceSlot = -1;

@@ -99,7 +99,7 @@ class SaveManager {
     void LoadFile(int fileNum);
     bool SaveFile_Exist(int fileNum);
     bool ReadClearedCampaign(int slot, TesseractCampaign& campaign, TesseractRepeatablePending* repeatable = nullptr);
-    bool CanCreateCampaign(int slot);
+    bool IsSlotFree(int slot);
     void ThreadPoolWait();
 
     // Adds a function that is called when we are intializing a save, including when we are loading a save.
@@ -222,7 +222,7 @@ void Save_SaveFile(void);
 void Save_SaveSection(int sectionID);
 void Save_SaveGlobal(void);
 SaveFileMetaInfo* Save_GetSaveMetaInfo(int fileNum);
-int Save_CanCopyTo(int to);
+int Save_IsSlotFree(int slot);
 int Save_CopyFile(int from, int to);
 void Save_DeleteFile(int fileNum);
 #endif

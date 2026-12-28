@@ -232,6 +232,11 @@ bool Sram_InitSave(FileChooseContext* fileChooseCtx) {
     u16* ptr;
     u16 checksum;
 
+    if (!Save_IsSlotFree(fileChooseCtx->buttonIndex)) {
+        return false;
+    }
+    gSaveContext.fileNum = fileChooseCtx->buttonIndex;
+
     u8 currentQuest = fileChooseCtx->questType[fileChooseCtx->buttonIndex];
     bool tesseract = currentQuest == QUEST_TESSERACT;
     bool nextCycle = tesseract && fileChooseCtx->tesseractSourceSlot >= 0;
@@ -285,7 +290,8 @@ bool Sram_InitSave(FileChooseContext* fileChooseCtx) {
 
     Save_SaveFile();
     SaveManager_ThreadPoolWait();
-    return !tesseract || Tesseract_CampaignSaved(fileChooseCtx->buttonIndex);
+    return tesseract ? Tesseract_CampaignSaved(fileChooseCtx->buttonIndex) :
+                       Save_GetSaveMetaInfo(fileChooseCtx->buttonIndex)->valid;
 }
 
 void Sram_InitSram(GameState* gameState) {

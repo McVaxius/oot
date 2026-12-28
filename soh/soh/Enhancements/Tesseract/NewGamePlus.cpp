@@ -52,13 +52,6 @@ bool SaveManager::ReadClearedCampaign(int slot, TesseractCampaign& campaign, Tes
     }
 }
 
-bool SaveManager::CanCreateCampaign(int slot) {
-    if (slot < 0 || slot >= MaxFiles || fileMetaInfo[slot].valid) return false;
-    std::error_code error;
-    const bool exists = std::filesystem::exists(GetFileName(slot), error);
-    return !error && !exists;
-}
-
 extern "C" void Tesseract_RefreshClearFiles(int destination) {
     auto* saves = SaveManager::Instance;
     setupActive = true;
@@ -159,7 +152,7 @@ extern "C" const char* Tesseract_CurrentSeedText() {
 extern "C" bool Tesseract_PrepareFirstCampaign(int destination, u8 lead, u8 outfit, u8 mode, const char* seed,
                                                const TesseractDifficulty* difficulty) {
     if (outfit >= TESS_STARTING_OUTFIT_COUNT || mode >= TESS_MODE_COUNT || !Tesseract_ValidSeed(seed) ||
-        !SaveManager::Instance->CanCreateCampaign(destination)) {
+        !SaveManager::Instance->IsSlotFree(destination)) {
         return false;
     }
     if (!difficulty || difficulty->version != 1) return false;
@@ -177,7 +170,7 @@ extern "C" bool Tesseract_PrepareNewCycle(int source, int destination, u8 lead, 
     TesseractCampaign cleared{};
     TesseractRepeatablePending sourceData;
     if (source == destination || !Tesseract_IsClearSource(source) || !Tesseract_SeedReady(seed) ||
-        !saves->CanCreateCampaign(destination) || !saves->ReadClearedCampaign(source, cleared, &sourceData)) return false;
+        !saves->IsSlotFree(destination) || !saves->ReadClearedCampaign(source, cleared, &sourceData)) return false;
     if (outfit >= TESS_OUTFIT_COUNT || !(cleared.ownedOutfits & (1u << outfit))) return false;
     if (cleared.rupees != previews[source].rupees || cleared.cycle != previews[source].cycle ||
         cleared.mode != previews[source].mode || cleared.lead != previews[source].lead ||

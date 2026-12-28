@@ -216,7 +216,8 @@ void FileChoose_ExitEraseToMain(GameState* thisx);
 void FileChoose_UpdateKeyboardCursor(GameState* thisx);
 void FileChoose_StartNameEntry(GameState* thisx);
 void FileChoose_StartNameEntryFromMenu(FileChooseContext* fileChooseContext);
-void FileChoose_TesseractSaveFailed(FileChooseContext* fileChooseContext);
+void FileChoose_CancelNameEntry(FileChooseContext* fileChooseContext);
+void FileChoose_SaveFailed(FileChooseContext* fileChooseContext);
 
 // Helpers for the scrolling option lists in the boss rush, randomizer and speedrun menus.
 // Fades in the menu text and bobs the scroll arrows. Call once per frame.

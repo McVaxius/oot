@@ -546,16 +546,7 @@ void FileChoose_DrawNameEntryNES(GameState* thisx) {
                 this->newFileNameCharCount--;
                 if (this->newFileNameCharCount < 0) {
                     this->newFileNameCharCount = 0;
-                    if (this->prevConfigMode == CM_QUEST_MENU) {
-                        this->configMode = CM_NAME_ENTRY_TO_QUEST_MENU;
-                    } else if (this->prevConfigMode == CM_SETTINGS_MENU) {
-                        this->configMode = CM_NAME_ENTRY_TO_SETTINGS_MENU;
-                    } else {
-                        this->configMode = CM_NAME_ENTRY_TO_MAIN;
-                    }
-                    this->prevConfigMode = CM_NAME_ENTRY;
-                    sLastCharIndex = -1;
-                    CVarSetInteger(CVAR_GENERAL("OnFileSelectNameEntry"), 0);
+                    FileChoose_CancelNameEntry(this);
                 } else {
                     for (i = this->newFileNameCharCount; i < 7; i++) {
                         filename[i] = filename[i + 1];
@@ -705,14 +696,11 @@ void FileChoose_DrawNameEntryNES(GameState* thisx) {
                                 Audio_PlaySfxGeneral(NA_SE_SY_FSEL_DECIDE_L, &gSfxDefaultPos, 4,
                                                      &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale,
                                                      &gSfxDefaultReverb);
-                                gSaveContext.fileNum = this->buttonIndex;
                                 dayTime = ((void)0, gSaveContext.dayTime);
                                 if (!Sram_InitSave(this)) {
                                     gSaveContext.dayTime = dayTime;
                                     Sfx_PlaySfxCentered(NA_SE_SY_FSEL_ERROR);
-                                    this->configMode = CM_NAME_ENTRY_TO_SETTINGS_MENU;
-                                    FileChoose_TesseractSaveFailed(this);
-                                    CVarSetInteger(CVAR_GENERAL("OnFileSelectNameEntry"), 0);
+                                    FileChoose_SaveFailed(this);
                                     goto finishNameFrame;
                                 }
                                 gSaveContext.dayTime = dayTime;

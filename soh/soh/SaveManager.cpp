@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdio>
 #include <mutex>
+#include <system_error>
 #ifdef _WIN32
 #include <io.h>
 #else
@@ -1947,6 +1948,18 @@ bool SaveManager::SaveFile_Exist(int fileNum) {
     }
 }
 
+bool SaveManager::IsSlotFree(int slot) {
+    if (slot < 0 || slot >= MaxFiles || fileMetaInfo[slot].valid) {
+        return false;
+    }
+
+    // A slot can have unreadable data or a dangling link even when it has no visible metadata.
+    std::error_code error;
+    const auto status = std::filesystem::symlink_status(GetFileName(slot), error);
+    return status.type() == std::filesystem::file_type::not_found &&
+           (!error || error == std::errc::no_such_file_or_directory);
+}
+
 void SaveManager::AddInitFunction(InitFunc func) {
     initFuncs.emplace_back(func);
 }
@@ -2995,7 +3008,7 @@ void SaveManager::LoadStruct(const std::string& name, LoadStructFunc func) {
 
 bool SaveManager::CopyZeldaFile(int from, int to) {
     std::lock_guard<std::mutex> guard(saveMtx);
-    if (from < 0 || from >= MaxFiles || from == to || !fileMetaInfo[from].valid || !CanCreateCampaign(to)) {
+    if (from < 0 || from >= MaxFiles || from == to || !fileMetaInfo[from].valid || !IsSlotFree(to)) {
         return false;
     }
 
@@ -3444,8 +3457,8 @@ extern "C" SaveFileMetaInfo* Save_GetSaveMetaInfo(int fileNum) {
     return &SaveManager::Instance->fileMetaInfo[fileNum];
 }
 
-extern "C" int Save_CanCopyTo(int to) {
-    return SaveManager::Instance->CanCreateCampaign(to);
+extern "C" int Save_IsSlotFree(int slot) {
+    return SaveManager::Instance->IsSlotFree(slot);
 }
 
 extern "C" int Save_CopyFile(int from, int to) {
