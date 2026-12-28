@@ -397,10 +397,10 @@ enum { TESS_REGIONAL_PARTY_COUNT = 6, TESS_MARKET_GOOD_COUNT = 3 };
 typedef struct {
     u8 job;
     u8 arrivalAge;
-    u16 dueDay;
+    u32 dueDay;
 } TesseractRegionalParty;
 typedef struct {
-    u16 lastRestockDay;
+    u32 lastRestockDay;
     u8 stock[TESS_MARKET_GOOD_COUNT];
     u8 demand[TESS_MARKET_GOOD_COUNT];
 } TesseractRegionalMarket;

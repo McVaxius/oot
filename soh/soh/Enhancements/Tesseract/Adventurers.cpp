@@ -128,7 +128,7 @@ struct Contact {
     bool animated;
 };
 struct TradeQuote {
-    u16 day = 0;
+    u32 day = 0;
     u16 buy = 0;
     u16 sell = 0;
     u8 stock = 0;
@@ -146,8 +146,8 @@ Actor* contacts[ContactCount]{};
 Conversation speech;
 constexpr const char* ContactTag = "TesseractRegionalContact";
 
-u16 Day() {
-    return static_cast<u16>(std::clamp<s32>(gSaveContext.totalDays, 0, 65533) + 1);
+u32 Day() {
+    return static_cast<u32>(std::max<s32>(0, gSaveContext.totalDays)) + 1u;
 }
 
 u8 Age() {
@@ -185,7 +185,7 @@ auto& MarketState(u8 region) {
     return gSaveContext.ship.tesseract.regionalMarkets[region];
 }
 
-void FillMarket(u8 region, u16 day, TesseractRegionalMarket& market, bool shortage) {
+void FillMarket(u8 region, u32 day, TesseractRegionalMarket& market, bool shortage) {
     const bool helped = PartyState(region).job == Helped;
     const bool localQuest = Tesseract_HasRecruit(regions[region].localRecruit);
     market.lastRestockDay = day;
@@ -197,7 +197,7 @@ void FillMarket(u8 region, u16 day, TesseractRegionalMarket& market, bool shorta
 
 TesseractRegionalMarket CurrentMarket(u8 region) {
     auto market = MarketState(region);
-    const u16 day = Day();
+    const u32 day = Day();
     if (!market.lastRestockDay || market.lastRestockDay < day) {
         const auto& party = PartyState(region);
         FillMarket(region, day, market, party.job == Failed && day < party.dueDay);
@@ -227,21 +227,18 @@ TradeQuote Quote(u8 region, u8 good, const TesseractRegionalMarket& market) {
 
 const char* JobStatus(u8 region) {
     const auto& party = PartyState(region);
-    switch (party.job) {
-        case Accepted:
-            if (party.arrivalAge != Age()) return party.arrivalAge == 1 ? "Continue as an adult" : "Continue as a child";
-            return Tesseract_DungeonEventOutcome(regions[region].event) == TESS_EVENT_ACTIVE
-                       ? "Job underway" : "On the route";
-        case Helped: return Day() < party.dueDay ? "Returning with supplies" : "Returned safely";
-        case Refused:
-            return Tesseract_DungeonEventOutcome(regions[region].event) == TESS_EVENT_UNASSISTED
-                       ? "Party finished without help" : "Help declined";
-        case Failed: return Day() < party.dueDay ? "Returning short of supplies" : "Returned after a loss";
-        default:
-            if (ResourceMgr_IsSceneMasterQuest(regions[region].branch)) return "Route unavailable in this layout";
-            return LINK_IS_CHILD && regions[region].event != TESS_EVENT_LOADING_FIGHT
-                       ? "Help wanted as an adult" : "Help wanted";
+    if (party.job == Helped) return Day() < party.dueDay ? "Returning with supplies" : "Returned safely";
+    if (party.job == Failed) return Day() < party.dueDay ? "Returning short of supplies" : "Returned after a loss";
+    const u8 outcome = Tesseract_DungeonEventOutcome(regions[region].event);
+    if (party.job == Refused && outcome == TESS_EVENT_UNASSISTED) return "Party finished without help";
+    if (outcome >= TESS_EVENT_WON) return "Job closed";
+    if (party.job == Accepted) {
+        if (party.arrivalAge != Age()) return party.arrivalAge == 1 ? "Continue as an adult" : "Continue as a child";
+        return outcome == TESS_EVENT_ACTIVE ? "Job underway" : "On the route";
     }
+    if (party.job == Refused) return "Help declined";
+    if (ResourceMgr_IsSceneMasterQuest(regions[region].branch)) return "Route unavailable in this layout";
+    return LINK_IS_CHILD && regions[region].event != TESS_EVENT_LOADING_FIGHT ? "Help wanted as an adult" : "Help wanted";
 }
 
 bool Home(u8 region, PlayState* play) {
@@ -256,18 +253,14 @@ void SaveChange(PlayState* play) {
     Play_PerformSave(play);
 }
 
-void ResolveJob(PlayState* play, u8 region) {
+void ResolveJob(u8 region, u8 outcome) {
     auto& party = PartyState(region);
-    if (party.job == Helped || party.job == Failed || (party.arrivalAge && party.arrivalAge != Age())) return;
-    const u8 outcome = Tesseract_DungeonEventOutcome(regions[region].event);
-    if (outcome != TESS_EVENT_WON && outcome != TESS_EVENT_LOST && outcome != TESS_EVENT_UNASSISTED) return;
-    if (outcome == TESS_EVENT_UNASSISTED && party.job == Refused) return;
+    if (party.job != Accepted || party.arrivalAge != Age()) return;
     auto market = CurrentMarket(region);
     const bool won = outcome == TESS_EVENT_WON;
-    if (!party.arrivalAge) party.arrivalAge = Age();
     party.job = won ? Helped : outcome == TESS_EVENT_UNASSISTED ? Refused : Failed;
-    const u16 day = Day();
-    party.dueDay = day + 1;
+    const u32 day = Day();
+    party.dueDay = day + 1u;
     if (won) {
         ++market.stock[0];
         market.stock[0] = std::min<u8>(market.stock[0], 5);
@@ -277,7 +270,6 @@ void ResolveJob(PlayState* play, u8 region) {
         market.demand[0] = std::max<u8>(market.demand[0], 3);
     }
     MarketState(region) = market;
-    SaveChange(play);
 }
 
 u8 FindBottle(u8 item) {
@@ -350,15 +342,16 @@ std::string JobTextFor(const Actor* actor) {
         return record.helped;
     }
     if (party.job == Failed) return record.failed;
+    const u8 outcome = Tesseract_DungeonEventOutcome(record.event);
+    if (party.job == Refused && outcome == TESS_EVENT_UNASSISTED)
+        return "Our crew finished that job on its own. The usual stock is on the shelf.";
+    if (outcome >= TESS_EVENT_WON) return std::string("The work at ") + record.destination + " has ended.";
     if (party.job == Accepted) {
         if (party.arrivalAge != Age()) return std::string(JobStatus(region)) + " to meet this party again.";
         return std::string(record.job) + "&Meet us at " + record.destination + ".";
     }
-    if (party.job == Refused) {
-        if (Tesseract_DungeonEventOutcome(record.event) == TESS_EVENT_UNASSISTED)
-            return "Our crew finished that job on its own. The usual stock is on the shelf.";
-        if (Day() < party.dueDay) return "We remember you passed on the job. Check back after our next shift.";
-    }
+    if (party.job == Refused && Day() < party.dueDay)
+        return "We remember you passed on the job. Check back after our next shift.";
     if (ResourceMgr_IsSceneMasterQuest(record.branch))
         return "The path we use is closed in this layout. The market is open.";
     if (LINK_IS_CHILD && record.event != TESS_EVENT_LOADING_FIGHT)
@@ -440,10 +433,11 @@ void ActOnChoice(Actor* actor, PlayState* play) {
             auto& party = PartyState(region);
             if (selected < 2 && !ResourceMgr_IsSceneMasterQuest(regions[region].branch) &&
                 (LINK_IS_ADULT || regions[region].event == TESS_EVENT_LOADING_FIGHT) &&
+                Tesseract_DungeonEventOutcome(regions[region].event) < TESS_EVENT_WON &&
                 (party.job == Offered || (party.job == Refused && Day() >= party.dueDay))) {
                 party.job = selected == 0 ? Accepted : Refused;
                 party.arrivalAge = Age();
-                party.dueDay = Day() + 1;
+                party.dueDay = Day() + 1u;
                 SaveChange(play);
                 Continue(play, actor, ResultText, selected == 0
                     ? std::string("We'll meet at ") + regions[region].destination + "."
@@ -634,25 +628,21 @@ void Tick() {
     if (!StableRoom(play)) return;
     bool home = false, partyHere = false, branch = false;
     for (u8 region = 0; region < ARRAY_COUNT(regions); ++region) {
+        const auto& party = PartyState(region);
         Vec3f point{};
-        if (AtBranch(region, play, &point)) {
-            ResolveJob(play, region);
-            const auto& party = PartyState(region);
-            if (!branch && party.job == Accepted && party.arrivalAge == Age() &&
-                Tesseract_DungeonEventOutcome(regions[region].event) == TESS_EVENT_AVAILABLE) {
-                branch = true;
-                Spawn(play, region, BranchContact, point, Math_Vec3f_Yaw(&point, &GET_PLAYER(play)->actor.world.pos));
-            }
+        if (!branch && party.job == Accepted && party.arrivalAge == Age() &&
+            Tesseract_DungeonEventOutcome(regions[region].event) == TESS_EVENT_AVAILABLE &&
+            AtBranch(region, play, &point)) {
+            branch = true;
+            Spawn(play, region, BranchContact, point, Math_Vec3f_Yaw(&point, &GET_PLAYER(play)->actor.world.pos));
         }
         if (home || !Home(region, play) || !play->linkActorEntry || !play->setupEntranceList ||
             play->setupEntranceList[play->curSpawn].room != play->roomCtx.curRoom.num) continue;
         home = true;
-        ResolveJob(play, region);
         const auto& entry = *play->linkActorEntry;
         const Vec3f anchor{ static_cast<f32>(entry.pos.x), static_cast<f32>(entry.pos.y), static_cast<f32>(entry.pos.z) };
         Spawn(play, region, Merchant, anchor, entry.rot.y);
-        const auto& party = PartyState(region);
-        partyHere = party.job != Accepted &&
+        partyHere = (party.job != Accepted || Tesseract_DungeonEventOutcome(regions[region].event) >= TESS_EVENT_WON) &&
                     ((!party.arrivalAge || party.arrivalAge == Age()) && (party.job == Offered || Day() >= party.dueDay));
         if (partyHere) Spawn(play, region, Party, anchor, entry.rot.y);
     }
@@ -685,6 +675,15 @@ void Register() {
 }
 static RegisterShipInitFunc initRegionalAdventurers(Register);
 } // namespace
+
+void Tesseract_OnDungeonEventResolved(u8 placement, u8 outcome) {
+    for (u8 region = 0; region < ARRAY_COUNT(regions); ++region) {
+        if (regions[region].event == placement) {
+            ResolveJob(region, outcome);
+            return;
+        }
+    }
+}
 
 std::size_t Tesseract_RegionCount() {
     return ARRAY_COUNT(regions);

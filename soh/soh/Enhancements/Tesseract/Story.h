@@ -53,6 +53,7 @@ void Tesseract_DrawScoutBlade(PlayState* play, Gfx** gfx, float scale);
 void Tesseract_DrawOppositeHeroCombat(PlayState* play, Vec3s* joints, enum TesseractHeroCombatPose pose);
 void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 recruit);
 void Tesseract_CompanionSawGuardBreak(PlayState* play, Actor* target);
+bool Tesseract_ScoutWarning(PlayState* play, Actor* actor, u8 recruit, Actor* threat, const char* line);
 bool Tesseract_NaviWarn(PlayState* play, Actor* threat, const char* line);
 void Tesseract_StoryNamedPack(PlayState* play, Actor* lead, bool swift, const char* warning);
 void Tesseract_StoryDungeonEvent(PlayState* play, Actor* subject, u8 cue);

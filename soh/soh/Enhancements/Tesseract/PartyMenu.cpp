@@ -997,6 +997,46 @@ void DrawStats(GfxPrint& p, const TesseractFighterSheet& s) {
                                              : "Left/Right Fighter   A Attributes");
 }
 
+constexpr const char* recruitTips[] = {
+    "Step in front of a nearby ally to block a melee attack.",
+    "Call out a hidden threat. The mark helps the lead once the path is clear.",
+    "Warn the party when a visible enemy prepares to strike.",
+    "Clear a nearby ally's slow. A Ranch Crook extends the call.",
+    "Hold the line and push back a foe closing on the post.",
+    "Deal extra damage when another fighter is on the opposite side of the foe.",
+    "Kick a grounded foe back if the path behind it is safe.",
+    "Roll into a foe, brace for a hit and withdraw toward the lead.",
+    "Roll into a target and scatter nearby foes on safe ground.",
+    "Block a heavy blow to make an opening for the lead.",
+    "Fire a water shot to stop a caster before it releases a fireball.",
+    "Shield a nearby ally from a hit. Assign a Red Potion to allow first aid.",
+    "Anchor the defense in place and protect nearby allies.",
+    "Expose a hidden Poe. The Grave Lantern prolongs the reveal.",
+    "Clear poison or slow. Use Cucco Swarm to stagger vulnerable foes.",
+    "Spend mana per dose to treat a poisoned ally.",
+    "Give an ally temporary resistance against elemental damage.",
+    "Hook a grounded foe and draw it closer over safe ground.",
+    "Speed up a party member's action while they prepare it.",
+    "Set a defensive post and cover an ally against close attacks.",
+    "Guard an ally at a narrow approach without blocking the path.",
+    "Weaken a Poe with a spirit shot and expose it to a follow-up hit.",
+    "Turn a susceptible foe toward a decoy on one side.",
+    "Bark at danger and draw a foe's attention with a close hit.",
+    "Use a spear hit to open the target to the lead's next attack.",
+    "Prioritize a ranged threat among the targets allowed by the order.",
+    "Recognize a broken guard and strike quickly during the opening.",
+    "Fire a decoy shot to turn a susceptible foe aside.",
+    "Interrupt a windup with a nut. Set a wounded ally order to use the pouch.",
+    "Plant your feet to draw attention. Regroup to move again.",
+    "Free a nearby slowed ally and shield them against the next hit.",
+    "Call out an approaching pack before it reaches the party.",
+    "Draw attention and leave the enemy open to a follow-up strike.",
+    "Strike a Stalfos shield to break its guard.",
+    "Reach a distant slowed ally and remove the movement penalty.",
+    "Cover a nearby caster or an ally preparing a support action.",
+};
+static_assert(ARRAY_COUNT(recruitTips) == TESS_RECRUIT_COUNT - TESS_RECRUIT_MIDO);
+
 void DrawTechniques(GfxPrint& p, u8 id) {
     constexpr int visibleRows = 5;
     int first = menu.cursor >= visibleRows ? menu.cursor - visibleRows + 1 : 0;
@@ -1015,6 +1055,8 @@ void DrawTechniques(GfxPrint& p, u8 id) {
         Lines(p, 156, menu.result);
     } else if (objective && *objective) {
         Lines(p, 156, objective);
+    } else if (id >= TESS_RECRUIT_MIDO && id < TESS_RECRUIT_COUNT && menu.cursor == TESS_ACTION_SIGNATURE) {
+        Lines(p, 156, recruitTips[id - TESS_RECRUIT_MIDO]);
     } else if (menu.cursor == TESS_ACTION_PERSONAL || menu.cursor == TESS_ACTION_MASTERY) {
         if (menu.cursor == TESS_ACTION_PERSONAL) {
             Lines(p, 156, "Start in the Temple of Time nave. Each active fighter needs Lv 50 to clear.");
@@ -1297,6 +1339,10 @@ void SpeakFocus(bool entering) {
             add(PartyRole(fighter));
             if (menu.page == Page::Techniques) {
                 add(ActionStatus(fighter, menu.cursor));
+                if (fighter >= TESS_RECRUIT_MIDO && fighter < TESS_RECRUIT_COUNT &&
+                    menu.cursor == TESS_ACTION_SIGNATURE && !menu.result && !*Tesseract_TrialObjective()) {
+                    add(recruitTips[fighter - TESS_RECRUIT_MIDO]);
+                }
             } else if (menu.page == Page::Rebirth) {
                 add(Attributes[menu.cursor]);
                 TesseractFighterSheet sheet{};

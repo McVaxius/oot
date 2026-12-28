@@ -335,12 +335,12 @@ static void ReadRegionalState(const nlohmann::json& data, TesseractCampaign& cam
             auto& party = campaign.regionalParties[i];
             party.job = CampaignNumber(CampaignField(row, "job"), 0, 4);
             party.arrivalAge = CampaignNumber(CampaignField(row, "arrivalAge"), 0, 2);
-            party.dueDay = CampaignNumber(CampaignField(row, "dueDay"), 0, UINT16_MAX);
+            party.dueDay = CampaignNumber(CampaignField(row, "dueDay"), 0, UINT32_MAX);
         }
         if (markets.is_array() && i < markets.size()) {
             const auto& row = markets[i];
             auto& market = campaign.regionalMarkets[i];
-            market.lastRestockDay = CampaignNumber(CampaignField(row, "lastRestockDay"), 0, UINT16_MAX);
+            market.lastRestockDay = CampaignNumber(CampaignField(row, "lastRestockDay"), 0, UINT32_MAX);
             ReadCampaignArray(row, "stock", market.stock, 5);
             ReadCampaignArray(row, "demand", market.demand, 4);
         }

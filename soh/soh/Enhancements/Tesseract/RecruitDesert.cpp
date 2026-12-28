@@ -17,6 +17,7 @@ extern "C" {
 #include "global.h"
 #include "objects/object_dekunuts/object_dekunuts.h"
 #include "objects/object_geldb/object_geldb.h"
+#include "objects/object_gla/object_gla.h"
 #include "objects/object_owl/object_owl.h"
 #include "objects/object_po_field/object_po_field.h"
 #include "objects/object_sd/object_sd.h"
@@ -52,6 +53,9 @@ constexpr s16 TrainingRoom = -5;
 constexpr s16 ForestArena = -6;
 constexpr s16 ScrubStall = -7;
 constexpr s16 Drawbridge = -8;
+constexpr s16 FieldPerch = -9;
+constexpr s16 SummitPerch = -10;
+constexpr s16 RiverPerch = -11;
 
 constexpr Stage Stages[] = {
     { TESS_RECRUIT_GERUDO_GUARD, 1, SCENE_GERUDOS_FORTRESS, 0, FortressWatch, Task::Notice, Model::Guard,
@@ -62,14 +66,14 @@ constexpr Stage Stages[] = {
     { TESS_RECRUIT_GERUDO_GUARD, 3, SCENE_GERUDOS_FORTRESS, 0, FortressWatch, Task::Report, Model::Guard,
       "Watchpost report", "You won fairly. I'd trust you to hold an opening with me." },
 
-    { TESS_RECRUIT_ARCHERY_ATTENDANT, 1, SCENE_GERUDOS_FORTRESS, 0, ArcheryPost, Task::Notice, Model::Guard,
+    { TESS_RECRUIT_ARCHERY_ATTENDANT, 1, SCENE_GERUDOS_FORTRESS, 1, ArcheryPost, Task::Notice, Model::Guard,
       "Archery notice", "A clean horseback round opens a new bracket. Score 1,600 at the range." },
-    { TESS_RECRUIT_ARCHERY_ATTENDANT, 2, SCENE_GERUDOS_FORTRESS, 0, ArcheryPost, Task::Archery, Model::Guard,
+    { TESS_RECRUIT_ARCHERY_ATTENDANT, 2, SCENE_GERUDOS_FORTRESS, 1, ArcheryPost, Task::Archery, Model::Guard,
       "Archery results", "The range recorded 1,600 points. Return to this sign for the foot "
                          "match." },
-    { TESS_RECRUIT_ARCHERY_ATTENDANT, 3, SCENE_GERUDOS_FORTRESS, 0, ArcheryPost, Task::TimedDuel, Model::Gerudo,
+    { TESS_RECRUIT_ARCHERY_ATTENDANT, 3, SCENE_GERUDOS_FORTRESS, 1, ArcheryPost, Task::TimedDuel, Model::Gerudo,
       "Foot match", "Dismount and win the practice match before time runs out." },
-    { TESS_RECRUIT_ARCHERY_ATTENDANT, 4, SCENE_GERUDOS_FORTRESS, 0, ArcheryPost, Task::Report, Model::Guard,
+    { TESS_RECRUIT_ARCHERY_ATTENDANT, 4, SCENE_GERUDOS_FORTRESS, 1, ArcheryPost, Task::Report, Model::Guard,
       "Range report", "You held your ground on foot as well. I can cover you at range." },
 
     { TESS_RECRUIT_TRAINING_GROUND_ATTENDANT, 1, SCENE_GERUDO_TRAINING_GROUND, 0, Entrance, Task::Notice, Model::Guard,
@@ -81,44 +85,44 @@ constexpr Stage Stages[] = {
       "Training report", "You spotted the opening under pressure. I can help you find the next "
                          "one." },
 
-    { TESS_RECRUIT_SKULL_KID, 1, SCENE_LOST_WOODS, 0, WoodsClearing, Task::Notice, Model::Guard, "Woods clue",
+    { TESS_RECRUIT_SKULL_KID, 1, SCENE_LOST_WOODS, 9, WoodsClearing, Task::Notice, Model::Guard, "Woods clue",
       "Play Saria's Song in this "
       "clearing. Listen for an answer "
       "when the melody ends." },
-    { TESS_RECRUIT_SKULL_KID, 2, SCENE_LOST_WOODS, 0, WoodsClearing, Task::Song, Model::Guard, "Listen for an answer",
+    { TESS_RECRUIT_SKULL_KID, 2, SCENE_LOST_WOODS, 9, WoodsClearing, Task::Song, Model::Guard, "Listen for an answer",
       "The melody was heard. Follow the "
       "small traces from this clearing to "
       "find the token." },
-    { TESS_RECRUIT_SKULL_KID, 3, SCENE_LOST_WOODS, 0, WoodsClearing, Task::Trail, Model::Poe, "Token trail",
+    { TESS_RECRUIT_SKULL_KID, 3, SCENE_LOST_WOODS, 9, WoodsClearing, Task::Trail, Model::Poe, "Token trail",
       "Keep close to the glimmer. It will stop where "
       "the lost token can be recovered." },
-    { TESS_RECRUIT_SKULL_KID, 4, SCENE_LOST_WOODS, 0, WoodsClearing, Task::Report, Model::Guard, "Return the token",
+    { TESS_RECRUIT_SKULL_KID, 4, SCENE_LOST_WOODS, 9, WoodsClearing, Task::Report, Model::Guard, "Return the token",
       "You knew the tune and found my token. Come find me in your party." },
 
-    { TESS_RECRUIT_BUSINESS_SCRUB, 1, SCENE_GROTTOS, 7, ScrubStall, Task::Notice, Model::Scrub, "Closed trade route",
+    { TESS_RECRUIT_BUSINESS_SCRUB, 1, SCENE_GROTTOS, 9, ScrubStall, Task::Notice, Model::Scrub, "Closed trade route",
       "A seller needs a safe way through. Follow the trail from this stall." },
-    { TESS_RECRUIT_BUSINESS_SCRUB, 2, SCENE_GROTTOS, 7, ScrubStall, Task::Trail, Model::Scrub, "Check the trade route",
+    { TESS_RECRUIT_BUSINESS_SCRUB, 2, SCENE_GROTTOS, 9, ScrubStall, Task::Trail, Model::Scrub, "Check the trade route",
       "Follow the route marker to the other side of the chamber." },
-    { TESS_RECRUIT_BUSINESS_SCRUB, 3, SCENE_GROTTOS, 7, ScrubStall, Task::Protect, Model::Scrub, "Protect the route",
+    { TESS_RECRUIT_BUSINESS_SCRUB, 3, SCENE_GROTTOS, 9, ScrubStall, Task::Protect, Model::Scrub, "Protect the route",
       "Keep the traveler close and drive off the attacker before it reaches "
       "them." },
-    { TESS_RECRUIT_BUSINESS_SCRUB, 4, SCENE_GROTTOS, 7, ScrubStall, Task::Report, Model::Scrub, "Trade route report",
+    { TESS_RECRUIT_BUSINESS_SCRUB, 4, SCENE_GROTTOS, 9, ScrubStall, Task::Report, Model::Scrub, "Trade route report",
       "The route is open. I have a few things that can help your party." },
 
-    { TESS_RECRUIT_PIERRE, 1, SCENE_LAKE_HYLIA, 0, ACTOR_EN_KAKASI, Task::Notice, Model::Guard, "Song remembered",
+    { TESS_RECRUIT_PIERRE, 1, SCENE_LAKE_HYLIA, 0, ACTOR_EN_KAKASI3, Task::Notice, Model::Guard, "Song remembered",
       "The song has been remembered. Call for "
       "the scarecrow from a hidden perch in "
       "Lake Hylia." },
-    { TESS_RECRUIT_PIERRE, 2, SCENE_LAKE_HYLIA, 0, ACTOR_EN_KAKASI3, Task::Scarecrow, Model::Guard,
+    { TESS_RECRUIT_PIERRE, 2, SCENE_LAKE_HYLIA, 0, ACTOR_EN_KAKASI2, Task::Scarecrow, Model::Guard,
       "First hidden perch", "That's the first perch. Find the other near the high ledges in the Fire "
                             "Temple." },
-    { TESS_RECRUIT_PIERRE, 3, SCENE_FIRE_TEMPLE, AnyRoom, ACTOR_EN_KAKASI3, Task::Scarecrow, Model::Guard,
+    { TESS_RECRUIT_PIERRE, 3, SCENE_FIRE_TEMPLE, AnyRoom, ACTOR_EN_KAKASI2, Task::Scarecrow, Model::Guard,
       "Second hidden perch", "That's the second perch. Go back to the scarecrow's patch at the lake." },
-    { TESS_RECRUIT_PIERRE, 4, SCENE_LAKE_HYLIA, 0, ACTOR_EN_KAKASI, Task::Report, Model::Guard, "Song trail report",
+    { TESS_RECRUIT_PIERRE, 4, SCENE_LAKE_HYLIA, 0, ACTOR_EN_KAKASI3, Task::Report, Model::Guard, "Song trail report",
       "You found both perches. I can hold a spot for your party, too." },
 
     { TESS_RECRUIT_SKULLTULA_FAMILY, 1, SCENE_HOUSE_OF_SKULLTULA, 0, Entrance, Task::Notice, Model::Guard,
-      "A family's favor", "Someone has been freed. Follow the signs below the graveyard and look "
+      "A family's favor", "Someone has been freed. Follow the signs in the graveyard and look "
                           "for a trail marker." },
     { TESS_RECRUIT_SKULLTULA_FAMILY, 2, SCENE_GRAVEYARD, 0, Entrance, Task::Trail, Model::Poe, "Family trail",
       "The glimmer will show where "
@@ -130,19 +134,19 @@ constexpr Stage Stages[] = {
       "Family report", "You found our missing traveler. Let me watch for snares on your next "
                        "journey." },
 
-    { TESS_RECRUIT_KAEPORA_GAEBORA, 1, SCENE_HYRULE_FIELD, 0, ACTOR_EN_OWL, Task::Notice, Model::Guard,
+    { TESS_RECRUIT_KAEPORA_GAEBORA, 1, SCENE_HYRULE_FIELD, 0, FieldPerch, Task::Notice, Model::Guard,
       "An old traveler's sign", "Visit the mountain trail and the river. Look up for the first perch." },
-    { TESS_RECRUIT_KAEPORA_GAEBORA, 2, SCENE_DEATH_MOUNTAIN_TRAIL, 0, ACTOR_EN_OWL, Task::Notice, Model::Guard,
+    { TESS_RECRUIT_KAEPORA_GAEBORA, 2, SCENE_DEATH_MOUNTAIN_TRAIL, 0, SummitPerch, Task::Notice, Model::Guard,
       "Mountain perch", "The trail mark points to the next perch, by the entrance to Zora's "
                         "River." },
-    { TESS_RECRUIT_KAEPORA_GAEBORA, 3, SCENE_ZORAS_RIVER, AnyRoom, ACTOR_EN_OWL, Task::Notice, Model::Guard,
+    { TESS_RECRUIT_KAEPORA_GAEBORA, 3, SCENE_ZORAS_RIVER, 0, RiverPerch, Task::Notice, Model::Guard,
       "River perch", "The last mark points back to "
                      "Hyrule Field. Keep the moving "
                      "light in reach." },
-    { TESS_RECRUIT_KAEPORA_GAEBORA, 4, SCENE_HYRULE_FIELD, 0, ACTOR_EN_OWL, Task::Escort, Model::Owl,
+    { TESS_RECRUIT_KAEPORA_GAEBORA, 4, SCENE_HYRULE_FIELD, 0, FieldPerch, Task::Escort, Model::Owl,
       "Follow the flight", "Keep the flight in view. Follow it around the turns without leaving the "
                            "trail." },
-    { TESS_RECRUIT_KAEPORA_GAEBORA, 5, SCENE_HYRULE_FIELD, 0, ACTOR_EN_OWL, Task::Report, Model::Guard,
+    { TESS_RECRUIT_KAEPORA_GAEBORA, 5, SCENE_HYRULE_FIELD, 0, FieldPerch, Task::Report, Model::Guard,
       "Traveler's report", "You read the flight path well. I can warn you when a pack is coming." },
 
     { TESS_RECRUIT_WANDERING_POE, 1, SCENE_HAUNTED_WASTELAND, AnyRoom, Entrance, Task::Notice, Model::Poe,
@@ -165,7 +169,7 @@ constexpr Stage Stages[] = {
     { TESS_RECRUIT_STALFOS_CHALLENGER, 3, SCENE_FOREST_TEMPLE, 6, ForestArena, Task::Report, Model::Guard,
       "Duel report", "I recognize your salute and your skill. You have my sword." },
 
-    { TESS_RECRUIT_ZORA_COURIER, 1, SCENE_ZORAS_DOMAIN, 0, ACTOR_EN_ZO, Task::Notice, Model::Zora, "Sealed letter",
+    { TESS_RECRUIT_ZORA_COURIER, 1, SCENE_ZORAS_DOMAIN, 0, ACTOR_EN_KANBAN, Task::Notice, Model::Zora, "Sealed letter",
       "After the thaw, meet the "
       "courier on the riverbank and "
       "take the letter upstream." },
@@ -174,7 +178,7 @@ constexpr Stage Stages[] = {
                             "back." },
     { TESS_RECRUIT_ZORA_COURIER, 3, SCENE_ZORAS_RIVER, AnyRoom, Entrance, Task::Protect, Model::Zora,
       "Protect the letter", "Protect the courier from the attacker at the last crossing." },
-    { TESS_RECRUIT_ZORA_COURIER, 4, SCENE_ZORAS_DOMAIN, 0, ACTOR_EN_ZO, Task::Report, Model::Zora, "Courier report",
+    { TESS_RECRUIT_ZORA_COURIER, 4, SCENE_ZORAS_DOMAIN, 0, ACTOR_EN_KANBAN, Task::Report, Model::Zora, "Courier report",
       "You got the letter through "
       "safely. Count on me when "
       "the party gets split up." },
@@ -202,18 +206,19 @@ struct Pose {
     f32 focus;
     f32 hitFrame;
     u16 windupSound;
+    const char* eye = nullptr;
 };
 
 const Pose Poses[] = {
     { gEnHeishiSkel, gEnHeishiIdleAnim, gEnHeishiWalkAnim, nullptr, 17, false, .01f, 52, 0, 0 },
     { gGerudoRedSkel, gGerudoRedNeutralAnim, gGerudoRedWalkAnim, gGerudoRedSlashAnim, 24, true, .012f, 52, 4,
-      NA_SE_EN_GERUDOFT_ATTACK },
+      NA_SE_EN_GERUDOFT_ATTACK, gGerudoPurpleEyeOpenTex },
     { gStalfosSkel, gStalfosMiddleGuardAnim, gStalfosSlowAdvanceAnim, gStalfosDownSlashAnim, 61, false, .015f, 61, 9,
       NA_SE_EN_STAL_SAKEBI },
     { gDekuNutsSkel, gDekuNutsStandAnim, gDekuNutsRunAnim, nullptr, 25, false, .016f, 25, 0, 0 },
     { gPoeFieldSkel, gPoeFieldFloatAnim, gPoeFieldFloatAnim, nullptr, 10, false, .01f, 42, 0, 0 },
-    { gZoraSkel, gZoraIdleAnim, gZoraOpenArmsAnim, nullptr, 20, true, .01f, 52, 0, 0 },
-    { gOwlFlyingSkel, gOwlGlideAnim, gOwlFlyAnim, nullptr, 21, true, .012f, 28, 0, 0 },
+    { gZoraSkel, gZoraIdleAnim, gZoraOpenArmsAnim, nullptr, 20, true, .01f, 52, 0, 0, gZoraEyeOpenTex },
+    { gOwlFlyingSkel, gOwlGlideAnim, gOwlFlyAnim, nullptr, 21, true, .012f, 28, 0, 0, gObjOwlEyeOpenTex },
 };
 
 struct RecruitActor {
@@ -300,7 +305,6 @@ u8 TrainingPrizeFlag(PlayState* play) {
 bool SameSite(PlayState* play, const Stage& stage) {
     const s8 room = play->roomCtx.curRoom.num;
     return stage.scene == play->sceneNum && (stage.room == AnyRoom || stage.room == room) &&
-           (stage.anchor != Drawbridge || play->curSpawn == 0) &&
            (stage.anchor != TrainingRoom || Flags_GetTreasure(play, TrainingPrizeFlag(play))) &&
            (stage.anchor != ForestArena || Flags_GetClear(play, room));
 }
@@ -333,7 +337,7 @@ bool Floor(PlayState* play, Vec3f& point) {
     s32 bg;
     const f32 y = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bg, &probe);
     if (!poly || bg != BGCHECK_SCENE || std::fabs(point.y - y) > 34 || poly->normal.y < 0x5800) return false;
-    f32 waterY;
+    f32 waterY = y;
     WaterBox* box;
     if (WaterBox_GetSurface1(play, &play->colCtx, point.x, point.z, &waterY, &box) && y + 8 < waterY) return false;
     point.y = y;
@@ -353,6 +357,7 @@ bool HostilesNear(PlayState* play, const Vec3f& location) {
 }
 
 Actor* FindAnchor(PlayState* play, const Stage& stage) {
+    const auto& player = GET_PLAYER(play)->actor;
     for (const u8 category : { ACTORCAT_NPC, ACTORCAT_PROP, ACTORCAT_BG, ACTORCAT_ENEMY, ACTORCAT_MISC, ACTORCAT_CHEST }) {
         for (Actor* actor = play->actorCtx.actorLists[category].head; actor; actor = actor->next) {
             if (!actor->update || (actor->room != -1 && actor->room != play->roomCtx.curRoom.num)) continue;
@@ -360,11 +365,11 @@ Actor* FindAnchor(PlayState* play, const Stage& stage) {
                 return actor;
             if (stage.anchor == ArcheryPost && actor->id == ACTOR_EN_GE1 && (actor->params & 0xFF) == 0x45)
                 return actor;
-            if (stage.anchor == WoodsClearing && actor->id == ACTOR_EN_SKJ && (actor->params & 0x3F) == 0) return actor;
-            if (stage.anchor == ScrubStall && actor->id == ACTOR_EN_SHOPNUTS) return actor;
             if (stage.anchor == TrainingRoom && actor->id == ACTOR_EN_BOX &&
                 (actor->params & 0x1F) == TrainingPrizeFlag(play)) return actor;
-            if (stage.anchor >= 0 && actor->id == stage.anchor) return actor;
+            if (stage.anchor >= 0 && actor->id == stage.anchor &&
+                (stage.task != Task::Scarecrow ||
+                 (actor->draw && actor->isDrawn && Close(player.world.pos, actor->world.pos, 72.0f)))) return actor;
         }
     }
     return nullptr;
@@ -372,30 +377,53 @@ Actor* FindAnchor(PlayState* play, const Stage& stage) {
 
 bool SitePosition(PlayState* play, const Stage& stage, Vec3f& position) {
     const Actor& player = GET_PLAYER(play)->actor;
-    const Actor* anchor = FindAnchor(play, stage);
-    if (!anchor && (stage.anchor == ArcheryPost || stage.anchor == TrainingRoom || stage.task == Task::Scarecrow)) {
-        return false;
-    }
     Vec3f center;
-    s16 yaw;
-    if (anchor) {
-        center = anchor->home.pos;
-        yaw = anchor->shape.rot.y;
-    } else if (stage.anchor == ForestArena) {
-        center = { 155, 467, -3222 };
-        yaw = 0;
-    } else if (play->linkActorEntry) {
-        const auto& entry = *play->linkActorEntry;
-        center = { static_cast<f32>(entry.pos.x), static_cast<f32>(entry.pos.y), static_cast<f32>(entry.pos.z) };
-        yaw = entry.rot.y;
-    } else {
-        return false;
+    s16 yaw = 0;
+    switch (stage.anchor) {
+        case WoodsClearing:
+            center = { -951, 20, 52 }; // The short stump used to play Saria's Song.
+            break;
+        case ScrubStall:
+            center = { 2362, 0, 707 };
+            break;
+        case FieldPerch:
+            center = { 4284, -156, 7877 };
+            break;
+        case SummitPerch:
+            center = { -42, 3298, -4409 };
+            yaw = 0xAAB;
+            break;
+        case RiverPerch:
+            center = { -1397, 100, 426 };
+            break;
+        case ForestArena:
+            center = { 155, 467, -3222 };
+            break;
+        case Drawbridge:
+            center = { 160, 0, 1415 };
+            yaw = -0xE39;
+            break;
+        default: {
+            if (const Actor* anchor = FindAnchor(play, stage)) {
+                center = anchor->home.pos;
+                yaw = stage.task == Task::Scarecrow ? anchor->home.rot.y : anchor->shape.rot.y;
+            } else if (stage.anchor == ArcheryPost || stage.anchor == TrainingRoom ||
+                       stage.task == Task::Scarecrow || !play->linkActorEntry) {
+                return false;
+            } else {
+                const auto& entry = *play->linkActorEntry;
+                center = { static_cast<f32>(entry.pos.x), static_cast<f32>(entry.pos.y), static_cast<f32>(entry.pos.z) };
+                yaw = entry.rot.y;
+            }
+            break;
+        }
     }
     if (!Close(player.world.pos, center, 440.0f)) return false;
     const int lane = (stage.recruit - TESS_RECRUIT_GERUDO_GUARD) % 3;
+    const f32 distance = stage.task == Task::Scarecrow ? 55.0f : 83.0f + 24.0f * lane;
     const s16 turns[] = { 0, 0x4000, -0x4000, static_cast<s16>(0x8000) };
     for (const s16 turn : turns) {
-        position = Offset(center, static_cast<s16>(yaw + turn), 83.0f + 24.0f * lane);
+        position = Offset(center, static_cast<s16>(yaw + turn), distance);
         if (Floor(play, position) && Line(play, player.world.pos, position, 28.0f)) return true;
     }
     return false;
@@ -612,6 +640,14 @@ void Update(Actor* actor, PlayState* play) {
 void Draw(Actor* actor, PlayState* play) {
     auto& member = *reinterpret_cast<RecruitActor*>(actor);
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
+    auto*& opa = play->state.gfxCtx->polyOpa.p;
+    if (member.pose->eye) {
+        gSPSegment(opa++, 0x08, reinterpret_cast<uintptr_t>(member.pose->eye));
+    } else if (member.pose == &Poses[static_cast<u8>(Model::Poe)]) {
+        gSPSegment(opa++, 0x08, reinterpret_cast<uintptr_t>(Gfx_EnvColor(play->state.gfxCtx, 255, 255, 210, 255)));
+        gSPSegment(opa++, 0x0A, reinterpret_cast<uintptr_t>(Gfx_EnvColor(play->state.gfxCtx, 255, 85, 0, 255)));
+        gSPSegment(opa++, 0x0C, reinterpret_cast<uintptr_t>(D_80116280 + 2));
+    }
     if (member.pose->flex) {
         SkelAnime_DrawFlexOpa(play, member.skeleton.skeleton, member.joints, member.skeleton.dListCount, nullptr,
                               nullptr, actor);
@@ -663,11 +699,15 @@ bool BuildTrail(PlayState* play, Task task, Vec3f origin, s16 yaw, Vec3f (&point
 
 void Begin(PlayState* play) {
     const Stage& stage = *encounter.stage;
-    const Actor& player = GET_PLAYER(play)->actor;
+    const Player& player = *GET_PLAYER(play);
     encounter.pending = false;
-    encounter.origin = player.world.pos;
+    if (stage.recruit == TESS_RECRUIT_ARCHERY_ATTENDANT && (player.stateFlags1 & PLAYER_STATE1_ON_HORSE)) {
+        encounter.notice = "Dismount before starting the foot match.";
+        return;
+    }
+    encounter.origin = player.actor.world.pos;
     if (HostilesNear(play, encounter.origin) ||
-        !BuildTrail(play, stage.task, encounter.origin, player.shape.rot.y, encounter.points)) {
+        !BuildTrail(play, stage.task, encounter.origin, player.actor.shape.rot.y, encounter.points)) {
         encounter.notice = "Clear nearby threats and stand on open ground by the marker.";
         return;
     }
@@ -721,6 +761,11 @@ void Tick() {
         return;
     }
     if (encounter.active) {
+        if (encounter.stage->recruit == TESS_RECRUIT_ARCHERY_ATTENDANT &&
+            (player->stateFlags1 & PLAYER_STATE1_ON_HORSE)) {
+            EndEncounter(play, false);
+            return;
+        }
         if (!Tesseract_FieldActive(play)) return;
         const Task task = encounter.stage->task;
         const bool expectFoe = task == Task::Duel || task == Task::TimedDuel || task == Task::Protect;
@@ -751,12 +796,6 @@ void Tick() {
         if (stage.task == Task::Archery && HIGH_SCORE(HS_HBA) < 1600) continue;
         Vec3f point;
         if (!SitePosition(play, stage, point) || !Close(player->actor.world.pos, point, 155.0f)) continue;
-        if (stage.task == Task::Scarecrow) {
-            Actor* scarecrow = FindAnchor(play, stage);
-            if (!scarecrow || !scarecrow->draw || !scarecrow->isDrawn ||
-                !Close(player->actor.world.pos, scarecrow->world.pos, 72.0f))
-                continue;
-        }
         if (discover || repeat || stage.task == Task::Report || stage.task == Task::Notice ||
             stage.task == Task::Archery || stage.task == Task::Scarecrow) {
             const char* dialogue = repeat ? "I'm ready when your party needs me." : stage.text;

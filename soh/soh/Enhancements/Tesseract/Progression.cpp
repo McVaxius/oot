@@ -101,9 +101,18 @@ constexpr const char* expansionBursts[] = {
     "Desert Opening", "Steady Volley", "First Breach", "Lost Woods Echo", "Scrub Volley", "Scarecrow Stand",
     "Web Break", "Overhead Warning", "Will-o'-the-Wisp", "Bone Breaker", "River Rescue", "Castle Watch",
 };
+constexpr const char* expansionSignatures[] = {
+    "Intercept", "Trail Mark", "Lookout", "Rally Call", "Crate Guard", "Flank Strike", "Hind Kick",
+    "Guard Roll", "Scatter Roll", "Forge Guard", "Water Shot", "Bubble Guard", "Royal Stand",
+    "Lantern Strike", "Remedy", "Herbal Remedy", "Element Ward", "Bait Hook", "Quick Tempo",
+    "Timber Guard", "Close Cover", "Spectral Shot", "Mask Feint", "Warning Bark",
+    "Spear Opening", "Countershot", "Guard Read", "Decoy Shot", "Nut Shot", "Plant Feet",
+    "Cut Snare", "Pack Watch", "Ghost Light", "Shield Splitter", "Swift Relief", "Caster Cover",
+};
 static_assert(ARRAY_COUNT(moves) == TESS_RECRUIT_MIDO);
 static_assert(ARRAY_COUNT(bursts) == TESS_RECRUIT_MIDO);
 static_assert(ARRAY_COUNT(expansionBursts) + TESS_RECRUIT_MIDO == TESS_RECRUIT_COUNT);
+static_assert(ARRAY_COUNT(expansionSignatures) == ARRAY_COUNT(expansionBursts));
 constexpr const char* affinities[] = {"Physical","Fire","Ice","Water","Light","Shadow","Magic","Slow","Poison"};
 constexpr u8 PersonalTrialLevel = 50;
 constexpr u8 MasteryTrialLevel = 85;
@@ -936,36 +945,73 @@ u8 Tesseract_TechniqueLevel(u8 action) { return action < TESS_ACTION_COUNT ? req
 const char* Tesseract_TechniqueName(u8 id, u8 action) {
     if (id >= TESS_RECRUIT_COUNT || action >= TESS_ACTION_COUNT) return "";
     if (id < TESS_RECRUIT_MIDO) return moves[id][action];
+    if (action == TESS_ACTION_SIGNATURE) return expansionSignatures[id - TESS_RECRUIT_MIDO];
     constexpr const char* expansionMoves[] = {
         "Attack", "Focused Attack", "Quick Strike", "Opening Strike", "Coordinated Strike",
         "Extended Reach", "Quick Follow-up", "Improved Attack", "Mastered Attack", "Finishing Strike",
     };
     if (id == TESS_RECRUIT_MALON) {
-        if (action == TESS_ACTION_SIGNATURE) return "Rally Call";
         if (action == TESS_ACTION_L10) return "First Aid";
         if (action == TESS_ACTION_L25) return "Regroup Call";
         if (action == TESS_ACTION_L55) return "Quick First Aid";
         if (action == TESS_ACTION_PERSONAL) return "Shared Rally";
         if (action == TESS_ACTION_MASTERY) return "Mastered Rally";
+        if (action == TESS_ACTION_L100) return "All Together";
     }
     if (action == TESS_ACTION_L40 &&
         (id == TESS_RECRUIT_DAMPE || id == TESS_RECRUIT_FADO || id == TESS_RECRUIT_POE_COLLECTOR))
         return "Reveal";
     if (id == TESS_RECRUIT_DAMPE) {
-        if (action == TESS_ACTION_SIGNATURE) return "Lantern Strike";
         if (action == TESS_ACTION_L10) return "Grave Strike";
         if (action == TESS_ACTION_L25) return "Lantern Diversion";
     }
     const u8 role = Tesseract_ExpansionTrialEvent(id);
     if (role == TESS_TRIAL_BLOCK) {
-        if (action == TESS_ACTION_SIGNATURE) return "Brace";
         if (action == TESS_ACTION_PERSONAL) return "Improved Brace";
         if (action == TESS_ACTION_MASTERY) return "Mastered Brace";
     }
     if (role == TESS_TRIAL_COMPANION_SUPPORT) {
-        if (action == TESS_ACTION_SIGNATURE) return "Support";
-        if (action == TESS_ACTION_PERSONAL) return "Improved Support";
-        if (action == TESS_ACTION_MASTERY) return "Mastered Support";
+        constexpr const char* shopkeeper[] = {
+            "Potion Handout", "Reaching Bubble", "Distant Bubble", "Quick Handout", "Shared Bubble",
+            "Merchant's Bubble", "Lasting Bubble", "Reef Guard",
+        };
+        constexpr const char* king[] = {
+            "Quick Stand", "Wide Stand", "Reach of the Throne", "Quick Reguard", "Guard the Line",
+            "Royal Escort", "Steadfast Stand", "Domain Defense",
+        };
+        constexpr const char* cucco[] = {
+            "Quick Cleanse", "Reaching Cleanse", "Distant Cleanse", "Quick Remedy", "Shared Remedy",
+            "Cucco Keeper's Care", "Double Cleanse", "Pen Remedy",
+        };
+        constexpr const char* granny[] = {
+            "Quick Antidote", "Reaching Antidote", "Distant Antidote", "Quick Mixture", "Shared Antidote",
+            "Herbal Reserve", "Restorative Antidote", "Herbal Stores",
+        };
+        constexpr const char* scientist[] = {
+            "Quick Ward", "Reaching Ward", "Distant Ward", "Quick Mixture", "Shared Element Ward",
+            "Tested Mixture", "Lasting Element Ward", "Lakeside Ward",
+        };
+        constexpr const char* guru[] = {
+            "Instant Tempo", "Reaching Tempo", "Distant Tempo", "Quick Reprise", "Stronger Tempo",
+            "Windmill Cadence", "Mastered Tempo", "Tempo Crest",
+        };
+        constexpr const char* courier[] = {
+            "Quick Relief", "Reaching Relief", "Distant Relief", "Quick Return", "Shared Relief",
+            "River Dispatch", "Far Dispatch", "River Relief",
+        };
+        if (action >= TESS_ACTION_L10 && action <= TESS_ACTION_L100) {
+            const auto slot = action - TESS_ACTION_L10;
+            switch (id) {
+                case TESS_RECRUIT_ZORA_SHOPKEEPER: return shopkeeper[slot];
+                case TESS_RECRUIT_KING_ZORA: return king[slot];
+                case TESS_RECRUIT_CUCCO_LADY: return cucco[slot];
+                case TESS_RECRUIT_GRANNY: return granny[slot];
+                case TESS_RECRUIT_LAKESIDE_SCIENTIST: return scientist[slot];
+                case TESS_RECRUIT_GURU_GURU: return guru[slot];
+                case TESS_RECRUIT_ZORA_COURIER: return courier[slot];
+                default: break;
+            }
+        }
     }
     return expansionMoves[action];
 }

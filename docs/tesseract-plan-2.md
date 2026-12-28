@@ -1,6 +1,6 @@
 # Tesseract Milestone 2 · Feature completion
 
-**Status** — Design and implementation plan. The work below is prospective. The [first Windows checkpoint](tesseract-plan.md#first-windows-release--december-27) records the previous milestone's evidence.
+**Status** — Implementation and campaign verification are in progress. The [first Windows checkpoint](tesseract-plan.md#first-windows-release--december-27) records the previous milestone's evidence.
 
 The goal is one complete campaign expansion. A player can discover all 36 additional recruits, build a party from 46 companions, meet other adventurers again, see local trade react to events, explore optional routes and carry their progress into another seeded run. The player lead is separate from the 46. All four regions are in scope from the first stage.
 
@@ -53,6 +53,15 @@ Read down the table for the default implementation order. A stage can start when
 | 9 | Integrated verification and release readiness | 0–8 | Install clean builds and exercise key points across the campaign. |
 
 Every stage delivers its own playable UI, save behavior and readable feedback. Stages 7 and 8 exercise how the earlier features work together. Stage 9 verifies the result. Fix defects in the owning stage when they surface.
+
+### Windows verification so far
+
+| Check | Observed result | Scope |
+| --- | --- | --- |
+| Creation and upgrade | All eight checks passed on the first development build. OTESS saved Hero 9, UTESS saved Knight 7, and cancellation left its slot empty. A version 3 file kept its Legacy designation and earned roster after saving as version 5. | A fresh process showed both ranks, two saved presets and Rauru's level-locked Ward in row six. All three saves stayed byte-identical. |
+| Final two recruits | On `6df9f1bd8`, a disposable Legacy file started at 44 with the lantern encounter already won. Graveyard Talk awarded Dampé, the Grave Spade and Grave Lantern. Temple Talk awarded Linkle. Active Dampé earned the 100 quest XP and reached level 5 with 10 XP left. | The earlier lantern route still needs play coverage. After a cold reopen the roster contained 46, both tool rolls were intact and Dampé wore the Vigil veil and the 65-rupee Ember seal. The 89,701-byte save stayed byte-identical. |
+| Progression and saves | Focused tests passed 7,201 assertions across campaign rules, the 243 settings combinations, technique eligibility, Rebirth, XP, recovery and combat scaling. Another 97 checked the production save reader and writer across seven cases, including larger regional day values. | The progression tests used fixed HP inputs for recovery and isolated wardrobe notifications. The save cases used four existing files, two synthetic early versions and one constructed version 5 campaign. Live field actions and individual quest routes require separate evidence. |
+| Recruitment state | 1,223 focused assertions covered 143 objectives, all 36 new unlocks, rejection of repeated or out-of-order steps, inherited tactic conditions and the final invitation. | The test counted calls to grant gear and save. It did not simulate travel, quest actors or the actual inventory. |
 
 ### Stage 0 · Campaign rules, compatibility and content allocation
 

@@ -19,3 +19,4 @@ struct TesseractRegionSummary {
 
 std::size_t Tesseract_RegionCount();
 bool Tesseract_GetRegionSummary(u8 region, TesseractRegionSummary* out);
+void Tesseract_OnDungeonEventResolved(u8 placement, u8 outcome);

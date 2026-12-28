@@ -45,6 +45,11 @@ bool CanLearnRevive(u8 recruit) {
     return recruit == TESS_RECRUIT_RAURU || recruit == TESS_RECRUIT_NAVI;
 }
 
+bool CanUsePartyPotion(u8 recruit) {
+    return recruit == TESS_RECRUIT_RAURU || recruit == TESS_RECRUIT_BUSINESS_SCRUB ||
+           recruit == TESS_RECRUIT_ZORA_SHOPKEEPER;
+}
+
 void EmptyBottle(PlayState* play, u8 slot) {
     gSaveContext.inventory.items[slot] = ITEM_BOTTLE;
     gSaveContext.ship.tesseract.fairyOwner[slot - SLOT_BOTTLE_1] = 0;
@@ -167,6 +172,14 @@ void Tesseract_DefaultCampaign(TesseractCampaign* out, u8 lead, u8 outfit) {
     }
     campaign.tactics[TESS_RECRUIT_MALON][0] = TESS_TACTIC_ALLY_SLOWED;
     campaign.tactics[TESS_RECRUIT_DAMPE][0] = TESS_TACTIC_CONCEALED;
+    for (u8 recruit : { TESS_RECRUIT_TALON, TESS_RECRUIT_INGO, TESS_RECRUIT_EPONA, TESS_RECRUIT_DARUNIAS_SON,
+                        TESS_RECRUIT_ROLLING_GORON, TESS_RECRUIT_FISHING_POND_OWNER,
+                        TESS_RECRUIT_POE_COLLECTOR, TESS_RECRUIT_GERUDO_GUARD,
+                        TESS_RECRUIT_ARCHERY_ATTENDANT, TESS_RECRUIT_TRAINING_GROUND_ATTENDANT,
+                        TESS_RECRUIT_WANDERING_POE, TESS_RECRUIT_SKULLTULA_FAMILY }) {
+        campaign.tactics[recruit][0] = TESS_TACTIC_ATTACK;
+    }
+    campaign.tactics[TESS_RECRUIT_STALFOS_CHALLENGER][0] = TESS_TACTIC_GUARD_UP;
 }
 
 void Tesseract_InitCampaign(u8 lead, u8 outfit) {
@@ -391,12 +404,12 @@ bool Tesseract_CanUseTactic(u8 recruit, u8 tactic) {
            (tactic != TESS_TACTIC_GROUP || (learned & TESS_ORDER_ENEMY_GROUPED)) &&
            (tactic != TESS_TACTIC_ALLY_SLOWED || (learned & TESS_ORDER_ALLY_SLOWED)) &&
            (tactic != TESS_TACTIC_CONCEALED || (learned & TESS_ORDER_CONCEALED)) &&
-           (tactic != TESS_TACTIC_WOUNDED || recruit == TESS_RECRUIT_RAURU) &&
+           (tactic != TESS_TACTIC_WOUNDED || CanUsePartyPotion(recruit)) &&
            (tactic != TESS_TACTIC_DOWNED || CanLearnRevive(recruit));
 }
 
 bool Tesseract_IsRedPotionOrder(u8 recruit, u8 tactic, u8 target, u8 action) {
-    return recruit == TESS_RECRUIT_RAURU && tactic == TESS_TACTIC_WOUNDED && target == TESS_TARGET_WOUNDED &&
+    return CanUsePartyPotion(recruit) && tactic == TESS_TACTIC_WOUNDED && target == TESS_TARGET_WOUNDED &&
            action == TESS_ACTION_RED_POTION;
 }
 

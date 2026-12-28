@@ -1,4 +1,5 @@
 #include "DungeonEvents.h"
+#include "Adventurers.h"
 #include "Campaign.h"
 #include "Companions.h"
 #include "Darunia.h"
@@ -265,6 +266,8 @@ void Resolve(PlayState* play, bool won) {
     save.dungeonEventState[slot] = !won ? Lost : kind == Underway && !helped && slot >= ARRAY_COUNT(Rooms)
                                                 ? static_cast<u8>(TESS_EVENT_UNASSISTED) : Won;
     save.eventClock[slot] = 0;
+    // Commit qualifying party credit with the event, before any reward can save.
+    Tesseract_OnDungeonEventResolved(slot, save.dungeonEventState[slot]);
     if (won && kind == Cache) {
         Tesseract_AwardEncounterXP(12);
         TesseractGear::AwardFight(play, TesseractGear::FightReward::Miniboss, Placements[slot].claim,

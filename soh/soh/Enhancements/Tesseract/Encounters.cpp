@@ -6908,6 +6908,16 @@ extern "C" bool Tesseract_RecruitSlow(PlayState* play, u8 fighter, bool clear) {
     return true;
 }
 
+extern "C" bool Tesseract_RecruitPoison(PlayState* play, u8 fighter, bool clear) {
+    if (!gSaveContext.ship.tesseractEnabled || fighter >= TESS_RECRUIT_COUNT || !current.room ||
+        !InRoom(play, *current.room) || !current.poisonFrames[fighter]) return false;
+    if (clear) {
+        current.poisonFrames[fighter] = 0;
+        current.strongPoison[fighter] = false;
+    }
+    return true;
+}
+
 extern "C" void Tesseract_CreatureMarkDodgeRewardSlash(PlayState* play, Actor* actor) {
     const auto affix = Tesseract_CreatureAffix(actor);
     if ((affix != TESS_CREATURE_SECOND_THRUST && !Tesseract_HeroDodgeRewardsInterested(play)) ||

@@ -14,8 +14,9 @@ extern "C" {
 #include "overlays/actors/ovl_En_Go2/z_en_go2.h"
 extern PlayState* gPlayState;
 void Player_Action_Roll(Player* player, PlayState* play);
-s32 Object_Spawn(ObjectContext* objectCtx, s16 objectId);
 }
+
+bool OTRfunc_800982FC(ObjectContext* objectCtx, s32 bankIndex, s16 objectId);
 
 namespace {
 constexpr u8 Son = TESS_RECRUIT_DARUNIAS_SON;
@@ -338,12 +339,10 @@ void CarryCargo(PlayState* play, u8 step) {
         const s32 bank = Object_GetIndex(&play->objectCtx, OBJECT_GAMEPLAY_DANGEON_KEEP);
         if (bank < 0) {
             auto& objects = play->objectCtx;
-            if (objects.num >= OBJECT_EXCHANGE_BANK_MAX - 1) return;
-            const auto& object = gObjectTable[OBJECT_GAMEPLAY_DANGEON_KEEP];
-            const uintptr_t start = (uintptr_t)objects.status[objects.num].segment;
-            if (start && start + object.vromEnd - object.vromStart < (uintptr_t)objects.spaceEnd) {
-                Object_Spawn(&objects, OBJECT_GAMEPLAY_DANGEON_KEEP);
-            }
+            if (play->roomCtx.prevRoom.num >= 0 || objects.num >= OBJECT_EXCHANGE_BANK_MAX - 1) return;
+            // Queue a replaceable room bank through the port's object loader.
+            OTRfunc_800982FC(&objects, objects.num, OBJECT_GAMEPLAY_DANGEON_KEEP);
+            ++objects.num;
         } else if (Object_IsLoaded(&play->objectCtx, bank)) {
             supplyCrate = Actor_Spawn(&play->actorCtx, play, ACTOR_OBJ_KIBAKO, Cargo.pos.x, Cargo.pos.y, Cargo.pos.z,
                                       0, 0, 0, 0x1F);

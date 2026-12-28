@@ -30,10 +30,14 @@ constexpr Vec3f SecondHorse = { -1100, 0, -1900 };
 
 struct Patrol {
     u8 recruit;
-    u8 step;
-    u8 victories;
-    Actor* opponents[2];
-} patrol;
+    u8 step = 0;
+    u8 victories = 0;
+    Actor* opponents[2]{};
+};
+Patrol gatePatrol{ Mido };
+Patrol horsePatrol{ Malon };
+Patrol cratePatrol{ Talon };
+Patrol* const Patrols[]{ &gatePatrol, &horsePatrol, &cratePatrol };
 struct Lesson {
     u8 clock;
     u8 shieldTicks;
@@ -77,10 +81,8 @@ void Board(PlayState* play, u8 recruit, u8 step, Vec3f position, const char* tex
 }
 
 // A quest can only credit its own live opponents. Despawning an enemy never counts as a victory.
-void Defend(PlayState* play, u8 recruit, u8 step, Vec3f site, u8 count) {
+void Defend(PlayState* play, Patrol& patrol, u8 step, Vec3f site, u8 count) {
     if (!Near(GET_PLAYER(play)->actor.world.pos, site, 190.0f)) return;
-    if (patrol.recruit != 0 && patrol.recruit != recruit) return;
-    patrol.recruit = recruit;
     patrol.step = step;
     for (u8 i = 0; i < count; ++i) {
         if (patrol.opponents[i] || (patrol.victories & (1u << i))) continue;
@@ -89,26 +91,30 @@ void Defend(PlayState* play, u8 recruit, u8 step, Vec3f site, u8 count) {
         if (!enemy || !enemy->update) continue;
         enemy->room = -1; // Quest Keese must never set a room's stock clear flag.
         patrol.opponents[i] = enemy;
-        NameTag_RegisterForActorWithOptions(enemy, recruit == Mido ? "Gate raider" : "Ranch raider",
+        NameTag_RegisterForActorWithOptions(enemy, patrol.recruit == Mido ? "Gate raider" : "Ranch raider",
                                             { "TesseractRanchRaid", 28, { 255, 188, 96, 255 }, false });
     }
 }
 
 void Defeat(void* actor) {
-    if (!actor || !patrol.recruit || !gPlayState || !gSaveContext.ship.tesseractEnabled) return;
-    for (u8 i = 0; i < 2; ++i) {
-        if (actor != patrol.opponents[i]) continue;
-        patrol.victories |= 1u << i;
-        if (patrol.recruit != Malon) {
-            if (Tesseract_AdvanceRecruitQuest(gPlayState, patrol.recruit, patrol.step)) {
-                Notification::Emit({ .message = patrol.recruit == Mido ? "Gate patrol clear. Report at the gate." :
-                                                                          "Crate secure. Return to the ranch hand." });
+    if (!actor || !gPlayState || !gSaveContext.ship.tesseractEnabled) return;
+    for (auto* patrol : Patrols) {
+        for (u8 i = 0; i < ARRAY_COUNT(patrol->opponents); ++i) {
+            if (actor != patrol->opponents[i]) continue;
+            const u8 mask = 1u << i;
+            if (patrol->victories & mask) return;
+            patrol->victories |= mask;
+            if (patrol->recruit != Malon) {
+                if (Tesseract_AdvanceRecruitQuest(gPlayState, patrol->recruit, patrol->step)) {
+                    Notification::Emit({ .message = patrol->recruit == Mido ? "Gate patrol clear. Report at the gate." :
+                                                                              "Crate secure. Return to the ranch hand." });
+                }
+                *patrol = { patrol->recruit };
+            } else if (patrol->victories == 3) {
+                Notification::Emit({ .message = "Both raiders are gone. Walk the horse back to the gate." });
             }
-            patrol = {};
-        } else if (patrol.victories == 3) {
-            Notification::Emit({ .message = "Both raiders are gone. Walk the horse back to the gate." });
+            return;
         }
-        return;
     }
 }
 
@@ -181,7 +187,7 @@ void Forest(PlayState* play) {
     if (step == 2) {
         constexpr Vec3f patrolSite{ 990, 0, 270 };
         Board(play, Mido, step, patrolSite, "Drive the bat away from the path.", false);
-        Defend(play, Mido, step, patrolSite, 1);
+        Defend(play, gatePatrol, step, patrolSite, 1);
     } else {
         Board(play, Mido, step, { 1350, 0, 100 },
               step == 0 ? "The keeper of the forest gate has asked for a patrol." :
@@ -264,9 +270,9 @@ void GuideHorse(Actor* actor, PlayState* play) {
         Notification::Emit({ .message = step == 2 ? "Walk back to the middle gate. Stay close." :
                                                       "Keep the raiders away from the second horse!" });
     }
-    if (step == 4 && horse.following && patrol.victories != 3) Defend(play, Malon, step, actor->world.pos, 2);
+    if (step == 4 && horse.following && horsePatrol.victories != 3) Defend(play, horsePatrol, step, actor->world.pos, 2);
     const bool bolt = horse.alarm != 0;
-    const bool safe = step == 2 || (step == 4 && patrol.recruit == Malon && patrol.victories == 3);
+    const bool safe = step == 2 || (step == 4 && horsePatrol.victories == 3);
     const bool move = bolt || (horse.following && safe && actor->xzDistToPlayer > 88 && actor->xzDistToPlayer < 360 &&
                                !(GET_PLAYER(play)->stateFlags1 & PLAYER_STATE1_ON_HORSE));
     if (horse.following && actor->xzDistToPlayer > 360) {
@@ -291,7 +297,7 @@ void GuideHorse(Actor* actor, PlayState* play) {
         Tesseract_AdvanceRecruitQuest(play, Malon, step)) {
         Notification::Emit({ .message = step == 2 ? "One home. Find the second horse west of the gate." :
                                                       "Both horses are safe. Return to the middle gate at dawn." });
-        if (step == 4) patrol = {};
+        if (step == 4) horsePatrol = { Malon };
         Actor_Kill(actor);
     }
 }
@@ -416,7 +422,7 @@ void Delivery(PlayState* play) {
         constexpr Vec3f delivery{ 1160, 0, -2260 };
         Board(play, Talon, step, delivery, step == 2 ? "You put the supplies in the crate. A raider is closing in!" :
               "Protect the delivery.", step == 2);
-        if (step == 3) Defend(play, Talon, step, delivery, 1);
+        if (step == 3) Defend(play, cratePatrol, step, delivery, 1);
     }
 }
 
@@ -436,8 +442,10 @@ void Update() {
 }
 
 void Forget(void* actor) {
-    for (auto& opponent : patrol.opponents) {
-        if (actor == opponent) opponent = nullptr;
+    for (auto* patrol : Patrols) {
+        for (auto& opponent : patrol->opponents) {
+            if (actor == opponent) opponent = nullptr;
+        }
     }
     if (actor == stray) stray = nullptr;
     if (actor == courseMount) {
@@ -458,7 +466,7 @@ void Register() {
     });
     gi->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
         NameTag_RemoveAllByTag(PracticeTag);
-        patrol = {};
+        for (auto* patrol : Patrols) *patrol = { patrol->recruit };
         lesson = {};
         lap = {};
         stray = nullptr;

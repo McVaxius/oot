@@ -425,21 +425,21 @@ constexpr RecruitQuest RecruitQuests[] = {
       { "Ask about the trade route.", "Check the trade route.", "Protect the route from attack.",
         "Report that the route is clear." } },
     { TESS_RECRUIT_PIERRE, "Lake Hylia", "A song played at the wrong time is remembered in an empty place.",
-      { "Play the remembered song.", "Find the first hidden location.", "Find the second hidden location.",
+      { "Read the notice at the lakeside patch.", "Call at the hidden perch in Lake Hylia.", "Call at the Fire Temple perch.",
         "Return to the lakeside." } },
     { TESS_RECRUIT_SKULLTULA_FAMILY, "Kakariko Village", "The house remembers a favor after the curse is lifted.",
       { "Ask about the remaining favor.", "Follow the family's clue.", "Resolve the encounter.", "Return to the house." } },
     { TESS_RECRUIT_KAEPORA_GAEBORA, "Hyrule Field", "Look above the road where the same traveler keeps waiting.",
       { "Check the first perch for a clue.", "Find the next perch.", "Find the last perch.", "Finish the pursuit trial.",
         "Return to the roadside." } },
-    { TESS_RECRUIT_WANDERING_POE, "Cursed clearing", "A lantern follows without attacking when the road is quiet.",
+    { TESS_RECRUIT_WANDERING_POE, "Haunted Wasteland", "A lantern follows without attacking when the road is quiet.",
       { "Approach the quiet light.", "Guide the light through the clearing.", "Protect the light from threats.",
-        "Guide the light to safety." } },
+        "Return to the lantern and report." } },
     { TESS_RECRUIT_STALFOS_CHALLENGER, "Forest Temple", "An enemy waits for a salute in a room everyone else clears.",
       { "Salute the waiting challenger.", "Win the optional duel.", "Return to the challenger." } },
-    { TESS_RECRUIT_ZORA_COURIER, "Zora's River", "A messenger keeps carrying the same sealed letter back upstream.",
-      { "Accept the timed escort.", "Follow the courier upstream.", "Protect the courier on the road.",
-        "Report that the letter arrived." } },
+    { TESS_RECRUIT_ZORA_COURIER, "Zora's Domain", "A messenger keeps carrying the same sealed letter back upstream.",
+      { "Accept the timed escort by the sign.", "Follow the courier along Zora's River.", "Protect the courier on the road.",
+        "Return to Zora's Domain and report." } },
     { TESS_RECRUIT_HYRULE_GUARD, "Hyrule Field", "A watchman missed the last shift when the road went dark.",
       { "Ask at the watchpost.", "Trace the missing watchman's route.", "Complete the patrol.", "Report at the watchpost." } },
 };
@@ -1520,6 +1520,16 @@ extern "C" void Tesseract_CompanionSawGuardBreak(PlayState* play, Actor* target)
         if (Speak(saria, TESS_RECRUIT_SARIA, target, line, "The guard dropped just then. That's our opening.",
                   RemarkPriority::Urgent)) roomEvents |= 8;
     }
+}
+
+extern "C" bool Tesseract_ScoutWarning(PlayState* play, Actor* actor, u8 recruit, Actor* threat, const char* line) {
+    if (!Campaign() || !Free(play) || !actor || !actor->isDrawn || !threat ||
+        !Tesseract_IsInParty(recruit) || (GET_PLAYER(play)->actor.flags & ACTOR_FLAG_TALK)) return false;
+    // A trail mark can be heard before the enemy clears cover.
+    if (!Speak(actor, recruit, recruit == TESS_RECRUIT_FADO ? nullptr : threat,
+               line, nullptr, RemarkPriority::Urgent)) return false;
+    bubbleTimer = 28;
+    return true;
 }
 
 extern "C" bool Tesseract_NaviWarn(PlayState* play, Actor* threat, const char* line) {

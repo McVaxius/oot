@@ -12,6 +12,8 @@ extern "C" {
 extern PlayState* gPlayState;
 }
 
+bool OTRfunc_800982FC(ObjectContext* objectCtx, s32 bankIndex, s16 objectId);
+
 namespace {
 enum class Task { Talk, Lantern, Cucco, Fight, Fish, Song, Sample };
 
@@ -25,16 +27,18 @@ struct Stop {
     s16 prop = -1;
 };
 
+// These marked floors are on the entrance side of the stock race's automatic Talk range.
+constexpr Vec3f KeeperMark{ -60, -470, -1760 };
 constexpr Stop Dampe[] = {
-    { SCENE_GRAVEYARD, -1, "The runner's lantern burns again. Follow it into the old race tunnel." },
-    { SCENE_WINDMILL_AND_DAMPES_GRAVE, ACTOR_EN_PO_RELAY, "Stand still in the light to uncover what is hiding here.",
-      Task::Lantern, ACTOR_EN_POH, {}, GID_POE },
-    { SCENE_WINDMILL_AND_DAMPES_GRAVE, ACTOR_EN_PO_RELAY, "A second light rings against the wall. Hold still beside it.",
-      Task::Lantern, ACTOR_EN_POH, {}, GID_POE },
-    { SCENE_WINDMILL_AND_DAMPES_GRAVE, ACTOR_EN_PO_RELAY, "Hold still beneath the last light to reveal the keeper.",
-      Task::Lantern, ACTOR_EN_POH, {}, GID_POE },
-    { SCENE_WINDMILL_AND_DAMPES_GRAVE, ACTOR_EN_PO_RELAY, "The Grave Lantern cannot be recovered while its keeper still fights.",
-      Task::Fight, ACTOR_EN_POH },
+    { SCENE_GRAVEYARD, -1, "Return to the old race tunnel. Look for three lights near its entrance." },
+    { SCENE_WINDMILL_AND_DAMPES_GRAVE, -1, "Stand still in the light to uncover what is hiding here.",
+      Task::Lantern, ACTOR_EN_POH, { -220, -470, -1710 }, GID_POE },
+    { SCENE_WINDMILL_AND_DAMPES_GRAVE, -1, "Follow the second light across the entrance platform and hold still.",
+      Task::Lantern, ACTOR_EN_POH, { 100, -470, -1680 }, GID_POE },
+    { SCENE_WINDMILL_AND_DAMPES_GRAVE, -1, "Hold still beneath the last light to reveal the keeper.",
+      Task::Lantern, ACTOR_EN_POH, KeeperMark, GID_POE },
+    { SCENE_WINDMILL_AND_DAMPES_GRAVE, -1, "The Grave Lantern cannot be recovered while its keeper still fights.",
+      Task::Fight, ACTOR_EN_POH, KeeperMark },
     { SCENE_GRAVEYARD, -1, "The lantern is back. There are other dark paths we can light together." },
 };
 constexpr Stop CuccoLady[] = {
@@ -225,7 +229,7 @@ bool ClearApproach(PlayState* play, Vec3f from, Vec3f to) {
     return !BgCheck_EntityLineTest1(&play->colCtx, &from, &to, &hit, &wall, true, false, false, false, &bg);
 }
 
-bool Place(PlayState* play, const Stop& stop, Vec3f& point, s16 turnOffset = 0) {
+bool Place(PlayState* play, const Stop& stop, Vec3f& point) {
     if (stop.task != Task::Cucco && (stop.position.x || stop.position.y || stop.position.z)) {
         point = stop.position;
         return GroundAt(play, point);
@@ -241,7 +245,7 @@ bool Place(PlayState* play, const Stop& stop, Vec3f& point, s16 turnOffset = 0) 
             }
         }
     }
-    if (!contact && (stop.contact == ACTOR_EN_FU || stop.contact == ACTOR_EN_PO_RELAY)) return false;
+    if (!contact && stop.contact == ACTOR_EN_FU) return false;
     const auto* entrance = play->linkActorEntry;
     if (!contact && !entrance) return false;
     Vec3f origin = contact ? contact->home.pos : Vec3f{ float(entrance->pos.x), float(entrance->pos.y),
@@ -250,8 +254,7 @@ bool Place(PlayState* play, const Stop& stop, Vec3f& point, s16 turnOffset = 0) 
         point = { stop.position.x, origin.y, stop.position.z };
         if (GroundAt(play, point) && ClearApproach(play, origin, point)) return true;
     }
-    const s16 yaw = (turnOffset || stop.contact == ACTOR_EN_PO_RELAY)
-                        ? turnOffset : contact ? contact->home.rot.y : entrance->rot.y;
+    const s16 yaw = contact ? contact->home.rot.y : entrance->rot.y;
     for (const s16 turn : { 0, 0x4000, -0x4000, -0x8000 }) {
         point = origin;
         point.x += Math_SinS(yaw + turn) * 115.0f;
@@ -266,6 +269,19 @@ bool Near(PlayState* play, const Vec3f& point, float radius) {
     const float dx = pos.x - point.x;
     const float dz = pos.z - point.z;
     return dx * dx + dz * dz < radius * radius && std::abs(pos.y - point.y) < 65.0f;
+}
+
+bool QuestPoeObjectReady(PlayState* play) {
+    if (play->roomCtx.status || play->roomCtx.prevRoom.num >= 0) return false;
+    auto& objects = play->objectCtx;
+    const s32 slot = Object_GetIndex(&objects, OBJECT_POH);
+    if (slot >= 0) return Object_IsLoaded(&objects, slot);
+
+    // En_Poh checks for its own object bank even when Shipwright can spawn the actor through gameplay_keep.
+    if (objects.num >= OBJECT_EXCHANGE_BANK_MAX - 1) return false;
+    OTRfunc_800982FC(&objects, objects.num, OBJECT_POH);
+    ++objects.num;
+    return false; // Object_UpdateBank marks the room slot loaded on a later update.
 }
 
 void Fight(PlayState* play, const Stop& stop, u8 recruit, u8 step, const Vec3f& marker, bool distant = false) {
@@ -284,7 +300,7 @@ void Fight(PlayState* play, const Stop& stop, u8 recruit, u8 step, const Vec3f& 
             break;
         }
     }
-    if (!hasFloor) return;
+    if (!hasFloor || (stop.hostile == ACTOR_EN_POH && !QuestPoeObjectReady(play))) return;
     if (stop.hostile == ACTOR_EN_FIREFLY) position.y += 42.0f;
     // The ordinary Poe and ordinary flying Keese do not write story switches.
     const s16 params = stop.hostile == ACTOR_EN_FIREFLY ? 2 : 0;
@@ -402,10 +418,9 @@ void Tick() {
         const auto& stop = route.stops[complete ? route.count - 1 : step ? step - 1 : 0];
         if (play->sceneNum != stop.scene) continue;
         if (recruit == TESS_RECRUIT_DAMPE && stop.scene == SCENE_WINDMILL_AND_DAMPES_GRAVE &&
-            gSaveContext.timerState != TIMER_STATE_OFF) continue;
+            (play->roomCtx.curRoom.num != 0 || gSaveContext.timerState != TIMER_STATE_OFF)) continue;
         Vec3f marker{};
-        const s16 turn = recruit == TESS_RECRUIT_DAMPE && step >= 2 && step <= 5 ? (step - 2) * 0x4000 : 0;
-        if (!Place(play, stop, marker, turn) || !Near(play, marker, 440.0f)) continue;
+        if (!Place(play, stop, marker) || !Near(play, marker, 440.0f)) continue;
         if (!step) {
             Tesseract_SpawnRecruitQuestSign(play, recruit, step, marker, 0, route.clue, true);
             continue;

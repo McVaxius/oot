@@ -55,6 +55,7 @@ extern "C" {
 #include "objects/object_masterzoora/object_masterzoora.h"
 #include "objects/object_md/object_md.h"
 #include "objects/object_mk/object_mk.h"
+#include "objects/object_niw/object_niw.h"
 #include "objects/object_os_anime/object_os_anime.h"
 #include "objects/object_owl/object_owl.h"
 #include "objects/object_poh/object_poh.h"
@@ -168,6 +169,21 @@ constexpr float FeintStrikeRange = 84.0f;
 
 enum class RecruitRole : u8 { Attack, Guard, Support };
 enum class RecruitRig : u8 { Flex, Rigid, Horse };
+enum class RecruitAidKind : u8 { None, TrialHeal, Rally, Bubble, Anchor, Cleanse, Remedy, Mixture, Tempo,
+                                Dispatch, Potion, Swarm };
+
+struct RecruitProtection {
+    Actor* ally;
+    const Collider* contact;
+    u32 frame;
+    u32 contactFrame;
+    u8 id;
+    u8 ticks;
+    u8 affinity;
+    u8 resistance;
+    bool paid;
+    bool credited;
+};
 
 struct Kit {
     u8 id;
@@ -468,6 +484,15 @@ struct Fighter {
     Actor* target;
     Actor* lastTarget;
     Actor* blockedThreat;
+    struct {
+        const Collider* attack;
+        const ColliderInfo* attackInfo;
+        const Collider* receiver;
+        const ColliderInfo* receiverInfo;
+        const Actor* recipient;
+        bool projectile;
+    } recruitGuardContact;
+    bool recruitGuardUsed;
     Actor* baited;
     Actor* opening;
     Actor* weakenedGuard;
@@ -479,6 +504,8 @@ struct Fighter {
     Actor* suppressedGuard;
     u32 blockFrame;
     u32 openingFrame;
+    u32 scoutFrame;
+    u8 freedAlly;
     u32 guardFrame;
     u32 dispelFrame;
     u32 lanternFrame;
@@ -498,6 +525,14 @@ struct Fighter {
     u8 action, remedyRecipient;
     bool signature, moving, burst, credited, cleanLanding, quickCounter, shortenedSuppression;
     bool recruitSlowOrder, recruitRevealOrder, lanternPending, lanternExtension;
+    std::array<RecruitProtection, 3> recruitProtection;
+    SkelAnime cuccoSkel;
+    struct {
+        Vec3f start, step;
+        Actor* target;
+        std::array<Actor*, 3> contacted;
+        u8 ticks, count;
+    } cuccoRush;
     bool protectRecovery;
     bool counterpartComboSecond;
     u32 counterpartDodgeTell;
@@ -889,14 +924,25 @@ bool RecruitSignature(u8 action) {
     return action == TESS_ACTION_SIGNATURE || action == TESS_ACTION_PERSONAL || action == TESS_ACTION_MASTERY;
 }
 
+bool RecruitFinisher(const Fighter& f) {
+    return f.burst || f.action == TESS_ACTION_L100 || RecruitSignature(f.action);
+}
+
+bool DecoyFighter(u8 id) {
+    return id == TESS_RECRUIT_HAPPY_MASK_SALESMAN || id == TESS_RECRUIT_RICHARD ||
+           id == TESS_RECRUIT_SKULL_KID || id == TESS_RECRUIT_WANDERING_POE;
+}
+
 bool RecruitRoll(u8 id, u8 action, bool burst) {
     return (id == TESS_RECRUIT_DARUNIAS_SON || id == TESS_RECRUIT_ROLLING_GORON) &&
            (burst || RecruitSignature(action));
 }
 
-constexpr std::array<u8, 5> OpeningFighters = {
+constexpr std::array<u8, 11> OpeningFighters = {
     TESS_RECRUIT_RUTO, TESS_RECRUIT_SHEIK, TESS_RECRUIT_FADO,
     TESS_RECRUIT_GERUDO_GUARD, TESS_RECRUIT_TRAINING_GROUND_ATTENDANT,
+    TESS_RECRUIT_KNOW_IT_ALL_BROTHER, TESS_RECRUIT_RICHARD, TESS_RECRUIT_KAEPORA_GAEBORA,
+    TESS_RECRUIT_WANDERING_POE, TESS_RECRUIT_POE_COLLECTOR, TESS_RECRUIT_MEDIGORON,
 };
 
 bool RecruitReveal(u8 id, u8 action) {
@@ -1601,6 +1647,175 @@ bool CombatNearby(PlayState* play, Fighter& f, bool includeBosses = false) {
         }
     }
     return CanReach(play, f, Tesseract_FindEventTarget(play, &f.actor), 450);
+}
+
+RecruitAidKind FieldAid(u8 id, u8 action, bool burst) {
+    if (!ExpansionRecruit(id) || FindKit(id)->role != RecruitRole::Support) return RecruitAidKind::None;
+    if (!burst && (action == TESS_ACTION_BASIC || action >= TESS_ACTION_COUNT)) return RecruitAidKind::None;
+    if (Tesseract_TrialRunning()) return RecruitSignature(action) || burst ? RecruitAidKind::TrialHeal
+                                                                         : RecruitAidKind::None;
+    if (!burst && (id == TESS_RECRUIT_MALON || id == TESS_RECRUIT_ZORA_SHOPKEEPER) &&
+        (action == TESS_ACTION_L10 || action == TESS_ACTION_L55)) return RecruitAidKind::Potion;
+    if (!burst && id == TESS_RECRUIT_MALON && !RecruitSignature(action) && action != TESS_ACTION_L100)
+        return RecruitAidKind::None;
+    switch (id) {
+        case TESS_RECRUIT_MALON: return RecruitAidKind::Rally;
+        case TESS_RECRUIT_ZORA_SHOPKEEPER: return RecruitAidKind::Bubble;
+        case TESS_RECRUIT_KING_ZORA: return RecruitAidKind::Anchor;
+        case TESS_RECRUIT_CUCCO_LADY: return burst ? RecruitAidKind::Swarm : RecruitAidKind::Cleanse;
+        case TESS_RECRUIT_GRANNY: return RecruitAidKind::Remedy;
+        case TESS_RECRUIT_LAKESIDE_SCIENTIST: return RecruitAidKind::Mixture;
+        case TESS_RECRUIT_GURU_GURU: return RecruitAidKind::Tempo;
+        case TESS_RECRUIT_ZORA_COURIER: return RecruitAidKind::Dispatch;
+        default: return RecruitAidKind::None;
+    }
+}
+
+struct RecruitAidCast {
+    RecruitAidKind kind;
+    float reach;
+    u16 mana;
+    int limit;
+    u8 ticks;
+    u8 strength;
+};
+
+RecruitAidCast AidCast(u8 id, u8 action, bool burst) {
+    const auto kind = FieldAid(id, action, burst);
+    const bool full = !burst && Tesseract_FullPower(id);
+    const bool mastered = !burst && Mastered(id);
+    const bool wide = burst || action == TESS_ACTION_L100;
+    const bool shared = wide || action == TESS_ACTION_PERSONAL || action == TESS_ACTION_L70;
+    const bool extended = action == TESS_ACTION_L40 || action == TESS_ACTION_L55;
+    const int reach = extended ? 28 : action == TESS_ACTION_L25 ? 16 : 0;
+    RecruitAidCast cast{ kind, 130.0f, TesseractRecruitAidManaCost, 1, 0, 0 };
+    if (burst || kind == RecruitAidKind::Potion) cast.mana = 0;
+    switch (kind) {
+        case RecruitAidKind::TrialHeal:
+            cast.strength = burst ? 24 : 8;
+            cast.limit = burst ? 3 : 1;
+            break;
+        case RecruitAidKind::Rally:
+            cast.reach = (TesseractGear::WearsRanchCrook() ? 156.0f : 130.0f) +
+                         (full ? 24.0f : 0.0f) + (wide ? 30.0f : 0.0f);
+            cast.limit = wide ? 3 : 1 + full + (mastered || shared);
+            break;
+        case RecruitAidKind::Bubble:
+            cast.reach += reach;
+            cast.limit = wide ? 3 : 1 + (shared || mastered);
+            cast.ticks = 35 + (full ? 22 : 0) + (mastered ? 15 : 0) + (burst ? 38 : 0);
+            break;
+        case RecruitAidKind::Anchor:
+            cast.reach = 56.0f + reach + (full ? 16.0f : 0.0f) + (wide ? 26.0f : 0.0f);
+            cast.limit = wide ? 3 : 1 + (shared || mastered);
+            cast.ticks = 32 + (full ? 14 : 0) + (mastered ? 22 : 0) + (burst ? 32 : 0);
+            break;
+        case RecruitAidKind::Cleanse:
+            cast.reach += reach + (full ? 25.0f : 0.0f);
+            cast.limit = wide ? 3 : 1 + (shared || mastered);
+            cast.strength = mastered ? 2 : 1;
+            break;
+        case RecruitAidKind::Remedy:
+            cast.reach += reach;
+            // Each antidote is charged individually against Granny's existing mana reserve.
+            cast.mana = burst ? 0 : full ? 4 : 6;
+            cast.limit = wide ? 3 : 1 + shared;
+            cast.strength = burst ? 12 : mastered ? 8 : 0;
+            break;
+        case RecruitAidKind::Mixture:
+            cast.reach += reach;
+            cast.limit = wide ? 3 : 1 + shared;
+            cast.ticks = 42 + (mastered ? 25 : 0) + (burst ? 32 : 0);
+            cast.strength = burst ? 35 : full ? 28 : 20;
+            break;
+        case RecruitAidKind::Tempo:
+            cast.reach += reach + (mastered ? 28.0f : 0.0f);
+            cast.strength = burst ? 12 : 2 + (full ? 2 : 0) + (mastered ? 2 : 0) + (shared ? 2 : 0);
+            break;
+        case RecruitAidKind::Dispatch:
+            cast.reach = 205.0f + reach + (full ? 45.0f : 0.0f) + (mastered ? 35.0f : 0.0f);
+            cast.limit = wide ? 3 : 1 + shared;
+            break;
+        default:
+            break;
+    }
+    return cast;
+}
+
+bool AidProtectionLive(PlayState* play, const Fighter& source, const RecruitProtection& ward) {
+    return ward.ticks && !source.down && FieldActive(play) && !Tesseract_TrialRunning() &&
+           LivingAlly(play, source.kit->id) == &source.actor && LivingAlly(play, ward.id) == ward.ally &&
+           play->gameplayFrames - ward.frame < ward.ticks && (!ward.contact || ward.contactFrame == play->gameplayFrames);
+}
+
+bool CuccoSwarmTarget(PlayState* play, Actor* foe) {
+    if (!Tesseract_FieldCanTarget(play, foe) || ConcealedPoe(foe) || foe->freezeTimer) return false;
+    // These ordinary enemy bodies provide a native zero-damage Deku Nut stun response.
+    return foe->id == ACTOR_EN_TITE || foe->id == ACTOR_EN_TEST || foe->id == ACTOR_EN_WF;
+}
+
+RecruitAid PlanSupport(PlayState* play, Fighter& f, const RecruitAidCast& cast, u64 excluded = 0) {
+    if (cast.kind == RecruitAidKind::Potion || cast.kind == RecruitAidKind::TrialHeal)
+        return FindRecruitAid(play, f, false, excluded, false);
+    RecruitAid best{};
+    float priority = std::numeric_limits<float>::lowest();
+    Vec3f from = Origin(f);
+    for (u8 recipient = 0; recipient < TESS_RECRUIT_COUNT; ++recipient) {
+        if ((recipient == f.kit->id && cast.kind != RecruitAidKind::Anchor) ||
+            (excluded & (1ULL << recipient))) continue;
+        Actor* ally = LivingAlly(play, recipient);
+        if (!ally) continue;
+        const float distance = Math_Vec3f_DistXYZ(&from, &ally->focus.pos);
+        if (distance > cast.reach || !Clear(play, from, ally->focus.pos)) continue;
+        float score = -distance;
+        switch (cast.kind) {
+            case RecruitAidKind::Rally:
+            case RecruitAidKind::Dispatch:
+                if (!Tesseract_RecruitSlow(play, recipient, false)) continue;
+                if (cast.kind == RecruitAidKind::Dispatch) score = distance;
+                break;
+            case RecruitAidKind::Remedy:
+                if (!Tesseract_RecruitPoison(play, recipient, false)) continue;
+                break;
+            case RecruitAidKind::Cleanse:
+                if (Tesseract_RecruitPoison(play, recipient, false)) score += cast.reach;
+                else if (!Tesseract_RecruitSlow(play, recipient, false)) continue;
+                break;
+            case RecruitAidKind::Tempo:
+                if (!active[recipient] || active[recipient]->windup <= 1 || active[recipient]->actionStagger) continue;
+                score = static_cast<float>(active[recipient]->windup);
+                break;
+            case RecruitAidKind::Bubble:
+            case RecruitAidKind::Anchor:
+            case RecruitAidKind::Mixture: {
+                const auto& grants = f.recruitProtection;
+                if (std::any_of(grants.begin(), grants.end(), [&](const RecruitProtection& ward) {
+                    return ward.id == recipient && AidProtectionLive(play, f, ward);
+                })) continue;
+                TesseractFighterSheet sheet{};
+                if (!Tesseract_GetFighterSheet(recipient, &sheet) || !sheet.hp) continue;
+                score = -static_cast<float>(sheet.currentHp) / sheet.hp;
+                break;
+            }
+            default:
+                continue;
+        }
+        if (score > priority) {
+            best = { ally, recipient, false };
+            priority = score;
+        }
+    }
+    return best;
+}
+
+bool ReadyRecruitAid(PlayState* play, Fighter& f, u8 action, Actor* foe, bool burst = false) {
+    const auto cast = AidCast(f.kit->id, action, burst);
+    if (!Tesseract_TrialRunning() && !CombatNearby(play, f)) return false;
+    if (cast.kind == RecruitAidKind::Swarm) return f.cuccoSkel.skeleton && CuccoSwarmTarget(play, foe);
+    if (cast.kind == RecruitAidKind::Potion && !PouchReady(play)) return false;
+    TesseractFighterSheet sheet{};
+    return (!cast.mana || (Tesseract_GetFighterSheet(f.kit->id, &sheet) && sheet.currentMana >= cast.mana)) &&
+           PlanSupport(play, f, cast).ally;
 }
 
 Actor* RecoveryAlly(PlayState* play, Fighter& f, u8 id, bool revive, TesseractFighterSheet& sheet) {
@@ -3481,6 +3696,11 @@ bool InterruptibleCast(Actor* foe) {
     return foe && (Casting(foe) || Tesseract_WolfosInterruptibleCast(foe));
 }
 
+bool RangedThreat(Actor* foe) {
+    return InterruptibleCast(foe) || Tesseract_CreatureCastWindingUp(foe) ||
+           foe->id == ACTOR_EN_OKUTA || foe->id == ACTOR_EN_DEKUNUTS || foe->id == ACTOR_EN_ANUBICE;
+}
+
 Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, const char*& warningText,
               bool* focusedMarkLocked = nullptr, bool allowInspect = true, bool* interruptOrder = nullptr) {
     auto& campaign = gSaveContext.ship.tesseract;
@@ -3494,13 +3714,8 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
     if (focusing) {
         action = f.signatureCooldown > KeptVowRecovery(f, TESS_ACTION_SIGNATURE) ?
                      TESS_ACTION_BASIC : TESS_ACTION_SIGNATURE;
-        if (ExpansionRecruit(id) && f.kit->role == RecruitRole::Support && action == TESS_ACTION_SIGNATURE) {
-            TesseractFighterSheet sheet{};
-            if (!FindRecruitAid(play, f, id == TESS_RECRUIT_MALON).ally || !CombatNearby(play, f) ||
-                !Tesseract_GetFighterSheet(id, &sheet) || sheet.currentMana < TesseractRecruitAidManaCost) {
-                action = TESS_ACTION_BASIC;
-            }
-        }
+        if (FieldAid(id, action, false) != RecruitAidKind::None && !ReadyRecruitAid(play, f, action, lock))
+            action = TESS_ACTION_BASIC;
         return CanReach(play, f, lock, 450) ? lock : nullptr;
     }
     Actor* inspectionTarget = nullptr;
@@ -3568,24 +3783,14 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             continue;
         }
         if (mastery && !ExpansionRecruit(id)) action = TESS_ACTION_SIGNATURE;
-        const bool recruitSupport = ExpansionRecruit(id) && f.kit->role == RecruitRole::Support &&
-                                    (RecruitSignature(action) ||
-                                     (id == TESS_RECRUIT_MALON && action == TESS_ACTION_L100));
+        const bool recruitSupport = FieldAid(id, action, false) != RecruitAidKind::None;
         const bool needsSlow = tactic == TESS_TACTIC_ALLY_SLOWED;
         const bool needsConceal = tactic == TESS_TACTIC_CONCEALED;
         if (needsSlow && !FindRecruitAid(play, f, true).ally) continue;
         if (needsConceal && !RecruitReveal(id, action)) continue;
-        if (recruitSupport && (!CombatNearby(play, f) ||
-            !FindRecruitAid(play, f, id == TESS_RECRUIT_MALON).ally)) continue;
-        if (recruitSupport) {
-            TesseractFighterSheet sheet{};
-            if (!Tesseract_GetFighterSheet(id, &sheet) || sheet.currentMana < TesseractRecruitAidManaCost) continue;
-        }
-        const bool firstAid = id == TESS_RECRUIT_MALON && (action == TESS_ACTION_L10 || action == TESS_ACTION_L55);
+        if (recruitSupport && !ReadyRecruitAid(play, f, action, lock)) continue;
         const bool rallyRetreat = id == TESS_RECRUIT_MALON && action == TESS_ACTION_L25;
         const bool setLantern = id == TESS_RECRUIT_DAMPE && action == TESS_ACTION_L25;
-        if (firstAid && (!PouchReady(play) || !CombatNearby(play, f) ||
-                         !FindRecruitAid(play, f, false, 0, false).ally)) continue;
         if (ManaCost(id, action)) {
             TesseractFighterSheet sheet{};
             if (!Tesseract_GetFighterSheet(id, &sheet) || sheet.currentMana < ManaCost(id, action)) {
@@ -3608,8 +3813,8 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             if (needsConceal && !ConcealedPoe(foe)) return;
             if (rallyRetreat && !RallyRetreat(play, f, *foe)) return;
             if (setLantern && !CanBait(f, foe)) return;
-            if (ExpansionRecruit(id)) {
-                if (action == TESS_ACTION_L10 && !firstAid && !WindingUp(foe)) return;
+            if (ExpansionRecruit(id) && !recruitSupport) {
+                if (action == TESS_ACTION_L10 && !WindingUp(foe)) return;
                 if (action == TESS_ACTION_L25 && !rallyRetreat && !setLantern &&
                     (WindingUp(foe) || GuardUp(foe))) return;
                 if (action == TESS_ACTION_L40 &&
@@ -3677,6 +3882,9 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
                 if (!line) return;
             }
             float dist = Actor_WorldDistXZToActor(&f.actor, foe) - (foe == f.lastTarget ? 15.0f : 0.0f);
+            if (id == TESS_RECRUIT_ARCHERY_ATTENDANT && RangedThreat(foe)) dist -= 460.0f;
+            if (id == TESS_RECRUIT_TRAINING_GROUND_ATTENDANT &&
+                (Tesseract_HeroBrokeGuard(play, foe) || Tesseract_DaruniaOpenedGuard(foe))) dist -= 460.0f;
             if (dist < bestDist) {
                 best = foe;
                 bestDist = dist;
@@ -4253,9 +4461,13 @@ void MarkTarget(Actor* enemy, int ticks) {
     marks.push_back({enemy, ticks});
 }
 
+bool IsRecruitGuard(const Fighter& f) {
+    return ExpansionRecruit(f.kit->id) && f.kit->role == RecruitRole::Guard;
+}
+
 bool IsGuardTechnique(const Fighter& f) {
     const u8 action = f.action;
-    if (ExpansionRecruit(f.kit->id) && f.kit->role == RecruitRole::Guard) {
+    if (IsRecruitGuard(f)) {
         return f.burst || RecruitSignature(action);
     }
     switch (f.kit->id) {
@@ -4296,10 +4508,12 @@ bool LiveWindstepNeedle(PlayState* play, const Fighter& f) {
 f32 WindstepNeedleRange(PlayState* play, const Fighter& f, const Actor* target, u8 action) {
     if (ExpansionRecruit(f.kit->id)) {
         const float range = f.kit->range;
+        // The practice swing only reaches 38 + 23 + the recruit's body radius.
+        // Brace inside that overlap so the trial still needs a real contact.
+        if (IsRecruitGuard(f) && Tesseract_TrialNeeds(f.kit->id, TESS_TRIAL_BLOCK)) return std::min(range, 62.0f);
         const float extension = range < 100.0f ? 13.0f : 38.0f;
-        if (f.kit->role == RecruitRole::Support && (RecruitSignature(action) ||
-            (f.kit->id == TESS_RECRUIT_MALON && (action == TESS_ACTION_L10 || action == TESS_ACTION_L25 ||
-                                                action == TESS_ACTION_L55 || action == TESS_ACTION_L100)))) {
+        if (FieldAid(f.kit->id, action, false) != RecruitAidKind::None ||
+            (f.kit->id == TESS_RECRUIT_MALON && action == TESS_ACTION_L25)) {
             return std::max(165.0f, range);
         }
         if (action == TESS_ACTION_L55) return range + extension;
@@ -4421,6 +4635,47 @@ void OpenForLead(PlayState* play, Fighter& f, Actor* enemy) {
     f.opening = enemy;
     f.openingFrame = play->gameplayFrames;
     Spark(play, enemy->focus.pos, f.kit->color);
+}
+
+void ScoutThreat(PlayState* play, Fighter& f) {
+    const u8 id = f.kit->id;
+    if (id != TESS_RECRUIT_FADO && id != TESS_RECRUIT_KNOW_IT_ALL_BROTHER &&
+        id != TESS_RECRUIT_KAEPORA_GAEBORA && id != TESS_RECRUIT_RICHARD &&
+        id != TESS_RECRUIT_TRAINING_GROUND_ATTENDANT) return;
+    if (regrouping || Tesseract_TrialRunning() || f.down || f.actionStagger ||
+        (f.scoutFrame && play->gameplayFrames - f.scoutFrame < 50)) return;
+    auto& lead = GET_PLAYER(play)->actor;
+    const float range = (id == TESS_RECRUIT_KAEPORA_GAEBORA ? 360.0f : 240.0f) +
+                        (Tesseract_FullPower(id) ? 80.0f : 0.0f);
+    for (Actor* foe = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; foe; foe = foe->next) {
+        if (!Tesseract_FieldCanTarget(play, foe) || !foe->draw || ConcealedPoe(foe) ||
+            foe->xzDistToPlayer > range || std::fabs(foe->yDistToPlayer) > 100.0f ||
+            Actor_WorldDistXZToActor(&f.actor, foe) > range) continue;
+        const char* line = nullptr;
+        if (id == TESS_RECRUIT_FADO) {
+            if (Clear(play, lead.focus.pos, foe->focus.pos)) continue;
+            const s16 offset = Actor_WorldYawTowardActor(&lead, foe) - lead.shape.rot.y;
+            line = std::abs(static_cast<int>(offset)) > 0x6000 ? "Behind us, past cover!" :
+                   offset > 0x1000 ? "Behind cover on the left!" :
+                   offset < -0x1000 ? "Behind cover on the right!" : "Behind cover ahead!";
+        } else {
+            if (!VisibleInRoom(play, foe) || !Clear(play, Origin(f), foe->focus.pos) || foe->freezeTimer) continue;
+            if (id == TESS_RECRUIT_KNOW_IT_ALL_BROTHER && WindingUp(foe))
+                line = RangedThreat(foe) ? "Incoming! Dodge!" : "Strike coming! Block!";
+            if (id == TESS_RECRUIT_RICHARD && (WindingUp(foe) || foe->speedXZ > 1.0f))
+                line = "Ruff! Ruff!";
+            if (id == TESS_RECRUIT_KAEPORA_GAEBORA && foe->xzDistToPlayer > 100.0f &&
+                foe->speedXZ > 0.5f && Actor_IsFacingPlayer(foe, 0x3000) && Grouped(play, foe))
+                line = "A pack is closing in!";
+            if (id == TESS_RECRUIT_TRAINING_GROUND_ATTENDANT &&
+                (Tesseract_HeroBrokeGuard(play, foe) || Tesseract_DaruniaOpenedGuard(foe)))
+                line = "Guard broken! Strike now!";
+        }
+        if (!line || !Tesseract_ScoutWarning(play, &f.actor, id, foe, line)) continue;
+        f.scoutFrame = play->gameplayFrames;
+        OpenForLead(play, f, foe);
+        break;
+    }
 }
 
 void CheckWoundedFeint(PlayState* play, Fighter& f, Actor* foe) {
@@ -4565,22 +4820,109 @@ bool LiveSharedWell(PlayState* play, const Fighter& rauru) {
            TesseractGear::WornSharedWellCopy() == well.copy;
 }
 
+void StartCuccoRush(PlayState* play, Fighter& f) {
+    f.cuccoRush = {};
+    Vec3f from = Origin(f);
+    Vec3f to = f.target->focus.pos;
+    f.cuccoRush.start = from;
+    f.cuccoRush.step = { (to.x - from.x) / 10.0f, (to.y - from.y) / 10.0f, (to.z - from.z) / 10.0f };
+    f.cuccoRush.ticks = 15;
+    Sfx_PlaySfxCentered(NA_SE_EV_CHICKEN_CRY_A);
+}
+
+bool ApplyFieldSupport(PlayState* play, Fighter& f, const RecruitAidCast& cast, const RecruitAid& aid) {
+    switch (cast.kind) {
+        case RecruitAidKind::TrialHeal:
+            return ApplyRecruitAid(play, aid, cast.strength);
+        case RecruitAidKind::Rally:
+        case RecruitAidKind::Dispatch:
+            return Tesseract_RecruitSlow(play, aid.id, true);
+        case RecruitAidKind::Cleanse: {
+            const bool poison = Tesseract_RecruitPoison(play, aid.id, true);
+            const bool slow = (!poison || cast.strength > 1) && Tesseract_RecruitSlow(play, aid.id, true);
+            return poison || slow;
+        }
+        case RecruitAidKind::Remedy:
+            if (!Tesseract_RecruitPoison(play, aid.id, true)) return false;
+            if (cast.strength) ApplyRecruitAid(play, aid, cast.strength);
+            return true;
+        case RecruitAidKind::Potion:
+            return PouchReady(play) && Tesseract_UseRedPotion(play, f.kit->id, aid.id);
+        case RecruitAidKind::Tempo:
+            if (Fighter* ally = active[aid.id]; ally && ally->windup > 1 && !ally->actionStagger) {
+                ally->windup = std::max(1, ally->windup - cast.strength);
+                return true;
+            }
+            return false;
+        case RecruitAidKind::Bubble:
+        case RecruitAidKind::Anchor:
+        case RecruitAidKind::Mixture: {
+            auto& grants = f.recruitProtection;
+            auto slot = std::find_if(grants.begin(), grants.end(), [&](const RecruitProtection& ward) {
+                return !AidProtectionLive(play, f, ward);
+            });
+            if (slot == grants.end()) return false;
+            *slot = { aid.ally, nullptr, play->gameplayFrames, 0, aid.id, cast.ticks, TESS_AFFINITY_COUNT,
+                      cast.strength, f.burst, false };
+            if (cast.kind == RecruitAidKind::Anchor) f.guarding = cast.ticks;
+            if (cast.kind == RecruitAidKind::Bubble) {
+                Vec3f point = aid.ally->focus.pos;
+                EffectSsBubble_Spawn(play, &point, 0.0f, 12.0f, 20.0f, 0.4f);
+            }
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+void ReleaseFieldSupport(PlayState* play, Fighter& f, const RecruitAidCast& cast) {
+    const u8 id = f.kit->id;
+    if (!ReadyRecruitAid(play, f, f.action, f.target, f.burst)) return;
+    if (cast.kind == RecruitAidKind::Swarm) {
+        StartCuccoRush(play, f);
+    } else {
+        u64 helped = 0;
+        for (int i = 0; i < cast.limit; ++i) {
+            const auto aid = PlanSupport(play, f, cast, helped);
+            const u16 cost = i == 0 || cast.kind == RecruitAidKind::Remedy ? cast.mana : 0;
+            if (!aid.ally || (cost && !Tesseract_TrySpendMana(id, cost))) break;
+            if (!ApplyFieldSupport(play, f, cast, aid)) {
+                if (cost) Tesseract_RestoreMana(id, cost);
+                break;
+            }
+            helped |= 1ULL << aid.id;
+            Spark(play, aid.ally->focus.pos, f.kit->color);
+        }
+        if (!helped) return;
+        // Protection earns its field contribution when it actually changes a hit.
+        if (!f.burst && !cast.ticks) Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+        Tesseract_TrialEvent(id, TESS_TRIAL_COMPANION_SUPPORT, f.target);
+    }
+    ShowRelease(f);
+    f.cooldown = f.action == TESS_ACTION_L55 ? f.kit->cooldown / 2 : f.kit->cooldown;
+    f.signatureCooldown = f.cooldown + (f.action == TESS_ACTION_L100 ? 60 : 20);
+}
+
 void Fire(PlayState* play, Fighter& f) {
     const u8 id = f.kit->id;
     if (ExpansionRecruit(id)) {
         if ((!f.burst && !Tesseract_CanUseTechnique(id, f.action)) ||
             (f.recruitRevealOrder && !ConcealedPoe(f.target)) ||
             (f.recruitSlowOrder && !FindRecruitAid(play, f, true).ally)) return;
-        if (!f.burst && id == TESS_RECRUIT_MALON &&
-            (f.action == TESS_ACTION_L10 || f.action == TESS_ACTION_L55)) {
-            const auto aid = FindRecruitAid(play, f, false, 0, false);
-            if (!aid.ally || !PouchReady(play) || !CombatNearby(play, f) ||
-                !Tesseract_UseRedPotion(play, id, aid.id)) return;
-            ShowRelease(f);
-            Spark(play, aid.ally->focus.pos, f.kit->color);
-            f.cooldown = f.action == TESS_ACTION_L55 ? f.kit->cooldown / 2 : f.kit->cooldown;
-            f.signatureCooldown = f.cooldown + 20;
-            Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+        if (!Tesseract_TrialRunning() && id == TESS_RECRUIT_SKULLTULA_FAMILY && RecruitFinisher(f)) {
+            const auto aid = FindRecruitAid(play, f, true);
+            if (aid.ally && Actor_WorldDistXZToActor(&f.actor, aid.ally) <= 83.0f &&
+                Tesseract_RecruitSlow(play, aid.id, true)) {
+                f.freedAlly = aid.id;
+                f.ward = f.burst ? 75 : Tesseract_FullPower(id) ? 50 : 30;
+                Spark(play, aid.ally->focus.pos, f.kit->color);
+                if (!f.burst) Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+            }
+        }
+        const auto cast = AidCast(id, f.action, f.burst);
+        if (cast.kind != RecruitAidKind::None) {
+            ReleaseFieldSupport(play, f, cast);
             return;
         }
         if (!f.burst && id == TESS_RECRUIT_MALON && f.action == TESS_ACTION_L25) {
@@ -4614,38 +4956,6 @@ void Fire(PlayState* play, Fighter& f) {
             f.cooldown = f.kit->cooldown;
             f.signatureCooldown = f.cooldown + 20;
             Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
-            return;
-        }
-        const bool allTogether = id == TESS_RECRUIT_MALON && !f.burst && f.action == TESS_ACTION_L100;
-        const bool aidAction = f.kit->role == RecruitRole::Support &&
-                               (f.burst || RecruitSignature(f.action) || allTogether);
-        if (aidAction) {
-            const bool trial = Tesseract_TrialRunning();
-            const bool slowOnly = id == TESS_RECRUIT_MALON && !trial && !f.burst;
-            const int limit = f.burst || allTogether ? 3 :
-                              f.action == TESS_ACTION_PERSONAL && id == TESS_RECRUIT_MALON ? 2 : 1;
-            const auto first = FindRecruitAid(play, f, slowOnly, 0, !f.burst);
-            const u16 cost = f.burst ? 0 : TesseractRecruitAidManaCost;
-            if (!first.ally || (!trial && !CombatNearby(play, f)) ||
-                (cost && !Tesseract_TrySpendMana(id, cost))) return;
-            const int amount = f.burst ? 24 : 8 + (Tesseract_FullPower(id) ? 4 : 0) +
-                               (f.action == TESS_ACTION_PERSONAL || f.action == TESS_ACTION_MASTERY ? 4 : 0);
-            u64 helped = 0;
-            for (int i = 0; i < limit; ++i) {
-                const auto aid = i == 0 ? first : FindRecruitAid(play, f, slowOnly, helped, !f.burst);
-                if (!ApplyRecruitAid(play, aid, amount)) break;
-                helped |= 1ULL << aid.id;
-                Spark(play, aid.ally->focus.pos, f.kit->color);
-            }
-            if (helped) {
-                ShowRelease(f);
-                f.cooldown = f.kit->cooldown;
-                f.signatureCooldown = f.cooldown + (allTogether ? 60 : 20);
-                if (!f.burst) Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
-                Tesseract_TrialEvent(id, TESS_TRIAL_COMPANION_SUPPORT, f.target);
-            } else if (cost) {
-                Tesseract_RestoreMana(id, cost);
-            }
             return;
         }
         if (RecruitReveal(id, f.action) && ConcealedPoe(f.target)) {
@@ -4831,6 +5141,10 @@ void Fire(PlayState* play, Fighter& f) {
         return;
     }
     f.attack.info.toucher.dmgFlags = f.kit->damage;
+    if (id == TESS_RECRUIT_BUSINESS_SCRUB && RecruitFinisher(f) &&
+        !Tesseract_TrialRunning() && WindingUp(f.target)) {
+        f.attack.info.toucher.dmgFlags = DMG_DEKU_NUT;
+    }
     f.forgedHorizonContact = false;
     f.horizonHit = {};
     if (BiggoronField(f) && f.action == TESS_ACTION_L25 && EquippedArtifact(id, ArtifactEffect::ForgeDoor)) {
@@ -4933,6 +5247,16 @@ void Fire(PlayState* play, Fighter& f) {
             f.ward = f.action == TESS_ACTION_L100 ? 110 : 65;
         } else {
             f.guarding = f.burst ? 58 : shieldStance ? f.shieldStance.ticks : 23;
+            if (IsRecruitGuard(f)) {
+                f.recruitGuardContact = {};
+                f.recruitGuardUsed = false;
+                if (!Tesseract_TrialRunning() && !f.burst) {
+                    if (id == TESS_RECRUIT_MEDIGORON || id == TESS_RECRUIT_PIERRE) f.guarding = 34;
+                    if (id == TESS_RECRUIT_CARPENTER_BOSS) f.guarding = 44;
+                    if (f.action == TESS_ACTION_PERSONAL) f.guarding += 6;
+                    if (Mastered(id)) f.guarding += 10;
+                }
+            }
             if (ExpansionRecruit(id) && Tesseract_FullPower(id)) f.guarding += 8;
             f.cityWallGuardBonus = !shieldStance && !mirrorReturn && PlainCityWallGuard(f) ?
                                        Tesseract_TakeCityWallGuard(play, id, f.actor) : 0;
@@ -5058,10 +5382,14 @@ void Fire(PlayState* play, Fighter& f) {
         Spark(play, aim, f.kit->color);
         return;
     }
-    if (!f.burst && BasicScoutSpear(id, f.action)) {
+    const bool coverSpear = id == TESS_RECRUIT_HYRULE_GUARD && f.action == TESS_ACTION_BASIC &&
+                            f.recruitGuardUsed && f.recentBlock && f.target == f.blockedThreat;
+    const bool scoutSpear = !f.burst && BasicScoutSpear(id, f.action);
+    if (coverSpear || scoutSpear) {
         // Use the native physical damage response. The narrow forward contact is the spear thrust.
         f.attack.info.toucher.dmgFlags = id == TESS_RECRUIT_COUNTERPART && LINK_IS_CHILD ? DMG_SLASH_KOKIRI : DMG_SLASH_MASTER;
-        const float reach = std::min(ScoutSpearRange - 16.0f, Actor_WorldDistXZToActor(&f.actor, f.target));
+        const float range = scoutSpear ? ScoutSpearRange : f.kit->range;
+        const float reach = std::min(range - 16.0f, Actor_WorldDistXZToActor(&f.actor, f.target));
         from.x += Math_SinS(f.actor.shape.rot.y) * reach;
         from.z += Math_CosS(f.actor.shape.rot.y) * reach;
         SubmitHit(play, f, from, 18, StrikeBearing::Melee);
@@ -5109,6 +5437,55 @@ void TickShot(PlayState* play, Fighter& f) {
     Spark(play, next, f.kit->color);
     const int radius = f.kit->id == TESS_RECRUIT_NABOORU && f.action == TESS_ACTION_L100 ? 8 : 14;
     SubmitHit(play, f, next, radius, StrikeBearing::Projectile);
+}
+
+Vec3f CuccoRushPoint(const Fighter& f, int step) {
+    const auto& rush = f.cuccoRush;
+    return { rush.start.x + rush.step.x * step, rush.start.y + rush.step.y * step,
+             rush.start.z + rush.step.z * step };
+}
+
+bool CuccoRushBody(const Collider& receiver) {
+    if (receiver.acFlags & (AC_HARD | AC_NO_DAMAGE)) return false;
+    switch (receiver.actor->id) {
+        case ACTOR_EN_TITE: return &receiver == &reinterpret_cast<const EnTite*>(receiver.actor)->collider.base;
+        case ACTOR_EN_TEST: return &receiver == &reinterpret_cast<const EnTest*>(receiver.actor)->bodyCollider.base;
+        case ACTOR_EN_WF: {
+            const auto* wolf = reinterpret_cast<const EnWf*>(receiver.actor);
+            return &receiver == &wolf->colliderCylinderBody.base || &receiver == &wolf->colliderCylinderTail.base;
+        }
+        default: return false;
+    }
+}
+
+void TickCuccoRush(PlayState* play, Fighter& f) {
+    auto& rush = f.cuccoRush;
+    const int step = 16 - rush.ticks;
+    Vec3f point = CuccoRushPoint(f, step);
+    if (!Clear(play, CuccoRushPoint(f, step - 1), point)) {
+        rush = {};
+        return;
+    }
+    --rush.ticks;
+    SkelAnime_Update(&f.cuccoSkel);
+    Spark(play, point, f.kit->color);
+    if (rush.count >= rush.contacted.size()) return;
+    float nearest = 53.0f;
+    for (Actor* foe = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; foe; foe = foe->next) {
+        if (!CuccoSwarmTarget(play, foe) || !Clear(play, point, foe->focus.pos) ||
+            std::find(rush.contacted.begin(), rush.contacted.end(), foe) != rush.contacted.end()) continue;
+        const float distance = Math_Vec3f_DistXYZ(&point, &foe->focus.pos);
+        if (distance < nearest) {
+            nearest = distance;
+            rush.target = foe;
+        }
+    }
+    if (!rush.target) return;
+    f.shot = point;
+    f.attack.info.toucher.dmgFlags = DMG_DEKU_NUT;
+    f.attack.info.toucher.damage = 0;
+    f.attack.info.toucher.effect = 0;
+    SubmitHit(play, f, point, 38, StrikeBearing::Projectile);
 }
 
 void CreditHit(Fighter& f) {
@@ -5225,7 +5602,103 @@ void ResolveShieldStance(PlayState* play, Fighter& f) {
     }
 }
 
+bool RecruitDisplace(PlayState* play, Fighter& f, Actor& foe, float distance) {
+    if (!GuardSweepVulnerable(play, f, &foe)) return false;
+    const s16 yaw = Actor_WorldYawTowardActor(&f.actor, &foe);
+    Vec3f start = foe.world.pos;
+    if (distance < 0) {
+        distance = std::max(distance, 42.0f - Actor_WorldDistXZToActor(&f.actor, &foe));
+        if (distance >= 0) return false;
+    }
+    Vec3f end{ start.x + distance * Math_SinS(yaw), start.y, start.z + distance * Math_CosS(yaw) };
+    if (!ImpaGroundRoute(play, start, end, true)) return false;
+    foe.colChkInfo.displacement.x += end.x - start.x;
+    foe.colChkInfo.displacement.z += end.z - start.z;
+    return true;
+}
+
+bool RecruitFlank(PlayState* play, Fighter& f, Actor& foe) {
+    const s16 bearing = Actor_WorldYawTowardActor(&foe, &f.actor);
+    for (u8 id : { u8(TESS_RECRUIT_NONE), gSaveContext.ship.tesseract.activeParty[0],
+                   gSaveContext.ship.tesseract.activeParty[1] }) {
+        if (id == f.kit->id) continue;
+        auto* ally = LivingAlly(play, id);
+        if (ally && Actor_WorldDistXZToActor(ally, &foe) < 95.0f &&
+            std::fabs(foe.world.pos.y - ally->world.pos.y) < 48.0f &&
+            std::abs(int(s16(Actor_WorldYawTowardActor(&foe, ally) - bearing))) > 0x5000 &&
+            Clear(play, ally->focus.pos, foe.focus.pos)) return true;
+    }
+    return false;
+}
+
+// These effects require the intended body to accept the attack. A hook, a nut or
+// an arrow striking an immune caster can have a native effect without HP damage.
+void RecruitContact(PlayState* play, Fighter& f, Actor& foe) {
+    const auto* body = f.attack.info.atHit;
+    const auto* hit = f.attack.info.atHitInfo;
+    if (f.target != &foe || !RecruitFinisher(f) || Tesseract_TrialRunning() || Tesseract_IsEventTarget(&foe) ||
+        !body || !hit || body->actor != &foe || body->ac != &f.actor || hit->acHit != &f.attack.base ||
+        hit->acHitInfo != &f.attack.info || !(hit->bumperFlags & BUMP_HIT) ||
+        (body->acFlags & (AC_HARD | AC_BOUNCED)) || !VisibleInRoom(play, &foe)) return;
+    const u8 id = f.kit->id;
+    const bool strong = f.burst || f.action == TESS_ACTION_L100 || Tesseract_FullPower(id);
+    const float shove = (strong ? 28.0f : 16.0f) + (Mastered(id) ? 6.0f : 0.0f);
+    bool effective = false;
+    if ((id == TESS_RECRUIT_ZORA_DIVING_INSTRUCTOR || id == TESS_RECRUIT_BUSINESS_SCRUB) &&
+        Casting(&foe) && body == &reinterpret_cast<EnAnubice&>(foe).collider.base) {
+        EnAnubice_SetupIdle(&reinterpret_cast<EnAnubice&>(foe), play);
+        effective = true;
+    } else if (id == TESS_RECRUIT_FISHING_POND_OWNER) {
+        effective = RecruitDisplace(play, f, foe, -shove);
+    } else if (f.credited && DecoyFighter(id) && !foe.freezeTimer && !GuardUp(&foe) &&
+               (foe.id == ACTOR_EN_TEST || foe.id == ACTOR_EN_WF || foe.id == ACTOR_EN_TITE)) {
+        // Leave the enemy in its own AI state. The decoy briefly turns its attack
+        // away from the lead, while the dog and the Poe draw it to their own side.
+        const bool decoy = id == TESS_RECRUIT_SKULL_KID || id == TESS_RECRUIT_HAPPY_MASK_SALESMAN;
+        const s16 yaw = Actor_WorldYawTowardActor(&foe, &f.actor) +
+                        (decoy ? (id == TESS_RECRUIT_SKULL_KID ? 0x4000 : -0x4000) : 0);
+        Vec3f cue = foe.focus.pos;
+        cue.x += 28.0f * Math_SinS(yaw);
+        cue.z += 28.0f * Math_CosS(yaw);
+        if (Clear(play, foe.focus.pos, cue)) {
+            foe.shape.rot.y = foe.world.rot.y = yaw;
+            Spark(play, cue, f.kit->color);
+            effective = true;
+        }
+    } else if (f.credited && id == TESS_RECRUIT_EPONA) {
+        effective = RecruitDisplace(play, f, foe, shove);
+    } else if (f.credited && id == TESS_RECRUIT_ROLLING_GORON) {
+        effective = RecruitDisplace(play, f, foe, shove);
+        for (Actor* other = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; other; other = other->next) {
+            if (other != &foe && Actor_WorldDistXZToActor(&foe, other) < 55.0f &&
+                RecruitDisplace(play, f, *other, shove * 0.6f)) Spark(play, other->focus.pos, f.kit->color);
+        }
+    } else if (f.credited && id == TESS_RECRUIT_DARUNIAS_SON) {
+        f.ward = strong ? 26 : 16;
+        effective = true;
+    }
+    if (!effective) return;
+    Spark(play, foe.focus.pos, f.kit->color);
+    if (!f.burst && !f.credited) Tesseract_RecordContribution(id, TESS_OUTCOME_INTERRUPT);
+}
+
 void ResolveHit(PlayState* play, Fighter& f) {
+    if (auto& rush = f.cuccoRush; rush.target) {
+        const auto* body = f.attack.info.atHit;
+        const auto* part = f.attack.info.atHitInfo;
+        if ((f.attack.base.atFlags & (AT_HIT | AT_BOUNCED)) == AT_HIT && f.attack.base.at == rush.target &&
+            Tesseract_FieldCanTarget(play, rush.target) && body && body->actor == rush.target && CuccoRushBody(*body) &&
+            part && part->acHit == &f.attack.base && part->acHitInfo == &f.attack.info &&
+            (part->bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) == BUMP_HIT) {
+            rush.contacted[rush.count++] = rush.target;
+            Spark(play, rush.target->focus.pos, f.kit->color);
+        }
+        rush.target = nullptr;
+        f.attack.info.toucher = attackInit.info.toucher;
+        f.attack.base.atFlags &= ~(AT_HIT | AT_BOUNCED);
+        f.attack.base.at = nullptr;
+        return;
+    }
     // Resolve the registered Undertow once, including misses. A previous tether can still have a pending hit at commit.
     const u32 undertow = f.stolenTime.submitted && f.strikeBearingFrame == play->gameplayFrames
                              ? f.stolenTime.burstCopy : 0;
@@ -5282,6 +5755,9 @@ void ResolveHit(PlayState* play, Fighter& f) {
         return;
     }
     const int id = f.kit->id;
+    if (!bounced && ExpansionRecruit(id) && f.kit->role == RecruitRole::Attack) {
+        RecruitContact(play, f, *hit);
+    }
     if (id == TESS_RECRUIT_IMPA && f.credited && hit == f.target && !f.burst && !f.recovery && !Tesseract_TrialRunning() &&
         Tesseract_CanUseTechnique(id, TESS_ACTION_L40) && hit->category == ACTORCAT_ENEMY &&
         VisibleInRoom(play, hit) && hit->colChkInfo.damage && IsImpaFlank(*hit, f.actor.world.pos)) {
@@ -5633,6 +6109,13 @@ void ClearActionPose(Fighter& f) {
 
 void Cancel(Fighter& f, bool keepFieldEffects = false, bool finishRelease = false) {
     if (!finishRelease || f.windup) ClearActionPose(f);
+    if (!keepFieldEffects) f.recruitProtection = {};
+    if (f.cuccoRush.target) {
+        f.attack.info.toucher = attackInit.info.toucher;
+        f.attack.base.atFlags &= ~(AT_ON | AT_HIT | AT_BOUNCED);
+        f.attack.base.at = nullptr;
+    }
+    f.cuccoRush = {};
     if (guardbrand.target) guardbrand.casts[f.kit->id] = {};
     f.cinderBank = {};
     f.quietLens = {};
@@ -5655,6 +6138,9 @@ void Cancel(Fighter& f, bool keepFieldEffects = false, bool finishRelease = fals
     f.lastInspected = nullptr;
     f.focusedMarkLocked = false;
     f.windup = f.flight = f.guarding = 0;
+    f.recruitGuardContact = {};
+    f.recruitGuardUsed = false;
+    if (f.kit->id == TESS_RECRUIT_MEDIGORON) f.opening = nullptr;
     f.cityWallGuardBonus = 0;
     f.burst = false;
     f.protectRecovery = false;
@@ -5798,9 +6284,69 @@ void ObserveQuietLens(PlayState* play, Fighter& f) {
     }
 }
 
+bool RecruitGuardReady(PlayState* play, const Fighter& f) {
+    return f.guarding && !f.recovery && !f.hitProtection && !f.actionStagger && !f.actor.freezeTimer &&
+           !regrouping && !play->roomCtx.status && !play->transitionTrigger && !play->transitionMode &&
+           LivingAlly(play, f.kit->id) == &f.actor;
+}
+
+bool RepelClosingFoe(PlayState* play, Fighter& f, Actor* foe) {
+    if (foe->speedXZ <= 0.5f) return false;
+    Vec3f post = f.actor.world.pos;
+    const float distance = Math_Vec3f_DistXZ(&post, &foe->world.pos);
+    const s16 yaw = Actor_WorldYawTowardActor(&f.actor, foe);
+    if (distance < 12.0f || Math_Vec3f_DistXZ(&post, &foe->prevPos) - distance < 0.5f ||
+        std::abs(static_cast<s16>(yaw - f.actor.shape.rot.y)) > 0x3800) return false;
+
+    return RecruitDisplace(play, f, *foe, 18.0f);
+}
+
+bool DrawPierreSlash(PlayState* play, Fighter& f, Actor* foe) {
+    if (!VisibleInRoom(play, foe) || !CanBait(f, foe) || !CanReach(play, f, foe, f.kit->range)) return false;
+    const auto& stalfos = *reinterpret_cast<const EnTest*>(foe);
+    // The native downward slash stops tracking Link at frame four. Turn that swing before its sword goes live.
+    if (stalfos.skelAnime.curFrame < 4.0f || stalfos.skelAnime.curFrame >= 7.0f) return false;
+    Actor* lead = LivingAlly(play, TESS_RECRUIT_NONE);
+    if (!lead || Actor_WorldDistXZToActor(foe, lead) > 98.0f || !Actor_IsFacingPlayer(foe, 0x2200) ||
+        !Clear(play, foe->focus.pos, lead->focus.pos)) return false;
+    const s16 yaw = Actor_WorldYawTowardActor(foe, &f.actor);
+    if (std::abs(static_cast<s16>(yaw - foe->shape.rot.y)) < 0x1800) return false;
+    foe->shape.rot.y = foe->world.rot.y = yaw;
+    return true;
+}
+
 void Fight(PlayState* play, Fighter& f) {
     ObserveQuietLens(play, f);
-    if (ExpansionRecruit(f.kit->id) && f.guarding) return;
+    if (f.kit->id == TESS_RECRUIT_DARUNIAS_SON && f.ward && !f.windup && !f.actionStagger &&
+        !Tesseract_TrialRunning() && Tesseract_FieldCanTarget(play, f.target)) {
+        auto& lead = GET_PLAYER(play)->actor;
+        const s16 yaw = Actor_WorldYawTowardActor(f.target, &lead);
+        const Vec3f rear{ lead.world.pos.x + Math_SinS(yaw) * 30.0f, lead.world.pos.y,
+                          lead.world.pos.z + Math_CosS(yaw) * 30.0f };
+        f.moving = RecruitStep(play, f, rear, 8.0f);
+        f.actor.shape.rot.y = Actor_WorldYawTowardActor(&f.actor, f.target);
+        return;
+    }
+    if (f.cuccoRush.ticks) {
+        TickCuccoRush(play, f);
+        return;
+    }
+    if (IsRecruitGuard(f) && f.guarding) {
+        const u8 id = f.kit->id;
+        if ((id == TESS_RECRUIT_TALON || id == TESS_RECRUIT_PIERRE) && !f.recruitGuardUsed &&
+            !Tesseract_TrialRunning() && RecruitGuardReady(play, f) &&
+            Tesseract_FieldCanTarget(play, f.target)) {
+            if (id == TESS_RECRUIT_TALON && RepelClosingFoe(play, f, f.target)) {
+                f.recruitGuardUsed = true;
+                Spark(play, f.target->focus.pos, f.kit->color);
+                if (!f.burst) Tesseract_RecordContribution(id, TESS_OUTCOME_GUARD);
+            } else if (id == TESS_RECRUIT_PIERRE && DrawPierreSlash(play, f, f.target)) {
+                f.recruitGuardUsed = true;
+                Spark(play, f.target->focus.pos, f.kit->color);
+            }
+        }
+        return;
+    }
     if (!f.actionStagger && f.interceptHit.body) {
         if (CanContinueTwinIntercept(play, f)) return;
         f.interceptHit = {};
@@ -6027,6 +6573,7 @@ void Fight(PlayState* play, Fighter& f) {
             if (f.quickCounter) f.cooldown = std::min(f.cooldown, 14);
             f.credited = wasBurst;
         }
+        if (f.kit->id == TESS_RECRUIT_HYRULE_GUARD) f.recruitGuardUsed = false;
         return;
     }
     u8 action = TESS_ACTION_BASIC;
@@ -6198,7 +6745,26 @@ void Fight(PlayState* play, Fighter& f) {
         const bool reaction = f.kit->id == TESS_RECRUIT_RAURU && (action == TESS_ACTION_L40 || action == TESS_ACTION_L55);
         const bool casterInterrupt = f.kit->id == TESS_RECRUIT_SHEIK && action == TESS_ACTION_L55;
         f.windup = reaction ? RauruReactionWindup : casterInterrupt ? 1 : f.kit->windup - (f.cleanLanding ? 2 : 0);
-        if (ExpansionRecruit(f.kit->id) && action == TESS_ACTION_L10) f.windup = std::max(2, f.windup / 2);
+        if (ExpansionRecruit(f.kit->id) && !Tesseract_TrialRunning()) {
+            const u8 recruit = f.kit->id;
+            if (action == TESS_ACTION_L10) f.windup = std::max(2, f.windup / 2);
+            if (RecruitSignature(action) && IsRecruitGuard(f)) {
+                // An interrupt order must brace before the short downward slash lands.
+                if (WindingUp(f.target) || recruit == TESS_RECRUIT_TALON) f.windup = 3;
+                if (action == TESS_ACTION_MASTERY) f.windup = std::max(1, f.windup - 2);
+            }
+            if (FieldAid(recruit, action, false) == RecruitAidKind::Tempo)
+                f.windup = action == TESS_ACTION_L10 || Tesseract_FullPower(recruit) ? 1 : 2;
+            if (RecruitSignature(action)) {
+                if ((recruit == TESS_RECRUIT_BUSINESS_SCRUB || recruit == TESS_RECRUIT_ZORA_DIVING_INSTRUCTOR) &&
+                    WindingUp(f.target)) f.windup = 2;
+                if (recruit == TESS_RECRUIT_TRAINING_GROUND_ATTENDANT &&
+                    (Tesseract_HeroBrokeGuard(play, f.target) || Tesseract_DaruniaOpenedGuard(f.target))) f.windup = 2;
+                if (f.kit->role == RecruitRole::Attack &&
+                    (Tesseract_FullPower(recruit) || action == TESS_ACTION_MASTERY))
+                    f.windup = std::max(1, f.windup - 2);
+            }
+        }
         if (f.windup > 1 && f.kit->id == TESS_RECRUIT_SHEIK && !Tesseract_TrialRunning() &&
             (action == TESS_ACTION_BASIC || IsSheikCasterNeedle(action) || action == TESS_ACTION_L100) &&
             EquippedBasicPrefix(f.kit->id, BasicPrefix::Quickdraw)) {
@@ -6356,14 +6922,28 @@ void Update(Actor* actor, PlayState* play) {
         }), marks.end());
     } else {
         Tesseract_UpdateCompanionTalk(play, actor, id);
+        ScoutThreat(play, f);
     }
     if (id == TESS_RECRUIT_NABOORU) FinishWatchfulBlock(play, f);
     ResolveGuardDrawbacks(play, f);
     ResolveShieldStance(play, f);
     if (id == TESS_RECRUIT_BIGGORON) ResolveForgeDoor(play, f);
+    if (f.recruitGuardContact.attack) {
+        const auto contact = f.recruitGuardContact;
+        f.recruitGuardContact = {};
+        // Native shield and body receivers have finished before actor updates begin.
+        if (contact.projectile && f.blockFrame == play->gameplayFrames && NativeGuardProjectile(play, contact.attack)) {
+            Tesseract_StopGuardProjectile(contact.attack);
+        }
+    }
     u8 actionStagger = 0;
     if (f.body.base.acFlags & AC_HIT) {
         f.body.base.acFlags &= ~AC_HIT;
+        if (IsRecruitGuard(f) && !Tesseract_TrialRunning()) {
+            f.guarding = f.cityWallGuardBonus = 0;
+            f.recruitGuardUsed = false;
+            if (id == TESS_RECRUIT_MEDIGORON) f.opening = nullptr;
+        }
         s16 actionRecovery = 16;
         if (actor->colChkInfo.damage) {
             const int ordinaryLoss = TesseractGear::ResistGearDamage(
@@ -6439,6 +7019,7 @@ void Update(Actor* actor, PlayState* play) {
     ResolveMirrorReturn(play, f);
     UpdateKeptVow(play, f);
     if (f.guarding && --f.guarding == 0) {
+        f.recruitGuardUsed = false;
         f.cityWallGuardBonus = 0;
         if (f.guardDrawback.broken) ExtendGuardRecovery(f);
         // Stance holds Basic until this update. Preserve the spent delay beyond that hold,
@@ -6593,9 +7174,9 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (f.actionStagger) {
         f.moving = false;
-        if (f.flight) Fight(play, f); // A released shot still moves and resolves normally.
+        if (f.flight || f.cuccoRush.ticks) Fight(play, f); // Released attacks still move and resolve normally.
         --f.actionStagger;
-    } else if (regrouping && !f.burst && !Tesseract_TrialRunning()) {
+    } else if (regrouping && (!f.burst || IsRecruitGuard(f)) && !Tesseract_TrialRunning()) {
         Cancel(f);
         ClearMastery(f);
         if (id != TESS_RECRUIT_NAVI) {
@@ -6642,6 +7223,11 @@ void Init(Actor* actor, PlayState* play) {
         SkelAnime_InitFlex(play, &f.skel, (FlexSkeletonHeader*)f.kit->skeleton, (AnimationHeader*)f.kit->idle,
                            nullptr, nullptr, 0);
     }
+    if (f.kit->id == TESS_RECRUIT_CUCCO_LADY && ResourceMgr_LoadSkeletonByName(gCuccoSkel, nullptr) &&
+        ResourceMgr_LoadAnimByName(gCuccoAnim)) {
+        SkelAnime_InitFlex(play, &f.cuccoSkel, (FlexSkeletonHeader*)gCuccoSkel, (AnimationHeader*)gCuccoAnim,
+                           nullptr, nullptr, 0);
+    }
     Collider_InitCylinder(play, &f.attack);
     Collider_SetCylinder(play, &f.attack, actor, &attackInit);
     Collider_InitCylinder(play, &f.body);
@@ -6669,6 +7255,7 @@ void Destroy(Actor* actor, PlayState* play) {
         marks.clear();
         warnedWindups.clear();
     }
+    if (f.cuccoSkel.skeleton) SkelAnime_Free(&f.cuccoSkel, play);
     if (f.kit->rig == RecruitRig::Horse) {
         Skin_Free(play, &f.skin);
     } else if (f.kit->skeleton) {
@@ -7082,6 +7669,36 @@ void DrawRecruit(Actor* actor, PlayState* play, Fighter& f) {
     }
 }
 
+s32 CuccoWing(PlayState* play, s32 limb, Gfx**, Vec3f*, Vec3s* rotation, void*) {
+    const s16 flap = static_cast<s16>(Math_SinS(static_cast<s16>(play->gameplayFrames * 0x2200u)) * 5500.0f);
+    if (limb == 7) rotation->z += flap;
+    if (limb == 11) rotation->z -= flap;
+    return false;
+}
+
+void DrawCuccoRush(PlayState* play, Fighter& f) {
+    if (!f.cuccoRush.ticks || !f.cuccoSkel.skeleton) return;
+    const auto& rush = f.cuccoRush;
+    const s16 yaw = Math_Atan2S(rush.step.z, rush.step.x);
+    const int step = 15 - rush.ticks;
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
+    Matrix_Push();
+    for (int bird = -1; bird <= 1; ++bird) {
+        Vec3f center = CuccoRushPoint(f, std::max(0, step - std::abs(bird) * 2));
+        Vec3f point = center;
+        const float offset = bird * std::min(step * 4.0f, 18.0f);
+        point.x += Math_CosS(yaw) * offset;
+        point.z -= Math_SinS(yaw) * offset;
+        point.y += 3.0f + 10.0f * std::fabs(Math_SinS(static_cast<s16>((step + bird) * 0x1800)));
+        if (!Clear(play, center, point)) continue;
+        Matrix_Translate(point.x, point.y, point.z, MTXMODE_NEW);
+        Matrix_RotateY(BINANG_TO_RAD(yaw), MTXMODE_APPLY);
+        Matrix_Scale(0.01f, 0.01f, 0.01f, MTXMODE_APPLY);
+        SkelAnime_DrawSkeletonOpa(play, &f.cuccoSkel, CuccoWing, nullptr, nullptr);
+    }
+    Matrix_Pop();
+}
+
 void Draw(Actor* actor, PlayState* play) {
     auto& f = *reinterpret_cast<Fighter*>(actor);
     if (!FieldActive(play) || f.down || !Tesseract_IsInParty(f.kit->id)) {
@@ -7112,6 +7729,7 @@ void Draw(Actor* actor, PlayState* play) {
         Tesseract_DrawWardrobe(play, actor, TESS_RECRUIT_NAVI, 11.0f, 6.0f);
     }
     if (rejoining) Matrix_Pop();
+    if (f.kit->id == TESS_RECRUIT_CUCCO_LADY) DrawCuccoRush(play, f);
 }
 
 void SpawnParty() {
@@ -7401,11 +8019,13 @@ void Forget(void* ref) {
             f->body.base.ac = nullptr;
         }
         if (f->blockedThreat == ref) {
+            f->recruitGuardContact = {};
             f->circleReply = {};
             f->riposteSwing = {};
             f->blockedThreat = nullptr;
             f->setFeetContact = false;
         }
+        if (f->recruitGuardContact.recipient == ref) f->recruitGuardContact = {};
         if (f->baited == ref) f->baited = nullptr;
         if (f->windstep.threat == ref) f->windstep = {};
         if (f->feintTarget == ref) {
@@ -7986,9 +8606,22 @@ int Tesseract_BreakwaterResistance(PlayState* play, u8 fighter, const Actor* rec
     if (fighter >= TESS_RECRUIT_COUNT || affinity == TESS_AFFINITY_PHYSICAL || !FieldActive(play) ||
         Tesseract_TrialRunning()) return 0;
     auto& grant = breakwater[fighter];
-    return grant.protection.recipient == recipient && grant.affinity == affinity &&
-                   grant.protection.frame != play->gameplayFrames && LiveBreakwater(play, fighter, grant)
-               ? TesseractGear::BreakwaterResistancePercent : 0;
+    int resistance = grant.protection.recipient == recipient && grant.affinity == affinity &&
+                             grant.protection.frame != play->gameplayFrames && LiveBreakwater(play, fighter, grant)
+                         ? TesseractGear::BreakwaterResistancePercent : 0;
+    if (Fighter* scientist = active[TESS_RECRUIT_LAKESIDE_SCIENTIST]) {
+        for (auto& mixture : scientist->recruitProtection) {
+            if (mixture.id != fighter || mixture.ally != recipient || mixture.affinity != affinity ||
+                !AidProtectionLive(play, *scientist, mixture)) continue;
+            if (!mixture.credited && !mixture.paid) {
+                Tesseract_RecordContribution(TESS_RECRUIT_LAKESIDE_SCIENTIST, TESS_OUTCOME_SUPPORT);
+                mixture.credited = true;
+            }
+            resistance += mixture.resistance;
+            break;
+        }
+    }
+    return resistance;
 }
 
 void TesseractGear::InvalidateShelteredFlameCopy(u32 copy) {
@@ -9105,6 +9738,10 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
     }
     if (ExpansionRecruit(f.kit->id)) {
         if (!Tesseract_IsInParty(f.kit->id) || attacker != &f.attack.base || ConcealedPoe(receiver->actor)) return false;
+        if (f.cuccoRush.target) {
+            return receiver->actor == f.cuccoRush.target && CuccoSwarmTarget(play, receiver->actor) &&
+                   CuccoRushBody(*receiver) && Clear(play, f.shot, receiver->actor->focus.pos);
+        }
         if (f.strikeBearing == StrikeBearing::Projectile) {
             return receiver->actor == f.target && Clear(play, f.shot, receiver->actor->focus.pos);
         }
@@ -9258,8 +9895,8 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
         !Tesseract_GetFighterSheet(id, &sheet) || sheet.currentHp == 0) {
         return false;
     }
-    if (ExpansionRecruit(id) && f.kit->role == RecruitRole::Support &&
-        (!FindRecruitAid(play, f, false, 0, false).ally || !CombatNearby(play, f))) return false;
+    if (FieldAid(id, TESS_ACTION_SIGNATURE, true) != RecruitAidKind::None &&
+        !ReadyRecruitAid(play, f, TESS_ACTION_SIGNATURE, foe, true)) return false;
     ShadowPassRoute route{};
     if (id == TESS_RECRUIT_IMPA && (f.recovery || IsShadowPass(f) || !FindShadowPass(play, f, foe, route))) {
         return false;
@@ -9267,6 +9904,7 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
     if (!Tesseract_TrySpendPower(id)) return false;
     if (ExpansionRecruit(id)) {
         f.guarding = f.follow = 0;
+        f.recruitGuardUsed = false;
         f.recruitSlowOrder = f.recruitRevealOrder = false;
     }
     if (id == TESS_RECRUIT_IMPA && !Tesseract_TrialRunning()) {
@@ -9342,7 +9980,7 @@ extern "C" bool Tesseract_StartFieldBurst(PlayState* play, u8 id) {
     f.burst = f.signature = true;
     f.cleanLanding = false;
     f.action = TESS_ACTION_SIGNATURE;
-    f.windup = f.kit->windup;
+    f.windup = id == TESS_RECRUIT_GURU_GURU ? 1 : f.kit->windup;
     f.cooldown = id == TESS_RECRUIT_IMPA ? f.kit->cooldown : 0;
     f.actor.shape.rot.y = Actor_WorldYawTowardPoint(&f.actor, &foe->world.pos);
     return true;
@@ -9686,9 +10324,18 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
             !Tesseract_TrialRunning() && f.lanternTarget == receiver && !f.lanternPending &&
             play->gameplayFrames - f.lanternFrame <= 120 &&
             WornBase(id, TESS_MAIN_HAND) == TESS_GRAVE_SPADE) damage += 1.0f;
-        if (!Tesseract_TrialRunning() && (f.burst || RecruitSignature(f.action)) &&
-            std::find(OpeningFighters.begin(), OpeningFighters.end(), id) != OpeningFighters.end()) {
-            OpenForLead(play, f, f.target);
+        if (!Tesseract_TrialRunning() && RecruitFinisher(f)) {
+            if (std::find(OpeningFighters.begin(), OpeningFighters.end(), id) != OpeningFighters.end() &&
+                (id != TESS_RECRUIT_POE_COLLECTOR || receiver->id == ACTOR_EN_POH))
+                OpenForLead(play, f, f.target);
+            if (id == TESS_RECRUIT_INGO && RecruitFlank(play, f, *f.target)) {
+                damage += Tesseract_FullPower(id) || f.burst ? 3.0f : 2.0f;
+                Spark(play, receiver->focus.pos, f.kit->color);
+            }
+            if (id == TESS_RECRUIT_ARCHERY_ATTENDANT && RangedThreat(f.target)) damage += 1.0f;
+            if (id == TESS_RECRUIT_POE_COLLECTOR && receiver->id == ACTOR_EN_POH) damage += 2.0f;
+            if (id == TESS_RECRUIT_TRAINING_GROUND_ATTENDANT &&
+                (Tesseract_HeroBrokeGuard(play, receiver) || Tesseract_DaruniaOpenedGuard(f.target))) damage += 2.0f;
         }
         if (!f.burst && !Tesseract_TrialRunning() && f.action == TESS_ACTION_L25) damage += 1.0f;
         if (!f.burst && !Tesseract_TrialRunning() && f.action == TESS_ACTION_L40 &&
@@ -9724,6 +10371,97 @@ bool GuardBodyContact(PlayState* play, Fighter& f, const Collider* attack, const
         }
     }
     return false;
+}
+
+bool NarrowGuardApproach(PlayState* play, Actor* ally, Actor* threat) {
+    const s16 yaw = Actor_WorldYawTowardActor(ally, threat);
+    const Vec3f center{ ally->world.pos.x, ally->world.pos.y + 22.0f, ally->world.pos.z };
+    const float x = Math_CosS(yaw) * 62.0f;
+    const float z = -Math_SinS(yaw) * 62.0f;
+    return !Clear(play, center, { center.x + x, center.y, center.z + z }) &&
+           !Clear(play, center, { center.x - x, center.y, center.z - z }) &&
+           Clear(play, ally->focus.pos, threat->focus.pos);
+}
+
+bool RecruitGuardCovers(PlayState* play, Fighter& f, Actor* ally, Actor* threat, bool projectile, bool heavy) {
+    if (ally == &f.actor) return true;
+    const float distance = Actor_WorldDistXZToActor(&f.actor, ally);
+    const float reach = f.burst ? 68.0f : f.action == TESS_ACTION_PERSONAL || f.action == TESS_ACTION_MASTERY
+                                           ? 50.0f : 35.0f;
+    switch (f.kit->id) {
+        case TESS_RECRUIT_MIDO:
+            return !projectile && distance <= reach + 24.0f;
+        case TESS_RECRUIT_TALON:
+            return !projectile && distance <= reach;
+        case TESS_RECRUIT_MEDIGORON:
+            return !projectile && heavy && distance <= reach;
+        case TESS_RECRUIT_CARPENTER_BOSS:
+            return !projectile && distance <= reach + 16.0f;
+        case TESS_RECRUIT_RESCUED_CARPENTER:
+            // Cover the body hit from the side of an open lane. The recruit body has no OC collision.
+            return !projectile && distance <= reach + 18.0f && NarrowGuardApproach(play, ally, threat);
+        case TESS_RECRUIT_HYRULE_GUARD: {
+            const u8 recipient = Tesseract_FieldFighterId(ally);
+            if (distance > 76.0f || recipient >= TESS_RECRUIT_COUNT) return false;
+            const Fighter* caster = active[recipient];
+            return caster && (IsCaster(recipient) || (caster->windup && caster->kit->role == RecruitRole::Support));
+        }
+        default:
+            return false;
+    }
+}
+
+bool SameRecruitGuardContact(const Fighter& f, const Collider* attack, const ColliderInfo* attackInfo,
+                            const Collider* receiver, const ColliderInfo* receiverInfo) {
+    const auto& contact = f.recruitGuardContact;
+    return contact.attack == attack && contact.attackInfo == attackInfo && contact.receiver == receiver &&
+           contact.receiverInfo == receiverInfo && contact.recipient == receiver->actor;
+}
+
+bool DefendWithRecruitGuard(PlayState* play, Fighter& f, const Collider* attack, const ColliderInfo* attackInfo,
+                           const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f hit, bool projectile) {
+    if (f.recruitGuardContact.attack && f.blockFrame == play->gameplayFrames) {
+        return !(attack->atFlags & AT_BOUNCED) && SameRecruitGuardContact(f, attack, attackInfo, receiver, receiverInfo);
+    }
+    Actor* threat = attack->actor;
+    Actor* ally = receiver->actor;
+    const u8 id = f.kit->id;
+    const bool heavy = attackInfo->toucher.damage >= 0x10;
+    const bool stopProjectile = projectile && id == TESS_RECRUIT_HYRULE_GUARD;
+    if (!RecruitGuardReady(play, f) || (receiver->acFlags & AC_NO_DAMAGE) ||
+        (receiverInfo->bumperFlags & BUMP_NO_DAMAGE) || attackInfo->toucher.damage <= receiverInfo->bumper.defense ||
+        std::fabs(ally->world.pos.y - f.actor.world.pos.y) > 60.0f ||
+        (stopProjectile && ((attack->atFlags & AT_HIT) || !NativeGuardProjectile(play, attack))) ||
+        !GuardBodyContact(play, f, attack, attackInfo, receiver, receiverInfo, hit)) return false;
+
+    const s16 angle = Actor_WorldYawTowardActor(&f.actor, threat) - f.actor.shape.rot.y;
+    if (std::abs(static_cast<int>(angle)) > 0x4800 || !RecruitGuardCovers(play, f, ally, threat, projectile, heavy)) {
+        return false;
+    }
+
+    const bool post = id == TESS_RECRUIT_CARPENTER_BOSS;
+    if (post && f.recruitGuardUsed && f.blockedThreat == threat) return false;
+    if (post && !f.recruitGuardUsed) {
+        // Hold the position for a second attacker within the original stance window.
+        f.recruitGuardUsed = true;
+    } else {
+        f.guarding = f.cityWallGuardBonus = 0;
+        if (!projectile && Tesseract_FieldCanTarget(play, threat)) {
+            f.target = threat;
+            f.follow = 2;
+            if (id == TESS_RECRUIT_HYRULE_GUARD) f.recruitGuardUsed = ally != &f.actor;
+            if (id == TESS_RECRUIT_MEDIGORON && heavy) OpenForLead(play, f, threat);
+        }
+    }
+
+    f.recentBlock = 18;
+    f.blockedThreat = threat;
+    f.blockFrame = play->gameplayFrames;
+    f.recruitGuardContact = { attack, attackInfo, receiver, receiverInfo, ally, stopProjectile };
+    if (ally != &f.actor) ProtectedAlly(f);
+    if (!f.burst) Tesseract_RecordContribution(id, TESS_OUTCOME_GUARD);
+    Spark(play, hit, f.kit->color);
+    return true;
 }
 
 bool GuardedSpell(PlayState* play, Fighter& f, const Collider* attack, const ColliderInfo* attackInfo,
@@ -9867,6 +10605,56 @@ bool TryCounterpartDodge(PlayState* play, Fighter& f, const Collider* attack, co
     return true;
 }
 
+bool ResolveRecruitProtection(PlayState* play, const Collider& attack, const ColliderInfo& strike,
+                              const Collider& receiver, const ColliderInfo& body, Vec3f hit, bool projectile) {
+    if ((attack.atFlags & AT_BOUNCED) || (receiver.acFlags & AC_NO_DAMAGE) || (body.bumperFlags & BUMP_NO_DAMAGE) ||
+        strike.toucher.damage <= body.bumper.defense || !attack.actor->update ||
+        (attack.actor->room >= 0 && attack.actor->room != play->roomCtx.curRoom.num)) return false;
+    auto* link = GET_PLAYER(play);
+    const bool lead = receiver.actor == &link->actor;
+    const u8 recipient = lead ? TESS_RECRUIT_NONE : Tesseract_FieldFighterId(receiver.actor);
+    if (lead ? (&receiver != &link->cylinder.base || &body != &link->cylinder.info || link->invincibilityTimer ||
+                (link->stateFlags1 & PLAYER_STATE1_SHIELDING)) :
+               (recipient >= TESS_RECRUIT_COUNT || &receiver != &active[recipient]->body.base ||
+                &body != &active[recipient]->body.info)) return false;
+    for (const u8 id : { TESS_RECRUIT_ZORA_SHOPKEEPER, TESS_RECRUIT_KING_ZORA, TESS_RECRUIT_LAKESIDE_SCIENTIST }) {
+        Fighter* source = active[id];
+        if (!source) continue;
+        if (id == TESS_RECRUIT_KING_ZORA) {
+            const s16 angle = Actor_WorldYawTowardActor(&source->actor, attack.actor) - source->actor.shape.rot.y;
+            if (!source->guarding || source->recovery || projectile || std::abs(static_cast<int>(angle)) > 0x4800 ||
+                Actor_WorldDistXZToActor(&source->actor, receiver.actor) > 95.0f ||
+                std::fabs(source->actor.world.pos.y - receiver.actor->world.pos.y) > 45.0f ||
+                !Clear(play, Origin(*source), hit)) continue;
+        }
+        for (auto& ward : source->recruitProtection) {
+            if (ward.ally != receiver.actor || ward.id != recipient || !AidProtectionLive(play, *source, ward)) continue;
+            if (id == TESS_RECRUIT_LAKESIDE_SCIENTIST) {
+                if (ward.affinity != TESS_AFFINITY_COUNT) continue;
+                u8 affinity = TesseractGear::IncomingAffinity(*attack.actor, strike.toucher.effect);
+                if (Tesseract_CreatureLightRing(&attack)) affinity = TESS_AFFINITY_LIGHT;
+                if (Tesseract_CreatureShadowSpot(&attack)) affinity = TESS_AFFINITY_SHADOW;
+                if (Tesseract_CreatureHoardedFire(&attack)) affinity = TESS_AFFINITY_FIRE;
+                if (Tesseract_CreatureIceBolt(&attack)) continue; // The bolt uses its own resistance calculation.
+                if (affinity == TESS_AFFINITY_PHYSICAL || affinity == TESS_AFFINITY_POISON) continue;
+                ward.affinity = affinity;
+                Spark(play, hit, source->kit->color);
+                continue;
+            }
+            if (ward.contact) {
+                if (ward.contact == &attack) return true;
+                continue;
+            }
+            ward.contact = &attack;
+            ward.contactFrame = play->gameplayFrames;
+            if (!ward.paid) Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+            Spark(play, hit, source->kit->color);
+            return true;
+        }
+    }
+    return false;
+}
+
 extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, const ColliderInfo* attackInfo,
                                       const Collider* receiver, const ColliderInfo* receiverInfo, Vec3f* hit) {
     if (!Tesseract_TrialAllowsReceiver(attack, receiver)) return true;
@@ -9962,6 +10750,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         if (!defender || defender->down || defender->actor.room != play->roomCtx.curRoom.num) continue;
         Fighter& f = *defender;
         const u8 id = f.kit->id;
+        if (id == TESS_RECRUIT_KING_ZORA && f.guarding && !Tesseract_TrialRunning()) continue;
         if (id == TESS_RECRUIT_BIGGORON &&
             AbsorbForgeDoor(play, f, attack, attackInfo, receiver, receiverInfo, *hit)) return true;
         if (Tesseract_IsTrialTarget(threat) && !Tesseract_TrialNeeds(id, TESS_TRIAL_WARD) &&
@@ -10016,7 +10805,18 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             // The selected Riposte protects only this sword's contact with Nabooru's own body.
             if (!blockAge) continue;
         }
-        if (f.blockedThreat == threat && !blockAge) {
+        if (IsRecruitGuard(f)) {
+            if (!Tesseract_TrialRunning()) {
+                if (DefendWithRecruitGuard(play, f, attack, attackInfo, receiver, receiverInfo, *hit, projectile)) {
+                    return true;
+                }
+                continue;
+            }
+            if (f.blockedThreat == threat && !blockAge) {
+                if (SameRecruitGuardContact(f, attack, attackInfo, receiver, receiverInfo)) return true;
+                continue;
+            }
+        } else if (f.blockedThreat == threat && !blockAge) {
             if (BiggoronField(f) && f.action == TESS_ACTION_L10 && target != &f.actor) continue;
             return true;
         }
@@ -10036,6 +10836,12 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         if (id == TESS_RECRUIT_RUTO && projectile &&
             AbsorbRutoWaterGuard(play, f, attack, attackInfo, receiver, receiverInfo, *hit)) return true;
         if (!f.guarding && !f.ward) continue;
+        if (f.ward && (id == TESS_RECRUIT_DARUNIAS_SON || id == TESS_RECRUIT_SKULLTULA_FAMILY)) {
+            Actor* ally = id == TESS_RECRUIT_DARUNIAS_SON ? &f.actor : LivingAlly(play, f.freedAlly);
+            if (target != ally || (attack->atFlags & AT_BOUNCED) || !Clear(play, Origin(f), *hit) ||
+                (receiver->acFlags & AC_NO_DAMAGE) || (receiverInfo->bumperFlags & BUMP_NO_DAMAGE) ||
+                attackInfo->toucher.damage <= receiverInfo->bumper.defense) continue;
+        }
         const bool recruitGuard = ExpansionRecruit(id) && f.kit->role == RecruitRole::Guard && f.guarding;
         const float guardReach = f.burst ? 68.0f : f.action == TESS_ACTION_PERSONAL ? 50.0f : 35.0f;
         const bool guardingAlly = recruitGuard && !projectile && !f.recovery && !f.hitProtection &&
@@ -10178,6 +10984,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         Spark(play, *hit, f.kit->color);
         f.blockedThreat = threat;
         f.blockFrame = play->gameplayFrames;
+        if (recruitGuard) f.recruitGuardContact = { attack, attackInfo, receiver, receiverInfo, target, false };
         return true;
     }
     auto* ruto = active[TESS_RECRUIT_RUTO];
@@ -10193,7 +11000,8 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             attackInfo->toucher.damage > receiverInfo->bumper.defense &&
             Tesseract_HeldSparkBlocks(play, attack, receiver)) ||
            Tesseract_TrialAttackMissed(attack, receiver) ||
-           (ruto && AbsorbDeepAnchor(play, *ruto, attack, attackInfo, receiver, receiverInfo, *hit));
+           (ruto && AbsorbDeepAnchor(play, *ruto, attack, attackInfo, receiver, receiverInfo, *hit)) ||
+           ResolveRecruitProtection(play, *attack, *attackInfo, *receiver, *receiverInfo, *hit, projectile);
 }
 
 // Six vertices form a tapered piece with baked directional light. Each limb has its own
