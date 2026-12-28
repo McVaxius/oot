@@ -87,13 +87,13 @@ extern "C" void NameTag_PositionPackBar(Actor* actor, float* x, float* y) {
     }
 }
 
-// A recruit encounter has one objective, one party remark and up to two Zora role labels.
+// One objective, one remark, two ally roles and up to three regional contacts.
 // Their anchors can all hit the same HUD inset in a close camera view.
 struct PartyLabelLayout {
     struct Box {
         float left, right, top, bottom;
     };
-    Box placed[4];
+    Box placed[7];
     int count = 0;
     bool hasObjective = false;
 
@@ -126,7 +126,9 @@ struct PartyLabelLayout {
             consider(placed[i].top - 1.0f);
             consider(placed[i].bottom + 1.0f + height);
         }
-        if (count < 4) placed[count++] = { center - halfWidth, center + halfWidth, best - height, best };
+        if (count < static_cast<int>(ARRAY_COUNT(placed))) {
+            placed[count++] = { center - halfWidth, center + halfWidth, best - height, best };
+        }
         return best;
     }
 };
@@ -233,6 +235,7 @@ static void DrawNameTag(PlayState* play, NameTag* nameTag, PartyLabelLayout& par
         }
         float labelBottom = std::clamp(preferredBottom, insetTop, insetBottom);
         if (IsRecruitLabel(*nameTag) || (nameTag->tag && (strcmp(nameTag->tag, "TesseractZoraRole") == 0 ||
+                                                         strcmp(nameTag->tag, "TesseractRegionalContact") == 0 ||
                                                          strcmp(nameTag->tag, "TesseractPartyDialogue") == 0))) {
             labelBottom = partyLabels.Place(screenX + offsetX * unitsX, halfTagWidth, tagHeight, labelBottom,
                                              insetTop, insetBottom);

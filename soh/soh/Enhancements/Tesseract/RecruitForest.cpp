@@ -107,11 +107,13 @@ void Defeat(void* actor) {
             if (patrol->recruit != Malon) {
                 if (Tesseract_AdvanceRecruitQuest(gPlayState, patrol->recruit, patrol->step)) {
                     Notification::Emit({ .message = patrol->recruit == Mido ? "Gate patrol clear. Report at the gate." :
-                                                                              "Crate secure. Return to the ranch hand." });
+                                                                              "Crate secure. Return to the ranch hand.",
+                                         .fitMessage = true });
                 }
                 *patrol = { patrol->recruit };
             } else if (patrol->victories == 3) {
-                Notification::Emit({ .message = "Both raiders are gone. Walk the horse back to the gate." });
+                Notification::Emit({ .message = "Both raiders are gone. Walk the horse back to the gate.",
+                                     .fitMessage = true });
             }
             return;
         }
@@ -120,7 +122,8 @@ void Defeat(void* actor) {
 
 void Practice(PlayState* play) {
     const u8 step = Tesseract_RecruitQuestStep(Brother);
-    constexpr Vec3f post{ -350, 0, -370 };
+    // Keep the approach and sidestep clear of the pickup rocks outside Mido's house.
+    constexpr Vec3f post{ -400, 0, -255 };
     const char* directions[] = {
         "A lesson is waiting here for a traveler with a shield.",
         "Try the practice post. Lock on, raise your shield on the signal, then sidestep the next blow.",
@@ -141,7 +144,7 @@ void Practice(PlayState* play) {
     }
     if (step == 2) {
         Tesseract_AdvanceRecruitQuest(play, Brother, step);
-        Notification::Emit({ .message = "Target locked. Lock on again for the shield lesson." });
+        Notification::Emit({ .message = "Target locked. Lock on again for the shield lesson.", .fitMessage = true });
         return;
     }
     const auto cue = [&](const char* text) {
@@ -167,7 +170,7 @@ void Practice(PlayState* play) {
             lesson = {};
             if (guard) {
                 Tesseract_AdvanceRecruitQuest(play, Brother, step);
-                Notification::Emit({ .message = "Good guard. Lock on again for the dodge." });
+                Notification::Emit({ .message = "Good guard. Lock on again for the dodge.", .fitMessage = true });
             } else {
                 Tesseract_CompleteRecruitQuest(play, Brother, step);
             }
@@ -268,7 +271,8 @@ void GuideHorse(Actor* actor, PlayState* play) {
             horse.alarm = 24;
         }
         Notification::Emit({ .message = step == 2 ? "Walk back to the middle gate. Stay close." :
-                                                      "Keep the raiders away from the second horse!" });
+                                                      "Keep the raiders away from the second horse!",
+                             .fitMessage = true });
     }
     if (step == 4 && horse.following && horsePatrol.victories != 3) Defend(play, horsePatrol, step, actor->world.pos, 2);
     const bool bolt = horse.alarm != 0;
@@ -277,7 +281,7 @@ void GuideHorse(Actor* actor, PlayState* play) {
                                !(GET_PLAYER(play)->stateFlags1 & PLAYER_STATE1_ON_HORSE));
     if (horse.following && actor->xzDistToPlayer > 360) {
         horse.following = false;
-        Notification::Emit({ .message = "The horse stopped. Walk back to it to resume." });
+        Notification::Emit({ .message = "The horse stopped. Walk back to it to resume.", .fitMessage = true });
     }
     if (move) {
         // Stay on the level strip outside the paddock, away from fences, buildings and the live mount.
@@ -296,7 +300,8 @@ void GuideHorse(Actor* actor, PlayState* play) {
     if (horse.following && safe && Near(actor->world.pos, Paddock, 145.0f) && Near(lead, Paddock, 220.0f) &&
         Tesseract_AdvanceRecruitQuest(play, Malon, step)) {
         Notification::Emit({ .message = step == 2 ? "One home. Find the second horse west of the gate." :
-                                                      "Both horses are safe. Return to the middle gate at dawn." });
+                                                      "Both horses are safe. Return to the middle gate at dawn.",
+                             .fitMessage = true });
         if (step == 4) horsePatrol = { Malon };
         Actor_Kill(actor);
     }
@@ -360,7 +365,8 @@ void Ride(PlayState* play) {
     if (heardCall) {
         heardCall = false;
         if (bond == 1 && Tesseract_AdvanceRecruitQuest(play, Epona, bond)) {
-            Notification::Emit({ .message = "Mount up. Ride east from the middle gate, then south, west and home." });
+            Notification::Emit({ .message = "Mount up. Ride east from the middle gate, then south, west and home.",
+                                 .fitMessage = true });
         }
     }
     auto* mount = player->rideActor;
@@ -374,7 +380,8 @@ void Ride(PlayState* play) {
                 if (!Near(a->world.pos, player->actor.world.pos, 165.0f)) steppedAway = true;
                 if (steppedAway && Near(a->world.pos, player->actor.world.pos, 105.0f) &&
                     Tesseract_AdvanceRecruitQuest(play, Epona, bond)) {
-                    Notification::Emit({ .message = "Together again. Return to the eastern corral sign." });
+                    Notification::Emit({ .message = "Together again. Return to the eastern corral sign.",
+                                         .fitMessage = true });
                     break;
                 }
             }
@@ -388,7 +395,8 @@ void Ride(PlayState* play) {
     if (!lap.ticks) {
         if (gate) {
             lap.ticks = 1;
-            Notification::Emit({ .message = duel == 2 ? "Go! Beat 55 seconds. Ride east." : "Ride east to the first turn." });
+            Notification::Emit({ .message = duel == 2 ? "Go! Beat 55 seconds. Ride east." : "Ride east to the first turn.",
+                                 .fitMessage = true });
         }
         return;
     }
@@ -397,7 +405,8 @@ void Ride(PlayState* play) {
         if (Near(pos, turns[lap.checkpoint], 400)) {
             ++lap.checkpoint;
             Notification::Emit({ .message = lap.checkpoint == 1 ? "East turn. Ride south!" :
-                                              lap.checkpoint == 2 ? "South turn. Ride west!" : "West turn. Return to the gate!" });
+                                              lap.checkpoint == 2 ? "South turn. Ride west!" : "West turn. Return to the gate!",
+                                 .fitMessage = true });
         }
     } else if (gate) {
         if (bond == 2 && Tesseract_AdvanceRecruitQuest(play, Epona, bond)) {
@@ -406,7 +415,8 @@ void Ride(PlayState* play) {
         }
         if (duel == 2 && lap.ticks < 55 * 20) Tesseract_AdvanceRecruitQuest(play, Ingo, duel);
         Notification::Emit({ .message = duel == 2 && lap.ticks >= 55 * 20 ? "Time to beat: 55 seconds. Cross the gate to retry." :
-                            bond == 2 ? "Lap complete. Dismount, walk away, then return to your horse." : "You won! Report west of the gate." });
+                            bond == 2 ? "Lap complete. Dismount, walk away, then return to your horse." : "You won! Report west of the gate.",
+                             .fitMessage = true });
         lap = {};
     }
 }

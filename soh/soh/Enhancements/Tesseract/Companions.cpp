@@ -10008,17 +10008,29 @@ extern "C" bool Tesseract_FieldTacticMatches(PlayState* play, Actor* target, u8 
     }
 }
 
+extern "C" bool Tesseract_FieldAllowsReceiver(const Actor* receiver) {
+    if (receiver->id == actorId) {
+        const auto* kit = reinterpret_cast<const Fighter*>(receiver)->kit;
+        return kit && Tesseract_IsInParty(kit->id);
+    }
+    for (const u8 id : { TESS_RECRUIT_SARIA, TESS_RECRUIT_DARUNIA }) {
+        if (receiver == Tesseract_PilotAlly(id, true)) return Tesseract_IsInParty(id);
+    }
+    return true;
+}
+
 extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attacker, const Collider* receiver) {
     Actor* source = attacker->actor;
     if (!source || source->id != actorId) {
         return true;
     }
     auto& f = *reinterpret_cast<Fighter*>(source);
-    if (!FieldActive(play) || f.down || !Tesseract_FieldCanTarget(play, receiver->actor)) {
+    if (!Tesseract_IsInParty(f.kit->id) || !FieldActive(play) || f.down ||
+        !Tesseract_FieldCanTarget(play, receiver->actor)) {
         return false;
     }
     if (ExpansionRecruit(f.kit->id)) {
-        if (!Tesseract_IsInParty(f.kit->id) || attacker != &f.attack.base || ConcealedPoe(receiver->actor)) return false;
+        if (attacker != &f.attack.base || ConcealedPoe(receiver->actor)) return false;
         if (f.cuccoRush.target) {
             return receiver->actor == f.cuccoRush.target && CuccoSwarmTarget(play, receiver->actor) &&
                    CuccoRushBody(*receiver) && Clear(play, f.shot, receiver->actor->focus.pos);
@@ -10972,9 +10984,10 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
     if (!attack->actor || !receiver->actor || !(attack->atFlags & AT_TYPE_ENEMY) || !FieldActive(play)) {
         return false;
     }
-    Fighter* navi = active[TESS_RECRUIT_NAVI];
-    Fighter* rauru = active[TESS_RECRUIT_RAURU];
-    Fighter* nabooru = active[TESS_RECRUIT_NABOORU];
+    const auto partyFighter = [](u8 id) { return Tesseract_IsInParty(id) ? active[id] : nullptr; };
+    Fighter* navi = partyFighter(TESS_RECRUIT_NAVI);
+    Fighter* rauru = partyFighter(TESS_RECRUIT_RAURU);
+    Fighter* nabooru = partyFighter(TESS_RECRUIT_NABOORU);
     if (receiver->acFlags & AC_HARD) {
         if (nabooru && nabooru->guardDrawback.hollow) {
             auto& guard = nabooru->guardDrawback;
@@ -11008,7 +11021,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         }
         if (receiver == &GET_PLAYER(play)->shieldQuad.base) {
             NoteSharedTorchShield(play);
-            if (auto* biggoron = active[TESS_RECRUIT_BIGGORON]) {
+            if (auto* biggoron = partyFighter(TESS_RECRUIT_BIGGORON)) {
                 auto& pending = biggoron->forgeDoorHit;
                 // Only this missile's shield contact refunds its provisional Lead interception.
                 if (pending.attack == attack && pending.threat == attack->actor && !pending.peer &&
@@ -11016,7 +11029,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             }
             if (navi) NoteWardShieldContact(play, navi->naviWard, attack);
             if (rauru) NoteWardShieldContact(play, rauru->spellWard, attack);
-            if (auto* ruto = active[TESS_RECRUIT_RUTO]) {
+            if (auto* ruto = partyFighter(TESS_RECRUIT_RUTO)) {
                 auto& ward = ruto->spellWard;
                 NoteWardShieldContact(play, ward, attack);
                 auto& lead = ward.charges[0];
@@ -11058,7 +11071,8 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                             (threat->id == ACTOR_EN_OKUTA && threat->params == 0x10) || Tesseract_TrialProjectile(attack);
     const bool magic = threat->id == ACTOR_EN_ANUBICE_FIRE;
     for (Fighter* defender : active) {
-        if (!defender || defender->down || defender->actor.room != play->roomCtx.curRoom.num) continue;
+        if (!defender || defender->down || defender->actor.room != play->roomCtx.curRoom.num ||
+            !Tesseract_IsInParty(defender->kit->id)) continue;
         Fighter& f = *defender;
         const u8 id = f.kit->id;
         if (id == TESS_RECRUIT_KING_ZORA && f.guarding && !Tesseract_TrialRunning()) continue;
@@ -11298,7 +11312,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
         if (recruitGuard) f.recruitGuardContact = { attack, attackInfo, receiver, receiverInfo, target, false };
         return true;
     }
-    auto* ruto = active[TESS_RECRUIT_RUTO];
+    auto* ruto = partyFighter(TESS_RECRUIT_RUTO);
     return (rauru && AbsorbRauruWard(play, *rauru, attack, attackInfo, receiver, receiverInfo, *hit)) ||
            (navi && AbsorbNaviWard(play, *navi, attack, attackInfo, receiver, receiverInfo, *hit)) ||
            (nabooru && AbsorbSolarWard(play, *nabooru, attack, attackInfo, receiver, receiverInfo, *hit)) ||

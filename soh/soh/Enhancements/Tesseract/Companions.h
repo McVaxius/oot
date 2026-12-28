@@ -87,6 +87,7 @@ ColliderCylinder* Tesseract_WindstepBody(PlayState* play, const Collider* attack
 void Tesseract_WitnessWindstep();
 bool Tesseract_FieldWindingUp(Actor* target);
 bool Tesseract_FieldTacticMatches(PlayState* play, Actor* target, u8 tactic, u32 attackDamageFlags);
+bool Tesseract_FieldAllowsReceiver(const Actor* receiver);
 bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attacker, const Collider* receiver);
 void Tesseract_ObserveFirstThroughCleave(PlayState* play, const Collider* attack);
 void Tesseract_ObserveFirstThroughDamage(PlayState* play, const Collider* receiver, const ColliderInfo* info,

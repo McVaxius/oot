@@ -114,7 +114,7 @@ void Board(PlayState* play, u8 recruit, u8 step, const Place& place, const char*
 void Progress(PlayState* play, u8 recruit, u8 step, const char* text) {
     if (Tesseract_AdvanceRecruitQuest(play, recruit, step)) {
         Sfx_PlaySfxCentered(NA_SE_SY_CORRECT_CHIME);
-        Notification::Emit({ .message = text });
+        Notification::Emit({ .message = text, .fitMessage = true });
     }
 }
 
@@ -173,7 +173,8 @@ void RunCourse(PlayState* play, u8 recruit, u8 step, const Place& board, Course&
     if (!roll && course.checkpoint && play->gameplayFrames - course.started >= RollerLimit) {
         course = {};
         Sfx_PlaySfxCentered(NA_SE_SY_ERROR);
-        Notification::Emit({ .message = "Time ran out. Return to the first silver marker to try again." });
+        Notification::Emit({ .message = "Time ran out. Return to the first silver marker to try again.",
+                             .fitMessage = true });
     }
     const auto& point = points[course.checkpoint];
     MarkCheckpoint(play, marker, point, course.checkpoint + (roll ? 0 : 3));
@@ -229,7 +230,8 @@ void Defeated(void* defeated) {
                      : defense.recruit == King ? "The supply route is clear. Report to the throne in Zora's Domain."
                      : "The trail is safe. Report back at the training board in Goron City.");
         } else if (defense.recruit == Son && !trained) {
-            Notification::Emit({ .message = "Guard near a live Tektite before defeating it. Leave and return to retry." });
+            Notification::Emit({ .message = "Guard near a live Tektite before defeating it. Leave and return to retry.",
+                                 .fitMessage = true });
         }
     }
 }

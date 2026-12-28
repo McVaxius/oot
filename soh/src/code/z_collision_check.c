@@ -2680,7 +2680,9 @@ void CollisionCheck_AC(PlayState* play, CollisionCheckContext* colChkCtx, Collid
         Collider* colAC = *col;
 
         if (colAC != NULL && colAC->acFlags & AC_ON) {
-            if (colAC->actor != NULL && colAC->actor->update == NULL) {
+            if (colAC->actor != NULL &&
+                (colAC->actor->update == NULL ||
+                 (colAC->actor->category == ACTORCAT_NPC && !Tesseract_FieldAllowsReceiver(colAC->actor)))) {
                 continue;
             }
             if (colAT->actor != NULL && colAT->actor->category == ACTORCAT_NPC &&

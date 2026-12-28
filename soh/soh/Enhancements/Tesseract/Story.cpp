@@ -1303,7 +1303,8 @@ extern "C" bool Tesseract_CompleteRecruitQuest(PlayState* play, u8 recruit, u8 e
     gSaveContext.ship.tesseract.recruitSteps[recruit] = TESS_RECRUIT_QUEST_COMPLETE;
     Tesseract_UpdateWardrobeProgress(recruit);
     TesseractGear::AwardRecruitGear(recruit);
-    Notification::Emit({ .message = std::string(TesseractGear::FighterName(recruit)) + " joined the party." });
+    Notification::Emit({ .message = std::string(TesseractGear::FighterName(recruit)) + " joined the party.",
+                         .fitMessage = true });
     Audio_PlaySfxGeneral(NA_SE_SY_CORRECT_CHIME, &gSfxDefaultPos, 4, &gSfxDefaultFreqAndVolScale,
                          &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
     Play_PerformSave(play);
