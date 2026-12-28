@@ -159,7 +159,7 @@ void DrawQuestProp(Actor* actor, PlayState* play) {
     Matrix_Pop();
 }
 
-bool Eligible(u8 recruit) {
+bool Eligible(u8 recruit, u8 step) {
     const auto trade = INV_CONTENT(ITEM_TRADE_ADULT);
     switch (recruit) {
         case TESS_RECRUIT_DAMPE:
@@ -170,8 +170,10 @@ bool Eligible(u8 recruit) {
             return LINK_IS_ADULT && (Flags_GetItemGetInf(ITEMGETINF_30) ||
                    (trade >= ITEM_ODD_POTION && trade <= ITEM_CLAIM_CHECK));
         case TESS_RECRUIT_LAKESIDE_SCIENTIST:
-            return LINK_IS_ADULT && ((trade >= ITEM_EYEDROPS && trade <= ITEM_CLAIM_CHECK) || gSaveContext.bgsFlag ||
-                                      Flags_GetRandomizerInf(RAND_INF_ADULT_TRADES_LH_TRADE_FROG));
+            // A saved request proves the delivery even if the Eyedrops expired or reverted on load.
+            return LINK_IS_ADULT && ((step >= TESS_RECRUIT_QUEST_DISCOVERED && step < TESS_RECRUIT_QUEST_COMPLETE) ||
+                                     (trade >= ITEM_EYEDROPS && trade <= ITEM_CLAIM_CHECK) || gSaveContext.bgsFlag ||
+                                     Flags_GetRandomizerInf(RAND_INF_ADULT_TRADES_LH_TRADE_FROG));
         case TESS_RECRUIT_FISHING_POND_OWNER:
             return (HIGH_SCORE(HS_FISHING) & (HS_FISH_PRIZE_CHILD | HS_FISH_PRIZE_ADULT)) ||
                    Flags_GetRandomizerInf(RAND_INF_CHILD_FISHING) || Flags_GetRandomizerInf(RAND_INF_ADULT_FISHING);
@@ -414,7 +416,7 @@ void Tick() {
         const u8 step = Tesseract_RecruitQuestStep(recruit);
         const auto& route = Routes[i];
         const bool complete = step == TESS_RECRUIT_QUEST_COMPLETE;
-        if ((!complete && step > route.count) || !Eligible(recruit)) continue;
+        if ((!complete && step > route.count) || !Eligible(recruit, step)) continue;
         const auto& stop = route.stops[complete ? route.count - 1 : step ? step - 1 : 0];
         if (play->sceneNum != stop.scene) continue;
         if (recruit == TESS_RECRUIT_DAMPE && stop.scene == SCENE_WINDMILL_AND_DAMPES_GRAVE &&

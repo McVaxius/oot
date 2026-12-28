@@ -628,9 +628,16 @@ s32 DrawCacheLimb(PlayState*, s32 limb, Gfx** displayList, Vec3f*, Vec3s*, void*
 
 void Draw(Actor* actor, PlayState* play) {
     auto& member = *reinterpret_cast<EventActor*>(actor);
-    if (actor->params == Marker && !member.animation) {
-        Gfx_DrawDListOpa(play, (Gfx*)gSignRectangularDL);
-        return;
+    if (actor->params == Marker) {
+        if (!member.animation) {
+            Gfx_DrawDListOpa(play, (Gfx*)gSignRectangularDL);
+            return;
+        }
+        // Both chest limbs call segment 8. Match the opaque EnBox path even after an NPC bound an eye texture.
+        auto*& opa = play->state.gfxCtx->polyOpa.p;
+        gDPPipeSync(opa++);
+        gDPSetEnvColor(opa++, 0, 0, 0, 255);
+        gSPSegment(opa++, 0x08, reinterpret_cast<uintptr_t>(gEmptyDL));
     }
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     SkelAnime_DrawSkeletonOpa(play, &member.skeleton, actor->params == Marker ? DrawCacheLimb : nullptr,

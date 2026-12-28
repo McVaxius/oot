@@ -627,6 +627,14 @@ const char* GearControlHint(bool canChoose, int pages, bool accessory, bool equi
     return "A Select    B Back";
 }
 
+const TesseractGearCopy* ComparisonReplacement(const Rows& rows) {
+    u32 replacement = ui.replacement;
+    if (ui.page == Page::Compare && ui.cursor >= 0 && ui.cursor < static_cast<int>(rows.size())) {
+        replacement = rows[ui.cursor].id > 0 ? static_cast<u32>(rows[ui.cursor].id) : 0;
+    }
+    return replacement ? Find(replacement) : nullptr;
+}
+
 void SpeakGearFocus(const Input& input) {
     if (!CVarGetInteger(CVAR_SETTING("A11yTTS"), 0)) {
         ui.spokenFocus.clear();
@@ -649,6 +657,21 @@ void SpeakGearFocus(const Input& input) {
         if (!text.empty()) text += ". ";
         text += part;
     };
+    const auto addAffixes = [&add](const TesseractGearCopy& item) {
+        if (PrefixName(item)) add(std::string(Tiers[PrefixTier(item)]) + " " + PrefixValue(item));
+        if (const char* suffix = SuffixName(item)) {
+            add(std::string(Tiers[SuffixTier(item)]) + " " + suffix + ". " + CompareSuffixValue(item));
+        }
+        for (int i = 0; i < 3 && item.affix[i]; ++i) {
+            const bool last = i == 2 || !item.affix[i + 1];
+            if (last && item.tier[i] == 6) {
+                if (const char* artifact = ArtifactName(item)) add(artifact);
+            }
+            const auto value = AffixValue(item, i);
+            if (!value.empty()) add(std::string(Tiers[item.tier[i]]) + " " + value);
+        }
+        if (const char* power = BasePower(item.base)) add(power);
+    };
     if (ui.merchant >= 0 && (ui.page == Page::Home || ui.page == Page::Offers || ui.page == Page::Compare ||
                             ui.page == Page::Sale || ui.page == Page::Confirm)) {
         add("Purse " + Value(Tesseract_GetRupees()) + " rupees");
@@ -669,21 +692,48 @@ void SpeakGearFocus(const Input& input) {
             }
             add(description);
             add("Wearers " + PrintableWearers(*copy));
+            if (Data().questBase[copy->base]) add("Quest sale minimum 1");
         } else if (ui.merchant >= 0 && (ui.page == Page::Sale || (ui.page == Page::Confirm && ui.action == Action::Sell))) {
-            const u32 payment = SaleQuote(*copy, ui.merchant).Total();
-            add("Payment " + Value(payment) + " rupees");
-            if (const char* reason = SaleBlockReason(*copy, Count(copy->base), payment)) add(reason);
-        } else if (offer) {
-            add("Price " + Value(Data().offers[ui.offer].price) + " rupees");
-        } else if (equip) {
-            const int slot = EquipSlot(copy->base);
-            add(Slots[slot]);
-            if (!EquipBlockReason(ui.fighter, *copy)) {
-                const auto* current = Worn(ui.fighter, slot);
-                if (current && current != copy) add("Will unequip " + std::string(Catalog[current->base].name));
-                if (Catalog[copy->base].twoHanded) {
-                    const auto* off = Worn(ui.fighter, TESS_OFF_HAND);
-                    if (off && off != current && off != copy) add("Will unequip " + std::string(Catalog[off->base].name));
+            const Quote price = SaleQuote(*copy, ui.merchant);
+            const int owned = Count(copy->base);
+            const int minimum = Data().questBase[copy->base];
+            const char* blocked = SaleBlockReason(*copy, owned, price.Total());
+            add("Owned " + std::to_string(owned) + ", minimum " + std::to_string(minimum) +
+                ", remaining " + std::to_string(blocked ? owned : owned - 1));
+            if (blocked) add(blocked);
+            add("Payment " + Value(price.Total()) + " rupees");
+            if (price.basePremium || price.affixPremium) {
+                add("Sale value " + Value(price.base) + ", base premium " + Value(price.basePremium) +
+                    ", affix premium " + Value(price.affixPremium));
+            }
+        } else if (ui.page == Page::Compare || ui.page == Page::Confirm) {
+            addAffixes(*copy);
+            if (offer) {
+                const u32 base = BuyBase(copy->base);
+                const u32 price = Data().offers[ui.offer].price;
+                add("Total " + Value(price) + " rupees. Base price " + Value(base) +
+                    ", affix premium " + Value(price > base ? price - base : 0));
+            }
+            if (offer || ui.pending >= 0) {
+                if (const auto* replacement = ComparisonReplacement(rows)) {
+                    add("Replacement " + std::string(Catalog[replacement->base].name) + " " + CopyLabel(*replacement));
+                    addAffixes(*replacement);
+                }
+            } else if (equip) {
+                const int slot = EquipSlot(copy->base);
+                add(Slots[slot]);
+                if (!EquipBlockReason(ui.fighter, *copy)) {
+                    const auto* current = Worn(ui.fighter, slot);
+                    if (current && current != copy) {
+                        add("Will unequip " + std::string(Catalog[current->base].name) + " " + CopyLabel(*current));
+                        addAffixes(*current);
+                    }
+                    if (Catalog[copy->base].twoHanded) {
+                        const auto* off = Worn(ui.fighter, TESS_OFF_HAND);
+                        if (off && off != current && off != copy) {
+                            add("Will unequip " + std::string(Catalog[off->base].name) + " " + CopyLabel(*off));
+                        }
+                    }
                 }
             }
         }
@@ -695,7 +745,10 @@ void SpeakGearFocus(const Input& input) {
         add(ui.letter == 26 ? "Space" : std::string(1, static_cast<char>('a' + ui.letter)));
         add("Directions choose a letter. A add. C-Left delete. R search");
     } else {
-        if (ui.page == Page::Loadout && Recruited(ui.fighter)) add(FighterName(ui.fighter));
+        if (ui.page == Page::Loadout && Recruited(ui.fighter)) {
+            add(FighterName(ui.fighter));
+            add(ui.fighter == TESS_RECRUIT_NONE || Tesseract_IsInParty(ui.fighter) ? "Active" : "Reserve");
+        }
         if (row) {
             add(row->text);
             if (row->blocked) add(row->blocked);
@@ -785,11 +838,7 @@ void DrawContent(GfxPrint& pr) {
         const TesseractGearCopy* offHand = nullptr;
         const bool equipBlocked = equip && EquipBlockReason(ui.fighter, *copy);
         if (offer || ui.pending >= 0) {
-            u32 replacement = ui.replacement;
-            if (ui.page == Page::Compare && ui.cursor < static_cast<int>(rows.size())) {
-                replacement = rows[ui.cursor].id > 0 ? static_cast<u32>(rows[ui.cursor].id) : 0;
-            }
-            if (replacement) other = Find(replacement);
+            other = ComparisonReplacement(rows);
         } else if (!equipBlocked && Eligible(ui.fighter, *copy)) {
             other = Worn(ui.fighter, EquipSlot(copy->base));
             if (twoHanded) {

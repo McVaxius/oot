@@ -73,6 +73,7 @@ struct Menu {
     bool wardrobePurchase;
     bool wardrobeAlternate;
     bool marketView;
+    u8 marketGood;
     const char* result;
 };
 Menu menu{};
@@ -218,6 +219,7 @@ void EnterPage(Page page) {
     menu.wardrobePurchase = false;
     menu.wardrobeAlternate = true;
     menu.marketView = false;
+    menu.marketGood = 0;
     menu.result = nullptr;
     Tesseract_ClearWardrobePreview();
     if (page == Page::Gear) {
@@ -544,8 +546,12 @@ void UpdatePage(PlayState* play, u16 pressed, int vertical, int horizontal) {
         return;
     }
     if (menu.page == Page::Regions) {
-        const int direction = vertical ? vertical : horizontal;
-        menu.cursor = Wrap(menu.cursor + direction, static_cast<int>(Tesseract_RegionCount()));
+        if (menu.marketView && !vertical && horizontal) {
+            menu.marketGood = static_cast<u8>(Wrap(menu.marketGood + horizontal, TESS_MARKET_GOOD_COUNT));
+        } else if (vertical || horizontal) {
+            menu.cursor = Wrap(menu.cursor + (vertical ? vertical : horizontal), static_cast<int>(Tesseract_RegionCount()));
+            menu.marketGood = 0;
+        }
         if (pressed & BTN_A) menu.marketView = !menu.marketView;
         return;
     }
@@ -958,7 +964,7 @@ void DrawWardrobe(GfxPrint& printer, const Choices& choices) {
 
 void DrawRegions(GfxPrint& printer) {
     TesseractRegionSummary region{};
-    if (!Tesseract_GetRegionSummary(static_cast<u8>(menu.cursor), &region)) {
+    if (!Tesseract_GetRegionSummary(static_cast<u8>(menu.cursor), menu.marketGood, &region)) {
         Text(printer, 18, 54, "No regional reports.");
         Footer(printer, "");
         return;
@@ -967,10 +973,12 @@ void DrawRegions(GfxPrint& printer) {
     Text(printer, 248, 45, std::to_string(menu.cursor + 1) + "/" + std::to_string(Tesseract_RegionCount()), Ink::Sage);
     if (menu.marketView) {
         Text(printer, 18, 71, region.product, Ink::Gold);
+        Text(printer, 248, 71, std::to_string(menu.marketGood + 1) + "/" + std::to_string(TESS_MARKET_GOOD_COUNT),
+             Ink::Sage);
         Text(printer, 18, 87, "Bundle " + std::to_string(region.bundle) + "     Stock " + std::to_string(region.stock));
         Text(printer, 18, 103, "Buy " + std::to_string(region.buyPrice) + "      Sell " + std::to_string(region.sellPrice));
         if (region.marketCause) Lines(printer, 125, region.marketCause, 35, 180);
-        Footer(printer, "Up/Down Region       A Party");
+        Footer(printer, "Up/Down Region    Left/Right Item", "A Party      L/R Page       B Back");
     } else {
         Text(printer, 18, 71, region.party, Ink::Gold);
         if (region.destination) Lines(printer, 87, region.destination, 35, 109);
@@ -1257,6 +1265,7 @@ void SpeakFocus(bool entering) {
     switch (menu.page) {
         case Page::Party: {
             if (entering) {
+                add(std::string(LeadName()) + " leads");
                 add(AllyLabel(0, data.activeParty[0]));
                 add(AllyLabel(1, data.activeParty[1]));
             }
@@ -1267,6 +1276,8 @@ void SpeakFocus(bool entering) {
                 add(Name(selected));
                 add(selected == TESS_RECRUIT_NAVI ? "Fourth fighter" : PartyRole(selected));
                 if (data.fighters[selected].downed) add("Downed");
+                else if (Tesseract_IsInParty(selected)) add("Approach to Talk in safety.");
+                if (selected == TESS_RECRUIT_NAVI) add("Navi keeps both ally slots free.");
             }
             break;
         }
@@ -1407,10 +1418,11 @@ void SpeakFocus(bool entering) {
             break;
         case Page::Regions: {
             TesseractRegionSummary region{};
-            if (!Tesseract_GetRegionSummary(static_cast<u8>(menu.cursor), &region)) break;
+            if (!Tesseract_GetRegionSummary(static_cast<u8>(menu.cursor), menu.marketGood, &region)) break;
             add(region.market);
             if (menu.marketView) {
                 add(region.product);
+                add(std::to_string(region.bundle) + " per bundle");
                 add(std::to_string(region.stock) + " bundles left. Buy for " + std::to_string(region.buyPrice) +
                     ", sell for " + std::to_string(region.sellPrice) + " rupees");
                 if (region.marketCause) add(region.marketCause);
@@ -1429,6 +1441,8 @@ void SpeakFocus(bool entering) {
             for (u8 rule = 0; rule < TESS_RULE_COUNT; ++rule) {
                 add(std::string(Tesseract_RuleLabel(rule)) + " " + Tesseract_RuleValue(&data.difficulty, rule));
             }
+            add(data.completed ? "Current cycle complete" : "Current cycle in progress");
+            add("Rules stay with this save.");
             break;
         case Page::Clears: {
             const u32 count = Tesseract_ClearCount(&data);
@@ -1814,7 +1828,8 @@ extern "C" bool Tesseract_UpdatePartyMenu(PlayState* play) {
                menu.draft.target != previous.draft.target || menu.draft.action != previous.draft.action ||
                menu.presetView != previous.presetView || menu.result != previous.result ||
                menu.wardrobePurchase != previous.wardrobePurchase || menu.wardrobeAlternate != previous.wardrobeAlternate ||
-               menu.marketView != previous.marketView || menu.clearIndex != previous.clearIndex ||
+               menu.marketView != previous.marketView || menu.marketGood != previous.marketGood ||
+               menu.clearIndex != previous.clearIndex ||
                menu.sheetView != previous.sheetView || menu.confirming != previous.confirming) {
         SpeakFocus(menu.page != previous.page);
     }

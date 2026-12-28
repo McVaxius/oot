@@ -730,13 +730,14 @@ std::size_t Tesseract_RegionCount() {
     return ARRAY_COUNT(regions);
 }
 
-bool Tesseract_GetRegionSummary(u8 region, TesseractRegionSummary* out) {
-    if (!out || !gSaveContext.ship.tesseractEnabled || region >= ARRAY_COUNT(regions)) return false;
+bool Tesseract_GetRegionSummary(u8 region, u8 good, TesseractRegionSummary* out) {
+    if (!out || !gSaveContext.ship.tesseractEnabled || region >= ARRAY_COUNT(regions) ||
+        good >= TESS_MARKET_GOOD_COUNT) return false;
     const auto& data = regions[region];
     const auto market = CurrentMarket(region);
-    const auto quote = Quote(region, 0, market);
-    const auto& product = ProductAt(region, 0);
+    const auto quote = Quote(region, good, market);
+    const auto& product = ProductAt(region, good);
     *out = { data.name, data.party, product.name, data.destination, data.job, JobStatus(region),
-             MarketCause(region, 0, market), quote.buy, quote.sell, quote.stock, product.bundle };
+             MarketCause(region, good, market), quote.buy, quote.sell, quote.stock, product.bundle };
     return true;
 }
