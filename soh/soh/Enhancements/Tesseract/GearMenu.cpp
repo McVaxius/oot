@@ -657,20 +657,21 @@ void SpeakGearFocus(const Input& input) {
         if (!text.empty()) text += ". ";
         text += part;
     };
-    const auto addAffixes = [&add](const TesseractGearCopy& item) {
-        if (PrefixName(item)) add(std::string(Tiers[PrefixTier(item)]) + " " + PrefixValue(item));
+    const auto addEffect = [&add](std::string value) { add(VisibleEffect(std::move(value))); };
+    const auto addAffixes = [&addEffect](const TesseractGearCopy& item) {
+        if (PrefixName(item)) addEffect(std::string(Tiers[PrefixTier(item)]) + " " + PrefixValue(item));
         if (const char* suffix = SuffixName(item)) {
-            add(std::string(Tiers[SuffixTier(item)]) + " " + suffix + ". " + CompareSuffixValue(item));
+            addEffect(std::string(Tiers[SuffixTier(item)]) + " " + suffix + ". " + CompareSuffixValue(item));
         }
         for (int i = 0; i < 3 && item.affix[i]; ++i) {
             const bool last = i == 2 || !item.affix[i + 1];
             if (last && item.tier[i] == 6) {
-                if (const char* artifact = ArtifactName(item)) add(artifact);
+                if (const char* artifact = ArtifactName(item)) addEffect(artifact);
             }
             const auto value = AffixValue(item, i);
-            if (!value.empty()) add(std::string(Tiers[item.tier[i]]) + " " + value);
+            if (!value.empty()) addEffect(std::string(Tiers[item.tier[i]]) + " " + value);
         }
-        if (const char* power = BasePower(item.base)) add(power);
+        if (const char* power = BasePower(item.base)) addEffect(power);
     };
     if (ui.merchant >= 0 && (ui.page == Page::Home || ui.page == Page::Offers || ui.page == Page::Compare ||
                             ui.page == Page::Sale || ui.page == Page::Confirm)) {
@@ -759,7 +760,6 @@ void SpeakGearFocus(const Input& input) {
         if (ui.page == Page::Filters) add("Left or right changes the filter");
         add(GearControlHint(row && !row->blocked, pages, accessory, equip));
     }
-    text = VisibleEffect(std::move(text));
     if (text == ui.spokenFocus) return;
     ui.spokenFocus = text;
     SohFileSelect_SpeakAppearance(ui.spokenFocus.c_str());

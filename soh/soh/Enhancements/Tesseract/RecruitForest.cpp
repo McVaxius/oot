@@ -149,7 +149,7 @@ void Practice(PlayState* play) {
     }
     const auto cue = [&](const char* text) {
         NameTag_RemoveAllByTag(PracticeTag);
-        NameTag_RegisterForActorWithOptions(target, text, { PracticeTag, 36, { 255, 240, 160, 255 }, false });
+        NameTag_RegisterForActorWithOptions(target, text, { PracticeTag, 8, { 255, 240, 160, 255 }, false, true });
     };
     const bool guard = step == 3;
     if (++lesson.clock == 1) cue(guard ? "Get ready to block" : "Get ready to dodge");
