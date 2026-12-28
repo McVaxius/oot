@@ -4017,30 +4017,34 @@ void TickSuffixField(PlayState* play) {
             (!fighter && (player->invincibilityTimer || !(lead.bgCheckFlags & BGCHECKFLAG_GROUND))) ||
             !Tesseract_GetFighterSheet(fighter, &sheet) || !sheet.currentHp) continue;
         const int answer = Tesseract_WardensAnswerResistance(play, fighter, actor, nullptr);
-        const int resistance = std::clamp(sheet.effective[TESS_AFFINITY_FIRE] + sheet.effective[TESS_AFFINITY_MAGIC] +
-                                          answer +
-                                          Tesseract_CircleGuardResistance(play, fighter, actor) +
-                                          Tesseract_LightReturnsResistance(play, fighter, actor) +
-                                          Tesseract_WatchfulFriendResistance(play, fighter, actor) +
-                                          Tesseract_RuneplatedResistance(play, fighter, actor) +
-                                          Tesseract_GuardedThoughtResistance(play, fighter, actor) +
-                                          TesseractGear::SummitResistance(play, fighter, *actor) +
-                                          Tesseract_BreakwaterResistance(play, fighter, actor, TESS_AFFINITY_FIRE),
-                                          -50, 75);
-        const int damage = (4 * (100 - resistance) + 50) / 100;
+        const int resistance = sheet.effective[TESS_AFFINITY_FIRE] + sheet.effective[TESS_AFFINITY_MAGIC] + answer +
+                               Tesseract_CircleGuardResistance(play, fighter, actor) +
+                               Tesseract_LightReturnsResistance(play, fighter, actor) +
+                               Tesseract_WatchfulFriendResistance(play, fighter, actor) +
+                               Tesseract_RuneplatedResistance(play, fighter, actor) +
+                               Tesseract_GuardedThoughtResistance(play, fighter, actor) +
+                               TesseractGear::SummitResistance(play, fighter, *actor) +
+                               Tesseract_BreakwaterResistance(play, fighter, actor, TESS_AFFINITY_FIRE);
+        const int mixture = Tesseract_MixtureResistance(play, fighter, actor, TESS_AFFINITY_FIRE);
+        const auto resist = [](int points) { return (4 * (100 - std::clamp(points, -50, 75)) + 50) / 100; };
+        const int damage = resist(resistance + mixture);
+        const bool mixtureHelped = mixture && damage < resist(resistance);
         DefenseSparks(play, actor, { 255, 126, 49, 255 });
         const s32 before = sheet.currentHp;
-        if (fighter == TESS_RECRUIT_NABOORU) {
-            bool fairyConsumed;
+        bool fairyConsumed = false;
+        if (fighter) {
             const int hp = Tesseract_ChangeFighterHealth(play, fighter, -damage, fairyConsumed);
-            if (!fairyConsumed && hp > 0 && hp < sheet.currentHp) Tesseract_RuneplatedSpellLoss(play, actor);
-        } else if (fighter) {
-            Tesseract_ChangeFighterHealth(play, fighter, -damage);
+            if (fighter == TESS_RECRUIT_NABOORU && !fairyConsumed && hp > 0 && hp < before) {
+                Tesseract_RuneplatedSpellLoss(play, actor);
+            }
         } else {
             Health_ChangeBy(play, static_cast<s16>(-damage));
         }
-        if (answer && Tesseract_GetFighterSheet(fighter, &sheet) && sheet.currentHp < before) {
-            Tesseract_SpendWardensAnswer(play, actor, nullptr);
+        if ((answer || mixtureHelped) && Tesseract_GetFighterSheet(fighter, &sheet) && sheet.currentHp < before) {
+            if (answer) Tesseract_SpendWardensAnswer(play, actor, nullptr);
+            if (mixtureHelped && !fairyConsumed && sheet.currentHp > 0) {
+                Tesseract_NoteMixtureProtection(play, fighter, actor, TESS_AFFINITY_FIRE, nullptr);
+            }
         }
     }
 }
@@ -5078,19 +5082,30 @@ static f32 CreatureElementDamage(PlayState* play, const Collider* attack, Actor*
     const int bell = pureSpell && type == TESS_AFFINITY_LIGHT
                          ? Tesseract_WardingBellResistance(play, fighter, target) : 0;
     const int breakwater = Tesseract_BreakwaterResistance(play, fighter, target, type);
-    const int resistance = std::clamp(sheet.effective[type] + sheet.effective[TESS_AFFINITY_MAGIC] +
-                                      summit + bell + breakwater + LanternWatchResistance(play, fighter, type) +
-                                      Tesseract_CircleGuardResistance(play, fighter, target) +
-                                      Tesseract_LightReturnsResistance(play, fighter, target) +
-                                      Tesseract_WatchfulFriendResistance(play, fighter, target) +
-                                      Tesseract_RuneplatedResistance(play, fighter, target) +
-                                      Tesseract_WardensAnswerResistance(play, fighter, target, attack) +
-                                      Tesseract_GuardedThoughtResistance(play, fighter, target), -50, 75);
+    const int mixture = Tesseract_MixtureResistance(play, fighter, target, type);
+    const int resistance = sheet.effective[type] + sheet.effective[TESS_AFFINITY_MAGIC] + summit + bell + breakwater +
+                           LanternWatchResistance(play, fighter, type) +
+                           Tesseract_CircleGuardResistance(play, fighter, target) +
+                           Tesseract_LightReturnsResistance(play, fighter, target) +
+                           Tesseract_WatchfulFriendResistance(play, fighter, target) +
+                           Tesseract_RuneplatedResistance(play, fighter, target) +
+                           Tesseract_WardensAnswerResistance(play, fighter, target, attack) +
+                           Tesseract_GuardedThoughtResistance(play, fighter, target);
     if (pureSpell) element = Tesseract_FieldGuardDamage(play, attack, target, damage);
     // A one-point Fire rider may be fully resisted without canceling the physical strike.
-    const float adjusted = !pureSpell && element == 1.0f
-                               ? std::round((100 - resistance) / 100.0f)
-                               : Tesseract_ResistDamageWithSteady(element, resistance, pureSpell ? steadyDamage : nullptr);
+    const auto resist = [element, pureSpell](int points, f32* guarded) {
+        const int applied = std::clamp(points, -50, 75);
+        return !pureSpell && element == 1.0f ? std::round((100 - applied) / 100.0f)
+                                             : Tesseract_ResistDamageWithSteady(element, applied, guarded);
+    };
+    const float adjusted = resist(resistance + mixture, pureSpell ? steadyDamage : nullptr);
+    if (mixture && element > 0.0f) {
+        f32 guardedWithoutMixture = 0.0f;
+        const bool guardedSpell = pureSpell && steadyDamage && *steadyDamage > 0.0f;
+        const f32 withoutMixture = resist(resistance, guardedSpell ? &guardedWithoutMixture : nullptr);
+        const bool helped = guardedSpell ? guardedWithoutMixture > *steadyDamage : withoutMixture > adjusted;
+        if (helped) Tesseract_NoteMixtureProtection(play, fighter, target, type, attack);
+    }
     if (fighter == TESS_RECRUIT_NABOORU && adjusted > 0.0f) {
         Tesseract_RuneplatedElement(play, target, attack, pureSpell ? 0 : static_cast<u8>(damage));
     }
@@ -5887,6 +5902,7 @@ static void CreatureCastAcceptedHit(PlayState* play, const Collider* receiver, c
 
 extern "C" void Tesseract_CreatureCastAcceptedHit(PlayState* play, const Collider* receiver,
                                                 const ColliderInfo* info, bool leadWasGuarding) {
+    Tesseract_ConfirmMixtureProtection(play, FighterId(play, receiver->actor), *receiver, *info);
     if (receiver == &GET_PLAYER(play)->cylinder.base) {
         Tesseract_RookInjury(play, TESS_RECRUIT_NONE, *receiver, *info, gSaveContext.health > 0);
     }

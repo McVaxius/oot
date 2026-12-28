@@ -198,7 +198,7 @@ s32 WaterContactResistance(u8 fighter, const Actor& source);
 s32 ImpactArmorBonus(u8 fighter, u8 hitEffect);
 s32 SummitResistance(PlayState* play, u8 fighter, const Actor& target);
 s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const ColliderInfo& hit,
-                     const TesseractFighterSheet& sheet, s32 damage);
+                     const TesseractFighterSheet& sheet, s32 damage, bool trackMixture = false);
 const char* ArtifactName(const TesseractGearCopy& copy);
 bool ValidArtifact(u8 base, u8 artifact);
 bool EquippedArtifact(u8 fighter, ArtifactEffect effect);

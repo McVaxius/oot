@@ -15,6 +15,7 @@
 #include "soh/Notification/Notification.h"
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/ShipInit.hpp"
+#include "soh/frame_interpolation.h"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -1745,7 +1746,9 @@ RecruitAidCast AidCast(u8 id, u8 action, bool burst) {
 bool AidProtectionLive(PlayState* play, const Fighter& source, const RecruitProtection& ward) {
     return ward.ticks && !source.down && FieldActive(play) && !Tesseract_TrialRunning() &&
            LivingAlly(play, source.kit->id) == &source.actor && LivingAlly(play, ward.id) == ward.ally &&
-           play->gameplayFrames - ward.frame < ward.ticks && (!ward.contact || ward.contactFrame == play->gameplayFrames);
+           play->gameplayFrames - ward.frame < ward.ticks &&
+           (source.kit->id == TESS_RECRUIT_LAKESIDE_SCIENTIST || !ward.contact ||
+            ward.contactFrame == play->gameplayFrames);
 }
 
 bool CuccoSwarmTarget(PlayState* play, Actor* foe) {
@@ -4936,10 +4939,6 @@ bool ApplyFieldSupport(PlayState* play, Fighter& f, const RecruitAidCast& cast, 
             *slot = { aid.ally, nullptr, play->gameplayFrames, 0, aid.id, cast.ticks, TESS_AFFINITY_COUNT,
                       cast.strength, f.burst, false };
             if (cast.kind == RecruitAidKind::Anchor) f.guarding = cast.ticks;
-            if (cast.kind == RecruitAidKind::Bubble) {
-                Vec3f point = aid.ally->focus.pos;
-                EffectSsBubble_Spawn(play, &point, 0.0f, 12.0f, 20.0f, 0.4f);
-            }
             return true;
         }
         default:
@@ -7046,7 +7045,8 @@ void Update(Actor* actor, PlayState* play) {
         s16 actionRecovery = 16;
         if (actor->colChkInfo.damage) {
             const int ordinaryLoss = TesseractGear::ResistGearDamage(
-                play, id, *actor, f.body.info, sheet, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12));
+                play, id, *actor, f.body.info, sheet, std::max(1, actor->colChkInfo.damage * 3 - sheet.armor / 12),
+                true);
             const int loss = TemperedHeartLoss(play, f, ordinaryLoss, sheet.currentHp);
             bool fairyConsumed;
             const int hp = Tesseract_ChangeFighterHealth(play, id, -loss, fairyConsumed);
@@ -7762,6 +7762,7 @@ void DrawRecruit(Actor* actor, PlayState* play, Fighter& f) {
         Matrix_RotateX(static_cast<float>(play->gameplayFrames) * 0.60f, MTXMODE_APPLY);
         gSPMatrix(opa++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
         gSPDisplayList(opa++, (Gfx*)gGoronDL_00C140);
+        Tesseract_DrawRolledWardrobe(play, id);
         Matrix_Pop();
         return;
     }
@@ -7803,6 +7804,7 @@ void DrawRecruit(Actor* actor, PlayState* play, Fighter& f) {
         opa = SkelAnime_DrawFlex(play, f.skel.skeleton, f.skel.jointTable, f.skel.dListCount,
                                 RecruitLimb, RecruitEquipment, actor, opa);
     }
+    Tesseract_DrawWardrobe(play, actor, id, f.body.dim.height, f.body.dim.radius);
 }
 
 s32 CuccoWing(PlayState* play, s32 limb, Gfx**, Vec3f*, Vec3s* rotation, void*) {
@@ -7810,6 +7812,47 @@ s32 CuccoWing(PlayState* play, s32 limb, Gfx**, Vec3f*, Vec3s* rotation, void*) 
     if (limb == 7) rotation->z += flap;
     if (limb == 11) rotation->z -= flap;
     return false;
+}
+
+// The underwater particle expires on land. Draw the shield on its recipient for the life of the ward.
+void DrawReefBubbles() {
+    PlayState* play = gPlayState;
+    const Fighter* shopkeeper = active[TESS_RECRUIT_ZORA_SHOPKEEPER];
+    if (!shopkeeper || !FieldActive(play)) return;
+    static Vtx quad[] = {
+        {{{ -1,  1, 0 }, 0, {   0,   0 }, { 255, 255, 255, 255 }}},
+        {{{ -1, -1, 0 }, 0, {   0, 512 }, { 255, 255, 255, 255 }}},
+        {{{  1, -1, 0 }, 0, { 512, 512 }, { 255, 255, 255, 255 }}},
+        {{{  1,  1, 0 }, 0, { 512,   0 }, { 255, 255, 255, 255 }}},
+    };
+    for (const auto& ward : shopkeeper->recruitProtection) {
+        if (ward.contact || !AidProtectionLive(play, *shopkeeper, ward)) continue;
+        const auto& pos = ward.ally->world.pos;
+        const float height = ward.id == TESS_RECRUIT_NONE ? Player_GetHeight(GET_PLAYER(play))
+                             : ward.id == TESS_RECRUIT_NAVI ? 0.0f
+                             : std::clamp(ward.ally->focus.pos.y - pos.y, 24.0f, 86.0f);
+        const float radius = 12.0f + height * 0.55f;
+        GraphicsContext* gfx = play->state.gfxCtx;
+        Gfx*& xlu = gfx->polyXlu.p;
+        FrameInterpolation_RecordOpenChild(&ward, 0);
+        Matrix_Push();
+        Matrix_Translate(pos.x, pos.y + height * 0.5f, pos.z, MTXMODE_NEW);
+        Matrix_ReplaceRotation(&play->billboardMtxF);
+        Matrix_Scale(radius, radius, 1.0f, MTXMODE_APPLY);
+        Gfx_SetupDL_25Xlu(gfx);
+        gSPMatrix(xlu++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        gSPClearGeometryMode(xlu++, G_LIGHTING | G_CULL_BOTH);
+        gSPTexture(xlu++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON);
+        gDPSetCombineMode(xlu++, G_CC_MODULATEIA_PRIM, G_CC_PASS2);
+        gDPSetPrimColor(xlu++, 0, 0, 108, 229, 255, 190);
+        gDPLoadTextureBlock(xlu++, gEffBubble1Tex, G_IM_FMT_IA, G_IM_SIZ_8b, 16, 16, 0,
+                            G_TX_CLAMP, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+        gSPVertex(xlu++, reinterpret_cast<uintptr_t>(quad), 4, 0);
+        gSP2Triangles(xlu++, 0, 1, 2, 0, 0, 2, 3, 0);
+        Gfx_SetupDL_25Xlu(gfx);
+        Matrix_Pop();
+        FrameInterpolation_RecordCloseChild();
+    }
 }
 
 void DrawCuccoRush(PlayState* play, Fighter& f) {
@@ -7859,10 +7902,8 @@ void Draw(Actor* actor, PlayState* play) {
         gSPSegment(opa++, 0x09, (uintptr_t)f.kit->face);
         func_80034BA0(play, &f.skel, TravelLimb, Equipment, actor, 255);
     }
-    if (f.kit->id != TESS_RECRUIT_NAVI) {
+    if (f.kit->id != TESS_RECRUIT_NAVI && !ExpansionRecruit(f.kit->id)) {
         Tesseract_DrawWardrobe(play, actor, f.kit->id, f.body.dim.height, f.body.dim.radius);
-    } else if (!Tesseract_CanUseTechnique(TESS_RECRUIT_NAVI, TESS_ACTION_PERSONAL)) {
-        Tesseract_DrawWardrobe(play, actor, TESS_RECRUIT_NAVI, 11.0f, 6.0f);
     }
     if (rejoining) Matrix_Pop();
     if (f.kit->id == TESS_RECRUIT_CUCCO_LADY) DrawCuccoRush(play, f);
@@ -8271,6 +8312,7 @@ void FinishCounterpartStagger(Actor* target) {
 void Register() {
     auto* gi = GameInteractor::Instance;
     gi->RegisterGameHook<GameInteractor::OnPlayerUpdate>(SpawnParty);
+    gi->RegisterGameHook<GameInteractor::OnPlayDrawEnd>(DrawReefBubbles);
     gi->RegisterGameHook<GameInteractor::OnActorKill>(Forget);
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>([](void* ref) {
         ForgetSharedTorchActor(ref);
@@ -8742,22 +8784,62 @@ int Tesseract_BreakwaterResistance(PlayState* play, u8 fighter, const Actor* rec
     if (fighter >= TESS_RECRUIT_COUNT || affinity == TESS_AFFINITY_PHYSICAL || !FieldActive(play) ||
         Tesseract_TrialRunning()) return 0;
     auto& grant = breakwater[fighter];
-    int resistance = grant.protection.recipient == recipient && grant.affinity == affinity &&
-                             grant.protection.frame != play->gameplayFrames && LiveBreakwater(play, fighter, grant)
-                         ? TesseractGear::BreakwaterResistancePercent : 0;
+    return grant.protection.recipient == recipient && grant.affinity == affinity &&
+                   grant.protection.frame != play->gameplayFrames && LiveBreakwater(play, fighter, grant)
+               ? TesseractGear::BreakwaterResistancePercent : 0;
+}
+
+static RecruitProtection* FindMixture(PlayState* play, u8 fighter, const Actor* recipient, u8 affinity) {
+    if (fighter >= TESS_RECRUIT_COUNT || affinity == TESS_AFFINITY_PHYSICAL) return nullptr;
     if (Fighter* scientist = active[TESS_RECRUIT_LAKESIDE_SCIENTIST]) {
         for (auto& mixture : scientist->recruitProtection) {
-            if (mixture.id != fighter || mixture.ally != recipient || mixture.affinity != affinity ||
-                !AidProtectionLive(play, *scientist, mixture)) continue;
-            if (!mixture.credited && !mixture.paid) {
-                Tesseract_RecordContribution(TESS_RECRUIT_LAKESIDE_SCIENTIST, TESS_OUTCOME_SUPPORT);
-                mixture.credited = true;
-            }
-            resistance += mixture.resistance;
-            break;
+            if (mixture.id == fighter && mixture.ally == recipient && mixture.affinity == affinity &&
+                AidProtectionLive(play, *scientist, mixture)) return &mixture;
         }
     }
-    return resistance;
+    return nullptr;
+}
+
+int Tesseract_MixtureResistance(PlayState* play, u8 fighter, const Actor* recipient, u8 affinity) {
+    const auto* mixture = FindMixture(play, fighter, recipient, affinity);
+    return mixture ? mixture->resistance : 0;
+}
+
+static void CreditMixture(RecruitProtection& mixture) {
+    Tesseract_RecordContribution(TESS_RECRUIT_LAKESIDE_SCIENTIST, TESS_OUTCOME_SUPPORT);
+    mixture.credited = true;
+}
+
+void Tesseract_NoteMixtureProtection(PlayState* play, u8 fighter, const Actor* recipient, u8 affinity,
+                                    const Collider* attack) {
+    auto* mixture = FindMixture(play, fighter, recipient, affinity);
+    if (!mixture || mixture->credited || mixture->paid) return;
+    if (!attack) {
+        CreditMixture(*mixture);
+        return;
+    }
+    // A Mixture lasts its full duration. Its contact only identifies a pending credit.
+    mixture->contact = attack;
+    mixture->contactFrame = play->gameplayFrames;
+}
+
+void Tesseract_ConfirmMixtureProtection(PlayState* play, u8 fighter, const Collider& receiver,
+                                       const ColliderInfo& hit) {
+    const Collider* attack = hit.acHit;
+    if (!attack || !attack->actor || !hit.acHitInfo || receiver.ac != attack->actor ||
+        (attack->atFlags & (AT_TYPE_ENEMY | AT_BOUNCED)) != AT_TYPE_ENEMY ||
+        (receiver.acFlags & (AC_HARD | AC_NO_DAMAGE | AC_BOUNCED)) ||
+        (hit.bumperFlags & (BUMP_HIT | BUMP_NO_DAMAGE)) != BUMP_HIT) return;
+    if (Fighter* scientist = active[TESS_RECRUIT_LAKESIDE_SCIENTIST]) {
+        for (auto& mixture : scientist->recruitProtection) {
+            if (mixture.id == fighter && mixture.ally == receiver.actor && mixture.contact == attack &&
+                mixture.contactFrame == play->gameplayFrames && !mixture.credited && !mixture.paid &&
+                AidProtectionLive(play, *scientist, mixture)) {
+                CreditMixture(mixture);
+                return;
+            }
+        }
+    }
 }
 
 void TesseractGear::InvalidateShelteredFlameCopy(u32 copy) {
@@ -11193,8 +11275,11 @@ static void FairyPiece(PlayState* play, Gfx*& gfx, Vec3f pos, Vec3f scale, float
 
 extern "C" bool Tesseract_DrawNaviForm(PlayState* play, Actor* fairy) {
     if (!active[TESS_RECRUIT_NAVI] || active[TESS_RECRUIT_NAVI]->down || GET_PLAYER(play)->naviActor != fairy ||
-        !FieldActive(play) ||
-        !Tesseract_CanUseTechnique(TESS_RECRUIT_NAVI, TESS_ACTION_PERSONAL)) return false;
+        !FieldActive(play) || !Tesseract_IsInParty(TESS_RECRUIT_NAVI)) return false;
+    if (!Tesseract_CanUseTechnique(TESS_RECRUIT_NAVI, TESS_ACTION_PERSONAL)) {
+        Tesseract_DrawWardrobe(play, fairy, TESS_RECRUIT_NAVI, 11.0f, 6.0f);
+        return false;
+    }
     const bool tall = gSaveContext.ship.tesseract.naviLook != 0;
     const auto& navi = *active[TESS_RECRUIT_NAVI];
     const bool focus = WornBase(TESS_RECRUIT_NAVI, TESS_MAIN_HAND) == TESS_FAIRY_FOCUS;

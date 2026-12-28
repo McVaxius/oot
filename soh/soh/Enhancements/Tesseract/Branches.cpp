@@ -37,7 +37,7 @@ constexpr Branch Branches[] = {
       { { 2, { 70, 383, -764 } }, 0, "Garden loop.&Take the courtyard steps down. Look for the scout west of the steps and the cache farther northeast. The shelter is by the north end." },
       { { 2, { 244, 243, -1095 } }, -0x8000, "Main hall.&Follow the garden floor south and climb the wide steps back to the entrance hall." } },
     { SCENE_DODONGOS_CAVERN,
-      { { 0, { 970, 0, -335 } }, -0x4000, "Freight passage.&Take the east opening. Follow the freight floor east, then turn south at the torch to the lift store." },
+      { { 0, { 970, 0, -335 } }, -0x4000, "Freight passage.&Go east through the loading bay. Break through the south wall opposite the pair of pots to reach the lift store." },
       { { 11, { 2510, 0, 252 } }, 0, "Main cavern.&Go north through the door, follow the straight corridor and turn west at the freight floor." } },
     { SCENE_FIRE_TEMPLE,
       { { 0, { -172, 200, 83 } }, 0, "Cooled forge.&Stay on the upper stone landing and go through the west door. The vault is on the other side of the bridge." },

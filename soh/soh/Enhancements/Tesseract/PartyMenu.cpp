@@ -1545,11 +1545,16 @@ static void DrawBursts() {
     Gfx* start = POLY_OPA_DISP;
     Gfx* gfx = Graph_GfxPlusOne(start);
     gSPDisplayList(OVERLAY_DISP++, gfx);
-    Panel(gfx, 8, 76, 311, bottom, GPACK_RGBA5551(12, 31, 32, 1));
+    // Once the command commits, keep the target and the ally receiving the effect visible.
+    if (bursts.open) {
+        Panel(gfx, 8, 76, 311, bottom, GPACK_RGBA5551(12, 31, 32, 1));
+    } else {
+        Panel(gfx, 8, 172, 138, 190, GPACK_RGBA5551(12, 31, 32, 1));
+    }
     GfxPrint p;
     GfxPrint_Init(&p);
     GfxPrint_Open(&p, gfx);
-    Text(p, 17, 80, "Power Bursts", Ink::Gold);
+    if (bursts.open) Text(p, 17, 80, "Power Bursts", Ink::Gold);
     for (int i = 0; i < rows; ++i) {
         u8 id = active.id[i];
         TesseractFighterSheet sheet{};
@@ -1562,7 +1567,8 @@ static void DrawBursts() {
             Text(p, 26, y + 10, Tesseract_BurstName(id), selected ? Ink::Gold : Ink::Sage);
         }
     }
-    Text(p, 17, bottom - 14, bursts.feedbackTicks ? bursts.feedback : "D-Pad Choose    A Use    B Back");
+    Text(p, 17, bursts.open ? bottom - 14 : 177,
+         bursts.feedbackTicks ? bursts.feedback : "D-Pad Choose    A Use    B Back");
     gfx = GfxPrint_Close(&p);
     GfxPrint_Destroy(&p);
     gSPEndDisplayList(gfx++);

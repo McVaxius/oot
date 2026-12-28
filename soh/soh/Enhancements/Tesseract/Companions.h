@@ -40,6 +40,11 @@ bool Tesseract_NativeGuardProjectile(PlayState* play, const Collider* attack);
 f32 Tesseract_FieldGuardDamage(PlayState* play, const Collider* attack, const Actor* receiver, f32 damage);
 f32 Tesseract_FieldOpeningBonus(PlayState* play, const Actor* target);
 int Tesseract_BreakwaterResistance(PlayState* play, u8 fighter, const Actor* recipient, u8 affinity);
+int Tesseract_MixtureResistance(PlayState* play, u8 fighter, const Actor* recipient, u8 affinity);
+void Tesseract_NoteMixtureProtection(PlayState* play, u8 fighter, const Actor* recipient, u8 affinity,
+                                    const Collider* attack);
+void Tesseract_ConfirmMixtureProtection(PlayState* play, u8 fighter, const Collider& receiver,
+                                       const ColliderInfo& hit);
 void Tesseract_InvalidateBreakwater(u32 copy);
 void Tesseract_ClearBreakwater(u8 fighter);
 int Tesseract_WardingBellResistance(PlayState* play, u8 fighter, const Actor* target);

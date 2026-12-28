@@ -2738,7 +2738,7 @@ s32 SummitResistance(PlayState* play, u8 fighter, const Actor& target) {
 }
 
 s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const ColliderInfo& hit,
-                     const TesseractFighterSheet& sheet, s32 damage) {
+                     const TesseractFighterSheet& sheet, s32 damage, bool trackMixture) {
     if (!hit.acHit || !(hit.acHit->atFlags & AT_TYPE_ENEMY) || !hit.acHit->actor || !hit.acHitInfo) return damage;
     const u8 hitEffect = hit.acHitInfo->toucher.effect;
     const u8 affinity = IncomingAffinity(*hit.acHit->actor, hitEffect);
@@ -2752,6 +2752,7 @@ s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const Col
     int resistance = spell ? sheet.effective[affinity] : SuffixResistance(fighter, affinity);
     resistance += WaterContactResistance(fighter, *hit.acHit->actor);
     resistance += Tesseract_BreakwaterResistance(play, fighter, &target, affinity);
+    const int mixture = Tesseract_MixtureResistance(play, fighter, &target, affinity);
     const s32 hearthGift = affinity == TESS_AFFINITY_POISON
                                ? Tesseract_HearthGiftPoisonResistance(play, fighter, &target) : 0;
     resistance += hearthGift;
@@ -2776,8 +2777,15 @@ s32 ResistGearDamage(PlayState* play, u8 fighter, const Actor& target, const Col
         resistance += Tesseract_GuardedThoughtResistance(play, fighter, &target);
         if (affinity == TESS_AFFINITY_FIRE) resistance += SummitResistance(play, fighter, target);
     }
-    const int applied = spell || hearthGift ? std::clamp(resistance, -50, 75) : std::min(75, resistance);
-    return std::max<s32>(1, (damage * (100 - applied) + 50) / 100);
+    const auto resist = [damage, spell, hearthGift](int points) {
+        const int applied = spell || hearthGift ? std::clamp(points, -50, 75) : std::min(75, points);
+        return std::max<s32>(1, (damage * (100 - applied) + 50) / 100);
+    };
+    const s32 result = resist(resistance + mixture);
+    if (trackMixture && damage > 0 && mixture && result < resist(resistance)) {
+        Tesseract_NoteMixtureProtection(play, fighter, &target, affinity, hit.acHit);
+    }
+    return result;
 }
 
 int Tier(const TesseractGearCopy& c) {

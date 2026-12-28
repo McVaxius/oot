@@ -1753,6 +1753,8 @@ static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* 
         return damage;
     }
     const u8 type = TesseractGear::IncomingAffinity(*source, hitEffect);
+    const Actor* recipient = gPlayState ? &GET_PLAYER(gPlayState)->actor : nullptr;
+    const int mixture = recipient ? Tesseract_MixtureResistance(gPlayState, 0, recipient, type) : 0;
     int resistance = sheet.effective[type] + WaterContactResistance(0, *source);
     resistance += TideguardResistance(gPlayState, *source, attack);
     if (type == TESS_AFFINITY_POISON && gPlayState && GET_PLAYER(gPlayState)) {
@@ -1776,7 +1778,16 @@ static f32 HeroResistDamage(const Actor* source, u8 hitEffect, f32 damage, f32* 
     if (type == TESS_AFFINITY_PHYSICAL) {
         resistance += sheet.armor + TesseractGear::ImpactArmorBonus(0, hitEffect) + woundKnotArmor;
     }
-    return Tesseract_ResistDamageWithSteady(damage, std::clamp(resistance, -50, 75), steadyDamage);
+    const f32 result = Tesseract_ResistDamageWithSteady(damage, std::clamp(resistance + mixture, -50, 75), steadyDamage);
+    if (attack && mixture && damage > 0.0f) {
+        f32 guardedWithoutMixture = 0.0f;
+        const f32 withoutMixture = Tesseract_ResistDamageWithSteady(
+            damage, std::clamp(resistance, -50, 75), steadyDamage ? &guardedWithoutMixture : nullptr);
+        const bool helped = steadyDamage && *steadyDamage > 0.0f ? guardedWithoutMixture > *steadyDamage
+                                                                : withoutMixture > result;
+        if (helped) Tesseract_NoteMixtureProtection(gPlayState, 0, recipient, type, attack);
+    }
+    return result;
 }
 
 void TesseractGear::ClearBreachworn(u32 copy) {

@@ -50,19 +50,6 @@ bool CanUsePartyPotion(u8 recruit) {
            recruit == TESS_RECRUIT_ZORA_SHOPKEEPER;
 }
 
-void EmptyBottle(PlayState* play, u8 slot) {
-    gSaveContext.inventory.items[slot] = ITEM_BOTTLE;
-    gSaveContext.ship.tesseract.fairyOwner[slot - SLOT_BOTTLE_1] = 0;
-    for (auto* equips : { &gSaveContext.equips, &gSaveContext.childEquips, &gSaveContext.adultEquips }) {
-        for (u8 button = 1; button < ARRAY_COUNT(equips->buttonItems); ++button) {
-            if (equips->cButtonSlots[button - 1] == slot) {
-                equips->buttonItems[button] = ITEM_BOTTLE;
-                if (equips == &gSaveContext.equips) Interface_LoadItemIcon1(play, button);
-            }
-        }
-    }
-}
-
 void RegisterRecruitment() {
     REGISTER_VB_SHOULD(VB_GIVE_ITEM_LIGHT_MEDALLION, { Tesseract_UnlockRecruit(TESS_RECRUIT_RAURU); });
     GameInteractor::Instance->RegisterGameHook<GameInteractor::OnFlagSet>([](s16 type, s16 flag) {
@@ -442,6 +429,20 @@ u8 Tesseract_RedPotionStock(void) {
     return static_cast<u8>(std::count(items + SLOT_BOTTLE_1, items + SLOT_BOTTLE_4 + 1, ITEM_POTION_RED));
 }
 
+void Tesseract_SetBottleContents(PlayState* play, u8 slot, u8 item) {
+    if (slot < SLOT_BOTTLE_1 || slot > SLOT_BOTTLE_4) return;
+    gSaveContext.inventory.items[slot] = item;
+    // Fairy reservations belong to a particular bottle. Red Potion permission applies to future stock too.
+    gSaveContext.ship.tesseract.fairyOwner[slot - SLOT_BOTTLE_1] = 0;
+    for (auto* equips : { &gSaveContext.equips, &gSaveContext.childEquips, &gSaveContext.adultEquips }) {
+        for (u8 button = 1; button < ARRAY_COUNT(equips->buttonItems); ++button) {
+            if (equips->cButtonSlots[button - 1] != slot) continue;
+            equips->buttonItems[button] = item;
+            if (equips == &gSaveContext.equips) Interface_LoadItemIcon1(play, button);
+        }
+    }
+}
+
 bool Tesseract_AssignRedPotion(bool assigned) {
     if (!gSaveContext.ship.tesseractEnabled || (assigned && !Tesseract_RedPotionStock())) return false;
     gSaveContext.ship.tesseract.redPotionAssigned = assigned;
@@ -491,7 +492,7 @@ bool Tesseract_UseRedPotion(PlayState* play, u8 provider, u8 recipient) {
     }
 
     Tesseract_ClearRecentRevival(recipient);
-    EmptyBottle(play, static_cast<u8>(potion - items));
+    Tesseract_SetBottleContents(play, static_cast<u8>(potion - items), ITEM_BOTTLE);
     Tesseract_CreatureSupplyCommitted(play, provider, true);
     Tesseract_TetherSalveCommitted(play, provider, recipient);
     if (emergency) Tesseract_EmergencyPotionCommitted(play, recipient);
@@ -557,7 +558,7 @@ bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
         if (gSaveContext.inventory.items[slot] != ITEM_FAIRY) continue;
         const u8 owner = Tesseract_BottleFairyOwner(slot);
         if (owner == fighter + 1) {
-            EmptyBottle(play, slot);
+            Tesseract_SetBottleContents(play, slot, ITEM_BOTTLE);
             Tesseract_CreatureSupplyCommitted(play, fighter, false);
             return true;
         }
@@ -573,7 +574,7 @@ bool Tesseract_ConsumeFighterFairy(PlayState* play, u8 fighter) {
             break;
         }
     }
-    EmptyBottle(play, available);
+    Tesseract_SetBottleContents(play, available, ITEM_BOTTLE);
     Tesseract_CreatureSupplyCommitted(play, fighter, false);
     return true;
 }

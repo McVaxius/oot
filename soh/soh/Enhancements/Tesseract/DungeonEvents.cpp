@@ -150,6 +150,11 @@ u32& Stolen(Slot slot) {
     return save.dungeonEventStolen[slot == TESS_EVENT_CART_GOBLIN ? 0 : 1];
 }
 
+u16 NewEnemyPair() {
+    const auto health = static_cast<u8>(Tesseract_ScaleRuleValue(6, TESS_RULE_HEALTH));
+    return static_cast<u16>(health | (health << 8));
+}
+
 const EventRoom& LegacyRoom(Slot slot) {
     if (slot == TESS_EVENT_JABU_UNDERWAY && gSaveContext.ship.tesseract.rulesVersion < JabuUnderwayRules) {
         return LegacyUnderwayRoom;
@@ -488,9 +493,7 @@ void Init(Actor* actor, PlayState* play) {
     const auto& save = gSaveContext.ship.tesseract;
     const u8 shift = actor->params == Second ? 8 : 0;
     const u8 health = static_cast<u8>(save.dungeonEventEnemyHealth[current] >> shift);
-    actor->colChkInfo.health = goblin ? save.eventHealth[current] : current < ARRAY_COUNT(Rooms)
-                                                          ? static_cast<u8>(Tesseract_ScaleRuleValue(6, TESS_RULE_HEALTH))
-                                                          : health;
+    actor->colChkInfo.health = goblin ? save.eventHealth[current] : health;
     actor->colChkInfo.damageTable = &damageTable;
     actor->colChkInfo.mass = MASS_IMMOVABLE;
     Collider_InitCylinder(play, &member.body);
@@ -584,7 +587,7 @@ void Update(Actor* actor, PlayState* play) {
             MarkParticipation(current);
         }
     }
-    if (!Is(Goblin) && current >= ARRAY_COUNT(Rooms)) {
+    if (!Is(Goblin)) {
         auto& pool = save.dungeonEventEnemyHealth[current];
         const u8 shift = actor->params == Second ? 8 : 0;
         pool = static_cast<u16>((pool & ~(0xFFu << shift)) | (static_cast<u16>(actor->colChkInfo.health) << shift));
@@ -668,19 +671,20 @@ void Start(PlayState* play, Slot slot, Vec3f center) {
     } else if (Is(Campsite) || (Is(Cache) && fresh)) {
         spawned = Spawn(play, Marker, center);
     } else {
+        auto& pool = save.dungeonEventEnemyHealth[slot];
         if (fresh) {
-            const auto health = static_cast<u8>(Tesseract_ScaleRuleValue(6, TESS_RULE_HEALTH));
-            save.eventHealth[slot] = Is(Goblin) ? health : GuardHealth;
-            save.dungeonEventEnemyHealth[slot] = static_cast<u16>(health | (health << 8));
+            pool = NewEnemyPair();
+            save.eventHealth[slot] = Is(Goblin) ? static_cast<u8>(pool) : GuardHealth;
+        } else if (!Is(Goblin) && slot < ARRAY_COUNT(Rooms)) {
+            // Older rescues and underway fights recorded defeats without tracking each attacker's HP.
+            if (!pool) pool = NewEnemyPair();
+            if (save.eventDefeats[slot] && (pool & 0xFF)) pool &= 0xFF;
         }
-        const auto pool = save.dungeonEventEnemyHealth[slot];
-        const bool legacy = slot < ARRAY_COUNT(Rooms);
         const Vec3f first{ center.x - 38, center.y, center.z + 30 };
         const Vec3f second{ center.x + 34, center.y, center.z + 32 };
-        spawned = (legacy || Is(Goblin) || (pool & 0xFF)) ? Spawn(play, First, first) : true;
+        spawned = (Is(Goblin) || (pool & 0xFF)) ? Spawn(play, First, first) : true;
         if (!Is(Goblin)) {
-            const bool needsSecond = legacy ? !save.eventDefeats[slot] : (pool >> 8) != 0;
-            if (needsSecond) spawned = spawned && Spawn(play, Second, second);
+            if (pool >> 8) spawned = spawned && Spawn(play, Second, second);
             if (Is(Rescue) || Is(Underway)) spawned = spawned && Spawn(play, Friend, center);
         }
     }
@@ -727,15 +731,7 @@ bool GiveMedicine(PlayState* play) {
     auto* items = gSaveContext.inventory.items;
     auto* bottle = std::find(items + SLOT_BOTTLE_1, items + SLOT_BOTTLE_4 + 1, ITEM_POTION_RED);
     if (bottle == items + SLOT_BOTTLE_4 + 1) return false;
-    const auto slot = static_cast<u8>(bottle - items);
-    *bottle = ITEM_BOTTLE;
-    auto& equips = gSaveContext.equips;
-    for (u8 i = 0; i < ARRAY_COUNT(equips.cButtonSlots); ++i) {
-        if (equips.cButtonSlots[i] != slot) continue;
-        equips.buttonItems[i + 1] = ITEM_BOTTLE;
-        Interface_LoadItemIcon1(play, static_cast<u16>(i + 1));
-    }
-    if (Tesseract_RedPotionStock() == 0) Tesseract_AssignRedPotion(false);
+    Tesseract_SetBottleContents(play, static_cast<u8>(bottle - items), ITEM_BOTTLE);
     return true;
 }
 
@@ -763,8 +759,7 @@ void CommitChoice(PlayState* play, s8 choice) {
         Vec3f center;
         if (!EventPosition(play, slot, center)) return;
         auto& save = gSaveContext.ship.tesseract;
-        const auto health = static_cast<u8>(Tesseract_ScaleRuleValue(6, TESS_RULE_HEALTH));
-        save.dungeonEventEnemyHealth[slot] = static_cast<u16>(health | (health << 8));
+        save.dungeonEventEnemyHealth[slot] = NewEnemyPair();
         save.dungeonEventState[slot] = Active;
         RemoveActors();
         Start(play, slot, center);
@@ -825,7 +820,7 @@ void Tick() {
         if (Placements[slot].kind == Campsite && Participated(slot) &&
             !Tesseract_BranchEventDestination(play, slot, &center)) continue;
         if (state >= Won || (state == Available && !Roll(slot)) ||
-            !Close(GET_PLAYER(play)->actor.world.pos, center, 165.0f)) continue;
+            !Close(GET_PLAYER(play)->actor.world.pos, center, 165.0f) || !Tesseract_JobAllowsEvent(slot)) continue;
         // Jabu's native Boomerang chest records permanent clear after the Stingers die.
         const auto room = play->roomCtx.curRoom.num;
         if (slot == TESS_EVENT_JABU_UNDERWAY && play->sceneNum == SCENE_JABU_JABU && !Flags_GetClear(play, room)) {

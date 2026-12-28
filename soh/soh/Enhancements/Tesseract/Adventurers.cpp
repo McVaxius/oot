@@ -297,17 +297,6 @@ u8 FindBottle(u8 item) {
     return ITEM_NONE;
 }
 
-void ChangeBottle(PlayState* play, u8 slot, u8 item) {
-    gSaveContext.inventory.items[slot] = item;
-    for (auto* equips : { &gSaveContext.equips, &gSaveContext.childEquips, &gSaveContext.adultEquips }) {
-        for (u8 button = 1; button < ARRAY_COUNT(equips->buttonItems); ++button) {
-            if (equips->cButtonSlots[button - 1] != slot) continue;
-            equips->buttonItems[button] = item;
-            if (equips == &gSaveContext.equips) Interface_LoadItemIcon1(play, button);
-        }
-    }
-}
-
 const char* Trade(PlayState* play, u8 region) {
     auto market = CurrentMarket(region);
     const auto current = Quote(region, speech.good, market);
@@ -323,7 +312,7 @@ const char* Trade(PlayState* play, u8 region) {
     if (product.capacityUpgrade == Bottle) {
         const u8 slot = FindBottle(sell ? product.item : ITEM_BOTTLE);
         if (slot == ITEM_NONE) return sell ? "You are not carrying that potion." : "Bring an empty bottle.";
-        ChangeBottle(play, slot, sell ? static_cast<u8>(ITEM_BOTTLE) : product.item);
+        Tesseract_SetBottleContents(play, slot, sell ? static_cast<u8>(ITEM_BOTTLE) : product.item);
     } else {
         if (INV_CONTENT(product.item) != product.item) return "Bring the proper equipment for that supply.";
         const int amount = AMMO(product.item);
@@ -703,6 +692,16 @@ void Register() {
 }
 static RegisterShipInitFunc initRegionalAdventurers(Register);
 } // namespace
+
+bool Tesseract_JobAllowsEvent(u8 placement) {
+    // Each placement has one outcome across both ages. Reserve it for the party that accepted the job.
+    for (u8 region = 0; region < ARRAY_COUNT(regions); ++region) {
+        if (regions[region].event == placement) {
+            return PartyState(region).job != Accepted || HasMatchingAcceptedJob(region);
+        }
+    }
+    return true;
+}
 
 const TesseractEventPartyMember* Tesseract_GetAssignedEventPartyMember(u8 placement) {
     if (!gSaveContext.ship.tesseractEnabled || gSaveContext.gameMode != GAMEMODE_NORMAL) return nullptr;

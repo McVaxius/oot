@@ -35,6 +35,7 @@ void Tesseract_ClearWardrobePreview(void);
 u8 Tesseract_WardrobeVisible(u8 recruit);
 bool Tesseract_WardrobeColors(u8 recruit, Color_RGB8* cloth, Color_RGB8* trim);
 void Tesseract_DrawWardrobe(PlayState* play, const Actor* actor, u8 recruit, f32 height, f32 radius);
+void Tesseract_DrawRolledWardrobe(PlayState* play, u8 recruit);
 
 // Scripted and positional hero voice requests keep their original playback source and trigger.
 f32* Tesseract_DefaultHeroVoicePitch(void);

@@ -95,6 +95,16 @@ void SewPiece(PlayState* play, Gfx*& gfx, Vec3f position, Vec3f scale, Color_RGB
     }
     Matrix_Pop();
 }
+
+Gfx*& BeginWardrobeDraw(PlayState* play) {
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
+    Gfx*& gfx = play->state.gfxCtx->polyOpa.p;
+    gDPPipeSync(gfx++);
+    gSPClearGeometryMode(gfx++, G_LIGHTING | G_CULL_BACK | G_CULL_FRONT);
+    gDPSetCombineLERP(gfx++, SHADE, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE,
+                      SHADE, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE);
+    return gfx;
+}
 } // namespace
 
 extern "C" const char* Tesseract_OutfitName(u8 outfit) {
@@ -201,13 +211,13 @@ extern "C" void Tesseract_DrawWardrobe(PlayState* play, const Actor* actor, u8 r
     const float depth = radius * (groundAnimal ? 0.78f : 0.65f);
     const float width = radius * (groundAnimal ? 0.71f : 0.92f);
     Matrix_Push();
-    Matrix_Scale(1.0f / actor->scale.x, 1.0f / actor->scale.y, 1.0f / actor->scale.z, MTXMODE_APPLY);
-    Gfx_SetupDL_25Opa(play->state.gfxCtx);
-    Gfx*& gfx = play->state.gfxCtx->polyOpa.p;
-    gDPPipeSync(gfx++);
-    gSPClearGeometryMode(gfx++, G_LIGHTING | G_CULL_BACK | G_CULL_FRONT);
-    gDPSetCombineLERP(gfx++, SHADE, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE,
-                      SHADE, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE);
+    if (recruit == TESS_RECRUIT_NAVI) {
+        // Convert from the fairy's full-size scale while retaining native shrink.
+        Matrix_Scale(125.0f, 125.0f, 125.0f, MTXMODE_APPLY);
+    } else {
+        Matrix_Scale(1.0f / actor->scale.x, 1.0f / actor->scale.y, 1.0f / actor->scale.z, MTXMODE_APPLY);
+    }
+    Gfx*& gfx = BeginWardrobeDraw(play);
     if (parts & TESS_WARDROBE_LOOK) {
         SewPiece(play, gfx, { 0, chest, depth }, { width / 8, height / 52, 1 }, style.cloth, false);
         Matrix_Push();
@@ -220,5 +230,25 @@ extern "C" void Tesseract_DrawWardrobe(PlayState* play, const Actor* actor, u8 r
         SewPiece(play, gfx, { width * 0.48f, chest + 1.5f, depth + 1.5f }, { size, size, size }, style.trim, true);
     }
     Matrix_Pop();
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
+}
+
+extern "C" void Tesseract_DrawRolledWardrobe(PlayState* play, u8 recruit) {
+    const u8 parts = Tesseract_WardrobeVisible(recruit);
+    if (!parts) return;
+
+    const auto& style = styles[families[recruit]];
+    Gfx*& gfx = BeginWardrobeDraw(play);
+    // These offsets sit just beyond the front and back surfaces of the rolled Goron mesh.
+    if (parts & TESS_WARDROBE_LOOK) {
+        SewPiece(play, gfx, { 0, 0, 2000 }, { 90, 100, 25 }, style.cloth, false);
+        Matrix_Push();
+        Matrix_RotateY(3.14159265f, MTXMODE_APPLY);
+        SewPiece(play, gfx, { 0, 0, 2160 }, { 90, 100, 25 }, style.cloth, false);
+        Matrix_Pop();
+    }
+    if (parts & TESS_WARDROBE_ACCESSORY) {
+        SewPiece(play, gfx, { 420, 350, 2040 }, { 115, 115, 115 }, style.trim, true);
+    }
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
 }

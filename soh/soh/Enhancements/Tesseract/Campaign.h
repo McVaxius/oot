@@ -40,6 +40,7 @@ bool Tesseract_IsRedPotionOrder(u8 recruit, u8 tactic, u8 target, u8 action);
 bool Tesseract_IsReviveOrder(u8 recruit, u8 tactic, u8 target, u8 action);
 bool Tesseract_ValidTacticRule(u8 recruit, u8 tactic, u8 target, u8 action);
 u8 Tesseract_RedPotionStock(void);
+void Tesseract_SetBottleContents(struct PlayState* play, u8 slot, u8 item);
 bool Tesseract_AssignRedPotion(bool assigned);
 bool Tesseract_UseRedPotion(struct PlayState* play, u8 provider, u8 recipient);
 u8 Tesseract_BottleFairyOwner(u8 slot);

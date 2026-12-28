@@ -388,7 +388,7 @@ bool Tesseract_UpdatePartyBody(PlayState* play, Actor& actor, TesseractPartyBody
                 Tesseract_RecordContribution(fighter, TESS_OUTCOME_GUARD);
                 if (charging && Tesseract_FullPower(fighter)) Tesseract_ChargeHeldSpark(play, actor);
             }
-            damage = TesseractGear::ResistGearDamage(play, fighter, actor, body.collider.info, sheet, damage);
+            damage = TesseractGear::ResistGearDamage(play, fighter, actor, body.collider.info, sheet, damage, true);
             if (brace && slowAndSure && damage > 1) --damage;
             if (brace && damage > 1 && Tesseract_DaruniaMendedBlock(play, actor)) --damage;
             bool fairyConsumed;
