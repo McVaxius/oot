@@ -1,5 +1,17 @@
 # Tesseract Windows RC progress and ETA
 
+## 2026-12-27 · America/Toronto
+
+**Windows release candidate ready on December 27.** Stages 0–5 and the agreed first-release scope of Stage 6 passed. This replaces the December 20 estimate of 13–16 more development days. Packaging and publication remain separate.
+
+**400/400 focused and 400/400 shared.** All four groups reached **100/100** in focused checks and in the shared Windows build. The final focused result was High Perch V4 with 402 assertions. Tether Salve passed 129 combat checks in V3 and 46 loot and save checks in the corrected V4 run. Rules 190, Forest loot and cold reload, the staged finale and a playable seeded New Game+ cycle passed on Windows.
+
+**Stage 6.** Integrated V5 built `947c60c6c` with all 44 Forest resources verified. The final checks covered Light Shot, the counterpart’s Basic spear thrust, Ruto’s spear and buckler, Biggoron’s cleave, and the enlarged Frostbitten Keese. Saria’s arrow defeated that lead without injuring its five packmates. Link used the Fire Temple west door in both directions. The first-release visuals were approved. The broader review of attacks, walking, running and idle stances is deferred.
+
+**Separate evidence gap.** Automatic cybersecurity review stopped the isolated Shared Torch claim 88 award and cold reload check. No direct pass is recorded for that case.
+
+The local milestone finished with 96% of the weekly allowance remaining. No test profile or game remains active. See the [first-release checkpoint](docs/tesseract-plan.md#first-windows-release--december-27) and [138 gameplay clips](docs/tesseract-stage6/).
+
 ## 2026-12-20 · America/Toronto
 
 **295/400 verified (73.75%).** Four more since December 17. **105 remain.** Four of six Windows RC stages have passed. Stage 3 is active.
