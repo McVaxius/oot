@@ -15,16 +15,16 @@
 | README gameplay gallery | Published in the development branch | 100% |
 | Forms with a readable movement view | 59 / 59 | 100% |
 | Readable Basic attacks | 59 / 59 | 100% |
-| Readable Signature techniques | 36 / 55 | 65.5% |
-| Readable automatic ally Bursts | 31 / 55 | 56.4% |
+| Readable Signature techniques | 40 / 55 | 72.7% |
+| Readable automatic ally Bursts | 33 / 55 | 60.0% |
 | Endgame actions reviewed | 452 / 649 | 69.6% |
-| Endgame actions with a readable result | 292 / 649 | 45.0% |
+| Endgame actions with a readable result | 298 / 649 | 45.9% |
 | Recorded starting loadouts by form | 390 / 4,106,019 | 0.0095% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
 | Readable stock story contexts | 46 / 2,540 | 1.81% |
 | Authored placements represented by those views | 38 / 1,091 | 3.48% |
 
-**Remaining work** · Of the 649 actions, 197 still need a first review and 160 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 197 still need a first review and 154 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
 
 Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
 

@@ -412,6 +412,22 @@ On Windows `fc572b571`, each companion had one active gambit. Granny spent 6 Man
 
 All seven views are **partial**. The actors move, but fire, wings and captions obscure the effect. The saves establish the resource changes. They do not show when a status expired. A separate Jabu-Jabu attempt left Link at full health and Cucco Lady at zero Mana spent and zero Power. It adds no coverage.
 
+#### Seeing who received help
+
+[Malon and the Zora courier](tesseract-milestone3/03o-Rally-and-relief.mp4) · [Instant Tempo and its disabled control](tesseract-milestone3/03p-Tempo-and-control.mp4) · [Ranch Rally, River Rescue and two cures](tesseract-milestone3/03q-Remedy-and-rescue.mp4)
+
+Windows `84292a9c6` draws a short arc from the caster only after support succeeds. The seven matched actions had the same Mana and Power outcomes as before. The courier reaches toward Link, stars cross above the Keese and the fin lowers again. The [Swift Relief frame](tesseract-milestone3/Stills/03o-Rally-and-relief-m52swift.png) shows the connection. Ranch Rally still has a direction problem. Malon turns her crook away from Link even though the light reaches him. The other views need a clearer gesture or a less obstructed angle.
+
+At Lake Hylia the target bar emptied in 1.33 seconds with Instant Tempo and 1.41 seconds with the row disabled. Biggoron earned 12 Power both times. Only the enabled musician spent 3 Mana and earned 16 Power. The targeting triangles overlap the stars, so that comparison stays partial. On the separate Granny return the lead never took a hit and the antidote never fired. That run adds no credit.
+
+#### Facing the recipient
+
+[Over Malon’s shoulder](tesseract-milestone3/03r-Malon-shoulder-view.mp4) · [Remedy, River Rescue and Swift Relief](tesseract-milestone3/03s-Remedy-and-river-rescue.mp4) · [Both ages of Malon and Ranch Rally](tesseract-milestone3/03t-Ranch-rally.mp4)
+
+In Windows `87bbaf524` a support caster turns toward the ally during preparation and follows the first successful recipient on release. The turn affects the rendered model. Combat still tracks the enemy. The stars are larger and the colors are easier to distinguish against the flames. Compare [Malon facing away](tesseract-milestone3/Stills/03q-Remedy-and-rescue-m54ranch.png) with [the corrected crook and arc](tesseract-milestone3/Stills/03t-Ranch-rally-m62ranch.png).
+
+Nine Fire Temple fights used one automatic gambit per fighter. The two views of Malon show both ages using Rally Call and adult Malon spending 100 Power on Ranch Rally. From behind, a wing and the lower caption obscure two casts. The second angle shows Malon reaching toward Link and settling again. Cucco Lady’s Remedy sends green stars over the sign. The Zora courier’s Swift Relief and River Rescue send blue stars past the diving Keese. Each Signature spent 3 Mana and earned 16 Power. Both Burst types spent 100 Power. The flames on Link can persist after Slow is removed. These views establish the cast and recipient, without measuring the status timer.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
