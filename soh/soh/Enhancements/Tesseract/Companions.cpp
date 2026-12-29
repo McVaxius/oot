@@ -246,7 +246,7 @@ constexpr float FeintStrikeRange = 84.0f;
 enum class RecruitRole : u8 { Attack, Guard, Support };
 enum class RecruitRig : u8 { Flex, Rigid, Horse };
 enum class RecruitAidKind : u8 { None, TrialHeal, Rally, Bubble, Anchor, Cleanse, Remedy, Mixture, Tempo,
-                                Dispatch, Potion, Swarm };
+                                Dispatch, Potion, Swarm, Rescue };
 
 struct RecruitProtection {
     Actor* ally;
@@ -3832,6 +3832,14 @@ bool RangedThreat(Actor* foe) {
 bool CanStartFieldBurst(PlayState* play, Fighter& f, Actor* foe, ShadowPassRoute& route);
 void StartFieldBurst(PlayState* play, Fighter& f, Actor* foe);
 
+struct RescueLine {
+    Actor* ally = nullptr;
+    u8 id = TESS_RECRUIT_NONE;
+    Vec3f landing{};
+};
+
+RescueLine PlanRescueLine(PlayState* play, Actor* foe);
+
 Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, const char*& warningText,
               bool* focusedMarkLocked = nullptr, bool allowInspect = true, bool* interruptOrder = nullptr) {
     auto& campaign = gSaveContext.ship.tesseract;
@@ -3995,6 +4003,8 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
                                    CanReachRecruitAction(play, f, foe, warning || focusedMark || inspect || allyWard ||
                                                                           spellWard ? f.kit->range : 450, action);
             if (focusedMark && (!reachable || !FocusedMarkThreat(play, foe, false))) return;
+            if (id == TESS_RECRUIT_RUTO && action == TESS_ACTION_L10 &&
+                (!reachable || !PlanRescueLine(play, foe).ally)) return;
             const bool thrustInterrupt = impaTechnique && action == TESS_ACTION_L70 && tactic == TESS_TACTIC_INTERRUPT;
             const bool cleaveGuard = biggoron && action == TESS_ACTION_L40 && tactic == TESS_TACTIC_GUARD_UP;
             const bool inspectWeakness = inspect && tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS;
@@ -4075,8 +4085,8 @@ bool HazardousFloor(PlayState* play, CollisionPoly* poly, s32 bg) {
     return type == FLOOR_TYPE_2 || type == FLOOR_TYPE_3 || type == FLOOR_TYPE_9;
 }
 
-bool Step(PlayState* play, Actor& actor, Vec3f goal, float speed, bool hover = false, bool* crossedStrip = nullptr,
-          int slowResistance = 0) {
+bool PlanStep(PlayState* play, Actor& actor, Vec3f goal, float speed, Vec3f& landing, bool hover = false,
+              bool* crossedStrip = nullptr, int slowResistance = 0) {
     Vec3f from = actor.world.pos;
     float distance = Math_Vec3f_DistXZ(&from, &goal);
     if (distance < 5) {
@@ -4109,10 +4119,38 @@ bool Step(PlayState* play, Actor& actor, Vec3f goal, float speed, bool hover = f
         (HazardousFloor(play, midPoly, midBg) && !Tesseract_MoltenFoothold(play, actor, midpoint, midPoly, midBg))) &&
         !hover) return false;
     next.y = floor;
-    Math_SmoothStepToS(&actor.shape.rot.y, Actor_WorldYawTowardPoint(&actor, &next), 2, 0x2500, 0x40);
-    actor.world.pos = next;
+    landing = next;
     if (crossedStrip) *crossedStrip = strip;
     return true;
+}
+
+void ApplyStep(Actor& actor, Vec3f next) {
+    Math_SmoothStepToS(&actor.shape.rot.y, Actor_WorldYawTowardPoint(&actor, &next), 2, 0x2500, 0x40);
+    actor.world.pos = next;
+}
+
+bool Step(PlayState* play, Actor& actor, Vec3f goal, float speed, bool hover = false, bool* crossedStrip = nullptr,
+          int slowResistance = 0) {
+    Vec3f next;
+    if (!PlanStep(play, actor, goal, speed, next, hover, crossedStrip, slowResistance)) return false;
+    ApplyStep(actor, next);
+    return true;
+}
+
+RescueLine PlanRescueLine(PlayState* play, Actor* foe) {
+    Vec3f goal = GET_PLAYER(play)->actor.world.pos;
+    for (u8 id : gSaveContext.ship.tesseract.activeParty) {
+        if (!id || id >= TESS_RECRUIT_COUNT || id == TESS_RECRUIT_RUTO) continue;
+        Actor* ally = LivingAlly(play, id);
+        if (!ally) continue;
+        const float prior = Actor_WorldDistXZToActor(ally, foe);
+        if (prior >= 75 || Math_Vec3f_DistXZ(&goal, &foe->world.pos) <= prior + 12) continue;
+        Vec3f landing;
+        if (PlanStep(play, *ally, goal, 50, landing) && Math_Vec3f_DistXZ(&landing, &foe->world.pos) > prior) {
+            return { ally, id, landing };
+        }
+    }
+    return {};
 }
 
 Vec3f FormationPoint(PlayState* play, const Fighter& f) {
@@ -5458,6 +5496,12 @@ void Fire(PlayState* play, Fighter& f) {
     if (IsFocusedMark(f) && (!Tesseract_CanUseTechnique(id, f.action) ||
         (f.focusedMarkLocked && f.target != GET_PLAYER(play)->focusActor) ||
         !CanReach(play, f, f.target, f.kit->range) || !FocusedMarkThreat(play, f.target, true))) return;
+    // An ally can leave danger or lose safe footing during Ruto's windup.
+    RescueLine rescue;
+    if (id == TESS_RECRUIT_RUTO && f.action == TESS_ACTION_L10) {
+        rescue = PlanRescueLine(play, f.target);
+        if (!rescue.ally) return;
+    }
     const int mana = f.burst ? 0 : ManaCost(id, f.action);
     u32 thirdCupCopy = 0;
     if (mana) {
@@ -5698,42 +5742,34 @@ void Fire(PlayState* play, Fighter& f) {
         // A baited swing stays intact so the enemy can commit to the decoy.
         if (Smoke(play, f) && id == TESS_RECRUIT_SHEIK) return;
     }
-    if (id == TESS_RECRUIT_RUTO && f.action == TESS_ACTION_L10) {
+    if (rescue.ally) {
+        Actor* ally = rescue.ally;
+        const u8 other = rescue.id;
+        ApplyStep(*ally, rescue.landing);
+        ShowRelease(f);
+        f.animation.aid = { 1ULL << other, play->gameplayFrames, play->roomCtx.curRoom.num,
+                            RecruitAidKind::Rescue, other };
+        bool showGearEffect = Tesseract_GrantRescueLineGrip(play, other, ally);
         const u32 answeredCallCopy = mana && !Tesseract_TrialRunning() ? TesseractGear::WornAnsweredCallCopy() : 0;
-        for (u8 other : gSaveContext.ship.tesseract.activeParty) {
-            if (!other || other >= TESS_RECRUIT_COUNT || other == id) continue;
-            Actor* ally = active[other] && !active[other]->down ? &active[other]->actor : Tesseract_PilotAlly(other);
-            if (!ally) continue;
-            Vec3f goal = GET_PLAYER(play)->actor.world.pos;
-            float prior = Actor_WorldDistXZToActor(ally, f.target);
-            TesseractFighterSheet rescued{};
-            const bool belowHalf = answeredCallCopy && LivingAlly(play, other) == ally &&
-                                   Tesseract_GetFighterSheet(other, &rescued) && rescued.currentHp > 0 &&
-                                   2 * rescued.currentHp < rescued.hp;
-            if (prior < 75 && Math_Vec3f_DistXZ(&goal,&f.target->world.pos) > prior + 12 &&
-                Step(play, *ally, goal, 50)) {
-                ShowRelease(f);
-                bool showGearEffect = Tesseract_GrantRescueLineGrip(play, other, ally);
-                if (belowHalf && Actor_WorldDistXZToActor(ally, f.target) > prior) {
-                    f.answeredCall = { answeredCallCopy, play->gameplayFrames, play->sceneNum,
-                                       play->roomCtx.curRoom.num, TesseractGear::AnsweredCallActiveTicks };
-                    showGearEffect = true;
-                }
-                if (!Tesseract_TrialRunning() && TesseractGear::WornSafePassage()) {
-                    const FieldResistanceGrant grant{ ally, play->gameplayFrames, play->roomCtx.curRoom.num,
-                                                      TesseractGear::SafePassageTicks };
-                    if (LiveFieldResistance(play, other, grant)) {
-                        safePassage[other] = grant;
-                        showGearEffect = true;
-                    }
-                }
-                if (showGearEffect) Spark(play, ally->focus.pos, f.kit->color);
-                Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
-                CreditThirdCup(id, thirdCupCopy);
-                ProtectedAlly(f);
-                break;
+        TesseractFighterSheet rescued{};
+        if (answeredCallCopy && Tesseract_GetFighterSheet(other, &rescued) && rescued.currentHp > 0 &&
+            2 * rescued.currentHp < rescued.hp) {
+            f.answeredCall = { answeredCallCopy, play->gameplayFrames, play->sceneNum,
+                               play->roomCtx.curRoom.num, TesseractGear::AnsweredCallActiveTicks };
+            showGearEffect = true;
+        }
+        if (!Tesseract_TrialRunning() && TesseractGear::WornSafePassage()) {
+            const FieldResistanceGrant grant{ ally, play->gameplayFrames, play->roomCtx.curRoom.num,
+                                              TesseractGear::SafePassageTicks };
+            if (LiveFieldResistance(play, other, grant)) {
+                safePassage[other] = grant;
+                showGearEffect = true;
             }
         }
+        if (showGearEffect) Spark(play, ally->focus.pos, f.kit->color);
+        Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
+        CreditThirdCup(id, thirdCupCopy);
+        ProtectedAlly(f);
         return;
     }
     if (id == TESS_RECRUIT_RAURU && f.action == TESS_ACTION_L100) {
