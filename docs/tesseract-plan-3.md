@@ -296,6 +296,14 @@ Each fight on Windows build `66a907626` used one ally with Attack → Nearest �
 | [Epona, Richard, the owl and Pierre](tesseract-milestone3/02i-Finishing-Strike-creatures.mp4) | Pierre twists and sweeps both arms. The other four releases overlap their targets. This recording still shows the undersized adult Epona. |
 | [Dungeon fights and Dampé](tesseract-milestone3/02j-Finishing-Strike-dungeons.mp4) | The Poe Collector earns 12 Power with no clear loss on the enemy bar. The wall, frame edge and coat hide the other three releases. |
 
+#### Adult Epona at riding size
+
+The [earlier kick](tesseract-milestone3/Gameplay/hind-kick.webp) showed the saddled adult horse at 44% of riding size. The [same attack with Link](tesseract-milestone3/Gameplay/adult-hind-kick.webp) and the [side view with Linkle](tesseract-milestone3/Gameplay/adult-kick-side.webp) use the full adult scale at `6a0803738`. The turn now pivots farther back. The calculated rear hoof midpoint at release changed by less than 0.01 world units. The first kick in each view halves the Tektite’s bar. Enemy recoil still makes the separate shove distance hard to measure.
+
+Compare [adult Link](tesseract-milestone3/Gameplay/adult-epona.webp) and [child Link](tesseract-milestone3/Gameplay/young-epona.webp) on the same Temple path. The foal keeps her original size. Her [Water Temple kick](tesseract-milestone3/Gameplay/young-hind-kick.webp) and the adult’s [Basic attack](tesseract-milestone3/Gameplay/adult-stamp.webp) show the first contact. In the [level 100 view](tesseract-milestone3/Gameplay/adult-finisher.webp), Epona blocks the striking legs as the bar empties, so that view remains partial. All seven isolated Windows clients closed cleanly. The two travel saves were unchanged. The combat records include the final saved totals even where an excerpt ends after the first hit.
+
+The [README gallery](../README.md#gameplay) uses 41 inline animations. Each opens a still image. The [longer campaign guide](tesseract-milestone3/00l-Campaign-guide.mp4) and earlier comparisons remain available here.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

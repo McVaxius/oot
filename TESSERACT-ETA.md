@@ -28,7 +28,7 @@
 
 Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
 
-Release publication remains separate. Public downloads are still [v0.0.0.2](https://github.com/McVaxius/oot/releases/tag/v0.0.0.2). Milestone 4 has no scheduled date.
+The [v0.0.0.3 preview](https://github.com/McVaxius/oot/releases/tag/v0.0.0.3) covers Windows and Linux. The [41 animated demonstrations](README.md#gameplay) include [adult Epona at riding size](docs/tesseract-plan-3.md#adult-epona-at-riding-size) and a comparison with the foal. Milestone 3 remains open. Milestone 4 has no scheduled date.
 
 ## Milestone 2 · December 28, 2026
 
