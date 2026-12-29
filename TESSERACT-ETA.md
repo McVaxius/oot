@@ -17,14 +17,14 @@
 | Readable Basic attacks | 59 / 59 | 100% |
 | Readable Signature techniques | 36 / 55 | 65.5% |
 | Readable automatic ally Bursts | 31 / 55 | 56.4% |
-| Endgame actions reviewed | 197 / 649 | 30.4% |
-| Endgame actions with a readable result | 152 / 649 | 23.4% |
-| Recorded starting loadouts by form | 90 / 4,106,019 | 0.0022% |
-| Predicted idle prop groups with a recorded input | 87 / 155 | 56.1% |
+| Endgame actions reviewed | 228 / 649 | 35.1% |
+| Endgame actions with a readable result | 171 / 649 | 26.3% |
+| Recorded starting loadouts by form | 122 / 4,106,019 | 0.0030% |
+| Predicted idle prop groups with a recorded input | 91 / 155 | 58.7% |
 | Readable stock story contexts | 25 / 2,540 | 0.98% |
 | Authored placements represented by those views | 25 / 1,091 | 2.29% |
 
-**Remaining work** · Of the 649 actions, 452 still need a first review and 45 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The Windows and Linux [build jobs](https://github.com/McVaxius/oot/actions/runs/52581823293) passed for `dc6b8b05d`. The new comparisons ran on Windows. Linux gameplay still needs a check on that revision or its successor. The remaining special setups and equipment comparisons make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 421 still need a first review and 57 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The Windows and Linux [build jobs](https://github.com/McVaxius/oot/actions/runs/52581823293) passed for `dc6b8b05d`. The new comparisons ran on Windows. Linux gameplay still needs a check on that revision or its successor. The remaining special setups and equipment comparisons make a finish date uncertain.
 
 Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
 

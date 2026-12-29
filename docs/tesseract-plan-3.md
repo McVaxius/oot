@@ -200,6 +200,21 @@ The [tent entrance](tesseract-milestone3/Stills/classic-tent-wide.jpg) and [door
 
 At the same guardhouse entrance, [child Link finds a sentry among the pots](tesseract-milestone3/Stills/classic-guardhouse-sentry.jpg) and [adult Link meets the Poe Collector](tesseract-milestone3/Stills/classic-guardhouse-collector.jpg). Other visits show the [mask seller greeting Link](tesseract-milestone3/Stills/classic-masks-counter.jpg), the [bowling attendant asleep](tesseract-milestone3/Stills/classic-bombchu-nap.jpg), [Talon waking at the ranch](tesseract-milestone3/Stills/classic-ranch-talon.jpg) and the [cursed father speaking](tesseract-milestone3/Stills/classic-spider-talk.jpg). The mask and ranch visits used the corresponding story flags. The [musician](tesseract-milestone3/Stills/classic-windmill-stairs.jpg), [chest game attendant](tesseract-milestone3/Stills/classic-chest-seller.jpg) and [pond owner](tesseract-milestone3/Stills/classic-pond-desk.jpg) need closer views.
 
+#### Level 40 attacks and equipment
+
+The [Hyrule Guard opens this comparison](tesseract-milestone3/01a-Guards-and-blades.mp4). Watch him lift the spear, swing it across the red flash and bring it upright behind his shield. At 0:06 the fortress guard uses a spear too. Her second thrust comes in from the side. The Stalfos challenger at 0:17 holds the sword above his head and finishes low.
+
+[Five hammer strikes · 0:29](tesseract-milestone3/00zz-Hammer-comparisons.mp4) compare three Gorons and the two carpenters. Darunia’s son swings standing and curls up for the trip back. The carpenter at 0:23 takes a running step, finishes near the ground and straightens up again. All five defeated the Tektite in one hit.
+
+| Comparison | What the camera shows |
+| --- | --- |
+| [Kokiri and ranch · 0:34](tesseract-milestone3/00zy-Kokiri-and-ranch.mp4) | Talon brings his shield across. Ingo lowers the spear as the enemy jumps. Both ages of Epona hit, but the rear angle hides the foreleg motion. |
+| [Ranged strikes · 0:34](tesseract-milestone3/01b-Ranged-strikes.mp4) | Compare the archery attendant’s two shots with the Pond Owner’s flash at the end. His target keeps its full bar and he earns no Power. |
+| [Scouts and spirits · 0:29](tesseract-milestone3/01c-Scouts-and-spirits.mp4) | The owl dips low and spreads his wings to return. The lock camera loses the Wandering Poe after the Floormaster catches fire. |
+| [Reveal and Long Tether · 0:29](tesseract-milestone3/01d-Reveal-and-tether.mp4) | Fado and Dampé hit a visible enemy. A hidden one still needs testing. Both ages of Ruto spend six Mana with a full enemy health bar. The last shot is a control. [Long Pin needs an exposed Wolfos or Stalfos](../soh/soh/Enhancements/Tesseract/Saria.cpp#L216), so Saria keeps moving without firing. |
+
+Each ally had one active gambit, Attack → Nearest → the level 40 action. Link locked on and stepped aside. All 32 saves matched the eight starting slots. Of the 31 attacks reviewed, 19 read clearly and 12 need a better view or a clearer outcome. Saria’s control counts only toward movement and equipment.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
