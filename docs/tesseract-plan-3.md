@@ -14,6 +14,16 @@ The Windows recording uses `ec122aa8d` and separate test saves. The menu demonst
 
 At 1:13 the Regions page uses the saved Ranch job. The final sequence opens Link’s earned Original clear and previews the inherited Knight rules through the New Game+ seed prompt. The Spirit Temple clips in the gallery show the clue and the stash. Only the earlier Milestone 2 clip shows the payout.
 
+### Stats layout correction
+
+The campaign guide retains the original Stats page from `ec122aa8d`. Its bottom rule crossed the virtual level. Windows build `5f4ba733a` moves XP, armor, stagger and virtual level above the divider. Switching tabs and equipping the Rare sword left all eight slots occupied. The closed save confirmed that copy 2 was equipped and copy 1 was back in the bag.
+
+| View | Original | Corrected |
+| --- | --- | --- |
+| Before equipping | [Attributes](tesseract-milestone3/Gameplay/attributes.png) · [Clip](tesseract-milestone3/Gameplay/attributes.webp) | [Attributes](tesseract-milestone3/Gameplay/stats-before.png) · [Clip](tesseract-milestone3/Gameplay/stats-before.webp) |
+| Defenses | [Tab change](tesseract-milestone3/Gameplay/attributes.webp) | [Resistances](tesseract-milestone3/Gameplay/resistances.png) · [Clip](tesseract-milestone3/Gameplay/resistances.webp) |
+| After equipping | [Totals](tesseract-milestone3/Gameplay/upgrade.png) · [Clip](tesseract-milestone3/Gameplay/upgrade.webp) | [Totals](tesseract-milestone3/Gameplay/stats-after.png) · [Clip](tesseract-milestone3/Gameplay/stats-after.webp) |
+
 ## Individual verification plan
 
 A family review sets the direction. A passing result needs evidence for the exact character, form, action, equipment and context tested. The earlier sample results below keep their original scope.

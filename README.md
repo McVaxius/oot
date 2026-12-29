@@ -30,17 +30,23 @@ Pause somewhere safe, open **Quest Status** and press **C-Down**. Select **Gear*
 
 **One upgrade, three changes.** Linkle’s Common Field Sword adds 2 Strength. The Rare copy adds 7 Strength and 2 Dexterity. Equipping it at level 41 takes Strength from **37 to 42**, Dexterity from **40 to 42**, and Melee from **8 to 9**. The old sword returns to the bag.
 
-| Compare and equip | After the swap |
+| Before the swap | After the swap |
 | --- | --- |
-| [![Compare the Rare Field Sword with Linkle’s equipped Common copy.](docs/tesseract-milestone3/Gameplay/compare.png)](docs/tesseract-milestone3/Gameplay/compare.webp) | [![Linkle’s level 41 totals after equipping the Rare sword.](docs/tesseract-milestone3/Gameplay/upgrade.png)](docs/tesseract-milestone3/Gameplay/upgrade.webp) |
-| [Still](docs/tesseract-milestone3/Gameplay/compare.png) · [Play clip](docs/tesseract-milestone3/Gameplay/compare.webp) | [Still](docs/tesseract-milestone3/Gameplay/upgrade.png) · [Play clip](docs/tesseract-milestone3/Gameplay/upgrade.webp) |
+| [![Linkle’s Strength is 37, Dexterity is 40 and Melee is 8 with the Common Field Sword.](docs/tesseract-milestone3/Gameplay/stats-before.png)](docs/tesseract-milestone3/Gameplay/stats-before.webp) | [![Linkle has 42 Strength, 42 Dexterity and 9 Melee with the Rare Field Sword.](docs/tesseract-milestone3/Gameplay/stats-after.png)](docs/tesseract-milestone3/Gameplay/stats-after.webp) |
+| [Still](docs/tesseract-milestone3/Gameplay/stats-before.png) · [Play clip](docs/tesseract-milestone3/Gameplay/stats-before.webp) | [Still](docs/tesseract-milestone3/Gameplay/stats-after.png) · [Play clip](docs/tesseract-milestone3/Gameplay/stats-after.webp) |
 
-The **Stats** page separates base attributes, level growth, permanent gains and gear. Switch views for resistances, armor and stagger. **Techniques** shows each fighter’s available moves, personal trials and Burst. At level 100, Rebirth at a Great Fairy fountain trades level growth for a permanent point in an attribute you choose.
-
-| Before the swap · Stats and resistances | Saria’s techniques |
+| Compare and equip | Resistances and armor |
 | --- | --- |
-| [![Strength 37, Dexterity 40 and Melee 8 before the upgrade.](docs/tesseract-milestone3/Gameplay/attributes.png)](docs/tesseract-milestone3/Gameplay/attributes.webp) | [![Saria’s Interrupt Shot and Canopy Volley in the Techniques book.](docs/tesseract-milestone3/Gameplay/techniques.png)](docs/tesseract-milestone3/Gameplay/techniques.webp) |
-| [Still](docs/tesseract-milestone3/Gameplay/attributes.png) · [Play clip](docs/tesseract-milestone3/Gameplay/attributes.webp) | [Still](docs/tesseract-milestone3/Gameplay/techniques.png) · [Play clip](docs/tesseract-milestone3/Gameplay/techniques.webp) |
+| [![Compare the Rare Field Sword with Linkle’s equipped Common copy.](docs/tesseract-milestone3/Gameplay/compare.png)](docs/tesseract-milestone3/Gameplay/compare.webp) | [![Linkle’s innate and added resistances, Armor 6 and Stagger 5.](docs/tesseract-milestone3/Gameplay/resistances.png)](docs/tesseract-milestone3/Gameplay/resistances.webp) |
+| [Still](docs/tesseract-milestone3/Gameplay/compare.png) · [Play clip](docs/tesseract-milestone3/Gameplay/compare.webp) | [Still](docs/tesseract-milestone3/Gameplay/resistances.png) · [Play clip](docs/tesseract-milestone3/Gameplay/resistances.webp) |
+
+**Reading the Stats page.** Follow a row from left to right to see what came from the fighter’s base attributes, level growth, permanent gains and gear. In the second screenshot, Linkle’s 42 Dexterity comes from 7 base, 24 growth, 2 permanent and 9 gear. Switch views to check resistances, armor and stagger.
+
+**Techniques** shows each fighter’s moves, personal trials and Burst. At level 100, Rebirth at a Great Fairy fountain trades level growth for a permanent point in an attribute you choose.
+
+[![Saria’s Interrupt Shot and Canopy Volley in the Techniques book.](docs/tesseract-milestone3/Gameplay/techniques.png)](docs/tesseract-milestone3/Gameplay/techniques.webp)
+
+[Saria’s techniques](docs/tesseract-milestone3/Gameplay/techniques.png) · [Play clip](docs/tesseract-milestone3/Gameplay/techniques.webp)
 
 ### Gambits
 
