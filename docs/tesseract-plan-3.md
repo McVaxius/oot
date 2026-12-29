@@ -1,20 +1,66 @@
 # Tesseract Milestone 3 · Models and movement
 
-**[Start with gameplay · 1:28](tesseract-milestone3/00a-Start-with-gameplay.mp4)**. This is the one reel for the group review. It includes all 18 families in play, with short, labeled half-speed replays. The numbers beside the names match the studies below. Download the MP4 if your browser shows a file page.
+**Development pass complete · December 29, 2026.** The [Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52479938826) at `ec122aa8d` passed the gameplay checks below. The public downloads remain on Milestone 2.
 
-[![Darunia brings the hammer up before the hit](tesseract-milestone3/Stills/00a-Start-with-gameplay.png)](tesseract-milestone3/00a-Start-with-gameplay.mp4)
+**[Watch the carpenters stand, walk and turn · 0:51](tesseract-milestone3/00f-Standing-and-rolling.mp4)**. The opening shows both carpenters. Skip to 0:33 to see the Gorons roll into position. [Combat · 0:36](tesseract-milestone3/00e-Combat-after.mp4) opens with the Guard’s spear. Download the MP4 if your browser shows a file page.
 
-Optional viewing includes [00b · Earlier gameplay in 2:01](tesseract-milestone3/00b-Gameplay.mp4), [00c · 45 body and rig examples in 1:52](tesseract-milestone3/00c-Cast-index.mp4) and [00d · Autonomous gambits in 0:32](tesseract-milestone3/00d-Gambits.mp4). All videos are silent.
+[All media](tesseract-milestone3/) · [Hero motions](tesseract-milestone3/01%20-%20Heroes/) · [Cast motions](tesseract-milestone3/02-45%20-%20Cast/) · [Before and after stills](tesseract-milestone3/Stills/) · [Group decisions](#one-review-for-the-whole-cast) · [Work order](#nine-stages)
 
-[All media](tesseract-milestone3/) · [Hero motions](tesseract-milestone3/01%20-%20Heroes/) · [Cast motions](tesseract-milestone3/02-45%20-%20Cast/) · [Before stills](tesseract-milestone3/Stills/) · [Group decisions](#one-review-for-the-whole-cast) · [Work order](#nine-stages)
+## Movement and combat comparisons
+
+Each image opens the recording it came from. Compare the carpenters’ boots as they round the carpet and the Guard’s spear just before the hit.
+
+| v0.0.0.2 | Milestone 3 |
+| --- | --- |
+| [![Both carpenters seated as they move across the tiles](tesseract-milestone3/Stills/00f-Before-carpenters.png)](tesseract-milestone3/00a-Start-with-gameplay.mp4#t=54) | [![The same two carpenters taking steps on the turn](tesseract-milestone3/Stills/00f-Standing-and-rolling-buildersb.png)](tesseract-milestone3/00f-Standing-and-rolling.mp4) |
+| [![Guard holding the spear upright as the Tektite lands](tesseract-milestone3/Stills/00e-Before-guard.png)](tesseract-milestone3/00a-Start-with-gameplay.mp4#t=22) | [![Guard thrusting the spear toward the Tektite](tesseract-milestone3/Stills/00e-Combat-after-guardb.png)](tesseract-milestone3/00e-Combat-after.mp4) |
+
+Both carpenters now start standing, take alternating steps and turn back toward the camera. Gorons walk at low speed, roll to catch up, then rise into stance. The change from curled body to shell is still visible at low frame rates.
+
+| After reel | Compare with | What to look for |
+| --- | --- | --- |
+| [00e · Combat · 0:36](tesseract-milestone3/00e-Combat-after.mp4) | [00a · Opening fights](tesseract-milestone3/00a-Start-with-gameplay.mp4) | [Guard spear](tesseract-milestone3/Stills/00e-Combat-after-guardb.png), [hammer](tesseract-milestone3/Stills/00e-Combat-after-hammerb.png), greatblade, Scatter Roll, Hind Kick, Saria’s bow and the owl’s dive. Link briefly blocks the hammer grip. |
+| [00f · Standing and rolling · 0:51](tesseract-milestone3/00f-Standing-and-rolling.mp4) | [10 · Carpenters](tesseract-milestone3/02-45%20-%20Cast/10-Carpenters.mp4), [35 · Seated](tesseract-milestone3/02-45%20-%20Cast/35-Seated.mp4), [02 · Gorons](tesseract-milestone3/02-45%20-%20Cast/02-Gorons.mp4) | [Granny and the pond owner](tesseract-milestone3/Stills/00f-Standing-and-rolling-pondwalk.png), [Mask Salesman and scientist](tesseract-milestone3/Stills/00f-Standing-and-rolling-labwalk.png), Ingo, King Zora, Poe Collector, all five Gorons and Richard. |
+| [00g · Party travel · 1:09](tesseract-milestone3/00g-Party-travel.mp4) | [00a · Temple turns](tesseract-milestone3/00a-Start-with-gameplay.mp4#t=49) | Fourteen pairs on the same route. [Zora footwork](tesseract-milestone3/Stills/00g-Party-travel-waterline.png), grounded stances, hopping, hovering, flight and adult Epona’s trot. Rauru’s robe has no articulated feet, so the robe rocks at the floor. |
+| [00h · From the workshop · 0:30](tesseract-milestone3/00h-From-the-workshop.mp4) | [44 · Foreman](tesseract-milestone3/02-45%20-%20Cast/44-Foreman.mp4), [45 · Fishing](tesseract-milestone3/02-45%20-%20Cast/45-Fishing.mp4) | [Both carpenters](tesseract-milestone3/Stills/00h-From-the-workshop-secondhit.png) attack from their feet. Granny, the scientist and the Mask Salesman cast. The pond owner’s cast left the health bar full in this encounter. |
+
+Windows recordings 00e–00j use the development builds leading to `dac1ae596`. They show the ordinary game camera, with close replays labeled at half speed. The Temple trials used the same forward, turn, stop and return inputs. The Lake trials started from isolated saves with one ally and a normal enemy. The player moved and locked on. Each ally selected its own attack. The two carpenters each gained 12 Power and 2 XP. Granny and the Mask Salesman each gained 24 Power and 2 XP. The scientist earned 12 Power on the ice hit. The pond owner earned none. The Blue Tektite’s native damage table gives the hookshot a zero-damage stun. The clip confirms the cast. It does not establish contact or a stun.
+
+The original [00a · Group review · 1:28](tesseract-milestone3/00a-Start-with-gameplay.mp4) shows all 18 families. The numbers match the studies below. For the wider comparison, see [00b · Earlier gameplay · 2:01](tesseract-milestone3/00b-Gameplay.mp4), [00c · Body and rig examples · 1:52](tesseract-milestone3/00c-Cast-index.mp4) and [00d · Autonomous gambits · 0:32](tesseract-milestone3/00d-Gambits.mp4).
+
+[00k · Uphill · 0:14](tesseract-milestone3/00k-Uphill.mp4) pairs the [original Linux recording](tesseract-milestone3/Stills/00k-Uphill-previous.png) with the [new Windows recording](tesseract-milestone3/Stills/00k-Uphill-trailpair3.png) on Death Mountain Trail. Both use the 640 × 480 game view with the Hyrule Guard and Zora Shopkeeper. They cover the same climb at normal speed, followed by a half-speed replay of the new stride. The lower edge occasionally crops the feet.
+
+## Checks on the movement build
+
+Both [Windows and Linux jobs](https://github.com/McVaxius/oot/actions/runs/52474479693) passed for `dac1ae596`. The local Windows build linked 1,201 objects. The 21 Temple pairings preceding the last Malon adjustment all exited cleanly with unchanged saves. The additional ranch takes show the new stride at both ages. Screen checks sampled the bodies on the platform, crossing onto the carpet and turning back. Long skirts and robes hide parts of the foot cycle.
+
+[00i · Across ages](tesseract-milestone3/00i-Across-ages.mp4) shows Malon, Epona, Link and Linkle with shields, then Zelda and Ruto. Both [adult](tesseract-milestone3/Stills/00i-Across-ages-shieldadult.png) and [child](tesseract-milestone3/Stills/00i-Across-ages-shieldchild.png) Linkle raised a shield and drew a sword. The frontal view shows the guards and their proportions. The back of the shield hides the fingers.
+
+Child Linkle entered the Temple with Sheik’s slot and Ruto active. [Zelda apologized and offered her Light Arrows](tesseract-milestone3/Stills/00i-Across-ages-youngcourt3.png), followed by Ruto’s own greeting. The pause save retained both meetings. A new process loaded the same two companions, skipped both greetings and left all 89,103 bytes unchanged. The camera in 00i predates the conversation fix below.
+
+At the Master Sword pedestal, pressing A to dismiss the opposite hero’s greeting could pull the sword again. In `ec122aa8d`, a greeting uses the game’s ordinary Talk controls. In a copy of a version 3 save, the game used the first adult encounter as the starting age. After Linkle returned the Master Sword, her companion greeted her as a child. One press of A dismissed the line and left Linkle a child. The resulting version 5 save kept the same party and all 89,208 bytes after a restart. The corrected Zelda and Ruto exchange also survived a fresh launch without repeating, with all 89,102 bytes unchanged. Malon and young Epona greeted the lead in sequence on a separate file. The same check preserved all 89,107 bytes and both companions.
+
+[00j · Child Zelda’s Light Arrows · 0:07](tesseract-milestone3/00j-Light-Arrows.mp4) shows the end of a fight in the Water Temple. With the Attack, Nearest and Basic rule in Sheik’s slot, Zelda took the [shot](tesseract-milestone3/Stills/00j-Light-Arrows-arrowwater.png) herself. The [last flash](tesseract-milestone3/Stills/00j-Light-Arrows.png) coincides with the Blue Tektite’s empty health bar. Her saved fighter record showed 24 Power and 2 XP.
+
+Two Windows checks used Classic saves with the campaign section absent. Granny remained behind the potion counter and the scientist stayed at his laboratory bench. Link moved through both rooms without a party. Both saves were byte-identical after exit.
+
+The packaged Windows build passed the reverse case. A version 3 child save started with the opposite hero in Ally 1. Linkle pulled the sword, heard the greeting and stayed an adult after pressing A. A fresh launch retained the Master Sword and Ally 1 without replaying the line. The 88,972-byte save stayed unchanged. Both pedestal checks used copies with the story prerequisites set before launch.
+
+The [Linux AppImage](https://github.com/McVaxius/oot/actions/runs/52479938826) at `ec122aa8d` ran on a pre-AVX Xeon X5670 with a GeForce GTX 960. The [carpenters took alternating steps](tesseract-milestone3/Stills/00f-Linux-stride.jpg) and [turned back across the Temple](tesseract-milestone3/Stills/00f-Linux-turn.jpg). A new process reopened the 89,156-byte save unchanged. Party showed both names. Tactics showed the six disabled rows used to isolate movement. Both fighters’ stored rows matched the starting file.
+
+In a separate Linux slot, [child Zelda tracked a Blue Tektite](tesseract-milestone3/Stills/00j-Linux-archer.jpg) in the Water Temple. Linkle used ordinary targeting and a sidestep. The 89,251-byte save retained Zelda’s Basic rule, 24 Power and 2 XP. Both platforms used isolated test saves to reach this room via Farore’s Wind. All three Linux game processes exited cleanly.
+
+Stationary ranch contacts now stand at rest. A blocked lost horse or dungeon Stalchild stops cycling its walking animation. An escort’s stride tracks the distance it actually moved. Story scenes with deliberately seated characters keep their staging. The footage focuses on the party and does not cover every original cutscene, equipment permutation or terrain slope.
 
 ## One review for the whole cast
 
+[![Darunia’s hammer in the original gameplay review](tesseract-milestone3/Stills/00a-Start-with-gameplay.png)](tesseract-milestone3/00a-Start-with-gameplay.mp4)
+
 The direction is **N64 proportions, more expressive faces, clearer silhouettes, better joints and readable motion**. Watch first at normal speed. A weapon should feel as heavy as it looks. A quick hand snap can still sell a powerful teleport if the hand rises and the body sets before release. Use the existing action window. Keep the moment of impact, attack speed, recovery and player input timing intact.
 
-**One decision covers all 18 families.** Approve the direction below in one reply or name the changes by time or group number. Apply the agreed direction to every related character, including original story appearances. The longer studies are available for a closer look at any particular motion.
+**One review covers all 18 families.** Apply the agreed direction to every related character, including original story appearances. The longer studies are available for a closer look at any particular motion.
 
-| Time in 00a | What the footage shows | Proposed direction |
+| Time in 00a | What the footage shows | Production direction |
 | --- | --- | --- |
 | 0:00–0:11 · Darunia and Biggoron | Darunia’s hammer drops very quickly while his torso stays upright. His back still hides the exact grip. Biggoron’s blade appears to cross his torso on the turn. | Lift the head of the hammer clear of the shoulder, turn the chest through impact and settle the heel afterward. Give the blade room to clear the body. |
 | 0:11–0:28 · Rolling Goron, Epona and Hyrule Guard | The roll changes shape in a few frames. Epona’s turn, extension and recovery are clear. The Guard’s spear is nearly vertical as the target takes damage. | Keep that clear sequence. Plant or brace before a heavy movement and bring the spear point through the visible hit. |
@@ -29,7 +75,9 @@ The direction is **N64 proportions, more expressive faces, clearer silhouettes, 
 
 The historical screenshot stays unchanged. Use [v0.0.0.2](https://github.com/McVaxius/oot/releases/tag/v0.0.0.2) as the working baseline. [Adult field view](tesseract-stage6/forest-linkle/adult-full-body.webp) · [Forge swing in play](tesseract-stage6/canopy-and-hammers/darunia-forge.webp).
 
-**Review status — pending.** Record the single consolidated decision here before changing visuals. An approved direction covers everyone in the group. Complete the remaining work independently. Keep the released version for any exception that needs another artistic decision and carry that case to Milestone 4. Functional defects still belong to this milestone.
+**Creative review complete.** David selected Saria’s bow as the attack reference. Preserve the draw, release and follow-through. Give the Guard a visible spear thrust and replace idle, seated and social gestures standing in for attacks across the cast. Check the actual play camera at normal speed. The body should prepare, commit and recover with the weight of the action inside its existing gameplay window.
+
+Grounded bipeds should stand and step when travelling, including both carpenters. Preserve intentional seated scenes. Gorons should roll for fast travel, spring upright into stance and use their feet for slow steps and ordinary combat. Check the transition with gear and both wardrobe pieces visible. Carry the direction across each family without another review round. Record exceptions that require a new artistic decision for Milestone 4.
 
 ## How to read the footage
 
@@ -37,7 +85,7 @@ The historical screenshot stays unchanged. Use [v0.0.0.2](https://github.com/McV
 - **01a–01k** show 573 player motion resources on adult and child Forest Linkle side by side. These include movement, melee, targeting, tools, swimming, riding, story actions and miscellaneous poses.
 - **02–45** show 424 motion entries from 420 distinct resources. The studies reuse some clips on related bodies. Each reel shows the individual motions from its selected banks, including static poses, scripted actions and some unused clips. The counter identifies the action and source frame. Short movements get a labeled half-speed replay. Each motion ends with a brief hold.
 - **00b** uses field recordings from Milestones 1 and 2. Use it for weapons, contact, equipment, effects and the normal gameplay camera. The numbered studies use offline skeleton playback with separate framing, neutral faces and some missing props. They cannot show all gameplay layers such as Saria’s bow, Darunia’s hammer, Epona’s kick, a Goron roll or Navi’s glow. A clip’s source speed can also differ from its speed in play.
-- **00c** is an index of the offline studies. **Stills** contains a frame from each full study and all three gameplay reels. Keep the numbers, angles, action and scale stable for matched after shots.
+- **00c** is an index of the offline studies. **Stills** contains frames from the original studies and the gameplay comparisons. Keep the numbers, angles, action and scale stable for matched after shots.
 
 ## Families and coverage
 
@@ -68,17 +116,19 @@ All 46 companions and both playable leads are covered. The direction extends to 
 
 ## Nine stages
 
+The movement pass covers all 46 companions and both playable leads through the 18 families. It changes how characters stand, travel, equip gear and attack. The family studies cover 997 motion entries. Gameplay tests sampled the actions listed above.
+
 | Stage | Work and completion criteria |
 | --- | --- |
-| 1 · Baseline | **Prepared.** Keep the historical screenshot, 58 stills, 55 full studies, three gameplay reels, the cast index and the family map together. Identify the source of each comparison. |
-| 2 · Creative review | **Pending.** Record one consolidated verdict for the families above. Freeze the direction for production. |
-| 3 · Models and rigs | Fit faces, silhouettes, joint seams and grips. Compare both ages, the original actors and the party versions. Verify near and distant rendering. |
-| 4 · Walk and run | Separate walking, running, starting, stopping, turning and catching up. Watch foot placement on flat ground and slopes, then check swimming, rolling, hovering and riding where relevant. |
-| 5 · Idle and combat stance | Compare relaxed idle with drawn weapon, battle-ready, guard and recovery poses. Make entry and exit clear without changing target selection. |
-| 6 · Attacks and gestures | Finish Darunia’s Forge swing first. Match windup, release, contact and recovery to real combat. Apply the approved weight standard to melee, ranged, magical, support and movement actions. |
-| 7 · Transitions and equipment | Fit drawn and stowed weapons, shields, clothing, accessories and alternate forms through turns, actions, age changes, mounts and cutscenes. Preserve collision and equipment rules. |
-| 8 · Group integration | Apply each direction across the family. Check companions, both hero identities, ordinary story scenes and shared models outside the campaign. Recheck saves, party changes, tactics and affected gameplay on Windows and Linux. |
-| 9 · Evidence and handoff | Store matched after screenshots and silent clips in this repository with the same numbers, view, scale, action and speed. Pair them with the before links here. Record regressions, remaining limitations and any Milestone 4 exceptions. Release publication is a separate decision. |
+| 1 · Baseline | **Complete.** Keep the historical screenshot, 58 stills, 55 full studies, three gameplay reels, the cast index and the family map together. Identify the source of each comparison. |
+| 2 · Creative review | **Complete.** Apply the group direction above. Saria’s bow and Epona’s weight transfer are the references. |
+| 3 · Models and rigs | 00f and 00i show fitted legs and shield grips. Both ages drew swords. The near and far shield paths check the original geometry before changing the grip. The shield hides the fingers in some views. |
+| 4 · Walk and run | 00f, 00g and 00k show flat ground, a slope, turns, stops, rolls and hovering. Swimming and riding remain in the original motion studies. The game suspends ordinary followers while the lead swims or rides. |
+| 5 · Idle and combat stance | Compare the travelling party in 00g with the braced stances and recoveries in 00e and 00h. The shield and sword changes are in 00i. |
+| 6 · Attacks and gestures | 00e, 00h and 00j cover melee, ranged and magic actions. The hammer follows through and the Guard brings the spear forward. The pond owner’s cast has no confirmed contact. |
+| 7 · Transitions and equipment | Both age changes passed at the pedestal. 00i shows the two ranch ages, both Linkle shields, the Link comparison and the younger court companions. The [earlier wardrobe checks](tesseract-plan-2.md#windows-and-linux-verification-so-far) remain the reference for individual accessories. |
+| 8 · Group integration | Windows and Linux both passed movement, autonomous combat and save checks. The shop and lab checks used Classic mode. See [the build results](#checks-on-the-movement-build) for details. |
+| 9 · Evidence and handoff | Seven new silent reels and 58 additional screenshots accompany the original studies. The gallery pairs the carpenters and Guard at comparable angles. The [exceptions](#technical-scope-and-milestone-4) remain visible for later review. Publication is a separate decision. |
 
 ## Party controls on the development branch
 
@@ -108,4 +158,4 @@ The first four comparisons used a local Windows build of `59481c125`. The last t
 
 Carry forward the [remaining observations](../TESSERACT-ETA.md) when relevant. These include Pierre’s redirect, Rauru’s first contact on resume, simultaneous potion windups, Fado’s route, owl attachment visibility, audible speech, the earlier bow stall and Shared Torch claim 88. Hardware controller testing is deferred.
 
-**Milestone 4 is reserved for exceptions.** A model that cannot take its group’s direction without a new creative decision keeps its working presentation. Record the actor, visual issue and evidence here for later review. No additional human review round is scheduled inside Milestone 3.
+**Milestone 4 is reserved for exceptions.** Three details remain for later review. The Gorons change from a curled body to a separate shell during the roll in [00f](tesseract-milestone3/00f-Standing-and-rolling.mp4#t=33). Rauru’s robe in [00g](tesseract-milestone3/00g-Party-travel.mp4#t=22) rocks at ground level because the original robe has no separate feet. The native Talk camera can crowd the two heroes together at the pedestal in the child-to-adult greeting. The text stays legible and dismisses normally. Intentional seated scenes stay as staged.

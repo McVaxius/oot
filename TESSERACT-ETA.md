@@ -1,5 +1,13 @@
 # Tesseract progress and ETA
 
+## Milestone 3 · December 29, 2026
+
+**Development and the planned gameplay spot checks are complete.** [Watch the before-and-after comparisons](docs/tesseract-plan-3.md#movement-and-combat-comparisons). Start with the two carpenters. Both stand, step and turn. The Gorons walk at low speed and roll to catch up. Allies choose their own attacks and Bursts through Tactics.
+
+[Windows and Linux](https://github.com/McVaxius/oot/actions/runs/52479938826) passed on `ec122aa8d`. The Windows tests include both directions of the Master Sword age change and a fix for the greeting input. The Linux test includes movement, a save and restart, Party and Tactics, and Zelda’s autonomous Light Arrows. The macOS job was cancelled. [Coverage and outstanding visual details](docs/tesseract-plan-3.md#technical-scope-and-milestone-4) are in the plan.
+
+**Next decision** · Release publication remains separate. Public downloads are still [v0.0.0.2](https://github.com/McVaxius/oot/releases/tag/v0.0.0.2). Milestone 4 has no scheduled date.
+
 ## Milestone 2 · December 28, 2026
 
 **Milestone 2 complete.** Link finished the rated finale twice on the same save. The game recorded one clear and awarded one Echo Pendant. Linkle then started New Game+ from a copy with Link’s clear and the same five locked rules. [Browse 12 clips and 10 stills](docs/tesseract-plan-2.md#gameplay-preview).
