@@ -19,8 +19,8 @@
 | Readable automatic ally Bursts | 31 / 55 | 56.4% |
 | Endgame actions reviewed | 292 / 649 | 45.0% |
 | Endgame actions with a readable result | 219 / 649 | 33.7% |
-| Recorded starting loadouts by form | 188 / 4,106,019 | 0.0046% |
-| Predicted idle prop groups with a recorded input | 95 / 155 | 61.3% |
+| Recorded starting loadouts by form | 248 / 4,106,019 | 0.0060% |
+| Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
 | Readable stock story contexts | 46 / 2,540 | 1.81% |
 | Authored placements represented by those views | 38 / 1,091 | 3.48% |
 

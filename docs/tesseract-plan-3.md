@@ -254,6 +254,24 @@ Of 12 additional story contexts, eight have readable views. Compare the upper wa
 
 The [Goron](tesseract-milestone3/Stills/classic-visit-stone-near.jpg) and [Zora](tesseract-milestone3/Stills/classic-visit-zora-near.jpg) merchants greet adult Link. The [Kokiri customer](tesseract-milestone3/Stills/classic-visit-forest-counter.jpg) is clear at the left wall, but the shopkeeper is difficult to see behind the welcome text. The cook, windmill musician and pond owner also need closer views. The market entrance cut away before the crowd could be checked. The four shop visits changed the disposable save files, with no change detected in the starting base fields. All 12 games exited normally.
 
+#### What changes when an ally equips a weapon
+
+These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
+
+- [Rauru](tesseract-milestone3/01r-Rauru.mp4) raises a rod for the cast even in the first two takes, where only the off hand is equipped. Compare the [Prism Focus](tesseract-milestone3/Stills/01r-Rauru-m22sage0.png) with the [Star Lens](tesseract-milestone3/Stills/01r-Rauru-m22sage4.png).
+- [Young Ruto](tesseract-milestone3/01s-Young-Ruto.mp4) and [adult Ruto](tesseract-milestone3/01t-Adult-Ruto.mp4) switch between casting and a spear thrust. At both ages the Scout Spear halves the Blue Tektite’s health. The Water Tether draws a reaction but leaves the bar full. Its Basic uses the Hookshot damage type, which this enemy treats as a zero-damage stun. The views do not establish the stun duration.
+- [Malon at both ages](tesseract-milestone3/01u-Malon.mp4) carries the Reed Buckler, Scout Spear and Ranch Crook in turn. Young Malon’s hair hides her hand during the crook strike. The adult side view shows the sweep.
+- [The courier and Biggoron](tesseract-milestone3/01v-Spear-and-greatblade.mp4) show a low spear thrust and an overhead greatblade strike. Biggoron stows the Kite Shield for the two-handed swing. It returns when he turns back to Link.
+
+#### Shield changes, throwing weapons and Navi’s gear
+
+The next 36 comparisons on the same build fill the remaining gaps in the 155 predicted groups of held items at rest. Together with the preceding set, they add 60 distinct eight-slot inputs. These are equipment records. Identical-looking items at rest can still affect the choice of attack and its reach.
+
+- [Impa](tesseract-milestone3/01w-Impa.mp4) raises the attack blade even with the main slot empty. Compare the Field Sword with the shorter Scout Blade on the same Blue Tektite.
+- [Nabooru’s shields](tesseract-milestone3/01x-Nabooru-shields.mp4) shows the default curved blade with three off-hand choices and then the straight Field Sword. [Dune Scimitar](tesseract-milestone3/01y-Nabooru-scimitars.mp4) repeats the swing with the scimitar equipped and the other hand empty or carrying each shield.
+- [Compact and humanoid Navi](tesseract-milestone3/01z-Navi-equipment.mp4) dive past a Floormaster. Each form wears the Star Lens, Fairy Focus and both together. The saves confirm the items and 12 Power in each case. The dive and recovery are visible. The glow makes the individual items hard to distinguish.
+- [Young Zelda](tesseract-milestone3/02a-Zelda-before.mp4) and [adult Sheik](tesseract-milestone3/02b-Sheik-before.mp4) show why the hand combinations need individual checks. In five Zelda views the arm opposite the knife or Smoke Kit turns solid pink. In all seven Sheik views the head loses its wrapping detail after a prop appears. An off-hand item also affects the opposite sleeve. The original recordings keep these defects visible.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
