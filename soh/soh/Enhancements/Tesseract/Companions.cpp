@@ -4593,9 +4593,9 @@ struct EponaKickRig {
 };
 
 constexpr EponaKickRig FoalKickRig{ 46, 32, 40, 35, 43, 1000.0f, 1000.0f };
-// The adult saddle adds a limb before both hind legs. Fit the spring to the original contact point.
-constexpr EponaKickRig AdultKickRig{ 47, 33, 41, 36, 44, 1085.0f, 355.0f };
-constexpr float AdultEponaScale = 0.0044f;
+// The saddle adds a limb before both hind legs. Match the riding horse at adult age.
+constexpr EponaKickRig AdultKickRig{ 47, 33, 41, 36, 44, 172.0f, 355.0f };
+constexpr float AdultEponaScale = 0.01f;
 constexpr int EponaKickRecoveryTicks = 6;
 
 const EponaKickRig& EponaRig(const Fighter& f) {
@@ -4642,15 +4642,20 @@ void PoseEponaForelegs(const Fighter& f, Vec3s* joints) {
 }
 
 void PoseEponaHindKick(const EponaKickRig& rig, Vec3s* joints, float turn, float coil, float spring) {
-    // Turn around the actor origin while retaining the stock limb hierarchy.
+    // Pivot the full-size horse behind the actor origin. At half a turn this takes
+    // 37.38 units off the reach so the hind hooves still land 29.38 units forward.
+    const bool adult = &rig == &AdultKickRig;
+    const float pivot = adult ? 1869.0f : 0.0f;
+    const float clearance = adult ? 500.0f * coil * (1.0f - coil) + 1600.0f * spring * (1.0f - spring)
+                                  : -125.0f * coil;
     const s16 yaw = static_cast<s16>(static_cast<s32>(std::lround(turn * 65536.0f)));
     const float x = joints[0].x;
-    const float z = joints[0].z;
+    const float z = joints[0].z + pivot;
     const float cosine = Math_CosS(yaw);
     const float sine = Math_SinS(yaw);
     joints[0].x = static_cast<s16>(std::lround(cosine * x + sine * z));
-    joints[0].y += static_cast<s16>(std::lround(rig.springLift * spring - 125.0f * coil));
-    joints[0].z = static_cast<s16>(std::lround(cosine * z - sine * x + rig.springReach * spring));
+    joints[0].y += static_cast<s16>(std::lround(rig.springLift * spring + clearance));
+    joints[0].z = static_cast<s16>(std::lround(cosine * z - sine * x - pivot + rig.springReach * spring));
     joints[1].y += yaw;
 
     // Joint-table entries for the two rear hips, knees, hocks and hooves.
