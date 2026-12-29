@@ -114,7 +114,7 @@ Adult Epona now matches the riding horse’s size. Compare her with the foal on 
 
 | Darunia’s Hammer Strike | Two carpenters on foot |
 | --- | --- |
-| [![Darunia brings the hammer down at Lake Hylia.](docs/tesseract-milestone3/Gameplay/hammer-strike.webp)](docs/tesseract-milestone3/Gameplay/hammer-strike.png) | [![The two carpenters stand, walk and turn on the Temple floor.](docs/tesseract-milestone3/Gameplay/carpenters.webp)](docs/tesseract-milestone3/Gameplay/carpenters.png) |
+| [![Darunia brings the hammer down at Lake Hylia.](docs/tesseract-milestone3/Gameplay/hammer-strike.webp)](docs/tesseract-milestone3/Gameplay/hammer-strike.png) | [![The two carpenters stand, walk and turn on the Temple floor.](docs/tesseract-milestone3/Gameplay/carpenters-temple.webp)](docs/tesseract-milestone3/Gameplay/carpenters-temple.png) |
 
 | Darunia’s son uses Guard Roll | Gorons catching up |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 **Individual verification open · December 29, 2026.** The [Milestone 3 preview](https://github.com/McVaxius/oot/releases/tag/v0.0.0.3) includes adult Epona at riding size and automatic ally gambits. The first pass covered shared rigs and selected gameplay cases. The [earlier Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52479938826) at `ec122aa8d` passed the gameplay checks below.
 
-**[Watch the carpenters stand, walk and turn · 0:51](tesseract-milestone3/00f-Standing-and-rolling.mp4)**. The opening shows both carpenters. Skip to 0:33 to see the Gorons roll into position. [Combat · 0:36](tesseract-milestone3/00e-Combat-after.mp4) opens with the Guard’s spear. Download the MP4 if your browser shows a file page.
+**[Watch the updated carpenter walk](tesseract-milestone3/Gameplay/carpenters-temple.webp)** or [compare both faces with hammers equipped](#carpenter-faces-and-equipped-hammers). The [earlier movement reel](tesseract-milestone3/00f-Standing-and-rolling.mp4) shows the Gorons rolling into position at 0:33. [Combat · 0:36](tesseract-milestone3/00e-Combat-after.mp4) opens with the Guard’s spear. Download the MP4 if your browser shows a file page.
 
 [All media](tesseract-milestone3/) · [Hero motions](tesseract-milestone3/01%20-%20Heroes/) · [Cast motions](tesseract-milestone3/02-45%20-%20Cast/) · [Before and after stills](tesseract-milestone3/Stills/) · [Group decisions](#one-review-for-the-whole-cast) · [Work order](#nine-stages)
 
@@ -367,6 +367,19 @@ Twenty isolated Windows fights used one automatic gambit each. Each took 6 Mana 
 | [Four bubbles and Domain Defense](tesseract-milestone3/03c-Bubbles-and-Domain-Defense.mp4) | The shopkeeper casts with and without a spear. The blue light follows Link as he walks away. Domain Defense ends the reel with a held stance and no clear block. |
 | [Element wards](tesseract-milestone3/03d-Element-wards.mp4) | The scientist bends toward Link and lowers his hands. This enemy does not provide the elemental attack needed to test the resistance. |
 
+#### Carpenter faces and equipped hammers
+
+The rescued carpenter’s hair is a separate piece. In the [previous Temple walk](tesseract-milestone3/Gameplay/carpenters.webp) the missing piece left an opening at the top of his head. The first fix also restored the hair on both Ranch carters. Testing the hammer exposed a second problem. The hammer changed how the game shaded the next parts of the body, leaving the carpenter’s face flat gray. The Windows build of `fc572b571` restores the shading after the hands.
+
+| View | What to watch |
+| --- | --- |
+| [Temple walk](tesseract-milestone3/Gameplay/carpenters-temple.webp) · [Still](tesseract-milestone3/Gameplay/carpenters-temple.png) | Follow the dark hair on the left down the step and back toward the camera. |
+| [Ranch carters](tesseract-milestone3/Gameplay/ranch-carters.webp) · [Still](tesseract-milestone3/Gameplay/ranch-carters.png) | Orin and the merchant use the same head with different hair. |
+| [Hammer before](tesseract-milestone3/Gameplay/carpenter-hammer-before.webp) · [Still](tesseract-milestone3/Gameplay/carpenter-hammer-before.png) | With just the hair fix, the face is still gray when he returns to Link. |
+| [Hammer after](tesseract-milestone3/Gameplay/carpenter-hammer-after.webp) · [Still](tesseract-milestone3/Gameplay/carpenter-hammer-after.png) | His eyes, moustache and hair are visible when he lowers the hammer. |
+| [Foreman](tesseract-milestone3/Gameplay/foreman-hammer.webp) · [Still](tesseract-milestone3/Gameplay/foreman-hammer.png) | His face stays shaded as the hammer rises past his shoulder. |
+| [Both hammers equipped](tesseract-milestone3/Gameplay/carpenters-equipped.webp) · [Still](tesseract-milestone3/Gameplay/carpenters-equipped.png) | Both faces remain visible as the carpenters turn at the end of the walk. |
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
@@ -545,7 +558,14 @@ The first four comparisons used a local Windows build of `59481c125`. The last t
 
 ## Technical scope and Milestone 4
 
-**Queued for review after Milestone 3** · Two proposed save creation options keep the current defaults. They have no effect on Milestone 3.
+### Queued for review after Milestone 3
+
+**Adult hero likenesses** · Use the [full-size character selection artwork](tesseract-character-select.png) for the joint review. The character picker shows 96 × 124 portraits of [Link](../soh/assets/custom/textures/tesseract/LinkPortrait.rgba32.png) and [Linkle](../soh/assets/custom/textures/tesseract/LinklePortrait.rgba32.png). The outfit preview and gameplay use separate 3D models.
+
+- **Adult Linkle** · Reopen the likeness review. Compare the in-game face, hood, braids, mantle and overall proportions with her portrait from the same angle. Keep the [original runtime screenshot](tesseract-linkle-runtime-reference.png) as a historical comparison.
+- **Adult Link** · Keep the current appearance as the default. During the joint review, refine a more muscular, broad-shouldered alternate based on his portrait and decide how players will earn it. Once unlocked, players can switch between the two looks.
+
+**Difficulty** · Two proposed save creation options keep the current defaults. They have no effect on Milestone 3.
 
 | Option | Choice | Difficulty increase |
 | --- | --- | ---: |
@@ -561,4 +581,4 @@ At review, settle which dungeon bosses and affixes are compatible with scripted 
 
 Carry forward the [remaining observations](../TESSERACT-ETA.md) when relevant. These include Pierre’s redirect, Rauru’s first contact on resume, simultaneous potion windups, Fado’s route, owl attachment visibility, audible speech, the earlier bow stall and Shared Torch claim 88. Hardware controller testing is deferred.
 
-**Milestone 4 is reserved for new artistic decisions.** The following observations remain open for individual testing in Milestone 3. The [second travel pass](tesseract-milestone3/00m-Turns-and-rolls.mp4) addresses the abrupt switch from a curled body to a shell in [00f](tesseract-milestone3/00f-Standing-and-rolling.mp4#t=33). Rauru’s robe in [00g](tesseract-milestone3/00g-Party-travel.mp4#t=22) rocks at ground level because the original robe has no separate feet. The native Talk camera can crowd the two heroes together at the pedestal in the child-to-adult greeting. The text stays legible and dismisses normally. Intentional seated scenes stay as staged.
+**Still in Milestone 3** · The following observations remain open for individual testing. The [second travel pass](tesseract-milestone3/00m-Turns-and-rolls.mp4) addresses the abrupt switch from a curled body to a shell in [00f](tesseract-milestone3/00f-Standing-and-rolling.mp4#t=33). Rauru’s robe in [00g](tesseract-milestone3/00g-Party-travel.mp4#t=22) rocks at ground level because the original robe has no separate feet. The native Talk camera can crowd the two heroes together at the pedestal in the child-to-adult greeting. The text stays legible and dismisses normally. Intentional seated scenes stay as staged.
