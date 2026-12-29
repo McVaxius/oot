@@ -448,6 +448,14 @@ Compare [adult Ruto’s Current Sweep](tesseract-milestone3/Stills/03y-Hammers-b
 
 The last two cases in the second reel document a bug on Windows `87bbaf524`. [Young Ruto](tesseract-milestone3/Stills/03z-Ruto-and-Biggoron-m64save.png) and [adult Ruto](tesseract-milestone3/Stills/03z-Ruto-and-Biggoron-m64rescue.png) each spent 9 Mana on Rescue Line while the second party slot was empty. With no other companion to move, Ruto should skip that gambit.
 
+#### Rescue Line and gambit priority
+
+[Same encounters after the fix](tesseract-milestone3/04a-Rescue-Line.mp4) · [Follow the next gambit](tesseract-milestone3/04b-Rescue-Line-priority.mp4)
+
+Windows `75ad0d55a` checks for a living companion close to the enemy and a safe step toward the lead that increases the gap. Ruto checks again before paying for the move. With the same starting saves as the earlier failures, [young Ruto](tesseract-milestone3/Stills/04a-Rescue-Line-m66save.png) and [adult Ruto](tesseract-milestone3/Stills/04a-Rescue-Line-m66rescue.png) each spent **0 Mana**, down from 9. With Tether in the next row, [adult Ruto took that shot instead](tesseract-milestone3/Stills/04b-Rescue-Line-priority-m67lower.png).
+
+At 0:11 in the first reel, Biggoron occupies the second slot. [Ruto raises her arms](tesseract-milestone3/Stills/04a-Rescue-Line-m66pull.png) and earns 16 Power for one rescue at a cost of 3 Mana. Their silhouettes overlap during the pull. The payment and gambit behavior pass. The motion needs a clearer view, and young Ruto still needs a successful rescue. Three more camera setups with Biggoron produced no paid rescue.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
