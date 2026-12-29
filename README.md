@@ -89,7 +89,7 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 Follow the extraction prompt on first launch. Create a Tesseract file, pick Link or Linkle and choose **Observed Tesseract (OTESS)** to enter a seed or **Unobserved Tesseract (UTESS)** to generate one.
 
-| Action | In-game controls |
+| Action | Controls in v0.0.0.2 |
 | --- | --- |
 | Open Party, Rumors and Tactics | Pause somewhere safe, open Quest Status and press **C-Down**. |
 | Focus on your target | Lock on and press **Z + D-Pad Up**. |
@@ -100,7 +100,11 @@ Follow the extraction prompt on first launch. Create a Tesseract file, pick Link
 
 ## Milestone 3 · Model and animation review
 
-[Linkle’s original in-game model](docs/tesseract-milestone1.md#original-linkle-model) is the first historical reference. We’ll keep before-and-after screenshots and motion clips in this repository so you can compare each revision.
+[Watch the 45 representatives in under two minutes](docs/tesseract-milestone3/00a-Start-here.mp4) · [See 19 gameplay examples](docs/tesseract-milestone3/00b-Gameplay.mp4) · [Browse the full studies and plan](docs/tesseract-plan-3.md)
+
+Compare [Linkle’s original in-game model](docs/tesseract-milestone1.md#original-linkle-model) with the [before stills](docs/tesseract-milestone3/Stills/). The studies show source animations. Use the gameplay footage to judge weapon contact and movement in the field.
+
+**Development controls.** Allies follow their six Tactics rules automatically. Put a Burst above routine attacks and choose **Any enemy**, **Named+** or **Boss only**. New saves use Named+ first. Earlier saves keep their existing rows. Link and Linkle use normal combat controls, and the D-pad remains available for Ship’s optional item hotkeys.
 
 ## Credits
 
