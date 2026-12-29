@@ -272,6 +272,17 @@ The next 36 comparisons on the same build fill the remaining gaps in the 155 pre
 - [Compact and humanoid Navi](tesseract-milestone3/01z-Navi-equipment.mp4) dive past a Floormaster. Each form wears the Star Lens, Fairy Focus and both together. The saves confirm the items and 12 Power in each case. The dive and recovery are visible. The glow makes the individual items hard to distinguish.
 - [Young Zelda](tesseract-milestone3/02a-Zelda-before.mp4) and [adult Sheik](tesseract-milestone3/02b-Sheik-before.mp4) show why the hand combinations need individual checks. In five Zelda views the arm opposite the knife or Smoke Kit turns solid pink. In all seven Sheik views the head loses its wrapping detail after a prop appears. An off-hand item also affects the opposite sleeve. The original recordings keep these defects visible.
 
+#### Restoring Sheik and Zelda’s colors
+
+Windows build `66a907626` restores the fog setting after the game draws a held item. The following limbs use that setting for their shading. The change is confined to drawing Sheik and Zelda’s equipment. The fourteen repeat fights use the same loadouts, camera controls and Basic gambits as the originals.
+
+| View | Original | After one round |
+| --- | --- | --- |
+| Sheik with two blades | [Gray head and right arm](tesseract-milestone3/Stills/02b-Sheik-before-m23sheik3.png) | [Wrap and sleeves](tesseract-milestone3/Stills/02d-Sheik-after-m25sheik3.png) |
+| Zelda with two blades | [Pink right arm](tesseract-milestone3/Stills/02a-Zelda-before-m23zelda3.png) | [Shaded sleeve and hand](tesseract-milestone3/Stills/02c-Zelda-after-m25zelda3.png) |
+
+[Sheik’s seven retakes](tesseract-milestone3/02d-Sheik-after.mp4) retain the head wrap and sleeve colors through the throw and recovery. [Zelda’s seven retakes](tesseract-milestone3/02c-Zelda-after.mp4) show both sleeves when her equipment returns. Each Zelda save recorded 24 Power and 2 XP. The close camera still hides the opening bow draw, so those seven attack views remain partial.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
