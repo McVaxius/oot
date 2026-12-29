@@ -146,6 +146,32 @@ The two Malon clips after 0:22 are controls. No ally was slowed, so neither age 
 
 [Ranged Bursts · 0:34](tesseract-milestone3/00zg-Burst-casts.mp4) and [close attacks and Cucco Swarm · 0:34](tesseract-milestone3/00zh-Burst-contact.mp4) use level 25 allies at Lake Hylia. Each started with 100 Power and two ordered gambits. Any enemy Burst came first, with Basic beneath it. Link only locked on and moved. Watch [Cinder Roll](tesseract-milestone3/Stills/00zh-Burst-contact-m7bcinder.png) unfold into a standing pose. At 0:28 [Cucco Swarm](tesseract-milestone3/Stills/00zh-Burst-contact-m7bflock.png) turns the Tektite blue and holds it at full health. The later Basic shots account for the damage and the 24 Power in the save.
 
+#### The opposite hero and other Burst comparisons
+
+[Hero’s Sweep from all four allies · 0:23](tesseract-milestone3/00zi-Heros-Sweep.mp4) pairs adult and child views. The two adults each emptied the bar with their Burst. Each child left a quarter, then earned 12 Power with a follow-up. These are automatic companion attacks. The four player-controlled spins are separate tests.
+
+[Heavy strikes · 0:34](tesseract-milestone3/00zj-Heavy-strikes.mp4) opens with Darunia’s hammer dropping out of frame. His result is partial. Compare [Biggoron’s greatblade](tesseract-milestone3/Stills/00zj-Heavy-strikes-m8forge.png) at 0:07 and the Gerudo Guard’s glaive at 0:19. In the last two fights the Tektite survives the Burst, then falls to a Basic.
+
+[Water and light · 0:34](tesseract-milestone3/00zk-Water-and-light.mp4) shows both ages of Ruto lifting their fins and the target reacting while its health stays full. The Fishing Pond Owner gets a similar flash. A successful pull needs separate evidence. The last camera passes through child Zelda and obscures her cast.
+
+[Close range · 0:23](tesseract-milestone3/00zl-Close-range.mp4) preserves four inconclusive angles. Epona and Richard approach head-on, the foal’s opening overlaps a Deku Nut, and Nabooru faces a melee enemy that cannot demonstrate a reflected projectile. Each spent Power. The movement or effect still needs a clearer view.
+
+#### Automatic wards, guards and support timing
+
+[Fairy Flare and Spirit Lantern · 0:29](tesseract-milestone3/00zm-Flare-and-lantern.mp4) shows all three forms of Navi dipping over the Floormaster. Their Power fell from 100 to 0. Compare the same gesture in [Weakness Mark](tesseract-milestone3/00zd-Forest-marks.mp4). At 0:17 the Collector’s first flash meets a green hand. Only the separate Spectral Shot view at 0:23 shows a hit on an exposed hand, and the camera hides his recovery.
+
+[Seven defensive openings · 0:40](tesseract-milestone3/00zn-Guard-openings.mp4) includes the jump past the [rescued carpenter](tesseract-milestone3/Stills/00zn-Guard-openings-m9narrow.png) and the Guard arriving after Link takes damage. All seven tests remain partial. An empty Power meter alone tells us little about who was protected.
+
+[Wards and weapons · 0:29](tesseract-milestone3/00zo-Wards-and-weapons.mp4) opens with the [blue ward following Link](tesseract-milestone3/Stills/00zo-Wards-and-weapons-m9bubble.png). The Shopkeeper’s two later hits earned 24 Power. King Zora’s cape hides the opening, and the Scientist faced no elemental attack. The archery attendant’s release and recovery at 0:17 are clear. The training attendant’s strike is harder to see from behind.
+
+[Guru-Guru and Biggoron · 0:17](tesseract-milestone3/00zp-Guru-Guru.mp4) compares Quick Tempo, Windmill Tempo and a control with Guru-Guru’s gambits off. Quick Tempo cost 3 Mana. The hit occurs only one recorded sample earlier than in the control. Windmill Tempo had a lower Basic gambit available. These comparisons leave the timing effect open. The control gets no action credit.
+
+#### Classic shop visits
+
+[Story records](tesseract-milestone3/story.csv) pair the entrance or approach with a second view for each identified actor. Child Link visited the [Goron](tesseract-milestone3/Stills/classic-goron-shop-welcome.jpg), [Zora](tesseract-milestone3/Stills/classic-zora-shop-welcome.jpg) and [Kokiri](tesseract-milestone3/Stills/classic-kokiri-shop-welcome.jpg) shops, the [bazaar](tesseract-milestone3/Stills/classic-bazaar-welcome.jpg) and the [Market potion shop](tesseract-milestone3/Stills/classic-market-potion-welcome.jpg). Adult Link visited the [Kakariko potion shop](tesseract-milestone3/Stills/classic-kakariko-potion-counter.jpg). In one Kokiri [welcome](tesseract-milestone3/Stills/classic-kokiri-shop-low.jpg) only the hat clears the counter. The second visit shows the face rising into view during the [shopkeeper’s looping animation](../soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c#L2086).
+
+The fishing pond cameras faced the sign. The shooting gallery operator appeared in both age views, but the room places a controller that creates the operator separately. Those visits and the house views without a clear actor match receive no placement credit.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
