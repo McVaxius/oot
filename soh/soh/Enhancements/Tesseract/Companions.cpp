@@ -6626,7 +6626,15 @@ void PoseZoraKokiriStride(Vec3s* joints, const GroundedRecruitRig& rig, float sc
     constexpr int LeftShoulder = 9, LeftElbow = 10;
     constexpr int RightShoulder = 12, RightElbow = 13;
     const float counterSwing = step * std::sin(phase * 2.0f * static_cast<float>(M_PI));
-    const int readyBend = ready ? 2100 : 0;
+    // The borrowed Kokiri pose puts the freed child's longer arms behind the hips.
+    // Hang them beside the body when walking and bring the forearms up in combat.
+    if (family) {
+        joints[LeftShoulder] = ready ? Vec3s{ 2400, -2600, 28236 } : Vec3s{ 2100, -1800, 32036 };
+        joints[RightShoulder] = ready ? Vec3s{ -2600, 3000, 28536 } : Vec3s{ -2100, 1800, 32036 };
+        joints[LeftElbow] = ready ? Vec3s{ 0, 1100, -12000 } : Vec3s{ 0, 500, -2600 };
+        joints[RightElbow] = ready ? Vec3s{ 0, -800, -13000 } : Vec3s{ 0, -500, -2600 };
+    }
+    const int readyBend = ready && !family ? 2100 : 0;
     joints[Torso].x += static_cast<s16>(650.0f * counterSwing);
     joints[Torso].z += static_cast<s16>((ready ? 700.0f : 0.0f) + 780.0f * step);
     joints[LeftShoulder].z += static_cast<s16>(1700.0f * counterSwing - readyBend);
@@ -6656,10 +6664,18 @@ void PoseZoraKokiriFamily(Fighter& f, float distance) {
 
     const bool released = animation.releaseClip != nullptr;
     const bool ready = f.target || f.guarding || f.windup || released;
-    const float prepare = f.windup ? GroundedEase(std::clamp(1.0f - static_cast<float>(f.windup - 1) / f.poseWindup, 0.0f, 1.0f))
-                                   : 0.0f;
-    const float contact = released ? 1.0f - GroundedEase(std::clamp((animation.releaseAge - 2) / 5.0f, 0.0f, 1.0f)) :
-                                    f.guarding ? 1.0f : 0.0f;
+    float prepare = f.windup ? GroundedEase(std::clamp(1.0f - static_cast<float>(f.windup - 1) / f.poseWindup, 0.0f, 1.0f))
+                             : 0.0f;
+    float contact = released ? 1.0f - GroundedEase(std::clamp((animation.releaseAge - 2) / 5.0f, 0.0f, 1.0f)) :
+                               f.guarding ? 1.0f : 0.0f;
+    const u8 action = released ? animation.releaseAction : f.action;
+    const bool familyStrike = family && action != TESS_ACTION_RED_POTION && action != TESS_ACTION_REVIVE;
+    if (familyStrike && f.windup) {
+        // Lead with the left arm. Drive the right hand through the final third of the windup.
+        const float phase = static_cast<float>(f.poseWindup - f.windup + 1) / (f.poseWindup + 1);
+        contact = GroundedEase(std::clamp(3.0f * phase - 2.0f, 0.0f, 1.0f));
+        prepare = GroundedEase(std::clamp(1.5f * phase, 0.0f, 1.0f)) - contact;
+    }
     PoseZoraKokiriStride(joints, rig, f.kit->scale, distance, animation.groundStepPhase, animation.groundStepWeight,
                          family, ready, prepare, contact);
     constexpr int Torso = 8;
@@ -6667,7 +6683,6 @@ void PoseZoraKokiriFamily(Fighter& f, float distance) {
     constexpr int RightShoulder = 12, RightElbow = 13, RightHand = 14;
     if (!f.windup && !released && !f.guarding) return;
 
-    const u8 action = released ? animation.releaseAction : f.action;
     const bool burst = released ? animation.releaseBurst : f.burst;
     const auto aid = FieldAid(id, action, burst);
     const bool remedy = aid == RecruitAidKind::Potion || action == TESS_ACTION_RED_POTION || action == TESS_ACTION_REVIVE;
@@ -6682,6 +6697,14 @@ void PoseZoraKokiriFamily(Fighter& f, float distance) {
     const float leftSupport = ward ? 1.0f : dispatch || (family && (f.ward || RecruitFinisher(f))) ? 0.68f : 0.35f;
     joints[Torso].x += static_cast<s16>(cast ? 1000.0f * (prepare - contact) : 3400.0f * prepare - 3300.0f * contact);
     joints[Torso].z += static_cast<s16>(-1100.0f * prepare + (wide ? 2700.0f : 1900.0f) * contact);
+    if (familyStrike && !cast) {
+        joints[LeftShoulder].z += static_cast<s16>(-6400.0f * prepare + 2200.0f * contact);
+        joints[LeftElbow].z += static_cast<s16>(3000.0f * prepare + 5800.0f * contact);
+        joints[RightShoulder].y += static_cast<s16>(12500.0f * prepare - 5350.0f * contact);
+        joints[RightShoulder].z += static_cast<s16>(7500.0f * prepare - 15400.0f * contact);
+        joints[RightElbow].z += static_cast<s16>(-7800.0f * prepare + 11800.0f * contact);
+        return;
+    }
     joints[RightShoulder].y += static_cast<s16>(cast ? 650.0f * prepare - 900.0f * contact :
                                                        3400.0f * prepare - (thrust ? 950.0f : 3000.0f) * contact);
     joints[RightShoulder].z += static_cast<s16>((cast ? -5400.0f : 5700.0f) * prepare -
@@ -9455,10 +9478,10 @@ void RecruitEquipment(PlayState* play, s32 limb, Gfx** list, Vec3s* rotation, vo
         Matrix_RotateZ(-M_PI / 2, MTXMODE_APPLY);
         EquipmentMesh(play, gfx, gGiDekuShieldDL, childMalon ? 10.5f : 14.0f);
     } else if (id == TESS_RECRUIT_ARCHERY_ATTENDANT && limb == GE1_LIMB_L_HAND) {
-        // The display-list bow runs diagonally in XZ. Stand it along the hand's +X while aiming along +Y.
+        // Cant the bow 20 degrees around the arrow axis so the limbs separate in the rear view.
         Matrix_Translate(230.0f, -95.0f, 0.0f, MTXMODE_APPLY);
         Matrix_Push();
-        Matrix_RotateY(-M_PI / 4, MTXMODE_APPLY);
+        Matrix_RotateY(-M_PI / 4 + M_PI / 9, MTXMODE_APPLY);
         EquipmentMesh(play, gfx, gGiBowDL, 14.0f);
         Matrix_Pop();
         if (f.windup && f.action != TESS_ACTION_RED_POTION && f.action != TESS_ACTION_REVIVE) {
@@ -9467,9 +9490,12 @@ void RecruitEquipment(PlayState* play, s32 limb, Gfx** list, Vec3s* rotation, vo
             Matrix_RotateX(M_PI, MTXMODE_APPLY);
             DiagonalProp(play, gfx, gGiArrowSmallDL, 19.0f, { -22.0f, -22.0f, 22.0f });
         }
+        // Get-item props clear fog. The remaining Gerudo limbs expect it for vertex alpha.
+        gSPSetGeometryMode((*gfx)++, G_FOG);
     } else if (id == TESS_RECRUIT_TRAINING_GROUND_ATTENDANT && limb == GE1_LIMB_R_HAND) {
         Matrix_RotateZ(-M_PI / 2, MTXMODE_APPLY);
         Tesseract_DrawScoutBlade(play, gfx, f.animation.mainModel == TESS_SCOUT_BLADE ? 39.0f : 31.0f);
+        gSPSetGeometryMode((*gfx)++, G_FOG);
     } else if (id == TESS_RECRUIT_GERUDO_GUARD && limb == 11 && f.animation.mainModel == TESS_SCOUT_SPEAR) {
         if (Gfx* spear = Tesseract_ScoutSpear(play)) {
             gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
