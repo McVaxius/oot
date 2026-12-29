@@ -356,6 +356,17 @@ All 28 Quick Strike forms and Dampé’s Grave Strike earned Power. Skull Kid an
 | [Ranged attacks](tesseract-milestone3/02y-Quick-Strike-distance.mp4) | Watch Skull Kid’s second release. The camera loses several other casters. |
 | [Pierre, Poes and Dampé](tesseract-milestone3/02z-Quick-and-Grave-Strike.mp4) | Pierre tips forward. Dampé finishes with his spade low. |
 
+#### Support techniques at Lake Hylia
+
+Twenty isolated Windows fights used one automatic gambit each. Each took 6 Mana except the three level 100 techniques, which took 3. The five shopkeeper views show the blue ward forming and moving with Link. A single recipient cannot show how many allies share it. The fifteen other views need clearer evidence. The [combat records](tesseract-milestone3/combat.csv) separate the action on screen from the saved cost.
+
+| Recording | Visual result |
+| --- | --- |
+| [First four casts](tesseract-milestone3/03a-First-support-casts.mp4) | The shopkeeper spreads both fins for Distant Bubble. The king’s cape hides his two stances. The scientist reaches forward, but there is no clear sign that Quick Ward stays on Link. |
+| [King Zora at four angles](tesseract-milestone3/03b-King-Zora-guard.mp4) | The front angle shows the king planting his feet. The protected ally and the moment of a block remain unclear. |
+| [Four bubbles and Domain Defense](tesseract-milestone3/03c-Bubbles-and-Domain-Defense.mp4) | The shopkeeper casts with and without a spear. The blue light follows Link as he walks away. Domain Defense ends the reel with a held stance and no clear block. |
+| [Element wards](tesseract-milestone3/03d-Element-wards.mp4) | The scientist bends toward Link and lowers his hands. This enemy does not provide the elemental attack needed to test the resistance. |
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
@@ -533,6 +544,18 @@ New campaigns put a Named+ Burst first. Existing saved rows and presets keep the
 The first four comparisons used a local Windows build of `59481c125`. The last three used the Windows package from [run 52452696127](https://github.com/McVaxius/oot/actions/runs/52452696127) at the same revision. In additional local runs, Darunia and Rauru each spent 100 Power on **Any enemy** and earned 2 XP. The Windows and Linux build jobs passed. Gameplay checks for this change ran on Windows.
 
 ## Technical scope and Milestone 4
+
+**Queued for review after Milestone 3** · Two proposed save creation options keep the current defaults. They have no effect on Milestone 3.
+
+| Option | Choice | Difficulty increase |
+| --- | --- | ---: |
+| Final boss affixes | Off (default) | 0 |
+| Final boss affixes | On | +1 |
+| Pack size | Normal (default, current pack size) | 0 |
+| Pack size | Hard (1.5× current pack size) | +1 |
+| Pack size | Gannon (4× current pack size) | +3 |
+
+At review, settle which dungeon bosses and affixes are compatible with scripted phases, including Phantom Ganon and Twinrova. Check how the increases combine with the existing ranks and how the larger packs fit each room before and after the first recruitment.
 
 [Milestone 2 results](tesseract-plan-2.md#windows-and-linux-verification-so-far) cover recruitment, progression, gear, markets, jobs, optional events, save rules, clear history and New Game+. The six branches use existing dungeon spaces. Regional parties move between scheduled encounters as visits and outcomes advance. Verification sampled important paths and did not cover every possible combination.
 
