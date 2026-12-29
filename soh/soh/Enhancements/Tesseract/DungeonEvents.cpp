@@ -212,6 +212,15 @@ void Animate(EventActor& member, const char* animation, bool loop) {
                      loop ? ANIMMODE_LOOP : ANIMMODE_ONCE, -2.0f);
 }
 
+void HoldAttackerStance(EventActor& member, float morphFrames) {
+    if (member.animation == gStalchildUncurlingAnim && member.skeleton.playSpeed == 0.0f) return;
+    member.animation = gStalchildUncurlingAnim;
+    auto* resource = reinterpret_cast<AnimationHeader*>(const_cast<char*>(member.animation));
+    // The end of the uncurl leaves both feet down and blends into the stock walk.
+    const float standing = Animation_GetLastFrame(resource);
+    Animation_Change(&member.skeleton, resource, 0.0f, standing, standing, ANIMMODE_ONCE, morphFrames);
+}
+
 bool Step(PlayState* play, Actor& actor, Vec3f goal, f32 speed) {
     const s16 yaw = Actor_WorldYawTowardPoint(&actor, &goal);
     Math_SmoothStepToS(&actor.shape.rot.y, yaw, 2, 0x1800, 0x80);
@@ -426,13 +435,16 @@ void UpdateAttacker(PlayState* play, EventActor& member, Actor& link) {
             member.windup = 13;
             member.cooldown = Is(Rescue) ? 36 : 56;
             Animate(member, gStalchildAttackingAnim, false);
-        } else if (member.cooldown < 20) {
-            Animate(member, gStalchildWalkingAnim, true);
+        } else if (member.cooldown < 20 || member.animation == gStalchildWalkingAnim) {
+            HoldAttackerStance(member, -2.0f);
         }
     } else {
         const Vec3f goal = MovedAway(actor) ? actor.home.pos : target.world.pos;
-        Step(play, actor, goal, 2.8f);
-        Animate(member, gStalchildWalkingAnim, true);
+        if (Step(play, actor, goal, 2.8f)) {
+            Animate(member, gStalchildWalkingAnim, true);
+        } else {
+            HoldAttackerStance(member, -2.0f);
+        }
     }
 }
 
@@ -480,10 +492,11 @@ void Init(Actor* actor, PlayState* play) {
     const bool friendly = actor->params == Friend;
     const bool goblin = Is(Goblin);
     const char* skeleton = friendly ? gEnHeishiSkel : goblin ? gDekuNutsSkel : gStalchildSkel;
-    member.animation = friendly ? gEnHeishiIdleAnim : goblin ? gDekuNutsStandAnim : gStalchildWalkingAnim;
+    member.animation = friendly ? gEnHeishiIdleAnim : goblin ? gDekuNutsStandAnim : gStalchildUncurlingAnim;
     SkelAnime_Init(play, &member.skeleton, reinterpret_cast<SkeletonHeader*>(const_cast<char*>(skeleton)),
                    reinterpret_cast<AnimationHeader*>(const_cast<char*>(member.animation)), member.joints,
                    member.morph, friendly ? 17 : goblin ? 25 : 20);
+    if (!friendly && !goblin) HoldAttackerStance(member, 0.0f);
     ActorShape_Init(&actor->shape, 0, ActorShadow_DrawCircle, 18.0f);
     Actor_SetScale(actor, friendly ? 0.01f : goblin ? 0.017f : 0.012f);
     Actor_SetFocus(actor, friendly ? 55.0f : 29.0f);

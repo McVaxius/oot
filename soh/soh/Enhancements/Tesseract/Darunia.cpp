@@ -11,6 +11,7 @@
 #include <cmath>
 
 #include "soh/ActorDB.h"
+#include "soh/frame_interpolation.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/ShipInit.hpp"
@@ -20,6 +21,7 @@ extern "C" {
 #include "objects/object_du/object_du.h"
 #include "objects/object_gi_hammer/object_gi_hammer.h"
 #include "objects/object_gi_shield_2/object_gi_shield_2.h"
+#include "objects/object_oF1d_map/object_oF1d_map.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 #include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
 Gfx* func_80034B28(GraphicsContext* gfxCtx);
@@ -36,6 +38,12 @@ using TesseractGear::EquippedArtifact;
 
 constexpr float Reach = 60.0f;
 constexpr s16 ImpactFrame = 32;
+constexpr float SwingStart = 17.0f;
+constexpr float ReactionSwingStart = 29.0f;
+constexpr float SwingRecovery = 38.0f;
+constexpr float RollRadius = 23.0f;
+constexpr float StrideDistance = 48.0f;
+constexpr s16 StrideSwing = 0x1500;
 constexpr u8 GuardBreakTicks = 38;
 constexpr u8 StrongGuardBreakTicks = 50;
 constexpr u8 GuardbreakersStagger = 12;
@@ -148,7 +156,12 @@ struct Darunia {
     const char* hitLabel;
     s16 cooldown;
     s16 feedbackTicks;
-    s16 stride;
+    u16 stride;
+    u16 rollAngle;
+    float travelStep;
+    float strideWeight;
+    float rollTuck;
+    bool uncurling;
     bool walking;
     bool swinging;
     bool pendingHit;
@@ -389,6 +402,9 @@ void Suspend(Darunia& darunia) {
     darunia.opening = nullptr;
     darunia.feedbackTicks = 0;
     darunia.walking = false;
+    darunia.travelStep = darunia.strideWeight = darunia.rollTuck = 0.0f;
+    darunia.rollAngle = 0;
+    darunia.uncurling = false;
     darunia.label = nullptr;
     darunia.burst = false;
     darunia.struckCount = 0;
@@ -546,13 +562,37 @@ bool WalkToward(PlayState* play, Darunia& darunia, Vec3f point, float stopDistan
     s16 yaw = Math_Vec3f_Yaw(&pos, &point);
     float speed = (distance > 100.0f ? 6.0f : 3.5f) * Tesseract_CreatureElementSpeed(play, &darunia.actor) *
                   Tesseract_GearFootSpeed(TESS_RECRUIT_DARUNIA);
+    const Vec3f previous = pos;
     Vec3f next = { pos.x + Math_SinS(yaw) * speed, pos.y, pos.z + Math_CosS(yaw) * speed };
     if (!Tesseract_PilotStep(play, darunia.actor, next)) {
         return false;
     }
     Math_SmoothStepToS(&darunia.actor.shape.rot.y, yaw, 2, 0x2000, 0x80);
-    darunia.stride += 0x0C00;
+    darunia.travelStep = std::hypot(pos.x - previous.x, pos.z - previous.z);
     return true;
+}
+
+void UpdateTravelPose(Darunia& darunia, bool canRoll) {
+    const float step = darunia.walking ? darunia.travelStep : 0.0f;
+    const float stride = std::min(step / 3.5f, 1.0f);
+    darunia.strideWeight += std::clamp(stride - darunia.strideWeight, -0.25f, 0.3f);
+    // Phase follows accepted floor steps. A blocked step or a formation snap cannot spin the model.
+    darunia.stride += static_cast<u16>(std::min(step, 8.0f) * (65536.0f / StrideDistance));
+    if (!canRoll) {
+        darunia.rollTuck = 0.0f;
+        darunia.rollAngle = 0;
+        darunia.uncurling = false;
+        return;
+    }
+
+    const bool fast = step >= (darunia.rollTuck > 0.0f && !darunia.uncurling ? 4.75f : 5.25f);
+    darunia.uncurling = !fast && darunia.rollTuck > 0.0f;
+    darunia.rollTuck = std::clamp(darunia.rollTuck + (fast ? 0.25f : -0.25f), 0.0f, 1.0f);
+    if (darunia.rollTuck == 1.0f) {
+        darunia.rollAngle += static_cast<u16>(step * (32768.0f / (M_PI * RollRadius)));
+    } else {
+        darunia.rollAngle = 0;
+    }
 }
 
 void CreditStrike(PlayState* play, Darunia& darunia, Actor* target, u8 outcome, bool steadyContact) {
@@ -770,8 +810,8 @@ void StartSwing(PlayState* play, Darunia& d, bool burst) {
         }
         ClearBrace(d);
     }
-    Animation_Change(&d.skeleton, (AnimationHeader*)gDaruniaHitLinkAnim, 1.5f, reaction ? 29.0f : 17.0f, 38.0f,
-                     ANIMMODE_ONCE, -2.0f);
+    Animation_Change(&d.skeleton, (AnimationHeader*)gDaruniaHitLinkAnim, 1.5f,
+                     reaction ? ReactionSwingStart : SwingStart, SwingRecovery, ANIMMODE_ONCE, -2.0f);
     d.swinging = true;
     d.walking = false;
     Audio_PlayActorSound2(&d.actor, NA_SE_IT_HAMMER_SWING);
@@ -911,6 +951,7 @@ void Update(Actor* actor, PlayState* play) {
     }
     SkelAnime_Update(&darunia.skeleton);
     darunia.walking = false;
+    darunia.travelStep = 0.0f;
     if (darunia.cooldown > 0) {
         --darunia.cooldown;
     }
@@ -966,6 +1007,8 @@ void Update(Actor* actor, PlayState* play) {
             darunia.walking = WalkToward(play, darunia, anchor, 8.0f);
             if ((actor->xzDistToPlayer > 250.0f || std::fabs(actor->yDistToPlayer) > 75) && Tesseract_SafePartyAnchor(play, *player)) {
                 actor->world.pos = player->actor.world.pos;
+                darunia.travelStep = 0.0f;
+                darunia.rollTuck = 0.0f;
             }
         }
     }
@@ -988,6 +1031,8 @@ void Update(Actor* actor, PlayState* play) {
     } else {
         darunia.label = darunia.target && darunia.walking ? "Darunia: Closing in" : nullptr;
     }
+    UpdateTravelPose(darunia, !staggered && !darunia.target && !darunia.swinging && !darunia.braceTicks &&
+                                  !Tesseract_TrialRunning());
     TrackFooting(play, darunia);
     Actor_SetFocus(actor, 68.0f);
 }
@@ -1027,9 +1072,10 @@ constexpr int LeftShoulder = 10;
 constexpr int RightShoulder = 13;
 constexpr int LeftHand = LeftShoulder + 2;
 constexpr int RightHand = RightShoulder + 2;
-constexpr float SwingStart = 17.0f;
-constexpr float SwingRaised = 29.0f;
-constexpr float SwingRecovery = 38.0f;
+constexpr int Root = 1;
+constexpr int LeftHip = 3;
+constexpr int RightHip = 6;
+constexpr int Chest = 9;
 constexpr float KiteScale = 41.0f;
 
 Vec3f GripAdd(Vec3f a, Vec3f b) {
@@ -1101,10 +1147,15 @@ struct DrawEquipment {
     MtxF base{};
     MtxF hammer{};
     MtxF shield{};
+    Vec3s rootPosition{};
+    Vec3s rootRotation{};
+    Vec3s chestRotation{};
     Vec3s arms[6]{};
     float hammerScale = 0.0f;
+    float rearHeel = 0.0f;
     bool forge = false;
     bool kite = false;
+    bool hideEquipment = false;
 };
 
 void FitArm(DrawEquipment& draw, MtxF& chest, int shoulder, Vec3f palm, Vec3f handle) {
@@ -1146,12 +1197,52 @@ void FitArm(DrawEquipment& draw, MtxF& chest, int shoulder, Vec3f palm, Vec3f ha
 struct HammerPose {
     Vec3f hand;
     Vec3f shaft;
+    Vec3f torso;
+    float rearHeel;
 };
 
 HammerPose BlendHammer(HammerPose a, HammerPose b, float fraction) {
     const float weight = std::clamp(fraction, 0.0f, 1.0f);
     return { GripAdd(a.hand, GripScale(GripDifference(b.hand, a.hand), weight)),
-             GripAdd(a.shaft, GripScale(GripDifference(b.shaft, a.shaft), weight)) };
+             GripAdd(a.shaft, GripScale(GripDifference(b.shaft, a.shaft), weight)),
+             GripAdd(a.torso, GripScale(GripDifference(b.torso, a.torso), weight)),
+             a.rearHeel + (b.rearHeel - a.rearHeel) * weight };
+}
+
+HammerPose SwingPose(const Darunia& d, bool forge) {
+    constexpr HammerPose ready{ { -950.0f, 3900.0f, 1900.0f }, { -0.55f, 0.73f, 0.38f }, {}, 0.0f };
+    if (!d.swinging) return ready;
+
+    constexpr float crestFrame = 26.0f;
+    constexpr float driveFrame = 29.0f;
+    constexpr float settleFrame = 35.0f;
+    constexpr HammerPose crest{ { -1375.0f, 6500.0f, 1260.0f }, { -0.54f, 0.76f, -0.36f },
+                                { -1550.0f, -2100.0f, 850.0f }, 480.0f };
+    constexpr HammerPose drive{ { -1050.0f, 5150.0f, 2550.0f }, { -0.60f, 0.38f, 0.70f },
+                                { -530.0f, -820.0f, 460.0f }, 780.0f };
+    constexpr HammerPose impact{ { -700.0f, 3300.0f, 2700.0f }, { -0.31f, -0.76f, 0.57f },
+                                 { 1880.0f, 2250.0f, -620.0f }, 1030.0f };
+    constexpr HammerPose settle{ { -780.0f, 3460.0f, 2360.0f }, { -0.49f, -0.17f, 0.86f },
+                                 { 920.0f, 900.0f, -240.0f }, -200.0f };
+    // The quick reactions begin at 29. They use the same contact and heel settle.
+    constexpr HammerPose reaction{ { -1330.0f, 5480.0f, 1540.0f }, { -0.66f, 0.65f, -0.37f },
+                                   { -980.0f, -1050.0f, 480.0f }, 380.0f };
+    const bool quick = d.action == TESS_ACTION_L55 || d.action == TESS_ACTION_L70;
+    const float frame = d.skeleton.curFrame;
+    const HammerPose raised = forge ? crest : BlendHammer(ready, crest, .82f);
+    if (frame < crestFrame) {
+        return BlendHammer(ready, raised, (frame - SwingStart) / (crestFrame - SwingStart));
+    }
+    if (frame < driveFrame) {
+        return BlendHammer(raised, drive, (frame - crestFrame) / (driveFrame - crestFrame));
+    }
+    if (frame <= ImpactFrame) {
+        return BlendHammer(quick ? reaction : drive, impact, (frame - driveFrame) / (ImpactFrame - driveFrame));
+    }
+    if (frame < settleFrame) {
+        return BlendHammer(impact, settle, (frame - ImpactFrame) / (settleFrame - ImpactFrame));
+    }
+    return BlendHammer(settle, ready, (frame - settleFrame) / (SwingRecovery - settleFrame));
 }
 
 void FitEquipment(DrawEquipment& draw) {
@@ -1163,47 +1254,43 @@ void FitEquipment(DrawEquipment& draw) {
     draw.kite = !draw.forge && off && off->base == TESS_KITE_SHIELD;
     draw.hammerScale = draw.forge ? 55.0f : 43.0f;
 
-    const Vec3s& rootPosition = d.joints[0];
-    const Vec3s& rootRotation = d.joints[1];
-    const Vec3s& chestRotation = d.joints[9];
+    const HammerPose hammer = SwingPose(d, draw.forge);
+    draw.rearHeel = hammer.rearHeel;
+    draw.rootPosition = d.joints[0];
+    draw.rootRotation = d.joints[Root];
+    const float tuck = d.rollTuck;
+    const float spring = d.uncurling ? tuck * (1.0f - tuck) * 2900.0f : 0.0f;
+    draw.rootPosition.y += static_cast<s16>(spring - 1760.0f * tuck);
+    draw.rootRotation.x += static_cast<s16>(0x1A00 * tuck);
+    draw.hideEquipment = tuck >= 0.5f;
+    if (!d.swinging && !d.braceTicks && tuck == 0.0f) {
+        const s16 plant = static_cast<s16>(StrideSwing * d.strideWeight * Math_SinS(static_cast<s16>(d.stride)));
+        draw.rootPosition.y -= static_cast<s16>((1.0f - Math_CosS(plant)) * 2100.0f);
+    }
+    draw.chestRotation = d.joints[Chest];
+    // Apply the weight in body space. Fit the palms against the same chest rotation the skeleton draws.
+    if (d.swinging || tuck > 0.0f) {
+        MtxF nativeTorso;
+        MtxF bodyWeight;
+        MtxF weightedTorso;
+        SkinMatrix_SetTranslateRotateZYX(&nativeTorso, draw.chestRotation.x, draw.chestRotation.y, draw.chestRotation.z,
+                                        0.0f, 0.0f, 0.0f);
+        SkinMatrix_SetTranslateRotateZYX(&bodyWeight, static_cast<s16>(hammer.torso.x + 0x1700 * tuck),
+                                        static_cast<s16>(hammer.torso.y), static_cast<s16>(hammer.torso.z),
+                                        0.0f, 0.0f, 0.0f);
+        SkinMatrix_MtxFMtxFMult(&bodyWeight, &nativeTorso, &weightedTorso);
+        Matrix_MtxFToZYXRotS(&weightedTorso, &draw.chestRotation, false);
+    }
+    if (draw.hideEquipment) return;
     MtxF root;
     MtxF torso;
     MtxF chest;
-    SkinMatrix_SetTranslateRotateZYX(&root, rootRotation.x, rootRotation.y, rootRotation.z,
-                                    rootPosition.x, rootPosition.y, rootPosition.z);
-    SkinMatrix_SetTranslateRotateZYX(&torso, chestRotation.x, chestRotation.y, chestRotation.z, 0.0f, 0.0f, 0.0f);
+    SkinMatrix_SetTranslateRotateZYX(&root, draw.rootRotation.x, draw.rootRotation.y, draw.rootRotation.z,
+                                    draw.rootPosition.x, draw.rootPosition.y, draw.rootPosition.z);
+    SkinMatrix_SetTranslateRotateZYX(&torso, draw.chestRotation.x, draw.chestRotation.y, draw.chestRotation.z, 0.0f,
+                                    0.0f, 0.0f);
     SkinMatrix_MtxFMtxFMult(&root, &torso, &chest);
 
-    // Follow the hand order and forward impact of Link's native Megaton swing,
-    // fitted to Darunia's rig and the existing hit frame.
-    constexpr HammerPose ready{ { -950.0f, 3900.0f, 1900.0f }, { -0.55f, 0.73f, 0.38f } };
-    constexpr HammerPose windup{ { -1350.0f, 5300.0f, 1700.0f }, { -0.72f, 0.51f, -0.47f } };
-    constexpr HammerPose impact{ { -700.0f, 3300.0f, 2700.0f }, { -0.31f, -0.76f, 0.57f } };
-    HammerPose hammer = ready;
-    if (d.swinging) {
-        const float frame = d.skeleton.curFrame;
-        // The two-handed basic has four updates to descend from the high grip.
-        // Meet the original impact pose so contact and recovery stay synchronized.
-        if (draw.forge && !d.burst && d.action == TESS_ACTION_BASIC && frame < ImpactFrame) {
-            constexpr float apexFrame = 26.0f;
-            constexpr float forwardFrame = 29.0f;
-            constexpr HammerPose apex{ { -1450.0f, 6720.0f, 1950.0f }, { -0.68f, 0.58f, -0.45f } };
-            constexpr HammerPose forward{ { -1170.0f, 5600.0f, 3010.0f }, { -0.63f, 0.24f, 0.78f } };
-            if (frame < apexFrame) {
-                hammer = BlendHammer(ready, apex, (frame - SwingStart) / (apexFrame - SwingStart));
-            } else if (frame < forwardFrame) {
-                hammer = BlendHammer(apex, forward, (frame - apexFrame) / (forwardFrame - apexFrame));
-            } else {
-                hammer = BlendHammer(forward, impact, (frame - forwardFrame) / (ImpactFrame - forwardFrame));
-            }
-        } else if (frame < SwingRaised) {
-            hammer = BlendHammer(ready, windup, (frame - SwingStart) / (SwingRaised - SwingStart));
-        } else if (frame < ImpactFrame) {
-            hammer = BlendHammer(windup, impact, (frame - SwingRaised) / (ImpactFrame - SwingRaised));
-        } else {
-            hammer = BlendHammer(impact, ready, (frame - ImpactFrame) / (SwingRecovery - ImpactFrame));
-        }
-    }
     const Vec3f shaft = GripDirection(hammer.shaft);
     FitArm(draw, chest, RightShoulder, hammer.hand, shaft);
     if (draw.forge) {
@@ -1236,12 +1323,34 @@ void FitEquipment(DrawEquipment& draw) {
                              GripAdd(hammer.hand, GripScale(shaft, 23.0f * draw.hammerScale)));
 }
 
-s32 DrawPose(PlayState*, s32 limb, Gfx**, Vec3f*, Vec3s* rot, void* arg, Gfx**) {
+s32 DrawPose(PlayState*, s32 limb, Gfx**, Vec3f* pos, Vec3s* rot, void* arg, Gfx**) {
     const auto& draw = *static_cast<DrawEquipment*>(arg);
-    const auto& darunia = draw.darunia;
-    if (darunia.walking && (limb == 3 || limb == 6)) {
-        const s16 angle = static_cast<s16>(Math_SinS(darunia.stride) * 0x0E00);
-        rot->y += limb == 3 ? angle : -angle;
+    const auto& d = draw.darunia;
+    if (limb == Root) {
+        *pos = { static_cast<float>(draw.rootPosition.x), static_cast<float>(draw.rootPosition.y),
+                 static_cast<float>(draw.rootPosition.z) };
+        *rot = draw.rootRotation;
+    } else if (limb == Chest) {
+        *rot = draw.chestRotation;
+    } else if (limb >= LeftHip && limb <= RightHip + 2) {
+        const bool left = limb < RightHip;
+        const int joint = limb - (left ? LeftHip : RightHip);
+        if (d.rollTuck > 0.0f) {
+            constexpr int fold[] = { -0x2100, 0x3300, -0x1000 };
+            rot->z += static_cast<s16>(fold[joint] * d.rollTuck);
+        } else if (d.swinging) {
+            if (!left && joint == 2) rot->z += static_cast<s16>(draw.rearHeel);
+        } else if (!d.braceTicks && d.strideWeight > 0.0f) {
+            const s16 phase = static_cast<s16>(d.stride + (left ? 0 : 0x8000));
+            const float swing = Math_SinS(phase);
+            const float lift = std::max(0.0f, Math_CosS(phase));
+            const float angle[] = { -StrideSwing * swing, 0x0B00 * lift, 0x1100 * swing - 0x0900 * lift };
+            rot->z += static_cast<s16>(angle[joint] * d.strideWeight);
+        }
+    } else if (draw.hideEquipment) {
+        if (limb == LeftShoulder + 1 || limb == RightShoulder + 1) {
+            rot->z += static_cast<s16>(0x2500 * d.rollTuck);
+        }
     } else if (limb >= LeftShoulder && limb <= LeftHand && (draw.forge || draw.kite)) {
         *rot = draw.arms[limb - LeftShoulder];
     } else if (limb >= RightShoulder && limb <= RightHand) {
@@ -1253,7 +1362,7 @@ s32 DrawPose(PlayState*, s32 limb, Gfx**, Vec3f*, Vec3s* rot, void* arg, Gfx**) 
 void DrawHandItem(PlayState* play, s32 limb, Gfx**, Vec3s*, void* arg, Gfx** gfx) {
     auto& draw = *static_cast<DrawEquipment*>(arg);
     const bool hammer = limb == RightHand;
-    if (!hammer && (limb != LeftHand || !draw.kite)) return;
+    if (draw.hideEquipment || (!hammer && (limb != LeftHand || !draw.kite))) return;
     const float scale = hammer ? draw.hammerScale : KiteScale;
     Matrix_Push();
     Matrix_Put(&draw.base);
@@ -1265,11 +1374,27 @@ void DrawHandItem(PlayState* play, s32 limb, Gfx**, Vec3s*, void* arg, Gfx** gfx
 }
 
 void Draw(Actor* actor, PlayState* play) {
-    if (!Tesseract_FieldActive(play) || !Tesseract_IsInParty(TESS_RECRUIT_DARUNIA)) return;
+    if (!Tesseract_IsInParty(TESS_RECRUIT_DARUNIA) ||
+        (!Tesseract_FieldActive(play) && !Tesseract_ShowAgeGreetingParty(play))) return;
     auto& darunia = *reinterpret_cast<Darunia*>(actor);
     auto* gfx = play->state.gfxCtx;
     Gfx*& opa = gfx->polyOpa.p;
-    gSPSegment(opa++, 0x08, (uintptr_t)gDaruniaEyeOpenTex);
+    if (darunia.rollTuck == 1.0f) {
+        Gfx_SetupDL_25Opa(gfx);
+        Matrix_Push();
+        FrameInterpolation_RecordOpenChild(&darunia.rollAngle, 0);
+        Matrix_Translate(0.0f, 100.0f * RollRadius, 0.0f, MTXMODE_APPLY);
+        Matrix_RotateX(BINANG_TO_RAD(static_cast<s16>(darunia.rollAngle)), MTXMODE_APPLY);
+        Matrix_Scale(RollRadius / 20.0f, RollRadius / 20.0f, RollRadius / 20.0f, MTXMODE_APPLY);
+        gSPMatrix(opa++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        gSPDisplayList(opa++, (Gfx*)gGoronDL_00C140);
+        Tesseract_DrawRolledWardrobe(play, TESS_RECRUIT_DARUNIA);
+        FrameInterpolation_RecordCloseChild();
+        Matrix_Pop();
+        return;
+    }
+    const bool blink = !darunia.swinging && (play->gameplayFrames + 72) % 113 < 2;
+    gSPSegment(opa++, 0x08, (uintptr_t)(blink ? gDaruniaEyeShutTex : gDaruniaEyeOpenTex));
     gSPSegment(opa++, 0x09, (uintptr_t)gDaruniaMouthSeriousTex);
     gSPSegment(opa++, 0x0A, (uintptr_t)gDaruniaNoseSeriousTex);
     DrawEquipment equipment{ darunia };
@@ -1282,7 +1407,10 @@ void Draw(Actor* actor, PlayState* play) {
     gSPSegment(opa++, 0x0C, reinterpret_cast<uintptr_t>(func_80034B28(gfx)));
     opa = SkelAnime_DrawFlex(play, darunia.skeleton.skeleton, darunia.skeleton.jointTable,
                             darunia.skeleton.dListCount, DrawPose, DrawHandItem, &equipment, opa);
+    Matrix_Push();
+    Matrix_Translate(0.0f, static_cast<float>(equipment.rootPosition.y - darunia.joints[0].y), 0.0f, MTXMODE_APPLY);
     Tesseract_DrawWardrobe(play, actor, TESS_RECRUIT_DARUNIA, 58.0f, 20.0f);
+    Matrix_Pop();
 }
 
 void EnsureDarunia() {

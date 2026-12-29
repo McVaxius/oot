@@ -411,6 +411,7 @@ static void ReadCampaignData(const nlohmann::json& data, TesseractCampaign& camp
     campaign.sheikStep = CampaignNumber(CampaignField(data, "sheikStep"), 0, 3);
     campaign.forgeStep = CampaignNumber(CampaignField(data, "forgeStep"), 0, 3);
     campaign.witnessedMeetings = CampaignNumber(CampaignField(data, "witnessedMeetings"), 0, UINT8_MAX);
+    campaign.ageDiscoveries = number("ageDiscoveries", 0, TESS_AGE_DISCOVERIES_MASK);
     campaign.completed = number("completed", 0, 1);
     campaign.rulesVersion = number("rulesVersion", 1, UINT16_MAX);
     campaign.cycle = number("cycle", 0, UINT32_MAX);
@@ -543,6 +544,7 @@ void SaveManager::SaveCampaign(const SaveContext& saveContext, int, bool) {
     data["forgeStep"] = campaign.forgeStep;
     data["witnessedMeetings"] = campaign.witnessedMeetings;
     data["meetingsThisCycle"] = campaign.meetingsThisCycle;
+    data["ageDiscoveries"] = campaign.ageDiscoveries;
     data["completed"] = campaign.completed;
     data["cycle"] = campaign.cycle;
     data["seed"] = campaign.seed;

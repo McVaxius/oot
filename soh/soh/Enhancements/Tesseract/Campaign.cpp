@@ -220,6 +220,7 @@ void Tesseract_InheritCampaign(const TesseractCampaign* source) {
     next.naviLook = source->naviLook;
     next.witnessedMeetings = source->witnessedMeetings;
     next.meetingsThisCycle = 0;
+    next.ageDiscoveries = source->ageDiscoveries;
     next.naviKnown = source->naviKnown;
     next.naviHeard = source->naviHeard;
     memcpy(next.activeParty, source->activeParty, sizeof(next.activeParty));
@@ -255,6 +256,12 @@ bool Tesseract_HasRecruit(u8 recruit) {
            (gSaveContext.ship.tesseract.recruits & (1ULL << recruit));
 }
 
+bool Tesseract_ShowZeldaIdentity(void) {
+    // Keep the reveal out of the roster and technique lists until her first appearance.
+    return LINK_IS_CHILD && Tesseract_HasRecruit(TESS_RECRUIT_SHEIK) &&
+           (gSaveContext.ship.tesseract.ageDiscoveries & (TESS_ZELDA_SEEN | TESS_ZELDA_GREETING));
+}
+
 bool Tesseract_CanRecruitCounterpart(void) {
     return gSaveContext.ship.tesseractEnabled &&
            (gSaveContext.ship.tesseract.recruits & heroPrerequisites) == heroPrerequisites;
@@ -276,6 +283,8 @@ bool Tesseract_UnlockRecruit(u8 recruit) {
         campaign.learnedOrders |= TESS_ORDER_ALLY_SLOWED;
     } else if (recruit == TESS_RECRUIT_DAMPE) {
         campaign.learnedOrders |= TESS_ORDER_CONCEALED;
+    } else if (recruit == TESS_RECRUIT_COUNTERPART) {
+        campaign.ageDiscoveries |= LINK_IS_CHILD ? TESS_COUNTERPART_JOINED_CHILD : TESS_COUNTERPART_JOINED_ADULT;
     }
     return true;
 }

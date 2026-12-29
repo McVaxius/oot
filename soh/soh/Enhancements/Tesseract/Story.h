@@ -39,6 +39,7 @@ const char* Tesseract_NaviMemoryName(unsigned index);
 bool Tesseract_NaviMemoryHeard(unsigned index);
 bool Tesseract_IsNaviStoryHint(u16 textId);
 bool Tesseract_ReplayNavi(unsigned index);
+bool Tesseract_ShowAgeGreetingParty(PlayState* play);
 void Tesseract_CompleteStoryText(PlayState* play, u16 textId, bool skipped);
 void Tesseract_ForgeTektite(PlayState* play, const ColliderInfo* hit);
 void Tesseract_FairyBlessing(void);

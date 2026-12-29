@@ -1284,7 +1284,8 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
     if (copy.suffix == BorrowedCourageId) {
         if (compact) return "Revive: half stagger time";
         return "For " + std::to_string(BorrowedCourageTicks) +
-               " ticks after revival, Darunia, Impa, Nabooru, Sheik, Biggoron and the counterpart recover from stagger faster";
+               " ticks after revival, Darunia, Impa, Nabooru, " + FighterName(TESS_RECRUIT_SHEIK) +
+               ", Biggoron and the counterpart recover from stagger faster";
     }
     if (copy.suffix == WoundKnotId) {
         if (compact) {
@@ -1329,6 +1330,9 @@ std::string SuffixValue(const TesseractGearCopy& copy, bool compact) {
     if (copy.suffix == CounterspellBellId) {
         const auto frames = std::to_string(CounterspellWardFrames);
         if (compact) return "Cast ward " + frames + "f";
+        if (Tesseract_ShowZeldaIdentity())
+            return "Interrupt an Anubis cast with a Light Arrow. For " + frames +
+                   " frames, its next fireball cannot hurt Zelda.";
         return "Interrupt an Anubis cast with a needle. For " + frames +
                " frames, its next fireball cannot hurt Sheik.";
     }
@@ -1695,6 +1699,10 @@ const char* FighterName(u8 fighter) {
     static_assert(ARRAY_COUNT(names) == TESS_RECRUIT_COUNT);
     if (!fighter || fighter == TESS_RECRUIT_COUNTERPART) {
         return ((gSaveContext.ship.tesseract.lead == TESS_LEAD_LINKLE) != (fighter == TESS_RECRUIT_COUNTERPART)) ? "Linkle" : "Link";
+    }
+    // A benched recruit must not reveal the alternate identity before her first appearance.
+    if (fighter == TESS_RECRUIT_SHEIK && Tesseract_ShowZeldaIdentity()) {
+        return "Zelda";
     }
     return fighter < ARRAY_COUNT(names) ? names[fighter] : "";
 }

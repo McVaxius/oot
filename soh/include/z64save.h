@@ -369,6 +369,10 @@ enum {
     TESS_ORDER_ALLY_SLOWED = 4, TESS_ORDER_CONCEALED = 8
 };
 enum { TESS_NAVI_HINT_COUNT = 27, TESS_NAVI_HINT_MASK = (1u << TESS_NAVI_HINT_COUNT) - 1 };
+enum {
+    TESS_ZELDA_GREETING = 0x01, TESS_COUNTERPART_JOINED_CHILD = 0x20, TESS_ZELDA_SEEN = 0x40,
+    TESS_COUNTERPART_JOINED_ADULT = 0x80, TESS_AGE_DISCOVERIES_MASK = 0xFF
+};
 typedef enum { TESS_MODE_OBSERVED, TESS_MODE_UNOBSERVED, TESS_MODE_COUNT } TesseractMode;
 enum { TESS_SEED_TEXT_SIZE = 25 };
 enum { TESS_DUNGEON_EVENT_SLOTS = 18, TESS_DUNGEON_EVENT_GOBLIN_SLOTS = 2 };
@@ -419,7 +423,7 @@ typedef struct {
     u8 tacticActions[TESS_RECRUIT_COUNT][TESS_TACTIC_ROWS];
     u8 redPotionAssigned;
     u8 meetingsThisCycle;
-    u8 reservedNaviLog; // Preserve offsets of the following campaign state.
+    u8 ageDiscoveries; // Alternate-age remarks, counterpart recruitment age and first sight of Zelda.
     u8 sheikStep;
     u8 forgeStep;
     u8 witnessedMeetings;

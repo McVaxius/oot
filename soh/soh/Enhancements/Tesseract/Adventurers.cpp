@@ -54,19 +54,21 @@ constexpr Product products[] = {
 struct Pose {
     const char* skeleton;
     const char* idle;
-    const char* eye;
+    const char* eyes[3];
     const char* mouth;
     f32 scale;
     f32 focus;
     bool flex = true;
 };
 constexpr Pose poses[] = {
-    { gBusinessScrubSkel, gBusinessScrubNervousIdleAnim, nullptr, nullptr, 0.01f, 31.0f, false },
-    { object_daiku_Skel_007958, object_daiku_Anim_000C44, nullptr, nullptr, 0.008f, 49.0f },
-    { gGoronSkel, gGoronAnim_003768, gGoronCsEyeOpenTex, gGoronCsMouthNeutralTex, 0.01f, 47.0f },
-    { gZoraSkel, gZoraIdleAnim, gZoraEyeOpenTex, nullptr, 0.01f, 50.0f },
-    { gEnHeishiSkel, gEnHeishiIdleAnim, nullptr, nullptr, 0.01f, 53.0f, false },
-    { gGerudoPurpleSkel, gGerudoPurpleLookingAboutAnim, gGerudoPurpleEyeOpenTex, nullptr, 0.01f, 52.0f },
+    { gBusinessScrubSkel, gBusinessScrubNervousIdleAnim, {}, nullptr, 0.01f, 31.0f, false },
+    { object_daiku_Skel_007958, object_daiku_Anim_007DE0, {}, nullptr, 0.008f, 49.0f },
+    { gGoronSkel, gGoronAnim_003768, { gGoronCsEyeOpenTex, gGoronCsEyeHalfTex, gGoronCsEyeClosedTex },
+      gGoronCsMouthNeutralTex, 0.01f, 47.0f },
+    { gZoraSkel, gZoraIdleAnim, { gZoraEyeOpenTex, gZoraEyeHalfTex, gZoraEyeClosedTex }, nullptr, 0.01f, 50.0f },
+    { gEnHeishiSkel, gEnHeishiIdleAnim, {}, nullptr, 0.01f, 53.0f, false },
+    { gGerudoPurpleSkel, gGerudoPurpleLookingAboutAnim,
+      { gGerudoPurpleEyeOpenTex, gGerudoPurpleEyeHalfTex, gGerudoPurpleEyeClosedTex }, nullptr, 0.01f, 52.0f },
 };
 
 struct Region {
@@ -511,9 +513,13 @@ void ContactDraw(Actor* actor, PlayState* play) {
     const auto& pose = poses[RegionOf(actor)];
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     auto*& opa = play->state.gfxCtx->polyOpa.p;
-    if (pose.eye) {
-        gSPSegment(opa++, 0x08, reinterpret_cast<uintptr_t>(pose.eye));
-        gSPSegment(opa++, 0x09, reinterpret_cast<uintptr_t>(pose.mouth ? pose.mouth : pose.eye));
+    if (pose.eyes[0]) {
+        // Stagger the shopkeeper and the local party contact without consuming gameplay RNG.
+        constexpr u8 blink[] = { 1, 2, 1 };
+        const u32 phase = (play->gameplayFrames + 29 * actor->params) % 89;
+        const char* eye = pose.eyes[phase < ARRAY_COUNT(blink) ? blink[phase] : 0];
+        gSPSegment(opa++, 0x08, reinterpret_cast<uintptr_t>(eye));
+        gSPSegment(opa++, 0x09, reinterpret_cast<uintptr_t>(pose.mouth ? pose.mouth : eye));
     }
     if (pose.flex) {
         SkelAnime_DrawFlexOpa(play, contact.skeleton.skeleton, contact.skeleton.jointTable,

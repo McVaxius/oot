@@ -3,6 +3,7 @@
 #include "z64.h"
 
 #ifdef __cplusplus
+void Tesseract_PoseZoraEscort(SkelAnime& skeleton, float scale, float distance, float& phase, float& step);
 void Tesseract_SteadyDaruniaAlly(PlayState* play, Actor& darunia);
 void Tesseract_HeavyCheckMoved(PlayState* play, Actor& darunia, Actor& foe);
 bool Tesseract_CancelRutoTether(PlayState* play, const Actor* target);

@@ -949,6 +949,12 @@ bool Tesseract_CanUseTechnique(u8 id, u8 action) {
 u8 Tesseract_TechniqueLevel(u8 action) { return action < TESS_ACTION_COUNT ? requiredLevels[action] : 0; }
 const char* Tesseract_TechniqueName(u8 id, u8 action) {
     if (id >= TESS_RECRUIT_COUNT || action >= TESS_ACTION_COUNT) return "";
+    if (id == TESS_RECRUIT_SHEIK && Tesseract_ShowZeldaIdentity()) {
+        if (action == TESS_ACTION_BASIC) return "Light Arrow";
+        if (action == TESS_ACTION_L10) return "Follow-up Arrow";
+        if (action == TESS_ACTION_L25) return "Prepared Light Arrow";
+        if (action == TESS_ACTION_L100) return "Twin Arrows";
+    }
     if (id < TESS_RECRUIT_MIDO) return moves[id][action];
     if (action == TESS_ACTION_SIGNATURE) return expansionSignatures[id - TESS_RECRUIT_MIDO];
     constexpr const char* expansionMoves[] = {

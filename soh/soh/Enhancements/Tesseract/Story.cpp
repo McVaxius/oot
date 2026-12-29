@@ -3,6 +3,7 @@
 #include "DungeonEvents.h"
 #include "Appearance.h"
 #include "Saria.h"
+#include "Progression.h"
 #include "Gear.hpp"
 #include "soh/ActorDB.h"
 #include "soh/Enhancements/custom-message/CustomMessageManager.h"
@@ -39,7 +40,7 @@ namespace {
 enum StoryText : u16 {
     // Navi uses negative signed IDs for forced dialogue. Keep optional clues in the positive range.
     FirstLesson = 0x7E20, EmberLesson, IceLesson, TrialIntro, TrialComplete, ForgeRequest,
-    ForgeProof, ForgeBlessing, ForgeJoin, MeetHero, PartyTalk, FourthMember, HeroJoined, QuestTalk, QuestNotice
+    ForgeProof, ForgeBlessing, ForgeJoin, MeetHero, PartyTalk, FourthMember, HeroJoined, QuestTalk, QuestNotice, AgeGreeting
 };
 
 // Bits 0-3 are the saved identities from the original four-entry log.
@@ -163,6 +164,27 @@ s16 questSignId = -1;
 Visitor* visitor;
 QuestDialogue offeredQuestDialogue;
 QuestDialogue activeQuestDialogue;
+
+// The first four companions join as adults. The counterpart can first meet either lead at either age.
+struct AgeLine {
+    u8 recruit;
+    u8 bit;
+    const char* line;
+};
+constexpr AgeLine ageLines[] = {
+    { TESS_RECRUIT_SHEIK, TESS_ZELDA_GREETING, "Zelda: I'm sorry. I thought opening the Door of Time would stop him. "
+                              "This time I'm coming with you. Leave the Light Arrows to me!" },
+    { TESS_RECRUIT_RUTO, 2, "Ruto: Don't even think about carrying me again! I can walk. "
+                             "And if you fall in, I'll be the one carrying you." },
+    { TESS_RECRUIT_MALON, 4, "Malon: Funny... I remember singing that song to you all those years ago. "
+                              "But look at us! Was it only yesterday?" },
+    { TESS_RECRUIT_EPONA, 8, "The little filly presses her nose into your palm. "
+                              "She knows you, even here, seven years ago." },
+    { TESS_RECRUIT_COUNTERPART, 16, "You too? For a moment I thought I'd have to go looking for you "
+                                     "on the other side of that sword." },
+};
+const AgeLine* greeting;
+
 const char* questNotice;
 s8 replay = -1;
 u16 notification;
@@ -280,6 +302,7 @@ void Reset() {
     offeredQuestDialogue = {};
     activeQuestDialogue = {};
     questNotice = nullptr;
+    greeting = nullptr;
     replay = -1;
     notification = 0;
     witnessMask = 0;
@@ -532,6 +555,8 @@ void Destroy(Actor* actor, PlayState* play) {
 
 struct HeroDraw {
     TesseractHeroCombatPose pose;
+    u8 eye = 0;
+    u8 mouth = 0;
     Vec3f nock{};
     u8 main = TESS_ITEM_NONE;
     u8 off = TESS_ITEM_NONE;
@@ -581,7 +606,8 @@ s32 HeroLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot, void
     if (hand) *list = ResourceMgr_LoadGfxByName(hand);
     if (limb == PLAYER_LIMB_WAIST) *list = (Gfx*)(LINK_IS_ADULT ? gLinkAdultWaistNearDL : gLinkChildWaistNearDL);
     bool linkle = gSaveContext.ship.tesseract.lead == TESS_LEAD_LINK;
-    if (!linkle || !Tesseract_OverrideLinkleForestLimb(play, limb, list, pos, rot, openLeft, openRight, hand, 0, 0)) {
+    if (!linkle || !Tesseract_OverrideLinkleForestLimb(play, limb, list, pos, rot, openLeft, openRight, hand,
+                                                       draw.eye, draw.mouth)) {
         Tesseract_OverrideAppearanceLimb(limb, list, linkle, TESS_OUTFIT_FOREST);
     }
     return 0;
@@ -670,8 +696,11 @@ void Draw(Actor* actor, PlayState* play) {
     } else {
         Gfx_SetupDL_25Opa(play->state.gfxCtx);
         Gfx*& opa = play->state.gfxCtx->polyOpa.p;
-        gSPSegment(opa++, 0x08, (uintptr_t)gSheikEyeOpenTex);
-        gSPSegment(opa++, 0x09, (uintptr_t)gSheikEyeOpenTex);
+        static const char* const eyes[] = { gSheikEyeHalfClosedTex, gSheikEyeShutTex, gSheikEyeHalfClosedTex };
+        const u32 blink = (play->gameplayFrames + 13) % 89;
+        const char* eye = !v.practicing && blink < ARRAY_COUNT(eyes) ? eyes[blink] : gSheikEyeOpenTex;
+        gSPSegment(opa++, 0x08, (uintptr_t)eye);
+        gSPSegment(opa++, 0x09, (uintptr_t)eye);
         SkelAnime_DrawSkeletonOpa(play, &v.skeleton, nullptr, nullptr, nullptr);
     }
 }
@@ -792,6 +821,7 @@ void EnsureVisitor(PlayState* play) {
 Actor* Speaker(u8 recruit);
 void ContinuePartyRemark(PlayState* play);
 void CommitVisibleDialogue();
+bool DialogueAnchorVisible(PlayState* play, Actor* actor);
 
 void OpenText(u16* id, bool* loadDefault) {
     if (!Campaign()) return;
@@ -813,6 +843,7 @@ void OpenText(u16* id, bool* loadDefault) {
         text = questNotice;
         questNotice = nullptr;
     }
+    if (*id == AgeGreeting && greeting) text = greeting->line;
     if (*id == PartyTalk) {
         // Player_StartTalking sets the chosen actor before Message_OpenText runs.
         auto* player = GET_PLAYER(gPlayState);
@@ -916,6 +947,52 @@ bool AtLesson(PlayState* play, unsigned step) {
            Math_Vec3f_DistXYZ(&GET_PLAYER(play)->actor.world.pos, &pos) < 235.0f;
 }
 
+// A draw call can also cover a culled companion. Check the body against the camera and the scene.
+bool AgeSpeakerVisible(PlayState* play, Actor* speaker) {
+    auto* player = GET_PLAYER(play);
+    if (!player || !Visible(play, &player->actor, speaker)) return false;
+    Vec3f body = speaker->world.pos;
+    body.y += 24.0f;
+    Vec3f projected{};
+    float depth;
+    SkinMatrix_Vec3fMtxFMultXYZW(&play->viewProjectionMtxF, &body, &projected, &depth);
+    if (depth <= 1.0f || ABS(projected.z) > depth || ABS(projected.y) > depth ||
+        ABS(projected.x) > depth * OTRGetAspectRatio() / (4.0f / 3.0f)) return false;
+    Vec3f from = play->view.eye;
+    Vec3f hit;
+    CollisionPoly* poly;
+    s32 bg;
+    return !BgCheck_ProjectileLineTest(&play->colCtx, &from, &body, &hit, &poly, true, true, true, true, &bg);
+}
+
+// Wait for a quiet moment with the companion in view. Never interrupt a fight, a lesson or native Talk.
+bool GreetAfterAgeChange(PlayState* play, Player* player) {
+    auto& save = gSaveContext.ship.tesseract;
+    if (play->gameplayFrames < 45 || player->focusActor || player->naviTextId < 0 ||
+        (player->actor.flags & ACTOR_FLAG_TALK) || player->actor.speedXZ != 0.0f || player->rideActor ||
+        (player->stateFlags2 & PLAYER_STATE2_OCARINA_PLAYING) || Tesseract_TrialRunning() ||
+        (bubbleActor && bubblePriority > RemarkPriority::Ambient)) return false;
+    for (const auto& line : ageLines) {
+        if (save.ageDiscoveries & line.bit) continue;
+        const bool counterpart = line.recruit == TESS_RECRUIT_COUNTERPART;
+        const u8 currentAge = LINK_IS_CHILD ? TESS_COUNTERPART_JOINED_CHILD : TESS_COUNTERPART_JOINED_ADULT;
+        if (counterpart ? (save.ageDiscoveries & currentAge) : !LINK_IS_CHILD) continue;
+        Actor* speaker = Speaker(line.recruit);
+        if (!speaker || speaker->xzDistToPlayer > 150.0f || !AgeSpeakerVisible(play, speaker) ||
+            !DialogueAnchorVisible(play, speaker) || HasThreat(play)) continue;
+        if (counterpart && !(save.ageDiscoveries & (TESS_COUNTERPART_JOINED_CHILD | TESS_COUNTERPART_JOINED_ADULT))) {
+            // Old files lack a recruitment age. Remember the first sighting and greet at the next age change.
+            save.ageDiscoveries |= currentAge;
+            continue;
+        }
+        greeting = &line;
+        speaker->shape.rot.y = speaker->yawTowardsPlayer;
+        Message_StartTextbox(play, AgeGreeting, speaker);
+        return true;
+    }
+    return false;
+}
+
 void Tick() {
     if (!Campaign()) return;
     PlayState* play = gPlayState;
@@ -952,6 +1029,7 @@ void Tick() {
             return;
         }
     }
+    if (GreetAfterAgeChange(play, player)) return;
     EnsureVisitor(play);
     const unsigned step = gSaveContext.ship.tesseract.sheikStep;
     if (!Tesseract_HasRecruit(TESS_RECRUIT_SHEIK) && AtLesson(play, step) &&
@@ -1438,8 +1516,24 @@ extern "C" bool Tesseract_ReplayNavi(unsigned i) {
     return true;
 }
 
+// Keep the party visible while a companion speaks. Field control and combat remain suspended.
+extern "C" bool Tesseract_ShowAgeGreetingParty(PlayState* play) {
+    return greeting && Campaign() && play == gPlayState && !play->roomCtx.status &&
+           play->transitionMode == TRANS_MODE_OFF && play->transitionTrigger == TRANS_TRIGGER_OFF &&
+           play->msgCtx.msgMode != MSGMODE_NONE && play->msgCtx.textId == AgeGreeting &&
+           play->msgCtx.talkActor && play->msgCtx.talkActor == Speaker(greeting->recruit);
+}
+
 extern "C" void Tesseract_CompleteStoryText(PlayState* play, u16 id, bool skipped) {
     if (!Campaign() || play != gPlayState || play->transitionTrigger != TRANS_TRIGGER_OFF) return;
+    if (id == AgeGreeting) {
+        // A deliberate fast dismissal counts. A scene transition or lost speaker never consumes the line.
+        if (greeting && play->msgCtx.talkActor && play->msgCtx.talkActor == Speaker(greeting->recruit)) {
+            gSaveContext.ship.tesseract.ageDiscoveries |= greeting->bit;
+        }
+        greeting = nullptr;
+        return;
+    }
     if (id == QuestTalk) {
         const QuestDialogue dialogue = activeQuestDialogue;
         activeQuestDialogue = {};
@@ -1541,8 +1635,20 @@ extern "C" void Tesseract_DrawOppositeHeroCombat(PlayState* play, Vec3s* joints,
     }
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     Gfx*& opa = play->state.gfxCtx->polyOpa.p;
-    gSPSegment(opa++, 0x08, (uintptr_t)(LINK_IS_ADULT ? gLinkAdultEyesOpenTex : gLinkChildEyesOpenTex));
-    gSPSegment(opa++, 0x09, (uintptr_t)(LINK_IS_ADULT ? gLinkAdultMouth1Tex : gLinkChildMouth1Tex));
+    // Animate the visitor independently of the player's face and the gameplay random stream.
+    static const char* const eyes[][3] = {
+        { gLinkAdultEyesOpenTex, gLinkAdultEyesHalfTex, gLinkAdultEyesClosedfTex },
+        { gLinkChildEyesOpenTex, gLinkChildEyesHalfTex, gLinkChildEyesClosedfTex },
+    };
+    static const char* const mouths[][2] = {
+        { gLinkAdultMouth1Tex, gLinkAdultMouth2Tex }, { gLinkChildMouth1Tex, gLinkChildMouth2Tex },
+    };
+    const u32 blink = (play->gameplayFrames + 37) % 101;
+    if (pose == TESS_HERO_COMBAT_REST && blink < 3) draw.eye = blink == 1 ? 2 : 1;
+    if (greeting && greeting->recruit == TESS_RECRUIT_COUNTERPART && Tesseract_ShowAgeGreetingParty(play) &&
+        play->msgCtx.msgMode == MSGMODE_TEXT_DISPLAYING) draw.mouth = (play->gameplayFrames >> 2) & 1;
+    gSPSegment(opa++, 0x08, (uintptr_t)eyes[LINK_IS_CHILD][draw.eye]);
+    gSPSegment(opa++, 0x09, (uintptr_t)mouths[LINK_IS_CHILD][draw.mouth]);
     gDPSetEnvColor(opa++, 30, 105, 50, 255);
     SkelAnime& skeleton = GET_PLAYER(play)->skelAnime;
     SkelAnime_DrawFlexLod(play, skeleton.skeleton, joints, skeleton.dListCount, HeroLimb, HeroWeapon, &draw, 0);
@@ -1554,6 +1660,10 @@ extern "C" void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 
     speakers[recruit] = actor;
     if (actor->textId == PartyTalk) Actor_ProcessTalkRequest(actor, play);
     if (!Free(play) || !actor->isDrawn) return;
+    if (recruit == TESS_RECRUIT_SHEIK && LINK_IS_CHILD &&
+        !(gSaveContext.ship.tesseract.ageDiscoveries & TESS_ZELDA_SEEN) && AgeSpeakerVisible(play, actor)) {
+        gSaveContext.ship.tesseract.ageDiscoveries |= TESS_ZELDA_SEEN;
+    }
     talkCandidates |= 1ULL << recruit;
     const bool danger = HasThreat(play);
     if (!danger && (witnessMask & (1ULL << recruit)) &&
@@ -1593,7 +1703,7 @@ extern "C" void Tesseract_UpdateCompanionTalk(PlayState* play, Actor* actor, u8 
             const s16 side = Actor_WorldYawTowardActor(sheik, e) - sheik->shape.rot.y;
             const s16 approach = Actor_WorldYawTowardActor(e, sheik) - e->world.rot.y;
             if (side < -0x1800 && side > -0x6000 && ABS((s32)approach) < 0x2600) {
-                if (SpeakVisibleRemark(play, actor, recruit, e, "Sheik. On your left.",
+                if (SpeakVisibleRemark(play, actor, recruit, e, LINK_IS_CHILD ? "Zelda. On your left." : "Sheik. On your left.",
                                        "The enemy was closing on your ally's left flank.", 2)) return;
             }
         }

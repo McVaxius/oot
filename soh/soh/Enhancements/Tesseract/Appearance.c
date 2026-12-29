@@ -285,6 +285,67 @@ static Gfx* LinkleHeldSword(PlayState* play, Gfx* sword, const char* path, bool 
     return draw;
 }
 
+typedef struct {
+    u8 vertices;
+    u8 end;
+} LinkleShieldHandBatch;
+
+typedef struct {
+    const char* path;
+    u16 count;
+    u8 handCount;
+    LinkleShieldHandBatch hand[5];
+} LinkleShieldFit;
+
+static Gfx* LinkleHeldShield(PlayState* play, Gfx* shield, const char* path, const char* fist) {
+    // The adult display lists interleave the hand and shield. Leave every state change
+    // and vertex load in place and suppress only the reviewed hand triangle batches.
+    static const LinkleShieldFit fits[] = {
+        { gLinkAdultRightHandHoldingHylianShieldNearDL, 157, 5, { { 60, 69 }, { 78, 82 }, { 98, 101 },
+                                                               { 137, 140 }, { 151, 156 } } },
+        { gLinkAdultRightHandHoldingHylianShieldFarDL, 91, 2, { { 41, 47 }, { 85, 90 } } },
+        { gLinkAdultRightHandHoldingMirrorShieldNearDL, 180, 5, { { 77, 85 }, { 94, 99 }, { 115, 118 },
+                                                                { 127, 130 }, { 141, 146 } } },
+        { gLinkAdultRightHandHoldingMirrorShieldFarDL, 151, 4, { { 26, 34 }, { 50, 53 }, { 62, 65 }, { 76, 81 } } },
+        { gLinkChildRightFistAndDekuShieldNearDL, 78, 1, { { 64, 77 } } },
+        { gLinkChildRightFistAndDekuShieldFarDL, 66, 1, { { 54, 65 } } },
+    };
+    const LinkleShieldFit* fit = NULL;
+    for (size_t i = 0; i < ARRAY_COUNT(fits); ++i) {
+        if (strcmp(path, fits[i].path) == 0) {
+            fit = &fits[i];
+            break;
+        }
+    }
+    if (fit == NULL || ResourceGetDataByName(path) != shield || ResourceGetSizeByName(path) != fit->count * sizeof(Gfx) ||
+        (shield[fit->count - 1].words.w0 >> 24) != G_ENDDL) {
+        return NULL;
+    }
+
+    for (size_t batch = 0; batch < fit->handCount; ++batch) {
+        const LinkleShieldHandBatch* hand = &fit->hand[batch];
+        if ((shield[hand->vertices].words.w0 >> 24) != G_VTX_OTR_HASH) return NULL;
+        for (size_t i = hand->vertices + 2; i < hand->end; ++i) {
+            const uintptr_t opcode = shield[i].words.w0 >> 24;
+            if (opcode != G_TRI1 && opcode != G_TRI2) return NULL;
+        }
+    }
+    Gfx* grip = ResourceMgr_LoadGfxByName(fist);
+    if (grip == NULL) return NULL;
+    Gfx* draw = Graph_Alloc(play->state.gfxCtx, (fit->count + 1) * sizeof(Gfx));
+    if (draw == NULL) return NULL;
+    memcpy(draw, shield, fit->count * sizeof(Gfx));
+    for (size_t batch = 0; batch < fit->handCount; ++batch) {
+        const LinkleShieldHandBatch* hand = &fit->hand[batch];
+        for (size_t i = hand->vertices + 2; i < hand->end; ++i) {
+            gSPNoOp(draw + i);
+        }
+    }
+    gSPDisplayList(draw + fit->count - 1, grip);
+    gSPEndDisplayList(draw + fit->count);
+    return draw;
+}
+
 static Gfx* LinkleHand(PlayState* play, Gfx* native, const char* path, bool child, bool left) {
     static const char* fists[][2][2] = {
         { { gLinkAdultRightHandClosedNearDL, gLinkAdultRightHandClosedFarDL },
@@ -310,6 +371,7 @@ static Gfx* LinkleHand(PlayState* play, Gfx* native, const char* path, bool chil
                 return LinkleHeldSword(play, native, path, child, lod != 0);
             }
         }
+        if (!left) return LinkleHeldShield(play, native, path, fitted[child][left]);
     }
     return NULL;
 }

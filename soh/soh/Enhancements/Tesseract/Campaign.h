@@ -29,6 +29,7 @@ void Tesseract_DefaultCampaign(TesseractCampaign* out, u8 lead, u8 outfit);
 void Tesseract_InheritCampaign(const TesseractCampaign* source);
 void Tesseract_RestoreLegacySages(void);
 bool Tesseract_HasRecruit(u8 recruit);
+bool Tesseract_ShowZeldaIdentity(void);
 bool Tesseract_UnlockRecruit(u8 recruit);
 bool Tesseract_CanRecruitCounterpart(void);
 bool Tesseract_IsInParty(u8 recruit);

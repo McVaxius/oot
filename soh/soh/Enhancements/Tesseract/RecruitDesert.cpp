@@ -17,7 +17,6 @@ extern "C" {
 #include "global.h"
 #include "objects/object_dekunuts/object_dekunuts.h"
 #include "objects/object_geldb/object_geldb.h"
-#include "objects/object_gla/object_gla.h"
 #include "objects/object_owl/object_owl.h"
 #include "objects/object_po_field/object_po_field.h"
 #include "objects/object_sd/object_sd.h"
@@ -206,19 +205,21 @@ struct Pose {
     f32 focus;
     f32 hitFrame;
     u16 windupSound;
-    const char* eye = nullptr;
+    const char* eyes[3] = {};
 };
 
 const Pose Poses[] = {
     { gEnHeishiSkel, gEnHeishiIdleAnim, gEnHeishiWalkAnim, nullptr, 17, false, .01f, 52, 0, 0 },
     { gGerudoRedSkel, gGerudoRedNeutralAnim, gGerudoRedWalkAnim, gGerudoRedSlashAnim, 24, true, .012f, 52, 4,
-      NA_SE_EN_GERUDOFT_ATTACK, gGerudoPurpleEyeOpenTex },
+      NA_SE_EN_GERUDOFT_ATTACK, { gGerudoRedEyeOpenTex, gGerudoRedEyeHalfTex, gGerudoRedEyeShutTex } },
     { gStalfosSkel, gStalfosMiddleGuardAnim, gStalfosSlowAdvanceAnim, gStalfosDownSlashAnim, 61, false, .015f, 61, 9,
       NA_SE_EN_STAL_SAKEBI },
     { gDekuNutsSkel, gDekuNutsStandAnim, gDekuNutsRunAnim, nullptr, 25, false, .016f, 25, 0, 0 },
     { gPoeFieldSkel, gPoeFieldFloatAnim, gPoeFieldFloatAnim, nullptr, 10, false, .01f, 42, 0, 0 },
-    { gZoraSkel, gZoraIdleAnim, gZoraOpenArmsAnim, nullptr, 20, true, .01f, 52, 0, 0, gZoraEyeOpenTex },
-    { gOwlFlyingSkel, gOwlGlideAnim, gOwlFlyAnim, nullptr, 21, true, .012f, 28, 0, 0, gObjOwlEyeOpenTex },
+    { gZoraSkel, gZoraIdleAnim, gZoraIdleAnim, nullptr, 20, true, .01f, 52, 0, 0,
+      { gZoraEyeOpenTex, gZoraEyeHalfTex, gZoraEyeClosedTex } },
+    { gOwlFlyingSkel, gOwlGlideAnim, gOwlFlyAnim, nullptr, 21, true, .012f, 28, 0, 0,
+      { gObjOwlEyeOpenTex, gObjOwlEyeHalfTex, gObjOwlEyeClosedTex } },
 };
 
 struct RecruitActor {
@@ -231,6 +232,7 @@ struct RecruitActor {
     const Pose* pose;
     const char* animation;
     Vec3f aim;
+    float stepPhase, stepWeight;
     u8 recovery;
     u8 aggro;
     bool attacking;
@@ -487,7 +489,9 @@ void Init(Actor* actor, PlayState* play) {
                        animation, member.joints, member.morph, pose.limbs);
     }
     member.animation = pose.idle;
-    ActorShape_Init(&actor->shape, 0, ActorShadow_DrawCircle, 17.0f);
+    member.stepPhase = member.stepWeight = 0.0f;
+    const float hover = role == Role::Guide && model == Model::Owl ? 3200.0f : 0.0f;
+    ActorShape_Init(&actor->shape, hover, ActorShadow_DrawCircle, 17.0f);
     Actor_SetScale(actor, pose.scale);
     Actor_SetFocus(actor, pose.focus);
     actor->targetMode = 3;
@@ -545,7 +549,6 @@ void UpdateGuide(RecruitActor& member, PlayState* play) {
     }
     const bool moving = Step(play, actor, goal, stage.task == Task::Trail ? 2.8f : 3.7f);
     Animate(member, moving ? member.pose->move : member.pose->idle, true);
-    if (stage.model == Model::Owl) actor.shape.yOffset = 3200;
 }
 
 void UpdateOpponent(RecruitActor& member, PlayState* play) {
@@ -619,6 +622,9 @@ void Update(Actor* actor, PlayState* play) {
     if (!encounter.stage || encounter.room != play->roomCtx.curRoom.num || !SameSite(play, *encounter.stage)) return;
     auto& member = *reinterpret_cast<RecruitActor*>(actor);
     const auto role = static_cast<Role>(actor->params);
+    const bool courier = role == Role::Guide && encounter.stage->task == Task::Escort &&
+                         encounter.stage->model == Model::Zora;
+    const Vec3f start = actor->world.pos;
     if (role == Role::Contact) {
         const auto& stage = *encounter.stage;
         Tesseract_OfferRecruitQuestTalk(play, actor, stage.recruit, stage.step, stage.text, false);
@@ -632,6 +638,11 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (actor->update) {
         SkelAnime_Update(&member.skeleton);
+        if (courier) {
+            // A blocked step or a wait for the player settles the feet without advancing the stride.
+            const float distance = std::hypot(actor->world.pos.x - start.x, actor->world.pos.z - start.z);
+            Tesseract_PoseZoraEscort(member.skeleton, member.pose->scale, distance, member.stepPhase, member.stepWeight);
+        }
         Actor_SetFocus(actor, member.pose->focus);
     }
 }
@@ -640,8 +651,11 @@ void Draw(Actor* actor, PlayState* play) {
     auto& member = *reinterpret_cast<RecruitActor*>(actor);
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     auto*& opa = play->state.gfxCtx->polyOpa.p;
-    if (member.pose->eye) {
-        gSPSegment(opa++, 0x08, reinterpret_cast<uintptr_t>(member.pose->eye));
+    if (member.pose->eyes[0]) {
+        constexpr u8 blink[] = { 1, 2, 1 };
+        const u32 phase = (play->gameplayFrames + 23 * actor->params + 11) % 83;
+        const u8 eye = !member.attacking && phase < ARRAY_COUNT(blink) ? blink[phase] : 0;
+        gSPSegment(opa++, 0x08, reinterpret_cast<uintptr_t>(member.pose->eyes[eye]));
     } else if (member.pose == &Poses[static_cast<u8>(Model::Poe)]) {
         gSPSegment(opa++, 0x08, reinterpret_cast<uintptr_t>(Gfx_EnvColor(play->state.gfxCtx, 255, 255, 210, 255)));
         gSPSegment(opa++, 0x0A, reinterpret_cast<uintptr_t>(Gfx_EnvColor(play->state.gfxCtx, 255, 85, 0, 255)));

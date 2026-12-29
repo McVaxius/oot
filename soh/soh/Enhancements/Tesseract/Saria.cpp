@@ -84,6 +84,10 @@ struct Saria {
     Vec3f footingPosition;
     u32 footingFrame, footingCopy, bracedAimCopy;
     int stillTicks;
+    u32 facingFrame;
+    s16 drawYaw;
+    float pivotStep;
+    bool facingSampled;
 };
 
 Saria* companion = nullptr;
@@ -713,6 +717,8 @@ constexpr s32 ChestLimb = 9;
 constexpr s32 LeftHandLimb = 12;
 constexpr s32 RightHandLimb = 15;
 constexpr s32 HeadLimb = 16;
+constexpr s32 LeftThighLimb = 3;
+constexpr s32 RightThighLimb = 6;
 
 // Both rigs point the arm bones along local +X. Saria's limb offsets supply her
 // proportions. Link's root and upper rotations combine into her single chest joint.
@@ -780,18 +786,54 @@ struct SariaBowDraw {
     Vec3s frame[PLAYER_LIMB_MAX];
     float weight;
     Vec3f nock;
+    s16 aimTurn;
     bool scoutBlade = false;
     bool parryKnife = false;
 };
 
-s32 DrawBowPose(PlayState*, s32 limb, Gfx**, Vec3f*, Vec3s* rot, void* arg, Gfx**) {
-    const auto& bow = *static_cast<SariaBowDraw*>(arg);
-    if (bow.weight == 0.0f) return 0;
-    if (limb == 1 && bow.saria.releaseTicks > 0) {
-        const s16 facing = bow.saria.releaseYaw;
-        const s16 turn = static_cast<s16>(facing - bow.saria.actor.shape.rot.y);
-        rot->y = static_cast<s16>(rot->y + static_cast<int>(turn * bow.weight));
+void TrackSariaDrawFacing(Saria& saria, u32 frame, float releaseWeight) {
+    const s16 actorYaw = saria.actor.shape.rot.y;
+    const s16 releaseTurn = static_cast<s16>(saria.releaseYaw - actorYaw);
+    const s16 desired = static_cast<s16>(actorYaw + static_cast<int>(releaseTurn * releaseWeight));
+    if (!saria.facingSampled || frame - saria.facingFrame > 1) {
+        saria.drawYaw = desired;
+        saria.pivotStep = 0.0f;
+        saria.facingSampled = true;
+    } else if (frame != saria.facingFrame) {
+        constexpr int TurnStep = 0x1600;
+        const int delta = static_cast<s16>(desired - saria.drawYaw);
+        // An immediate volley can commit before a full turn. Keep its upper body aimed at release.
+        const int limit = saria.releaseTicks == BowReleaseTicks ? std::max(TurnStep, std::abs(delta) - 0x4000) : TurnStep;
+        const int step = std::clamp(delta, -limit, limit);
+        saria.drawYaw = static_cast<s16>(saria.drawYaw + step);
+        const float pivot = std::clamp(static_cast<float>(step) / TurnStep, -1.0f, 1.0f);
+        saria.pivotStep += std::clamp(pivot - saria.pivotStep, -0.5f, 0.5f);
     }
+    saria.facingFrame = frame;
+}
+
+s32 DrawBowPose(PlayState*, s32 limb, Gfx**, Vec3f* pos, Vec3s* rot, void* arg, Gfx**) {
+    const auto& bow = *static_cast<SariaBowDraw*>(arg);
+    const auto& saria = bow.saria;
+    if (limb == 1) {
+        const s16 turn = static_cast<s16>(saria.drawYaw - saria.actor.shape.rot.y);
+        if (turn) {
+            const float x = pos->x, z = pos->z;
+            const float sine = Math_SinS(turn), cosine = Math_CosS(turn);
+            pos->x = cosine * x + sine * z;
+            pos->z = cosine * z - sine * x;
+            rot->y = static_cast<s16>(rot->y + turn);
+        }
+    }
+    if (saria.pose == Pose::Wait) {
+        // Lift the stepping foot and keep its pitch through the bend. The opposite leg retains its stance.
+        const int first = saria.pivotStep > 0.0f ? LeftThighLimb : RightThighLimb;
+        constexpr s16 bend[] = { -2800, 5000, -2200 };
+        if (limb >= first && limb < first + static_cast<s32>(std::size(bend))) {
+            rot->z += static_cast<s16>(bend[limb - first] * std::fabs(saria.pivotStep));
+        }
+    }
+    if (bow.weight == 0.0f) return 0;
     if (limb < ChestLimb || limb >= ChestLimb + static_cast<s32>(std::size(LinkBowJoints))) return 0;
     Vec3s pose = bow.frame[LinkBowJoints[limb - ChestLimb]];
     if (limb == ChestLimb || limb == HeadLimb) {
@@ -811,6 +853,16 @@ s32 DrawBowPose(PlayState*, s32 limb, Gfx**, Vec3f*, Vec3s* rot, void* arg, Gfx*
         Matrix_Pop();
     }
     *rot = BlendBowJoint(*rot, pose, bow.weight);
+    if (limb == ChestLimb && bow.aimTurn) {
+        // The chest is a root child alongside the waist, so this turn leaves the feet alone.
+        Matrix_Push();
+        Matrix_RotateY(BINANG_TO_RAD(bow.aimTurn), MTXMODE_NEW);
+        Matrix_RotateZYX(rot->x, rot->y, rot->z, MTXMODE_APPLY);
+        MtxF joint;
+        Matrix_Get(&joint);
+        Matrix_MtxFToZYXRotS(&joint, rot, false);
+        Matrix_Pop();
+    }
     return 0;
 }
 
@@ -917,16 +969,25 @@ void Tesseract_DrawCompanionBow(PlayState* play, Gfx*& gfx, const Vec3f* nock, f
 
 namespace {
 void Draw(Actor* actor, PlayState* play) {
-    if (!Tesseract_SariaCombatActive(play)) {
+    const bool combatActive = Tesseract_SariaCombatActive(play);
+    if (!combatActive && !(Tesseract_IsInParty(TESS_RECRUIT_SARIA) && Tesseract_ShowAgeGreetingParty(play))) {
         return;
     }
     Saria& saria = *reinterpret_cast<Saria*>(actor);
     Gfx*& opa = play->state.gfxCtx->polyOpa.p;
-    gSPSegment(opa++, 0x08, (uintptr_t)gSariaEyeOpenTex);
-    gSPSegment(opa++, 0x09, (uintptr_t)gSariaEyeOpenTex);
+    const u32 blink = (play->gameplayFrames + 29) % 97;
+    const char* eye = saria.windup || saria.releaseTicks || blink >= 3 ? gSariaEyeOpenTex :
+                      blink == 1 ? gSariaEyeClosedTex : gSariaEyeHalfTex;
+    gSPSegment(opa++, 0x08, (uintptr_t)eye);
+    gSPSegment(opa++, 0x09, (uintptr_t)eye);
     gSPSegment(opa++, 0x0A, (uintptr_t)gSariaMouthClosed2Tex);
     SariaBowDraw bow{ saria };
-    SampleBowPose(saria, bow.frame, bow.weight);
+    if (combatActive) SampleBowPose(saria, bow.frame, bow.weight);
+    const bool releasing = combatActive && !saria.windup && saria.releaseTicks > 0;
+    TrackSariaDrawFacing(saria, play->gameplayFrames, releasing ? std::min(1.0f, saria.releaseTicks / 4.0f) : 0.0f);
+    const s16 facing = releasing ? saria.releaseYaw : actor->shape.rot.y;
+    const int turn = static_cast<s16>(facing - saria.drawYaw);
+    bow.aimTurn = static_cast<s16>((releasing ? turn : std::clamp(turn, -0x2000, 0x2000)) * bow.weight);
     // Her signature shots use both hands from the first ready tick through recovery.
     if (!saria.windup && !saria.releaseTicks && !Tesseract_TrialRunning()) {
         const auto* main = TesseractGear::Worn(TESS_RECRUIT_SARIA, TESS_MAIN_HAND);
@@ -941,7 +1002,11 @@ void Draw(Actor* actor, PlayState* play) {
     gSPSegment(opa++, 0x0C, reinterpret_cast<uintptr_t>(func_80034B28(play->state.gfxCtx)));
     opa = SkelAnime_DrawFlex(play, saria.skeleton.skeleton, saria.skeleton.jointTable,
                             saria.skeleton.dListCount, DrawBowPose, DrawBow, &bow, opa);
+    Matrix_Push();
+    const s16 wardrobeTurn = static_cast<s16>(saria.drawYaw + bow.aimTurn - actor->shape.rot.y);
+    Matrix_RotateY(BINANG_TO_RAD(wardrobeTurn), MTXMODE_APPLY);
     Tesseract_DrawWardrobe(play, actor, TESS_RECRUIT_SARIA, 39.0f, 14.0f);
+    Matrix_Pop();
 }
 
 void EnsureSaria() {

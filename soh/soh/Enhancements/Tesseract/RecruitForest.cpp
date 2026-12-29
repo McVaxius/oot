@@ -237,22 +237,23 @@ void DrawHorse(Actor* actor, PlayState* play) {
     func_800A6360(actor, play, &reinterpret_cast<RanchHorse*>(actor)->skin, nullptr, nullptr, true);
 }
 
-void StepHorse(PlayState* play, Actor* actor, s16 heading, float speed) {
+bool StepHorse(PlayState* play, Actor* actor, s16 heading, float speed) {
     Vec3f next = actor->world.pos;
     next.x += Math_SinS(heading) * speed;
     next.z += Math_CosS(heading) * speed;
-    if (next.x < -1180 || next.x > 1210 || next.z < -2120 || next.z > -1620) return;
+    if (next.x < -1180 || next.x > 1210 || next.z < -2120 || next.z > -1620) return false;
     Vec3f from = actor->world.pos;
     from.y += 44;
     next.y += 44;
     CollisionPoly* poly = nullptr;
     s32 bg;
     Vec3f hit;
-    if (BgCheck_EntityLineTest1(&play->colCtx, &from, &next, &hit, &poly, true, false, false, true, &bg)) return;
+    if (BgCheck_EntityLineTest1(&play->colCtx, &from, &next, &hit, &poly, true, false, false, true, &bg)) return false;
     const float floor = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bg, &next);
-    if (!poly || bg != BGCHECK_SCENE || poly->normal.y < 0x6000 || std::abs(floor - actor->world.pos.y) > 8) return;
+    if (!poly || bg != BGCHECK_SCENE || poly->normal.y < 0x6000 || std::abs(floor - actor->world.pos.y) > 8) return false;
     next.y = floor;
     actor->world.pos = next;
+    return true;
 }
 
 void GuideHorse(Actor* actor, PlayState* play) {
@@ -283,18 +284,19 @@ void GuideHorse(Actor* actor, PlayState* play) {
         horse.following = false;
         Notification::Emit({ .message = "The horse stopped. Walk back to it to resume.", .fitMessage = true });
     }
+    bool moved = false;
     if (move) {
         // Stay on the level strip outside the paddock, away from fences, buildings and the live mount.
         const s16 heading = bolt ? 0x4000 : actor->yawTowardsPlayer;
         Math_SmoothStepToS(&actor->shape.rot.y, heading, 3, 0x1000, 0x100);
         actor->world.rot.y = actor->shape.rot.y;
-        StepHorse(play, actor, heading, bolt ? 6.0f : 3.8f);
+        moved = StepHorse(play, actor, heading, bolt ? 6.0f : 3.8f);
         if (bolt) --horse.alarm;
     }
-    if (horse.moving != move) {
-        horse.moving = move;
+    if (horse.moving != moved) {
+        horse.moving = moved;
         Animation_MorphToLoop(&horse.skin.skelAnime,
-                              (AnimationHeader*)(move ? gHorseNormalWalkingAnim : gHorseNormalIdleAnim), -3.0f);
+                              (AnimationHeader*)(moved ? gHorseNormalWalkingAnim : gHorseNormalIdleAnim), -3.0f);
     }
     SkelAnime_Update(&horse.skin.skelAnime);
     if (horse.following && safe && Near(actor->world.pos, Paddock, 145.0f) && Near(lead, Paddock, 220.0f) &&
