@@ -114,6 +114,8 @@ The second reel shows why a guard pose alone cannot confirm protection. Watch th
 
 #### Equipment in motion
 
+The equipment audit enumerated all 4,106,019 ordered base loadouts by form. The held models at rest fall into 155 predicted groups. The review command reports how many groups have at least one exact recorded input. Use the missing groups to choose new views. An arm can clear the scabbard at rest and still pass through it during a swing, so a shared idle model grants no visual credit to another loadout.
+
 [Eleven equipped fights · 1:03](tesseract-milestone3/00z-Weapon-fits.mp4) use plain test copies with no rolled bonuses. The save after each fight matched all eight starting slots. A zero in the last six slots keeps the comparisons focused on the hands. These are fit checks. They do not establish which rolls a player can obtain.
 
 | Time | What to watch |
@@ -125,6 +127,24 @@ The second reel shows why a guard pose alone cannot confirm protection. Watch th
 | 0:51 | Adult Ruto fights with the same spear and buckler. Mido closes with a Trailkeeper Shield and his main hand empty. |
 
 [Hook and tether · 0:23](tesseract-milestone3/00za-Hook-and-tether.mp4) keeps the Fishing Pond Owner beside Link through the arm sweep and recovery. His Basic cast and Bait Hook each earned 12 Power and 2 XP in separate fights. Both ages of Ruto earned 24 Power with Tether. The rooted plant shows the two casts and reactions clearly. Whether a mobile enemy gets pulled into position needs a separate check.
+
+#### Throws, casts and defensive stances
+
+[Six ranged Signatures · 0:34](tesseract-milestone3/00zb-Throws-and-casts.mp4) open with the Mask Salesman spreading his arms. At 0:11 the Wandering Poe brings its lantern down. Watch Rauru’s second cast from the side at 0:21. The Business Scrub’s shot takes a quarter of the health bar, but the camera is behind the Scrub and misses the release.
+
+[Steps and guards · 0:34](tesseract-milestone3/00zc-Steps-and-guards.mp4) starts with [Impa’s pivot](tesseract-milestone3/Stills/00zc-Steps-and-guards-m7hover.png) and the owl’s low pass. Both attacks take half the visible bar on the first hit. At 0:23 the [Shopkeeper’s ward](tesseract-milestone3/Stills/00zc-Steps-and-guards-m7bubble.png) appears around Link. Both the Shopkeeper and King Zora spent 6 Mana in separate fights. A glow or a planted stance alone cannot show how much protection the ally provided. Those two reviews, Nabooru’s and Pierre’s remain partial.
+
+[Weakness Mark in three forms · 0:34](tesseract-milestone3/00zd-Forest-marks.mp4) starts with three visits to the same Forest Temple room. The Floormaster turns white as Navi passes over it. Each form earned 12 Power. The [humanoid view](tesseract-milestone3/Stills/00zd-Forest-marks-m7tall.png) shows her turn on the way back. A separate attack would be needed to measure the mark’s effect. The Poe Collector’s flash on a green hand earned no Power. The final two shots move to the Water Temple, where child Zelda hits on the first cast and the Tektite jumps over the foal’s kick.
+
+[Sword and Guard at both ages · 0:34](tesseract-milestone3/00ze-Sword-and-guard.mp4) shows the opposite hero attacking under a single Signature gambit. Both adults take half a bar with one blow at the lake. In the Water Temple each child takes a quarter per swing. All four earned 24 Power. These show the sword attack. A guard response needs its own opening.
+
+The two Malon clips after 0:22 are controls. No ally was slowed, so neither age spent Mana on Rally Call. They receive no attack review credit.
+
+#### A grounded target and automatic Bursts
+
+[Four more Signature views · 0:23](tesseract-milestone3/00zf-Signature-retakes.mp4) opens with Link using one Deku Nut. Watch the foal’s second turn at 0:02. Her [hind legs extend](tesseract-milestone3/Stills/00zf-Signature-retakes-m7kicknut.png), the Tektite flashes red and its health drops by half. She earned 12 Power. Compare the jumping target at the end of [the earlier reel](tesseract-milestone3/00zd-Forest-marks.mp4). The opposite view of the Scrub shows the impact, but dialogue still covers the release. The Collector’s flash leaves the bar full. The Scientist spends 6 Mana without facing an elemental attack.
+
+[Ranged Bursts · 0:34](tesseract-milestone3/00zg-Burst-casts.mp4) and [close attacks and Cucco Swarm · 0:34](tesseract-milestone3/00zh-Burst-contact.mp4) use level 25 allies at Lake Hylia. Each started with 100 Power and two ordered gambits. Any enemy Burst came first, with Basic beneath it. Link only locked on and moved. Watch [Cinder Roll](tesseract-milestone3/Stills/00zh-Burst-contact-m7bcinder.png) unfold into a standing pose. At 0:28 [Cucco Swarm](tesseract-milestone3/Stills/00zh-Burst-contact-m7bflock.png) turns the Tektite blue and holds it at full health. The later Basic shots account for the damage and the 24 Power in the save.
 
 #### Reproduce the counts
 

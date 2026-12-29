@@ -226,10 +226,9 @@ def reconcile(folder=MEDIA, *, o2r=None):
     if len(cases) != len(actions) or len(actions) != profiles["endgame"]["action_cases"]:
         raise ValueError("Action inventory contains an ambiguous or missing key")
     audit = LoadoutAudit.from_source()
-    gear = audit.summary()
     expected = {k: v["recruit_id"] for k, v in forms.items()}
     if ({f["id"]: f["fighter_id"] for f in catalog["forms"]} != expected or
-            {f["id"]: f["recruit_id"] for f in gear["forms"]} != expected):
+            {f.id: f.recruit_id for f in audit.forms} != expected):
         raise ValueError("Fighter IDs disagree between inventories")
     motion = defaultdict(list)
     combat = defaultdict(list)
@@ -242,11 +241,6 @@ def reconcile(folder=MEDIA, *, o2r=None):
         if row.get("base_loadout", "").strip():
             form = row["form"]
             bases = tuple(map(int, row["base_loadout"].split()))
-            slots = audit.slot_options(expected[form])
-            if (len(bases) != len(slots)
-                    or any(item not in allowed for item, allowed in zip(bases, slots))
-                    or (bases[1] and audit.bases[bases[0]].two_handed)):
-                raise ValueError(f"Invalid base loadout for {form} in {row['clip']}")
             loadouts.add((form, bases))
         counts[category][row["verdict"]] += 1
         if category == "combat":
@@ -257,16 +251,19 @@ def reconcile(folder=MEDIA, *, o2r=None):
     def readable_count(groups):
         return sum(any(row["verdict"] == "observed" for row in views) for views in groups.values())
 
+    props = audit.idle_prop_coverage(loadouts)
     story, counts["story"], story_records, appearances = reconcile_story(folder, o2r)
     summary = {
         "forms": inventory["counts"],
         "equipment": {
-            "ordered_base_by_fighter": gear["total_by_fighter"],
-            "ordered_base_by_form": gear["total_by_form"],
-            "distinct_form_loadouts_in_footage": len(loadouts),
-            "forms_with_known_loadout": len({form for form, _ in loadouts}),
+            "ordered_base_by_fighter": props["ordered_base_loadouts_by_fighter"],
+            "ordered_base_by_form": props["ordered_base_loadouts_by_form"],
+            "distinct_form_loadouts_in_footage": props["recorded_form_loadouts"],
+            "forms_with_known_loadout": props["forms_with_recorded_loadout"],
             "scope": "Known inputs only. A recorded loadout does not verify fit or equivalent variants.",
-            "idle_prop_classes_by_form": sum(len(f["idle_prop_classes"]) for f in gear["forms"]),
+            "idle_prop_classes_by_form": props["predicted_idle_prop_classes_by_form"],
+            "predicted_classes_with_recorded_input": props["predicted_classes_with_recorded_input"],
+            "predicted_classes_without_recorded_input": props["predicted_classes_without_recorded_input"],
         },
         "field_profiles": profiles,
         "observations": counts,
@@ -284,10 +281,11 @@ def reconcile(folder=MEDIA, *, o2r=None):
     if appearances is not None:
         summary["appearances"] = appearances
     records = []
-    for g in gear["forms"]:
-        form = g["id"]
+    for g in props["forms"]:
+        form = g["form_id"]
         records.append({"category": "movement", "form": form, "fighter_id": expected[form],
                         "states_to_check": forms[form]["movement"]["states"],
+                        "predicted_idle_prop_classes": g["idle_prop_classes"],
                         "base_loadouts": g["loadout_count"], "reviews": motion.get(form, [])})
     for (form, action), case in actions.items():
         records.append({"category": "combat", "form": form, "fighter_id": case["fighter_id"],

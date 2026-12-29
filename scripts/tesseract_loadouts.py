@@ -1,4 +1,4 @@
-"""Read Tesseract's equipment rules and enumerate one fighter's base loadouts.
+"""Read Tesseract's equipment rules and enumerate legal base loadouts.
 
 Run with python -B. The summary is JSON and enumeration is JSON Lines. The
 module reads the checkout and never writes results or starts the game.
@@ -13,7 +13,7 @@ import json
 from math import lcm, prod
 from pathlib import Path
 import re
-from typing import Iterator
+from typing import Iterable, Iterator
 
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[1]
@@ -1213,6 +1213,14 @@ class LoadoutAudit:
             main, off = axes[0][offsets[0]]
             yield main, off, *(axis[offset] for axis, offset in zip(axes[1:], offsets[1:]))
 
+    def iter_form_loadouts(self) -> Iterator[tuple[str, tuple[int, ...], tuple[str, ...]]]:
+        """Stream (form ID, ordered base slots, predicted idle prop key) in form order."""
+        for form in self.forms:
+            hands = self._axes(form.recruit_id)[0]
+            keys = {(main, off): self.idle_prop_key(form.id, main, off) for main, off in hands}
+            for slots in self.iter_loadouts(form.recruit_id):
+                yield form.id, slots, keys[slots[:2]]
+
     def idle_prop_key(self, form_id: str, main: int, off: int) -> tuple[str, ...]:
         """Source projection of directly rendered held props in ordinary idle.
 
@@ -1259,6 +1267,43 @@ class LoadoutAudit:
         if form.recruit_id in self.generic_mounts:
             return tuple(self.bases[base].token for base in (main, off) if base in self.generic_models)
         return ()
+
+    def idle_prop_coverage(self, recorded_loadouts: Iterable[tuple[str, tuple[int, ...]]]) -> dict:
+        """Count predicted classes with at least one distinct exact recorded input.
+
+        Pass (form ID, ordered base slots) pairs from rows with known loadouts.
+        A recorded input carries no visual verdict or credit for other loadouts.
+        """
+        known = set(recorded_loadouts)
+        recorded_by_class = Counter()
+        for form_id, bases in known:
+            if form_id not in self.form_by_id:
+                raise ValueError(f"Unknown loadout form {form_id!r}")
+            hands, *other_slots = self._axes(form_id)
+            if (len(bases) != len(SLOT_TOKENS) or bases[:2] not in hands
+                    or any(base not in allowed for base, allowed in zip(bases[2:], other_slots))):
+                raise ValueError(f"Invalid base loadout for {form_id}: {bases}")
+            recorded_by_class[form_id, self.idle_prop_key(form_id, bases[MAIN], bases[OFF])] += 1
+
+        summary = self.summary()
+        forms = [
+            {"form_id": form["id"], "loadout_count": form["loadout_count"], "idle_prop_classes": [
+                {**group, "recorded_loadout_count": recorded_by_class[form["id"], group["key"]]}
+                for group in form["idle_prop_classes"]
+            ]}
+            for form in summary["forms"]
+        ]
+        class_count = sum(len(form["idle_prop_classes"]) for form in forms)
+        return {
+            "ordered_base_loadouts_by_fighter": summary["total_by_fighter"],
+            "ordered_base_loadouts_by_form": summary["total_by_form"],
+            "recorded_form_loadouts": len(known),
+            "forms_with_recorded_loadout": len({form_id for form_id, _ in known}),
+            "predicted_idle_prop_classes_by_form": class_count,
+            "predicted_classes_with_recorded_input": len(recorded_by_class),
+            "predicted_classes_without_recorded_input": class_count - len(recorded_by_class),
+            "forms": forms,
+        }
 
     def summary(self):
         fighters = [
