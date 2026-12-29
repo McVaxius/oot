@@ -283,6 +283,19 @@ Windows build `66a907626` restores the fog setting after the game draws a held i
 
 [Sheik’s seven retakes](tesseract-milestone3/02d-Sheik-after.mp4) retain the head wrap and sleeve colors through the throw and recovery. [Zelda’s seven retakes](tesseract-milestone3/02c-Zelda-after.mp4) show both sleeves when her equipment returns. Each Zelda save recorded 24 Power and 2 XP. The close camera still hides the opening bow draw, so those seven attack views remain partial.
 
+#### Finishing Strike at level 100
+
+Each fight on Windows build `66a907626` used one ally with Attack → Nearest → Finishing Strike as the only enabled rule. All 29 saves retained that rule and the recorded eight slots. Eighteen strikes read clearly. Eleven views leave part of the action or its result unclear.
+
+| Watch | What to look for |
+| --- | --- |
+| [Guards and blades](tesseract-milestone3/02e-Finishing-Strike-guards.mp4) | The [Hyrule Guard](tesseract-milestone3/Stills/02e-Finishing-Strike-guards-m24guard.png) lowers his spear across the Tektite and brings it upright again. The Stalfos challenger finishes with a deep lunge. |
+| [Hammers](tesseract-milestone3/02f-Finishing-Strike-hammers.mp4) | Compare the Carpenter Boss and rescued carpenter with three Gorons. The raised hammer and low finish remain visible even when the shell covers part of the arc. |
+| [Kokiri, ranch and village](tesseract-milestone3/02g-Finishing-Strike-field.mp4) | Mido raises his shield and the Tektite loses three quarters of its bar. The camera obscures the brother’s hands and the freed family member’s preparation. |
+| [Ranged attacks](tesseract-milestone3/02h-Finishing-Strike-casts.mp4) | Watch Skull Kid raise the instrument at 0:11. The Scrub’s leaf crown hides the release in the last fight. |
+| [Epona, Richard, the owl and Pierre](tesseract-milestone3/02i-Finishing-Strike-creatures.mp4) | Pierre twists and sweeps both arms. The other four releases overlap their targets. This recording still shows the undersized adult Epona. |
+| [Dungeon fights and Dampé](tesseract-milestone3/02j-Finishing-Strike-dungeons.mp4) | The Poe Collector earns 12 Power with no clear loss on the enemy bar. The wall, frame edge and coat hide the other three releases. |
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

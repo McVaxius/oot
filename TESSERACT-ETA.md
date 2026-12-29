@@ -17,14 +17,14 @@
 | Readable Basic attacks | 59 / 59 | 100% |
 | Readable Signature techniques | 36 / 55 | 65.5% |
 | Readable automatic ally Bursts | 31 / 55 | 56.4% |
-| Endgame actions reviewed | 292 / 649 | 45.0% |
-| Endgame actions with a readable result | 219 / 649 | 33.7% |
-| Recorded starting loadouts by form | 248 / 4,106,019 | 0.0060% |
+| Endgame actions reviewed | 321 / 649 | 49.5% |
+| Endgame actions with a readable result | 237 / 649 | 36.5% |
+| Recorded starting loadouts by form | 277 / 4,106,019 | 0.0067% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
 | Readable stock story contexts | 46 / 2,540 | 1.81% |
 | Authored placements represented by those views | 38 / 1,091 | 3.48% |
 
-**Remaining work** · Of the 649 actions, 357 still need a first review and 73 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The Windows and Linux [build jobs](https://github.com/McVaxius/oot/actions/runs/52581823293) passed for `dc6b8b05d`. The new comparisons ran on Windows. Linux gameplay still needs a check on that revision or its successor. The remaining special setups and equipment comparisons make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 328 still need a first review and 84 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The Windows and Linux [build jobs](https://github.com/McVaxius/oot/actions/runs/52581823293) passed for `dc6b8b05d`. The new comparisons ran on Windows. Linux gameplay still needs a check on that revision or its successor. The remaining special setups and equipment comparisons make a finish date uncertain.
 
 Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
 
