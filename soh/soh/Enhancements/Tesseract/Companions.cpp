@@ -4611,6 +4611,36 @@ float EponaKickEase(float t) {
     return t * t * (3.0f - 2.0f * t);
 }
 
+void PoseEponaForelegs(const Fighter& f, Vec3s* joints) {
+    const auto& visual = f.animation;
+    const u8 action = f.windup ? f.action : visual.releaseAction;
+    if (action == TESS_ACTION_RED_POTION || action == TESS_ACTION_REVIVE ||
+        f.skin.skelAnime.limbCount != EponaRig(f).limbCount + 1) return;
+
+    // The two horses share the neck and front legs. Keep the rear feet planted
+    // while one knee folds back, then reach forward on the existing hit tick.
+    SkelAnime_GetFrameData((AnimationHeader*)f.kit->idle, 0, f.skin.skelAnime.limbCount, joints);
+    float lift = 0.0f;
+    float reach;
+    if (f.windup) {
+        const float phase = 1.0f - static_cast<float>(f.windup) / f.poseWindup;
+        reach = EponaKickEase(std::max(0.0f, 3.0f * phase - 2.0f));
+        lift = EponaKickEase(std::min(1.0f, 1.5f * phase)) - reach;
+    } else {
+        // SamplePose has already advanced the counter. Hold through contact.
+        reach = 1.0f - EponaKickEase(std::clamp((visual.releaseAge - 2) / 5.0f, 0.0f, 1.0f));
+    }
+    constexpr struct { int joint; s16 lifted, extended; } pose[] = {
+        { 8, -1100, 300 },    { 9, 1100, -300 },   { 10, -1900, 5100 }, { 11, -600, 2200 }, { 12, 700, -1700 },
+        { 16, -1000, -6600 }, { 17, 5600, -2300 }, { 18, 5200, 3900 },  { 19, -3000, 1400 },
+        { 24, -500, -3300 },  { 25, 2800, -1100 }, { 26, 2600, 2450 },  { 27, -1500, 1400 },
+    };
+    for (const auto& part : pose) {
+        // Blend offsets before wrapping the shoulder angle across the signed boundary.
+        joints[part.joint].z += static_cast<s16>(std::lround(part.lifted * lift + part.extended * reach));
+    }
+}
+
 void PoseEponaHindKick(const EponaKickRig& rig, Vec3s* joints, float turn, float coil, float spring) {
     // Turn around the actor origin while retaining the stock limb hierarchy.
     const s16 yaw = static_cast<s16>(static_cast<s32>(std::lround(turn * 65536.0f)));
@@ -7303,6 +7333,9 @@ void Animate(Fighter& f, PlayState* play) {
         const float age = static_cast<float>(animation.releaseAge - 1) / EponaKickRecoveryTicks;
         const float settle = EponaKickEase(std::clamp(age, 0.0f, 1.0f));
         PoseEponaHindKick(EponaRig(f), joints, 0.5f + 0.5f * settle, 0.0f, 1.0f - settle);
+    } else if (f.kit->id == TESS_RECRUIT_EPONA && sample.clip == f.kit->strike &&
+               (f.windup || animation.releaseClip)) {
+        PoseEponaForelegs(f, joints);
     }
     f.pose = sample.clip;
     animation.grip = sample.grip;
