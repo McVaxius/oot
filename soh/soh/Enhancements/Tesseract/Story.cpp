@@ -987,7 +987,11 @@ bool GreetAfterAgeChange(PlayState* play, Player* player) {
         }
         greeting = &line;
         speaker->shape.rot.y = speaker->yawTowardsPlayer;
-        Message_StartTextbox(play, AgeGreeting, speaker);
+        // Native Talk owns the dismiss input. A bare textbox also lets A pull the sword at the pedestal.
+        const u16 previousText = speaker->textId;
+        speaker->textId = AgeGreeting;
+        Player_StartTalking(play, speaker);
+        speaker->textId = previousText;
         return true;
     }
     return false;
