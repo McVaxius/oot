@@ -93,6 +93,7 @@ class Header:
     rooms: list = field(default_factory=list)
     alternates: list = field(default_factory=list)
     cutscene: str = ""
+    collision: str = ""
 
 
 def skip_mesh(reader):
@@ -145,6 +146,8 @@ def read_header(key, data):
             name = reader.string()
             if cmd == 0x17:
                 result.cutscene = name
+            else:
+                result.collision = name
         elif cmd == 0x0A:
             skip_mesh(reader)
         elif cmd == 0x02:
@@ -718,8 +721,21 @@ def archive_dispositions(root, gaps, headers):
             record.update(entrance=base, entrance_spawn=spawn, entrance_symbol=route,
                           authored_exit_headers=sorted(exit_headers[base]))
             record["gate"] = "spawn-slot-absent-in-selected-header"
-            if route == "ENTR_HYRULE_CASTLE_4":
-                record["gate"] = "guard-capture-uses-child-castle-layers"
+            if route == "ENTR_HYRULE_CASTLE_4" and key == "SCENE_OUTSIDE_GANONS_CASTLE":
+                castle = "SCENE_HYRULE_CASTLE"
+                child = headers_by_symbol[scene_keys[castle]]
+                day = select_header(headers, child, 0, set())
+                night = select_header(headers, child, 1, set())
+                if all(header and spawn < len(header.entrances) for header in (day, night)):
+                    start, room = day.entrances[spawn]
+                    if (night.entrances[spawn] == (start, room)
+                            and start < min(len(day.starts), len(night.starts))
+                            and room < min(len(day.rooms), len(night.rooms))
+                            and day.starts[start] == night.starts[start]):
+                        record.update(status="alternate-layer-resolved",
+                                      gate="guard-capture-uses-child-castle-layers",
+                                      available_scene=castle, available_age="child",
+                                      available_layers=[0, 1], room=room, position=day.starts[start][1:4])
             if kind == "unmapped-entrance-spawn" and layer < 2 and route in adult_routes:
                 for adult_layer in (2, 3):
                     header = select_header(headers, headers_by_symbol[scene_keys[key]], adult_layer, set())
@@ -736,6 +752,39 @@ def archive_dispositions(root, gaps, headers):
                               room=room, position=header.starts[start][1:4])
         records.append(record)
     return records
+
+
+def link_gap_exit_surfaces(archive, gaps, headers):
+    """Check which authored exit slots are actually selected by collision."""
+    remaining = defaultdict(list)
+    for gap in gaps:
+        if gap["status"] == "unresolved" and gap.get("authored_exit_headers"):
+            remaining[gap["entrance"]].append(gap)
+    for header in headers.values():
+        if not header.collision or not remaining.keys() & set(header.exits):
+            continue
+        data = archive.read(header.collision)
+        if data[:12] != b"\0\0\0\0LOCO\0\0\0\0":
+            raise ArchiveFormatError("expected a little-endian OCOL v0 resource")
+        reader = Reader(data)
+        reader.take(12)  # Collision bounds.
+        reader.take(reader.count() * 6)  # Vertex positions.
+        polygon_types = Counter(reader.unpack("<H14x")[0] for _ in range(reader.count()))
+        exits = Counter()
+        for index in range(reader.count()):
+            _, surface = reader.unpack("<II")
+            exit_index = (surface >> 8) & 0x1F
+            if exit_index and polygon_types[index]:
+                exits[exit_index] += polygon_types[index]
+        for index, entrance in enumerate(header.exits, 1):
+            if entrance not in remaining or not exits[index]:
+                continue
+            evidence = {"header": header.key.rsplit("/", 1)[-1],
+                        "collision": header.collision.rsplit("/", 1)[-1],
+                        "exit_index": index, "polygon_count": exits[index]}
+            for gap in remaining[entrance]:
+                gap["gate"] = "collision-exit-without-authored-landing"
+                gap.setdefault("authored_exit_surfaces", []).append(evidence)
 
 
 def cutscene_cases(root, keys, headers):
@@ -826,8 +875,10 @@ def catalog(o2r, root=ROOT):
     root = Path(root)
     with ZipFile(o2r) as archive:
         headers, cutscenes = load_scene_assets(archive)
-    categories, spawn_sites, registered = source_index(root)
-    placements, coverage, missing = stock_cases(root, headers, actor_entries(root), categories)
+        categories, spawn_sites, registered = source_index(root)
+        placements, coverage, missing = stock_cases(root, headers, actor_entries(root), categories)
+        gaps = archive_dispositions(root, missing, headers)
+        link_gap_exit_surfaces(archive, gaps, headers)
     annotate_variants(root, placements)
     for record in spawn_sites:
         actor = record["actor"]
@@ -844,7 +895,6 @@ def catalog(o2r, root=ROOT):
     cutscene = cutscene_cases(root, cutscenes, headers)
     triggers = cutscene_triggers(root, cutscene)
     link_cutscene_source(root, cutscene)
-    gaps = archive_dispositions(root, missing, headers)
     authored_story = {(r["scene"], r["room"], r["header"], r["source"], r["index"]) for r in stock_story}
     setup_counts = Counter("cutscene" if r["layer"] >= 4 else r["age"] for r in stock_story)
     summary = {
