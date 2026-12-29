@@ -8,9 +8,23 @@
 
 **Gameplay guide delivered.** The [98-second guide](docs/tesseract-milestone3/00l-Campaign-guide.mp4) and [README gallery](README.md#gameplay) show the inventory, all eight equipment slots, a sword swap, the resulting Stats totals, gambits and other campaign features. The [fresh Stats comparison](docs/tesseract-plan-3.md#stats-layout-correction) uses the corrected layout.
 
-**Individual review** · The README gallery is complete (100%). All 59 forms have a readable first movement view (100%). [Watch the five Gorons, party turns, opposite heroes and both unlocked Navi forms](docs/tesseract-milestone3/00m-Turns-and-rolls.mp4) or [check Mido and the Poe Collector on their own](docs/tesseract-milestone3/00n-Footwork.mp4). The [latest 12 Lake Hylia fights](docs/tesseract-milestone3/00o-Lake-encounters.mp4) bring the total to 47 of 649 action cases reviewed (7.2%). Of those, 40 have a readable result (6.2% of all cases). The pond owner, adult Ruto, adult Sheik and the Poe Collector still need clearer evidence. Both Gerudo attendants and the freed Skulltula family member need visual corrections. The [review records](docs/tesseract-plan-3.md#individual-review-records) retain partial views and problems alongside follow-ups.
+**Individual review** · The [review records](docs/tesseract-plan-3.md#individual-review-records) count each form and action once. The [equipment comparisons](docs/tesseract-plan-3.md#equipment-during-level-10-and-25-actions) show why a saved loadout and a readable attack need separate checks.
 
-**Remaining work** · Review the other actions and movement contexts, including slopes, stance changes and conditional effects. Check equipment across all eight slots and visit the story appearances. The 4,106,019 ordered base loadouts across forms share many visible props. The 155 predicted idle groups still need checks in motion. The story inventory has 2,542 stock contexts and 224 campaign cases. Recheck repairs on Windows and Linux. A reliable end date depends on how many combinations render differently in play and how many actions need special setups.
+| Category | Evidence | Coverage |
+| --- | ---: | ---: |
+| README gameplay gallery | Published in the development branch | 100% |
+| Forms with a readable movement view | 59 / 59 | 100% |
+| Readable Basic attacks | 59 / 59 | 100% |
+| Readable Signature techniques | 36 / 55 | 65.5% |
+| Readable automatic ally Bursts | 31 / 55 | 56.4% |
+| Endgame actions reviewed | 197 / 649 | 30.4% |
+| Endgame actions with a readable result | 152 / 649 | 23.4% |
+| Recorded starting loadouts by form | 90 / 4,106,019 | 0.0022% |
+| Predicted idle prop groups with a recorded input | 87 / 155 | 56.1% |
+| Readable stock story contexts | 25 / 2,540 | 0.98% |
+| Authored placements represented by those views | 25 / 1,091 | 2.29% |
+
+**Remaining work** · Of the 649 actions, 452 still need a first review and 45 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The Windows and Linux [build jobs](https://github.com/McVaxius/oot/actions/runs/52581823293) passed for `dc6b8b05d`. The new comparisons ran on Windows. Linux gameplay still needs a check on that revision or its successor. The remaining special setups and equipment comparisons make a finish date uncertain.
 
 Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
 

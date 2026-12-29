@@ -172,6 +172,34 @@ The two Malon clips after 0:22 are controls. No ally was slowed, so neither age 
 
 The fishing pond cameras faced the sign. The shooting gallery operator appeared in both age views, but the room places a controller that creates the operator separately. Those visits and the house views without a clear actor match receive no placement credit.
 
+#### Equipment during level 10 and 25 actions
+
+All 20 saves matched the starting gear across the eight slots. The comparisons use a single enabled attack rule. The recordings show what the ally actually carried through the action, which can differ from the weapon selected in Gear.
+
+[Opening Strike · 0:29](tesseract-milestone3/00zq-Opening-strikes.mp4) compares Talon with the Trailkeeper Shield, Ingo and the Gerudo Guard with the Scout Spear, the Hyrule Guard with his joining weapon and the diving instructor with the Scout Spear. At 0:18 watch the Guard bring the spear upright after contact.
+
+[Five Guard Hammer swings and a control · 0:34](tesseract-milestone3/00zr-Hammer-gear.mp4) shows the same weapon on [Darunia’s son](tesseract-milestone3/Stills/00zr-Hammer-gear-m11son.png), Rolling Goron, Medigoron and both carpenters. Each earned 12 Power and 2 XP. At 0:28 Biggoron rolls and stands again. [Guard Sweep requires two enemies](../soh/soh/Enhancements/Tesseract/Companions.cpp#L3310). The single target makes this a movement and gear check only.
+
+[Blades and shields · 0:29](tesseract-milestone3/00zs-Blades-and-shields.mp4) keeps the obstructed views of Mido, the Know-It-All Brother and the training attendant alongside Impa’s two clearer attacks. Compare the [Scout Blade and shield](tesseract-milestone3/Stills/00zs-Blades-and-shields-m11impaflank.png) with the Field Sword and Parry Knife at 0:23.
+
+[Pinning Arrow, Ground Slam and Water Burst · 0:23](tesseract-milestone3/00zt-Pins-and-water.mp4) shows Saria using her bow with a Parry Knife equipped. Darunia raises the hammer, strikes and rolls back with the Kite Shield. Ruto carries the Water Tether at both ages, with the Prism Focus as an adult and the Reed Buckler as a child. Each used 6 Mana. Both casts produced a visible reaction while the enemy kept its full health bar.
+
+#### Ranged attacks and follow-ups
+
+[Opening Strike at range · 0:34](tesseract-milestone3/00zu-Casts-and-arrows.mp4) opens with Fado and the archery attendant. The [Scrub’s dialogue](tesseract-milestone3/Stills/00zu-Casts-and-arrows-m12scrub.png) overlaps the release. The Fishing Pond Owner casts as the Tektite jumps and earns no Power.
+
+[Close contact · 0:40](tesseract-milestone3/00zv-Field-contact.mp4) includes both ages of Epona, Richard, the owl, Pierre, the freed family member and the Stalfos challenger. Watch [Pierre’s turn](tesseract-milestone3/Stills/00zv-Field-contact-m12pierre.png) at 0:25 and the challenger’s raised sword at 0:36. Both horses earned Power, but their bodies obscure the first strike.
+
+[Forest Temple and lake · 0:29](tesseract-milestone3/00zw-Forest-and-lake.mp4) shows two different attacks on the Floormaster. The second sets it on fire. Neither view keeps the caster in frame through recovery. At 0:11 the Shopkeeper puts a ward on Link. Adult Malon attacks with a Scout Spear and young Malon brings the Ranch Crook. Both have a Reed Buckler.
+
+[Two Feint Strike controls · 0:11](tesseract-milestone3/00zx-Feint-controls.mp4) show Sheik and child Zelda waiting. Their only rule asks for a follow-up that [requires a prior feint on the same target](../soh/soh/Enhancements/Tesseract/Companions.cpp#L2071). Both saves show 0 Power and 0 XP. These are equipment and positioning records. The attacks remain untested.
+
+#### A seated pose in the right place
+
+The [tent entrance](tesseract-milestone3/Stills/classic-tent-wide.jpg) and [door angle](tesseract-milestone3/Stills/classic-tent-door.jpg) show the four rescued carpenters in red, pale blue, green and purple. The blue and purple carpenters sit on the rug. Compare the traveling fighters at 0:17 in [Hammer gear](tesseract-milestone3/00zr-Hammer-gear.mp4). They approach on foot, attack standing and turn back. The tent visit used a Classic save with all four rescue flags set.
+
+At the same guardhouse entrance, [child Link finds a sentry among the pots](tesseract-milestone3/Stills/classic-guardhouse-sentry.jpg) and [adult Link meets the Poe Collector](tesseract-milestone3/Stills/classic-guardhouse-collector.jpg). Other visits show the [mask seller greeting Link](tesseract-milestone3/Stills/classic-masks-counter.jpg), the [bowling attendant asleep](tesseract-milestone3/Stills/classic-bombchu-nap.jpg), [Talon waking at the ranch](tesseract-milestone3/Stills/classic-ranch-talon.jpg) and the [cursed father speaking](tesseract-milestone3/Stills/classic-spider-talk.jpg). The mask and ranch visits used the corresponding story flags. The [musician](tesseract-milestone3/Stills/classic-windmill-stairs.jpg), [chest game attendant](tesseract-milestone3/Stills/classic-chest-seller.jpg) and [pond owner](tesseract-milestone3/Stills/classic-pond-desk.jpg) need closer views.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
