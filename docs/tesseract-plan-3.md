@@ -304,6 +304,20 @@ Compare [adult Link](tesseract-milestone3/Gameplay/adult-epona.webp) and [child 
 
 The [README gallery](../README.md#gameplay) uses 41 inline animations. Each opens a still image. The [longer campaign guide](tesseract-milestone3/00l-Campaign-guide.mp4) and earlier comparisons remain available here.
 
+#### Improved Attack after the personal trial
+
+All 22 forms with Improved Attack used a level 100 fighter who had cleared the personal trial and earned its upgrade. Mastery was off. Each began at zero Power with a single attack rule. All 22 ended with 12 Power. Thirteen views show a readable motion and result. Nine remain partial. In particular, the Pond Owner leaves the camera view, and the Wandering Poe’s first flash leaves a full bar.
+
+| Windows recordings at `66a907626` | What to look for |
+| --- | --- |
+| [Guards and Dampé](tesseract-milestone3/02k-Improved-Attack-guards.mp4) | Compare the diving instructor’s spear sweep with the archery attendant’s quick release. Dampé’s shield hides much of his motion. |
+| [Footwork](tesseract-milestone3/02l-Improved-Attack-footwork.mp4) | The Stalfos draws back, plants and cuts low. The Tektite hides the Know-It-All Brother. |
+| [Rolls and kicks](tesseract-milestone3/02m-Improved-Attack-rolls.mp4) | The Rolling Goron misses the jump and connects after landing. This earlier adult Epona take predates the size correction. |
+| [Ranged attacks](tesseract-milestone3/02n-Improved-Attack-casts.mp4) | Compare the Mask Salesman’s wide arm movement with the shorter gestures. |
+| [Animals and spirits](tesseract-milestone3/02o-Improved-Attack-night.mp4) | Overlap, distance and camera turns keep all four views partial. |
+
+All five reels decoded through the last frame. Each case has a [still](tesseract-milestone3/Stills/) and its own [timing, starting equipment and limitation](tesseract-milestone3/combat.csv).
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
