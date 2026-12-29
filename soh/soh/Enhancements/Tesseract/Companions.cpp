@@ -552,6 +552,12 @@ enum class StrikeBearing : u8 { Unknown, Melee, Projectile };
 
 struct FighterAnimation {
     const char* releaseClip;
+    struct {
+        u64 recipients;
+        u32 frame;
+        s8 room;
+        RecruitAidKind kind;
+    } aid;
     Vec3f moveStart;
     Vec3s heroMorph[PLAYER_LIMB_MAX];
     float loopFrame, stridePhase, strideAmount;
@@ -5277,6 +5283,7 @@ void ReleaseFieldSupport(PlayState* play, Fighter& f, const RecruitAidCast& cast
             Spark(play, aid.ally->focus.pos, f.kit->color);
         }
         if (!helped) return;
+        f.animation.aid = { helped, play->gameplayFrames, play->roomCtx.curRoom.num, cast.kind };
         // Protection earns its field contribution when it actually changes a hit.
         if (!f.burst && !cast.ticks) Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
         Tesseract_TrialEvent(id, TESS_TRIAL_COMPANION_SUPPORT, f.target);
@@ -7834,6 +7841,8 @@ void Fight(PlayState* play, Fighter& f) {
                     (revive ? Tesseract_ReviveAlly(f.kit->id, f.remedyRecipient, quietLens)
                             : Tesseract_UseRedPotion(play, f.kit->id, f.remedyRecipient))) {
                     ShowRelease(f, TESS_HERO_COMBAT_REST);
+                    f.animation.aid = { 1ULL << f.remedyRecipient, play->gameplayFrames, play->roomCtx.curRoom.num,
+                                        RecruitAidKind::Potion };
                     if (!revive && !Tesseract_TrialRunning() && f.kit->id == TESS_RECRUIT_RAURU &&
                         f.remedyRecipient != TESS_RECRUIT_RAURU && f.remedyRecipient != TESS_RECRUIT_NAVI &&
                         LivingAlly(play, f.remedyRecipient) == f.target) {
@@ -9766,6 +9775,59 @@ void DrawReefBubbles() {
     }
 }
 
+// A short arc links a successful cast to each recipient. Draw it without spawning extra effects
+// so it consumes neither gameplay random numbers nor slots in the particle pool.
+void DrawSupportCast(PlayState* play, Fighter& f) {
+    const auto& aid = f.animation.aid;
+    const u32 age = play->gameplayFrames - aid.frame;
+    if (!aid.recipients || age >= 12 || aid.room != play->roomCtx.curRoom.num) return;
+
+    Color_RGBA8 color = f.kit->color;
+    switch (aid.kind) {
+        case RecruitAidKind::Tempo: color = { 255, 185, 42, 255 }; break;
+        case RecruitAidKind::Rally:
+        case RecruitAidKind::Dispatch: color = { 38, 205, 255, 255 }; break;
+        case RecruitAidKind::Remedy:
+        case RecruitAidKind::Cleanse: color = { 65, 245, 131, 255 }; break;
+        case RecruitAidKind::Potion:
+        case RecruitAidKind::TrialHeal: color = { 255, 96, 137, 255 }; break;
+        default: break;
+    }
+
+    auto* gfx = play->state.gfxCtx;
+    Gfx*& xlu = gfx->polyXlu.p;
+    const Vec3f from = Origin(f);
+    const float fade = std::min(1.0f, (12.0f - age) / 5.0f);
+    for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
+        if (!(aid.recipients & (1ULL << id))) continue;
+        Actor* ally = LivingAlly(play, id);
+        if (!ally) continue;
+        const Vec3f to = ally->focus.pos;
+        FrameInterpolation_RecordOpenChild(&aid, id);
+        Matrix_Push();
+        Gfx_SetupDL_25Xlu2(gfx);
+        gDPSetPrimColor(xlu++, 0, 0, 255, 255, 235, 240);
+        gDPSetEnvColor(xlu++, color.r, color.g, color.b, 255);
+        // Lead with a bright star, then fan out at shoulder height as the caster recovers.
+        for (int i = 0; i < 5; ++i) {
+            const float t = std::clamp((age + 3.0f - i) / 7.0f, 0.0f, 1.0f);
+            const float lift = 64.0f * t * (1.0f - t) + t * age;
+            const float size = (0.38f - 0.045f * i) * fade;
+            Matrix_Translate(from.x + t * (to.x - from.x), from.y + t * (to.y - from.y) + lift,
+                             from.z + t * (to.z - from.z), MTXMODE_NEW);
+            Matrix_ReplaceRotation(&play->billboardMtxF);
+            Matrix_Translate((i - 2) * 8.0f * t * t, 0.0f, 0.0f, MTXMODE_APPLY);
+            Matrix_RotateZ(0.27f * age + i, MTXMODE_APPLY);
+            Matrix_Scale(size, size, 1.0f, MTXMODE_APPLY);
+            gSPMatrix(xlu++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+            gSPDisplayList(xlu++, (Gfx*)gEffSparklesDL);
+        }
+        Matrix_Pop();
+        FrameInterpolation_RecordCloseChild();
+    }
+    Gfx_SetupDL_25Xlu(gfx);
+}
+
 void DrawCuccoRush(PlayState* play, Fighter& f) {
     if (!f.cuccoRush.ticks || !f.auxiliarySkel.skeleton) return;
     const auto& rush = f.cuccoRush;
@@ -9868,6 +9930,7 @@ void Draw(Actor* actor, PlayState* play) {
     }
     if (goron) Tesseract_EndGoronRollDraw();
     if (rejoining) Matrix_Pop();
+    DrawSupportCast(play, f);
     if (f.kit->id == TESS_RECRUIT_CUCCO_LADY) DrawCuccoRush(play, f);
 }
 
