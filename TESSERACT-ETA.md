@@ -4,7 +4,7 @@
 
 **Milestone 2 complete.** Link finished the rated finale twice on the same save. The game recorded one clear and awarded one Echo Pendant. Linkle then started New Game+ from a copy with Link’s clear and the same five locked rules. [Browse 12 clips and 10 stills](docs/tesseract-plan-2.md#gameplay-preview).
 
-**No required milestone checks remain.** The [plan](docs/tesseract-plan-2.md) covers 46 companions, creation rules and ranks, expanded tactics and wardrobes, 18 event placements on six routes, six recurring parties, six markets and clear history. Verification used focused checks and representative gameplay. The observations below describe the limits of that coverage. No Milestone 2 release or tag has been published.
+**[Download v0.0.0.2 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.2).** The [plan](docs/tesseract-plan-2.md) covers 46 companions, creation rules and ranks, expanded tactics and wardrobes, 18 event placements on six routes, six recurring parties, six markets and clear history. All required milestone checks are complete. The observations below describe the limits of that coverage.
 
 | Stage | Results and limits of coverage |
 | --- | --- |

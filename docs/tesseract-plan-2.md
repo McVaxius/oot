@@ -1,6 +1,6 @@
 # Tesseract Milestone 2 · Feature completion
 
-**Milestone 2 complete · December 28, 2026.** The planned features and targeted Windows and Linux checks are complete. See the [stage results and remaining observations](../TESSERACT-ETA.md), [build and gameplay evidence](#windows-and-linux-verification-so-far) and the [first Windows release](tesseract-plan.md#first-windows-release--december-27). Milestone 2 has not been published as a release.
+**Milestone 2 complete · December 28, 2026.** [Download v0.0.0.2 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.2). See the [stage results and remaining observations](../TESSERACT-ETA.md), [build and gameplay evidence](#windows-and-linux-verification-so-far) and [Milestone 1 archive](tesseract-milestone1.md).
 
 The goal is one complete campaign expansion. A player can discover all 36 additional recruits, build a party from 46 companions, meet other adventurers again, see local trade react to events, explore optional routes and carry their progress into another seeded run. The player lead is separate from the 46. All four regions are in scope from the first stage.
 

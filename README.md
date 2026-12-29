@@ -2,60 +2,105 @@
   <img src="docs/tesseract-readme.svg" width="960" alt="Ocarina of Tesseract. An action RPG total conversion built on Ship of Harkinian.">
 </p>
 
-Ocarina of Tesseract converts Nintendo 64 Ocarina of Time v1.2 into an action RPG. Play as Link or Linkle and lead a party through Hyrule. Recruit allies, set their tactics for real-time combat, and hunt named enemies for new gear. Carry your recruits into a seeded New Game+.
+Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). Recruit **46 companions** across Hyrule. Take two with you, unlock Navi as a fourth fighter, and decide how each ally responds when a battle goes wrong.
 
-[Gameplay](#gameplay) · [Milestone 2 preview](docs/tesseract-plan-2.md#gameplay-preview) · [Playing on Windows](#playing-on-windows) · [Credits](#credits)
+**[Milestone 2 · v0.0.0.2](https://github.com/McVaxius/oot/releases/tag/v0.0.0.2)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.2/Ocarina-of-Tesseract-v0.0.0.2-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.2/Ocarina-of-Tesseract-v0.0.0.2-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+
+[Gameplay](#gameplay) · [Campaign rules](#campaign-rules) · [Milestone 1 archive](docs/tesseract-milestone1.md) · [Credits](#credits)
 
 ## Gameplay
 
-### A named Wolfos in the Forest Temple
+### Calling the shot
 
-Saria and Darunia join the fight against Cindering Bramble, a named Wolfos with fire-enhanced claws, and its pack.
+One Deku Nut stuns the Blue Tektite. Watch the red bar above it. The hit comes when Link calls **Focus** and Epona turns to kick. **Regroup** brings her back.
 
 <p align="center">
-  <a href="docs/tesseract-stage6/forest-wolfos/cindering-party-party-contact.webp">
-    <img src="docs/tesseract-stage6/forest-wolfos/cindering-party-party-contact.webp" width="780" alt="Stage 6 gameplay. The party fights Cindering Bramble and its Wolfos pack in the Forest Temple.">
+  <a href="docs/tesseract-milestone2/windows-hind-kick.webp">
+    <img src="docs/tesseract-milestone2/windows-hind-kick.webp" width="680" alt="Epona turns and kicks the stunned Blue Tektite in the Water Temple, taking half its health.">
   </a>
 </p>
 
-### Child and adult Linkle
+### From a rumor to a recruit
 
-| Child Linkle | Adult Linkle |
+In Kokiri Forest, the Know-It-All Brother wants to see your timing. Raise the shield on the cue, then dodge sideways to finish his lesson.
+
+| Block on the signal | Dodge and earn a recruit |
 | --- | --- |
-| [![Child Linkle practices a sword swing in the Temple of Time.](docs/tesseract-stage6/forest-linkle/child-near-sword.webp)](docs/tesseract-stage6/forest-linkle/child-near-sword.webp) | [![Adult Linkle draws and swings her sword in a close camera view.](docs/tesseract-stage6/forest-linkle/adult-near-sword.webp)](docs/tesseract-stage6/forest-linkle/adult-near-sword.webp) |
+| [![Link raises his shield when the practice post calls for a block.](docs/tesseract-milestone2/linux-kokiri-practice-cues.webp)](docs/tesseract-milestone2/linux-kokiri-practice-cues.webp) | [![Link jumps sideways and the Know-It-All Brother joins.](docs/tesseract-milestone2/linux-kokiri-dodge.webp)](docs/tesseract-milestone2/linux-kokiri-dodge.webp) |
 
-### Party tactics in combat
+<details>
+<summary>Compare the earlier shield lesson</summary>
 
-| Impa and Nabooru close in | Sheik and Rauru attack at range |
+The old post was clear of the rocks, but the timing cue disappeared when Link got close. In the revised lesson above, the prompt stays over the post.
+
+[![The first version of the shield lesson loses its cue at close range.](docs/tesseract-milestone2/linux-kokiri-shield-lesson.webp)](docs/tesseract-milestone2/linux-kokiri-shield-lesson.webp)
+
+</details>
+
+### Orders in the field
+
+Give each ally six ordered tactics and keep up to six party presets. Take command when the fight changes. On the Trail, Linkle brings the Hyrule Guard and Zora Shopkeeper. In the Forest Temple, Link calls his allies back as the Wolfos close in.
+
+| Death Mountain Trail | Forest Temple |
 | --- | --- |
-| [![Impa and Nabooru close in on the enemy alongside the player.](docs/tesseract-stage6/forest-party/nabooru-impa-pair-live-review.webp)](docs/tesseract-stage6/forest-party/nabooru-impa-pair-live-review.webp) | [![Sheik and Rauru engage the Forest Temple pack from behind the player.](docs/tesseract-stage6/forest-party/sheik-rauru-ranged-live.webp)](docs/tesseract-stage6/forest-party/sheik-rauru-ranged-live.webp) |
+| [![Linkle, the Guard and the Shopkeeper approach Tektites on the slope.](docs/tesseract-milestone2/linux-trail-party.webp)](docs/tesseract-milestone2/linux-trail-party.webp) | [![Link calls Regroup in the middle of a Wolfos pack.](docs/tesseract-milestone2/linux-forest-regroup.webp)](docs/tesseract-milestone2/linux-forest-regroup.webp) |
 
-| Darunia with a hammer and kite shield | Navi's humanoid form |
+| Protect a traveler | Keep a charged Burst |
 | --- | --- |
-| [![Darunia fights beside Link with a hammer and kite shield in the Temple of Time.](docs/tesseract-stage6/canopy-and-hammers/darunia-guard-kite.webp)](docs/tesseract-stage6/canopy-and-hammers/darunia-guard-kite.webp) | [![Humanoid Navi joins the party in close combat against a Wolfos pack.](docs/tesseract-stage6/forest-party/navi-humanoid-humanoid-contact-review.webp)](docs/tesseract-stage6/forest-party/navi-humanoid-humanoid-contact-review.webp) |
+| [![In the Graveyard, the Guard calls for cover as the traveler loses a guard point.](docs/tesseract-milestone2/linux-graveyard-rescue.webp)](docs/tesseract-milestone2/linux-graveyard-rescue.webp) | [![Reef Bubble stays charged when the selected ally is beyond reach.](docs/tesseract-milestone2/linux-reef-bubble-range.webp)](docs/tesseract-milestone2/linux-reef-bubble-range.webp) |
+| Switch from Regroup to Focus as the traveler’s guard falls. | The Shopkeeper’s Reef Bubble stays ready if an ally is too far away. |
 
-### Named enemies in Fire Temple and Jabu-Jabu
+### Who remembers your last visit?
 
-| Frostbitten Cinderwing | Stinger of the Patient |
+Recruit the Lakeside Scientist and take him back to the lab. In Kakariko, bring the rescued carpenter and his boss together to hear their exchange.
+
+| Back at the lab | “Still have your hammer?” |
 | --- | --- |
-| [![An icy halo marks the Frostbitten Keese as it flies past Link in Fire Temple.](docs/tesseract-stage6/named-bow-followup/fire-frostbitten-continuous-wall.webp)](docs/tesseract-stage6/named-bow-followup/fire-frostbitten-continuous-wall.webp) | [![Link locks onto a named Stinger as it dives inside Jabu-Jabu.](docs/tesseract-stage6/named-bow-followup/jabu-patient-continuous-lock.webp)](docs/tesseract-stage6/named-bow-followup/jabu-patient-continuous-lock.webp) |
+| [![The recruited Scientist speaks to Linkle on her return to the lab.](docs/tesseract-milestone2/windows-scientist-revisit.webp)](docs/tesseract-milestone2/windows-scientist-revisit.webp) | [![The carpenter answers his boss as the party enters Kakariko.](docs/tesseract-milestone2/linux-carpenters.webp)](docs/tesseract-milestone2/linux-carpenters.webp) |
 
-These silent clips show gameplay from the Windows development build. Select any clip to open it at full size, or [browse the full Stage 6 gallery](docs/tesseract-stage6/).
+### Jobs, prices and hidden supplies
 
-## What changes in Ocarina of Tesseract
+Six recurring adventuring parties work routes between settlements and dungeons. A delivery can change local supplies and prices. Check the six markets before you travel, or explore six optional branches with 18 event locations.
 
-- **Party combat.** Bring up to two active recruits and unlock Navi as a fourth fighter. Set tactics for when allies attack, guard, heal, or use abilities.
-- **Stats and progression.** Each fighter has their own attributes and resistances. Level them from 1 to 100 and find gear that suits their role.
-- **Encounters and gear.** Discover 400 prefixes and suffixes across named enemies and equipment. A Towering enemy gains size and reach, while gear affixes can boost stats or change how you fight.
-- **Seeded runs.** Enter your own seed in Observed Tesseract (OTESS), or let Unobserved Tesseract (UTESS) generate one. The first campaign follows the story route. In New Game+, carry over recruits from your completed file and use Ship of Harkinian's randomizer to shuffle dungeon finds and other progression items.
+| Compare Forest and Ranch prices | Follow the Spirit Temple clue |
+| --- | --- |
+| [![The Regions menu shows stock, bundle sizes and prices in two markets.](docs/tesseract-milestone2/linux-region-prices.webp)](docs/tesseract-milestone2/linux-region-prices.webp) | [![A clue leads to a stash worth 20 rupees and 5 XP in a shuffled run.](docs/tesseract-milestone2/windows-spirit-lookout.webp)](docs/tesseract-milestone2/windows-spirit-lookout.webp) |
 
-## Playing on Windows
+These silent Windows and Linux clips open at full size when selected. [See all 12 clips and 10 screenshots](docs/tesseract-plan-2.md#gameplay-preview) or [visit the Milestone 1 gallery](docs/tesseract-milestone1.md#gameplay).
 
-Ocarina of Tesseract targets Windows and is in development.
+## Campaign rules
 
-1. Follow the [Windows build instructions](docs/BUILDING.md#windows) from this checkout, including the Git submodules.
-2. Launch the built game and supply a legally acquired, supported dump of *Ocarina of Time* for asset extraction. You can check compatibility with [Ship Equipment](https://ship.equipment/).
-3. Create a new save in Tesseract mode. Choose Link or Linkle and whether to enter or generate your seed.
+- **Choose once.** Set enemy damage, enemy health, ally recovery, supply healing and reserve XP at file creation. The defaults give **Hero (9/14)** and XP only to active fighters. Six ranks run from Cucco to Grand Sage. Rank is for display.
+- **Build your party.** Level fighters from 1 to 100, earn techniques through personal trials and use Rebirth for permanent growth. Named enemies and equipment draw from 400 prefixes and suffixes.
+- **Keep your history.** Your first campaign follows the story. New Game+ carries recruits and locked rules into a new slot with shuffled items. Finishing the same cycle twice still counts as one clear. Earlier saves keep their rules and show **Legacy**.
+
+| Link’s Original clear | Linkle’s New Game+ |
+| --- | --- |
+| [![Clears credits Link with one Original run on seed 32.](docs/tesseract-milestone2/windows-earned-clear.jpg)](docs/tesseract-milestone2/windows-earned-clear.jpg) | [![Linkle starts NG+1 with one clear and Knight 7/14 rules.](docs/tesseract-milestone2/windows-inherited-rules.jpg)](docs/tesseract-milestone2/windows-inherited-rules.jpg) |
+
+## How to play
+
+Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Time* for Nintendo 64. The campaign was tested with **NTSC 1.2**. [Check your game version](https://ship.equipment/). The downloads contain the port and its resources. You supply the original game data.
+
+| Platform | Start the game |
+| --- | --- |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.2/Ocarina-of-Tesseract-v0.0.0.2-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.2/Ocarina-of-Tesseract-v0.0.0.2-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.2-Linux-x86_64.AppImage`. Then launch it. |
+
+Follow the extraction prompt on first launch. Create a Tesseract file, pick Link or Linkle and choose **Observed Tesseract (OTESS)** to enter a seed or **Unobserved Tesseract (UTESS)** to generate one.
+
+| Action | In-game controls |
+| --- | --- |
+| Open Party, Rumors and Tactics | Pause somewhere safe, open Quest Status and press **C-Down**. |
+| Focus on your target | Lock on and press **Z + D-Pad Up**. |
+| Regroup | Press **Z + D-Pad Down**. Repeat the active order to return to Auto. |
+| Choose a Power Burst | In combat, press **Z + D-Pad Right**. |
+
+[Build from source](docs/BUILDING.md) · [Milestone 2 plan and test results](docs/tesseract-plan-2.md) · [Progress and known limitations](TESSERACT-ETA.md)
+
+## Milestone 3 · Model and animation review
+
+[Linkle’s original in-game model](docs/tesseract-milestone1.md#original-linkle-model) is the first historical reference. We’ll keep before-and-after screenshots and motion clips in this repository so you can compare each revision.
 
 ## Credits
 
