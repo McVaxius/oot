@@ -563,6 +563,8 @@ struct FighterAnimation {
     TesseractHeroCombatPose grip, releaseGrip;
     u8 mainModel, offModel, releaseAction, rejoinTicks, naviCastTicks;
     bool releaseBurst, releaseSpear, releaseSmoke, releaseLantern;
+    u8 kickReturnTicks;
+    s16 kickBearing;
 };
 
 struct Fighter {
@@ -4597,6 +4599,7 @@ constexpr EponaKickRig FoalKickRig{ 46, 32, 40, 35, 43, 1000.0f, 1000.0f };
 constexpr EponaKickRig AdultKickRig{ 47, 33, 41, 36, 44, 172.0f, 355.0f };
 constexpr float AdultEponaScale = 0.01f;
 constexpr int EponaKickRecoveryTicks = 6;
+constexpr int AdultKickReturnTicks = 8;
 
 const EponaKickRig& EponaRig(const Fighter& f) {
     return f.kit->skeleton == gEponaSkel ? AdultKickRig : FoalKickRig;
@@ -4671,6 +4674,26 @@ void PoseEponaHindKick(const EponaKickRig& rig, Vec3s* joints, float turn, float
 
 int LastFrame(const char* clip);
 int ContactFrame(const char* clip, int last);
+
+// Follow through above the point of contact before putting the rear feet down.
+// The hit itself still uses the unmodified half-turn pose on the release tick.
+void PoseAdultKickRelease(Fighter& f, Vec3s* joints) {
+    auto& visual = f.animation;
+    const int age = visual.releaseAge - 1;
+    if (age == 0) visual.kickBearing = f.actor.shape.rot.y;
+    const float land = EponaKickEase(std::clamp((age - 3) / 3.0f, 0.0f, 1.0f));
+    const float lift = EponaKickEase(std::min(age / 2.0f, 1.0f)) * (1.0f - land);
+    if (age < 4) {
+        SkelAnime_GetFrameData((AnimationHeader*)f.kit->strike, ContactFrame(f.kit->strike, LastFrame(f.kit->strike)),
+                               AdultKickRig.limbCount + 1, joints);
+    }
+    PoseEponaHindKick(AdultKickRig, joints, 0.5f, 0.0f, 1.0f - land);
+    for (const int hip : { AdultKickRig.rightHipJoint, AdultKickRig.leftHipJoint }) {
+        joints[hip].z += static_cast<s16>(std::lround(4500.0f * lift));
+    }
+    joints[1].y += visual.kickBearing - f.actor.shape.rot.y;
+    visual.kickReturnTicks = AdultKickReturnTicks;
+}
 
 Vec3f EponaKickContact(Fighter& f) {
     const auto& rig = EponaRig(f);
@@ -7304,7 +7327,11 @@ void Animate(Fighter& f, PlayState* play) {
     Vec3s* previous = hero ? animation.heroMorph : skel.morphTable;
     const int limbCount = hero ? static_cast<int>(PLAYER_LIMB_MAX) : skel.limbCount;
     constexpr int BlendTicks = 3;
-    if (!sample.blend) {
+    // The adult horse unwinds the pivot separately over the natural idle or stride.
+    if (f.windup || f.kit->skeleton != gEponaSkel || limbCount != AdultKickRig.limbCount + 1) {
+        animation.kickReturnTicks = 0;
+    }
+    if (!sample.blend || animation.kickReturnTicks) {
         animation.blendTicks = 0;
     } else if (f.pose && sample.clip != f.pose) {
         std::copy_n(joints, limbCount, previous);
@@ -7332,12 +7359,24 @@ void Animate(Fighter& f, PlayState* play) {
     if (EponaHindKick(f, f.action, f.burst) && f.windup && sample.clip == f.kit->strike) {
         const float turn = 1.0f - static_cast<float>(f.windup) / f.poseWindup;
         const float coil = std::clamp((turn - 0.3f) / 0.7f, 0.0f, 1.0f);
-        PoseEponaHindKick(EponaRig(f), joints, 0.5f * EponaKickEase(turn), EponaKickEase(coil), 0.0f);
+        const bool adult = f.kit->skeleton == gEponaSkel;
+        const float pivot = adult ? std::min(turn * 1.5f, 1.0f) : turn;
+        const float reach = adult && f.windup == 1 ? 0.32f : 0.0f;
+        PoseEponaHindKick(EponaRig(f), joints, 0.5f * EponaKickEase(pivot), EponaKickEase(coil) * (1.0f - reach), reach);
     } else if (animation.releaseClip && sample.clip == f.kit->strike &&
                EponaHindKick(f, animation.releaseAction, animation.releaseBurst)) {
-        const float age = static_cast<float>(animation.releaseAge - 1) / EponaKickRecoveryTicks;
-        const float settle = EponaKickEase(std::clamp(age, 0.0f, 1.0f));
-        PoseEponaHindKick(EponaRig(f), joints, 0.5f + 0.5f * settle, 0.0f, 1.0f - settle);
+        if (f.kit->skeleton == gEponaSkel) {
+            PoseAdultKickRelease(f, joints);
+        } else {
+            const float age = static_cast<float>(animation.releaseAge - 1) / EponaKickRecoveryTicks;
+            const float settle = EponaKickEase(std::clamp(age, 0.0f, 1.0f));
+            PoseEponaHindKick(FoalKickRig, joints, 0.5f + 0.5f * settle, 0.0f, 1.0f - settle);
+        }
+    } else if (animation.kickReturnTicks && !animation.releaseClip) {
+        const float remaining = EponaKickEase(static_cast<float>(--animation.kickReturnTicks) / AdultKickReturnTicks);
+        const s16 correction = animation.kickBearing - f.actor.shape.rot.y;
+        PoseEponaHindKick(AdultKickRig, joints, 0.5f * remaining, 0.0f, 0.0f);
+        joints[1].y += static_cast<s16>(std::lround(correction * remaining));
     } else if (f.kit->id == TESS_RECRUIT_EPONA && sample.clip == f.kit->strike &&
                (f.windup || animation.releaseClip)) {
         PoseEponaForelegs(f, joints);
