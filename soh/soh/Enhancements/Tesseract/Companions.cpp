@@ -557,7 +557,9 @@ struct FighterAnimation {
         u32 frame;
         s8 room;
         RecruitAidKind kind;
+        u8 first;
     } aid;
+    s16 aidTurn;
     Vec3f moveStart;
     Vec3s heroMorph[PLAYER_LIMB_MAX];
     float loopFrame, stridePhase, strideAmount;
@@ -5271,6 +5273,7 @@ void ReleaseFieldSupport(PlayState* play, Fighter& f, const RecruitAidCast& cast
         StartCuccoRush(play, f);
     } else {
         u64 helped = 0;
+        u8 first = TESS_RECRUIT_NONE;
         for (int i = 0; i < cast.limit; ++i) {
             const auto aid = PlanSupport(play, f, cast, helped);
             const u16 cost = i == 0 || cast.kind == RecruitAidKind::Remedy ? cast.mana : 0;
@@ -5279,11 +5282,12 @@ void ReleaseFieldSupport(PlayState* play, Fighter& f, const RecruitAidCast& cast
                 if (cost) Tesseract_RestoreMana(id, cost);
                 break;
             }
+            if (!helped) first = aid.id;
             helped |= 1ULL << aid.id;
             Spark(play, aid.ally->focus.pos, f.kit->color);
         }
         if (!helped) return;
-        f.animation.aid = { helped, play->gameplayFrames, play->roomCtx.curRoom.num, cast.kind };
+        f.animation.aid = { helped, play->gameplayFrames, play->roomCtx.curRoom.num, cast.kind, first };
         // Protection earns its field contribution when it actually changes a hit.
         if (!f.burst && !cast.ticks) Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
         Tesseract_TrialEvent(id, TESS_TRIAL_COMPANION_SUPPORT, f.target);
@@ -7320,8 +7324,31 @@ void PoseRecruitStrikeGesture(const Fighter& f, const PoseSample& sample, Vec3s*
     }
 }
 
+// Combat can keep a hostile target while the support animation faces the ally being helped.
+// Rotate the model only. Pathfinding, facing checks and the collider keep the actor's bearing.
+void UpdateSupportTurn(Fighter& f, PlayState* play) {
+    if (!ExpansionRecruit(f.kit->id) || f.kit->role != RecruitRole::Support) return;
+    auto& visual = f.animation;
+    Actor* recipient = nullptr;
+    if (f.windup) {
+        const auto cast = AidCast(f.kit->id, f.action, f.burst);
+        if (cast.kind != RecruitAidKind::None && cast.kind != RecruitAidKind::Swarm) {
+            recipient = PlanSupport(play, f, cast).ally;
+        }
+    } else if (visual.aid.recipients && visual.aid.room == play->roomCtx.curRoom.num &&
+               play->gameplayFrames - visual.aid.frame < 5 && visual.releaseClip) {
+        recipient = LivingAlly(play, visual.aid.first);
+    }
+    s16 turn = 0;
+    if (recipient && recipient != &f.actor && Actor_WorldDistXZToActor(&f.actor, recipient) > 5.0f) {
+        turn = Actor_WorldYawTowardActor(&f.actor, recipient) - f.actor.shape.rot.y;
+    }
+    Math_SmoothStepToS(&visual.aidTurn, turn, 2, 0x2800, 0x200);
+}
+
 void Animate(Fighter& f, PlayState* play) {
     auto& animation = f.animation;
+    UpdateSupportTurn(f, play);
     if (animation.naviCastTicks) --animation.naviCastTicks;
     if (f.windup || animation.releaseClip || f.guarding) animation.rejoinTicks = 0;
     if (animation.rejoinTicks) --animation.rejoinTicks;
@@ -7842,7 +7869,7 @@ void Fight(PlayState* play, Fighter& f) {
                             : Tesseract_UseRedPotion(play, f.kit->id, f.remedyRecipient))) {
                     ShowRelease(f, TESS_HERO_COMBAT_REST);
                     f.animation.aid = { 1ULL << f.remedyRecipient, play->gameplayFrames, play->roomCtx.curRoom.num,
-                                        RecruitAidKind::Potion };
+                                        RecruitAidKind::Potion, f.remedyRecipient };
                     if (!revive && !Tesseract_TrialRunning() && f.kit->id == TESS_RECRUIT_RAURU &&
                         f.remedyRecipient != TESS_RECRUIT_RAURU && f.remedyRecipient != TESS_RECRUIT_NAVI &&
                         LivingAlly(play, f.remedyRecipient) == f.target) {
@@ -9806,13 +9833,13 @@ void DrawSupportCast(PlayState* play, Fighter& f) {
         FrameInterpolation_RecordOpenChild(&aid, id);
         Matrix_Push();
         Gfx_SetupDL_25Xlu2(gfx);
-        gDPSetPrimColor(xlu++, 0, 0, 255, 255, 235, 240);
+        gDPSetPrimColor(xlu++, 0, 0, (255 + color.r) / 2, (255 + color.g) / 2, (255 + color.b) / 2, 240);
         gDPSetEnvColor(xlu++, color.r, color.g, color.b, 255);
         // Lead with a bright star, then fan out at shoulder height as the caster recovers.
         for (int i = 0; i < 5; ++i) {
             const float t = std::clamp((age + 3.0f - i) / 7.0f, 0.0f, 1.0f);
             const float lift = 64.0f * t * (1.0f - t) + t * age;
-            const float size = (0.38f - 0.045f * i) * fade;
+            const float size = (0.64f - 0.065f * i) * fade;
             Matrix_Translate(from.x + t * (to.x - from.x), from.y + t * (to.y - from.y) + lift,
                              from.z + t * (to.z - from.z), MTXMODE_NEW);
             Matrix_ReplaceRotation(&play->billboardMtxF);
@@ -9906,7 +9933,12 @@ void Draw(Actor* actor, PlayState* play) {
     } else if (ChildRuto(f)) {
         DrawChildRuto(actor, play, f);
     } else if (ExpansionRecruit(f.kit->id)) {
+        if (f.animation.aidTurn) {
+            Matrix_Push();
+            Matrix_RotateY(BINANG_TO_RAD(f.animation.aidTurn), MTXMODE_APPLY);
+        }
         DrawRecruit(actor, play, f);
+        if (f.animation.aidTurn) Matrix_Pop();
     } else if (f.kit->skeleton) {
         SelectEquipment(f);
         Gfx*& opa = play->state.gfxCtx->polyOpa.p;
