@@ -3,6 +3,11 @@
 #include "z64.h"
 
 #ifdef __cplusplus
+bool Tesseract_GoronShellWardrobe(float tuck);
+bool Tesseract_BeginGoronRollDraw(PlayState* play, const void* key, u8 recruit, float tuck, float angle,
+                                 float footLift);
+void Tesseract_EndGoronRollDraw();
+
 void Tesseract_PoseZoraEscort(SkelAnime& skeleton, float scale, float distance, float& phase, float& step);
 void Tesseract_SteadyDaruniaAlly(PlayState* play, Actor& darunia);
 void Tesseract_HeavyCheckMoved(PlayState* play, Actor& darunia, Actor& foe);

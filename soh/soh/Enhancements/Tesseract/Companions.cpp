@@ -120,6 +120,75 @@ void EnTest_OpenFirstThroughGuard(EnTest*);
 extern PlayState* gPlayState;
 }
 
+bool Tesseract_GoronShellWardrobe(float tuck) {
+    return tuck >= 0.65f;
+}
+
+bool Tesseract_BeginGoronRollDraw(PlayState* play, const void* key, u8 recruit, float tuck, float angle,
+                                 float footLift) {
+    float bodySize = 1.0f;
+    float bodyHeight = 0.0f;
+    float bodyDepth = 0.0f;
+    if (tuck > 0.0f) {
+        const auto ease = [](float t) {
+            t = std::clamp(t, 0.0f, 1.0f);
+            return t * t * (3.0f - 2.0f * t);
+        };
+        const float blend = ease((tuck - 0.30f) / 0.40f);
+        const float shellReveal = ease((blend - 0.15f) / 0.85f);
+        const bool darunia = recruit == TESS_RECRUIT_DARUNIA;
+        const float shellSize = darunia ? 1.15f : 1.0f;
+
+        // Lower the shell onto the floor using the silhouette of the stock mesh in its spin plane.
+        constexpr float support[][2] = {
+            { -1763, -735 }, { -1134, -1795 }, { 415, -2082 }, { 1725, -1519 }, { 2026, -31 },
+            { 1896, 821 }, { 1106, 1696 }, { 685, 1921 }, { -76, 1893 }, { -1241, 1416 },
+        };
+        const float sinAngle = std::sin(angle);
+        const float cosAngle = std::cos(angle);
+        float shellCenter = 0.0f;
+        for (const auto& point : support) {
+            shellCenter = std::max(shellCenter, point[1] * sinAngle - point[0] * cosAngle);
+        }
+        shellCenter *= shellSize;
+
+        auto* gfx = play->state.gfxCtx;
+        Gfx_SetupDL_25Opa(gfx);
+        Gfx*& opa = gfx->polyOpa.p;
+        Matrix_Push();
+        FrameInterpolation_RecordOpenChild(key, 0);
+        // Keep this draw through the last curled tick so interpolation can take the shell down to subpixel size.
+        const float reveal = std::max(0.0001f, shellReveal);
+        Matrix_Translate(0.0f, shellCenter * reveal, 0.0f, MTXMODE_APPLY);
+        Matrix_RotateX(angle, MTXMODE_APPLY);
+        Matrix_Scale(shellSize * reveal, shellSize * reveal, shellSize * reveal, MTXMODE_APPLY);
+        gSPMatrix(opa++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        gSPDisplayList(opa++, (Gfx*)gGoronDL_00C140);
+        if (Tesseract_GoronShellWardrobe(tuck)) Tesseract_DrawRolledWardrobe(play, recruit);
+        FrameInterpolation_RecordCloseChild();
+        Matrix_Pop();
+        if (tuck >= 1.0f) return false;
+
+        // Tuck the limbs inside the growing shell around the center of the folded body.
+        bodySize -= 0.82f * blend;
+        const float bodyCenter = darunia ? 3250.0f : 3100.0f;
+        const float bodyForward = darunia ? 350.0f : 250.0f;
+        bodyHeight = (1.0f - bodySize) * bodyCenter + blend * (shellCenter - bodyCenter) +
+                     bodySize * (1.0f - blend) * footLift;
+        bodyDepth = (1.0f - bodySize - blend) * bodyForward;
+    }
+    Matrix_Push();
+    FrameInterpolation_RecordOpenChild(key, 1);
+    Matrix_Translate(0.0f, bodyHeight, bodyDepth, MTXMODE_APPLY);
+    Matrix_Scale(bodySize, bodySize, bodySize, MTXMODE_APPLY);
+    return true;
+}
+
+void Tesseract_EndGoronRollDraw() {
+    FrameInterpolation_RecordCloseChild();
+    Matrix_Pop();
+}
+
 namespace {
 
 using TesseractGear::ArtifactEffect;
@@ -4050,41 +4119,135 @@ float OathweightPace(const Fighter& f) {
     return f.oathweight.copy ? TesseractGear::OathweightSpeed : 1.0f;
 }
 
-bool RecruitStep(PlayState* play, Fighter& f, Vec3f goal, float speed) {
-    Vec3f start = f.actor.world.pos;
-    const s16 yaw = f.actor.shape.rot.y;
-    if (!Step(play, f.actor, goal, speed)) return false;
-    if (!f.kit->bodyRadius) return true;
-
-    Vec3f end = f.actor.world.pos;
+bool RecruitStepClear(PlayState* play, Vec3f start, Vec3f end, float radius, float height) {
     const s16 travel = Math_Vec3f_Yaw(&start, &end);
-    const float radius = f.kit->bodyRadius * 0.72f;
     const float x = Math_CosS(travel) * radius;
     const float z = -Math_SinS(travel) * radius;
-    const float height = f.kit->bodyHeight * 0.7f;
-    const bool open = Clear(play, { start.x + x, start.y + height, start.z + z },
-                            { end.x + x, end.y + height, end.z + z }) &&
-                      Clear(play, { start.x - x, start.y + height, start.z - z },
-                            { end.x - x, end.y + height, end.z - z }) &&
-                      Clear(play, { end.x, end.y + 3.0f, end.z },
-                            { end.x, end.y + f.kit->bodyHeight, end.z });
-    if (open) return true;
+    const float sideY = height * 0.7f;
+    return Clear(play, { start.x + x, start.y + sideY, start.z + z },
+                 { end.x + x, end.y + sideY, end.z + z }) &&
+           Clear(play, { start.x - x, start.y + sideY, start.z - z },
+                 { end.x - x, end.y + sideY, end.z - z }) &&
+           Clear(play, { end.x, end.y + 3.0f, end.z }, { end.x, end.y + height, end.z });
+}
+
+bool RecruitStep(PlayState* play, Fighter& f, Vec3f goal, float speed) {
+    const Vec3f start = f.actor.world.pos;
+    const s16 yaw = f.actor.shape.rot.y;
+    if (!Step(play, f.actor, goal, speed)) return false;
+    if (!f.kit->bodyRadius ||
+        RecruitStepClear(play, start, f.actor.world.pos, f.kit->bodyRadius * 0.72f, f.kit->bodyHeight)) {
+        return true;
+    }
     f.actor.world.pos = start;
     f.actor.shape.rot.y = yaw;
     return false;
+}
+
+enum class FormationStep { Held, Moved, PeerBlocked };
+
+bool FormationCombatNearby(PlayState* play, Player& link) {
+    // A side step is only for quiet travel. Check the room once per obstructed step.
+    for (const auto category : { ACTORCAT_ENEMY, ACTORCAT_BOSS }) {
+        for (Actor* foe = play->actorCtx.actorLists[category].head; foe; foe = foe->next) {
+            if (!foe->init && foe->update && (foe->flags & ACTOR_FLAG_HOSTILE) &&
+                (foe->room < 0 || foe->room == play->roomCtx.curRoom.num) &&
+                Actor_WorldDistXZToActor(foe, &link.actor) < 500.0f) {
+                return true;
+            }
+        }
+    }
+    return Tesseract_FindEventTarget(play, &link.actor) != nullptr;
+}
+
+bool FormationSpacing(const Vec3f& start, const Vec3f& end, const Vec3f& peerStart, const Vec3f& peerEnd,
+                      float spacing) {
+    const Vec3f from{ start.x - peerStart.x, 0.0f, start.z - peerStart.z };
+    const Vec3f to{ end.x - peerEnd.x, 0.0f, end.z - peerEnd.z };
+    const Vec3f travel{ to.x - from.x, 0.0f, to.z - from.z };
+    const float initial = SQXZ(from);
+    const float radial = from.x * travel.x + from.z * travel.z;
+    // A companion stacked at spawn or rejoin can step out of the overlap.
+    if (initial < SQ(spacing)) return radial >= 0.0f && SQXZ(to) > initial;
+    const float length = SQXZ(travel);
+    if (length == 0.0f) return true;
+    const float closest = std::clamp(-radial / length, 0.0f, 1.0f);
+    return SQ(from.x + closest * travel.x) + SQ(from.z + closest * travel.z) >= SQ(spacing);
+}
+
+FormationStep StepInFormation(PlayState* play, Fighter& f, Player& link, Vec3f goal, float speed, bool recruit) {
+    Vec3f start = f.actor.world.pos;
+    const s16 yaw = f.actor.shape.rot.y;
+    if (!(recruit ? RecruitStep(play, f, goal, speed) : Step(play, f.actor, goal, speed))) {
+        return FormationStep::Held;
+    }
+    // Keep long-distance catch-up and flight on their existing paths.
+    if (f.kit->lift || f.actor.xzDistToPlayer > 120.0f || f.guarding || f.animation.releaseClip ||
+        link.focusActor || Tesseract_TrialRunning()) return FormationStep::Moved;
+
+    const auto& party = gSaveContext.ship.tesseract.activeParty;
+    const u8 peerId = party[party[0] == f.kit->id ? 1 : 0];
+    const Fighter* peer = peerId && peerId < TESS_RECRUIT_COUNT ? active[peerId] : nullptr;
+    if (!peer || peer == &f || LivingAlly(play, peerId) != &peer->actor || peer->kit->lift ||
+        peer->windup || peer->flight || peer->guarding || peer->follow || peer->actionStagger ||
+        peer->animation.releaseClip || Tesseract_FieldCanTarget(play, peer->target)) return FormationStep::Moved;
+
+    Vec3f peerEnd = peer->actor.world.pos;
+    Vec3f peerStart = peerEnd;
+    const float spacing = f.body.dim.radius + peer->body.dim.radius + 4.0f;
+    const bool peerMoved = peer->moving && peer->animation.following && !peer->animation.rejoinTicks;
+    Vec3f peerPrevious = peerMoved ? peer->actor.prevPos : peerEnd;
+    const float reach = spacing + Math_Vec3f_DistXZ(&start, &f.actor.world.pos) +
+                        Math_Vec3f_DistXZ(&peerPrevious, &peerEnd);
+    if (Math_Vec3f_DistXZ(&start, &peerEnd) > reach) return FormationStep::Moved;
+    if (peerMoved) {
+        // Companions update in NPC list order. Use the current sweep of a peer that already stepped.
+        for (const Actor* prior = f.actor.prev; prior; prior = prior->prev) {
+            if (prior != &peer->actor) continue;
+            peerStart = peerPrevious;
+            break;
+        }
+    }
+    const Vec3f end = f.actor.world.pos;
+    if (std::min(start.y, end.y) >= std::max(peerStart.y, peerEnd.y) + peer->body.dim.height ||
+        std::min(peerStart.y, peerEnd.y) >= std::max(start.y, end.y) + f.body.dim.height ||
+        FormationSpacing(start, end, peerStart, peerEnd, spacing) ||
+        !Clear(play, { start.x, start.y + 19.0f, start.z }, { peerEnd.x, peerEnd.y + 19.0f, peerEnd.z }) ||
+        FormationCombatNearby(play, link)) return FormationStep::Moved;
+
+    // Both allies prefer the same turn relative to their own heading, so they can pass on opposite sides.
+    constexpr s16 detours[] = { 0x2000, -0x2000, 0x3555, -0x3555, 0x4AAB, -0x4AAB };
+    const s16 heading = Math_Vec3f_Yaw(&start, &goal);
+    const float distance = Math_Vec3f_DistXZ(&start, &goal);
+    for (const s16 offset : detours) {
+        f.actor.world.pos = start;
+        f.actor.shape.rot.y = yaw;
+        const s16 direction = heading + offset;
+        const Vec3f side{ start.x + Math_SinS(direction) * distance, goal.y,
+                          start.z + Math_CosS(direction) * distance };
+        if (Step(play, f.actor, side, speed) &&
+            FormationSpacing(start, f.actor.world.pos, peerStart, peerEnd, spacing) &&
+            RecruitStepClear(play, start, f.actor.world.pos, f.body.dim.radius * 0.72f, f.body.dim.height)) {
+            return FormationStep::Moved;
+        }
+    }
+    f.actor.world.pos = start;
+    f.actor.shape.rot.y = yaw;
+    return FormationStep::PeerBlocked;
 }
 
 void Formation(PlayState* play, Fighter& f) {
     f.animation.following = true;
     Player* link = GET_PLAYER(play);
     const Vec3f goal = FormationPoint(play, f);
+    const float distance = f.actor.xzDistToPlayer;
+    const float speed = (distance > 90 ? 7.0f : 4.0f) * Tesseract_GearFootSpeed(f.kit->id);
     if (ExpansionRecruit(f.kit->id)) {
-        const float distance = f.actor.xzDistToPlayer;
-        const float speed = (distance > 90 ? 7.0f : 4.0f) * Tesseract_GearFootSpeed(f.kit->id);
-        f.moving = RecruitStep(play, f, goal, speed);
+        const FormationStep step = StepInFormation(play, f, *link, goal, speed, true);
+        f.moving = step == FormationStep::Moved;
         if (f.moving || distance < 85.0f) {
             f.blockedFormation = 0;
-        } else if (f.blockedFormation < 45) {
+        } else if (step != FormationStep::PeerBlocked && f.blockedFormation < 45) {
             ++f.blockedFormation;
         }
         if ((distance > 260.0f || f.blockedFormation == 45) &&
@@ -4098,13 +4261,12 @@ void Formation(PlayState* play, Fighter& f) {
         }
         return;
     }
-    if (f.actor.xzDistToPlayer > 260.0f && (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
+    if (distance > 260.0f && (link->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
         f.actor.world.pos = link->actor.world.pos;
         f.animation.moveStart = f.actor.world.pos;
         f.animation.rejoinTicks = RejoinPoseTicks + 1;
     }
-    const float speed = (f.actor.xzDistToPlayer > 90 ? 7.0f : 4.0f) * Tesseract_GearFootSpeed(f.kit->id);
-    f.moving = Step(play, f.actor, goal, speed * OathweightPace(f));
+    f.moving = StepInFormation(play, f, *link, goal, speed * OathweightPace(f), false) == FormationStep::Moved;
 }
 
 void MoveDuringSupport(PlayState* play, Fighter& f) {
@@ -8687,6 +8849,7 @@ const char* PartyMouth(PlayState* play, const Fighter& f) {
 
 void Equipment(PlayState* play, s32 limb, Gfx**, Vec3s*, void* ref, Gfx** gfx) {
     const auto& f = *static_cast<Fighter*>(ref);
+    if (f.animation.curl >= 0.5f) return;
     const auto grip = f.animation.grip;
     if (f.kit == &childZeldaKit && (grip == TESS_HERO_COMBAT_BOW || grip == TESS_HERO_COMBAT_BOW_DRAW)) {
         if (limb == ZeldaLeftHand) {
@@ -9435,7 +9598,7 @@ void DrawRecruit(Actor* actor, PlayState* play, Fighter& f) {
         Matrix_Pop();
     } else if (f.kit->skeleton == gMalonChildSkel) {
         Tesseract_DrawWardrobe(play, actor, id, 31.0f, 10.0f);
-    } else if (!fittedLimb) {
+    } else if (!fittedLimb && !Tesseract_GoronShellWardrobe(f.animation.curl)) {
         Tesseract_DrawWardrobe(play, actor, id, f.body.dim.height, f.body.dim.radius);
     }
     if (king) Matrix_Pop();
@@ -9557,20 +9720,9 @@ void Draw(Actor* actor, PlayState* play) {
         const float scale = 1.0f - remaining * remaining * 0.88f;
         Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
     }
-    if (HasGoronJoints(f) && f.animation.curl >= 1.0f) {
-        auto* gfx = play->state.gfxCtx;
-        Gfx_SetupDL_25Opa(gfx);
-        Gfx*& opa = gfx->polyOpa.p;
-        Matrix_Push();
-        // A rolling shell has no matching limb matrices in the upright pose.
-        FrameInterpolation_RecordOpenChild(&f.animation.rollAngle, 0);
-        Matrix_Translate(0.0f, 1700.0f, 0.0f, MTXMODE_APPLY);
-        Matrix_RotateX(f.animation.rollAngle, MTXMODE_APPLY);
-        gSPMatrix(opa++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
-        gSPDisplayList(opa++, (Gfx*)gGoronDL_00C140);
-        Tesseract_DrawRolledWardrobe(play, f.kit->id);
-        FrameInterpolation_RecordCloseChild();
-        Matrix_Pop();
+    const bool goron = HasGoronJoints(f);
+    if (goron && !Tesseract_BeginGoronRollDraw(play, &f.animation.rollAngle, f.kit->id, f.animation.curl,
+                                               f.animation.rollAngle, 0.0f)) {
         if (rejoining) Matrix_Pop();
         return;
     }
@@ -9597,9 +9749,11 @@ void Draw(Actor* actor, PlayState* play) {
         }
         func_80034BA0(play, &f.skel, TravelLimb, Equipment, actor, 255);
     }
-    if (f.kit->id != TESS_RECRUIT_NAVI && !ExpansionRecruit(f.kit->id) && !ChildRuto(f)) {
+    if (f.kit->id != TESS_RECRUIT_NAVI && !ExpansionRecruit(f.kit->id) && !ChildRuto(f) &&
+        !Tesseract_GoronShellWardrobe(f.animation.curl)) {
         Tesseract_DrawWardrobe(play, actor, f.kit->id, f.body.dim.height, f.body.dim.radius);
     }
+    if (goron) Tesseract_EndGoronRollDraw();
     if (rejoining) Matrix_Pop();
     if (f.kit->id == TESS_RECRUIT_CUCCO_LADY) DrawCuccoRush(play, f);
 }

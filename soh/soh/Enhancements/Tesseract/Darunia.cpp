@@ -11,7 +11,6 @@
 #include <cmath>
 
 #include "soh/ActorDB.h"
-#include "soh/frame_interpolation.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/ShipInit.hpp"
@@ -21,7 +20,6 @@ extern "C" {
 #include "objects/object_du/object_du.h"
 #include "objects/object_gi_hammer/object_gi_hammer.h"
 #include "objects/object_gi_shield_2/object_gi_shield_2.h"
-#include "objects/object_oF1d_map/object_oF1d_map.h"
 #include "src/overlays/actors/ovl_En_Test/z_en_test.h"
 #include "src/overlays/actors/ovl_En_Wf/z_en_wf.h"
 Gfx* func_80034B28(GraphicsContext* gfxCtx);
@@ -590,7 +588,8 @@ void UpdateTravelPose(Darunia& darunia, bool canRoll) {
     darunia.rollTuck = std::clamp(darunia.rollTuck + (fast ? 0.25f : -0.25f), 0.0f, 1.0f);
     if (darunia.rollTuck == 1.0f) {
         darunia.rollAngle += static_cast<u16>(step * (32768.0f / (M_PI * RollRadius)));
-    } else {
+    } else if (darunia.rollTuck == 0.0f) {
+        // Hold the last forward spin while the rolling shell contracts during recovery.
         darunia.rollAngle = 0;
     }
 }
@@ -1245,7 +1244,7 @@ HammerPose SwingPose(const Darunia& d, bool forge) {
     return BlendHammer(settle, ready, (frame - settleFrame) / (SwingRecovery - settleFrame));
 }
 
-void FitEquipment(DrawEquipment& draw) {
+void FitEquipment(DrawEquipment& draw, float spring) {
     const auto& d = draw.darunia;
     const auto* main = TesseractGear::Worn(TESS_RECRUIT_DARUNIA, TESS_MAIN_HAND);
     const auto* off = TesseractGear::Worn(TESS_RECRUIT_DARUNIA, TESS_OFF_HAND);
@@ -1259,7 +1258,6 @@ void FitEquipment(DrawEquipment& draw) {
     draw.rootPosition = d.joints[0];
     draw.rootRotation = d.joints[Root];
     const float tuck = d.rollTuck;
-    const float spring = d.uncurling ? tuck * (1.0f - tuck) * 2900.0f : 0.0f;
     draw.rootPosition.y += static_cast<s16>(spring - 1760.0f * tuck);
     draw.rootRotation.x += static_cast<s16>(0x1A00 * tuck);
     draw.hideEquipment = tuck >= 0.5f;
@@ -1379,27 +1377,19 @@ void Draw(Actor* actor, PlayState* play) {
     auto& darunia = *reinterpret_cast<Darunia*>(actor);
     auto* gfx = play->state.gfxCtx;
     Gfx*& opa = gfx->polyOpa.p;
-    if (darunia.rollTuck == 1.0f) {
-        Gfx_SetupDL_25Opa(gfx);
-        Matrix_Push();
-        FrameInterpolation_RecordOpenChild(&darunia.rollAngle, 0);
-        Matrix_Translate(0.0f, 100.0f * RollRadius, 0.0f, MTXMODE_APPLY);
-        Matrix_RotateX(BINANG_TO_RAD(static_cast<s16>(darunia.rollAngle)), MTXMODE_APPLY);
-        Matrix_Scale(RollRadius / 20.0f, RollRadius / 20.0f, RollRadius / 20.0f, MTXMODE_APPLY);
-        gSPMatrix(opa++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
-        gSPDisplayList(opa++, (Gfx*)gGoronDL_00C140);
-        Tesseract_DrawRolledWardrobe(play, TESS_RECRUIT_DARUNIA);
-        FrameInterpolation_RecordCloseChild();
-        Matrix_Pop();
-        return;
-    }
+    const float tuck = darunia.rollTuck;
+    const float spring = darunia.uncurling ? tuck * (1.0f - tuck) * 2900.0f : 0.0f;
+    // The folded native heels extend below the planted plane as the skeleton tilts.
+    const float footLift = tuck * (2400.0f - 500.0f * tuck) - spring;
+    if (!Tesseract_BeginGoronRollDraw(play, &darunia.rollAngle, TESS_RECRUIT_DARUNIA, tuck,
+                                      BINANG_TO_RAD(static_cast<s16>(darunia.rollAngle)), footLift)) return;
     const bool blink = !darunia.swinging && (play->gameplayFrames + 72) % 113 < 2;
     gSPSegment(opa++, 0x08, (uintptr_t)(blink ? gDaruniaEyeShutTex : gDaruniaEyeOpenTex));
     gSPSegment(opa++, 0x09, (uintptr_t)gDaruniaMouthSeriousTex);
     gSPSegment(opa++, 0x0A, (uintptr_t)gDaruniaNoseSeriousTex);
     DrawEquipment equipment{ darunia };
     Matrix_Get(&equipment.base);
-    FitEquipment(equipment);
+    FitEquipment(equipment, spring);
     Gfx_SetupDL_25Opa(gfx);
     gDPPipeSync(opa++);
     gDPSetEnvColor(opa++, 0, 0, 0, 255);
@@ -1407,10 +1397,13 @@ void Draw(Actor* actor, PlayState* play) {
     gSPSegment(opa++, 0x0C, reinterpret_cast<uintptr_t>(func_80034B28(gfx)));
     opa = SkelAnime_DrawFlex(play, darunia.skeleton.skeleton, darunia.skeleton.jointTable,
                             darunia.skeleton.dListCount, DrawPose, DrawHandItem, &equipment, opa);
-    Matrix_Push();
-    Matrix_Translate(0.0f, static_cast<float>(equipment.rootPosition.y - darunia.joints[0].y), 0.0f, MTXMODE_APPLY);
-    Tesseract_DrawWardrobe(play, actor, TESS_RECRUIT_DARUNIA, 58.0f, 20.0f);
-    Matrix_Pop();
+    if (!Tesseract_GoronShellWardrobe(tuck)) {
+        Matrix_Push();
+        Matrix_Translate(0.0f, static_cast<float>(equipment.rootPosition.y - darunia.joints[0].y), 0.0f, MTXMODE_APPLY);
+        Tesseract_DrawWardrobe(play, actor, TESS_RECRUIT_DARUNIA, 58.0f, 20.0f);
+        Matrix_Pop();
+    }
+    Tesseract_EndGoronRollDraw();
 }
 
 void EnsureDarunia() {
