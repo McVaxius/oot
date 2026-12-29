@@ -107,7 +107,12 @@ Six optional dungeon branches contain 18 event locations. At the Spirit Temple l
 | Darunia’s Hammer Strike | Two carpenters on foot |
 | --- | --- |
 | [![Darunia brings the hammer down at Lake Hylia.](docs/tesseract-milestone3/Gameplay/hammer-strike.png)](docs/tesseract-milestone3/Gameplay/hammer-strike.webp) | [![The two carpenters stand and turn together on the Temple floor.](docs/tesseract-milestone3/Stills/00f-Standing-and-rolling-buildersb.png)](docs/tesseract-milestone3/00f-Standing-and-rolling.mp4) |
-| [Gorons rolling to catch up](docs/tesseract-milestone3/00f-Standing-and-rolling.mp4#t=33) | [The carpenters attack](docs/tesseract-milestone3/00h-From-the-workshop.mp4) |
+| [All five Gorons rolling to catch up](docs/tesseract-milestone3/00m-Turns-and-rolls.mp4) | [The carpenters attack](docs/tesseract-milestone3/00h-From-the-workshop.mp4) |
+
+| Darunia’s son uses Guard Roll | Navi in her humanoid form |
+| --- | --- |
+| [![Darunia's son rolls into a Blue Tektite at Lake Hylia.](docs/tesseract-milestone3/Combat/18-guard-roll.png)](docs/tesseract-milestone3/Combat/18-guard-roll.webp) | [![Navi flying behind Linkle in the Temple of Time.](docs/tesseract-milestone3/Stills/00m-Turns-and-rolls-navi4-tall.png)](docs/tesseract-milestone3/00m-Turns-and-rolls.mp4#t=60.75) |
+| [See the roll and recovery](docs/tesseract-milestone3/Combat/18-guard-roll.webp) | [Compare compact and humanoid Navi](docs/tesseract-milestone3/00m-Turns-and-rolls.mp4#t=60.75) |
 
 | Climbing Death Mountain Trail | Travelling with the Lakeside Scientist |
 | --- | --- |

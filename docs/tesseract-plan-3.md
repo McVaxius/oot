@@ -28,6 +28,12 @@ The campaign guide retains the original Stats page from `ec122aa8d`. Its bottom 
 
 A family review sets the direction. A passing result needs evidence for the exact character, form, action, equipment and context tested. The earlier sample results below keep their original scope.
 
+### What passes
+
+Judge the action at **normal speed and ordinary camera distance**. A viewer should recognize the fighter, see the preparation, understand what happened and see the fighter recover. A walk needs a believable stride. A heavy blow needs a clear windup and follow-through. A brief cast can be quick if the gesture and effect still read together. The game must apply the intended result at a believable point in the action.
+
+Accept a hidden weapon tip, a little cloth clipping or a short overlap that takes a freeze-frame to notice. Use individual frames to investigate a suspected problem. Stop minor adjustments as soon as the action reads clearly, with **at most three rounds of changes and review per issue**. Record any residual rough edge. A missing attack, sliding seated actor, persistent body intersection, misleading hit, lost gear or broken gameplay remains open. An obstructed view is inconclusive if it hides the action itself.
+
 | Order | What to do | What counts |
 | --- | --- | --- |
 | 1 | Refresh the front page | Record the running development build, including inventory, equipment, Stats, gambits and the other campaign systems. Keep release controls and historical examples labeled. |
@@ -40,7 +46,50 @@ A family review sets the direction. A passing result needs evidence for the exac
 | 8 | Repair and retake | Keep the original view. After a change, match the camera and action and recheck every affected character. Record remaining defects and blocked views. |
 | 9 | Reconcile and retest | Reconcile all cases with the evidence, then verify the resulting Windows and Linux builds in gameplay. Keep outstanding cases visible. A successful build alone closes no visual cases. |
 
+### Individual review records
+
+[Movement observations](tesseract-milestone3/movement.csv) · [Attack observations](tesseract-milestone3/combat.csv) · [Individual attack clips and screenshots](tesseract-milestone3/Combat/)
+
+Each row records the build or development period, form, recording, time range, visible action and limitation. **Observed** means the stated behavior reads clearly. **Partial** means an important part is unclear. **Issue** marks a visible problem for comparison after a change. Keep the earlier result when adding a new take. Count each form or action once for coverage even if several clips show it. A saved Power or XP change can establish an outcome while the weapon or projectile is hidden.
+
+| Inventory | What the count measures | What still needs testing |
+| --- | --- | --- |
+| [Forms](../scripts/tesseract_forms.py) | 59 forms spanning both playable leads, their opposite heroes and the rest of the roster. Another 27 conditional draw paths sit under those forms. | Check individual views, stances, weapons, wardrobe pieces, terrain and transitions. |
+| [Actions](../scripts/tesseract_actions.py) | 174 form and action pairs at level 1 and 649 with the highest progression each form permits. The two sets overlap. The latter includes 403 attacks, 50 actions that can attack or support, 13 control actions and 28 modifiers. | Watch preparation, contact or effect and recovery. Distinguish conditional releases and shared actions. |
+| [Equipment](../scripts/tesseract_loadouts.py) | 1,050,634 ordered base loadouts by fighter ID, or 4,106,019 across the forms. Distinct copies can occupy both accessory positions. Some loadouts produce the same visible props at rest. | Verify actual combinations. The 155 predicted idle prop groups do not establish visual equivalence during motion. The 7,781 possible rolled copies at rules version 190 describe generation branches. Individual seed reachability and simultaneous ownership remain separate questions. |
+| [Story](../scripts/tesseract_appearances.py) | The NTSC 1.2 archive yielded 1,091 authored placements in 2,542 scene, age or cutscene contexts. Another 224 cases come from the campaign source. All 179 cutscene scripts and 29 dynamic spawn sites now have source references. | Visit the scenes, identify which candidates actually spawn and investigate the remaining 18 archive references. Several contexts can refer to one appearance. |
+
+The [campaign guide](#gameplay-guide) shows how to set up the party. All 59 forms have at least one readable movement view. The [individual side views](tesseract-milestone3/00n-Footwork.mp4) show Mido’s wide steps and the Poe Collector’s short stride below the cloak. A turn on level ground gives no evidence for a slope, mounted movement or a swim.
+
+The [Guard’s thrust](tesseract-milestone3/Gameplay/guard.webp) and target reaction read together. He also earned 24 Power and 2 XP against a [rooted Deku Baba](tesseract-milestone3/Combat/46-guard-rooted.webp). The precise spear point is hidden in both takes.
+
+**Gambit example.** Rolling Goron had 100 Power and only a Burst row set to Any enemy. He stayed outside his attack range and kept the full meter. With Basic below the same Burst row, he approached, used [Mountain Charge](tesseract-milestone3/Combat/19-mountain-charge.webp), returned to his feet and finished with 0 Power and 2 XP. Both runs used a single Blue Tektite at Lake Hylia. Link locked on and stepped sideways without issuing a party command.
+
+#### Reproduce the counts
+
+Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, and the paired PNG dimensions for WebP clips. The second prints the exact actions and reviews for one form. The last command accepts a local, extracted NTSC 1.2 archive.
+
+```sh
+python -B scripts/tesseract_review.py
+python -B scripts/tesseract_review.py --form ruto/adult
+python -B scripts/tesseract_loadouts.py enumerate counterpart/linkle/adult --start 0 --limit 4
+python -B scripts/tesseract_loadouts.py copy-summary
+python -B scripts/tesseract_appearances.py /path/to/oot.o2r --scene SCENE_MARKET_DAY
+```
+
 ## Movement and combat comparisons
+
+**[Watch the second travel pass · 1:14](tesseract-milestone3/00m-Turns-and-rolls.mp4)** · Windows development build `285b25f99`. All eleven sequences play at normal speed. The five Gorons now fold before their shells rotate. Nearby companions step around one another during quiet travel. The switch to a shell is still quick and the Guard’s spear briefly overlaps Pierre’s hat. Both movements read clearly after one refinement round.
+
+| Earlier take | Second pass | What changed |
+| --- | --- | --- |
+| [Biggoron and Rolling Goron](tesseract-milestone3/Stills/00f-Standing-and-rolling-goronwalk.png) | [Opening roll](tesseract-milestone3/Stills/00m-Turns-and-rolls-goronwalk4.png) | Both walk first and rise at different points on the carpet. |
+| [Medigoron and Darunia](tesseract-milestone3/Stills/00f-Standing-and-rolling-rollheavy.png) | [Return to standing](tesseract-milestone3/Stills/00m-Turns-and-rolls-rollheavy4.png) | Darunia puts away his hammer to roll and carries it again on foot. |
+| [Darunia’s son and Richard](tesseract-milestone3/Stills/00f-Standing-and-rolling-smallfast.png) | [Short roll](tesseract-milestone3/Stills/00m-Turns-and-rolls-smallfast4.png) | The smaller Goron rolls alongside the dog. [Guard Roll](tesseract-milestone3/Combat/18-guard-roll.webp) shows his recovery in combat. |
+| [Ruto and Rauru](tesseract-milestone3/Stills/00g-Party-travel-magic.png) | [Crossing](tesseract-milestone3/Stills/00m-Turns-and-rolls-magic4.png) | Ruto passes in front of the orange robe without emerging through its collar. |
+| [Pierre and the Guard](tesseract-milestone3/Stills/00g-Party-travel-patrolb.png) | [Separation](tesseract-milestone3/Stills/00m-Turns-and-rolls-patrol4.png) | The Guard takes the front of the turn. The helmet and hat separate again. |
+
+The last five takes show the [adult](tesseract-milestone3/Stills/00m-Turns-and-rolls-both-adult-compact.png) and [child](tesseract-milestone3/Stills/00m-Turns-and-rolls-both-child-tall.png) Link following Linkle, [child Linkle following Link](tesseract-milestone3/Stills/00m-Turns-and-rolls-young-hero-compact.png), and Navi’s [compact](tesseract-milestone3/Stills/00m-Turns-and-rolls-navi4-compact.png) and [humanoid](tesseract-milestone3/Stills/00m-Turns-and-rolls-navi4-tall.png) flight. Each run used a separate prepared save. All eleven saves were unchanged after closing the game.
 
 Each image opens the recording it came from. Compare the carpenters’ boots as they round the carpet and the Guard’s spear just before the hit.
 

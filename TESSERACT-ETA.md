@@ -6,7 +6,15 @@
 
 [Windows and Linux](https://github.com/McVaxius/oot/actions/runs/52479938826) passed on `ec122aa8d`. The Windows tests include both directions of the Master Sword age change and a fix for the greeting input. The Linux test includes movement, a save and restart, Party and Tactics, and Zelda’s autonomous Light Arrows. The macOS job was cancelled. [Coverage and outstanding visual details](docs/tesseract-plan-3.md#technical-scope-and-milestone-4) are in the plan.
 
-**Remaining work** · Refresh the gameplay guide, enumerate the individual cases, review the recordings, repair defects and repeat affected checks on the final builds. A completion estimate needs the case count and measured review time. Release publication remains separate. Public downloads are still [v0.0.0.2](https://github.com/McVaxius/oot/releases/tag/v0.0.0.2). Milestone 4 has no scheduled date.
+**Gameplay guide delivered.** The [98-second guide](docs/tesseract-milestone3/00l-Campaign-guide.mp4) and [README gallery](README.md#gameplay) show the inventory, all eight equipment slots, a sword swap, the resulting Stats totals, gambits and other campaign features. The [fresh Stats comparison](docs/tesseract-plan-3.md#stats-layout-correction) uses the corrected layout.
+
+**Individual review** · All 59 forms have a readable first movement view. [Watch the five Gorons, party turns, opposite heroes and both unlocked Navi forms](docs/tesseract-milestone3/00m-Turns-and-rolls.mp4) or [check Mido and the Poe Collector on their own](docs/tesseract-milestone3/00n-Footwork.mp4). The first 35 of 649 action cases have footage reviewed. Of those, 32 have a readable action view. The other three need clearer evidence for the pond owner, adult Ruto and adult Sheik. The [review records](docs/tesseract-plan-3.md#individual-review-records) retain partial views and problems alongside follow-ups.
+
+**Remaining work** · Review the other actions and movement contexts, including slopes, stance changes and conditional effects. Check equipment across all eight slots and visit the story appearances. The 4,106,019 ordered base loadouts across forms share many visible props. The 155 predicted idle groups still need checks in motion. The story inventory has 2,542 stock contexts and 224 campaign cases. Recheck repairs on Windows and Linux. A reliable end date depends on how many combinations render differently in play and how many actions need special setups.
+
+Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
+
+Release publication remains separate. Public downloads are still [v0.0.0.2](https://github.com/McVaxius/oot/releases/tag/v0.0.0.2). Milestone 4 has no scheduled date.
 
 ## Milestone 2 · December 28, 2026
 
