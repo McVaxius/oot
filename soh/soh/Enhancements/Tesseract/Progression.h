@@ -105,7 +105,6 @@ void Tesseract_TrialFeint(Actor* foe, Actor* fighter);
 bool Tesseract_TrialProjectile(const Collider* attack);
 bool Tesseract_TrialAttackMissed(const Collider* attack, const Collider* receiver);
 bool Tesseract_TrialAllowsReceiver(const Collider* attack, const Collider* receiver);
-bool Tesseract_TrialInput(PlayState* play, Input* input);
 void Tesseract_TrialHoverStrip(Actor* fighter, const Vec3f& landing);
 bool Tesseract_TrialOnStrip(const Actor* fighter, const Vec3f& position);
 #endif

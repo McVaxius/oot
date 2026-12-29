@@ -172,6 +172,18 @@ void Tesseract_DefaultCampaign(TesseractCampaign* out, u8 lead, u8 outfit) {
 void Tesseract_InitCampaign(u8 lead, u8 outfit) {
     gSaveContext.ship.tesseractEnabled = true;
     Tesseract_DefaultCampaign(&gSaveContext.ship.tesseract, lead, outfit);
+    // Install the extra priority only on creation. Loading old files and inheriting NG+ keep saved rows intact.
+    auto& campaign = gSaveContext.ship.tesseract;
+    for (u8 id = TESS_RECRUIT_RAURU; id < TESS_RECRUIT_COUNT; ++id) {
+        for (int row = TESS_TACTIC_ROWS - 1; row > 0; --row) {
+            campaign.tactics[id][row] = campaign.tactics[id][row - 1];
+            campaign.tacticTargets[id][row] = campaign.tacticTargets[id][row - 1];
+            campaign.tacticActions[id][row] = campaign.tacticActions[id][row - 1];
+        }
+        campaign.tactics[id][0] = TESS_TACTIC_ATTACK;
+        campaign.tacticTargets[id][0] = TESS_TARGET_NEAREST;
+        campaign.tacticActions[id][0] = TESS_ACTION_BURST_NAMED;
+    }
     auto& pending = Tesseract_ActivePending();
     pending.copies.clear();
     pending.clears.clear();
@@ -408,7 +420,7 @@ bool Tesseract_IsReviveOrder(u8 recruit, u8 tactic, u8 target, u8 action) {
 
 bool Tesseract_ValidTacticRule(u8 recruit, u8 tactic, u8 target, u8 action) {
     return (tactic < TESS_TACTIC_COUNT && tactic != TESS_TACTIC_WOUNDED && tactic != TESS_TACTIC_DOWNED &&
-            target < TESS_TARGET_WOUNDED && action < TESS_ACTION_COUNT) ||
+            target < TESS_TARGET_WOUNDED && (action < TESS_ACTION_COUNT || Tesseract_IsBurstAction(action))) ||
            Tesseract_IsRedPotionOrder(recruit, tactic, target, action) ||
            Tesseract_IsReviveOrder(recruit, tactic, target, action);
 }

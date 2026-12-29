@@ -602,6 +602,11 @@ void TickTrial(PlayState* play) {
     }
     const u8 phase = TrialPhase();
     Actor* foe = CurrentOpponent();
+    // Practice follows ordinary lock-on. The trial still supplies its scripted move and timing window.
+    if (trial.fighter && player->focusActor == foe &&
+        (phase != TESS_TRIAL_LIGHT_OPENING || (trial.clock >= WindupStart && trial.clock < CycleEnd - 20))) {
+        trial.ordered = true;
+    }
     if ((phase == TESS_TRIAL_COUNTER || phase == TESS_TRIAL_FOLLOW_UP) &&
         trial.clock >= (trial.mastery ? 27 : 35)) {
         --trial.step;
@@ -1474,25 +1479,6 @@ bool Tesseract_TrialAttackMissed(const Collider* attack, const Collider* receive
     return true;
 }
 
-bool Tesseract_TrialInput(PlayState* play, Input* input) {
-    if (!trial.active) return false;
-    const u16 held = input->cur.button;
-    const u16 pressed = input->press.button;
-    if (!(held & BTN_Z)) return true;
-    constexpr u16 commands = BTN_DUP | BTN_DDOWN;
-    input->cur.button &= ~commands;
-    input->press.button &= ~commands;
-    if (pressed & BTN_DDOWN) {
-        Tesseract_CancelTrial();
-        Notification::Emit({ .message = "Practice cancelled." });
-    } else if ((pressed & BTN_DUP) && Tesseract_TrialRunning() && trial.fighter &&
-               GET_PLAYER(play)->focusActor == CurrentOpponent() &&
-               (TrialPhase() != TESS_TRIAL_LIGHT_OPENING || (trial.clock >= WindupStart && trial.clock < CycleEnd - 20))) {
-        trial.ordered = true;
-    }
-    return true;
-}
-
 void Tesseract_TrialHoverStrip(Actor* fighter, const Vec3f& landing) {
     if (trial.strip || !Tesseract_TrialNeeds(TESS_RECRUIT_IMPA, TESS_TRIAL_HOVER)) return;
     const auto& from = fighter->world.pos;
@@ -1521,8 +1507,8 @@ const char* Tesseract_TrialPrompt() {
         return "Z-target the second opponent";
     switch (TrialPhase()) {
         case TESS_TRIAL_LIGHT_OPENING:
-            if (trial.ordered) return "Light Shot ordered";
-            return trial.clock >= WindupStart && trial.clock < CycleEnd - 20 ? "Ward open: Z + D-Up" : "Wait for the gold opening";
+            if (trial.ordered) return "Light Shot ready";
+            return trial.clock >= WindupStart && trial.clock < CycleEnd - 20 ? "Ward open. Lock on" : "Wait for the gold opening";
         case TESS_TRIAL_BLOCK:
             if (!trial.fighter) {
                 return trial.clock >= StrikeFrame - 6 && trial.clock <= StrikeFrame ? "Guard now: R" : "Move close and face your opponent";
@@ -1532,17 +1518,17 @@ const char* Tesseract_TrialPrompt() {
             return !trial.fighter ? "Release R and strike with B" : "Keep the target in reach";
         case TESS_TRIAL_FOLLOW_UP: return "Strike with B before the opening closes";
         case TESS_TRIAL_RESCUE_SHOT:
-            return trial.ordered ? "Stay within reach of the opponent" : "Z + D-Up to call Rescue Shot";
+            return trial.ordered ? "Stay within reach of the opponent" : "Lock on for Rescue Shot";
         case TESS_TRIAL_RESCUE: return "Run toward the blue marker";
         case TESS_TRIAL_RECOVERY: return "Watch for the return strike";
         case TESS_TRIAL_MOVING_SHOT:
-            return trial.ordered ? "Press B as the arrow lands" : "Z + D-Up to call Cover Shot";
+            return trial.ordered ? "Press B as the arrow lands" : "Lock on for Cover Shot";
         case TESS_TRIAL_COMPANION_SUPPORT:
-            return trial.ordered ? "Keep the wounded ally in reach" : "Z + D-Up to order support";
+            return trial.ordered ? "Keep the wounded ally in reach" : "Lock on for support";
         case TESS_TRIAL_COMPANION_HIT:
             if (trial.mastery && trial.step == 1)
-                return trial.ordered ? "Keep the second opponent in reach" : "Z + D-Up to order a basic attack";
+                return trial.ordered ? "Keep the second opponent in reach" : "Lock on for a basic attack";
             break;
     }
-    return trial.ordered ? "Order ready. Keep Z-targeting" : "Z + D-Up to order the joining move";
+    return trial.ordered ? "Keep targeting the opponent" : "Lock on for the joining move";
 }

@@ -4505,7 +4505,12 @@ void func_80837948(PlayState* play, Player* this, s32 arg2) {
 
     if (gSaveContext.ship.tesseractEnabled) {
         Tesseract_HeroBeginSwing(play, this);
-        Tesseract_SetFallenCrownSweep(play, this, false);
+        // Only a spin the player already initiated may count as a powered sweep.
+        const bool sweep = (arg2 == PLAYER_MWA_SPIN_ATTACK_1H || arg2 == PLAYER_MWA_SPIN_ATTACK_2H) &&
+                           this == GET_PLAYER(play) && this->heldItemAction >= PLAYER_IA_SWORD_MASTER &&
+                           this->heldItemAction <= PLAYER_IA_SWORD_BIGGORON && !Player_HoldsBrokenKnife(this) &&
+                           Tesseract_CommitHeroSweep(play, this);
+        Tesseract_SetFallenCrownSweep(play, this, sweep);
     }
     Player_SetupAction(play, this, Player_Action_808502D0, 0);
     this->unk_844 = 8;
@@ -12121,8 +12126,6 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
     Player_UpdateZTargeting(this, play);
     if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play)) {
         Tesseract_HeroUpdateHandling(play, this, input);
-        Tesseract_BurstInput(play, this, input);
-        Tesseract_SariaProcessInput(play, this, input);
     }
 
     if (this->heldItemAction == PLAYER_IA_DEKU_STICK &&
@@ -15397,17 +15400,6 @@ void Player_UpdateBunnyEars(Player* this) {
 }
 
 s32 Player_ActionHandler_7(Player* this, PlayState* play) {
-    // Action handler 7 runs at the native sword-attack opportunity. Other actions can still preempt the sweep.
-    if (gSaveContext.ship.tesseractEnabled && this == GET_PLAYER(play) &&
-        !(this->stateFlags1 & PLAYER_STATE1_SHIELDING) &&
-        this->heldItemAction >= PLAYER_IA_SWORD_MASTER && this->heldItemAction <= PLAYER_IA_SWORD_BIGGORON &&
-        !Player_HoldsBrokenKnife(this) && Tesseract_CommitHeroSweep(play, this)) {
-        this->unk_845 = 0;
-        func_80837948(play, this, D_80854380[Player_HoldsTwoHandedWeapon(this)]);
-        this->stateFlags2 |= PLAYER_STATE2_SPIN_ATTACKING;
-        Tesseract_SetFallenCrownSweep(play, this, true);
-        return 1;
-    }
     if (func_8083C6B8(play, this) == 0) {
         if (func_8083BB20(this) != 0) {
             s32 sp24 = func_80837818(this);

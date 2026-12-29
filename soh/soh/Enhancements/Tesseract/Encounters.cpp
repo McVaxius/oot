@@ -2212,6 +2212,34 @@ extern "C" f32 Tesseract_EncounterTravelSpeed(const Actor* actor) {
     return actor->speedXZ;
 }
 
+// Callers also require an active, hostile, targetable actor in the current room.
+// A boss actor list can include body parts, doubles, missiles and scenery.
+extern "C" bool Tesseract_IsBossBody(PlayState* play, const Actor* actor) {
+    if (actor->category != ACTORCAT_BOSS || !actor->draw) return false;
+    if (actor->id == ACTOR_BOSS_GANON2) {
+        return play->sceneNum == SCENE_GANON_BOSS && static_cast<s8>(actor->colChkInfo.health) > 0;
+    }
+    for (const auto& boss : BossGear) {
+        if (boss.scene != play->sceneNum || boss.actor != actor->id) continue;
+        switch (actor->id) {
+            case ACTOR_BOSS_DODONGO: return reinterpret_cast<const BossDodongo*>(actor)->health > 0;
+            case ACTOR_BOSS_VA: return actor->params == -1; // Barinade's body uses a fight phase instead of HP.
+            case ACTOR_BOSS_SST: return actor->params == BONGO_HEAD;
+            case ACTOR_BOSS_FD2:
+                return actor->parent && actor->parent->id == ACTOR_BOSS_FD && actor->parent->update &&
+                       static_cast<s8>(actor->parent->colChkInfo.health) > 0;
+            case ACTOR_BOSS_MO: return actor->params == 0 && actor->colChkInfo.health > 0;
+            case ACTOR_BOSS_GANONDROF: return actor->params == 1 && actor->colChkInfo.health > 0;
+            case ACTOR_BOSS_GANON:
+            case ACTOR_BOSS_TW:
+                if (actor->params >= 0x64) return false;
+                break;
+        }
+        return static_cast<s8>(actor->colChkInfo.health) > 0;
+    }
+    return false;
+}
+
 extern "C" TesseractCreatureAffix Tesseract_CreatureAffix(const Actor* actor) {
     const auto& lead = current.members[0];
     return actor && actor == lead.actor && lead.prepared && !lead.defeated && current.affix &&
@@ -6717,7 +6745,6 @@ extern "C" void Tesseract_ObserveWolfosStingturn(PlayState* play, const Collider
         !(wolf.colliderSpheres.base.acFlags & AC_BOUNCED) &&
         attack && (attack->atFlags & (AT_HIT | AT_TYPE_PLAYER)) == (AT_HIT | AT_TYPE_PLAYER) &&
         receiver->ac == attack->actor;
-    // A manual Burst during Regroup still counts for a worn Ward Needle, never for Stingturn.
     if (softContact) Tesseract_CrazegripNeedleContact(play, attack, element);
     const u32 wardCopy = softContact ? TesseractGear::WardNeedleContact(play, attack, element) : 0;
     const bool needle = wardCopy || (softContact && Tesseract_FieldStingturnNeedle(play, attack, element));

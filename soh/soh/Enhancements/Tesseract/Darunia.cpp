@@ -196,7 +196,6 @@ struct Darunia {
 
 Darunia* companion = nullptr;
 s16 actorId = -1;
-bool regrouping;
 bool lastSlagSpent;
 bool rookSpent;
 constexpr u32 TradeWindow = 60;
@@ -924,9 +923,16 @@ void Update(Actor* actor, PlayState* play) {
         Swing(play, darunia);
     } else if (!staggered && !darunia.braceTicks &&
                !Tesseract_TrialNeeds(TESS_RECRUIT_DARUNIA, TESS_TRIAL_RECOVERY)) {
-        darunia.target = regrouping && !Tesseract_TrialRunning() ? nullptr : Tesseract_SelectPartyTarget(play, *actor, TESS_RECRUIT_DARUNIA,
-                                                                            darunia.action, !darunia.signatureCooldown);
-        if (darunia.target) {
+        darunia.target = Tesseract_SelectPartyTarget(play, *actor, TESS_RECRUIT_DARUNIA,
+                                                      darunia.action, !darunia.signatureCooldown);
+        if (darunia.target && Tesseract_IsBurstAction(darunia.action)) {
+            if (Tesseract_TrySpendPower(TESS_RECRUIT_DARUNIA)) {
+                darunia.walking = false;
+                darunia.action = TESS_ACTION_SIGNATURE;
+                StartSwing(play, darunia, true);
+                Tesseract_CreatureBurstCommitted(play, TESS_RECRUIT_DARUNIA);
+            }
+        } else if (darunia.target) {
             darunia.walking = WalkToward(play, darunia, darunia.target->world.pos, 45.0f);
             if (darunia.cooldown == 0 && ClearSwing(play, darunia, darunia.target)) {
                 if (darunia.action == TESS_ACTION_L25) {
@@ -939,7 +945,7 @@ void Update(Actor* actor, PlayState* play) {
                         darunia.rookBraceCopy = TesseractGear::WornRooksTradeCopy();
                         spark.worn = TesseractGear::WornHeldSparkCopy();
                         spark.guard = spark.ready == spark.worn ? spark.ready : 0;
-                        if (!darunia.burst && !regrouping && !darunia.rookBraceCopy && !spark.worn) {
+                        if (!darunia.burst && !darunia.rookBraceCopy && !spark.worn) {
                             darunia.cityWallBraceBonus = Tesseract_TakeCityWallGuard(play, TESS_RECRUIT_DARUNIA, *actor);
                             darunia.braceTicks += darunia.cityWallBraceBonus;
                         }
@@ -969,8 +975,6 @@ void Update(Actor* actor, PlayState* play) {
         darunia.label = darunia.hitLabel;
     } else if (darunia.burst) {
         darunia.label = "Darunia: Fault Line";
-    } else if (regrouping) {
-        darunia.label = "Darunia: Regroup";
     } else if (darunia.braceTicks) {
         darunia.label = "Darunia: Brace";
     } else if (darunia.swinging) {
@@ -1457,7 +1461,7 @@ void RegisterDarunia() {
         return companion && companion->forgeCopy && gPlayState &&
                (actor->id == ACTOR_EN_TEST || actor->id == ACTOR_EN_WF);
     }, FinishSplitGuard);
-    hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>([] { companion = nullptr; regrouping = false; });
+    hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>([] { companion = nullptr; });
     hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
         if (companion && Tesseract_TrialRunning()) {
             TesseractGear::ClearRooksTrade();
@@ -1933,8 +1937,8 @@ bool Tesseract_DaruniaTechniqueMatches(PlayState* play, Actor* target, u8 action
     }
 }
 
-bool Tesseract_StartDaruniaBurst(PlayState* play, Actor* target) {
-    if (companion && companion->body.thirdBeatStagger) return false;
+bool Tesseract_CanDaruniaBurst(PlayState* play, Actor* target) {
+    if (companion && (companion->body.thirdBeatStagger || companion->cooldown)) return false;
     if (!companion || companion->body.down || companion->swinging || companion->braceTicks ||
         companion->actor.room != play->roomCtx.curRoom.num ||
         !Tesseract_FieldCanTarget(play, target) || Actor_WorldDistXZToActor(&companion->actor, target) > 170.0f ||
@@ -1943,12 +1947,8 @@ bool Tesseract_StartDaruniaBurst(PlayState* play, Actor* target) {
     from.y += 28;
     CollisionPoly* poly;
     s32 bg;
-    if (BgCheck_ProjectileLineTest(&play->colCtx, &from, &target->focus.pos, &hit, &poly, true, true, true, true, &bg) ||
-        !Tesseract_TrySpendPower(TESS_RECRUIT_DARUNIA)) return false;
-    companion->target = target;
-    companion->action = TESS_ACTION_SIGNATURE;
-    StartSwing(play, *companion, true);
-    return true;
+    return !BgCheck_ProjectileLineTest(&play->colCtx, &from, &target->focus.pos, &hit, &poly,
+                                       true, true, true, true, &bg);
 }
 
 f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const Collider* receiver, f32 damage) {
@@ -2075,17 +2075,6 @@ bool Tesseract_MoltenFoothold(PlayState* play, const Actor& ally, Vec3f point, C
            EquippedArtifact(TESS_RECRUIT_DARUNIA, ArtifactEffect::MoltenStep) &&
            std::fabs(companion->foothold.y - point.y) <= 6.0f &&
            Math_Vec3f_DistXZ(&companion->foothold, &point) <= 27.0f && FootholdSurfaceAllowed(play, poly, bg);
-}
-
-void Tesseract_DaruniaSetOrder(bool, bool regroup) {
-    regrouping = regroup;
-    if (companion && !companion->burst) {
-        ClearBrace(*companion);
-        companion->target = nullptr;
-        companion->feedbackTicks = 0;
-        std::fill_n(companion->reactionHealth, companion->struckCount, 0);
-        StopSwing(*companion);
-    }
 }
 
 extern "C" bool Tesseract_DaruniaAllowsHit(PlayState* play, const Collider* attacker, const Collider* receiver) {

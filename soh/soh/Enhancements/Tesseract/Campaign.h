@@ -34,6 +34,10 @@ bool Tesseract_CanRecruitCounterpart(void);
 bool Tesseract_IsInParty(u8 recruit);
 bool Tesseract_SetPartySlot(u8 slot, u8 recruit);
 bool Tesseract_SetOutfit(u8 outfit);
+static inline bool Tesseract_IsBurstAction(u8 action) {
+    return action >= TESS_ACTION_BURST_ANY && action <= TESS_ACTION_BURST_BOSS;
+}
+
 bool Tesseract_CanUseTactic(u8 recruit, u8 tactic);
 bool Tesseract_CanEditTacticCondition(u8 recruit, u8 tactic);
 const char* Tesseract_TacticEditConflict(u8 recruit, u8 tactic, u8 target, u8 action);

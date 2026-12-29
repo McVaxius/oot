@@ -238,6 +238,7 @@ u8 Tesseract_BossSwordDamage(PlayState* play, const Actor* boss, u8 damage);
 u8 Tesseract_KingDodongoBreathDamage(PlayState* play, const Actor* fire, u8 damage);
 bool Tesseract_IsEncounterMember(const Actor* actor);
 f32 Tesseract_EncounterTravelSpeed(const Actor* actor);
+bool Tesseract_IsBossBody(PlayState* play, const Actor* actor);
 TesseractCreatureAffix Tesseract_CreatureAffix(const Actor* actor);
 f32 Tesseract_CreaturePoseScale(const Actor* actor);
 void Tesseract_DrawNamedCreatureGlow(PlayState* play, const Actor* actor, u8 visibility);

@@ -6,7 +6,6 @@
 #include "Companions.h"
 #include "Encounters.h"
 #include "Gear.hpp"
-#include "PartyMenu.h"
 #include "Progression.h"
 #include "Story.h"
 
@@ -52,7 +51,6 @@ constexpr int BracedVolleyFootingTicks = 6;
 constexpr s16 SlowTicks = 40;
 constexpr float SlowedAdvanceSpeed = 3.0f;
 
-enum class Order { Auto, Focus, Regroup };
 enum class Pose { Wait, Run };
 enum class Control { Pin, Slow };
 
@@ -78,6 +76,7 @@ struct Saria {
     int cooldown;
     int commandTicks;
     bool interrupt;
+    bool leaderTarget;
     u8 action;
     int signatureCooldown;
     TesseractPartyBody body;
@@ -89,10 +88,6 @@ struct Saria {
 
 Saria* companion = nullptr;
 s16 actorId = -1;
-Order order = Order::Auto;
-u16 claimedButtons;
-const char* partyFeedback;
-s16 feedbackTicks;
 struct Shot {
     Actor* arrow;
     Actor* target;
@@ -284,18 +279,17 @@ Actor* Tesseract_SelectPartyTarget(PlayState* play, Actor& actor, u8 fighter, u8
         Actor* target = Tesseract_TrialTarget(play, fighter, action);
         return target && Reachable(play, actor, fighter, target) ? target : nullptr;
     }
-    if (order == Order::Focus) {
-        action = TESS_ACTION_BASIC;
-        return Reachable(play, actor, fighter, lock) ? lock : nullptr;
-    }
     const auto& campaign = gSaveContext.ship.tesseract;
     const u32 attackDamageFlags = fighter == TESS_RECRUIT_SARIA ? DMG_ARROW_NORMAL : DMG_HAMMER_SWING;
     for (int row = 0; row < TESS_TACTIC_ROWS; ++row) {
         u8 tactic = campaign.tactics[fighter][row];
         u8 move = campaign.tacticActions[fighter][row];
+        const bool burst = Tesseract_IsBurstAction(move);
         const bool braceCounter = fighter == TESS_RECRUIT_DARUNIA && move == TESS_ACTION_L70;
         if (tactic == TESS_TACTIC_OFF || !Tesseract_CanUseTactic(fighter, tactic) ||
-            !Tesseract_CanUseTechnique(fighter, move) || (move != TESS_ACTION_BASIC && !signatureReady && !braceCounter)) {
+            (burst ? (!Tesseract_FullPower(fighter) || Tesseract_TacticActionConflict(fighter, tactic, move)) :
+                     (!Tesseract_CanUseTechnique(fighter, move) ||
+                      (move != TESS_ACTION_BASIC && !signatureReady && !braceCounter)))) {
             continue;
         }
         Actor* best = nullptr;
@@ -303,12 +297,20 @@ Actor* Tesseract_SelectPartyTarget(PlayState* play, Actor& actor, u8 fighter, u8
         bool bestOpening = false;
         auto consider = [&](Actor* foe) {
             if ((campaign.tacticTargets[fighter][row] == TESS_TARGET_LINK && foe != lock) ||
-                !Reachable(play, actor, fighter, foe) || !Tesseract_FieldTacticMatches(play, foe, tactic, attackDamageFlags) ||
-                (fighter == TESS_RECRUIT_SARIA && !SariaTechniqueMatches(play, foe, move)) ||
-                (fighter == TESS_RECRUIT_DARUNIA && !Tesseract_DaruniaTechniqueMatches(play, foe, move))) {
+                !Tesseract_FieldTacticMatches(play, foe, tactic, attackDamageFlags)) return;
+            if (burst) {
+                if (!Tesseract_BurstGambitMatches(foe, move)) return;
+                if (fighter == TESS_RECRUIT_SARIA) {
+                    if (!companion || companion->cooldown || companion->windup || companion->releaseTicks ||
+                        !CanShoot(play, *companion, foe, Actor_WorldYawTowardPoint(&actor, &foe->focus.pos))) return;
+                } else if (!Tesseract_CanDaruniaBurst(play, foe)) return;
+            } else if (!Reachable(play, actor, fighter, foe) ||
+                       (fighter == TESS_RECRUIT_SARIA && !SariaTechniqueMatches(play, foe, move)) ||
+                       (fighter == TESS_RECRUIT_DARUNIA && !Tesseract_DaruniaTechniqueMatches(play, foe, move))) {
                 return;
             }
-            bool opening = fighter == TESS_RECRUIT_DARUNIA ? IsGuarded(foe) : Tesseract_DaruniaOpenedGuard(foe);
+            bool opening = !burst && (fighter == TESS_RECRUIT_DARUNIA ? IsGuarded(foe) :
+                                       Tesseract_DaruniaOpenedGuard(foe));
             float distance = Actor_WorldDistXZToActor(&actor, foe);
             if (!best || (opening && !bestOpening) || (opening == bestOpening && distance < closest)) {
                 best = foe;
@@ -316,12 +318,15 @@ Actor* Tesseract_SelectPartyTarget(PlayState* play, Actor& actor, u8 fighter, u8
                 bestOpening = opening;
             }
         };
-        for (Actor* foe = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; foe; foe = foe->next) {
-            consider(foe);
+        for (const auto category : { ACTORCAT_ENEMY, ACTORCAT_BOSS }) {
+            for (Actor* foe = play->actorCtx.actorLists[category].head; foe; foe = foe->next) consider(foe);
         }
         if (Tesseract_IsEventTarget(lock)) consider(lock);
         if (Actor* event = Tesseract_FindEventTarget(play, &actor); event && event != lock) consider(event);
         if (best) {
+            if (fighter == TESS_RECRUIT_SARIA) {
+                companion->leaderTarget = tactic == TESS_TACTIC_FOCUS || campaign.tacticTargets[fighter][row] == TESS_TARGET_LINK;
+            }
             action = move;
             return best;
         }
@@ -463,7 +468,7 @@ bool Follow(PlayState* play, Saria& saria, Player* player) {
     Vec3f anchor = player->actor.world.pos;
     bool right = gSaveContext.ship.tesseract.activeParty[0] != TESS_RECRUIT_SARIA;
     s16 angle = player->actor.shape.rot.y + (right ? 0x5000 : -0x5000);
-    float distance = order == Order::Regroup ? 36.0f : 67.0f;
+    constexpr float distance = 67.0f;
     anchor.x += Math_SinS(angle) * distance;
     anchor.z += Math_CosS(angle) * distance;
     const Vec3f& pos = saria.actor.world.pos;
@@ -492,7 +497,7 @@ bool Shoot(PlayState* play, Saria& saria, Actor* foe, u8 action, bool burst, uns
         EquippedArtifact(TESS_RECRUIT_SARIA, ArtifactEffect::CanopyPin);
     s16 yaw = Math_Vec3f_Yaw(&start, &foe->focus.pos);
     Player* player = GET_PLAYER(play);
-    if (primary && order == Order::Focus && !burst && !trial && !canopyPin && player && player->focusActor == foe &&
+    if (primary && saria.leaderTarget && !burst && !trial && !canopyPin && player && player->focusActor == foe &&
         Player_CheckHostileLockOn(player) && player->zTargetActiveTimer >= 5 && player->autoLockOnActor != foe) {
         constexpr int AimYawPerPercent = 8;
         yaw = static_cast<s16>(yaw + AimYawPerPercent * TesseractGear::TargetedAimPenalty(TESS_RECRUIT_SARIA));
@@ -589,23 +594,22 @@ void Update(Actor* actor, PlayState* play) {
     actor->draw = Draw;
     if (saria.releaseTicks > 0) --saria.releaseTicks;
     Player* player = GET_PLAYER(play);
+    // A full meter can win the very first ready tick, before a lower row starts another windup.
+    if (saria.cooldown > 0) --saria.cooldown;
     if (saria.signatureCooldown > 0) --saria.signatureCooldown;
     u8 action = TESS_ACTION_BASIC;
     const bool staggered = saria.body.thirdBeatStagger != 0;
     if (staggered) --saria.body.thirdBeatStagger;
-    Actor* chosen = staggered || (order == Order::Regroup && !Tesseract_TrialRunning()) ? nullptr :
+    Actor* chosen = staggered ? nullptr :
         Tesseract_SelectPartyTarget(play, *actor, TESS_RECRUIT_SARIA, action, !saria.signatureCooldown);
     if (chosen != saria.target || action != saria.action) {
         CancelShot(saria);
         saria.target = chosen;
         saria.action = action;
     }
-    if (saria.cooldown > 0) {
-        --saria.cooldown;
-    }
     Vec3f beforeFollow = actor->world.pos;
     bool walking = false;
-    if (!staggered && saria.windup == 0) {
+    if (!staggered && saria.windup == 0 && !(chosen && Tesseract_IsBurstAction(action))) {
         walking = Follow(play, saria, player);
     }
     const u32 bracedBow = !staggered && !Tesseract_TrialRunning() ? TesseractGear::WornBracedVolleyCopy() : 0;
@@ -618,7 +622,18 @@ void Update(Actor* actor, PlayState* play) {
     saria.footingPosition = actor->world.pos;
     saria.footingFrame = play->gameplayFrames;
     saria.footingCopy = bracedBow;
-    if (chosen && saria.cooldown == 0 &&
+    if (chosen && Tesseract_IsBurstAction(action)) {
+        actor->shape.rot.y = Actor_WorldYawTowardPoint(actor, &chosen->focus.pos);
+        // FireVolley can fail when the native arrow pool is full. Only a launched volley costs Power.
+        if (FireVolley(play, saria, chosen, TESS_ACTION_SIGNATURE, true) &&
+            Tesseract_TrySpendPower(TESS_RECRUIT_SARIA)) {
+            Tesseract_CreatureBurstCommitted(play, TESS_RECRUIT_SARIA);
+            saria.commandLabel = "Saria: Canopy Volley";
+            saria.commandTicks = 25;
+        }
+        CancelShot(saria);
+        SetPose(saria, Pose::Wait);
+    } else if (chosen && saria.cooldown == 0 &&
         (saria.windup || Tesseract_TrialReady(TESS_RECRUIT_SARIA, chosen, 4))) {
         actor->shape.rot.y = Actor_WorldYawTowardPoint(actor, &chosen->focus.pos);
         bool interrupt = Tesseract_FieldWindingUp(chosen);
@@ -647,10 +662,6 @@ void Update(Actor* actor, PlayState* play) {
     }
     if (saria.commandTicks > 0) {
         saria.label = saria.commandLabel;
-    } else if (order == Order::Regroup) {
-        saria.label = "Saria: Regroup";
-    } else if (order == Order::Focus && !chosen) {
-        saria.label = "Saria: No clear target";
     } else if (saria.windup > 0) {
         switch (saria.action) {
             case TESS_ACTION_L40: saria.label = "Saria: Long Pin"; break;
@@ -719,11 +730,11 @@ Vec3s BlendBowJoint(const Vec3s& from, const Vec3s& to, float weight) {
     return { angle(from.x, to.x), angle(from.y, to.y), angle(from.z, to.z) };
 }
 
-void SampleBowPose(const Saria& saria, bool burstReady, Vec3s (&frame)[PLAYER_LIMB_MAX], float& weight) {
+void SampleBowPose(const Saria& saria, Vec3s (&frame)[PLAYER_LIMB_MAX], float& weight) {
     weight = 0.0f;
     const char* clip;
     float progress;
-    if (burstReady || (saria.windup > 0 && saria.action == TESS_ACTION_MASTERY)) {
+    if (saria.windup > 0 && saria.action == TESS_ACTION_MASTERY) {
         // Rescue Shot has one visible aim tick before its native release.
         clip = gPlayerAnim_link_bow_bow_wait;
         progress = 0.0f;
@@ -769,8 +780,6 @@ struct SariaBowDraw {
     Vec3s frame[PLAYER_LIMB_MAX];
     float weight;
     Vec3f nock;
-    bool burstReady = false;
-    s16 burstYaw = 0;
     bool scoutBlade = false;
     bool parryKnife = false;
 };
@@ -778,8 +787,8 @@ struct SariaBowDraw {
 s32 DrawBowPose(PlayState*, s32 limb, Gfx**, Vec3f*, Vec3s* rot, void* arg, Gfx**) {
     const auto& bow = *static_cast<SariaBowDraw*>(arg);
     if (bow.weight == 0.0f) return 0;
-    if (limb == 1 && (bow.saria.releaseTicks > 0 || bow.burstReady)) {
-        const s16 facing = bow.burstReady ? bow.burstYaw : bow.saria.releaseYaw;
+    if (limb == 1 && bow.saria.releaseTicks > 0) {
+        const s16 facing = bow.saria.releaseYaw;
         const s16 turn = static_cast<s16>(facing - bow.saria.actor.shape.rot.y);
         rot->y = static_cast<s16>(rot->y + static_cast<int>(turn * bow.weight));
     }
@@ -850,7 +859,7 @@ void DrawBow(PlayState* play, s32 limb, Gfx**, Vec3s*, void* arg, Gfx** gfx) {
         Matrix_Pop();
         return;
     }
-    const bool drawn = (bow.saria.windup > 0 || bow.burstReady) && bow.weight == 1.0f;
+    const bool drawn = bow.saria.windup > 0 && bow.weight == 1.0f;
     if (limb == LeftHandLimb && drawn) {
         Vec3f fingers{ 360.0f, 20.0f, 0.0f };
         Matrix_MultVec3f(&fingers, &bow.nock);
@@ -917,17 +926,9 @@ void Draw(Actor* actor, PlayState* play) {
     gSPSegment(opa++, 0x09, (uintptr_t)gSariaEyeOpenTex);
     gSPSegment(opa++, 0x0A, (uintptr_t)gSariaMouthClosed2Tex);
     SariaBowDraw bow{ saria };
-    if (!saria.windup && !saria.releaseTicks && Tesseract_SariaBurstSelected(play)) {
-        auto* target = GET_PLAYER(play)->focusActor;
-        if (CanShoot(play, saria, target)) {
-            // The native commit turns Saria before Shoot checks the muzzle again.
-            bow.burstYaw = Actor_WorldYawTowardPoint(actor, &target->focus.pos);
-            bow.burstReady = CanShoot(play, saria, target, bow.burstYaw);
-        }
-    }
-    SampleBowPose(saria, bow.burstReady, bow.frame, bow.weight);
+    SampleBowPose(saria, bow.frame, bow.weight);
     // Her signature shots use both hands from the first ready tick through recovery.
-    if (!saria.windup && !saria.releaseTicks && !bow.burstReady && !Tesseract_TrialRunning()) {
+    if (!saria.windup && !saria.releaseTicks && !Tesseract_TrialRunning()) {
         const auto* main = TesseractGear::Worn(TESS_RECRUIT_SARIA, TESS_MAIN_HAND);
         const auto* off = TesseractGear::Worn(TESS_RECRUIT_SARIA, TESS_OFF_HAND);
         bow.scoutBlade = main && main->base == TESS_SCOUT_BLADE;
@@ -1062,7 +1063,7 @@ void ForgetActor(void* ref) {
 }
 
 void DrawPartyFeedback() {
-    const char* saria = feedbackTicks ? partyFeedback : companion ? companion->label : nullptr;
+    const char* saria = companion ? companion->label : nullptr;
     const char* darunia = Tesseract_DaruniaFeedback();
     if ((!saria && !darunia) || !Tesseract_FieldActive(gPlayState)) {
         return;
@@ -1144,7 +1145,6 @@ void RegisterSaria() {
                     (!entry.marked || gPlayState->gameplayFrames - entry.since > OverwatcherTicks));
         });
         // Actor updates can be frozen by a cutscene or pause before the actor receives another simulation tick.
-        if (feedbackTicks && Tesseract_FieldActive(gPlayState)) --feedbackTicks;
         if (companion && !Tesseract_SariaCombatActive(gPlayState)) {
             CancelShot(*companion);
             companion->footingCopy = 0;
@@ -1158,8 +1158,6 @@ void RegisterSaria() {
     });
     interactor->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
         companion = nullptr;
-        order = Order::Auto;
-        claimedButtons = feedbackTicks = 0;
         shots.clear();
         arrowControls.clear();
         movingHit = movingMark = {};
@@ -1340,24 +1338,6 @@ bool Tesseract_UseCanopyPath(PlayState* play, const Collider* receiver, Vec3f or
     return true;
 }
 
-extern "C" bool Tesseract_StartPilotBurst(PlayState* play, u8 fighter) {
-    if (!Tesseract_FieldActive(play) || !Tesseract_IsInParty(fighter) || !Tesseract_FullPower(fighter)) return false;
-    TesseractFighterSheet sheet{};
-    if (!Tesseract_GetFighterSheet(fighter, &sheet) || sheet.currentHp == 0) return false;
-    Actor* target = GET_PLAYER(play)->focusActor;
-    if (fighter == TESS_RECRUIT_DARUNIA) return Tesseract_StartDaruniaBurst(play, target);
-    if (fighter != TESS_RECRUIT_SARIA || !companion || companion->body.down || companion->body.thirdBeatStagger ||
-        companion->actor.room != play->roomCtx.curRoom.num || !CanShoot(play, *companion, target)) return false;
-    companion->actor.shape.rot.y = Actor_WorldYawTowardPoint(&companion->actor, &target->focus.pos);
-    if (!FireVolley(play, *companion, target, TESS_ACTION_SIGNATURE, true)) return false;
-    Tesseract_TrySpendPower(fighter);
-    CancelShot(*companion);
-    SetPose(*companion, Pose::Wait);
-    companion->commandLabel = "Saria: Canopy Volley";
-    companion->commandTicks = 25;
-    return true;
-}
-
 const Actor* Tesseract_SariaArrowOwner(const Actor* arrow) {
     for (const auto& shot : shots) {
         if (shot.arrow == arrow) return shot.owner;
@@ -1492,42 +1472,4 @@ extern "C" f32 Tesseract_PilotHitDamage(PlayState* play, const Collider* attacke
         arrowControls.push_back(control);
     }
     return damage + std::min(8, sheet.total[TESS_STAT_DEXTERITY] / 18);
-}
-
-extern "C" void Tesseract_SariaProcessInput(PlayState* play, Player* player, Input* input) {
-    if (!input || !Tesseract_FieldActive(play) || player != GET_PLAYER(play)) {
-        return;
-    }
-    if (Tesseract_TrialInput(play, input)) return;
-    const auto& campaign = gSaveContext.ship.tesseract;
-    if (!Tesseract_IsInParty(campaign.activeParty[0]) && !Tesseract_IsInParty(campaign.activeParty[1]) &&
-        !Tesseract_IsInParty(TESS_RECRUIT_NAVI)) return;
-    // Use Link's post-targeting input copy. A direction already held when Z goes down belongs to the upstream action.
-    constexpr u16 directions = BTN_DUP | BTN_DDOWN;
-    u16 held = input->cur.button & directions;
-    u16 pressed = input->press.button & directions;
-    claimedButtons &= held;
-    if ((input->cur.button & BTN_Z) && pressed) {
-        claimedButtons |= pressed;
-        if (held == BTN_DUP || held == BTN_DDOWN) {
-            Order requested = held == BTN_DUP ? Order::Focus : Order::Regroup;
-            if (order == requested) {
-                order = Order::Auto;
-                partyFeedback = "Party: Auto";
-            } else if (requested == Order::Focus && !Tesseract_FieldCanTarget(play, player->focusActor)) {
-                partyFeedback = "Party: No target";
-            } else {
-                order = requested;
-                partyFeedback = requested == Order::Focus ? "Party: Focus" : "Party: Regroup";
-            }
-            if (order == requested || order == Order::Auto) {
-                if (companion) CancelShot(*companion);
-                Tesseract_DaruniaSetOrder(order == Order::Focus, order == Order::Regroup);
-                Tesseract_FieldOrder(order == Order::Focus, order == Order::Regroup);
-            }
-            feedbackTicks = 20;
-        }
-    }
-    input->press.button &= ~claimedButtons;
-    input->cur.button &= ~claimedButtons;
 }

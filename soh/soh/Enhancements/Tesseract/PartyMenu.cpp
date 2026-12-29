@@ -271,7 +271,10 @@ void EditRule(u8 recruit, u16 pressed, int vertical, int horizontal) {
             menu.draft.target = Wrap(menu.draft.target + horizontal, TESS_TARGET_WOUNDED);
         } else {
             do {
-                menu.draft.action = Wrap(menu.draft.action + horizontal, TESS_ACTION_COUNT);
+                menu.draft.action = Wrap(menu.draft.action + horizontal, TESS_ORDER_ACTION_COUNT);
+                if (menu.draft.action == TESS_ACTION_RED_POTION || menu.draft.action == TESS_ACTION_REVIVE) {
+                    menu.draft.action = horizontal > 0 ? TESS_ACTION_BURST_ANY : TESS_ACTION_L100;
+                }
             } while (Tesseract_TacticActionConflict(recruit, menu.draft.condition, menu.draft.action));
         }
     }
@@ -688,6 +691,11 @@ const char* ActionName(u8 recruit, u8 action) {
 }
 
 std::string ActionStatus(u8 recruit, u8 action) {
+    if (Tesseract_IsBurstAction(action)) {
+        const char* gate = action == TESS_ACTION_BURST_BOSS ? "Boss only" :
+                           action == TESS_ACTION_BURST_NAMED ? "Named+" : "Any enemy";
+        return std::string("Burst at 100% - ") + gate + " / " + Tesseract_BurstName(recruit);
+    }
     std::string label = ActionName(recruit, action);
     if (action != TESS_ACTION_RED_POTION && !Tesseract_CanUseTechnique(recruit, action)) {
         const auto level = action == TESS_ACTION_REVIVE && recruit == TESS_RECRUIT_RAURU ?
@@ -753,6 +761,8 @@ void DrawOrders(GfxPrint& printer, const Choices& choices) {
         }
         const char* message = menu.result ? menu.result : RuleEditConflict(id, menu.draft);
         if (message) Text(printer, 26, 179, message, Ink::Gold);
+        else if (menu.draft.action == TESS_ACTION_BURST_NAMED)
+            Text(printer, 26, 179, "Named+ means named foes and bosses", Ink::Sage);
         Footer(printer,
                menu.draft.condition == TESS_TACTIC_WOUNDED || menu.draft.condition == TESS_TACTIC_DOWNED ?
                    "Left/Right Change condition" : "Up/Down Field    Left/Right Change",
@@ -1063,7 +1073,7 @@ constexpr const char* recruitTips[] = {
     "Recognize a broken guard and strike quickly during the opening.",
     "Fire a decoy shot to turn a susceptible foe aside.",
     "Interrupt a windup with a nut. Set a wounded ally order to use the pouch.",
-    "Plant your feet to draw attention. Regroup to move again.",
+    "Plant your feet briefly to draw attention.",
     "Free a nearby slowed ally and shield them against the next hit.",
     "Call out an approaching pack before it reaches the party.",
     "Draw attention and leave the enemy open to a follow-up strike.",
@@ -1102,7 +1112,7 @@ void DrawTechniques(GfxPrint& p, u8 id) {
         }
     } else {
         Text(p, 20, 161, std::string("Burst: ") + Tesseract_BurstName(id), Ink::Sage);
-        Text(p, 20, 175, "Z + D-Right: Power Bursts", Ink::Sage);
+        Text(p, 20, 175, id ? "Set Burst rules in Tactics" : "Spin near a locked foe at 100%", Ink::Sage);
     }
     Footer(p, (objective && *objective) ? "C-Down Cancel trial" : "Up/Down Move    Left/Right Fighter",
            "A Start trial    L/R Page    B Back");
@@ -1507,30 +1517,6 @@ void DrawStylePreview(Gfx*& gfx, u8 fighter) {
     }
 }
 
-struct BurstSelector {
-    bool open;
-    bool heroRequested;
-    int selected;
-    u16 consume;
-    const char* feedback;
-    int feedbackTicks;
-};
-BurstSelector bursts{};
-
-Choices ActiveFighters() {
-    Choices choices;
-    choices.id[choices.count++] = 0;
-    for (u8 ally : gSaveContext.ship.tesseract.activeParty) {
-        if (ally && Tesseract_IsInParty(ally)) {
-            choices.id[choices.count++] = ally;
-        }
-    }
-    if (Tesseract_HasRecruit(TESS_RECRUIT_NAVI)) {
-        choices.id[choices.count++] = TESS_RECRUIT_NAVI;
-    }
-    return choices;
-}
-
 bool CanCommand(PlayState* play) {
     return play && gSaveContext.ship.tesseractEnabled && GameInteractor::IsPlayerInControl() &&
            play->transitionTrigger == TRANS_TRIGGER_OFF && play->transitionMode == TRANS_MODE_OFF &&
@@ -1539,35 +1525,6 @@ bool CanCommand(PlayState* play) {
              (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_ON_HORSE | PLAYER_STATE1_CLIMBING_LADDER |
               PLAYER_STATE1_CLIMBING_LEDGE | PLAYER_STATE1_HANGING_OFF_LEDGE)) &&
            !(GET_PLAYER(play)->stateFlags2 & PLAYER_STATE2_CRAWLING);
-}
-
-bool BurstFighterDown(u8 id, const TesseractFighterSheet& sheet) {
-    if (!sheet.currentHp) return true;
-    return id != 0 && Tesseract_ActiveCompanion(id, true) && !Tesseract_ActiveCompanion(id);
-}
-
-void SpeakBurstFocus(u8 id, bool opening) {
-    if (!CVarGetInteger(CVAR_SETTING("A11yTTS"), 0)) return;
-    TesseractFighterSheet sheet{};
-    if (!Tesseract_GetFighterSheet(id, &sheet)) return;
-    std::string text = opening ? "Power Bursts. " : "";
-    text += std::string(FighterName(id)) + ". " + Tesseract_BurstName(id) + ". ";
-    if (BurstFighterDown(id, sheet)) {
-        text += "Downed. " + std::to_string(sheet.power) + " percent charge.";
-    } else if (sheet.power == 100) {
-        text += "Ready.";
-    } else {
-        text += std::to_string(sheet.power) + " percent charge.";
-    }
-    SohFileSelect_SpeakAppearance(text.c_str());
-}
-
-void BurstResult(bool committed, const char* blocked = nullptr) {
-    bursts.heroRequested = false;
-    bursts.feedback = committed ? "Burst released" : blocked ? blocked : "No opening. Charge retained.";
-    bursts.feedbackTicks = 24;
-    bursts.open = !committed;
-    SohFileSelect_SpeakAppearance(bursts.feedback);
 }
 
 } // namespace
@@ -1588,7 +1545,7 @@ extern "C" void Tesseract_DrawCombatPanel(PlayState* play) {
         GfxPrint_Open(&p, gfx);
         Lines(p, 160, Tesseract_TrialObjective());
         Lines(p, 184, Tesseract_TrialPrompt(), 35, 195, Ink::Gold);
-        Text(p, 17, 207, "Z + D-Down Exit    Hits left " + std::to_string(3 - Tesseract_TrialMisses()));
+        Text(p, 17, 207, "Walk out to exit    Hits left " + std::to_string(3 - Tesseract_TrialMisses()));
         gfx = GfxPrint_Close(&p);
         GfxPrint_Destroy(&p);
         gSPEndDisplayList(gfx++);
@@ -1597,58 +1554,12 @@ extern "C" void Tesseract_DrawCombatPanel(PlayState* play) {
         CLOSE_DISPS(play->state.gfxCtx);
         return;
     }
-    if (!bursts.open && !bursts.feedbackTicks) return;
-    Choices active = ActiveFighters();
-    constexpr int rowHeight = 20;
-    const int rows = bursts.open ? active.count : 0;
-    const int bottom = 115 + rows * rowHeight;
-    OPEN_DISPS(play->state.gfxCtx);
-    Gfx* start = POLY_OPA_DISP;
-    Gfx* gfx = Graph_GfxPlusOne(start);
-    gSPDisplayList(OVERLAY_DISP++, gfx);
-    // Once the command commits, keep the target and the ally receiving the effect visible.
-    if (bursts.open) {
-        Panel(gfx, 8, 76, 311, bottom, GPACK_RGBA5551(12, 31, 32, 1));
-    } else {
-        Panel(gfx, 8, 172, 138, 190, GPACK_RGBA5551(12, 31, 32, 1));
-    }
-    GfxPrint p;
-    GfxPrint_Init(&p);
-    GfxPrint_Open(&p, gfx);
-    if (bursts.open) Text(p, 17, 80, "Power Bursts", Ink::Gold);
-    for (int i = 0; i < rows; ++i) {
-        u8 id = active.id[i];
-        TesseractFighterSheet sheet{};
-        if (Tesseract_GetFighterSheet(id, &sheet)) {
-            const int y = 94 + i * rowHeight;
-            const bool selected = bursts.selected == i;
-            Row(p, y, VisibleFighterName(id, 28), selected);
-            const std::string power = std::to_string(sheet.power) + "%";
-            if (BurstFighterDown(id, sheet)) {
-                Text(p, 261, y, "DOWNED", Ink::Sage);
-                Text(p, 261, y + 10, power, Ink::Sage);
-            } else {
-                const bool ready = sheet.power == 100;
-                Text(p, 261, y, ready ? "READY" : power, ready ? Ink::Gold : Ink::Sage);
-            }
-            Text(p, 26, y + 10, Tesseract_BurstName(id), selected ? Ink::Gold : Ink::Sage);
-        }
-    }
-    Text(p, 17, bursts.open ? bottom - 14 : 177,
-         bursts.feedbackTicks ? bursts.feedback : "D-Pad Choose    A Use    B Back");
-    gfx = GfxPrint_Close(&p);
-    GfxPrint_Destroy(&p);
-    gSPEndDisplayList(gfx++);
-    Graph_BranchDlist(start, gfx);
-    POLY_OPA_DISP = gfx;
-    CLOSE_DISPS(play->state.gfxCtx);
 }
 
 namespace {
 
 void ResetVisit() {
     fountainVisit = false;
-    bursts = {};
     menu.open = false;
 }
 
@@ -1656,23 +1567,13 @@ void RegisterMenu() {
     auto* hooks = GameInteractor::Instance;
     hooks->RegisterGameHook<GameInteractor::OnPlayDestroy>(ResetVisit);
     hooks->RegisterGameHook<GameInteractor::OnSceneInit>([](s16) { ResetVisit(); });
-    hooks->RegisterGameHook<GameInteractor::OnGameFrameUpdate>([] {
-        if ((bursts.open || bursts.consume || bursts.feedbackTicks) && !CanCommand(gPlayState)) {
-            bursts = {};
-        }
-    });
 }
 static RegisterShipInitFunc registerMenu(RegisterMenu);
 
 } // namespace
 
-extern "C" bool Tesseract_SariaBurstSelected(PlayState* play) {
-    return bursts.open && CanCommand(play) && Tesseract_FullPower(TESS_RECRUIT_SARIA) &&
-           ActiveFighters().At(bursts.selected) == TESS_RECRUIT_SARIA;
-}
-
 extern "C" bool Tesseract_CommitHeroSweep(PlayState* play, Player* player) {
-    if (!bursts.heroRequested || !CanCommand(play) || player != GET_PLAYER(play)) {
+    if (!Tesseract_FullPower(0) || !CanCommand(play) || player != GET_PLAYER(play)) {
         return false;
     }
     Actor* target = player->focusActor;
@@ -1691,63 +1592,7 @@ extern "C" bool Tesseract_CommitHeroSweep(PlayState* play, Player* player) {
         return false;
     }
     Tesseract_CreatureBurstCommitted(play, 0);
-    BurstResult(true);
     return true;
-}
-
-extern "C" void Tesseract_BurstInput(PlayState* play, Player* player, Input* input) {
-    if (!CanCommand(play) || Tesseract_TrialRunning()) {
-        bursts = {};
-        return;
-    }
-    // The previous frame's sword opportunity may have been preempted, for example by a hit or a roll.
-    if (bursts.heroRequested) {
-        BurstResult(false);
-    }
-    if (bursts.feedbackTicks) {
-        --bursts.feedbackTicks;
-    }
-    u16 pressed = input->press.button;
-    u16 held = input->cur.button;
-    bursts.consume &= held;
-    if (!bursts.open && (held & BTN_Z) && (pressed & BTN_DRIGHT) && !Safe(play)) {
-        bursts.open = true;
-        bursts.selected = 0;
-        bursts.feedbackTicks = 0;
-        bursts.consume |= BTN_DRIGHT;
-        SpeakBurstFocus(0, true);
-    } else if (bursts.open) {
-        Choices choices = ActiveFighters();
-        const int previous = bursts.selected;
-        int step = static_cast<int>((pressed & BTN_DDOWN) != 0) - static_cast<int>((pressed & BTN_DUP) != 0);
-        bursts.selected = Wrap(bursts.selected + step, choices.count);
-        if (step) bursts.feedbackTicks = 0;
-        bursts.consume |= pressed & (BTN_DDOWN | BTN_DUP | BTN_A | BTN_B | BTN_DRIGHT);
-        if (pressed & (BTN_B | BTN_DRIGHT)) {
-            bursts.open = false;
-            bursts.feedbackTicks = 0;
-        } else if (pressed & BTN_A) {
-            u8 id = choices.At(bursts.selected);
-            if (!Tesseract_FullPower(id)) {
-                bursts.feedback = "Power Meter is not full.";
-                bursts.feedbackTicks = 24;
-                SohFileSelect_SpeakAppearance(bursts.feedback);
-            } else if (id == 0) {
-                bursts.heroRequested = true;
-            } else {
-                const char* blocked = nullptr;
-                const bool committed = (id == TESS_RECRUIT_DARUNIA || id == TESS_RECRUIT_SARIA)
-                                           ? Tesseract_StartPilotBurst(play, id)
-                                           : Tesseract_StartFieldBurst(play, id, &blocked);
-                if (committed) Tesseract_CreatureBurstCommitted(play, id);
-                BurstResult(committed, blocked);
-            }
-        } else if (bursts.selected != previous) {
-            SpeakBurstFocus(choices.At(bursts.selected), false);
-        }
-    }
-    input->press.button &= ~bursts.consume;
-    input->cur.button &= ~bursts.consume;
 }
 
 extern "C" u8 Tesseract_PreviewOutfit() {

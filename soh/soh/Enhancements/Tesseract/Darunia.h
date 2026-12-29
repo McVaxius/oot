@@ -11,9 +11,8 @@ bool Tesseract_DaruniaTechniqueMatches(PlayState* play, Actor* target, u8 action
 bool Tesseract_DaruniaMeleeContact(const Collider* attack, const ColliderInfo* element);
 bool Tesseract_DaruniaWaveBearing(const Collider* attack, const ColliderInfo* element, s16* bearing);
 bool Tesseract_DaruniaOpenedGuard(Actor* target);
-bool Tesseract_StartDaruniaBurst(PlayState* play, Actor* target);
+bool Tesseract_CanDaruniaBurst(PlayState* play, Actor* target);
 f32 Tesseract_DaruniaHitDamage(PlayState* play, const Collider* attacker, const Collider* receiver, f32 damage);
-void Tesseract_DaruniaSetOrder(bool focus, bool regroup);
 const char* Tesseract_DaruniaFeedback();
 Actor* Tesseract_DaruniaActor(bool includeDowned = false);
 struct TesseractPartyBody {
