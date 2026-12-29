@@ -318,6 +318,18 @@ All 22 forms with Improved Attack used a level 100 fighter who had cleared the p
 
 All five reels decoded through the last frame. Each case has a [still](tesseract-milestone3/Stills/) and its own [timing, starting equipment and limitation](tesseract-milestone3/combat.csv).
 
+#### Mastered Attack
+
+The same 22 forms now have a separate [combat record](tesseract-milestone3/combat.csv) for Mastered Attack at `6a0803738`. Each isolated Windows save started at level 100 with the personal trial, upgrade and mastery flags set, a different legal loadout, zero Power and one attack rule. All 22 closed saves kept that rule and equipment and showed 12 Power. Thirteen attacks were readable, with nine partial views.
+
+- [Guards and Dampé](tesseract-milestone3/02p-Mastered-Attack-guards.mp4) shows the low spade sweep from the other side. The diving instructor’s shoulder obscures his strike.
+- [Footwork](tesseract-milestone3/02q-Mastered-Attack-footwork.mp4) shows the Stalfos windup clearly. The Know-It-All Brother’s hands still overlap the lock marker.
+- [Rolls and kicks](tesseract-milestone3/02r-Mastered-Attack-rolls.mp4) shows both Gorons unfold after contact and adult Epona extend her rear legs at riding size. The wall clips the camera as the foal strikes.
+- [Ranged attacks](tesseract-milestone3/02s-Mastered-Attack-casts.mp4) keeps the Pond Owner in view beside the torch. The rear angles on Fado and the Business Scrub obscure their releases.
+- [Animals and spirits](tesseract-milestone3/02t-Mastered-Attack-night.mp4) shows the first flash leaving the crystal green at full health in the Collector’s case. All four views need clearer evidence.
+
+All five reels decoded to the end. The [screenshots](tesseract-milestone3/Stills/) use the same reel names.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
