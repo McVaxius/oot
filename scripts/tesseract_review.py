@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 import struct
+from zipfile import BadZipFile
 
 from tesseract_actions import build_action_map, iter_field_cases
 from tesseract_forms import build_map
@@ -19,6 +20,11 @@ from tesseract_loadouts import LoadoutAudit
 
 MEDIA = Path(__file__).resolve().parents[1] / "docs" / "tesseract-milestone3"
 VERDICTS = {"observed", "partial", "issue"}
+STORY_FIELDS = ("build", "scene", "layer", "room", "source", "index", "actor", "subject",
+                "first_view", "second_view", "observed", "occluded", "verdict")
+STORY_CONTEXT = ("scene", "layer", "room", "source", "index", "actor")
+STORY_AUTHORED = ("scene", "room", "header", "source", "index")
+STORY_SOURCES = {"room-actor", "scene-actor", "transition-actor", "entrance-start", "cutscene-start"}
 
 
 def mp4_seconds(path):
@@ -102,7 +108,115 @@ def read_evidence(folder, forms, actions):
                 yield category, row
 
 
-def reconcile(folder=MEDIA):
+def story_key(record, fields):
+    return tuple(record[field] for field in fields)
+
+
+def read_story_evidence(folder):
+    path = folder / "story.csv"
+    if not path.exists():
+        return
+    from PIL import Image
+
+    stills = (folder / "Stills").resolve()
+    gallery = folder.resolve()
+    verified = set()
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        rows = csv.DictReader(source)
+        if tuple(rows.fieldnames or ()) != STORY_FIELDS:
+            raise ValueError("story.csv: unexpected header")
+        for line, row in enumerate(rows, 2):
+            where = f"story.csv line {line}"
+            if None in row or None in row.values():
+                raise ValueError(f"{where}: incomplete observation")
+            row = {key: value.strip() for key, value in row.items()}
+            if not all(row[field] for field in ("build", "scene", "layer", "source", "index",
+                                                "actor", "subject", "first_view", "observed", "verdict")):
+                raise ValueError(f"{where}: incomplete observation")
+            if row["source"] not in STORY_SOURCES or row["verdict"] not in VERDICTS:
+                raise ValueError(f"{where}: unknown placement source or verdict")
+            if row["verdict"] != "observed" and not row["occluded"]:
+                raise ValueError(f"{where}: state the limitation or issue")
+            try:
+                for field in ("layer", "index", "room"):
+                    row[field] = None if field == "room" and not row[field] else int(row[field])
+                    if row[field] is not None and row[field] < 0:
+                        raise ValueError
+            except ValueError:
+                raise ValueError(f"{where}: layer, index and any room must be nonnegative integers") from None
+            if (row["room"] is None) != (row["source"] in {"scene-actor", "transition-actor"}):
+                raise ValueError(f"{where}: room does not match placement source")
+            for field in ("first_view", "second_view"):
+                if not row[field]:
+                    continue
+                relative = Path(row[field])
+                view = (folder / relative).resolve()
+                if (relative.anchor or not view.is_relative_to(stills)
+                        or not view.is_relative_to(gallery) or not view.is_file()):
+                    raise ValueError(f"{where}: {field} must refer to a file under Stills/")
+                if view not in verified:
+                    try:
+                        with Image.open(view) as image:
+                            if image.format not in {"JPEG", "PNG"}:
+                                raise ValueError(f"{where}: {field} must be a JPEG or PNG")
+                            image.load()
+                    except OSError as error:
+                        raise ValueError(f"{where}: cannot read {field} as an image") from error
+                    verified.add(view)
+            yield line, row
+
+
+def reconcile_story(folder, o2r):
+    appearances = None
+    placements = {}
+    if o2r is not None:
+        from tesseract_appearances import STORY_KINDS, catalog
+
+        appearances, cases = catalog(o2r)
+        for case in cases:
+            if case["status"] != "placed" or case["kind"] not in STORY_KINDS:
+                continue
+            # Several entrance IDs can lead to the same indexed placement.
+            context = story_key(case, STORY_CONTEXT)
+            authored = story_key(case, STORY_AUTHORED)
+            if placements.setdefault(context, authored) != authored:
+                raise ValueError(f"Ambiguous story placement for {context}")
+
+    reviews = defaultdict(list)
+    counts = Counter()
+    for line, row in read_story_evidence(folder):
+        context = story_key(row, STORY_CONTEXT)
+        if appearances is not None and context not in placements:
+            raise ValueError(f"story.csv line {line}: no exact archive story placement for {context}")
+        counts[row["verdict"]] += 1
+        reviews[context].append(row)
+    readable = {context for context, rows in reviews.items()
+                if any(row["verdict"] == "observed" for row in rows)}
+    summary = {
+        "contexts_with_review": len(reviews),
+        "contexts_with_readable_view": len(readable),
+        "archive_validated": appearances is not None,
+        "contexts_total": None,
+        "authored_placements_total": None,
+        "authored_placements_with_review": None,
+        "authored_placements_with_readable_view": None,
+    }
+    if appearances is not None:
+        summary.update(
+            contexts_total=len(placements),
+            authored_placements_total=len(set(placements.values())),
+            authored_placements_with_review=len({placements[key] for key in reviews}),
+            authored_placements_with_readable_view=len({placements[key] for key in readable}),
+        )
+    records = [{"category": "story", **dict(zip(STORY_CONTEXT, context)), "reviews": rows}
+               for context, rows in reviews.items()]
+    if appearances is not None:
+        for record in records:
+            record["header"] = placements[story_key(record, STORY_CONTEXT)][2]
+    return summary, counts, records, appearances
+
+
+def reconcile(folder=MEDIA, *, o2r=None):
     inventory = build_map()
     forms = {f["id"]: f for f in inventory["forms"]}
     catalog = build_action_map()
@@ -143,6 +257,7 @@ def reconcile(folder=MEDIA):
     def readable_count(groups):
         return sum(any(row["verdict"] == "observed" for row in views) for views in groups.values())
 
+    story, counts["story"], story_records, appearances = reconcile_story(folder, o2r)
     summary = {
         "forms": inventory["counts"],
         "equipment": {
@@ -155,6 +270,7 @@ def reconcile(folder=MEDIA):
         },
         "field_profiles": profiles,
         "observations": counts,
+        "story": story,
         "movement_forms_with_footage_reviewed": len(motion),
         "movement_forms_with_readable_view": readable_count(motion),
         "movement_forms_without_review": sorted(forms.keys() - motion.keys()),
@@ -165,6 +281,8 @@ def reconcile(folder=MEDIA):
                  "one observed interval for the key. Other angles and older issues stay in the record. "
                  "No extrapolation across actions, forms, wardrobe, loadouts or story scenes.",
     }
+    if appearances is not None:
+        summary["appearances"] = appearances
     records = []
     for g in gear["forms"]:
         form = g["id"]
@@ -175,7 +293,7 @@ def reconcile(folder=MEDIA):
         records.append({"category": "combat", "form": form, "fighter_id": case["fighter_id"],
                         "action": action, "name": case["name_override"] or case["name"],
                         "kind": case["execution"]["kind"], "reviews": combat.get((form, action), [])})
-    return summary, records
+    return summary, records + story_records
 
 
 def main():
@@ -185,18 +303,15 @@ def main():
     parser.add_argument("--o2r", type=Path, help="also inventory story contexts from a local NTSC 1.2 archive")
     args = parser.parse_args()
     try:
-        result, records = reconcile()
-        if args.form and not any(r["form"] == args.form for r in records):
+        result, records = reconcile(o2r=args.o2r)
+        if args.form and not any(r.get("form") == args.form for r in records):
             parser.error(f"Unknown form {args.form}")
-        if args.o2r:
-            from tesseract_appearances import catalog
-            result["appearances"], _ = catalog(args.o2r)
         print(json.dumps(result, ensure_ascii=True))
         if args.cases or args.form:
             for record in records:
-                if not args.form or record["form"] == args.form:
+                if not args.form or record.get("form") == args.form:
                     print(json.dumps(record, ensure_ascii=True))
-    except (KeyError, OSError, ValueError, struct.error) as exc:
+    except (BadZipFile, KeyError, OSError, ValueError, struct.error) as exc:
         parser.error(str(exc))
 
 

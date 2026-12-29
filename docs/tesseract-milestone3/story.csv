@@ -1,0 +1,3 @@
+build,scene,layer,room,source,index,actor,subject,first_view,second_view,observed,occluded,verdict
+dac1ae596,SCENE_POTION_SHOP_GRANNY,2,0,room-actor,0,ACTOR_EN_DS,Granny,Stills/classic-granny-approach.jpg,Stills/classic-granny-counter.jpg,Granny stays behind the wooden counter as adult Link crosses the rug in Classic mode.,Counter covers lower body. No dialogue tested.,observed
+dac1ae596,SCENE_LAKESIDE_LABORATORY,2,0,room-actor,0,ACTOR_EN_MK,Lakeside scientist,Stills/classic-lab-entrance.jpg,Stills/classic-lab-bench.jpg,The scientist stays bent toward the workbench on the left as adult Link approaches in Classic mode.,The bench obscures his hands. No dialogue tested.,observed

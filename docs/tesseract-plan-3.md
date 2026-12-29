@@ -48,7 +48,7 @@ Accept a hidden weapon tip, a little cloth clipping or a short overlap that take
 
 ### Individual review records
 
-[Movement observations](tesseract-milestone3/movement.csv) · [Attack observations](tesseract-milestone3/combat.csv) · [Individual attack clips and screenshots](tesseract-milestone3/Combat/)
+[Movement observations](tesseract-milestone3/movement.csv) · [Attack observations](tesseract-milestone3/combat.csv) · [Story appearances](tesseract-milestone3/story.csv) · [Individual attack clips and screenshots](tesseract-milestone3/Combat/)
 
 Each row records the build or development period, form, recording, time range, visible action and limitation. **Observed** means the stated behavior reads clearly. **Partial** means an important part is unclear. **Issue** marks a visible problem for comparison after a change. Keep the earlier result when adding a new take. Count each form or action once for coverage even if several clips show it. A saved Power or XP change can establish an outcome while the weapon or projectile is hidden.
 
@@ -57,7 +57,7 @@ Each row records the build or development period, form, recording, time range, v
 | [Forms](../scripts/tesseract_forms.py) | 59 forms spanning both playable leads, their opposite heroes and the rest of the roster. Another 27 conditional draw paths sit under those forms. | Check individual views, stances, weapons, wardrobe pieces, terrain and transitions. |
 | [Actions](../scripts/tesseract_actions.py) | 174 form and action pairs at level 1 and 649 with the highest progression each form permits. The two sets overlap. The latter includes 403 attacks, 50 actions that can attack or support, 13 control actions and 28 modifiers. | Watch preparation, contact or effect and recovery. Distinguish conditional releases and shared actions. |
 | [Equipment](../scripts/tesseract_loadouts.py) | 1,050,634 ordered base loadouts by fighter ID, or 4,106,019 across the forms. Distinct copies can occupy both accessory positions. Some loadouts produce the same visible props at rest. | Verify actual combinations. The 155 predicted idle prop groups do not establish visual equivalence during motion. The 7,781 possible rolled copies at rules version 190 describe generation branches. Individual seed reachability and simultaneous ownership remain separate questions. |
-| [Story](../scripts/tesseract_appearances.py) | The NTSC 1.2 archive yielded 1,091 authored placements in 2,542 scene, age or cutscene contexts. Another 224 cases come from the campaign source. All 179 cutscene scripts and 29 dynamic spawn sites now have source references. | Visit the scenes, identify which candidates actually spawn and investigate the remaining 16 archive references across four entrances. Several contexts can refer to one appearance. |
+| [Story](../scripts/tesseract_appearances.py) | The NTSC 1.2 archive yielded 1,091 authored placements. Its 2,542 rows describe 2,540 distinct contexts because two pairs of entrance IDs lead to the same indexed placements. Another 224 cases come from the campaign source. All 179 cutscene scripts and 29 dynamic spawn sites now have source references. | Visit the scenes, identify which candidates actually spawn and investigate the remaining 16 archive references across four entrances. Several contexts can refer to one appearance. |
 
 The [campaign guide](#gameplay-guide) shows how to set up the party. All 59 forms have at least one readable movement view. The [individual side views](tesseract-milestone3/00n-Footwork.mp4) show Mido’s wide steps and the Poe Collector’s short stride below the cloak. A turn on level ground gives no evidence for a slope, mounted movement or a swim.
 
@@ -93,6 +93,8 @@ Both adult Basic runs at Lake Hylia saved 24 Power and 2 XP. In the Water Temple
 
 [Watch the same light attacks in the Forest Temple · 0:23](tesseract-milestone3/00u-Forest-light.mp4). The Poe Collector’s [second cast](tesseract-milestone3/Stills/00u-Forest-light-m6light.png) reaches the Floormaster after its green glow fades. The Collector and each of Navi’s three forms earned 12 Power in separate runs. The lock-on camera loses sight of Navi at release, so those three results establish contact and leave the gesture open.
 
+[Watch the wider view · 0:29](tesseract-milestone3/00w-Wide-casts.mp4). With lock-on delayed, [original Navi](tesseract-milestone3/Stills/00w-Wide-casts-m6glowwide.png), [compact Navi](tesseract-milestone3/Stills/00w-Wide-casts-m6bluewide.png) and [humanoid Navi](tesseract-milestone3/Stills/00w-Wide-casts-m6humanwide.png) stay visible as they cross from the left, hover over the Floormaster, dip and fly back. The hand turns white before the dip. Each form earned 12 Power. From 0:17, [young Ruto](tesseract-milestone3/Stills/00w-Wide-casts-m6reef.png) lifts both fins and casts twice. She earned 24 Power. The [last view](tesseract-milestone3/Stills/00w-Wide-casts-m6hook.png) still hides the Fishing Pond Owner behind Link even though the plant breaks apart.
+
 #### Player-controlled sword attacks
 
 [Watch all four swings · 0:23](tesseract-milestone3/00v-Main-swords.mp4). Link and Linkle each fought the same kind of Blue Tektite in the Water Temple with no companions, gambits or Combat Gear. Each used a Deku Nut, stepped forward and swung twice. The first swing landed. The Tektite jumped over the second. All four saves showed 12 Power.
@@ -102,13 +104,22 @@ Both adult Basic runs at Lake Hylia saved 24 Power and 2 XP. In the Water Temple
 | Master Sword | [Adult](tesseract-milestone3/Stills/00v-Main-swords-m6leadlinkb.png) | [Adult](tesseract-milestone3/Stills/00v-Main-swords-m6leadlinkle.png) | Half the health bar |
 | Kokiri Sword | [Child](tesseract-milestone3/Stills/00v-Main-swords-m6boy.png) | [Child](tesseract-milestone3/Stills/00v-Main-swords-m6girl.png) | A quarter of the health bar |
 
+#### Signature techniques at Lake Hylia
+
+[Six attacks · 0:34](tesseract-milestone3/00x-Lake-signatures.mp4) and [six defensive responses · 0:35](tesseract-milestone3/00y-Guard-responses.mp4) use the same Blue Tektite encounter on Windows build [`dc6b8b05d`](https://github.com/McVaxius/oot/actions/runs/52581823293). Each ally had one enabled gambit, Attack → Nearest → Signature. Link stepped aside. The Windows and Linux build jobs passed.
+
+In the first reel, Fado turns and fires again from the other side of Link. The Diving Instructor also lands two shots. At 0:17 Dampé raises his shovel and takes the full bar in one blow. Richard and the Stalfos Challenger each take half. The Tektite carries no shield, so Shield Splitter still needs a separate check against a guarding opponent.
+
+The second reel shows why a guard pose alone cannot confirm protection. Watch the jump past the Carpenter Boss at 0:21. Link flashes red. In the last fight the Hyrule Guard gets between Link and the Tektite. His counter takes half its health and the save records 28 Power. The recording ends during recovery and there is no allied caster to protect. All six defensive checks remain partial.
+
 #### Reproduce the counts
 
-Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, and the paired PNG dimensions for WebP clips. The second prints the exact actions and reviews for one form. The last command accepts a local, extracted NTSC 1.2 archive.
+Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
 
 ```sh
 python -B scripts/tesseract_review.py
 python -B scripts/tesseract_review.py --form ruto/adult
+python -B scripts/tesseract_review.py --o2r /path/to/oot.o2r
 python -B scripts/tesseract_loadouts.py enumerate counterpart/linkle/adult --start 0 --limit 4
 python -B scripts/tesseract_loadouts.py copy-summary
 python -B scripts/tesseract_appearances.py /path/to/oot.o2r --scene SCENE_MARKET_DAY
@@ -162,7 +173,12 @@ At the Master Sword pedestal, pressing A to dismiss the opposite hero’s greeti
 
 [00j · Child Zelda’s Light Arrows · 0:07](tesseract-milestone3/00j-Light-Arrows.mp4) shows the end of a fight in the Water Temple. With the Attack, Nearest and Basic rule in Sheik’s slot, Zelda took the [shot](tesseract-milestone3/Stills/00j-Light-Arrows-arrowwater.png) herself. The [last flash](tesseract-milestone3/Stills/00j-Light-Arrows.png) coincides with the Blue Tektite’s empty health bar. Her saved fighter record showed 24 Power and 2 XP.
 
-Two Windows checks used Classic saves with the campaign section absent. Granny remained behind the potion counter and the scientist stayed at his laboratory bench. Link moved through both rooms without a party. Both saves were byte-identical after exit.
+Two Windows checks on `dac1ae596` used Classic saves with the campaign section absent. Adult Link moved through both rooms in daylight without a party. Both saves were byte-identical after exit. These are the original views retained at 520 × 293. They cover two daytime placements. Dialogue, other ages and other times of day remain separate checks.
+
+| Story appearance | First view | Second view |
+| --- | --- | --- |
+| Granny stays behind the potion counter | [Crossing the rug](tesseract-milestone3/Stills/classic-granny-approach.jpg) | [At the counter](tesseract-milestone3/Stills/classic-granny-counter.jpg) |
+| The scientist leans over his workbench | [From the entrance](tesseract-milestone3/Stills/classic-lab-entrance.jpg) | [Near the bench](tesseract-milestone3/Stills/classic-lab-bench.jpg) |
 
 The packaged Windows build passed the reverse case. A version 3 child save started with the opposite hero in Ally 1. Linkle pulled the sword, heard the greeting and stayed an adult after pressing A. A fresh launch retained the Master Sword and Ally 1 without replaying the line. The 88,972-byte save stayed unchanged. Both pedestal checks used copies with the story prerequisites set before launch.
 
