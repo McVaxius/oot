@@ -404,6 +404,14 @@ In [three casts and a control](tesseract-milestone3/03k-Tempo-comparison.mp4), B
 
 The control took 1.43 seconds from the first full enemy bar to the first empty bar. The eight assisted takes took 1.04 to 1.33 seconds. Guru-Guru spent 3 Mana and earned 16 Power in each assisted take. The comparison includes approach time and sample spacing varied by up to a tenth of a second. It cannot establish an exact time saving for any one technique. The horn dips during the turn, but the cast is difficult to distinguish from his ordinary movement. All eight visual results remain partial.
 
+#### Poison and Slow responses
+
+[Granny, Malon and the courier](tesseract-milestone3/03m-Poison-and-cold-dives.mp4) · [Child Malon, two automatic Bursts and Cucco Lady](tesseract-milestone3/03n-Rally-and-rescue.mp4)
+
+On Windows `fc572b571`, each companion had one active gambit. Granny spent 6 Mana after a Wound Collector sting in Jabu-Jabu (OTESS 14104). In Fire Temple (OTESS 85), both ages of Malon, the Zora courier and Cucco Lady spent 3 Mana each after a Frostbitten Cinderwing dive. Each of those five cases ended with 16 Power. In separate fights adult Malon and the courier spent their full 100 Power on automatic Bursts. The tests used prepared Farore return points, including child access to Fire Temple.
+
+All seven views are **partial**. The actors move, but fire, wings and captions obscure the effect. The saves establish the resource changes. They do not show when a status expired. A separate Jabu-Jabu attempt left Link at full health and Cucco Lady at zero Mana spent and zero Power. It adds no coverage.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
