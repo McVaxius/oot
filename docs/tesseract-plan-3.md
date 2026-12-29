@@ -380,6 +380,24 @@ The rescued carpenter’s hair is a separate piece. In the [previous Temple walk
 | [Foreman](tesseract-milestone3/Gameplay/foreman-hammer.webp) · [Still](tesseract-milestone3/Gameplay/foreman-hammer.png) | His face stays shaded as the hammer rises past his shoulder. |
 | [Both hammers equipped](tesseract-milestone3/Gameplay/carpenters-equipped.webp) · [Still](tesseract-milestone3/Gameplay/carpenters-equipped.png) | Both faces remain visible as the carpenters turn at the end of the walk. |
 
+#### Guard counters and healing gambits
+
+The Windows build of `fc572b571` ran one enabled gambit per ally. The guard checks cover Improved Brace and Mastered Brace for all seven recruits who learn them. Six of the fourteen responses read clearly. Pierre’s two self-counters leave the separate question of redirecting a sword attack open. The Hyrule Guard’s spear swings sideways as the Tektite lands behind him. His Mastered Brace still needs a direction check.
+
+| Recording | What to watch |
+| --- | --- |
+| [Improved Brace](tesseract-milestone3/03e-Improved-Brace.mp4) | Mido and Talon meet the leap and the enemy flashes red. Both carpenters obscure the point of contact. |
+| [Mastered Brace](tesseract-milestone3/03f-Mastered-Brace.mp4) | Talon turns out of the leap and the rescued carpenter empties the bar with a hammer counter. Mido earns no Power in this fight. |
+| [Pierre, Medigoron and the Guard](tesseract-milestone3/03g-Guard-counters.mp4) | Pierre tips and straightens as the bar halves. Medigoron’s shell hides the swing. Watch the Guard’s [spear direction](tesseract-milestone3/Stills/03g-Guard-counters-m44spear.png) during the final exchange. |
+
+In all nine healing clips, one assigned red potion became an empty bottle and the ally earned 16 Power. Two clips show the heal clearly. The other seven need a clearer gesture or view. The fighters choose when to heal without player input.
+
+| Recording | What to watch |
+| --- | --- |
+| [First Aid, Potion Handout and Rauru](tesseract-milestone3/03h-Potion-gambits.mp4) | The hearts fill from six to twenty while the camera is still settling. Link overlaps the healer in each view. |
+| [Quick Handout](tesseract-milestone3/03i-Quick-Handout.mp4) | Link takes a hit at about four seconds. The shopkeeper extends both fins and the last heart fills again. |
+| [Quick First Aid and Red Potion](tesseract-milestone3/03j-Pouch-and-First-Aid.mp4) | Adult Malon reaches toward Link with the crook as the hearts fill. Compare the younger pair, the shopkeeper and the Business Scrub. |
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
