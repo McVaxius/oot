@@ -1,6 +1,6 @@
 # Tesseract Milestone 2 · Feature completion
 
-**In verification.** See [remaining checks and ETA](../TESSERACT-ETA.md), [build and gameplay evidence](#windows-and-linux-verification-so-far) and the [first Windows release](tesseract-plan.md#first-windows-release--december-27).
+**Milestone 2 complete · December 28, 2026.** The planned features and targeted Windows and Linux checks are complete. See the [stage results and remaining observations](../TESSERACT-ETA.md), [build and gameplay evidence](#windows-and-linux-verification-so-far) and the [first Windows release](tesseract-plan.md#first-windows-release--december-27). Milestone 2 has not been published as a release.
 
 The goal is one complete campaign expansion. A player can discover all 36 additional recruits, build a party from 46 companions, meet other adventurers again, see local trade react to events, explore optional routes and carry their progress into another seeded run. The player lead is separate from the 46. All four regions are in scope from the first stage.
 
@@ -11,6 +11,15 @@ Use the [original design](tesseract-plan.md#the-game) for inherited gameplay rul
 ### Gameplay preview
 
 [Browse the Milestone 2 captures](tesseract-milestone2/) · [First release gallery](tesseract-stage6/)
+
+**What carries into New Game+ on Windows**
+
+Link finished the same cycle twice and earned one clear and one Echo Pendant. These two screens come from Linkle’s new save after a restart.
+
+| Clears | Campaign |
+| --- | --- |
+| ![Clear 1 of 1 credits Link’s Original OTESS seed 32 at Knight 7/14](tesseract-milestone2/windows-earned-clear.jpg) | ![NG+1 is in progress with one clear, Knight 7/14 and the five inherited rules](tesseract-milestone2/windows-inherited-rules.jpg) |
+| The record still credits Link for the Original clear. | Linkle starts NG+1 with the same locked rules. Her new cycle is still in progress. |
 
 **Epona’s Hind Kick in the Water Temple on Windows**
 
@@ -345,6 +354,9 @@ The latest tested [Windows and Linux packages for `a8324e6f5`](https://github.co
 | Rated finale on Windows `a8324e6f5` | File Select showed Original Link, OTESS 32, Knight 7/14 and zero clears. A late-game copy reached the first knockdown. Link recovered the Master Sword before Ganon stood up and landed a rear jump slash in phase two. | The camera became obstructed near the perimeter before a second knockdown could be confirmed. The game closed normally. No clear or reward was credited. |
 | One plain bow shot on Death Mountain Trail on Windows `a8324e6f5` | Adult Linkle raised her shield near the marked red Tektite and used one Deku Nut, leaving 19. Once the shield was down and she had recovered, she drew and released one arrow. The count fell from 30 to 29. The game continued and displayed “The trail is safe. Report back at the training board in Goron City.” | The game closed normally. The 43,641-byte file stayed byte-identical. This confirms release and quest credit. The Nut and longer draw changed the setup, so the original stall remains unexplained. |
 | Second rated run on Windows `a8324e6f5` | The same zero-clear Knight file reached phase two again. Link recovered the Master Sword on the first opening. Two Deku Nuts and a rear Master Sword jump slash each produced a visible damage reaction after recovery. | The run ended with Ganon still standing. The game closed normally and the disposable profile was removed. No clear was earned. |
+| First rated clear on Windows `a8324e6f5` | Link recovered the Master Sword at the first opening, landed five jump attacks in phase two and delivered the finishing swing after the second knockdown. The game entered the Chamber of the Sages and announced the Echo Pendant. | The integrated build used a copy of a newly created Original OTESS 32 Knight 7/14 save with zero clears. Only story prerequisites and supplies were prepared. The 86,258-byte save recorded one cycle 0 clear, claim 127 alone, Echo Pendant #1 (artifact 200, base 39, affix 9 at 6) and no pending reward. |
+| Cold reopen and repeat ending on Windows `a8324e6f5` | File Select showed one clear and all five locked rules. Link loaded beside Zelda in the arena. Starting again from that exact save, Link fought both phases, recovered the sword and reached the Sages a second time. No second pendant notice appeared. | No supplies were restored or flags changed between endings. The entire file was byte-identical after the first clear, the fresh launch and the second ending. It still held one clear, one claim and one pendant. |
+| Copy and New Game+ on Windows `a8324e6f5` | File Select copied File 1 to File 2. Starting from File 2, Linkle opened File 3 as a child at home on OTESS 21. After a pause save and restart, Campaign showed NG+1 in progress at Knight 7/14 with the same five rules. Clears credited Link’s Original seed 32 run. | File 1 and File 2 each matched the earned 86,258 bytes. File 3 retained the single clear and started without claim 127, the pendant or a pending reward. Its final seed was 2364708844 with 3,470 item locations. All three files, including the 264,970-byte File 3, stayed byte-identical across the restart. |
 
 ### Stage 0 · Campaign rules, compatibility and content allocation
 

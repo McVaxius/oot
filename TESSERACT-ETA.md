@@ -2,11 +2,11 @@
 
 ## Milestone 2 · December 28, 2026
 
-**In verification.** The feature branch has the 46-companion roster, locked creation rules and ranks, expanded tactics and wardrobes, 18 event placements on six routes, six regional parties and markets, and clear history. [The plan](docs/tesseract-plan-2.md) separates source checks from what was actually played. [Browse 12 clips and 8 stills](docs/tesseract-plan-2.md#gameplay-preview).
+**Milestone 2 complete.** Link finished the rated finale twice on the same save. The game recorded one clear and awarded one Echo Pendant. Linkle then started New Game+ from a copy with Link’s clear and the same five locked rules. [Browse 12 clips and 10 stills](docs/tesseract-plan-2.md#gameplay-preview).
 
-**Working estimate.** Allow 1–3 more hours of active testing and repairs. The remaining Windows checks run one at a time. Most of the uncertainty is in finishing the rated finale twice and verifying the saved result. Publishing packages is a separate decision.
+**No required milestone checks remain.** The [plan](docs/tesseract-plan-2.md) covers 46 companions, creation rules and ranks, expanded tactics and wardrobes, 18 event placements on six routes, six recurring parties, six markets and clear history. Verification used focused checks and representative gameplay. The observations below describe the limits of that coverage. No Milestone 2 release or tag has been published.
 
-| Stage | Verified work and remaining checks |
+| Stage | Results and limits of coverage |
 | --- | --- |
 | 0 · Rules and saves | The comparison across three ranks passed. In Cucco, Hero and Grand Sage order, one enemy hit cost 5/7/9 HP, ally recovery gave 34/1/1 HP, reserve XP was 2/0/0 and milk restored 100/80/60 HP. All three red potion checks passed. |
 | 1 · Companions | Epona’s Hind Kick halved a Blue Tektite’s health in the Water Temple and at Lake Hylia. Both times she earned 12 Power and returned on Regroup. Pierre planted and returned, though his slash redirect is unconfirmed. The collision tests exclude benched fighters. Pause cancels Rauru’s remaining flight even while he stays active, so the gameplay comparison remains open. |
@@ -16,10 +16,10 @@
 | 5 · Exploration | All six branches have entry and return evidence and all six event types have payouts. The Shadow sign and door crossing were separate runs. The older goblin and current escort runs cover cold reloads. |
 | 6 · Regions | Three local labels stayed separate in Kakariko. Earlier checks cover returning carters, failure, shortages, restocking, insufficient funds and cancellation. |
 | 7 · Dialogue and menus | Active Saria’s conversation worked before and after the pedestal transition. The guard and dodge cues, long join notice and speech eligibility checks passed. Audible output is unverified. Keyboard input meets the agreed scope. |
-| 8 · History and NG+ | The Knight campaign reached phase two with a confirmed Master Sword hit. Verify the final blow, the Sages transition and a single saved reward and clear. Reopen the earned save and repeat the finale on the same cycle to check for duplicates. The Legacy opening and inheritance from staged rated saves passed. |
-| 9 · Integration | Both [build jobs](https://github.com/McVaxius/oot/actions/runs/52396454826) passed at `a8324e6f5`. Linux combat, command, save and cold reopen passed on a pre-AVX host. The Windows package reopened the saved King Zora and Epona party with identical bytes and the correct clothing selections. The rated ending remains open. |
+| 8 · History and NG+ | The 86,258-byte Knight save was identical after the first ending, a fresh launch and the repeat ending. File 1 and its File 2 copy stayed intact. File 3 reopened as Linkle on OTESS 21, NG+1 in progress, with Knight 7/14 and Link’s Original OTESS 32 clear. Earlier checks covered a shuffled Legacy reward, two independent descendants and NG+2 from prepared parent saves. |
+| 9 · Integration | The [Windows and Linux jobs](https://github.com/McVaxius/oot/actions/runs/52396454826) passed on `a8324e6f5`. The separate macOS job was cancelled, so the overall run shows cancellation. The Linux AppImage passed combat commands, save and restart on a pre-AVX Xeon X5670 with a GTX 960. The Windows package reopened King Zora and Epona with the saved wardrobe selections and identical file contents. The rated endings and New Game+ used the local integrated Windows build of the same source. |
 
-**Scope.** Model and animation refinement, walking, running and idle stances belong to Milestone 3. The first milestone's 400 focused and 400 shared checks remain complete. The separate Shared Torch award check remains unverified.
+**Scope.** The campaign checks used selected saves near key decisions. They do not cover a continuous playthrough or every party combination. Controller testing was deferred. Model and animation refinement, walking, running and idle stances belong to Milestone 3. The first milestone’s 400 focused and 400 shared checks remain complete. The separate Shared Torch award check remains unverified.
 
 ## 2026-12-27 · America/Toronto
 
