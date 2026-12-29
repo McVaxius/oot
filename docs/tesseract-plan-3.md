@@ -75,6 +75,22 @@ The original clips show two problems at gameplay speed. The [archer](tesseract-m
 
 The `base_loadout` column in both review files lists Combat Gear base IDs in this order — main hand, off hand, head, body, hands, feet and the two accessories. A zero is an empty slot. A blank field means the starting gear was unconfirmed. Native equipment and built-in action props can still appear with eight empty slots. The counts track distinct starting loadouts seen in recordings. They give no fit credit for other gear.
 
+#### Epona’s forward strike
+
+[Watch the comparison · 0:33](tesseract-milestone3/00r-Epona.mp4). The opening repeats the original shot from 00p. Windows build `dc6b8b05d` gives the two horses a knee lift, forward reach and dip of the head. The attack keeps its original timing, collision and damage. At 0:27 the Signature still turns Epona around to kick with her hind legs.
+
+| Before | After one round | Second angle |
+| --- | --- | --- |
+| [Adult, feet planted](tesseract-milestone3/Stills/00r-Epona-m5epona.png) | [Adult, forward reach](tesseract-milestone3/Stills/00r-Epona-m6stamp.png) | [Adult, contact](tesseract-milestone3/Stills/00r-Epona-m6stampside.png) |
+
+Both adult Basic runs at Lake Hylia saved 24 Power and 2 XP. In the Water Temple the [foal’s first attack](tesseract-milestone3/Stills/00r-Epona-m6foal.png) halved the target’s bar. Her greeting interrupted the save. The [second view](tesseract-milestone3/Stills/00r-Epona-m6foalside.png) used a file with the greeting already seen and saved 24 Power and 2 XP. The [Hind Kick](tesseract-milestone3/Stills/00r-Epona-m6kick.png) earned 12 Power. The lock marker briefly obscures the hoof in some views.
+
+#### Young allies and spell effects
+
+[Watch the Water Temple and Deku Tree comparisons · 0:34](tesseract-milestone3/00s-Young-allies-and-casts.mp4). In the first two fights, watch the child in front as the player steps aside. Child Link and child Linkle each earned 36 Power as the opposite hero. [Young Malon](tesseract-milestone3/Stills/00s-Young-allies-and-casts-m6malonkid.png) reaches past her hair to attack and earned 24 Power and 2 XP. Young Ruto leaves the frame after her first cast.
+
+[Watch the fixed camera · 0:34](tesseract-milestone3/00t-Inside-the-Deku-Tree.mp4). Adult Ruto lifts both fins and lowers them after each cast. The [side angle](tesseract-milestone3/Stills/00s-Young-allies-and-casts-m6fin.png) shows the start of the motion more clearly. The Fishing Pond Owner earned 12 Power and 2 XP. The player obscures his recovery. The last three shots show [original](tesseract-milestone3/Stills/00t-Inside-the-Deku-Tree-m6fairy.png), [compact](tesseract-milestone3/Stills/00t-Inside-the-Deku-Tree-m6compact.png) and [humanoid](tesseract-milestone3/Stills/00t-Inside-the-Deku-Tree-m6tall.png) Navi. The plant takes zero damage from [light magic](../soh/src/overlays/actors/ovl_En_Dekubaba/z_en_dekubaba.c#L170), so the flash alone tells us little about the result.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, and the paired PNG dimensions for WebP clips. The second prints the exact actions and reviews for one form. The last command accepts a local, extracted NTSC 1.2 archive.

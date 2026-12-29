@@ -104,6 +104,8 @@ Six optional dungeon branches contain 18 event locations. At the Spirit Temple l
 
 ### Movement and attacks
 
+**[Epona’s attack before and after · 0:33](docs/tesseract-milestone3/00r-Epona.mp4)**. Watch the front hoof as she draws back and strikes. At 0:16 the foal tries the same move. At 0:27 adult Epona turns around for Hind Kick.
+
 | Eleven attacks at Lake Hylia | Nine fights from the side |
 | --- | --- |
 | [![The freed family member steps in to strike a Blue Tektite.](docs/tesseract-milestone3/Stills/00p-Hands-and-weapons-m5freed.png)](docs/tesseract-milestone3/00p-Hands-and-weapons.mp4#t=11.4) | [![Sheik spreads both arms before throwing a needle.](docs/tesseract-milestone3/Stills/00q-Side-views-m5sheikleft.png)](docs/tesseract-milestone3/00q-Side-views.mp4) |
