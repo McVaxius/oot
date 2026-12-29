@@ -330,6 +330,21 @@ The same 22 forms now have a separate [combat record](tesseract-milestone3/comba
 
 All five reels decoded to the end. The [screenshots](tesseract-milestone3/Stills/) use the same reel names.
 
+#### Quick Strike and Grave Strike
+
+The first tests against Blue Tektites produced no Quick Strikes. These gambits look for an enemy preparing a recognized attack. For the [individual combat records](tesseract-milestone3/combat.csv), the Windows tests at `6a0803738` instead resumed a staged fight in Jabu-Jabu with the guard and one attacker. Each level 100 companion had one attack rule and started with zero Power. Link moved and locked on without attacking. The guard can also deal damage, so the end of the fight alone cannot establish a hit by a companion.
+
+All 28 Quick Strike forms and Dampé’s Grave Strike earned Power. Skull Kid and the Business Scrub each finished with 24. The other 27 finished with 12. Sixteen actions were readable and thirteen remain partial. The two Epona views here test Quick Strike, a different action from Hind Kick.
+
+| Review | What to watch |
+| --- | --- |
+| [Guards and attendants](tesseract-milestone3/02u-Quick-Strike-guards.mp4) | The Hyrule Guard on the left raises the spear and thrusts. The instructor overlaps another figure. |
+| [Close attacks](tesseract-milestone3/02v-Quick-Strike-close.mp4) | Compare Mido’s step with the much smaller movement by the Know-It-All Brother. |
+| [Hammers](tesseract-milestone3/02w-Quick-Strike-hammers.mp4) | The carpenters lift the hammer high. Medigoron’s shell hides the downswing. |
+| [Stalfos, owl, Richard and Epona](tesseract-milestone3/02x-Quick-Strike-field.mp4) | The owl banks at the flash. Richard and both horses need clearer views. |
+| [Ranged attacks](tesseract-milestone3/02y-Quick-Strike-distance.mp4) | Watch Skull Kid’s second release. The camera loses several other casters. |
+| [Pierre, Poes and Dampé](tesseract-milestone3/02z-Quick-and-Grave-Strike.mp4) | Pierre tips forward. Dampé finishes with his spade low. |
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
