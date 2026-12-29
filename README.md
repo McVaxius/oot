@@ -12,11 +12,11 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 
 **Milestone 3 preview** · Watch the short loops here or select one to see a full-size screenshot. [Individual animation reviews](docs/tesseract-plan-3.md#individual-verification-plan) are in progress.
 
-| Adult Epona turns for a Hind Kick | The Guard brings his spear forward |
+| Adult Epona lands a Hind Kick | The Guard brings his spear forward |
 | --- | --- |
-| [![Epona turns, kicks a Blue Tektite and takes half its health.](docs/tesseract-milestone3/Gameplay/adult-hind-kick.webp)](docs/tesseract-milestone3/Gameplay/adult-hind-kick.png) | [![The Hyrule Guard thrusts as the Tektite lands.](docs/tesseract-milestone3/Gameplay/guard.webp)](docs/tesseract-milestone3/Gameplay/guard.png) |
+| [![Epona braces on her front legs, kicks a Blue Tektite and lands before turning back.](docs/tesseract-milestone3/Gameplay/adult-kick-landing.webp)](docs/tesseract-milestone3/Gameplay/adult-kick-landing.png) | [![The Hyrule Guard thrusts as the Tektite lands.](docs/tesseract-milestone3/Gameplay/guard.webp)](docs/tesseract-milestone3/Gameplay/guard.png) |
 
-Link holds the lock and steps aside. Both companions choose their attacks on their own in separate fights at Lake Hylia. Watch the red bar above the Tektite.
+Both companions choose their attacks automatically at Lake Hylia. Watch Epona plant her front feet and kick out with both hind legs. This [longer follow-through](docs/tesseract-plan-3.md#adult-epona-at-riding-size) is on the development branch. The v0.0.0.3 downloads still have the shorter kick.
 
 ### Equipment and stats
 

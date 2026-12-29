@@ -298,9 +298,20 @@ Each fight on Windows build `66a907626` used one ally with Attack → Nearest �
 
 #### Adult Epona at riding size
 
-The [earlier kick](tesseract-milestone3/Gameplay/hind-kick.webp) showed the saddled adult horse at 44% of riding size. The [same attack with Link](tesseract-milestone3/Gameplay/adult-hind-kick.webp) and the [side view with Linkle](tesseract-milestone3/Gameplay/adult-kick-side.webp) use the full adult scale at `6a0803738`. The turn now pivots farther back. The calculated rear hoof midpoint at release changed by less than 0.01 world units. The first kick in each view halves the Tektite’s bar. Enemy recoil still makes the separate shove distance hard to measure.
+The [earlier kick](tesseract-milestone3/Gameplay/hind-kick.webp) showed the saddled adult horse at 44% of riding size. The [same attack with Link](tesseract-milestone3/Gameplay/adult-hind-kick.webp) and the [side view with Linkle](tesseract-milestone3/Gameplay/adult-kick-side.webp) use the full adult scale at `6a0803738`. At that size the turn pivots farther back. The calculated rear hoof midpoint at release changed by less than 0.01 world units. The first kick in each view halves the Tektite’s bar. Enemy recoil still makes the separate shove distance hard to measure.
 
 Compare [adult Link](tesseract-milestone3/Gameplay/adult-epona.webp) and [child Link](tesseract-milestone3/Gameplay/young-epona.webp) on the same Temple path. The foal keeps her original size. Her [Water Temple kick](tesseract-milestone3/Gameplay/young-hind-kick.webp) and the adult’s [Basic attack](tesseract-milestone3/Gameplay/adult-stamp.webp) show the first contact. In the [level 100 view](tesseract-milestone3/Gameplay/adult-finisher.webp), Epona blocks the striking legs as the bar empties, so that view remains partial. All seven isolated Windows clients closed cleanly. The two travel saves were unchanged. The combat records include the final saved totals even where an excerpt ends after the first hit.
+
+**Hind Kick follow-through** · The two full-size preview clips above are partial. In the first, Epona extends at about 1.36 seconds and starts turning back by 1.46. At gameplay speed that looks like a spin. In the [development change](https://github.com/McVaxius/oot/commit/6299591d279b17d5f53dc02ed16267ac99d78863), the adult finishes the turn earlier, braces on her front legs and follows through before landing. The hit still occurs on the same game tick at the same calculated hoof position. The foal keeps her existing movement.
+
+| Windows view at `6299591d2` | What the recording shows |
+| --- | --- |
+| [Adult with Link](tesseract-milestone3/Gameplay/adult-kick-landing.webp) · [Still](tesseract-milestone3/Gameplay/adult-kick-landing.png) | Link releases the lock. Epona extends at 1.25 seconds, follows through above the flash and has her feet back down by 1.53. She then turns toward Link. |
+| [Adult with Linkle](tesseract-milestone3/Gameplay/adult-kick-linkle.webp) · [Still](tesseract-milestone3/Gameplay/adult-kick-linkle.png) | The side view keeps the lock. Both legs lift, the bar drops to half and Epona lands. |
+| [Adult facing the camera](tesseract-milestone3/Gameplay/adult-kick-front.webp) · [Still](tesseract-milestone3/Gameplay/adult-kick-front.png) | Partial. The flash and half bar are clear, but her chest hides the extension. |
+| [Foal with child Link](tesseract-milestone3/Gameplay/foal-kick-comparison.webp) · [Still](tesseract-milestone3/Gameplay/foal-kick-comparison.png) | In the Water Temple the foal kicks out, the bar halves and she turns past Link. The lock marker overlaps one hoof. |
+
+All seven isolated Windows runs closed cleanly and saved 12 Power and 0 XP each. These four views revisit the same two Signature techniques. They add no new action to the count.
 
 The [README gallery](../README.md#gameplay) uses 41 inline animations. Each opens a still image. The [longer campaign guide](tesseract-milestone3/00l-Campaign-guide.mp4) and earlier comparisons remain available here.
 

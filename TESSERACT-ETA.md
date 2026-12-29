@@ -30,6 +30,8 @@ Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-
 
 The [v0.0.0.3 preview](https://github.com/McVaxius/oot/releases/tag/v0.0.0.3) covers Windows and Linux. The [41 animated demonstrations](README.md#gameplay) include [adult Epona at riding size](docs/tesseract-plan-3.md#adult-epona-at-riding-size) and a comparison with the foal. Milestone 3 remains open. Milestone 4 has no scheduled date.
 
+**After the preview** · Adult Epona now lands her Hind Kick before turning back. [Compare the earlier and revised kicks](docs/tesseract-plan-3.md#adult-epona-at-riding-size). The two side views show the follow-through. The head-on view remains partial. Seven Windows runs verified the same Power gain. The change is on the development branch and the v0.0.0.3 downloads are unchanged.
+
 **Preview checks** · The [Windows and Linux jobs](https://github.com/McVaxius/oot/actions/runs/52610335016) passed on `6a0803738`. On both platforms adult Link and Epona moved through the Temple of Time, saved and returned in a separate process. The Windows save (89,145 bytes) and Linux save (89,148 bytes) each stayed byte-identical after reopening. The Linux check used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960 and included Party and Tactics. These were isolated saves with Epona’s tactics disabled for the movement comparison. The separate macOS job was cancelled.
 
 ## Milestone 2 · December 28, 2026
