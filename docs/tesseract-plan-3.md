@@ -398,6 +398,12 @@ In all nine healing clips, one assigned red potion became an empty bottle and th
 | [Quick Handout](tesseract-milestone3/03i-Quick-Handout.mp4) | Link takes a hit at about four seconds. The shopkeeper extends both fins and the last heart fills again. |
 | [Quick First Aid and Red Potion](tesseract-milestone3/03j-Pouch-and-First-Aid.mp4) | Adult Malon reaches toward Link with the crook as the hearts fill. Compare the younger pair, the shopkeeper and the Business Scrub. |
 
+#### Tempo during Forge Cleave
+
+In [three casts and a control](tesseract-milestone3/03k-Tempo-comparison.mp4), Biggoron uses Forge Cleave in every fight. Guru-Guru has all gambits disabled in the last fight. The [second reel](tesseract-milestone3/03l-Tempo-and-Forge-Cleave.mp4) covers the remaining five techniques. These Windows recordings use `fc572b571`.
+
+The control took 1.43 seconds from the first full enemy bar to the first empty bar. The eight assisted takes took 1.04 to 1.33 seconds. Guru-Guru spent 3 Mana and earned 16 Power in each assisted take. The comparison includes approach time and sample spacing varied by up to a tenth of a second. It cannot establish an exact time saving for any one technique. The horn dips during the turn, but the cast is difficult to distinguish from his ordinary movement. All eight visual results remain partial.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
