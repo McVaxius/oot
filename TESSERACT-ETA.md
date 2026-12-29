@@ -2,11 +2,11 @@
 
 ## Milestone 3 · December 29, 2026
 
-**Development and the planned gameplay spot checks are complete.** [Watch the before-and-after comparisons](docs/tesseract-plan-3.md#movement-and-combat-comparisons). Start with the two carpenters. Both stand, step and turn. The Gorons walk at low speed and roll to catch up. Allies choose their own attacks and Bursts through Tactics.
+**Milestone 3 is open.** The first pass covered shared animation work and selected gameplay checks. The [individual audit](docs/tesseract-plan-3.md#individual-verification-plan) still needs to cover the full roster, actions, equipment combinations and story appearances. [Watch the before-and-after comparisons](docs/tesseract-plan-3.md#movement-and-combat-comparisons). Start with the two carpenters. Both stand, step and turn. The Gorons walk at low speed and roll to catch up. Allies choose their own attacks and Bursts through Tactics.
 
 [Windows and Linux](https://github.com/McVaxius/oot/actions/runs/52479938826) passed on `ec122aa8d`. The Windows tests include both directions of the Master Sword age change and a fix for the greeting input. The Linux test includes movement, a save and restart, Party and Tactics, and Zelda’s autonomous Light Arrows. The macOS job was cancelled. [Coverage and outstanding visual details](docs/tesseract-plan-3.md#technical-scope-and-milestone-4) are in the plan.
 
-**Next decision** · Release publication remains separate. Public downloads are still [v0.0.0.2](https://github.com/McVaxius/oot/releases/tag/v0.0.0.2). Milestone 4 has no scheduled date.
+**Remaining work** · Refresh the gameplay guide, enumerate the individual cases, review the recordings, repair defects and repeat affected checks on the final builds. A completion estimate needs the case count and measured review time. Release publication remains separate. Public downloads are still [v0.0.0.2](https://github.com/McVaxius/oot/releases/tag/v0.0.0.2). Milestone 4 has no scheduled date.
 
 ## Milestone 2 · December 28, 2026
 

@@ -1,10 +1,34 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Development pass complete · December 29, 2026.** The [Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52479938826) at `ec122aa8d` passed the gameplay checks below. The public downloads remain on Milestone 2.
+**Individual verification open · December 29, 2026.** The first pass covered shared rigs and selected gameplay cases. The [Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52479938826) at `ec122aa8d` passed the gameplay checks below. The public downloads remain on Milestone 2.
 
 **[Watch the carpenters stand, walk and turn · 0:51](tesseract-milestone3/00f-Standing-and-rolling.mp4)**. The opening shows both carpenters. Skip to 0:33 to see the Gorons roll into position. [Combat · 0:36](tesseract-milestone3/00e-Combat-after.mp4) opens with the Guard’s spear. Download the MP4 if your browser shows a file page.
 
 [All media](tesseract-milestone3/) · [Hero motions](tesseract-milestone3/01%20-%20Heroes/) · [Cast motions](tesseract-milestone3/02-45%20-%20Cast/) · [Before and after stills](tesseract-milestone3/Stills/) · [Group decisions](#one-review-for-the-whole-cast) · [Work order](#nine-stages)
+
+## Gameplay guide
+
+[Watch the 1:38 campaign guide](tesseract-milestone3/00l-Campaign-guide.mp4) · [Open the clips and original screenshots](tesseract-milestone3/Gameplay/)
+
+The Windows recording uses `ec122aa8d` and separate test saves. The menu demonstration starts with Saria and Darunia. At 0:16 Saria’s first rule changes from Named+ through Boss only to Any enemy. In the separate Lake Hylia fight she spends 100 Power and earns 2 XP. At 0:38 the loadout shows eight slots. At 0:54 the player compares two Field Swords. The saved loadout assigns the Rare sword to Linkle and puts the Common sword back in the bag. The before and after Stats pages show Strength 37 to 42, Dexterity 40 to 42 and Melee 8 to 9 at level 41.
+
+At 1:13 the Regions page uses the saved Ranch job. The final sequence opens Link’s earned Original clear and previews the inherited Knight rules through the New Game+ seed prompt. The Spirit Temple clips in the gallery show the clue and the stash. Only the earlier Milestone 2 clip shows the payout.
+
+## Individual verification plan
+
+A family review sets the direction. A passing result needs evidence for the exact character, form, action, equipment and context tested. The earlier sample results below keep their original scope.
+
+| Order | What to do | What counts |
+| --- | --- | --- |
+| 1 | Refresh the front page | Record the running development build, including inventory, equipment, Stats, gambits and the other campaign systems. Keep release controls and historical examples labeled. |
+| 2 | Establish coverage | Derive the roster, forms, actions, legal loadouts and story appearances from the game. Keep a machine-readable record with the build, case, evidence and outcome. Leave missing views open. |
+| 3 | Inspect each body | Check both leads and all 46 companions, with each applicable age and form. Inspect faces, joints, posture, hands and grips from multiple angles and distances. |
+| 4 | Follow each movement | Check starts, turns, stops, walking, running and stance changes on level ground and slopes. Include applicable rolls, flight, hovering, riding and swimming. Check follower suspension where the game requires it. |
+| 5 | Review each action | Check the windup, contact or effect, reaction and recovery in real time and in detail. Include support actions, potions, revival and Bursts. Check automated decisions separately from the motion. |
+| 6 | Exercise equipment | Enumerate legal combinations across all eight slots, including handedness, wearer and affix restrictions. Check wardrobe pieces separately and together. Record visually identical cases explicitly and keep mechanical and visual results separate. |
+| 7 | Visit story appearances | Identify each location, age, quest state, shop and cutscene, including characters outside the roster. Preserve intentional seated scenes. Check model changes in their original context. |
+| 8 | Repair and retake | Keep the original view. After a change, match the camera and action and recheck every affected character. Record remaining defects and blocked views. |
+| 9 | Reconcile and retest | Reconcile all cases with the evidence, then verify the resulting Windows and Linux builds in gameplay. Keep outstanding cases visible. A successful build alone closes no visual cases. |
 
 ## Movement and combat comparisons
 
@@ -58,7 +82,7 @@ Stationary ranch contacts now stand at rest. A blocked lost horse or dungeon Sta
 
 The direction is **N64 proportions, more expressive faces, clearer silhouettes, better joints and readable motion**. Watch first at normal speed. A weapon should feel as heavy as it looks. A quick hand snap can still sell a powerful teleport if the hand rises and the body sets before release. Use the existing action window. Keep the moment of impact, attack speed, recovery and player input timing intact.
 
-**One review covers all 18 families.** Apply the agreed direction to every related character, including original story appearances. The longer studies are available for a closer look at any particular motion.
+**The style decision covers all 18 families.** Each character still needs an individual visual check. Apply the agreed direction to every related character, including original story appearances. The longer studies are available for a closer look at any particular motion.
 
 | Time in 00a | What the footage shows | Production direction |
 | --- | --- | --- |
@@ -158,4 +182,4 @@ The first four comparisons used a local Windows build of `59481c125`. The last t
 
 Carry forward the [remaining observations](../TESSERACT-ETA.md) when relevant. These include Pierre’s redirect, Rauru’s first contact on resume, simultaneous potion windups, Fado’s route, owl attachment visibility, audible speech, the earlier bow stall and Shared Torch claim 88. Hardware controller testing is deferred.
 
-**Milestone 4 is reserved for exceptions.** Three details remain for later review. The Gorons change from a curled body to a separate shell during the roll in [00f](tesseract-milestone3/00f-Standing-and-rolling.mp4#t=33). Rauru’s robe in [00g](tesseract-milestone3/00g-Party-travel.mp4#t=22) rocks at ground level because the original robe has no separate feet. The native Talk camera can crowd the two heroes together at the pedestal in the child-to-adult greeting. The text stays legible and dismisses normally. Intentional seated scenes stay as staged.
+**Milestone 4 is reserved for new artistic decisions.** The following observations remain open for individual testing in Milestone 3. The Gorons change from a curled body to a separate shell during the roll in [00f](tesseract-milestone3/00f-Standing-and-rolling.mp4#t=33). Rauru’s robe in [00g](tesseract-milestone3/00g-Party-travel.mp4#t=22) rocks at ground level because the original robe has no separate feet. The native Talk camera can crowd the two heroes together at the pedestal in the child-to-adult greeting. The text stays legible and dismisses normally. Intentional seated scenes stay as staged.

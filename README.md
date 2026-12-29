@@ -6,77 +6,128 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 
 **[Milestone 2 · v0.0.0.2](https://github.com/McVaxius/oot/releases/tag/v0.0.0.2)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.2/Ocarina-of-Tesseract-v0.0.0.2-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.2/Ocarina-of-Tesseract-v0.0.0.2-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-[Gameplay](#gameplay) · [Campaign rules](#campaign-rules) · [Milestone 1 archive](docs/tesseract-milestone1.md) · [Credits](#credits)
+[Watch the campaign guide · 1:38](docs/tesseract-milestone3/00l-Campaign-guide.mp4) · [Equipment and stats](#equipment-and-stats) · [Gambits](#gambits) · [Campaign rules](#campaign-rules) · [How to play](#how-to-play)
 
 ## Gameplay
 
-### Calling the shot
+**Milestone 3 preview** · This is the development branch. The downloads above are still Milestone 2 and use [different party controls](#how-to-play). Select a screenshot to play its silent clip. If GitHub shows a file page, choose **View raw**.
 
-One Deku Nut stuns the Blue Tektite. Watch the red bar above it. The hit comes when Link calls **Focus** and Epona turns to kick. **Regroup** brings her back.
-
-<p align="center">
-  <a href="docs/tesseract-milestone2/windows-hind-kick.webp">
-    <img src="docs/tesseract-milestone2/windows-hind-kick.webp" width="680" alt="Epona turns and kicks the stunned Blue Tektite in the Water Temple, taking half its health.">
-  </a>
-</p>
-
-### From a rumor to a recruit
-
-In Kokiri Forest, the Know-It-All Brother wants to see your timing. Raise the shield on the cue, then dodge sideways to finish his lesson.
-
-| Block on the signal | Dodge and earn a recruit |
+| Epona turns for a Hind Kick | The Guard brings his spear forward |
 | --- | --- |
-| [![Link raises his shield when the practice post calls for a block.](docs/tesseract-milestone2/linux-kokiri-practice-cues.webp)](docs/tesseract-milestone2/linux-kokiri-practice-cues.webp) | [![Link jumps sideways and the Know-It-All Brother joins.](docs/tesseract-milestone2/linux-kokiri-dodge.webp)](docs/tesseract-milestone2/linux-kokiri-dodge.webp) |
+| [![Epona turns, kicks a Blue Tektite and takes half its health.](docs/tesseract-milestone3/Gameplay/hind-kick.webp)](docs/tesseract-milestone3/Gameplay/hind-kick.webp) | [![The Hyrule Guard thrusts as the Tektite lands.](docs/tesseract-milestone3/Gameplay/guard.webp)](docs/tesseract-milestone3/Gameplay/guard.webp) |
+| [Kick still](docs/tesseract-milestone3/Gameplay/hind-kick.png) · [Play clip](docs/tesseract-milestone3/Gameplay/hind-kick.webp) | [Spear still](docs/tesseract-milestone3/Gameplay/guard.png) · [Play clip](docs/tesseract-milestone3/Gameplay/guard.webp) |
 
-<details>
-<summary>Compare the earlier shield lesson</summary>
+Link holds the lock and steps aside. Both companions choose their attacks on their own in separate fights at Lake Hylia. Watch the red bar above the Tektite.
 
-The old post was clear of the rocks, but the timing cue disappeared when Link got close. In the revised lesson above, the prompt stays over the post.
+### Equipment and stats
 
-[![The first version of the shield lesson loses its cue at close range.](docs/tesseract-milestone2/linux-kokiri-shield-lesson.webp)](docs/tesseract-milestone2/linux-kokiri-shield-lesson.webp)
+Pause somewhere safe, open **Quest Status** and press **C-Down**. Select **Gear** in the Party book. The shared inventory groups items by type. Each copy has its own bonuses, and you can check who can use it before equipping it. A fighter has **eight slots** for main hand, off hand, head, body, hands, feet and two accessories. A two-handed weapon needs both hands.
 
-</details>
-
-### Orders in the field
-
-Give each ally six ordered tactics and keep up to six party presets. Take command when the fight changes. On the Trail, Linkle brings the Hyrule Guard and Zora Shopkeeper. In the Forest Temple, Link calls his allies back as the Wolfos close in.
-
-| Death Mountain Trail | Forest Temple |
+| Shared inventory | All eight slots |
 | --- | --- |
-| [![Linkle, the Guard and the Shopkeeper approach Tektites on the slope.](docs/tesseract-milestone2/linux-trail-party.webp)](docs/tesseract-milestone2/linux-trail-party.webp) | [![Link calls Regroup in the middle of a Wolfos pack.](docs/tesseract-milestone2/linux-forest-regroup.webp)](docs/tesseract-milestone2/linux-forest-regroup.webp) |
+| [![Two Field Swords are available alongside armor and accessories.](docs/tesseract-milestone3/Gameplay/inventory.png)](docs/tesseract-milestone3/Gameplay/inventory.webp) | [![Linkle wears a Field Sword, shield, hood, coat, wraps, boots, Echo Pendant and Ranch Bell.](docs/tesseract-milestone3/Gameplay/equipment.png)](docs/tesseract-milestone3/Gameplay/equipment.webp) |
+| [Still](docs/tesseract-milestone3/Gameplay/inventory.png) · [Play clip](docs/tesseract-milestone3/Gameplay/inventory.webp) | [Still](docs/tesseract-milestone3/Gameplay/equipment.png) · [Play clip](docs/tesseract-milestone3/Gameplay/equipment.webp) |
 
-| Protect a traveler | Keep a charged Burst |
+**One upgrade, three changes.** Linkle’s Common Field Sword adds 2 Strength. The Rare copy adds 7 Strength and 2 Dexterity. Equipping it at level 41 takes Strength from **37 to 42**, Dexterity from **40 to 42**, and Melee from **8 to 9**. The old sword returns to the bag.
+
+| Compare and equip | After the swap |
 | --- | --- |
-| [![In the Graveyard, the Guard calls for cover as the traveler loses a guard point.](docs/tesseract-milestone2/linux-graveyard-rescue.webp)](docs/tesseract-milestone2/linux-graveyard-rescue.webp) | [![Reef Bubble stays charged when the selected ally is beyond reach.](docs/tesseract-milestone2/linux-reef-bubble-range.webp)](docs/tesseract-milestone2/linux-reef-bubble-range.webp) |
-| Switch from Regroup to Focus as the traveler’s guard falls. | The Shopkeeper’s Reef Bubble stays ready if an ally is too far away. |
+| [![Compare the Rare Field Sword with Linkle’s equipped Common copy.](docs/tesseract-milestone3/Gameplay/compare.png)](docs/tesseract-milestone3/Gameplay/compare.webp) | [![Linkle’s level 41 totals after equipping the Rare sword.](docs/tesseract-milestone3/Gameplay/upgrade.png)](docs/tesseract-milestone3/Gameplay/upgrade.webp) |
+| [Still](docs/tesseract-milestone3/Gameplay/compare.png) · [Play clip](docs/tesseract-milestone3/Gameplay/compare.webp) | [Still](docs/tesseract-milestone3/Gameplay/upgrade.png) · [Play clip](docs/tesseract-milestone3/Gameplay/upgrade.webp) |
 
-### Who remembers your last visit?
+The **Stats** page separates base attributes, level growth, permanent gains and gear. Switch views for resistances, armor and stagger. **Techniques** shows each fighter’s available moves, personal trials and Burst. At level 100, Rebirth at a Great Fairy fountain trades level growth for a permanent point in an attribute you choose.
 
-Recruit the Lakeside Scientist and take him back to the lab. In Kakariko, bring the rescued carpenter and his boss together to hear their exchange.
-
-| Back at the lab | “Still have your hammer?” |
+| Before the swap · Stats and resistances | Saria’s techniques |
 | --- | --- |
-| [![The recruited Scientist speaks to Linkle on her return to the lab.](docs/tesseract-milestone2/windows-scientist-revisit.webp)](docs/tesseract-milestone2/windows-scientist-revisit.webp) | [![The carpenter answers his boss as the party enters Kakariko.](docs/tesseract-milestone2/linux-carpenters.webp)](docs/tesseract-milestone2/linux-carpenters.webp) |
+| [![Strength 37, Dexterity 40 and Melee 8 before the upgrade.](docs/tesseract-milestone3/Gameplay/attributes.png)](docs/tesseract-milestone3/Gameplay/attributes.webp) | [![Saria’s Interrupt Shot and Canopy Volley in the Techniques book.](docs/tesseract-milestone3/Gameplay/techniques.png)](docs/tesseract-milestone3/Gameplay/techniques.webp) |
+| [Still](docs/tesseract-milestone3/Gameplay/attributes.png) · [Play clip](docs/tesseract-milestone3/Gameplay/attributes.webp) | [Still](docs/tesseract-milestone3/Gameplay/techniques.png) · [Play clip](docs/tesseract-milestone3/Gameplay/techniques.webp) |
 
-### Jobs, prices and hidden supplies
+### Gambits
 
-Six recurring adventuring parties work routes between settlements and dungeons. A delivery can change local supplies and prices. Check the six markets before you travel, or explore six optional branches with 18 event locations.
+Open **Tactics** somewhere safe. Each ally checks six rules from the top down and uses the first one they can perform. Each rule has a condition, a target and an action. Keep a routine attack below a situational move so the fighter can keep going when the first rule cannot run.
 
-| Compare Forest and Ranch prices | Follow the Spirit Temple clue |
+| Choose Saria’s first rule | Watch Canopy Volley fire |
 | --- | --- |
-| [![The Regions menu shows stock, bundle sizes and prices in two markets.](docs/tesseract-milestone2/linux-region-prices.webp)](docs/tesseract-milestone2/linux-region-prices.webp) | [![A clue leads to a stash worth 20 rupees and 5 XP in a shuffled run.](docs/tesseract-milestone2/windows-spirit-lookout.webp)](docs/tesseract-milestone2/windows-spirit-lookout.webp) |
+| [![Saria’s first gambit checks for an enemy in reach and sets a Named+ Burst.](docs/tesseract-milestone3/Gameplay/gambits.webp)](docs/tesseract-milestone3/Gameplay/gambits.webp) | [![Saria fires Canopy Volley at an ordinary Blue Tektite on the Any enemy setting.](docs/tesseract-milestone3/Gameplay/canopy-volley.png)](docs/tesseract-milestone3/Gameplay/canopy-volley.webp) |
+| [Still](docs/tesseract-milestone3/Gameplay/gambits.png) · [Play clip](docs/tesseract-milestone3/Gameplay/gambits.webp) | [Still](docs/tesseract-milestone3/Gameplay/canopy-volley.png) · [Play clip](docs/tesseract-milestone3/Gameplay/canopy-volley.webp) |
 
-These silent Windows and Linux clips open at full size when selected. [See all 12 clips and 10 screenshots](docs/tesseract-plan-2.md#gameplay-preview) or [visit the Milestone 1 gallery](docs/tesseract-milestone1.md#gameplay).
+At full Power, **Boss only** holds the Burst for a boss. **Named+** also allows named enemies. **Any enemy** lets Saria fire at the ordinary Tektite in this example. She spent 100 Power and earned 2 XP. [Compare all three settings in battle](docs/tesseract-milestone3/00d-Gambits.mp4).
+
+You still play Link or Linkle with the usual combat controls. The development branch leaves the D-pad available for Ship’s optional item hotkeys. New campaigns start with a Named+ rule. Existing saves keep their rule order.
+
+### Build a party
+
+Choose two active allies and keep the others in reserve. Navi can join as a fourth fighter. Save up to six lineups with their tactics and review a preset before applying it.
+
+| Active and reserve fighters | Save a lineup |
+| --- | --- |
+| [![Saria and Darunia active, Navi fourth and the rest in reserve.](docs/tesseract-milestone3/Gameplay/party.png)](docs/tesseract-milestone3/Gameplay/party.webp) | [![Preview Saria and Darunia’s rules before saving the first party preset.](docs/tesseract-milestone3/Gameplay/presets.png)](docs/tesseract-milestone3/Gameplay/presets.webp) |
+| [Still](docs/tesseract-milestone3/Gameplay/party.png) · [Play clip](docs/tesseract-milestone3/Gameplay/party.webp) | [Still](docs/tesseract-milestone3/Gameplay/presets.png) · [Play clip](docs/tesseract-milestone3/Gameplay/presets.webp) |
+
+Follow rumors to find recruits. Navi keeps track of hints you have found and heard. Change the lead’s outfit and the companions’ looks in **Appearance**.
+
+| A rumor in the Forest | Navi’s hint list |
+| --- | --- |
+| [![A lead points to a sparring partner in the Minuet clearing.](docs/tesseract-milestone3/Gameplay/rumors.png)](docs/tesseract-milestone3/Gameplay/rumors.webp) | [![Navi records the difference between found and heard hints.](docs/tesseract-milestone3/Gameplay/navi.png)](docs/tesseract-milestone3/Gameplay/navi.webp) |
+| [Still](docs/tesseract-milestone3/Gameplay/rumors.png) · [Play clip](docs/tesseract-milestone3/Gameplay/rumors.webp) | [Still](docs/tesseract-milestone3/Gameplay/navi.png) · [Play clip](docs/tesseract-milestone3/Gameplay/navi.webp) |
+
+| Five lead outfits | Child Zelda’s Light Arrows |
+| --- | --- |
+| [![Linkle equips the Moonweave tunic in Appearance.](docs/tesseract-milestone3/Gameplay/appearance.png)](docs/tesseract-milestone3/Gameplay/appearance.webp) | [![Child Zelda shoots at a Blue Tektite in the Water Temple.](docs/tesseract-milestone3/Stills/00j-Light-Arrows-arrowwater.png)](docs/tesseract-milestone3/00j-Light-Arrows.mp4) |
+
+### Around Hyrule
+
+Named enemies draw from a pool of prefixes and suffixes. Bramble of the Soot Ring has a warning above the pack. Interrupt his first slash and he releases smoke. In the Forest clip, Saria fires Canopy Volley as the Wolfos surround Link.
+
+| Bramble and his pack | The Guard and Zora Shopkeeper |
+| --- | --- |
+| [![The encounter warning identifies Bramble in the Forest Temple.](docs/tesseract-milestone3/Gameplay/bramble.png)](docs/tesseract-milestone3/Gameplay/bramble.webp) | [![The Guard and Shopkeeper flank Link at Lake Hylia.](docs/tesseract-milestone3/Gameplay/guard-and-shopkeeper.png)](docs/tesseract-milestone3/Gameplay/guard-and-shopkeeper.webp) |
+
+Six adventuring parties have routes, jobs and remembered outcomes. Check **Regions** to find a delivery, inspect local stock or compare prices across six markets. The Ranch job here sends the field carters to Dodongo’s Cavern. The same market sells a Red Potion for 30 rupees and buys one for 10.
+
+| Job on the route | Stock and prices |
+| --- | --- |
+| [![The carters are heading for the loading bay in Dodongo’s Cavern.](docs/tesseract-milestone3/Gameplay/jobs.png)](docs/tesseract-milestone3/Gameplay/jobs.webp) | [![The Ranch has three Red Potions in stock.](docs/tesseract-milestone3/Gameplay/markets.png)](docs/tesseract-milestone3/Gameplay/markets.webp) |
+| [Still](docs/tesseract-milestone3/Gameplay/jobs.png) · [Play clip](docs/tesseract-milestone3/Gameplay/jobs.webp) | [Still](docs/tesseract-milestone3/Gameplay/markets.png) · [Play clip](docs/tesseract-milestone3/Gameplay/markets.webp) |
+
+Six optional dungeon branches contain 18 event locations. At the Spirit Temple lookout, a note says to follow the wall back toward the entrance. Remembering the clue reveals the supplies. The [earlier playthrough](docs/tesseract-milestone2/windows-spirit-lookout.webp) shows the payout.
+
+| Spirit Temple lookout | A stash by the entrance |
+| --- | --- |
+| [![The lookout’s note offers a clue.](docs/tesseract-milestone3/Gameplay/lookout.png)](docs/tesseract-milestone3/Gameplay/lookout.webp) | [![Linkle follows the wall and finds the stash.](docs/tesseract-milestone3/Gameplay/stash.png)](docs/tesseract-milestone3/Gameplay/stash.webp) |
+
+### Movement and attacks
+
+| Darunia’s Hammer Strike | Two carpenters on foot |
+| --- | --- |
+| [![Darunia brings the hammer down at Lake Hylia.](docs/tesseract-milestone3/Gameplay/hammer-strike.png)](docs/tesseract-milestone3/Gameplay/hammer-strike.webp) | [![The two carpenters stand and turn together on the Temple floor.](docs/tesseract-milestone3/Stills/00f-Standing-and-rolling-buildersb.png)](docs/tesseract-milestone3/00f-Standing-and-rolling.mp4) |
+| [Gorons rolling to catch up](docs/tesseract-milestone3/00f-Standing-and-rolling.mp4#t=33) | [The carpenters attack](docs/tesseract-milestone3/00h-From-the-workshop.mp4) |
+
+| Climbing Death Mountain Trail | Travelling with the Lakeside Scientist |
+| --- | --- |
+| [![The Guard and Shopkeeper climb the hillside with Linkle.](docs/tesseract-milestone3/Stills/00k-Uphill-trailpair3.png)](docs/tesseract-milestone3/00k-Uphill.mp4#t=4.6) | [![The Happy Mask Salesman and scientist travel upright.](docs/tesseract-milestone3/Stills/00f-Standing-and-rolling-labwalk.png)](docs/tesseract-milestone3/00f-Standing-and-rolling.mp4) |
+
+[Compare the old and new movements](docs/tesseract-plan-3.md#movement-and-combat-comparisons) · [Individual verification in progress](docs/tesseract-plan-3.md#individual-verification-plan)
 
 ## Campaign rules
 
-- **Choose once.** Set enemy damage, enemy health, ally recovery, supply healing and reserve XP at file creation. The defaults give **Hero (9/14)** and XP only to active fighters. Six ranks run from Cucco to Grand Sage. Rank is for display.
-- **Build your party.** Level fighters from 1 to 100, earn techniques through personal trials and use Rebirth for permanent growth. Named enemies and equipment draw from 400 prefixes and suffixes.
-- **Keep your history.** Your first campaign follows the story. New Game+ carries recruits and locked rules into a new slot with shuffled items. Finishing the same cycle twice still counts as one clear. Earlier saves keep their rules and show **Legacy**.
+Choose Link or Linkle. Pick **Observed Tesseract (OTESS)** to enter a seed or **Unobserved Tesseract (UTESS)** to generate one. Five choices set enemy damage, enemy health, ally recovery, supply healing and reserve XP. The default is **Hero (9/14)** with XP for active fighters only. The six display ranks run from Cucco to Grand Sage.
 
-| Link’s Original clear | Linkle’s New Game+ |
+| Lead and starter outfit | Rate the campaign |
 | --- | --- |
-| [![Clears credits Link with one Original run on seed 32.](docs/tesseract-milestone2/windows-earned-clear.jpg)](docs/tesseract-milestone2/windows-earned-clear.jpg) | [![Linkle starts NG+1 with one clear and Knight 7/14 rules.](docs/tesseract-milestone2/windows-inherited-rules.jpg)](docs/tesseract-milestone2/windows-inherited-rules.jpg) |
+| [![The hero selection offers Link and Linkle.](docs/tesseract-milestone3/Gameplay/heroes.png)](docs/tesseract-milestone3/Gameplay/heroes.webp) | [![Customize the five rules before starting a campaign.](docs/tesseract-milestone3/Gameplay/difficulty.png)](docs/tesseract-milestone3/Gameplay/difficulty.webp) |
+| [Still](docs/tesseract-milestone3/Gameplay/heroes.png) · [Play clip](docs/tesseract-milestone3/Gameplay/heroes.webp) | [Still](docs/tesseract-milestone3/Gameplay/difficulty.png) · [Play clip](docs/tesseract-milestone3/Gameplay/difficulty.webp) |
+
+The rules lock when you create the file. Clearing a cycle again keeps one record. **New Game+** carries your rules, recruits and clear history into a new slot with shuffled items. Older saves show **Legacy**.
+
+| Link’s earned clear | Start New Game+ |
+| --- | --- |
+| [![One Original clear at Knight rank with full reserve XP.](docs/tesseract-milestone3/Gameplay/clears.png)](docs/tesseract-milestone3/Gameplay/clears.webp) | [![Select the cleared file for a new cycle with inherited rules.](docs/tesseract-milestone3/Gameplay/new-game-plus.png)](docs/tesseract-milestone3/Gameplay/new-game-plus.webp) |
+| [Still](docs/tesseract-milestone3/Gameplay/clears.png) · [Play clip](docs/tesseract-milestone3/Gameplay/clears.webp) | [Still](docs/tesseract-milestone3/Gameplay/new-game-plus.png) · [Play clip](docs/tesseract-milestone3/Gameplay/new-game-plus.webp) |
+
+The [gameplay clips and stills](docs/tesseract-milestone3/Gameplay/) were recorded on Windows at `ec122aa8d` using isolated test saves. The guide cuts between examples from different files. The sword comparison and battle examples use prepared loadouts. The clear record, Ranch job and New Game+ source came from gameplay. The longer movement studies show the [builds used for each comparison](docs/tesseract-plan-3.md#movement-and-combat-comparisons).
+
+[Milestone 2 gameplay archive](docs/tesseract-plan-2.md#gameplay-preview) · [Milestone 1 gallery](docs/tesseract-milestone1.md#gameplay)
 
 ## How to play
 
@@ -87,7 +138,7 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 | [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.2/Ocarina-of-Tesseract-v0.0.0.2-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
 | [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.2/Ocarina-of-Tesseract-v0.0.0.2-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.2-Linux-x86_64.AppImage`. Then launch it. |
 
-Follow the extraction prompt on first launch. Create a Tesseract file, pick Link or Linkle and choose **Observed Tesseract (OTESS)** to enter a seed or **Unobserved Tesseract (UTESS)** to generate one.
+Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. **The controls below apply to the release downloads.**
 
 | Action | Controls in v0.0.0.2 |
 | --- | --- |
@@ -97,14 +148,6 @@ Follow the extraction prompt on first launch. Create a Tesseract file, pick Link
 | Choose a Power Burst | In combat, press **Z + D-Pad Right**. |
 
 [Build from source](docs/BUILDING.md) · [Milestone 2 plan and test results](docs/tesseract-plan-2.md) · [Progress and known limitations](TESSERACT-ETA.md)
-
-## Milestone 3 · Model and animation review
-
-**[Compare movement and attacks before and after](docs/tesseract-plan-3.md#movement-and-combat-comparisons)** · [Browse the 18 families and full studies](docs/tesseract-plan-3.md#families-and-coverage)
-
-The development branch gives the carpenters a standing stride, lets Gorons roll to catch up and gives the Guard a visible spear thrust. The [original gameplay review](docs/tesseract-milestone3/00a-Start-with-gameplay.mp4) and [Linkle’s original model](docs/tesseract-milestone1.md#original-linkle-model) show where the work began. The release downloads above still use Milestone 2 movement and controls.
-
-**Development controls.** [Watch gambits in action](docs/tesseract-milestone3/00d-Gambits.mp4). Allies follow their six Tactics rules automatically. Put a Burst above routine attacks and choose **Any enemy**, **Named+** or **Boss only**. New saves use Named+ first. Earlier saves keep their existing rows. Link and Linkle use normal combat controls, and the D-pad remains available for Ship’s optional item hotkeys.
 
 ## Credits
 
