@@ -215,6 +215,25 @@ The [Hyrule Guard opens this comparison](tesseract-milestone3/01a-Guards-and-bla
 
 Each ally had one active gambit, Attack → Nearest → the level 40 action. Link locked on and stepped aside. All 32 saves matched the eight starting slots. Of the 31 attacks reviewed, 19 read clearly and 12 need a better view or a clearer outcome. Saria’s control counts only toward movement and equipment.
 
+#### Level 55 attacks and guarded stances
+
+[The Gorons, carpenters and Dampé · 0:34](tesseract-milestone3/01f-Hammers-at-reach.mp4) show the difference between bringing a hammer down and taking a low swing with the spade. At 0:06 Rolling Goron strikes standing, curls up **after** the hit and stands again beside Link. In the [second spear comparison](tesseract-milestone3/01h-Extended-reach.mp4), the Hyrule Guard returns facing the camera. The high start and low finish of the Stalfos challenger’s cut are easiest to see at 0:17.
+
+- [Reach and recovery · 0:34](tesseract-milestone3/01e-Reach-and-recovery.mp4) gives Mido room to turn when the Tektite jumps. Epona and the foal each take half the bar on the first strike. The forelegs are still hard to see.
+- [Casting distance · 0:40](tesseract-milestone3/01g-Casting-distance.mp4) shows Fado and the diving instructor changing sides between shots. The Pond Owner’s hook uses the [Hookshot damage type](../soh/soh/Enhancements/Tesseract/Companions.cpp#L350). The [Tektite takes zero damage from it](../soh/src/overlays/actors/ovl_En_Tite/z_en_tite.c#L127). The full bar is expected. A successful pull is still unclear.
+- [Flight and reach · 0:29](tesseract-milestone3/01i-Flight-and-reach.mp4) follows Richard’s low approach, the owl’s dive and Pierre’s turn. The Forest Temple camera still loses the casters on recovery.
+- [Quick Reguard and two controls · 0:17](tesseract-milestone3/01j-Ward-and-conditions.mp4) shows King Zora planting his feet. His cape hides the front of the stance. Impa needs a wounded ally for Decoy Feint and Saria needs a [charging Wolfos or a Stalfos jump slash](../soh/soh/Enhancements/Tesseract/Saria.cpp#L233) for Slowing Arrow. Their clips count toward equipment and positioning only.
+
+All 32 closed saves retained the eight starting slots. The recordings show 21 readable actions and nine partial results. They cover the animation and visible outcome. Measuring the extra range would require comparing attacks at the same distance.
+
+#### Classic story visits
+
+[Saria runs up the path](tesseract-milestone3/Stills/classic-saria-run.jpg) and [waves to Link](tesseract-milestone3/Stills/classic-saria-greeting.jpg) in the original forest greeting. At home she [stands beside the rug](tesseract-milestone3/Stills/classic-saria-rug.jpg) and [turns toward Link](tesseract-milestone3/Stills/classic-saria-turn.jpg). The house visit used a child save with the Fairy Ocarina before Zelda’s Letter.
+
+[Both twins](tesseract-milestone3/Stills/classic-twins-pair.jpg) appear together when adult Link visits before the Forest Medallion. One stands with her hands on her hips. The other [rests her head on her hand](tesseract-milestone3/Stills/classic-twins-seat.jpg). The [upper walkway Goron](tesseract-milestone3/Stills/classic-city-rest.jpg) goes from [standing up](tesseract-milestone3/Stills/classic-city-rise.jpg) to [stepping past Link](tesseract-milestone3/Stills/classic-city-step.jpg).
+
+In the [market](tesseract-milestone3/Stills/classic-market-malon.jpg), Malon stands near the fountain while a [girl chases a Cucco](tesseract-milestone3/Stills/classic-market-cucco.jpg). On the castle approach the [owl in the tree](tesseract-milestone3/Stills/classic-castle-tree.jpg) gets a [close view during dialogue](tesseract-milestone3/Stills/classic-castle-owl.jpg). The [back alley resident’s line](tesseract-milestone3/Stills/classic-alley-loitering.jpg) identifies his placement. The [five sons at 50 tokens](tesseract-milestone3/Stills/classic-family-bays.jpg) still need clearer individual views. The [guest house foreman](tesseract-milestone3/Stills/classic-foreman-stove.jpg) is partly out of frame and the [throne view](tesseract-milestone3/Stills/classic-king-throne.jpg) cuts across King Zora’s face.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
