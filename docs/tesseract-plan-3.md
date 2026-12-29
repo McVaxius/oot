@@ -587,8 +587,10 @@ The first four comparisons used a local Windows build of `59481c125`. The last t
 **Adult hero likenesses** · Use the [full-size character selection artwork](tesseract-character-select.png) for the joint review. The character picker shows 96 × 124 portraits of [Link](../soh/assets/custom/textures/tesseract/LinkPortrait.rgba32.png) and [Linkle](../soh/assets/custom/textures/tesseract/LinklePortrait.rgba32.png). The outfit preview and gameplay use separate 3D models.
 
 - **Adult Linkle** · Reopen the likeness review. Compare the in-game face, hood, braids, mantle and overall proportions with her portrait from the same angle. Keep the [original runtime screenshot](tesseract-linkle-runtime-reference.png) as a historical comparison.
-- **Unlockable adult Linkle** · Use the [adult figure on the right in the age concept](tesseract-linkle-age-concept-v2.png) as the reference for a more muscular build. Players can switch back to her standard appearance after unlocking it. Decide how to earn this look during the joint review. Keep child Linkle unchanged.
-- **Adult Link** · Keep the current appearance as the default. During the joint review, refine a more muscular, broad-shouldered alternate based on his portrait and decide how players will earn it. Once unlocked, players can switch between the two looks.
+- **Adult Linkle alternate** · Use the [adult figure on the right in the age concept](tesseract-linkle-age-concept-v2.png) as the reference for a more muscular build. Keep child Linkle unchanged.
+- **Adult Link** · Keep the current appearance as the default. Refine a muscular, broad-shouldered alternate together using his portrait.
+
+**One shared unlock** · Earning it makes both adult builds available together. Players can switch the lead between standard and muscular looks. The same choice applies to the opposite hero as a companion once recruited, regardless of whether recruitment or the shared unlock came first. Decide how to earn the unlock during the Milestone 4 review.
 
 **Difficulty** · Two proposed save creation options keep the current defaults. They have no effect on Milestone 3.
 
