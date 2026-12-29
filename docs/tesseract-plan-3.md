@@ -91,6 +91,17 @@ Both adult Basic runs at Lake Hylia saved 24 Power and 2 XP. In the Water Temple
 
 [Watch the fixed camera · 0:34](tesseract-milestone3/00t-Inside-the-Deku-Tree.mp4). Adult Ruto lifts both fins and lowers them after each cast. The [side angle](tesseract-milestone3/Stills/00s-Young-allies-and-casts-m6fin.png) shows the start of the motion more clearly. The Fishing Pond Owner earned 12 Power and 2 XP. The player obscures his recovery. The last three shots show [original](tesseract-milestone3/Stills/00t-Inside-the-Deku-Tree-m6fairy.png), [compact](tesseract-milestone3/Stills/00t-Inside-the-Deku-Tree-m6compact.png) and [humanoid](tesseract-milestone3/Stills/00t-Inside-the-Deku-Tree-m6tall.png) Navi. The plant takes zero damage from [light magic](../soh/src/overlays/actors/ovl_En_Dekubaba/z_en_dekubaba.c#L170), so the flash alone tells us little about the result.
 
+[Watch the same light attacks in the Forest Temple · 0:23](tesseract-milestone3/00u-Forest-light.mp4). The Poe Collector’s [second cast](tesseract-milestone3/Stills/00u-Forest-light-m6light.png) reaches the Floormaster after its green glow fades. The Collector and each of Navi’s three forms earned 12 Power in separate runs. The lock-on camera loses sight of Navi at release, so those three results establish contact and leave the gesture open.
+
+#### Player-controlled sword attacks
+
+[Watch all four swings · 0:23](tesseract-milestone3/00v-Main-swords.mp4). Link and Linkle each fought the same kind of Blue Tektite in the Water Temple with no companions, gambits or Combat Gear. Each used a Deku Nut, stepped forward and swung twice. The first swing landed. The Tektite jumped over the second. All four saves showed 12 Power.
+
+| Sword | Link | Linkle | First hit |
+| --- | --- | --- | --- |
+| Master Sword | [Adult](tesseract-milestone3/Stills/00v-Main-swords-m6leadlinkb.png) | [Adult](tesseract-milestone3/Stills/00v-Main-swords-m6leadlinkle.png) | Half the health bar |
+| Kokiri Sword | [Child](tesseract-milestone3/Stills/00v-Main-swords-m6boy.png) | [Child](tesseract-milestone3/Stills/00v-Main-swords-m6girl.png) | A quarter of the health bar |
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, and the paired PNG dimensions for WebP clips. The second prints the exact actions and reviews for one form. The last command accepts a local, extracted NTSC 1.2 archive.

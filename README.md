@@ -59,7 +59,7 @@ Open **Tactics** somewhere safe. Each ally checks six rules from the top down an
 
 At full Power, **Boss only** holds the Burst for a boss. **Named+** also allows named enemies. **Any enemy** lets Saria fire at the ordinary Tektite in this example. She spent 100 Power and earned 2 XP. [Compare all three settings in battle](docs/tesseract-milestone3/00d-Gambits.mp4).
 
-You still play Link or Linkle with the usual combat controls. The development branch leaves the D-pad available for Ship’s optional item hotkeys. New campaigns start with a Named+ rule. Existing saves keep their rule order.
+You still play Link or Linkle with the usual combat controls. [Watch both heroes use the Master Sword and Kokiri Sword](docs/tesseract-milestone3/00v-Main-swords.mp4). The development branch leaves the D-pad available for Ship’s optional item hotkeys. New campaigns start with a Named+ rule. Existing saves keep their rule order.
 
 ### Build a party
 
