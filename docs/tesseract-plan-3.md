@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · December 29, 2026.** The first pass covered shared rigs and selected gameplay cases. The [Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52479938826) at `ec122aa8d` passed the gameplay checks below. The public downloads remain on Milestone 2.
+**Individual verification open · December 29, 2026.** The [Milestone 3 preview](https://github.com/McVaxius/oot/releases/tag/v0.0.0.3) includes adult Epona at riding size and automatic ally gambits. The first pass covered shared rigs and selected gameplay cases. The [earlier Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52479938826) at `ec122aa8d` passed the gameplay checks below.
 
 **[Watch the carpenters stand, walk and turn · 0:51](tesseract-milestone3/00f-Standing-and-rolling.mp4)**. The opening shows both carpenters. Skip to 0:33 to see the Gorons roll into position. [Combat · 0:36](tesseract-milestone3/00e-Combat-after.mp4) opens with the Guard’s spear. Download the MP4 if your browser shows a file page.
 

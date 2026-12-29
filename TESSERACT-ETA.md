@@ -24,11 +24,13 @@
 | Readable stock story contexts | 46 / 2,540 | 1.81% |
 | Authored placements represented by those views | 38 / 1,091 | 3.48% |
 
-**Remaining work** · Of the 649 actions, 284 still need a first review and 102 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The Windows and Linux [build jobs](https://github.com/McVaxius/oot/actions/runs/52581823293) passed for `dc6b8b05d`. The new comparisons ran on Windows. Linux gameplay still needs a check on that revision or its successor. The remaining special setups and equipment comparisons make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 284 still need a first review and 102 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
 
 Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
 
 The [v0.0.0.3 preview](https://github.com/McVaxius/oot/releases/tag/v0.0.0.3) covers Windows and Linux. The [41 animated demonstrations](README.md#gameplay) include [adult Epona at riding size](docs/tesseract-plan-3.md#adult-epona-at-riding-size) and a comparison with the foal. Milestone 3 remains open. Milestone 4 has no scheduled date.
+
+**Preview checks** · The [Windows and Linux jobs](https://github.com/McVaxius/oot/actions/runs/52610335016) passed on `6a0803738`. On both platforms adult Link and Epona moved through the Temple of Time, saved and returned in a separate process. The Windows save (89,145 bytes) and Linux save (89,148 bytes) each stayed byte-identical after reopening. The Linux check used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960 and included Party and Tactics. These were isolated saves with Epona’s tactics disabled for the movement comparison. The separate macOS job was cancelled.
 
 ## Milestone 2 · December 28, 2026
 

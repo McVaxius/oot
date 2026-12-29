@@ -94,7 +94,7 @@ Six adventuring parties have routes, jobs and remembered outcomes. Check **Regio
 | --- | --- |
 | [![The carters are heading for the loading bay in Dodongo’s Cavern.](docs/tesseract-milestone3/Gameplay/jobs.webp)](docs/tesseract-milestone3/Gameplay/jobs.png) | [![The Ranch has three Red Potions in stock.](docs/tesseract-milestone3/Gameplay/markets.webp)](docs/tesseract-milestone3/Gameplay/markets.png) |
 
-Six optional dungeon branches contain 18 event locations. At the Spirit Temple lookout, a note says to follow the wall back toward the entrance. Remembering the clue reveals the supplies. The [earlier playthrough](docs/tesseract-milestone2/windows-spirit-lookout.webp) shows the payout.
+Six optional dungeon branches contain 18 event locations. At the Spirit Temple lookout, a note says to follow the wall back toward the entrance. Remembering the clue reveals the supplies.
 
 | Spirit Temple lookout | A stash by the entrance |
 | --- | --- |
