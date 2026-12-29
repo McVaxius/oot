@@ -17,14 +17,14 @@
 | Readable Basic attacks | 59 / 59 | 100% |
 | Readable Signature techniques | 40 / 55 | 72.7% |
 | Readable automatic ally Bursts | 33 / 55 | 60.0% |
-| Endgame actions reviewed | 498 / 649 | 76.7% |
-| Endgame actions with a readable result | 323 / 649 | 49.8% |
-| Recorded starting loadouts by form | 436 / 4,106,019 | 0.0106% |
+| Endgame actions reviewed | 509 / 649 | 78.4% |
+| Endgame actions with a readable result | 332 / 649 | 51.2% |
+| Recorded starting loadouts by form | 447 / 4,106,019 | 0.0109% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
 | Readable stock story contexts | 46 / 2,540 | 1.81% |
 | Authored placements represented by those views | 38 / 1,091 | 3.48% |
 
-**Remaining work** · Of the 649 actions, 151 still need a first review and 175 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 140 still need a first review and 177 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
 
 Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
 
