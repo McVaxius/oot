@@ -234,6 +234,26 @@ All 32 closed saves retained the eight starting slots. The recordings show 21 re
 
 In the [market](tesseract-milestone3/Stills/classic-market-malon.jpg), Malon stands near the fountain while a [girl chases a Cucco](tesseract-milestone3/Stills/classic-market-cucco.jpg). On the castle approach the [owl in the tree](tesseract-milestone3/Stills/classic-castle-tree.jpg) gets a [close view during dialogue](tesseract-milestone3/Stills/classic-castle-owl.jpg). The [back alley resident’s line](tesseract-milestone3/Stills/classic-alley-loitering.jpg) identifies his placement. The [five sons at 50 tokens](tesseract-milestone3/Stills/classic-family-bays.jpg) still need clearer individual views. The [guest house foreman](tesseract-milestone3/Stills/classic-foreman-stove.jpg) is partly out of frame and the [throne view](tesseract-milestone3/Stills/classic-king-throne.jpg) cuts across King Zora’s face.
 
+#### Level 70 follow-ups and Focus Shot
+
+On Windows build `dc6b8b05d`, 27 of 34 new actions were readable. The seven partial views are in the [combat records](tesseract-milestone3/combat.csv). Each save confirmed all eight starting slots and the single Attack / Nearest rule. Link or Linkle used ordinary lock-on. The ally chose the action.
+
+Quick Follow-up shortens the cooldown by 12 ticks, with an eight-tick minimum. An attack can end the fight on its first hit. The clips show what happened at the target and how the ally returned to stance.
+
+- [Hooves and wings](tesseract-milestone3/01k-Hooves-and-wings.mp4) opens with adult Epona at the lake and the foal in the Water Temple. Both reach forward, halve the target’s health and turn back. Richard, the owl, Pierre and the freed family member follow.
+- [Hammer swings](tesseract-milestone3/01l-Heavy-follow-ups.mp4) shows the two carpenters, Medigoron and both smaller Gorons. Darunia’s Son raises the hammer before he strikes and rolls away. Rolling Goron’s shell hides the downswing.
+- [Blades and spears](tesseract-milestone3/01m-Blade-and-spear.mp4) shows Ingo, the Hyrule Guard, the fortress guard, the training attendant, the Stalfos challenger and the Diving Instructor. Watch the Guard turn and level his spear on the second approach.
+- [Shields and footwork](tesseract-milestone3/01n-Quick-steps.mp4) compares Mido, the Know-It-All Brother, Talon and both ages of Malon. Both Malon saves retained gear in all eight slots.
+- [Ranged attacks](tesseract-milestone3/01o-Range-and-recovery.mp4) follows Fado, Skull Kid, the Happy Mask Salesman, the archery attendant and the Business Scrub. The Scrub’s crown obscures the release.
+- [Rod and lantern](tesseract-milestone3/01p-Rod-and-lantern.mp4) compares the Fishing Pond Owner against a rooted plant with two Floormaster encounters. The Poe Collector gained 12 Power, but the first flash left the bar full. The camera cuts away before the Wandering Poe recovers.
+- [Focus Shot](tesseract-milestone3/01q-Focus-Shot.mp4) shows Link and Linkle as the opposite hero at both ages. Watch the right edge on the children’s second shots. Both draw, release, lower the bow and finish with 24 Power and 2 XP. Both adult targets lose half their health. The camera hides too much of the draw for either adult to pass.
+
+#### Classic visits at different ages
+
+Of 12 additional story contexts, eight have readable views. Compare the upper walkway in Goron City after the Fire Medallion. The Goron [starts curled](tesseract-milestone3/Stills/classic-visit-city-arrival.jpg), [stands](tesseract-milestone3/Stills/classic-visit-city-upright.jpg) and [walks toward the camera](tesseract-milestone3/Stills/classic-visit-city-near.jpg). The [seated twin](tesseract-milestone3/Stills/classic-visit-twins-arrival.jpg) stays on her ledge as child Link passes.
+
+The [Goron](tesseract-milestone3/Stills/classic-visit-stone-near.jpg) and [Zora](tesseract-milestone3/Stills/classic-visit-zora-near.jpg) merchants greet adult Link. The [Kokiri customer](tesseract-milestone3/Stills/classic-visit-forest-counter.jpg) is clear at the left wall, but the shopkeeper is difficult to see behind the welcome text. The cook, windmill musician and pond owner also need closer views. The market entrance cut away before the crowd could be checked. The four shop visits changed the disposable save files, with no change detected in the starting base fields. All 12 games exited normally.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

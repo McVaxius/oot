@@ -17,14 +17,14 @@
 | Readable Basic attacks | 59 / 59 | 100% |
 | Readable Signature techniques | 36 / 55 | 65.5% |
 | Readable automatic ally Bursts | 31 / 55 | 56.4% |
-| Endgame actions reviewed | 258 / 649 | 39.8% |
-| Endgame actions with a readable result | 192 / 649 | 29.6% |
-| Recorded starting loadouts by form | 154 / 4,106,019 | 0.0038% |
-| Predicted idle prop groups with a recorded input | 93 / 155 | 60.0% |
-| Readable stock story contexts | 38 / 2,540 | 1.50% |
-| Authored placements represented by those views | 37 / 1,091 | 3.39% |
+| Endgame actions reviewed | 292 / 649 | 45.0% |
+| Endgame actions with a readable result | 219 / 649 | 33.7% |
+| Recorded starting loadouts by form | 188 / 4,106,019 | 0.0046% |
+| Predicted idle prop groups with a recorded input | 95 / 155 | 61.3% |
+| Readable stock story contexts | 46 / 2,540 | 1.81% |
+| Authored placements represented by those views | 38 / 1,091 | 3.48% |
 
-**Remaining work** · Of the 649 actions, 391 still need a first review and 66 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The Windows and Linux [build jobs](https://github.com/McVaxius/oot/actions/runs/52581823293) passed for `dc6b8b05d`. The new comparisons ran on Windows. Linux gameplay still needs a check on that revision or its successor. The remaining special setups and equipment comparisons make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 357 still need a first review and 73 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The Windows and Linux [build jobs](https://github.com/McVaxius/oot/actions/runs/52581823293) passed for `dc6b8b05d`. The new comparisons ran on Windows. Linux gameplay still needs a check on that revision or its successor. The remaining special setups and equipment comparisons make a finish date uncertain.
 
 Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
 
