@@ -508,6 +508,13 @@ void ContactDestroy(Actor* actor, PlayState* play) {
     if (current == actor) current = nullptr;
 }
 
+void DrawCarterHair(PlayState* play, s32 limb, Gfx** list, Vec3s*, void* ref) {
+    // Like EnDaiku, finish the open head mesh while its matrix is still active.
+    if (limb != 15 || !*list) return;
+    const auto* hair = KindOf(static_cast<Actor*>(ref)) == Merchant ? object_daiku_DL_005BD0 : object_daiku_DL_005990;
+    gSPDisplayList(play->state.gfxCtx->polyOpa.p++, (Gfx*)hair);
+}
+
 void ContactDraw(Actor* actor, PlayState* play) {
     auto& contact = *reinterpret_cast<Contact*>(actor);
     const auto& pose = poses[RegionOf(actor)];
@@ -522,8 +529,9 @@ void ContactDraw(Actor* actor, PlayState* play) {
         gSPSegment(opa++, 0x09, reinterpret_cast<uintptr_t>(pose.mouth ? pose.mouth : eye));
     }
     if (pose.flex) {
+        const bool carter = pose.skeleton == object_daiku_Skel_007958 && contact.skeleton.limbCount == 17;
         SkelAnime_DrawFlexOpa(play, contact.skeleton.skeleton, contact.skeleton.jointTable,
-                             contact.skeleton.dListCount, nullptr, nullptr, actor);
+                             contact.skeleton.dListCount, nullptr, carter ? DrawCarterHair : nullptr, actor);
     } else {
         SkelAnime_DrawSkeletonOpa(play, &contact.skeleton, nullptr, nullptr, actor);
     }

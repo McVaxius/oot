@@ -9071,8 +9071,9 @@ void Equipment(PlayState* play, s32 limb, Gfx**, Vec3s*, void* ref, Gfx** gfx) {
             EquipmentMesh(play, gfx, gGiBombDL, 13.0f);
             break;
     }
-    // Get-item meshes clear fog. Sheik and child Zelda need it on the limbs drawn after either hand.
-    if (f.kit->id == TESS_RECRUIT_SHEIK) {
+    // Get-item meshes clear fog. Restore it for the sleeves and heads drawn after the hands.
+    if (f.kit->id == TESS_RECRUIT_SHEIK || f.kit->id == TESS_RECRUIT_CARPENTER_BOSS ||
+        f.kit->id == TESS_RECRUIT_RESCUED_CARPENTER) {
         gSPSetGeometryMode((*gfx)++, G_FOG);
     }
     Matrix_Pop();
@@ -9519,6 +9520,9 @@ void RecruitEquipment(PlayState* play, s32 limb, Gfx** list, Vec3s* rotation, vo
         } else {
             gSPDisplayList((*gfx)++, (Gfx*)gDampeShovelDL);
         }
+    } else if (id == TESS_RECRUIT_RESCUED_CARPENTER && limb == 15 && f.skel.limbCount == 17 && *list) {
+        // EnDaiku draws the crown separately after the head. Use the blue carpenter's hair.
+        gSPDisplayList((*gfx)++, (Gfx*)object_daiku_DL_005AC0);
     } else if (id == TESS_RECRUIT_FISHING_POND_OWNER && limb == 8) {
         gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
         gSPDisplayList((*gfx)++, (Gfx*)gFishingOwnerHatDL);
