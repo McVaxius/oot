@@ -112,6 +112,20 @@ In the first reel, Fado turns and fires again from the other side of Link. The D
 
 The second reel shows why a guard pose alone cannot confirm protection. Watch the jump past the Carpenter Boss at 0:21. Link flashes red. In the last fight the Hyrule Guard gets between Link and the Tektite. His counter takes half its health and the save records 28 Power. The recording ends during recovery and there is no allied caster to protect. All six defensive checks remain partial.
 
+#### Equipment in motion
+
+[Eleven equipped fights · 1:03](tesseract-milestone3/00z-Weapon-fits.mp4) use plain test copies with no rolled bonuses. The save after each fight matched all eight starting slots. A zero in the last six slots keeps the comparisons focused on the hands. These are fit checks. They do not establish which rolls a player can obtain.
+
+| Time | What to watch |
+| --- | --- |
+| 0:00 | Saria shoots arrows even with a Scout Blade and Parry Knife equipped. Link briefly overlaps the bow. |
+| 0:06 | Darunia raises the Guard Hammer while carrying a Kite Shield. At 0:11 the Forge Hammer replaces both. The rear view hides his support hand. |
+| 0:17 | Biggoron swaps from Guard Hammer and Kite Shield to Forge Greatblade between fights. Medigoron follows with a hammer alone. |
+| 0:34 | Opposite Link and opposite Linkle each use a Field Sword and Trailkeeper Shield. Linkle then uses a Scout Spear and Reed Buckler. The adult hero shield model stays the same. |
+| 0:51 | Adult Ruto fights with the same spear and buckler. Mido closes with a Trailkeeper Shield and his main hand empty. |
+
+[Hook and tether · 0:23](tesseract-milestone3/00za-Hook-and-tether.mp4) keeps the Fishing Pond Owner beside Link through the arm sweep and recovery. His Basic cast and Bait Hook each earned 12 Power and 2 XP in separate fights. Both ages of Ruto earned 24 Power with Tether. The rooted plant shows the two casts and reactions clearly. Whether a mobile enemy gets pulled into position needs a separate check.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
