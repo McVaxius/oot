@@ -69,6 +69,12 @@ The [Guard’s thrust](tesseract-milestone3/Gameplay/guard.webp) and target reac
 
 The original clips show two problems at gameplay speed. The [archer](tesseract-milestone3/Stills/00o-Lake-encounters-m4archer.png) and [training attendant](tesseract-milestone3/Stills/00o-Lake-encounters-m4training.png) lose their head and hair colors after drawing their weapons. The [freed family member](tesseract-milestone3/Stills/00o-Lake-encounters-m4freed.png) registers hits with his hands still near his hips.
 
+**[Hands and weapons · 1:03](tesseract-milestone3/00p-Hands-and-weapons.mp4)**. Windows build `a78e8c829` restores the [archer’s hair](tesseract-milestone3/Stills/00p-Hands-and-weapons-m5archer.png) and the [training attendant’s face](tesseract-milestone3/Stills/00p-Hands-and-weapons-m5training.png) after drawing. At 0:11 the [freed family member](tesseract-milestone3/Stills/00p-Hands-and-weapons-m5freed.png) brings his hands up, steps in and strikes. At 0:40 [Epona](tesseract-milestone3/Stills/00p-Hands-and-weapons-m5epona.png) lands two hits with very little visible movement in her front legs. Her Basic needs a clearer motion.
+
+**[Side views · 0:51](tesseract-milestone3/00q-Side-views.mp4)**. The same build shows [Sheik’s throw](tesseract-milestone3/Stills/00q-Side-views-m5sheikleft.png) clear of Link. Watch the second windup and the Tektite’s reaction. Adult Ruto and the Fishing Pond Owner cast without a visible health loss. At 0:17 Linkle steps aside and Link attacks on his own. The remaining takes compare Cut Snare, Spear Opening, Guard Read and the archer’s Basic and Countershot.
+
+The `base_loadout` column in both review files lists Combat Gear base IDs in this order — main hand, off hand, head, body, hands, feet and the two accessories. A zero is an empty slot. A blank field means the starting gear was unconfirmed. Native equipment and built-in action props can still appear with eight empty slots. The counts track distinct starting loadouts seen in recordings. They give no fit credit for other gear.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, and the paired PNG dimensions for WebP clips. The second prints the exact actions and reviews for one form. The last command accepts a local, extracted NTSC 1.2 archive.

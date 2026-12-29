@@ -104,6 +104,11 @@ Six optional dungeon branches contain 18 event locations. At the Spirit Temple l
 
 ### Movement and attacks
 
+| Eleven attacks at Lake Hylia | Nine fights from the side |
+| --- | --- |
+| [![The freed family member steps in to strike a Blue Tektite.](docs/tesseract-milestone3/Stills/00p-Hands-and-weapons-m5freed.png)](docs/tesseract-milestone3/00p-Hands-and-weapons.mp4#t=11.4) | [![Sheik spreads both arms before throwing a needle.](docs/tesseract-milestone3/Stills/00q-Side-views-m5sheikleft.png)](docs/tesseract-milestone3/00q-Side-views.mp4) |
+| [Watch the archer, Saria, Biggoron and more · 1:03](docs/tesseract-milestone3/00p-Hands-and-weapons.mp4) | [Watch Sheik, Link and four Signature moves · 0:51](docs/tesseract-milestone3/00q-Side-views.mp4) |
+
 | Darunia’s Hammer Strike | Two carpenters on foot |
 | --- | --- |
 | [![Darunia brings the hammer down at Lake Hylia.](docs/tesseract-milestone3/Gameplay/hammer-strike.png)](docs/tesseract-milestone3/Gameplay/hammer-strike.webp) | [![The two carpenters stand and turn together on the Temple floor.](docs/tesseract-milestone3/Stills/00f-Standing-and-rolling-buildersb.png)](docs/tesseract-milestone3/00f-Standing-and-rolling.mp4) |

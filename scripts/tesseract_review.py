@@ -111,15 +111,29 @@ def reconcile(folder=MEDIA):
     actions = {(c["form_id"], c["action_key"]): c for c in cases}
     if len(cases) != len(actions) or len(actions) != profiles["endgame"]["action_cases"]:
         raise ValueError("Action inventory contains an ambiguous or missing key")
-    gear = LoadoutAudit.from_source().summary()
+    audit = LoadoutAudit.from_source()
+    gear = audit.summary()
     expected = {k: v["recruit_id"] for k, v in forms.items()}
     if ({f["id"]: f["fighter_id"] for f in catalog["forms"]} != expected or
             {f["id"]: f["recruit_id"] for f in gear["forms"]} != expected):
         raise ValueError("Fighter IDs disagree between inventories")
     motion = defaultdict(list)
     combat = defaultdict(list)
+    loadouts = set()
+
     counts = {key: Counter() for key in ("combat", "movement")}
     for category, row in read_evidence(folder, forms, actions):
+        # Blank means unknown. An explicitly empty slot can still show an
+        # action prop, a default weapon or the lead's native sword or shield.
+        if row.get("base_loadout", "").strip():
+            form = row["form"]
+            bases = tuple(map(int, row["base_loadout"].split()))
+            slots = audit.slot_options(expected[form])
+            if (len(bases) != len(slots)
+                    or any(item not in allowed for item, allowed in zip(bases, slots))
+                    or (bases[1] and audit.bases[bases[0]].two_handed)):
+                raise ValueError(f"Invalid base loadout for {form} in {row['clip']}")
+            loadouts.add((form, bases))
         counts[category][row["verdict"]] += 1
         if category == "combat":
             combat[row["form"], row["action"]].append(row)
@@ -134,6 +148,9 @@ def reconcile(folder=MEDIA):
         "equipment": {
             "ordered_base_by_fighter": gear["total_by_fighter"],
             "ordered_base_by_form": gear["total_by_form"],
+            "distinct_form_loadouts_in_footage": len(loadouts),
+            "forms_with_known_loadout": len({form for form, _ in loadouts}),
+            "scope": "Known inputs only. A recorded loadout does not verify fit or equivalent variants.",
             "idle_prop_classes_by_form": sum(len(f["idle_prop_classes"]) for f in gear["forms"]),
         },
         "field_profiles": profiles,
