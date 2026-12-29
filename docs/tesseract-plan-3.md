@@ -438,6 +438,16 @@ In 22 Fire Temple encounters on Windows `87bbaf524`, each automatic response to 
 
 In Jabu-Jabu, three of nine setups produced visible responses to Poison. Each cast cost 6 Mana and earned 16 Power. The Quick Antidote save covers two casts, and the clip shows the first. [Restorative Antidote](tesseract-milestone3/Stills/03x-Granny-antidotes-m59restorative.png) shows the green trail descending to Link. The warning and camera movement make Granny’s gesture or recovery hard to follow in all three clips. The other six setups showed no spend.
 
+#### Hammer strikes, bow shots and tethers
+
+[Darunia, Saria and adult Ruto](tesseract-milestone3/03y-Hammers-bows-and-tethers.mp4) · [Both ages of Ruto and Biggoron](tesseract-milestone3/03z-Ruto-and-Biggoron.mp4)
+
+Darunia’s hammer rises over his shoulder, the target’s bar empties on the downswing and he rolls back to Link. [Megaton Strike](tesseract-milestone3/Stills/03y-Hammers-bows-and-tethers-m63megaton.png) starts the first reel. Biggoron’s [greatblade follow-through](tesseract-milestone3/Stills/03z-Ruto-and-Biggoron-m64forge.png) starts at 0:46 in the second. The lake fights show one target each. Link obscures Saria’s draw, and turning the camera toward the laboratory left the target outside the frame. Multiple targets and an interruptible enemy still need a clear view.
+
+Compare [adult Ruto’s Current Sweep](tesseract-milestone3/Stills/03y-Hammers-bows-and-tethers-m63current.png) at 0:46 in the first reel with [young Ruto’s](tesseract-milestone3/Stills/03z-Ruto-and-Biggoron-m64sweep.png) at 0:11 in the second. Her first gambit calls for the sweep. The second supplies Tether while the first lacks a target. Each save shows 8 Mana spent and 12 Power earned. The Tektite’s health bar empties on the follow-up. Young Ruto’s Water Follow-up instead leaves part of the bar. Neither Water Guard setup showed an incoming projectile being stopped.
+
+The last two cases in the second reel document a bug on Windows `87bbaf524`. [Young Ruto](tesseract-milestone3/Stills/03z-Ruto-and-Biggoron-m64save.png) and [adult Ruto](tesseract-milestone3/Stills/03z-Ruto-and-Biggoron-m64rescue.png) each spent 9 Mana on Rescue Line while the second party slot was empty. With no other companion to move, Ruto should skip that gambit.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
