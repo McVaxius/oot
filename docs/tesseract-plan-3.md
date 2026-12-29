@@ -462,6 +462,14 @@ At 0:11 in the first reel, Biggoron occupies the second slot. [Ruto raises her a
 
 [Rauru and the Green Bubbles](tesseract-milestone3/04d-Rauru-and-the-Green-Bubbles.mp4) compares six gambits on Windows `75ad0d55a`. In [Dispelling Shot](tesseract-milestone3/Stills/04d-Rauru-and-the-Green-Bubbles-m71dispel.png) the skull loses its flame with a full health bar. In [Dispel Follow-up](tesseract-milestone3/Stills/04d-Rauru-and-the-Green-Bubbles-m71follow.png) the next shot breaks the exposed skull. The last two views are partial. Rauru hides the second impact of Radiant Shot, and the two flames do not go out together during Dispelling Circle.
 
+#### Blades, shields and the opposite hero
+
+[Impa and Nabooru](tesseract-milestone3/04e-Blades-and-shields.mp4) approach the two Stalfos in different ways. [Impa cuts from the side](tesseract-milestone3/Stills/04e-Blades-and-shields-m73hover.png). Her feet disappear behind the attackers in Clean Landing. [Nabooru takes the blow](tesseract-milestone3/Stills/04e-Blades-and-shields-m73bastion.png), but the attacker crowds the camera during the return swing. Those last two views remain partial.
+
+[The opposite hero](tesseract-milestone3/04f-Opposite-hero-counters.mp4) fights through gambits while the player controls the other lead. The first four clips compare Shield-break Combo. Watch the two flashes and the shield dropping for [adult Link](tesseract-milestone3/Stills/04f-Opposite-hero-counters-m72malecombo.png), [adult Linkle](tesseract-milestone3/Stills/04f-Opposite-hero-counters-m72ladycombo.png) and [young Linkle](tesseract-milestone3/Stills/04f-Opposite-hero-counters-m72maidencombo.png). All four gained 20 Power. The camera missed the start of young Link’s swing.
+
+The following eight clips show the offensive part of Shield Counter and Knight’s Counter. Each hero strikes a raised shield before an incoming slash. The block and reply still need a clear view. The final clip shows [adult Linkle’s Knight’s Recovery](tesseract-milestone3/Stills/04f-Opposite-hero-counters-m72ladyrecover.png). Both young heroes and adult Link gained no Power in their separate recovery tests. Those three cases remain open.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

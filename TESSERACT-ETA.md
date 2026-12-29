@@ -17,16 +17,18 @@
 | Readable Basic attacks | 59 / 59 | 100% |
 | Readable Signature techniques | 40 / 55 | 72.7% |
 | Readable automatic ally Bursts | 33 / 55 | 60.0% |
-| Endgame actions reviewed | 509 / 649 | 78.4% |
-| Endgame actions with a readable result | 332 / 649 | 51.2% |
-| Recorded starting loadouts by form | 447 / 4,106,019 | 0.0109% |
+| Endgame actions reviewed | 525 / 649 | 80.9% |
+| Endgame actions with a readable result | 337 / 649 | 51.9% |
+| Recorded starting loadouts by form | 463 / 4,106,019 | 0.0113% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
 | Readable stock story contexts | 46 / 2,540 | 1.81% |
 | Authored placements represented by those views | 38 / 1,091 | 3.48% |
 
-**Remaining work** · Of the 649 actions, 140 still need a first review and 177 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 124 still need a first review and 188 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
 
 Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
+
+[Windows and Linux](https://github.com/McVaxius/oot/actions/runs/52637254883) passed for `75ad0d55a`. Ruto now skips Rescue Line when there is no safe retreat for another ally. The new [Stalfos and Green Bubble clips](docs/tesseract-plan-3.md#stalfos-reactions-and-magic-guards) show enemy reactions. [The opposite hero comparisons](docs/tesseract-plan-3.md#blades-shields-and-the-opposite-hero) separate offensive swings from actual counters.
 
 The [Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52632104970) passed for `87bbaf524`. [Automatic cures](docs/tesseract-plan-3.md#automatic-cures-after-a-hit) show which ally received help. [Hammer strikes, bow shots and tethers](docs/tesseract-plan-3.md#hammer-strikes-bow-shots-and-tethers) include the original Rescue Line failure at both ages.
 
