@@ -8917,12 +8917,14 @@ void Equipment(PlayState* play, s32 limb, Gfx**, Vec3s*, void* ref, Gfx** gfx) {
             Matrix_RotateY(M_PI / 4, MTXMODE_APPLY);
             Matrix_Translate(0.0f, -13.0f * bowScale, 0.0f, MTXMODE_APPLY);
             EquipmentMesh(play, gfx, gGiBowDL, bowScale);
+            gSPSetGeometryMode((*gfx)++, G_FOG);
             Matrix_Pop();
         } else if (limb == ZeldaRightHand && grip == TESS_HERO_COMBAT_BOW_DRAW) {
             Matrix_Push();
             Matrix_Translate(165.0f, 0.0f, 0.0f, MTXMODE_APPLY);
             Matrix_RotateZ(M_PI / 2, MTXMODE_APPLY);
             DiagonalProp(play, gfx, gGiArrowSmallDL, 19.0f, { -22.0f, -22.0f, 22.0f });
+            gSPSetGeometryMode((*gfx)++, G_FOG);
             Matrix_Pop();
         }
         return;
@@ -9024,6 +9026,10 @@ void Equipment(PlayState* play, s32 limb, Gfx**, Vec3s*, void* ref, Gfx** gfx) {
         case TESS_SMOKE_KIT:
             EquipmentMesh(play, gfx, gGiBombDL, 13.0f);
             break;
+    }
+    // Get-item meshes clear fog. Sheik and child Zelda need it on the limbs drawn after either hand.
+    if (f.kit->id == TESS_RECRUIT_SHEIK) {
+        gSPSetGeometryMode((*gfx)++, G_FOG);
     }
     Matrix_Pop();
 }
