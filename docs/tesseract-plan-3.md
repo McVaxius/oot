@@ -428,6 +428,16 @@ In Windows `87bbaf524` a support caster turns toward the ally during preparation
 
 Nine Fire Temple fights used one automatic gambit per fighter. The two views of Malon show both ages using Rally Call and adult Malon spending 100 Power on Ranch Rally. From behind, a wing and the lower caption obscure two casts. The second angle shows Malon reaching toward Link and settling again. Cucco Lady’s Remedy sends green stars over the sign. The Zora courier’s Swift Relief and River Rescue send blue stars past the diving Keese. Each Signature spent 3 Mana and earned 16 Power. Both Burst types spent 100 Power. The flames on Link can persist after Slow is removed. These views establish the cast and recipient, without measuring the status timer.
 
+#### Automatic cures after a hit
+
+[Malon’s rallies](tesseract-milestone3/03u-Malon-rallies.mp4) · [Cucco Lady’s cleanses](tesseract-milestone3/03v-Cucco-Lady-cleanses.mp4) · [Zora courier’s relief](tesseract-milestone3/03w-Zora-courier-relief.mp4) · [Granny’s antidotes](tesseract-milestone3/03x-Granny-antidotes.mp4)
+
+Start at **0:17 in the courier reel**. After a marked dive, the courier turns, extends a hand toward Link and [sends blue stars across the gap](tesseract-milestone3/Stills/03w-Zora-courier-relief-m58return.png). Compare the [green arc from Cucco Lady](tesseract-milestone3/Stills/03v-Cucco-Lady-cleanses-m57pen.png) and [adult Malon’s raised crook](tesseract-milestone3/Stills/03u-Malon-rallies-m56master.png).
+
+In 22 Fire Temple encounters on Windows `87bbaf524`, each automatic response to Slow cost 3 Mana and earned 16 Power. Thirteen show preparation, release and recovery clearly. Fire trails, wings and the sign obscure parts of the other nine. Link was the only recipient, so group coverage and maximum reach still need separate checks. Child Malon’s attempted Burst kept all 100 Power and is excluded.
+
+In Jabu-Jabu, three of nine setups produced visible responses to Poison. Each cast cost 6 Mana and earned 16 Power. The Quick Antidote save covers two casts, and the clip shows the first. [Restorative Antidote](tesseract-milestone3/Stills/03x-Granny-antidotes-m59restorative.png) shows the green trail descending to Link. The warning and camera movement make Granny’s gesture or recovery hard to follow in all three clips. The other six setups showed no spend.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
