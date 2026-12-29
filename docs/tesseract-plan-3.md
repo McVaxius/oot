@@ -1,6 +1,10 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Ready for the first review.** Watch [00a · All 45 representatives in 1:52](tesseract-milestone3/00a-Start-here.mp4) and [00b · 19 gameplay examples in 2:01](tesseract-milestone3/00b-Gameplay.mp4). Download the MP4s if the browser shows a file page. Both reels are silent. The numbers in the corner identify the longer studies below.
+**[Start with gameplay · 1:28](tesseract-milestone3/00a-Start-with-gameplay.mp4)**. This is the one reel for the group review. It includes all 18 families in play, with short, labeled half-speed replays. The numbers beside the names match the studies below. Download the MP4 if your browser shows a file page.
+
+[![Darunia brings the hammer up before the hit](tesseract-milestone3/Stills/00a-Start-with-gameplay.png)](tesseract-milestone3/00a-Start-with-gameplay.mp4)
+
+Optional viewing includes [00b · Earlier gameplay in 2:01](tesseract-milestone3/00b-Gameplay.mp4), [00c · 45 body and rig examples in 1:52](tesseract-milestone3/00c-Cast-index.mp4) and [00d · Autonomous gambits in 0:32](tesseract-milestone3/00d-Gambits.mp4). All videos are silent.
 
 [All media](tesseract-milestone3/) · [Hero motions](tesseract-milestone3/01%20-%20Heroes/) · [Cast motions](tesseract-milestone3/02-45%20-%20Cast/) · [Before stills](tesseract-milestone3/Stills/) · [Group decisions](#one-review-for-the-whole-cast) · [Work order](#nine-stages)
 
@@ -8,13 +12,16 @@
 
 The direction is **N64 proportions, more expressive faces, clearer silhouettes, better joints and readable motion**. Watch first at normal speed. A weapon should feel as heavy as it looks. A quick hand snap can still sell a powerful teleport if the hand rises and the body sets before release. Use the existing action window. Keep the moment of impact, attack speed, recovery and player input timing intact.
 
-**The decision still needed** is which qualities to keep or change in each family. A single reply can cover the whole cast. Identify the group number and the motion label where a specific moment matters. An overall direction with named adjustments is enough. Start with these three decisions.
+**One decision covers all 18 families.** Approve the direction below in one reply or name the changes by time or group number. Apply the agreed direction to every related character, including original story appearances. The longer studies are available for a closer look at any particular motion.
 
-| Look at | Decide once | Carry through |
+| Time in 00a | What the footage shows | Proposed direction |
 | --- | --- | --- |
-| **01** · Linkle, adult and child | Face shape and expression, hood volume, shoulder seam, closed hands and sword grip | Both leads, both ages, all outfits and the opposite hero |
-| **02** · Rolling Goron | How the body plants, stops and carries its weight into motion | Shared Goron sizes, with their individual equipment and roll transitions |
-| **03** · Darunia | How far the shoulders turn and the hammer travels before and after impact | The first production attack, then the weight standard for other heavy weapons |
+| 0:00–0:11 · Darunia and Biggoron | Darunia’s hammer drops very quickly while his torso stays upright. His back still hides the exact grip. Biggoron’s blade appears to cross his torso on the turn. | Lift the head of the hammer clear of the shoulder, turn the chest through impact and settle the heel afterward. Give the blade room to clear the body. |
+| 0:11–0:28 · Rolling Goron, Epona and Hyrule Guard | The roll changes shape in a few frames. Epona’s turn, extension and recovery are clear. The Guard’s spear is nearly vertical as the target takes damage. | Keep that clear sequence. Plant or brace before a heavy movement and bring the spear point through the visible hit. |
+| 0:28–0:44 · Saria, Rauru and Kaepora Gaebora | Saria pivots abruptly before a readable draw. Rauru raises the crystal before releasing. The owl dips close to the ground. | Lead a turn with a step or shoulder. Keep a clear preparation before a quick release. Preserve space under the wings. |
+| 0:44–0:49 · Adult and child Linkle | The two swords show different cuff and grip clearances. The stills below show both ages. | Keep N64 proportions. Refine expressions, hood, shoulder seams and hands across both leads, ages, outfits and the opposite hero. |
+| 0:49–1:17 · Party travel | At 0:56 both carpenters keep sliding across the tiles in a seated pose after Link stops. The other turns expose differences in stride, clothing and prop clearance. | Use actual steps on the ground. Give walking, running, turning and stopping distinct timing. Separate relaxed idle from a drawn-weapon stance. |
+| 1:17–1:28 · Flight and both Navi forms | Hovering bodies and bright effects can obscure each other. | Give each form a recognizable silhouette, height and movement while keeping the target readable. |
 
 | Historical before · original Linkle | Released body · Forest Linkle |
 | --- | --- |
@@ -26,10 +33,11 @@ The historical screenshot stays unchanged. Use [v0.0.0.2](https://github.com/McV
 
 ## How to read the footage
 
+- **00a** combines twelve new Windows recordings from v0.0.0.2 and seven earlier Milestone 1 clips. Lake Hylia shows attacks against a single Blue Tektite. The Temple of Time shows six pairs following the same route. Isolated saves supplied the starting conditions. In these new takes, Link moved and used ordinary targeting without party orders. Close replays crop the original frames.
 - **01a–01k** show 573 player motion resources on adult and child Forest Linkle side by side. These include movement, melee, targeting, tools, swimming, riding, story actions and miscellaneous poses.
 - **02–45** show 424 motion entries from 420 distinct resources. The studies reuse some clips on related bodies. Each reel shows the individual motions from its selected banks, including static poses, scripted actions and some unused clips. The counter identifies the action and source frame. Short movements get a labeled half-speed replay. Each motion ends with a brief hold.
 - **00b** uses field recordings from Milestones 1 and 2. Use it for weapons, contact, equipment, effects and the normal gameplay camera. The numbered studies use offline skeleton playback with separate framing, neutral faces and some missing props. They cannot show all gameplay layers such as Saria’s bow, Darunia’s hammer, Epona’s kick, a Goron roll or Navi’s glow. A clip’s source speed can also differ from its speed in play.
-- **Stills** contains one frame decoded from each full study and one from the gameplay reel. Keep the folders and numbers stable for matched after shots. The overview is a selection from the studies.
+- **00c** is an index of the offline studies. **Stills** contains a frame from each full study and all three gameplay reels. Keep the numbers, angles, action and scale stable for matched after shots.
 
 ## Families and coverage
 
@@ -62,7 +70,7 @@ All 46 companions and both playable leads are covered. The direction extends to 
 
 | Stage | Work and completion criteria |
 | --- | --- |
-| 1 · Baseline | **Prepared.** Keep the historical screenshot, 56 before stills, 55 full studies, two overview reels and the family map together. Identify the source of each comparison. |
+| 1 · Baseline | **Prepared.** Keep the historical screenshot, 58 stills, 55 full studies, three gameplay reels, the cast index and the family map together. Identify the source of each comparison. |
 | 2 · Creative review | **Pending.** Record one consolidated verdict for the families above. Freeze the direction for production. |
 | 3 · Models and rigs | Fit faces, silhouettes, joint seams and grips. Compare both ages, the original actors and the party versions. Verify near and distant rendering. |
 | 4 · Walk and run | Separate walking, running, starting, stopping, turning and catching up. Watch foot placement on flat ground and slopes, then check swimming, rolling, hovering and riding where relevant. |
@@ -74,11 +82,25 @@ All 46 companions and both playable leads are covered. The direction extends to 
 
 ## Party controls on the development branch
 
-The released videos show the controls used when recorded. In development, allies evaluate **Tactics** from top to bottom on their own. Each fighter has six ordered rules. A Burst is a selectable action with three limits. **Any enemy** allows every eligible target, **Named+** includes the named lead and bosses, and **Boss only** requires an eligible boss. Ordinary pack members do not inherit the lead’s status. A full meter, a valid target and the ability to start the action are required. An unavailable Burst leaves the meter intact and lets lower rules run.
+The Milestone 1 and 2 recordings reflect the controls available at the time. In development, allies evaluate **Tactics** from top to bottom on their own. Each fighter has six ordered rules. A Burst is a selectable action with three limits. **Any enemy** allows every eligible target. **Named+** includes the named lead and bosses. **Boss only** requires an eligible boss. Ordinary pack members do not inherit the lead’s status. A full meter, a valid target and the ability to start the action are required. An unavailable Burst leaves the meter intact and lets lower rules run.
 
 New campaigns put a Named+ Burst first. Existing saved rows and presets keep their order. To add it to an earlier file, open Party from Quest Status in a safe area, edit Tactics and put the Burst above the routine attack. Pick the nearest eligible enemy for independent targeting, or the leader’s target to follow lock-on. Link and Linkle remain player-controlled. A normal sword spin near a locked enemy can use full Power for Hero’s Sweep. Practice uses ordinary targeting and the training objective. Ship’s optional D-Pad Equips remain available.
 
-Verify autonomous actions in play before crediting combat coverage. Watch a normal encounter, a named pack with ordinary companions and a boss. Check no-lock choices, leader-target rules, Power spent once, blocked actions and save/reload. The old Focus, Regroup and manual Burst footage remains visual evidence only.
+### Gambits in play
+
+[00d · Watch seven comparisons in 32 seconds](tesseract-milestone3/00d-Gambits.mp4). No party command was issued. The tests used isolated saves with one active companion at full Power. The captions report Power and XP from the saved files. The older Focus, Regroup and manual Burst clips show historical behavior.
+
+| Time | Starting rule | Observed result |
+| --- | --- | --- |
+| 0:00 | Saria · Any enemy, nearest | She fired Canopy Volley at an ordinary Blue Tektite without a lock. Power fell from 100 to 0. |
+| 0:03 | Saria · Boss only | She kept 100 Power against the same enemy. |
+| 0:07 | Saria · Leader’s target | She waited for Link’s ordinary lock-on, then fired. Power fell to 0. |
+| 0:11 | Rauru · Named+ followed by Basic | The lower rule ran. Rauru earned 2 XP and kept 100 Power. |
+| 0:16 | Saria · Named+ | A pause save at the Forest Temple entrance preserved all six rows and 100 Power. After a fresh launch, she fired at Bramble’s pack. The next save retained those rows and 0 Power. |
+| 0:23 | Saria · Boss only | She held all 100 Power against Bramble and the other Wolfos. |
+| 0:27 | Saria · Boss only | She fired as the fight with Gohma opened. Power fell to 0. This verifies the decision and spend. Damage to Gohma was not measured. |
+
+The first four comparisons used a local Windows build of `59481c125`. The last three used the Windows package from [run 52452696127](https://github.com/McVaxius/oot/actions/runs/52452696127) at the same revision. In additional local runs, Darunia and Rauru each spent 100 Power on **Any enemy** and earned 2 XP. The Windows and Linux build jobs passed. Gameplay checks for this change ran on Windows.
 
 ## Technical scope and Milestone 4
 

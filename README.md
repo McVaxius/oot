@@ -100,11 +100,11 @@ Follow the extraction prompt on first launch. Create a Tesseract file, pick Link
 
 ## Milestone 3 · Model and animation review
 
-[Watch the 45 representatives in under two minutes](docs/tesseract-milestone3/00a-Start-here.mp4) · [See 19 gameplay examples](docs/tesseract-milestone3/00b-Gameplay.mp4) · [Browse the full studies and plan](docs/tesseract-plan-3.md)
+**[Watch the 88-second gameplay review](docs/tesseract-milestone3/00a-Start-with-gameplay.mp4)** · [Browse the 18 families and full studies](docs/tesseract-plan-3.md)
 
-Compare [Linkle’s original in-game model](docs/tesseract-milestone1.md#original-linkle-model) with the [before stills](docs/tesseract-milestone3/Stills/). The studies show source animations. Use the gameplay footage to judge weapon contact and movement in the field.
+Compare [Linkle’s original in-game model](docs/tesseract-milestone1.md#original-linkle-model) with the [before stills](docs/tesseract-milestone3/Stills/). The reel opens with Darunia’s hammer swing and follows the party through combat, movement and turns. Short replays show the same action at half speed.
 
-**Development controls.** Allies follow their six Tactics rules automatically. Put a Burst above routine attacks and choose **Any enemy**, **Named+** or **Boss only**. New saves use Named+ first. Earlier saves keep their existing rows. Link and Linkle use normal combat controls, and the D-pad remains available for Ship’s optional item hotkeys.
+**Development controls.** [Watch gambits in action](docs/tesseract-milestone3/00d-Gambits.mp4). Allies follow their six Tactics rules automatically. Put a Burst above routine attacks and choose **Any enemy**, **Named+** or **Boss only**. New saves use Named+ first. Earlier saves keep their existing rows. Link and Linkle use normal combat controls, and the D-pad remains available for Ship’s optional item hotkeys.
 
 ## Credits
 
