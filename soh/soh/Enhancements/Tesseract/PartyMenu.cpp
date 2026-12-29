@@ -1018,7 +1018,7 @@ void DrawStats(GfxPrint& p, const TesseractFighterSheet& s) {
             Text(p, 186, y, std::to_string(s.effective[i] - s.innate[i]) + "%");
             Text(p, 240, y, std::to_string(s.effective[i]) + "%", Ink::Gold);
         }
-        Text(p, 18, 179, "Armor " + std::to_string(s.armor) + "     Stagger " + std::to_string(s.stagger));
+        Text(p, 18, 173, "Armor " + std::to_string(s.armor) + "     Stagger " + std::to_string(s.stagger));
     } else {
         Text(p, 18, 70, "Stat         Base Grow Perm Gear All", Ink::Sage);
         for (int i = 0; i < TESS_STAT_COUNT; ++i) {
@@ -1034,7 +1034,7 @@ void DrawStats(GfxPrint& p, const TesseractFighterSheet& s) {
              "HP " + std::to_string(s.hp) + "  Mana " + std::to_string(s.mana) + "  Power " + std::to_string(s.power) +
                  "%");
         Text(p, 18, 164, "Melee " + std::to_string(s.melee) + "   Spell power " + std::to_string(s.spell));
-        Text(p, 18, 177,
+        Text(p, 18, 173,
              s.level == 100 ? "Level cap reached" : std::to_string(s.xp) + " / " + std::to_string(s.nextXp) + " XP",
              Ink::Sage);
     }
@@ -1172,7 +1172,7 @@ void DrawPage(GfxPrint& printer) {
                      "Actual level " + std::to_string(sheet.level) + "   Rebirths " + std::to_string(sheet.rebirths),
                      Ink::Sage);
                 if (menu.page == Page::Stats && menu.sheetView != 2) {
-                    Text(printer, 18, 188, "Virtual " + std::to_string(sheet.virtualLevel), Ink::Sage);
+                    Text(printer, 18, 183, "Virtual " + std::to_string(sheet.virtualLevel), Ink::Sage);
                 }
                 if (menu.page == Page::Stats) {
                     DrawStats(printer, sheet);
