@@ -2,13 +2,13 @@
 
 ## Milestone 3 · December 30, 2026
 
-[Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52689142063) passed for `e32b46f32`. [Compare the opening scene](docs/tesseract-plan-3.md#linkle-in-the-opening-scene) before and after the fix for [issue #1](https://github.com/McVaxius/oot/issues/1). Both ages now wear all five tunics with the fitted Linkle face and braids.
+[Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52700624301) passed for `2af937c8b`. [Compare Linkle in daylight and at night](docs/tesseract-plan-3.md#linkle-in-daylight-and-at-night) and [find the six markets](docs/tesseract-plan-3.md#regional-markets-and-reward-notices).
 
 **Milestone 3 is open.** The first pass covered shared animation work and selected gameplay checks. The [individual audit](docs/tesseract-plan-3.md#individual-verification-plan) still needs to cover the full roster, actions, equipment combinations and story appearances. [Watch the before-and-after comparisons](docs/tesseract-plan-3.md#movement-and-combat-comparisons). Start with the two carpenters. Both stand, step and turn. The Gorons walk at low speed and roll to catch up. Allies choose their own attacks and Bursts through Tactics.
 
-**[Download v0.0.0.6 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.6)** · Install the whole package so that the executable and Linkle models match. [Dodge Counter](docs/tesseract-plan-3.md#the-return-stroke-after-dodge-counter) now shows the companion raising the blade and finishing the return stroke.
+**[Download v0.0.0.7 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.7)** · Install the whole package so the executable and lighting materials match. The Party book lists a landmark for each market. Gear receipts show whether a drop went to Shared inventory or Pending rewards.
 
-We tested young Linkle on Windows and adult Linkle on Linux, both in Wayfarer with Epona in the Temple of Time. Each party moved, saved and reopened in a new process. Both saves stayed byte-identical. The Linux test ran from the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
+We tested young Linkle on Windows and adult Linkle on Linux in Wayfarer with Epona in the Temple of Time. Both parties moved, saved and reopened in fresh processes. The saves stayed byte-identical (Windows 89,106 bytes, Linux 89,148 bytes). The Linux check used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
 
 **Gameplay guide delivered.** The [98-second guide](docs/tesseract-milestone3/00l-Campaign-guide.mp4) and [README gallery](README.md#gameplay) show the inventory, all eight equipment slots, a sword swap, the resulting Stats totals, gambits and other campaign features. The [fresh Stats comparison](docs/tesseract-plan-3.md#stats-layout-correction) uses the corrected layout.
 

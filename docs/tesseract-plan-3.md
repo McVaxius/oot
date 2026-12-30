@@ -866,6 +866,34 @@ With Darunia in the second ally slot, Linkle steps clear of his hammer and strik
 
 The side view resolves Link’s level 55 movement. Darunia backs out to the left, Link drives forward and the Master Sword sweeps up. The Stalfos flashes red and the bar falls from about 80% to 30%. The next stroke glances off the shield. Link plants both feet and raises his shield again. The save shows 12 Power. Adult Linkle still needs a clear angle.
 
+#### Regional markets and reward notices
+
+[Issue #3](https://github.com/McVaxius/oot/issues/3) · Open **Regions** in the Party book for a landmark. Talk to the merchant to buy supplies and the nearby adventurer to ask about work. When the party is away, the merchant gives a short status update.
+
+| Region | Where to look | Trade menu |
+| --- | --- | --- |
+| Kokiri Forest | [Lawn in front of Saria’s house](tesseract-milestone3/Stills/forest-directions.jpg) | [Forest market](tesseract-milestone3/Stills/forest-trade.jpg) |
+| Lon Lon Ranch | Yard wall by the stable | [Ranch market](tesseract-milestone3/Stills/ranch-trade.jpg) |
+| Goron City | [Upper ring by the trail entrance](tesseract-milestone3/Stills/mountain-directions.jpg) | [Mountain market](tesseract-milestone3/Stills/mountain-trade.jpg) |
+| Lake Hylia | Rise along the field path | [Lake market](tesseract-milestone3/Stills/lake-trade.jpg) |
+| Kakariko Village | Lower lane past the guest house | [Village market](tesseract-milestone3/Stills/village-trade.jpg) |
+| Gerudo Valley | Field path before the bridge | [Desert market](tesseract-milestone3/Stills/valley-trade.jpg) |
+
+On Windows build `2af937c8b`, the six directions were visible in the book. We used prepared Farore’s Wind return points to check the trade prompt and supply list at each site. [Lark](tesseract-milestone3/Stills/forest-party.jpg) still explains the garden job. Separate starts outside [Mido’s house](tesseract-milestone3/Stills/mido-exit.jpg), [the twins’ house](tesseract-milestone3/Stills/twins-exit.jpg), the shop and the Know-It-All house showed no pair waiting at those doors. The [Goron shortcut](tesseract-milestone3/Stills/mountain-shortcut.jpg) is clear of traders.
+
+[Issue #2](https://github.com/McVaxius/oot/issues/2) · Gear is stored as soon as it drops. The receipt waits for item dialogue to close. Pause in a safe area, open **Quest Status**, press **C-Down** and select **Gear**. The same Kokiri Sword chest awarded a Common Keen Field Sword in two prepared saves. With nine copies it went into [Shared inventory](tesseract-milestone3/Stills/reward-owned.jpg). With ten it went into [Pending rewards](tesseract-milestone3/Stills/reward-pending.jpg). Both runs preserved the locked copy, recorded one claim and reopened with identical save bytes.
+
+#### Linkle in daylight and at night
+
+[Issue #4](https://github.com/McVaxius/oot/issues/4) · Both ages now pick up the room’s ambient color and the average color of its two directional lights. The fitted mesh keeps its painted detail. The result is a tint across the model, without individual shadows from each light.
+
+| [Before · v0.0.0.6](tesseract-milestone3/Gameplay/linkle-lighting-before.webp) | [After · 2af937c8b](tesseract-milestone3/Gameplay/linkle-lighting.webp) |
+| --- | --- |
+| [Young Linkle at night](tesseract-milestone3/Stills/forest-night-before.jpg) | [Kokiri Forest, Trail tunic](tesseract-milestone3/Stills/forest-night-after.jpg) |
+| [Adult Linkle at night](tesseract-milestone3/Stills/lake-night-before.jpg) | [Lake Hylia, Forest tunic](tesseract-milestone3/Stills/lake-night-after.jpg) |
+
+Each silent loop shows young Linkle by day and at night, then adult Linkle in the same order. The nearby merchants also moved between builds. These views cover lighting and leave the individual combat and equipment counts unchanged.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
