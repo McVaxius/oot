@@ -22,19 +22,19 @@ We checked adult Linkle in the Temple of Time with Link and Skull Kid on Windows
 | Readable Signature techniques | 43 / 55 | 78.2% |
 | Readable automatic ally Bursts | 34 / 55 | 61.8% |
 | Readable player Bursts | 4 / 4 | 100% |
-| Endgame actions reviewed | 624 / 649 | 96.1% |
-| Endgame actions with a readable result | 410 / 649 | 63.2% |
+| Endgame actions reviewed | 625 / 649 | 96.3% |
+| Endgame actions with a readable result | 411 / 649 | 63.3% |
 | Additional loadouts checked in motion and after saving | 840 / 840 | 100% |
 | Legal two-slot combinations recorded by form | 12,333 / 12,333 | 100% |
 | Forms with every exact starting loadout recorded (reference) | 35 / 59 | 59.3% |
-| Recorded starting loadouts by form (reference) | 1,607 / 4,106,019 | 0.0391% |
+| Recorded starting loadouts by form (reference) | 1,608 / 4,106,019 | 0.0392% |
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
 | Readable stock story contexts | 291 / 2,540 | 11.46% |
 | Authored placements represented by those views | 133 / 1,091 | 12.19% |
 
-**Remaining work** · Of the 649 actions, 25 still need a first review and 214 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 24 still need a first review and 214 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups make a finish date uncertain.
 
 **Equipment review complete** · The [first 120 visits](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts. The [next 300 visits](docs/tesseract-plan-3.md#comparing-gear-during-the-turn) added 840 and covered the remaining legal pairs. We checked all eight slots after saving. Of those 840 views, 819 showed movement clearly. Follow-up views showed [Navi in flight](docs/tesseract-plan-3.md#following-navi-above-the-party) in all 20 obscured cases and confirmed the [fix for Link’s tunic](docs/tesseract-plan-3.md#link-beside-skull-kid). The exact totals are for reference. Three or more specific items together or a particular combat pose can still expose a visual problem.
 

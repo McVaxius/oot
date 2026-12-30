@@ -918,7 +918,7 @@ The 300 visits below added **840 exact loadouts**. Across the recorded saves, ea
 
 **Equipment review complete.** The first pass gave 819 clear views. Follow-ups resolved [20 obscured Navi views](#following-navi-above-the-party) and confirmed [Link’s corrected colors](#link-beside-skull-kid) after his cap and tunic appeared black in [set 46, lower right](tesseract-milestone3/Stills/06q-Gear-in-motion-16-set-46.png). These repeats add no new loadouts.
 
-The agreed scope uses every legal pair for the remaining 24 forms. The exact count of 1,607 out of 4,106,019 is for reference. A specific combination of three items or a particular attack pose could still cause clipping.
+The agreed scope uses every legal pair for the remaining 24 forms. We recorded 1,607 of 4,106,019 exact loadouts by the end of this pass. The [current totals](../TESSERACT-ETA.md) also include later combat checks. A specific combination of three items or a particular attack pose could still cause clipping.
 
 | Sets | Who to watch | Opening view |
 | --- | --- | --- |
@@ -973,6 +973,12 @@ On Windows build `2af937c8b`, we used prepared Classic saves and Farore’s Wind
 The [east cell](tesseract-milestone3/Stills/classic-hideout-eastcelladultnight-269-4.jpg) shows the carpenter’s moustache between the bars. The [west cell](tesseract-milestone3/Stills/classic-hideout-westcellchild-270-2.jpg) shows his raised arms. In the [lower](tesseract-milestone3/Stills/classic-hideout-lowercelladult-271-7.jpg) and [south](tesseract-milestone3/Stills/classic-hideout-southcellchild-272-7.jpg) cells the wider angle shows the stance. The last three rooms use a prepared state with the cell key collected and the carpenter still waiting.
 
 The guards use a separate save state with all four prisoners free. In the [storeroom](tesseract-milestone3/Stills/classic-hideout-storeroomchildnight-275-5.jpg) the nearer guard walks in front of the pots while the sentry holds her spear at the far end of the table. The [east passage](tesseract-milestone3/Stills/classic-hideout-eastguardadult-274-11.jpg) and [ramp](tesseract-milestone3/Stills/classic-hideout-kitchenadult-276-11.jpg) show the friendly patrols. No pursuit or card award was tested.
+
+#### Sheik’s Twin Needles
+
+[Watch the adult throw](tesseract-milestone3/07b-Sheik-Twin-Needles.mp4) · [Second windup](tesseract-milestone3/Stills/07b-Sheik-Twin-Needles-m279twin0.png) · [Compare young Zelda](tesseract-milestone3/05b-Twin-Needles.mp4)
+
+In Forest Temple room 6, Link approached between the two Stalfos and threw a Deku Nut. Both turned blue. Sheik’s only enabled gambit selected Twin Needles. Watch Sheik raise both arms, throw, pivot and throw again. The Stalfos on the right flashes red first, then the one on the left. The save on Windows build `2af937c8b` showed 12 Power and 0 XP. The individual damage values were hidden.
 
 #### Reproduce the counts
 
