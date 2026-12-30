@@ -21,6 +21,7 @@ bool Tesseract_DiscoverRecruitQuest(PlayState* play, u8 recruit);
 bool Tesseract_AdvanceRecruitQuest(PlayState* play, u8 recruit, u8 expectedStep);
 bool Tesseract_CompleteRecruitQuest(PlayState* play, u8 recruit, u8 expectedStep);
 bool Tesseract_CanInteractRecruitQuest(PlayState* play);
+bool Tesseract_RoyalCourtThawed(PlayState* play);
 bool Tesseract_ShowRecruitQuestText(PlayState* play, const char* text);
 void Tesseract_OfferRecruitQuestTalk(PlayState* play, Actor* actor, u8 recruit, u8 expectedStep, const char* text,
                                     bool advanceOnClose);

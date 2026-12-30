@@ -38,7 +38,7 @@ struct Place {
 // Contact points are offset from stock NPCs, paths and entrances so their original interactions remain available.
 constexpr Place SonBoard{ SCENE_GORON_CITY, 3, { 300, 397, -414 }, 0 };
 constexpr Place RollerBoard{ SCENE_GORON_CITY, 3, { 520, 399, 438 }, -0x4000 };
-constexpr Place SmithBoard{ SCENE_GORON_CITY, 2, { -840, 400, 1280 }, 0x4000 };
+constexpr Place SmithBoard{ SCENE_GORON_CITY, 2, { -750, 400, 1218 }, -0x8000 };
 constexpr Place DiverBoard{ SCENE_ZORAS_DOMAIN, 0, { -212, 857, -1075 }, -0x4000 };
 constexpr Place DiverPoolBoard{ SCENE_ZORAS_DOMAIN, 1, { -212, 857, -1075 }, -0x4000 };
 constexpr Place MerchantBoard{ SCENE_ZORA_SHOP, 0, { -67, 0, -88 }, 0 };
@@ -404,10 +404,7 @@ void Water(PlayState* play) {
     CarryCargo(play, LINK_IS_ADULT ? First : merchant);
 
     const u8 king = Tesseract_RecruitQuestStep(King);
-    Actor* kingActor = LINK_IS_ADULT && In(play, KingBoard) ? FindNpc(play, ACTOR_EN_KZ) : nullptr;
-    const bool icePresent = kingActor && kingActor->child && kingActor->child->id == ACTOR_BG_ICE_SHELTER &&
-                            kingActor->child->update;
-    if (kingActor && Flags_GetInfTable(INFTABLE_138) && !icePresent) {
+    if (Tesseract_RoyalCourtThawed(play) && FindNpc(play, ACTOR_EN_KZ)) {
         if (king == First) {
             Board(play, King, king, KingBoard, "A thawed royal court has posted a supply request. Read again to help.", true);
         } else if (king == 1) {

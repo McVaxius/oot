@@ -238,11 +238,26 @@ bool Place(PlayState* play, const Stop& stop, Vec3f& point) {
         point = stop.position;
         return GroundAt(play, point);
     }
+    // Keep notices on the public side of the counters. The pond owner also
+    // moves to the dock at spawn, leaving his home position under water.
+    switch (stop.scene) {
+        case SCENE_FISHING_POND:
+            point = { -96, 0, 1228 };
+            return GroundAt(play, point);
+        case SCENE_POTION_SHOP_GRANNY:
+            point = { -104, 0, 200 };
+            return GroundAt(play, point);
+        case SCENE_HAPPY_MASK_SHOP:
+            point = { -76, 0, 69 };
+            return GroundAt(play, point);
+        case SCENE_MARKET_GUARD_HOUSE:
+            point = { -53, 0, 12 };
+            return GroundAt(play, point);
+    }
     Actor* contact = nullptr;
     for (int category = 0; category < ACTORCAT_MAX && !contact; ++category) {
         for (Actor* actor = play->actorCtx.actorLists[category].head; actor; actor = actor->next) {
             if (actor->id == stop.contact && actor->update && actor->draw &&
-                (stop.contact != ACTOR_FISHING || actor->params < 100) &&
                 (actor->room < 0 || actor->room == play->roomCtx.curRoom.num)) {
                 contact = actor;
                 break;

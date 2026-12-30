@@ -1244,16 +1244,6 @@ constexpr PartyExchange exchanges[] = {
       "The watch is settled.", "The guards here trade news at the end of each shift. The road is safer when they know who's out." },
 };
 
-bool RoyalCourtThawed(PlayState* play) {
-    if (!LINK_IS_ADULT || play->roomCtx.curRoom.num != 0 || !Flags_GetInfTable(INFTABLE_138)) return false;
-    for (Actor* ice = play->actorCtx.actorLists[ACTORCAT_BG].head; ice; ice = ice->next) {
-        if (ice->id == ACTOR_BG_ICE_SHELTER && ice->update && ((ice->params >> 8) & 7) == RED_ICE_KING_ZORA) {
-            return false;
-        }
-    }
-    return true;
-}
-
 bool DialogueAnchorVisible(PlayState* play, Actor* actor) {
     if (actor->xyzDistToPlayerSq >= 440000.0f) return false;
     // Check the dialogue anchor against the same depth and viewport limits as the name tag.
@@ -1371,7 +1361,7 @@ bool ContextRemark(PlayState* play, Actor* actor, u8 recruit) {
     if (!(roomEvents & PartyExchangeSeen)) {
         for (const auto& exchange : exchanges) {
             if (exchange.scene != play->sceneNum || exchange.first != recruit) continue;
-            if (exchange.scene == SCENE_ZORAS_DOMAIN && !RoyalCourtThawed(play)) continue;
+            if (exchange.scene == SCENE_ZORAS_DOMAIN && !Tesseract_RoyalCourtThawed(play)) continue;
             Actor* other = Speaker(exchange.second);
             if (other && SpeakVisibleRemark(play, actor, recruit, other, exchange.call, exchange.talk,
                                             PartyExchangeSeen, RemarkPriority::Context)) {
@@ -1483,6 +1473,19 @@ extern "C" bool Tesseract_CompleteRecruitQuest(PlayState* play, u8 recruit, u8 e
 
 extern "C" bool Tesseract_CanInteractRecruitQuest(PlayState* play) {
     return Campaign() && play == gPlayState && gSaveContext.gameMode == GAMEMODE_NORMAL && Free(play);
+}
+
+extern "C" bool Tesseract_RoyalCourtThawed(PlayState* play) {
+    if (!play || play->sceneNum != SCENE_ZORAS_DOMAIN || play->roomCtx.curRoom.num != 0 ||
+        !LINK_IS_ADULT || !Flags_GetInfTable(INFTABLE_138)) return false;
+    // The flag can be set while the ice is still melting. Check live actors
+    // because the King's child pointer can outlive the ice actor.
+    for (Actor* ice = play->actorCtx.actorLists[ACTORCAT_BG].head; ice; ice = ice->next) {
+        if (ice->id == ACTOR_BG_ICE_SHELTER && ice->update && ((ice->params >> 8) & 7) == RED_ICE_KING_ZORA) {
+            return false;
+        }
+    }
+    return true;
 }
 
 extern "C" bool Tesseract_ShowRecruitQuestText(PlayState* play, const char* text) {
