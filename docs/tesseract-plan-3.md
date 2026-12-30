@@ -1758,6 +1758,20 @@ At the ranch celebration, compare the [step to the side](tesseract-milestone3/St
 
 The Windows dungeon visits on `9e4a7f509` show 43 of 44 age and time combinations at these eleven sites. Young Link’s daytime view over the Forest Temple railing produced only one clear frame. That case remains open. Prepared Farore’s Wind returns test visibility inside each room. Normal access and token collection require separate checks.
 
+#### Looking over the water and through the bars
+
+At the [Deku Tree pool](tesseract-milestone3/Stills/classic-wall-676-pool-0-7.jpg), the gold shell turns beside the web. In [Dodongo’s Cavern](tesseract-milestone3/Stills/classic-wall-677-alcove-0-4.jpg) the spider hangs under the stone ceiling. At the Spirit Temple, compare the [grate by the silver rupee](tesseract-milestone3/Stills/classic-wall-681-alcove-0-3.jpg) with the [brickwork over the barred gate](tesseract-milestone3/Stills/classic-wall-682-upper-0-8.jpg). All four placements have clear views at both ages, by day and night.
+
+Adult Link also saw the Gold Skulltulas [above the jellyfish in Jabu-Jabu](tesseract-milestone3/Stills/classic-wall-678-edge-2-4.jpg) and [behind the Like Like in the Well](tesseract-milestone3/Stills/classic-wall-680-shaft-2-16.jpg). The enemies obstructed both child visits at each site. Those four views remain open. These 20 observations use the same Windows build `9e4a7f509` and prepared room returns. They cover visibility only.
+
+#### Six antidotes after the Stinger dives
+
+[Watch all six gambits at normal speed](tesseract-milestone3/08r-Granny-and-the-antidotes.mp4) · [Herbal Remedy](tesseract-milestone3/Stills/08r-Granny-and-the-antidotes-m687remedy.png) · [Restorative Antidote](tesseract-milestone3/Stills/08r-Granny-and-the-antidotes-m684restore.png)
+
+The earlier Herbal Remedy clip lost the gesture behind the enemy text. On Windows build `9e4a7f509`, follow the green lights from Granny to Link as the Stinger dives in Jabu-Jabu’s Belly. Restorative Antidote shows the full diagonal trail most clearly. Reaching Antidote has the shortest visible stretch because a second Stinger crosses Link. The poison warning can overlap the enemy description during the dive.
+
+Each of the six separate saves used OTESS 14104, one active gambit and a single patient. Each recorded 6 Mana spent and 16 Power gained. The views establish a cure for Link. Maximum range, exact recovery time, healing amount and simultaneous treatment of multiple allies remain unmeasured.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
