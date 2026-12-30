@@ -332,6 +332,12 @@ Four shop exits give different views of the same square. In the [Bazaar view](te
 
 The [mask shop view](tesseract-milestone3/Stills/classic-square-masksyoung-142-4.jpg) shows the dog by its owner. By the [Shooting Gallery](tesseract-milestone3/Stills/classic-square-masksyoung-142-10.jpg), the man opposite the woman in yellow folds his arms. These visits add 16 daytime appearances. Malon, the girl chasing the Cucco and the woman in yellow retain their earlier entries.
 
+#### Behind the Market
+
+The [resident in brown](tesseract-milestone3/Stills/classic-alley-manor-earlyyoung-144-4.jpg) watches Link come up the alley. Farther along, compare the [man in green](tesseract-milestone3/Stills/classic-alley-east-earlyyoung-148-9.jpg) with the [wounded guard by the jars](tesseract-milestone3/Stills/classic-alley-east-fledyoung-148-9.jpg). Both views use the same daytime entrance. The second file is set after Zelda flees and before Link draws the Master Sword.
+
+The [night visit](tesseract-milestone3/Stills/classic-alley-east-fledyoungnight-146-13.jpg) shows the white dog beside the guard. The two brown dogs remain unassigned. The [dancers at night](tesseract-milestone3/Stills/classic-alley-lane-fledyoungnight-145-14.jpg) appear back in the square after the scene changes.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
@@ -675,6 +681,10 @@ In Jabu-Jabu, none of six additional Granny gambits spent Mana or Power. The Wou
 | 0:17.1 | Young Zelda · Feint Strike | She turns close to the knee and the attacker pulls back. Its shield hides much of her preparation. Partial. |
 
 The four saves show 12, 12, 36 and 12 Power respectively. Those totals cover the whole fight. The [Stalfos damage handler](../soh/src/overlays/actors/ovl_En_Test/z_en_test.c#L1701) ignores slingshot impacts and handles light arrows as a stun. The [follow-ups](../soh/soh/Enhancements/Tesseract/Companions.cpp#L5623) use a physical arrow or blade. The red recoil helps identify the response. The lead never attacked, so the bonus from Open Guard remains unverified.
+
+#### Twin Needles against two Stalfos
+
+[Young Zelda fires twice](tesseract-milestone3/05b-Twin-Needles.mp4). Link’s third Deku Nut brings the two stun windows together. Watch Zelda’s arm on the left of the screen. The nearer Stalfos flashes red and recoils, then the other does the same as she lowers her hands. Her save shows 12 Power, consistent with [one award for the pair](../soh/soh/Enhancements/Tesseract/Companions.cpp#L5944). Adult Sheik had only one stunned target at a time in the separate attempt. That case remains open.
 
 #### Reproduce the counts
 
