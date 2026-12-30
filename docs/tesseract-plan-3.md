@@ -508,6 +508,12 @@ In a separate approach, the original fairy spent 3 Mana on Wounded Ward. The cam
 
 [Shield Counter](tesseract-milestone3/04s-Shield-Counter.mp4) shows [adult Link](tesseract-milestone3/Stills/04s-Shield-Counter-m97mancounter.png), [adult Linkle](tesseract-milestone3/Stills/04s-Shield-Counter-m97ladycounter.png) and [young Link](tesseract-milestone3/Stills/04s-Shield-Counter-m97boycounter.png) on Windows build `bf94b230b`. Each blocked the leap and struck as the Tektite landed. Each earned 28 Power. The finishing hits leave the extra damage unmeasured. Young Linkle’s attempts showed an ordinary hit or a late block, so her counter remains open.
 
+#### Knight’s Recovery
+
+[Compare the blocks at normal speed](tesseract-milestone3/04t-Knights-Recovery.mp4) on Windows build `bf94b230b`. The left side shows level 100 without mastery. The right side uses the mastered guards from Shield Counter. The first shield flashes line up in each pair.
+
+[Adult Linkle](tesseract-milestone3/Stills/04t-Knights-Recovery-m101lady.png) and [young Link](tesseract-milestone3/Stills/04t-Knights-Recovery-m101boy.png) give up less ground with mastery. Watch the floor behind their feet before they lower the shield. The controls earned 16 Power for guarding. Only the mastered runs included the return strike, so the later swings cannot establish a speed difference. [Adult Link](tesseract-milestone3/Stills/04t-Knights-Recovery-m101man.png) earned 28 Power in both runs, but the enemy hit at different points in the leap and caught him again in the control. His comparison remains partial.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
