@@ -932,6 +932,9 @@ Each party saved through the pause menu. After the game closed, we checked the w
 | [40–42](tesseract-milestone3/06o-Gear-in-motion-14.mp4) | Gerudo fortress guard, Horseback archery attendant | [Compare](tesseract-milestone3/Stills/06o-Gear-in-motion-14-set-40.png) |
 | [43–45](tesseract-milestone3/06p-Gear-in-motion-15.mp4) | Horseback archery attendant, Training Ground attendant | [Compare](tesseract-milestone3/Stills/06p-Gear-in-motion-15-set-43.png) |
 | [46–48](tesseract-milestone3/06q-Gear-in-motion-16.mp4) | Training Ground attendant, Skull Kid, Business Scrub, Pierre, Freed Skulltula family member, Kaepora Gaebora, Wandering Poe, Stalfos challenger | [Compare](tesseract-milestone3/Stills/06q-Gear-in-motion-16-set-46.png) |
+| [49–51](tesseract-milestone3/06r-Gear-in-motion-17.mp4) | Zora Domain courier, Hyrule guard, Rauru | [Compare](tesseract-milestone3/Stills/06r-Gear-in-motion-17-set-49.png) |
+| [52–54](tesseract-milestone3/06s-Gear-in-motion-18.mp4) | Ruto, Rauru | [Compare](tesseract-milestone3/Stills/06s-Gear-in-motion-18-set-52.png) |
+| [55–57](tesseract-milestone3/06t-Gear-in-motion-19.mp4) | Ruto, Rauru, Saria, Biggoron, Navi | [Compare](tesseract-milestone3/Stills/06t-Gear-in-motion-19-set-55.png) |
 
 #### Reproduce the counts
 
