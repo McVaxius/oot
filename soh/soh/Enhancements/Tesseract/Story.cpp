@@ -1540,7 +1540,13 @@ extern "C" bool Tesseract_SpawnRecruitQuestSign(PlayState* play, u8 recruit, u8 
     CollisionPoly* floor;
     s32 bg;
     const f32 floorY = BgCheck_EntityRaycastFloor3(&play->colCtx, &floor, &bg, &pos);
-    if (!floor || bg != BGCHECK_SCENE || floor->normal.y < 0x4000 || pos.y - floorY > 110.0f) return false;
+    if (!floor || floor->normal.y < 0x4000 || pos.y - floorY > 110.0f) return false;
+    if (bg != BGCHECK_SCENE) {
+        // The court's permanent ice is a separate floor above the stone, even after the King thaws.
+        if (recruit != TESS_RECRUIT_KING_ZORA || !Tesseract_RoyalCourtThawed(play)) return false;
+        const auto* ice = DynaPoly_GetActor(&play->colCtx, bg);
+        if (!ice || ice->actor.id != ACTOR_BG_SPOT07_TAKI || ice->actor.params != 1) return false;
+    }
     auto* actor = Actor_Spawn(&play->actorCtx, play, questSignId, pos.x, floorY, pos.z, 0, yaw, 0, recruit);
     if (!actor || !actor->update) return false;
     auto& sign = *reinterpret_cast<QuestSign*>(actor);
