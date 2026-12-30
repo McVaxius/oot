@@ -1801,6 +1801,16 @@ Each placement has a pair of views for each credited age and time. The four scen
 
 The 68 new views on Windows `4cc90c380` cover 17 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
 
+#### The roof and four exterior gates
+
+[Ganondorf lies on the roof](tesseract-milestone3/Stills/classic-escape-722-2-6.jpg) as the countdown begins. On a separate visit, [Zelda stands by the railing](tesseract-milestone3/Stills/classic-escape-734-0-12.jpg). Compare [the first bend](tesseract-milestone3/Stills/classic-escape-728-0-4.jpg), [the second bend](tesseract-milestone3/Stills/classic-escape-729-0-6.jpg) and [the falling rock at the last turn](tesseract-milestone3/Stills/classic-escape-730-1-4.jpg).
+
+Follow the outside of the tower from [the upper passage](tesseract-milestone3/Stills/classic-escape-735-2-10.jpg) past [the slope](tesseract-milestone3/Stills/classic-escape-736-2-4.jpg) to [the west gate](tesseract-milestone3/Stills/classic-escape-737-0-5.jpg) and [the south landing](tesseract-milestone3/Stills/classic-escape-738-2-9.jpg). The close view at the west gate shows Zelda’s circlet and the pattern on her dress.
+
+These Classic saves use separate return points before and after the rooftop scene. Young Link’s visits check how the scene renders outside the normal story route. A view inside the tower earns no exterior credit. The four gate views show closed bars and leave the full escort untested.
+
+The 36 new views on Windows `4cc90c380` cover 9 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
