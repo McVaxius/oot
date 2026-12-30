@@ -22,8 +22,8 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Readable Signature techniques | 43 / 55 | 78.2% |
 | Readable automatic ally Bursts | 34 / 55 | 61.8% |
 | Readable player Bursts | 4 / 4 | 100% |
-| Endgame actions reviewed | 646 / 649 | 99.5% |
-| Endgame actions with a readable result | 421 / 649 | 64.9% |
+| Endgame actions reviewed | 648 / 649 | 99.8% |
+| Endgame actions with a readable result | 422 / 649 | 65.0% |
 | Additional loadouts checked in motion and after saving | 840 / 840 | 100% |
 | Legal two-slot combinations recorded by form | 12,333 / 12,333 | 100% |
 | Forms with every exact starting loadout recorded (reference) | 35 / 59 | 59.3% |
@@ -31,11 +31,11 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
-| Readable stock story contexts | 444 / 2,540 | 17.48% |
-| Authored placements represented by those views | 228 / 1,091 | 20.90% |
-| [Campaign appearances confirmed](docs/tesseract-plan-3.md#campaign-appearances-already-on-camera) | 64 / 224 | 28.6% |
+| Readable stock story contexts | 470 / 2,540 | 18.50% |
+| Authored placements represented by those views | 236 / 1,091 | 21.63% |
+| [Campaign appearances confirmed](docs/tesseract-plan-3.md#campaign-appearances-already-on-camera) | 101 / 224 | 45.1% |
 
-**Remaining work** · Of the 649 actions, 3 still need a first review and 225 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. Finish the stock story review and check the remaining 160 campaign appearances. The remaining special setups make a finish date uncertain.
+**Remaining work** · Of the 649 actions, only Biggoron’s Guard Sweep still needs a first review and 226 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. Finish the stock story review and check the remaining 123 campaign appearances. The remaining special setups make a finish date uncertain.
 
 **Equipment review complete** · The [first 120 visits](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts. The [next 300 visits](docs/tesseract-plan-3.md#comparing-gear-during-the-turn) added 840 and covered the remaining legal pairs. We checked all eight slots after saving. Of those 840 views, 819 showed movement clearly. Follow-up views showed [Navi in flight](docs/tesseract-plan-3.md#following-navi-above-the-party) in all 20 obscured cases and confirmed the [fix for Link’s tunic](docs/tesseract-plan-3.md#link-beside-skull-kid). The exact totals are for reference. Three or more specific items together or a particular combat pose can still expose a visual problem.
 

@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · December 30, 2026.** The [v0.0.0.9 preview](https://github.com/McVaxius/oot/releases/tag/v0.0.0.9) clarifies [quest directions](#finding-the-next-quest-step) and fixes [Nabooru’s return after a heavy block](#naboorus-gauntlet-counter). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52724014425) use `39bdf1851`. Both passed movement, save and restart checks. See the [current coverage](../TESSERACT-ETA.md).
+**Individual verification open · December 30, 2026.** The [v0.0.0.10 preview](https://github.com/McVaxius/oot/releases/tag/v0.0.0.10) fixes [Impa’s Thrust Counter](#impas-thrust-counter) and includes the [quest directions](#finding-the-next-quest-step) and [Nabooru’s return after a heavy block](#naboorus-gauntlet-counter) from v0.0.0.9. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52744666345) use `e68a6abd8`. Both passed movement, save and restart checks. See the [current coverage](../TESSERACT-ETA.md).
 
 **[Watch the updated carpenter walk](tesseract-milestone3/Gameplay/carpenters-temple.webp)** or [compare both faces with hammers equipped](#carpenter-faces-and-equipped-hammers). The [earlier movement reel](tesseract-milestone3/00f-Standing-and-rolling.mp4) shows the Gorons rolling into position at 0:33. [Combat · 0:36](tesseract-milestone3/00e-Combat-after.mp4) opens with the Guard’s spear. Download the MP4 if your browser shows a file page.
 
@@ -1064,7 +1064,7 @@ At the upper entrance, the Goron rolls out of his crouch as Link approaches. The
 
 ### Campaign appearances already on camera
 
-The campaign inventory has 224 entries. The existing recordings and screenshots show at least **64 of 224 (28.6%)**. These are separate from the Classic placements. The 160 remaining cases include Sahra, the two first meetings with unrecruited visitors, and quest and event appearances.
+The campaign inventory has 224 entries. The recordings and screenshots show **101 of 224 (45.1%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. These are separate from the Classic placements.
 
 | Cases | What you can see |
 | --- | --- |
@@ -1073,7 +1073,7 @@ The campaign inventory has 224 entries. The existing recordings and screenshots 
 | Five adventurers at home | The Forest, Mountain, Lake and Village views also show Lark, Flint, Neri and Linn. [Orin stands with the Ranch carters](tesseract-milestone3/Gameplay/ranch-carters.png). |
 | Two event objects | In the Spirit Temple, the [lookout’s clue](tesseract-milestone3/Gameplay/lookout.png) and [stash](tesseract-milestone3/Gameplay/stash.png) belong to event 17 in the entrance hall. |
 
-These views establish who or what appears. The first meetings, quest outcomes and payouts need their own evidence.
+The table records visible appearances. Quest outcomes and payouts need their own evidence.
 
 ### Biggoron against an exposed Iron Knuckle
 
@@ -1174,6 +1174,61 @@ With Interrupt as her only gambit, level 100 Impa gained 0 Power in each of four
 Fado stands by the tree in the Lost Woods when adult Link carries the Odd Potion. Compare her [daytime profile](tesseract-milestone3/Stills/classic-woods-rightadult-367-4.jpg) with the [night view](tesseract-milestone3/Stills/classic-woods-rightadultnight-367-4.jpg). The carpenter’s son has already left in both.
 
 The courtyard uses paths that sometimes put two guards in the same shot. The [first hedge](tesseract-milestone3/Stills/classic-courtyard-start-371-12.jpg), [fountains](tesseract-milestone3/Stills/classic-courtyard-near-368-8.jpg), [trellis](tesseract-milestone3/Stills/classic-courtyard-path-368-2.jpg), [stone monument](tesseract-milestone3/Stills/classic-courtyard-statue-371-0.jpg) and [last hedge](tesseract-milestone3/Stills/classic-courtyard-end-369-6.jpg) show the eight patrols. The [two posted sentries](tesseract-milestone3/Stills/classic-courtyard-post-371-0.jpg) use a different story state in the same daytime courtyard. These views cover young Link in the daytime scene only.
+
+### At the arch and on the dungeon walls
+
+[Impa by the arch](tesseract-milestone3/Stills/classic-garden-gate-373-0.jpg) · [Her introduction](tesseract-milestone3/Stills/classic-garden-gate-373-8.jpg) · [Two audience chamber guards](tesseract-milestone3/Stills/classic-garden-sentriesnight-374-5.jpg)
+
+The Classic checks on `2af937c8b` show young Link with Impa at the arch and both guards inside. The conversation brings Impa’s face and crossed arms into view. The first-person view shows both guards from helmet to boots. The courtyard patrols have separate entries.
+
+Inside the Deku Tree, look just right of the hearts for the [highest spider](tesseract-milestone3/Stills/classic-vines-climb-378-16.jpg). The [lower one](tesseract-milestone3/Stills/classic-vines-climb-378-7.jpg) turns beside Navi. Moving along the ledge isolates the [eastern spider](tesseract-milestone3/Stills/classic-vines-eastadultnight-382-8.jpg). In the Spirit Temple the [two upper spiders](tesseract-milestone3/Stills/classic-spirit-wall-379-4.jpg) share the wall beside the stonework. The lower wall remains open. The camera there showed only the HUD and an empty background.
+
+#### How to read the Classic total
+
+The denominator stays at 2,540. Comparing the [catalog](../scripts/tesseract_appearances.py) with the [entrance table](../soh/include/tables/entrance_table.h) left 186 contexts without a matching grouped entrance, including six Shooting Gallery cutscene rows. Other ways into those scenes need separate investigation. Another 60 fail native initialization, 56 because of age and four because the same [Kokiri placement](../soh/src/overlays/actors/ovl_En_Ko/z_en_ko.c) has Z rotation 2. Another 17 fail at the listed initial time. Time can change while an entrance layer stays fixed. None of these findings earns visual credit.
+
+### First meetings and route signs
+
+These Windows views use `e68a6abd8` and separate campaign saves. The two Temple introductions used the other 45 recruits. [Adult Link meets Linkle](tesseract-milestone3/Stills/campaign-meet-linkle.jpg) and [young Linkle meets Link](tesseract-milestone3/Stills/campaign-meet-link.jpg) show both directions of the same encounter. [Sheik explains the three lessons](tesseract-milestone3/Stills/campaign-sheik-lessons.jpg) in the Sacred Forest Meadow. [Sahra points out the injured guard](tesseract-milestone3/Stills/campaign-sahra.jpg) beside the Desert market.
+
+All twelve signs opened in the game. Each screenshot identifies the sign and shows the conversation. Some were taken while the text was still appearing. The visits began near the signs, so the images establish neither a complete traversal nor the outcome of a job.
+
+| Dungeon | Outbound | Return |
+| --- | --- | --- |
+| Forest Temple | [Garden loop](tesseract-milestone3/Stills/campaign-garden-loop.jpg) | [Main hall](tesseract-milestone3/Stills/campaign-garden-return.jpg) |
+| Dodongo’s Cavern | [Freight passage](tesseract-milestone3/Stills/campaign-freight-passage.jpg) | [Main cavern](tesseract-milestone3/Stills/campaign-cavern-return.jpg) |
+| Fire Temple | [Cooled forge](tesseract-milestone3/Stills/campaign-cooled-forge.jpg) | [Temple entrance](tesseract-milestone3/Stills/campaign-forge-return.jpg) |
+| Water Temple | [Maintenance channel](tesseract-milestone3/Stills/campaign-channel.jpg) | [Main chamber](tesseract-milestone3/Stills/campaign-channel-return.jpg) |
+| Shadow Temple | [Burial passage](tesseract-milestone3/Stills/campaign-burial-passage.jpg) | [Main hall](tesseract-milestone3/Stills/campaign-burial-return.jpg) |
+| Spirit Temple | [Caravan refuge](tesseract-milestone3/Stills/campaign-refuge.jpg) | [Desert entrance](tesseract-milestone3/Stills/campaign-refuge-return.jpg) |
+
+The [cart-track goblin](tesseract-milestone3/Stills/campaign-cart-track.jpg) and [Slag-walkway goblin](tesseract-milestone3/Stills/campaign-slag-goblin.jpg) both stole 20 rupees. The [Root shelter clue](tesseract-milestone3/Stills/campaign-root-shelter.jpg) points west. The [injured guard](tesseract-milestone3/Stills/campaign-refuge-guard.jpg) offers an escort or a potion choice.
+
+| Cache | Before opening | Both guardians in the same frame |
+| --- | --- | --- |
+| Forest | [Gardener’s cache](tesseract-milestone3/Stills/campaign-garden-cache.jpg) | [Link partly hides both bodies](tesseract-milestone3/Stills/campaign-garden-guardians.jpg) |
+| Fire | [Forge vault](tesseract-milestone3/Stills/campaign-forge-vault.jpg) | [One on either side](tesseract-milestone3/Stills/campaign-forge-guardians.jpg) |
+| Shadow | [Memorial cache](tesseract-milestone3/Stills/campaign-memorial-cache.jpg) | [The right guardian is partly hidden](tesseract-milestone3/Stills/campaign-memorial-guardians.jpg) |
+
+Each opened chest shows two separate attackers together. This verifies the pair at that site. It does not establish which copy spawned first, the fight result or a reward.
+
+### Turning the Stalfos blade
+
+[Smoke Screen and Open Guard · 0:11](tesseract-milestone3/07t-Turning-the-blade.mp4) · [Zelda draws the slash](tesseract-milestone3/Stills/07t-Turning-the-blade-m392zeldaa.png) · [Sheik starts the feint](tesseract-milestone3/Stills/07t-Turning-the-blade-m392sheika.png)
+
+In the Spirit Temple on `e68a6abd8`, wounded Link stands in front of a Stalfos. Watch the shield as young Zelda raises her hands. The skeleton turns its back on Link and swings toward Zelda. She steps clear of Link and lowers her hands. Both runs earned 16 Power with zero Mana spent. A later attack still hurt Link.
+
+At 5.7 seconds, Sheik attempts Open Guard. Link turns just as Sheik raises a hand, and the next swing catches Link beside Sheik. The recording leaves the follow-up damage bonus unconfirmed.
+
+Biggoron’s Guard Sweep still needs a clear view. The two Wolfos split around Link in the grotto. In the Training Ground, two Stalfos closed in but repeatedly separated or raised their shields. The four timed encounters ended with no Power gain. The earlier visits that stopped at the challenge prompt are excluded.
+
+### Recruitment notices
+
+These first conversations on `e68a6abd8` show the clues players get before recruitment. At Lon Lon Ranch, the [missing horses](tesseract-milestone3/Stills/campaign-malon.jpg), [challenge to race](tesseract-milestone3/Stills/campaign-ingo.jpg) and [second call](tesseract-milestone3/Stills/campaign-epona.jpg) each point to a different quest.
+
+In Kokiri Forest, compare the [gate patrol](tesseract-milestone3/Stills/campaign-mido.jpg) with the [shield lesson](tesseract-milestone3/Stills/campaign-practice.jpg). In the Lost Woods, [Fado’s clue](tesseract-milestone3/Stills/campaign-fado.jpg) mentions a mushroom. The other three views show [the young defender’s course](tesseract-milestone3/Stills/campaign-darunias-son.jpg), [a rider’s challenge](tesseract-milestone3/Stills/campaign-rolling-goron.jpg) and [the missing shop shipment](tesseract-milestone3/Stills/campaign-shopkeeper.jpg).
+
+The catalog lists 36 general recruitment entries and 29 specific notices or reports from [RecruitDesert.cpp](../soh/soh/Enhancements/Tesseract/RecruitDesert.cpp). Twelve recruits appear in both lists. A single first notice earns one observation. The overall denominator stays at 224.
 
 #### Reproduce the counts
 
