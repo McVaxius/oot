@@ -812,6 +812,24 @@ On Windows, we compared ordinary Link, Forest Linkle and Wayfarer Linkle in the 
 
 The Temple of Time comparison shows young Linkle on the left and adult Linkle on the right. Both wear Forest, Trail, Wayfarer, Crimson Mantle and Moonweave in that order. We checked movement and the equipment screen for each combination. These checks use the standard player skeleton. Third-party skeleton replacements were outside this test.
 
+#### Hero’s Sweep with the Kokiri Sword
+
+[Watch both hits at normal speed](tesseract-milestone3/05u-Young-Heroes-Sweep.mp4) · [Young Link](tesseract-milestone3/Stills/05u-Young-Heroes-Sweep-m221boyclose.png) · [Young Linkle](tesseract-milestone3/Stills/05u-Young-Heroes-Sweep-m223girlcross.png)
+
+In the [first comparison](tesseract-milestone3/04p-Hero-Sweep.mp4), the adults connected but the children spent Power outside the Kokiri Sword’s reach. In these closer views, Link catches the Blue Tektite as it lands. At 0:05.7 the view switches to Linkle, who catches it in the air. Both hits remove a quarter of the bar. Both saves show Power dropping from 100 to 0.
+
+The shorter spin triggers Hero’s Sweep. Holding the button through the big spin kept the meter full in separate trials. An opening slash that defeated the target before the spin also left Power intact.
+
+#### At the waterfall and the carpenter’s tent
+
+In Classic mode the [throne platform](tesseract-milestone3/Stills/classic-domain-speakyoung-224-4.jpg) puts Ruto beside her father after the rescue. [Talking to the king](tesseract-milestone3/Stills/classic-domain-speakyoung-224-12.jpg) brings his face into view. Adult Link sees the [frozen falls](tesseract-milestone3/Stills/classic-domain-speakadult-224-0.jpg) and hears the [king’s reply after the thaw](tesseract-milestone3/Stills/classic-domain-speakadult-224-4.jpg). Both visits start after the relevant quest event.
+
+In Gerudo Valley, watch the foreman change from [folded arms](tesseract-milestone3/Stills/classic-square-tentadult-219-4.jpg) to [laughter](tesseract-milestone3/Stills/classic-square-tentadult-219-5.jpg). His face and coat are also visible [at night](tesseract-milestone3/Stills/classic-square-tentadultnight-219-5.jpg).
+
+#### Saria on the stump
+
+In the Sacred Forest Meadow, Saria stays seated as Link [approaches from the warp pad](tesseract-milestone3/Stills/classic-meadow-stump-225-6.jpg). The [closer daylight view](tesseract-milestone3/Stills/classic-meadow-stump-225-8.jpg) and [night view](tesseract-milestone3/Stills/classic-meadow-stumpnight-225-8.jpg) show both hands at the ocarina. This is her story pose after Link learns the song. Her companion walk is a separate animation.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
