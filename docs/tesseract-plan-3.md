@@ -275,6 +275,12 @@ These Classic views use separate Windows saves on `bf94b230b`. Each visit left i
 - [Ingo by day](tesseract-milestone3/Stills/classic-indoors-kidstable-112-1.jpg) and [at night](tesseract-milestone3/Stills/classic-indoors-kidstablenight-114-4.jpg) · Young Link visits after Talon returns. In a separate visit before earning Epona, [adult Link finds Malon by the stalls](tesseract-milestone3/Stills/classic-indoors-grownstable-114-5.jpg).
 - The Cucco Lady gives [young Link](tesseract-milestone3/Stills/classic-indoors-kidimpnight-112-7.jpg) and [adult Link](tesseract-milestone3/Stills/classic-indoors-grownimpnight-112-7.jpg) the same warning in Impa’s house at night.
 
+#### Shops and houses after dark
+
+Compare [Saria in the tree house](tesseract-milestone3/Stills/classic-saria-at-night-6.jpg) with [the Kokiri in that room when Link is older](tesseract-milestone3/Stills/classic-saria-house-adult-day-6.jpg). Both stand between the hearts. [Mido](tesseract-milestone3/Stills/classic-mido-at-night-4.jpg) stands on a shelf while the [other Kokiri](tesseract-milestone3/Stills/classic-mido-house-adult-night-7.jpg) sits and speaks to adult Link.
+
+The [child bazaar](tesseract-milestone3/Stills/classic-bazaar-child-night-2.jpg) and [Market potion shop](tesseract-milestone3/Stills/classic-medicine-market-night-0.jpg) each show a customer and a merchant in one visit. The [mask salesman](tesseract-milestone3/Stills/classic-masks-at-night-6.jpg) gets a close greeting. The [bowling attendant](tesseract-milestone3/Stills/classic-bowling-at-night-4.jpg) remains too distant for a clear face check. These staged Classic visits on `bf94b230b` test the actors inside each room. They do not establish normal shop opening hours.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
