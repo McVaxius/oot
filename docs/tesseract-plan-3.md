@@ -1382,6 +1382,20 @@ The two Scrub moves look very similar against one enemy. The saved gambits and P
 
 In the Spirit Temple, [the close view](tesseract-milestone3/Stills/classic-spirit-axeadultnight-474-5.jpg) shows the axe grip and shoulder plates. [Stepping sideways](tesseract-milestone3/Stills/classic-spirit-axeadultnight-474-9.jpg) brings the full suit into view. Four Classic visits used the saved state after the fight begins. They cover one placement at both ages by day and night. The introductory scene and Nabooru’s unmasking still need their own evidence.
 
+#### Fault Line and Pack Alarm
+
+[Two automatic Bursts at Lake Hylia · 0:11](tesseract-milestone3/08a-Fault-Line-and-Pack-Alarm.mp4) show the move from the side at normal speed. Watch [Darunia raise the hammer](tesseract-milestone3/Stills/08a-Fault-Line-and-Pack-Alarm-m484hammer.png) and bring it down by the Tektite’s front leg. At 0:06, [Richard](tesseract-milestone3/Stills/08a-Fault-Line-and-Pack-Alarm-m484pack.png) crouches, springs and turns away. The Tektite’s leg crosses his muzzle for an instant. Each ally had one enabled gambit and spent 100 Power. Link made no attack and kept 320 HP.
+
+#### The six barriers and the tower
+
+Compare [Water](tesseract-milestone3/Stills/classic-castle-water-475-9.jpg), [Forest](tesseract-milestone3/Stills/classic-castle-forestadult-476-9.jpg), [Light](tesseract-milestone3/Stills/classic-castle-lightnight-477-9.jpg), [Shadow](tesseract-milestone3/Stills/classic-castle-shadowadultnight-478-9.jpg), [Fire](tesseract-milestone3/Stills/classic-castle-fire-479-9.jpg) and [Spirit](tesseract-milestone3/Stills/classic-castle-spiritadult-480-9.jpg) before Link breaks the seals. The [tower barrier](tesseract-milestone3/Stills/classic-castle-toweradult-486-9.jpg) fills the far end of the upper bridge. The [pink fairies](tesseract-milestone3/Stills/classic-castle-fairy-481-3.jpg) in the side chamber count as one group per view. The Sages still need separate views.
+
+These Classic visits used prepared return points to show each placement at both ages by day and at night. The child views check rendering in the room. They do not establish a route into the castle during the child story.
+
+#### The Door of Time and the altar
+
+Compare the [closed door behind the bare altar](tesseract-milestone3/Stills/classic-temple-door-488-0.jpg) with the [open passage](tesseract-milestone3/Stills/classic-temple-jewels-487-0.jpg). [The closer view](tesseract-milestone3/Stills/classic-temple-jewelsadultnight-487-4.jpg) shows the Kokiri Emerald, Goron Ruby and Zora Sapphire from left to right. Each stone has a distinct placement. The two room states were prepared separately. The ceremony itself remains unverified.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
