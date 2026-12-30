@@ -848,6 +848,24 @@ After Darunia breaks the guard, watch the change in the red bar during the sword
 
 Darunia breaks the guard while the Stalfos still has full health. Link closes the gap and thrusts with the Kokiri Sword. At level 24 the bar drops by about a tenth. At level 25 it drops by a fifth. Link earns 12 Power in both encounters. The Stalfos has its shield back up for the second stroke.
 
+#### Guard Follow-up with the Master Sword
+
+[Watch all four strikes at normal speed](tesseract-milestone3/05y-Adult-Guard-Follow-up.mp4) · [Link at 54](tesseract-milestone3/Stills/05y-Adult-Guard-Follow-up-m234man54.png) · [Link at 55](tesseract-milestone3/Stills/05y-Adult-Guard-Follow-up-m235man55.png) · [Linkle at 54](tesseract-milestone3/Stills/05y-Adult-Guard-Follow-up-m235lady54.png) · [Linkle at 55](tesseract-milestone3/Stills/05y-Adult-Guard-Follow-up-m235lady55.png)
+
+Watch the first sword strike after Darunia breaks the guard. At level 54, Link takes the Stalfos from full health to about 60% and Linkle takes it from about 70% to 30%. At level 55, Link takes it from about 70% to 20% and Linkle from full health to half. Both comparisons show the extra damage. Darunia crosses the camera during both level 55 strikes, so the full movements still need a clearer view.
+
+#### Young Linkle’s Focused Strike
+
+[Watch the Kokiri Sword comparison](tesseract-milestone3/05z-Young-Linkle-Focused-Strike.mp4) · [Level 24](tesseract-milestone3/Stills/05z-Young-Linkle-Focused-Strike-m236girl24.png) · [Level 25](tesseract-milestone3/Stills/05z-Young-Linkle-Focused-Strike-m236girl25.png)
+
+With Darunia in the second ally slot, Linkle steps clear of his hammer and strikes as the Stalfos turns blue. At level 24 the first stroke takes about a tenth of the full bar. At level 25 the same opening costs the Stalfos a fifth. The flash briefly covers the sword tip, but the lunge, recoil and return to guard are visible. Both saves show 12 Power and zero XP.
+
+#### Adult Link’s follow-up from the side
+
+[Watch the sidestep and strike](tesseract-milestone3/06a-Links-Guard-Follow-up.mp4) · [Sword rising through the opening](tesseract-milestone3/Stills/06a-Links-Guard-Follow-up-m237man55.png)
+
+The side view resolves Link’s level 55 movement. Darunia backs out to the left, Link drives forward and the Master Sword sweeps up. The Stalfos flashes red and the bar falls from about 80% to 30%. The next stroke glances off the shield. Link plants both feet and raises his shield again. The save shows 12 Power. Adult Linkle still needs a clear angle.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
