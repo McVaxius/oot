@@ -772,6 +772,12 @@ Darunia uses Hammer Strike in the Spirit Temple. Watch for **Guard broken!** and
 
 Impa is on the right. She draws the blade back and strikes as the nearer Stalfos flashes red. The enemies overlap during the follow-up. Twin Intercept grants Power on its first hit, so the 12 Power in the save cannot establish a second hit. This remains a partial review.
 
+#### Young Linkle’s shield recovery
+
+[Side-by-side comparison at normal speed](tesseract-milestone3/05r-Young-Linkle-Recovery.mp4) · [After the block](tesseract-milestone3/Stills/05r-Young-Linkle-Recovery-m203girl.png)
+
+Both runs use level 100 and the Deku Shield. Watch the gap between Linkle and the Tektite when she lowers her shield. With Knight’s Recovery on the right, she stays closer. The first flashes line up at 1.70 seconds. Each save recorded 16 Power. This completes the [four lead forms](tesseract-milestone3/04t-Knights-Recovery.mp4) for this technique.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
