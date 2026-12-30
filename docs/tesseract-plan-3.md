@@ -1860,6 +1860,16 @@ In the night Market, young Link can [approach the board between the dogs](tesser
 
 These Windows views on `4cc90c380` use separate staged saves with seed 52 and the native room-clear flags set. They establish the appearance of each defender and both attackers. The Forest Temple location checks the older placement of the fight now found inside Jabu-Jabu. Entering the rooms through normal progression, earning the clear flags and collecting rewards are outside this comparison.
 
+#### A bookcase and four Kokiri paths
+
+In Impa’s house, [young Link walks around the table](tesseract-milestone3/Stills/classic-village-765-reading-8.jpg). The [adult view](tesseract-milestone3/Stills/classic-village-761-shelfadult-5.jpg) shows the same resident standing with his arms folded by the books.
+
+In Kokiri Forest, compare [the near bank by day](tesseract-milestone3/Stills/classic-village-770-stream-7.jpg) with [the same bank after the Forest Temple](tesseract-milestone3/Stills/classic-village-766-streamadultnight-8.jpg). The other visits show the Kokiri on [the western path](tesseract-milestone3/Stills/classic-village-767-path-7.jpg), [among the leaves near the Twins’ House](tesseract-milestone3/Stills/classic-village-768-twinsnight-6.jpg) and [beside the fence](tesseract-milestone3/Stills/classic-village-769-ledgeadultnight-6.jpg).
+
+Separate Classic saves show young Link’s village by day and at night after Saria’s greeting. The adult village uses the layout after the Forest Temple blue warp. Its clock alone cannot establish a second adult layout.
+
+The 16 new views on Windows `4cc90c380` cover 9 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
