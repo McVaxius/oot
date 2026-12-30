@@ -4,9 +4,15 @@
 
 Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). Recruit **46 companions** across Hyrule. Take two with you, unlock Navi as a fourth fighter, and decide how each ally responds when a battle goes wrong.
 
-**[Milestone 3 preview · v0.0.0.12](https://github.com/McVaxius/oot/releases/tag/v0.0.0.12)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.12/Ocarina-of-Tesseract-v0.0.0.12-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.12/Ocarina-of-Tesseract-v0.0.0.12-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.13](https://github.com/McVaxius/oot/releases/tag/v0.0.0.13)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.13/Ocarina-of-Tesseract-v0.0.0.13-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.13/Ocarina-of-Tesseract-v0.0.0.13-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**New in this preview** · King Zora and Fado used to keep their hands out of sight right when their gambits fired. Compare the same fights before (left) and after (right).
+**New in this preview** · Find recruitment notices on the customer side of four counters and beside Medigoron’s forge. After freeing King Zora from the red ice, check behind his throne for the supply request. After winning a fishing prize, read the board on the dock twice to start the owner’s survey.
+
+[![Link reads the pond owner’s request for a second catch.](docs/tesseract-milestone3/Gameplay/pond-survey.webp)](docs/tesseract-plan-3.md#recruitment-notices-at-four-counters)
+
+[See the other notices and original conversations](docs/tesseract-plan-3.md#recruitment-notices-at-four-counters) · [Medigoron’s quarry request](docs/tesseract-plan-3.md#at-the-blade-shop) · [King Zora’s supply notice after the thaw](docs/tesseract-plan-3.md#king-zoras-supply-request)
+
+**Combat comparisons** · King Zora and Fado used to keep their hands out of sight right when their gambits fired. Compare the same fights before (left) and after (right).
 
 **King Zora’s Royal Stand** · Watch his hands rise above the gold trim, hold through the jump and drop as his guard ends.
 
@@ -178,8 +184,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.12/Ocarina-of-Tesseract-v0.0.0.12-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.12/Ocarina-of-Tesseract-v0.0.0.12-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.12-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.13/Ocarina-of-Tesseract-v0.0.0.13-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.13/Ocarina-of-Tesseract-v0.0.0.13-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.13-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 

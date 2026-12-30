@@ -1064,7 +1064,7 @@ At the upper entrance, the Goron rolls out of his crouch as Link approaches. The
 
 ### Campaign appearances already on camera
 
-The campaign inventory has 224 entries. The recordings and screenshots show **181 of 224 (80.8%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. [The Business Scrub’s trade route](#the-business-scrubs-trade-route) adds seven. [The lantern and sparring visits](#following-a-lantern-and-facing-a-sparring-partner) add 15. These are separate from the Classic placements.
+The campaign inventory has 224 entries. The recordings and screenshots show **190 of 224 (84.8%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. [The Business Scrub’s trade route](#the-business-scrubs-trade-route) adds seven. [The lantern and sparring visits](#following-a-lantern-and-facing-a-sparring-partner) add 15. [The pen, tent and windmill](#the-pen-tent-and-windmill), [four counters](#recruitment-notices-at-four-counters) and [the blade shop](#at-the-blade-shop) add eight. [King Zora’s supply request](#king-zoras-supply-request) adds one more. These are separate from the Classic placements.
 
 | Cases | What you can see |
 | --- | --- |
@@ -1664,6 +1664,48 @@ The Windows review on `f7bc858b7` records 40 additional Classic appearances acro
 [Watch six guard actions at normal speed](tesseract-milestone3/08p-Bracing-against-the-ice.mp4). The [rescued carpenter](tesseract-milestone3/Stills/08p-Bracing-against-the-ice-m616rescue.png) steps past Link. The [foreman](tesseract-milestone3/Stills/08p-Bracing-against-the-ice-m617foreman.png) braces with his hammer low. [Medigoron](tesseract-milestone3/Stills/08p-Bracing-against-the-ice-m618hammer.png) raises his forearm. Watch for the flash at their feet just before Link turns red.
 
 Each Windows visit on `f7bc858b7` enables one guard gambit against Link’s target. The [guard contact](../soh/soh/Enhancements/Tesseract/Companions.cpp) earns [16 Power](../soh/soh/Enhancements/Tesseract/Progression.cpp) in each save. The breath continues, costing each carpenter 22 HP and Medigoron 21 HP. Link also takes damage and Rauru loses 24 HP each time. These views show a block. They leave protection of another fighter and differences in stance duration unresolved.
+
+#### The pen, tent and windmill
+
+Three opening notices on Windows `f7bc858b7` show where to start each request. In Kakariko, the [Cucco Lady’s notice](tesseract-milestone3/Stills/campaign-cucco-keeper.jpg) mentions another stray. Inside the tent, the [rescued carpenter’s notice](tesseract-milestone3/Stills/campaign-bridge-worker.jpg) points to the valley road. In the windmill, the [notice beside Guru-Guru](tesseract-milestone3/Stills/campaign-windmill-tune.jpg) asks about a familiar tune. These are separate visits with the story requirements met. Each counts once for opening the notice.
+
+#### Recruitment notices at four counters
+
+At the fishing pond, the owner moves to the dock when the room loads. His original position is under water. All four places the quest tried around it were too far above the pond floor for a sign to appear. At the shops, the same search could run into the counter or put a notice on the staff side. The [village quests](../soh/soh/Enhancements/Tesseract/RecruitVillage.cpp) now use fixed points on the customer side.
+
+| Location | First reading | Second reading | Ordinary conversation |
+| --- | --- | --- | --- |
+| Potion shop | [Herb recipe](tesseract-milestone3/Stills/campaign-potion-request.jpg) | [Start in the village](tesseract-milestone3/Stills/campaign-potion-instructions.jpg) | [Granny’s 100-rupee potion](tesseract-milestone3/Stills/campaign-potion-counter.jpg) |
+| Happy Mask Shop | [Missing mask](tesseract-milestone3/Stills/campaign-masks-request.jpg) | [Search the market by day](tesseract-milestone3/Stills/campaign-masks-instructions.jpg) | [The salesman’s welcome](tesseract-milestone3/Stills/campaign-masks-counter.jpg) |
+| Guardhouse | [Dark lantern](tesseract-milestone3/Stills/campaign-lamp-request.jpg) | [Find its flame](tesseract-milestone3/Stills/campaign-lamp-instructions.jpg) | [The Poe Collector’s greeting](tesseract-milestone3/Stills/campaign-lamp-counter.jpg) |
+| Fishing pond | [Survey request](tesseract-milestone3/Stills/campaign-pond-request.jpg) | [Catch a fish of any size](tesseract-milestone3/Stills/campaign-pond-instructions.jpg) | [The 20-rupee fishing offer](tesseract-milestone3/Stills/campaign-pond-counter.jpg) |
+
+Each row counts as one campaign appearance. Separate Windows visits on `8ac7cb0d5`’s village changes tested the two readings together and the original conversation independently. The visits used saves with the required story milestones. They establish access to both interactions. Purchases, catches and the remaining quest steps were outside this check.
+
+[Watch Link read the pond notice](tesseract-milestone3/Gameplay/pond-survey.webp). This five-second Windows recording uses the original game timing.
+
+#### At the blade shop
+
+[Before](tesseract-milestone3/Stills/campaign-smith-before.jpg) · [Beside the forge](tesseract-milestone3/Stills/campaign-smith-side.jpg) · [Read the notice](tesseract-milestone3/Stills/campaign-smith-request.jpg) · [Read the directions](tesseract-milestone3/Stills/campaign-smith-instructions.jpg)
+
+The old board stood inside Medigoron’s collision cylinder. Link could read it from one side, but the smith filled the camera. The [new position](../soh/soh/Enhancements/Tesseract/RecruitMountain.cpp) leaves room to stand outside both the cylinder and the shop conversation range. On Windows `8ac7cb0d5`, the first reading mentions test ore. The second sends Link to the quarry by Dodongo’s Cavern. This adds one campaign appearance.
+
+#### King Zora’s supply request
+
+The [court dialogue](../soh/soh/Enhancements/Tesseract/Story.cpp) and [recruitment quest](../soh/soh/Enhancements/Tesseract/RecruitMountain.cpp) now check the same live ice actors. The save flag can be set before the ice disappears. Reading the old child pointer after the ice actor is removed was unsafe.
+
+Compare [the missing notice](tesseract-milestone3/Stills/campaign-king-missing.jpg) on `8ac7cb0d5` with the same approach on `9e4a7f509`. The [frozen court](tesseract-milestone3/Stills/campaign-king-frozen.jpg) stays quiet. Once the red ice melts, a [notice appears beside the throne](tesseract-milestone3/Stills/campaign-king-thawed.jpg).
+
+The court still has an ice floor, even when the King is free. It sits 16 units above the stone at both sign positions. The game handles that floor like a moving platform, which normally cannot support a quest sign. The [placement check](../soh/soh/Enhancements/Tesseract/Story.cpp) now accepts the fixed ice floor for this quest after the thaw. Other signs and moving platforms keep the original restrictions.
+
+| Starting point | What Link saw | Result after saving |
+| --- | --- | --- |
+| No quest progress | [Supply request](tesseract-milestone3/Stills/campaign-king-request.jpg) and [directions to the dispatch](tesseract-milestone3/Stills/campaign-king-directions.jpg) | Step 2 |
+| [Path to the Fountain](tesseract-milestone3/Stills/campaign-king-fountain.jpg), step 2 | [Lake Hylia dispatch](tesseract-milestone3/Stills/campaign-king-dispatch.jpg) | Step 3 |
+| Court, step 3 | [Reminder about the western lakeshore](tesseract-milestone3/Stills/campaign-king-reminder.jpg) | Still at step 3 |
+| Return after the fight, step 4 | [Offer](tesseract-milestone3/Stills/campaign-king-return.jpg), [King Zora joins](tesseract-milestone3/Stills/campaign-king-joined.jpg) and [revisit](tesseract-milestone3/Stills/campaign-king-revisit.jpg) | Complete, King Zora recruited |
+
+These Windows checks used separate copies with different starting progress. They add one campaign appearance. The final copy started after the lakeshore fight.
 
 #### Reproduce the counts
 
