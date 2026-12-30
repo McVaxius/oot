@@ -12931,13 +12931,13 @@ extern "C" f32 Tesseract_FieldHitDamage(PlayState* play, const Collider* attack,
         if (!f.burst && !Tesseract_TrialRunning() &&
             (f.action == TESS_ACTION_PERSONAL || f.action == TESS_ACTION_MASTERY)) damage += 2.0f;
     }
-    // Stalfos ignore the native sling response. Preserve contact bookkeeping without awarding hit Power.
-    const bool rejectedBasic = ExpansionRecruit(id) && f.action == TESS_ACTION_BASIC && !f.burst &&
-        !Tesseract_TrialRunning() && cleanHit && attack == &f.attack.base && receiver->id == ACTOR_EN_TEST &&
-        target == &reinterpret_cast<const EnTest*>(receiver)->bodyCollider.base &&
-        f.attack.info.toucher.dmgFlags == DMG_SLINGSHOT;
+    // Stalfos discard sling damage after this hook. Check the projectile actually released, since
+    // the same technique can also fire a nut or an arrow. Keep contact effects without hit Power.
+    const bool ignoredSling = receiver->id == ACTOR_EN_TEST && attack == &f.attack.base &&
+        f.attack.info.toucher.dmgFlags == DMG_SLINGSHOT && !f.burst && !Tesseract_TrialRunning() &&
+        target == &reinterpret_cast<const EnTest*>(receiver)->bodyCollider.base;
     if (sweepHit) ApplyGuardSweepPush(play, f.guardSweep, *sweepHit);
-    else if (riposte || rejectedBasic) f.credited = true;
+    else if (riposte || ignoredSling) f.credited = true;
     else if (!ExpansionRecruit(id) || cleanHit) CreditHit(f);
     return damage;
 }
