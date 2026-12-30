@@ -18,8 +18,8 @@
 | Readable Signature techniques | 41 / 55 | 74.5% |
 | Readable automatic ally Bursts | 33 / 55 | 60.0% |
 | Readable player Bursts | 2 / 4 | 50.0% |
-| Endgame actions reviewed | 586 / 649 | 90.3% |
-| Endgame actions with a readable result | 379 / 649 | 58.4% |
+| Endgame actions reviewed | 587 / 649 | 90.4% |
+| Endgame actions with a readable result | 380 / 649 | 58.6% |
 | Recorded starting loadouts by form | 755 / 4,106,019 | 0.0184% |
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
@@ -27,7 +27,7 @@
 | Readable stock story contexts | 91 / 2,540 | 3.58% |
 | Authored placements represented by those views | 50 / 1,091 | 4.58% |
 
-**Remaining work** · Of the 649 actions, 63 still need a first review and 207 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 62 still need a first review and 207 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
 
 **Equipment** · The automated inventory enumerated all 4,106,019 legal base loadouts. The [four-way comparisons](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts across 120 visits with both ages of Link and Linkle. The game saved all eight slots as equipped. Every legal hand pairing and every individual item in each allowed slot now has a recorded input. The two accessory slots count separately. Of the new views, 20 remain partial. These results apply only to the movement shown in each clip.
 

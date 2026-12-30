@@ -583,6 +583,14 @@ The title names the lead’s **Combat Gear**. The colored label names the opposi
 
 The 120 distinct visits added 257 distinct starting loadouts, including the remaining 237 hand pairings. In each visit, the native pause save preserved all eight slots for everyone listed. Across all recordings, each legal nonempty base item appears at least once in its allowed slot for each applicable form. This includes the two accessory positions separately. The movement review shows 237 clear views and 20 partial views. Other combinations of those pieces and different rolls still need their own evidence.
 
+#### Darunia’s Heavy Check
+
+[Watch the exchange at normal speed](tesseract-milestone3/04x-Heavy-Check.mp4) · [Hammer raised at 3.00 s](tesseract-milestone3/Stills/04x-Heavy-Check-m121heavy.png)
+
+In Forest Temple room 6, Link steps aside and leaves both Stalfos in view. Darunia turns, raises the hammer and drives it forward. The nearer shield hides the head of the hammer at contact. The farther Stalfos flashes red at 3.15 s and recoils as Darunia recovers. The game displays **Heavy Check** followed by **Hammer hit**. The save shows 12 Power gained, 14 HP spent and no XP gain.
+
+The three setups on Windows build `bf94b230b` did not establish Brace or Counter Slam. Those two actions remain open. The shield in the last setup belongs to the same recorded loadout used in the [Kite Shield movement comparison](tesseract-milestone3/05b-Off-hand-and-sword.mp4).
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
