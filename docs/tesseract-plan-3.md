@@ -1642,6 +1642,23 @@ These Windows visits on `f7bc858b7` start with adult Link at 320 HP in room 8. T
 
 The solo comparisons end at 299 and 301 HP. The longer Lakeside Ward comparison ends at 292 and 294. Rauru takes no damage on either side. Quick Ward uses the base unlocks. The other comparisons have Mastery enabled in the test saves. These close views establish protection for Link. Extra reach, coverage of a second recipient, exact timing and the Burst remain open.
 
+#### Elemental Mixture on Link’s target
+
+[Watch the two visits together](tesseract-milestone3/08o-Elemental-Mixture.mp4) · [The arc reaches Link](tesseract-milestone3/Stills/08o-Elemental-Mixture-m612auto.png)
+
+Link locks on to the same Freezard at the same time in both visits. On the right the scientist’s only gambit targets Link’s foe. He draws his hands toward his face, bends forward and sends a trail of light across Link’s shoulder. He settles back into his stance before the ice reaches them. The player never opens a combat menu.
+
+Both visits start at 320 HP with the scientist at 100 Power. With gambits off, Link finishes at 299 HP and the scientist keeps all 100 Power. With the automatic Burst, Link finishes at 302 HP and the scientist spends all 100. The scientist spends no Mana and takes 24 damage in each visit. These totals include the freeze that follows the impact.
+
+#### The mountain, the witches and the sprout
+
+The Windows review on `f7bc858b7` records 40 additional Classic appearances across separate visits. The cinematic saves start at specific scenes. The images show the actors and effects visible there. They do not establish a continuous route through the story.
+
+* On Death Mountain Trail, compare [the two lower Skullwalltulas](tesseract-milestone3/Stills/classic-mountain-wall-607-5.jpg) with [the last one above the ledge at night](tesseract-milestone3/Stills/classic-mountain-rimnight-609-6.jpg). Young Link saw each by day and night. The adult visits remain open.
+* [Darunia greets Link](tesseract-milestone3/Stills/classic-mountain-ruby-606-41.jpg) outside the cavern. During the credits, [five lights descend](tesseract-milestone3/Stills/classic-mountain-peak-606-8.jpg) and [Saria rides on Darunia’s head](tesseract-milestone3/Stills/classic-mountain-peak-606-57.jpg). The [effect palette](../soh/src/overlays/actors/ovl_Demo_6K/z_demo_6k.c) includes a sixth, yellow-green light. It could not be distinguished in flight.
+* In the Spirit Temple, [the sisters flank the throne](tesseract-milestone3/Stills/classic-spirit-knight-608-6.jpg). A direct start at the armor sequence left the armored fighter standing behind Nabooru. Setting the [completed battle flag](../soh/src/overlays/actors/ovl_En_Ik/z_en_ik.c) removed that extra figure. The second visit shows [the breastplate falling](tesseract-milestone3/Stills/classic-spirit-free-611-8.jpg) and [Nabooru lifting her head](tesseract-milestone3/Stills/classic-spirit-free-611-46.jpg).
+* In Kokiri Forest, [Link bends over the leaves](tesseract-milestone3/Stills/classic-forest-sprout-610-42.jpg) just before [the sprout knocks him over](tesseract-milestone3/Stills/classic-forest-sprout-610-54.jpg). A separate visit follows [their conversation](tesseract-milestone3/Stills/classic-forest-roots-613-17.jpg). The village view that opened without visible ground remains uncredited.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
