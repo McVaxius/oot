@@ -1064,7 +1064,7 @@ At the upper entrance, the Goron rolls out of his crouch as Link approaches. The
 
 ### Campaign appearances already on camera
 
-The campaign inventory has 224 entries. The recordings and screenshots show **147 of 224 (65.6%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. These are separate from the Classic placements.
+The campaign inventory has 224 entries. The recordings and screenshots show **159 of 224 (71.0%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. These are separate from the Classic placements.
 
 | Cases | What you can see |
 | --- | --- |
@@ -1260,6 +1260,19 @@ At the archery range, [1,600 points](tesseract-milestone3/Stills/campaign-range-
 [Token trail](tesseract-milestone3/Stills/campaign-token-contact.jpg) · [Follow the glimmer](tesseract-milestone3/Stills/campaign-token-guide.jpg) · [Watchman’s route](tesseract-milestone3/Stills/campaign-patrol-contact.jpg) · [Follow the patrol](tesseract-milestone3/Stills/campaign-patrol-guide.jpg)
 
 In both cases, the speaker faces Link. The guide then moves off with the “Follow” prompt. Another [guard explains the flight](tesseract-milestone3/Stills/campaign-flight-contact.jpg) near the entrance to the woods. The original owl interrupts with its own dialogue, so only the guard counts for this visit.
+
+### The courier, the patrol and the duel
+
+These Windows captures on `76b550993` show twelve more campaign appearances. Separate saves start at each quest step. The Domain setup sets the Water Temple milestone but leaves the ice around King Zora. These views check who and what appears at each step. They do not establish a continuous quest clear.
+
+| Quest | First interaction | After the conversation |
+| --- | --- | --- |
+| Sealed letter | [Notice in the Domain](tesseract-milestone3/Stills/campaign-letter-board.jpg) | [Directions to the riverbank](tesseract-milestone3/Stills/campaign-letter-sealed.jpg) |
+| Escort the courier | [The courier explains the crossing](tesseract-milestone3/Stills/campaign-letter-contact.jpg) | [The guide moves upstream under the timer](tesseract-milestone3/Stills/campaign-letter-follow.jpg) |
+| Protect the letter | [The courier asks for help](tesseract-milestone3/Stills/campaign-letter-protect.jpg) | [The courier and the attacker at the crossing](tesseract-milestone3/Stills/campaign-letter-attack.jpg) |
+| Courier report | [Return to the notice](tesseract-milestone3/Stills/campaign-letter-return.jpg) | [The reply after delivery](tesseract-milestone3/Stills/campaign-letter-report.jpg) |
+| Finish the watch | [The watchman asks young Link for help](tesseract-milestone3/Stills/campaign-watch-defense.jpg) | [Watchman and attacker at the drawbridge](tesseract-milestone3/Stills/campaign-watch-attack.jpg) |
+| Salute and duel | [The armored instructor explains the counter](tesseract-milestone3/Stills/campaign-duel-salute.jpg) | [The Stalfos raises its sword](tesseract-milestone3/Stills/campaign-duel-foe.jpg) |
 
 #### Holding the line
 
