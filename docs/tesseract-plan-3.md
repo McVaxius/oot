@@ -766,6 +766,12 @@ The two follow-ups share the same swing. For each visit, the saved first gambit 
 
 Darunia uses Hammer Strike in the Spirit Temple. Watch for **Guard broken!** and the blue Stalfos. Link then hits with the Master Sword. The enemy starts with a full bar both times. About 80% remains at level 24 and 70% at level 25, when Focused Strike unlocks. Each run earned Link 12 Power. Only the second segment counts toward the technique review.
 
+#### Impa’s Twin Intercept
+
+[Watch the Forest Temple attempt](tesseract-milestone3/05q-Twin-Intercept.mp4) · [First hit](tesseract-milestone3/Stills/05q-Twin-Intercept-m194twin.png)
+
+Impa is on the right. She draws the blade back and strikes as the nearer Stalfos flashes red. The enemies overlap during the follow-up. Twin Intercept grants Power on its first hit, so the 12 Power in the save cannot establish a second hit. This remains a partial review.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

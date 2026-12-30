@@ -1,6 +1,8 @@
 # Tesseract progress and ETA
 
-## Milestone 3 · December 29, 2026
+## Milestone 3 · December 30, 2026
+
+[Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52680160341) passed for `be5174c0e`. The [level 24 and 25 comparison](docs/tesseract-plan-3.md#adult-link-after-darunia-breaks-a-guard) shows the extra damage after Darunia opens a guard. [Impa’s Twin Intercept](docs/tesseract-plan-3.md#impas-twin-intercept) still needs a clear view of the second hit. [Kokiri Forest](docs/tesseract-plan-3.md#kokiri-forest-before-and-after-the-forest-temple) adds eight daylight, nighttime and post-temple views across five placements.
 
 **Milestone 3 is open.** The first pass covered shared animation work and selected gameplay checks. The [individual audit](docs/tesseract-plan-3.md#individual-verification-plan) still needs to cover the full roster, actions, equipment combinations and story appearances. [Watch the before-and-after comparisons](docs/tesseract-plan-3.md#movement-and-combat-comparisons). Start with the two carpenters. Both stand, step and turn. The Gorons walk at low speed and roll to catch up. Allies choose their own attacks and Bursts through Tactics.
 
@@ -20,16 +22,16 @@ The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52
 | Readable Signature techniques | 43 / 55 | 78.2% |
 | Readable automatic ally Bursts | 33 / 55 | 60.0% |
 | Readable player Bursts | 2 / 4 | 50.0% |
-| Endgame actions reviewed | 611 / 649 | 94.1% |
+| Endgame actions reviewed | 612 / 649 | 94.3% |
 | Endgame actions with a readable result | 399 / 649 | 61.5% |
-| Recorded starting loadouts by form | 763 / 4,106,019 | 0.0186% |
+| Recorded starting loadouts by form | 764 / 4,106,019 | 0.0186% |
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
 | Readable stock story contexts | 214 / 2,540 | 8.43% |
 | Authored placements represented by those views | 110 / 1,091 | 10.08% |
 
-**Remaining work** · Of the 649 actions, 38 still need a first review and 212 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 37 still need a first review and 213 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
 
 **Equipment** · The automated inventory enumerated all 4,106,019 legal base loadouts. The [four-way comparisons](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts across 120 visits with both ages of Link and Linkle. The game saved all eight slots as equipped. Every legal hand pairing and every individual item in each allowed slot now has a recorded input. The two accessory slots count separately. Of the new views, 20 remain partial. These results apply only to the movement shown in each clip.
 
