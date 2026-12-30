@@ -1707,6 +1707,21 @@ The court still has an ice floor, even when the King is free. It sits 16 units a
 
 These Windows checks used separate copies with different starting progress. They add one campaign appearance. The final copy started after the lakeshore fight.
 
+#### The windmill, the tent and the courtyard
+
+These 49 Classic views come from isolated Windows saves at specific ages, times and locations. The pond, windmill and potion shop use `8ac7cb0d5`. The rest use `9e4a7f509`. The [review records](tesseract-milestone3/story.csv) keep six earlier partial observations. Each context counts once.
+
+| Place | What to look for | New views |
+| --- | --- | ---: |
+| Fishing Pond | Compare the [owner’s hair](tesseract-milestone3/Stills/classic-owner-630-0-5.jpg) with his [cap seven years later](tesseract-milestone3/Stills/classic-owner-630-2-5.jpg). | 4 |
+| Windmill | Follow the horn over [Guru-Guru’s shoulder](tesseract-milestone3/Stills/classic-windmill-player-631-0-3.jpg) as he plays opposite [adult Link](tesseract-milestone3/Stills/classic-windmill-player-631-2-2.jpg). | 4 |
+| Potion shop | [Granny talks about the Lost Woods](tesseract-milestone3/Stills/classic-granny-632-1-5.jpg). The adult daytime view was already recorded. | 3 |
+| Carpenters’ tent | [Young Link faces the four rescued workers](tesseract-milestone3/Stills/classic-tent-634-0-1.jpg). The [Running Man](tesseract-milestone3/Stills/classic-tent-634-3-5.jpg) introduces himself to adult Link. | 10 |
+| Zora’s Domain | Both rooms list the [diving instructor](tesseract-milestone3/Stills/classic-dive-636-0-0-5.jpg) at the same spot. Each visit began in its own room. Two Zora [stand on shore](tesseract-milestone3/Stills/classic-domain-637-0-1-2.jpg) and four swim. [One mentions Ruto](tesseract-milestone3/Stills/classic-domain-638-0-3-5.jpg). [Another treads water by the wall](tesseract-milestone3/Stills/classic-domain-639-1-6-4.jpg). | 16 |
+| Castle courtyard | Adult Link watches a guard [round the fountain](tesseract-milestone3/Stills/classic-guard-640-near-8.jpg) and two guards [patrol opposite sides of the hedge](tesseract-milestone3/Stills/classic-guard-641-end-6.jpg). The [night sentries](tesseract-milestone3/Stills/classic-guard-642-post-12.jpg) stand by the crossing. | 12 |
+
+The adult courtyard visits used test saves positioned inside the courtyard. They show how the guards appear there. Normal access from the castle grounds was outside this check.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
