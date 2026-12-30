@@ -5575,9 +5575,13 @@ void Fire(PlayState* play, Fighter& f) {
         if (id == TESS_RECRUIT_RAURU) f.spellWard = ward;
         else f.naviWard = ward;
         if (mana && id == TESS_RECRUIT_RAURU && f.action == TESS_ACTION_L40) CreditSharedBreath(play, f);
+        u64 recipients = 0;
         for (const auto& charge : ward.charges) {
-            if (charge.ally) Spark(play, charge.ally->focus.pos, f.kit->color);
+            if (!charge.ally) continue;
+            recipients |= 1ULL << charge.id;
+            Spark(play, charge.ally->focus.pos, f.kit->color);
         }
+        f.animation.aid = { recipients, play->gameplayFrames, play->roomCtx.curRoom.num, RecruitAidKind::None, 0 };
         return;
     }
     f.attack.info.toucher.dmgFlags = f.kit->damage;
@@ -9797,26 +9801,24 @@ s32 CuccoWing(PlayState* play, s32 limb, Gfx**, Vec3f*, Vec3s* rotation, void*) 
 }
 
 // The underwater particle expires on land. Draw the shield on its recipient for the life of the ward.
-void DrawReefBubbles() {
+void DrawPartyWards() {
     PlayState* play = gPlayState;
-    const Fighter* shopkeeper = active[TESS_RECRUIT_ZORA_SHOPKEEPER];
-    if (!shopkeeper || !FieldActive(play)) return;
+    if (!FieldActive(play)) return;
     static Vtx quad[] = {
         {{{ -1,  1, 0 }, 0, {   0,   0 }, { 255, 255, 255, 255 }}},
         {{{ -1, -1, 0 }, 0, {   0, 512 }, { 255, 255, 255, 255 }}},
         {{{  1, -1, 0 }, 0, { 512, 512 }, { 255, 255, 255, 255 }}},
         {{{  1,  1, 0 }, 0, { 512,   0 }, { 255, 255, 255, 255 }}},
     };
-    for (const auto& ward : shopkeeper->recruitProtection) {
-        if (ward.contact || !AidProtectionLive(play, *shopkeeper, ward)) continue;
-        const auto& pos = ward.ally->world.pos;
-        const float height = ward.id == TESS_RECRUIT_NONE ? Player_GetHeight(GET_PLAYER(play))
-                             : ward.id == TESS_RECRUIT_NAVI ? 0.0f
-                             : std::clamp(ward.ally->focus.pos.y - pos.y, 24.0f, 86.0f);
+    auto draw = [play](const void* key, const Actor& ally, u8 id, Color_RGBA8 color) {
+        const auto& pos = ally.world.pos;
+        const float height = id == TESS_RECRUIT_NONE ? Player_GetHeight(GET_PLAYER(play))
+                             : id == TESS_RECRUIT_NAVI ? 0.0f
+                             : std::clamp(ally.focus.pos.y - pos.y, 24.0f, 86.0f);
         const float radius = 12.0f + height * 0.55f;
         GraphicsContext* gfx = play->state.gfxCtx;
         Gfx*& xlu = gfx->polyXlu.p;
-        FrameInterpolation_RecordOpenChild(&ward, 0);
+        FrameInterpolation_RecordOpenChild(key, id);
         Matrix_Push();
         Matrix_Translate(pos.x, pos.y + height * 0.5f, pos.z, MTXMODE_NEW);
         Matrix_ReplaceRotation(&play->billboardMtxF);
@@ -9827,7 +9829,7 @@ void DrawReefBubbles() {
         gSPClearGeometryMode(xlu++, G_CULL_BOTH);
         gDPSetCombineLERP(xlu++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0,
                          0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0);
-        gDPSetPrimColor(xlu++, 0, 0, 108, 229, 255, 190);
+        gDPSetPrimColor(xlu++, 0, 0, color.r, color.g, color.b, color.a);
         gDPLoadTextureBlock(xlu++, gEffBubble1Tex, G_IM_FMT_I, G_IM_SIZ_8b, 16, 16, 0,
                             G_TX_CLAMP, G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
         gSPVertex(xlu++, reinterpret_cast<uintptr_t>(quad), 4, 0);
@@ -9835,6 +9837,31 @@ void DrawReefBubbles() {
         Gfx_SetupDL_25Xlu(gfx);
         Matrix_Pop();
         FrameInterpolation_RecordCloseChild();
+    };
+    if (const auto* shopkeeper = active[TESS_RECRUIT_ZORA_SHOPKEEPER]) {
+        for (const auto& ward : shopkeeper->recruitProtection) {
+            if (ward.contact || !AidProtectionLive(play, *shopkeeper, ward)) continue;
+            draw(&ward, *ward.ally, ward.id, { 108, 229, 255, 190 });
+        }
+    }
+    for (u8 id : { TESS_RECRUIT_NAVI, TESS_RECRUIT_RAURU }) {
+        auto* caster = active[id];
+        if (!caster || caster->down || !Tesseract_IsInParty(id)) continue;
+        const bool navi = id == TESS_RECRUIT_NAVI;
+        if (navi && !VisibleInRoom(play, GET_PLAYER(play)->naviActor)) continue;
+        auto color = caster->kit->color;
+        color.a = 184;
+        // Great Fairy Ward moves with Navi and shares one block across nearby allies.
+        if (navi && caster->ward) draw(&caster->ward, *GET_PLAYER(play)->naviActor, id, color);
+        const auto& ward = navi ? caster->naviWard : caster->spellWard;
+        if (!ward.ticks) continue;
+        for (const auto& charge : ward.charges) {
+            if (!WardChargeActive(ward, charge) || charge.pending || charge.contact) continue;
+            TesseractFighterSheet sheet{};
+            if (NearbyWardAlly(play, *caster, charge.id, sheet) == charge.ally) {
+                draw(&charge, *charge.ally, charge.id, color);
+            }
+        }
     }
 }
 
@@ -10405,7 +10432,7 @@ void FinishCounterpartStagger(Actor* target) {
 void Register() {
     auto* gi = GameInteractor::Instance;
     gi->RegisterGameHook<GameInteractor::OnPlayerUpdate>(SpawnParty);
-    gi->RegisterGameHook<GameInteractor::OnPlayDrawEnd>(DrawReefBubbles);
+    gi->RegisterGameHook<GameInteractor::OnPlayDrawEnd>(DrawPartyWards);
     gi->RegisterGameHook<GameInteractor::OnActorKill>(Forget);
     gi->RegisterGameHook<GameInteractor::OnActorDestroy>([](void* ref) {
         ForgetSharedTorchActor(ref);
