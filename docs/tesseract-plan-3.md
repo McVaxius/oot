@@ -1426,6 +1426,20 @@ With the personal technique still locked, the same incoming spell hurt both figh
 
 At 0:11 the Fishing Pond Owner starts four casts. Each leaves the [Like Like blue and still](tesseract-milestone3/Stills/08f-Lake-and-Shadow-Temple-m509act5.png). The enemy’s [Hookshot response](../soh/src/overlays/actors/ovl_En_Rr/z_en_rr.c#L135) gives a stun with zero damage. The owner earned no Power. At 0:34 the [Wandering Poe](tesseract-milestone3/Stills/08f-Lake-and-Shadow-Temple-m507poe.png) swings its lantern. In all six takes the enemy flashes red and burns, and the Poe earns 12 Power. These comparisons show the release, the enemy’s response and the recovery. They leave differences in range and damage unmeasured.
 
+### The Kokiri brother’s punch
+
+[Compare the punch at normal speed](tesseract-milestone3/Gameplay/kokiri-brother-punch.webp). Both sides show Improved Attack on the same stretch of lakeshore. The close view uses the same crop on each side. Here are the uncropped frames just before the Tektite flashes.
+
+| [Before · e68a6abd8](tesseract-milestone3/Stills/kokiri-brother-punch-before.png) | [After · 76b550993](tesseract-milestone3/Stills/kokiri-brother-punch-after.png) |
+| --- | --- |
+| ![The Kokiri keeps his hands behind him as the Tektite approaches.](tesseract-milestone3/Stills/kokiri-brother-punch-before.png) | ![The Kokiri leans forward with one fist extended toward the Tektite.](tesseract-milestone3/Stills/kokiri-brother-punch-after.png) |
+
+The starting pose held his hands behind his hips through most of the swing. The [updated pose](../soh/soh/Enhancements/Tesseract/Companions.cpp#L6860) brings his forearms forward and uses the same punch as the freed Skulltula family member. The two keep their own leg lengths. The opening hit lands at the same moment in both takes. Each save shows 24 Power and no HP spent by the brother. The change leaves damage, hit timing and gambit selection alone.
+
+[The Kokiri and the freed family member · 0:57](tesseract-milestone3/08g-Kokiri-and-family.mp4) compares the same motion across nine gambit choices, then shows the family member’s Finishing Strike. At 0:17, Link steps back and [Coordinated Strike](tesseract-milestone3/Stills/08g-Kokiri-and-family-m518pairrt.png) connects below the Stalfos shield. In [Extended Reach](tesseract-milestone3/Stills/08g-Kokiri-and-family-m514act5.png) there is still a small gap at the fist. The shell flashes and recoils with the swing.
+
+Quick Strike at 0:06 remains partial. The Stalfos takes damage during the downswing and the brother earns 12 Power. The sword and Link obscure the fist. The Tektite tests alone could never resolve this move because it needs an enemy preparing an attack.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
