@@ -1414,6 +1414,12 @@ At 0:57 the [Collector’s Quick Follow-up](tesseract-milestone3/Stills/08c-Staf
 
 At Lake Hylia, [adult Ruto](tesseract-milestone3/Stills/08d-Rescue-Line-at-both-ages-m501lake.png) pulls him toward Link as the Tektite jumps across him. This is the second pull. The full encounter cost 6 Mana and earned 32 Power. Biggoron had no attack gambit in either run. The pull moves him out of immediate danger. He can still take a later hit.
 
+#### Two upgraded guards
+
+[Mirror Bastion and Tempered Guard · 0:11](tesseract-milestone3/08e-Mirror-Bastion-and-Tempered-Guard.mp4) show Nabooru on opposite ends of the Spirit Temple bridge. In [Mirror Bastion](tesseract-milestone3/Stills/08e-Mirror-Bastion-and-Tempered-Guard-m503north.png), follow the fireball above the trap after it reaches her blade. In [Tempered Guard](tesseract-milestone3/Stills/08e-Mirror-Bastion-and-Tempered-Guard-m503southmoon.png), watch the Anubis turn red as the fireball returns. Each guard earned 16 Power. Nabooru lost no health and Link kept 256 HP in both encounters.
+
+With the personal technique still locked, the same incoming spell hurt both fighters. The base guard needs a different contact check. The two Sun Mirror attempts kept all 100 Power.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
