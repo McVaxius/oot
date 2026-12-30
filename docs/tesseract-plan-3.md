@@ -1064,7 +1064,7 @@ At the upper entrance, the Goron rolls out of his crouch as Link approaches. The
 
 ### Campaign appearances already on camera
 
-The campaign inventory has 224 entries. The recordings and screenshots show **199 of 224 (88.8%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. [The Business Scrub’s trade route](#the-business-scrubs-trade-route) adds seven. [The lantern and sparring visits](#following-a-lantern-and-facing-a-sparring-partner) add 15. [The pen, tent and windmill](#the-pen-tent-and-windmill), [four counters](#recruitment-notices-at-four-counters) and [the blade shop](#at-the-blade-shop) add seven distinct notices. The Cucco Lady’s second visit shows the [same opening request](tesseract-milestone3/Stills/campaign-stray.jpg), so both views count once. [King Zora’s supply request](#king-zoras-supply-request) adds one more. [Richard’s trail and three rescue scenes](#richards-trail-and-three-rescue-scenes) add ten. The 224 catalog rows include twelve general quest entries in `Story.cpp` with matching opening signs in `RecruitDesert.cpp`. We count a sighting only once, even when both entries describe it.
+The campaign inventory has 224 entries. The recordings and screenshots cover [all 212 distinct appearances](#counting-the-campaign-appearances), or **212 of 224 (94.6%)** against the original catalog. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. [The Business Scrub’s trade route](#the-business-scrubs-trade-route) adds seven. [The lantern and sparring visits](#following-a-lantern-and-facing-a-sparring-partner) add 15. [The pen, tent and windmill](#the-pen-tent-and-windmill), [four counters](#recruitment-notices-at-four-counters) and [the blade shop](#at-the-blade-shop) add seven distinct notices. The Cucco Lady’s second visit shows the [same opening request](tesseract-milestone3/Stills/campaign-stray.jpg), so both views count once. [King Zora’s supply request](#king-zoras-supply-request) adds one more. [Richard’s trail and three rescue scenes](#richards-trail-and-three-rescue-scenes) add ten. [Two supply stashes and a timed match](#two-supply-stashes-and-a-timed-match) add eleven, and [Pierre’s two hidden perches](#pierres-two-hidden-perches) add two. The 224 catalog rows include twelve general quest entries in `Story.cpp` with matching opening signs in `RecruitDesert.cpp`. We count a sighting only once, even when both entries describe it.
 
 | Cases | What you can see |
 | --- | --- |
@@ -1877,6 +1877,35 @@ The 16 new views on Windows `4cc90c380` cover 9 additional placements. See the [
 In Kakariko Village, [Jiro in green](tesseract-milestone3/Stills/classic-village-776-square-15.jpg) runs across the square. [Shiro in pink](tesseract-milestone3/Stills/classic-village-776-bottom-2.jpg) passes Link at the foot of the steps. Their routes and trouser colors distinguish the two daytime placements.
 
 The 6 new views on Windows `4cc90c380` cover 4 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
+#### Two supply stashes and a timed match
+
+On Windows `4cc90c380`, Link found both supply stashes and spoke to two people who needed an escort. The two stashes use saves with their clues already read. These visits stop at the choices.
+
+| Location | Approach | Interaction |
+| --- | --- | --- |
+| Forest Temple, room 2 | [Root shelter](tesseract-milestone3/Stills/campaign-roots-stash.jpg) | [Supplies at the roots](tesseract-milestone3/Stills/campaign-roots-supplies.jpg) |
+| Water Temple, main chamber | [Spillway](tesseract-milestone3/Stills/campaign-spillway-stash.jpg) | [Supplies on the high ledge](tesseract-milestone3/Stills/campaign-spillway-supplies.jpg) |
+| Dodongo’s Cavern, room 11 | [Injured carter](tesseract-milestone3/Stills/campaign-lift-carter.jpg) | [Escort or potion](tesseract-milestone3/Stills/campaign-lift-choices.jpg) |
+| Water Temple, main chamber | [Stranded diver](tesseract-milestone3/Stills/campaign-ledge-diver.jpg) | [The diver’s request](tesseract-milestone3/Stills/campaign-ledge-choices.jpg) |
+
+The [loot goblin](tesseract-milestone3/Stills/campaign-forest-goblin.jpg) takes 20 rupees and [escapes past the stairs](tesseract-milestone3/Stills/campaign-forest-goblin-escape.jpg) in the Forest Temple. With the Mountain job accepted, [Flint waits at the Forge Vault](tesseract-milestone3/Stills/campaign-flint-vault.jpg). The [side view](tesseract-milestone3/Stills/campaign-flint-side.jpg) separates him from the sealed chest.
+
+In the Gerudo Training Ground, [the attendant explains the time limit](tesseract-milestone3/Stills/campaign-training-match.jpg) beside the open prize chest. [The sparring partner swings](tesseract-milestone3/Stills/campaign-timed-stalfos.jpg) and [raises its shield](tesseract-milestone3/Stills/campaign-sparring-shield.jpg). In Hyrule Field, [the escort instructions](tesseract-milestone3/Stills/campaign-follow-the-flight.jpg) lead into [the owl’s turn](tesseract-milestone3/Stills/campaign-flying-guide.jpg) and [flight up the path](tesseract-milestone3/Stills/campaign-flight-over-path.jpg). The timed encounters show the opening moves only.
+
+Pierre’s [first notice](tesseract-milestone3/Stills/campaign-pierre-lesson.jpg) and [final report](tesseract-milestone3/Stills/campaign-pierre-report.jpg) use the same lakeside patch. The latter leads to the [party invitation](tesseract-milestone3/Stills/campaign-pierre-joined.jpg). These visits use separate staged saves, with the relevant room clear, quest step or previous reward already set.
+
+#### Pierre’s two hidden perches
+
+At Lake Hylia, [Pierre appears on the island](tesseract-milestone3/Stills/campaign-lake-pierre.jpg). The [first sign](tesseract-milestone3/Stills/campaign-lake-hidden-board.jpg) gives [a clue about the high ledges](tesseract-milestone3/Stills/campaign-lake-hidden-text.jpg). The second hidden perch is in Fire Temple room 5. [Pierre rises through the grating](tesseract-milestone3/Stills/campaign-fire-pierre.jpg). [The sign appears beside him](tesseract-milestone3/Stills/campaign-fire-hidden-board.jpg), and [the message sends Link back to the lake](tesseract-milestone3/Stills/campaign-fire-hidden-text.jpg).
+
+Link played a custom call through the ordinary ocarina controls in both rooms. Each test began with the preceding quest stage and the call already saved. Only the two signs count here. The shots of Pierre establish who appeared beside each sign.
+
+#### Counting the campaign appearances
+
+The last thirteen appearances bring the visual review to **212 of 212 distinct appearances**. The [catalog](../scripts/tesseract_appearances.py) still lists 224 rows. The 36 general openings in `Story.cpp` include twelve recruits whose first signs also appear in `RecruitDesert.cpp`. Matching the recruit ID, sign role and first step identifies one opening per recruit. Counting each once gives **212 / 224 (94.6%)** against the original list.
+
+The twelve shared entries belong to the Gerudo Guard, Archery Attendant, Training Ground Attendant, Skull Kid, Business Scrub, Pierre, Skulltula Family, Kaepora Gaebora, Wandering Poe, Stalfos Challenger, Zora Courier and Hyrule Guard. Their later quest stages still count separately. This review covers visible appearances. It does not establish a complete playthrough of all quests.
 
 #### Reproduce the counts
 
