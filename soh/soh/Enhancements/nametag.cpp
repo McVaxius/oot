@@ -87,15 +87,21 @@ extern "C" void NameTag_PositionPackBar(Actor* actor, float* x, float* y) {
     }
 }
 
-// One objective, one remark, two ally roles and up to three regional contacts.
+// One objective, one remark, two ally roles, up to three regional contacts, a pack tag and its bar.
 // Their anchors can all hit the same HUD inset in a close camera view.
 struct PartyLabelLayout {
     struct Box {
         float left, right, top, bottom;
     };
-    Box placed[7];
+    Box placed[9];
     int count = 0;
     bool hasObjective = false;
+
+    void Reserve(float center, float halfWidth, float height, float bottom) {
+        if (count < static_cast<int>(ARRAY_COUNT(placed))) {
+            placed[count++] = { center - halfWidth, center + halfWidth, bottom - height, bottom };
+        }
+    }
 
     float Place(float center, float halfWidth, float height, float preferred, float first, float last) {
         // The guard counter and timer occupy y=65..73. Leave their row clear during recruitment.
@@ -126,15 +132,17 @@ struct PartyLabelLayout {
             consider(placed[i].top - 1.0f);
             consider(placed[i].bottom + 1.0f + height);
         }
-        if (count < static_cast<int>(ARRAY_COUNT(placed))) {
-            placed[count++] = { center - halfWidth, center + halfWidth, best - height, best };
-        }
+        Reserve(center, halfWidth, height, best);
         return best;
     }
 };
 
 static bool IsRecruitLabel(const NameTag& label) {
     return label.tag && strcmp(label.tag, "TesseractDesertRecruit") == 0;
+}
+
+static bool IsPartyDialogue(const NameTag& label) {
+    return label.tag && strcmp(label.tag, "TesseractPartyDialogue") == 0;
 }
 
 static void DrawNameTag(PlayState* play, NameTag* nameTag, PartyLabelLayout& partyLabels) {
@@ -218,8 +226,8 @@ static void DrawNameTag(PlayState* play, NameTag* nameTag, PartyLabelLayout& par
         // When a Stinger rises into the top HUD inset, the clamped two-line label
         // can cover both wings. Put the label and its bar below the body if that
         // leaves more room, keeping the same viewport limits in either position.
-        if (screenY < insetTop && nameTag->actor->id == ACTOR_EN_EIYER && nameTag->tag &&
-            strcmp(nameTag->tag, "TesseractPack") == 0) {
+        const bool isPack = nameTag->tag && strcmp(nameTag->tag, "TesseractPack") == 0;
+        if (screenY < insetTop && nameTag->actor->id == ACTOR_EN_EIYER && isPack) {
             Vec3f body;
             float bodyDepth;
             SkinMatrix_Vec3fMtxFMultXYZW(&play->viewProjectionMtxF, &nameTag->actor->world.pos, &body, &bodyDepth);
@@ -234,9 +242,9 @@ static void DrawNameTag(PlayState* play, NameTag* nameTag, PartyLabelLayout& par
             }
         }
         float labelBottom = std::clamp(preferredBottom, insetTop, insetBottom);
-        if (IsRecruitLabel(*nameTag) || (nameTag->tag && (strcmp(nameTag->tag, "TesseractZoraRole") == 0 ||
-                                                         strcmp(nameTag->tag, "TesseractRegionalContact") == 0 ||
-                                                         strcmp(nameTag->tag, "TesseractPartyDialogue") == 0))) {
+        if (IsRecruitLabel(*nameTag) || IsPartyDialogue(*nameTag) ||
+            (nameTag->tag && (strcmp(nameTag->tag, "TesseractZoraRole") == 0 ||
+                              strcmp(nameTag->tag, "TesseractRegionalContact") == 0))) {
             labelBottom = partyLabels.Place(screenX + offsetX * unitsX, halfTagWidth, tagHeight, labelBottom,
                                              insetTop, insetBottom);
         }
@@ -245,8 +253,7 @@ static void DrawNameTag(PlayState* play, NameTag* nameTag, PartyLabelLayout& par
 
         // Keep the uncustomized actor bar beside the name, above the effect and the targeting triangles.
         const auto& target = play->actorCtx.targetCtx;
-        if (target.targetedActor && nameTag->actor->category == ACTORCAT_ENEMY &&
-            nameTag->tag && strcmp(nameTag->tag, "TesseractPack") == 0 &&
+        if (isPack && target.targetedActor && nameTag->actor->category == ACTORCAT_ENEMY &&
             CVarGetInteger(CVAR_ENHANCEMENT("EnemyHealthBar"), 0) &&
             CVarGetInteger(CVAR_COSMETIC("HUD.EnemyHealthBar.PosType"), ENEMYHEALTH_ANCHOR_ACTOR) == ENEMYHEALTH_ANCHOR_ACTOR &&
             !CVarGetInteger(CVAR_COSMETIC("HUD.EnemyHealthBar.PosX"), 0) &&
@@ -273,8 +280,17 @@ static void DrawNameTag(PlayState* play, NameTag* nameTag, PartyLabelLayout& par
                     nameTag->barX = left + row - 44.0f;
                     nameTag->barY = bottom - tagHeight - lift + 6.0f;
                     nameTag->barFrame = play->state.frames;
+                    // Match the stock bar's slide in Interface_DrawEnemyHealthBar. Layout uses unmirrored X.
+                    if (target.unk_48 && target.unk_44 < 500.0f) {
+                        const float slide = std::max(0.0f, target.unk_44 - 120.0f) * 0.5f;
+                        partyLabels.Reserve(sign * nameTag->barX, 40.0f, 12.0f, nameTag->barY + 6.0f - slide);
+                    }
                 }
             }
+        }
+        // Fitting the bar can move the two-line tag on both axes.
+        if (isPack && alpha > 0.0f) {
+            partyLabels.Reserve(screenX + offsetX * unitsX, halfTagWidth, tagHeight, screenY - offsetY * unitsY);
         }
     }
 
@@ -356,8 +372,7 @@ void DrawNameTags() {
     PartyLabelLayout partyLabels;
     partyLabels.hasObjective = std::any_of(nameTags.begin(), nameTags.end(), IsRecruitLabel);
 
-    // Add all the name tags
-    for (auto& nameTag : nameTags) {
+    auto draw = [&](NameTag& nameTag) {
         // Toggle ZBuffer mode based on last state and next tag
         if (zbufferEnabled == nameTag.noZBuffer) {
             if (nameTag.noZBuffer) {
@@ -370,6 +385,14 @@ void DrawNameTags() {
         }
 
         DrawNameTag(gPlayState, &nameTag, partyLabels);
+    };
+
+    // Keep the world tags in depth order. Place party warnings once the enemy and bar bounds are known.
+    for (auto& nameTag : nameTags) {
+        if (!IsPartyDialogue(nameTag)) draw(nameTag);
+    }
+    for (auto& nameTag : nameTags) {
+        if (IsPartyDialogue(nameTag)) draw(nameTag);
     }
 
     // End the display list buffer
