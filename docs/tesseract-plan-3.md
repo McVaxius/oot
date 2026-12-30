@@ -700,6 +700,12 @@ In a head-on fight, ordinary party spacing kept the decoy too close to Link’s 
 
 In separate Spirit Temple fights, Impa and Sheik each earned 16 Power while Link remained at 128 HP. Watch Impa extend her arm, draw the sword sideways and recover. Sheik’s view at 0:05.7 is partial because the edge of the frame hides some of the turn. Young Zelda earned no Smoke Screen credit in either Spirit Temple setup. All three earlier Forest Temple attempts on this build ended at zero.
 
+#### Young Zelda’s Feint Strike
+
+[Earlier follow-ups, Zelda at 0:17](tesseract-milestone3/05a-Feint-follow-ups.mp4) · [New Feint Strike](tesseract-milestone3/05d-Feint-Strike.mp4) · [Impact](tesseract-milestone3/Stills/05d-Feint-Strike-m158right.png)
+
+Previously the short turn was easier to see than the sword. Build `a5fe8e353` gives young Zelda a fitted right-arm sweep and recovery over eight ticks. The hit still starts immediately. In the Forest Temple retake, watch Zelda on the left as the Stalfos raises its sword. Link hides the precise tip contact, but the blade extension, sweep, recoil and recovery are visible. Two takes recorded 12 Power each. The original camera setup produced no hit on the new build.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
