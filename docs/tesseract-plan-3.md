@@ -322,6 +322,10 @@ All views used Classic mode on Windows source `bf94b230b`. The [individual recor
 
 The Kakariko guest house changes with the story. [The foreman](tesseract-milestone3/Stills/classic-house-innyoungnight-137-4.jpg) and [Jiro and Shiro](tesseract-milestone3/Stills/classic-house-innyoungnight-137-5.jpg) appear during young Link’s night visit. Separate adult saves show [Talon asleep](tesseract-milestone3/Stills/classic-house-innadultnight-137-5.jpg) and [Talon awake](tesseract-milestone3/Stills/classic-house-innadult-137-4.jpg). The wake-up event flag controls that change. The two houses add 20 readable contexts, including clearer views of the cook and the foreman.
 
+#### Before the Forest Medallion
+
+With adult Link and the medallion still missing, the third brother [sits by the fire](tesseract-milestone3/Stills/classic-house-beforeadult-139-0.jpg) both day and night. With the medallion he [stands by the entrance](tesseract-milestone3/Stills/classic-house-brosadult-137-0.jpg). The game selects two different placements of the same boy. In Kakariko a separate angle shows the [night guest in red](tesseract-milestone3/Stills/classic-house-benchadultnight-139-10.jpg) on the bench by the door.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
