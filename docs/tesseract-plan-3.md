@@ -281,6 +281,17 @@ Compare [Saria in the tree house](tesseract-milestone3/Stills/classic-saria-at-n
 
 The [child bazaar](tesseract-milestone3/Stills/classic-bazaar-child-night-2.jpg) and [Market potion shop](tesseract-milestone3/Stills/classic-medicine-market-night-0.jpg) each show a customer and a merchant in one visit. The [mask salesman](tesseract-milestone3/Stills/classic-masks-at-night-6.jpg) gets a close greeting. The [bowling attendant](tesseract-milestone3/Stills/classic-bowling-at-night-4.jpg) remains too distant for a clear face check. These staged Classic visits on `bf94b230b` test the actors inside each room. They do not establish normal shop opening hours.
 
+#### House of Skulltula at two stages of the curse
+
+Seven Classic visits on Windows build `bf94b230b` used separate saves with zero or 100 tokens. The father hangs over the central aisle while cursed. After the curse lifts, he stands on the boards and turns toward Link. The son in the near right bay wears a green tunic. A closer angle completes his daytime view with young Link. The [earlier view](tesseract-milestone3/Stills/classic-family-right.jpg) remains in the record.
+
+| View | Young Link by day | Young Link at night | Adult Link by day | Adult Link at night |
+| --- | --- | --- | --- | --- |
+| Cursed father | [Earlier visit](tesseract-milestone3/Stills/classic-spider-talk.jpg) | [Dialogue](tesseract-milestone3/Stills/classic-family-curseyoungnight-7.jpg) | [Approach](tesseract-milestone3/Stills/classic-family-curseadult-4.jpg) | [Dialogue](tesseract-milestone3/Stills/classic-family-curseadultnight-7.jpg) |
+| Freed son in the near right bay | [Stance](tesseract-milestone3/Stills/classic-family-rightyoung-6.jpg) | [Stance](tesseract-milestone3/Stills/classic-family-rightyoungnight-6.jpg) | [Approach](tesseract-milestone3/Stills/classic-family-rightadult-6.jpg) | [Dialogue](tesseract-milestone3/Stills/classic-family-rightadultnight-9.jpg) |
+
+[Young Link passing the freed father](tesseract-milestone3/Stills/classic-family-rightyoung-4.jpg) completes the daytime comparison. Each save stayed byte-identical through exit. The dialogue shows a reward offer. We did not test collecting it.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
