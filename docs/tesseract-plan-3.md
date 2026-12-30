@@ -1632,6 +1632,16 @@ Seven separate campaign saves on the same build show 15 appearances. Each guide 
 
 The route attacker’s skull and limbs are visible beside each guide. The overlapping bodies obscure the point of contact. Both sparring visits end before a result.
 
+#### The scientist and the Freezard
+
+[Watch the Ice Cavern comparison](tesseract-milestone3/08n-Protection-in-the-Ice-Cavern.mp4) · [Quick Ward](tesseract-milestone3/Stills/08n-Protection-in-the-Ice-Cavern-m596fast.png) · [Lakeside Ward with Rauru present](tesseract-milestone3/Stills/08n-Protection-in-the-Ice-Cavern-m600lake.png)
+
+Watch the scientist on the right draw his hands in. A pale arc travels toward Link. On both sides the Freezard turns to face Link and freezes him. **Link keeps two extra HP** in the protected run. The numbers below each view are the totals after saving, including the continuing freeze damage. They do not measure the first hit in isolation.
+
+These Windows visits on `f7bc858b7` start with adult Link at 320 HP in room 8. The left view has the scientist’s gambits off. Each right view enables one ward. No one attacks the Freezard. The scientist gains 16 Power in each protected run and none in the controls. The [protection code](../soh/soh/Enhancements/Tesseract/Companions.cpp) credits the scientist when resistance reduces actual damage.
+
+The solo comparisons end at 299 and 301 HP. The longer Lakeside Ward comparison ends at 292 and 294. Rauru takes no damage on either side. Quick Ward uses the base unlocks. The other comparisons have Mastery enabled in the test saves. These close views establish protection for Link. Extra reach, coverage of a second recipient, exact timing and the Burst remain open.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
