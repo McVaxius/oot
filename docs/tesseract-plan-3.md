@@ -1064,7 +1064,7 @@ At the upper entrance, the Goron rolls out of his crouch as Link approaches. The
 
 ### Campaign appearances already on camera
 
-The campaign inventory has 224 entries. The recordings and screenshots show **101 of 224 (45.1%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. These are separate from the Classic placements.
+The campaign inventory has 224 entries. The recordings and screenshots show **147 of 224 (65.6%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. These are separate from the Classic placements.
 
 | Cases | What you can see |
 | --- | --- |
@@ -1229,6 +1229,37 @@ These first conversations on `e68a6abd8` show the clues players get before recru
 In Kokiri Forest, compare the [gate patrol](tesseract-milestone3/Stills/campaign-mido.jpg) with the [shield lesson](tesseract-milestone3/Stills/campaign-practice.jpg). In the Lost Woods, [Fado’s clue](tesseract-milestone3/Stills/campaign-fado.jpg) mentions a mushroom. The other three views show [the young defender’s course](tesseract-milestone3/Stills/campaign-darunias-son.jpg), [a rider’s challenge](tesseract-milestone3/Stills/campaign-rolling-goron.jpg) and [the missing shop shipment](tesseract-milestone3/Stills/campaign-shopkeeper.jpg).
 
 The catalog lists 36 general recruitment entries and 29 specific notices or reports from [RecruitDesert.cpp](../soh/soh/Enhancements/Tesseract/RecruitDesert.cpp). Twelve recruits appear in both lists. A single first notice earns one observation. The overall denominator stays at 224.
+
+### Finding a second clue
+
+These visits used separate Windows saves on `e68a6abd8`. We set the quest step before each visit to compare what appears at each stage. The views show the in-game prompts and characters. They do not establish a continuous playthrough.
+
+* **Lon Lon Ranch** · [Talon’s delivery](tesseract-milestone3/Stills/campaign-talon.jpg) is separate from Malon’s search. The [east horse](tesseract-milestone3/Stills/campaign-east-horse.jpg) stands by the house. The [west horse](tesseract-milestone3/Stills/campaign-west-horse.jpg) stands by the outer wall. Both carry the “Lost horse” label.
+* **Water** · Young Link can read the [expanded diving challenge](tesseract-milestone3/Stills/campaign-diving-challenge.jpg) next to the instructor. In the Water Temple, the [spillway note](tesseract-milestone3/Stills/campaign-spillway-clue.jpg) points north along the west ledge.
+* **Lost Woods** · Compare [the song request](tesseract-milestone3/Stills/campaign-woods-song.jpg) with [the token returned](tesseract-milestone3/Stills/campaign-token.jpg). The [join message](tesseract-milestone3/Stills/campaign-skull-kid-joins.jpg) confirms the result of the second conversation.
+* **Field and forest** · The [old traveler](tesseract-milestone3/Stills/campaign-old-traveler.jpg) sends young Link toward the mountain and river. The [family’s favor](tesseract-milestone3/Stills/campaign-family-favor.jpg) starts a search in the graveyard. A [salute](tesseract-milestone3/Stills/campaign-salute.jpg) begins a separate challenge in a cleared Forest Temple room.
+* **Gerudo trials** · The [watchpost](tesseract-milestone3/Stills/campaign-watchpost.jpg) offers an honor match. The [archery notice](tesseract-milestone3/Stills/campaign-archery.jpg) asks for 1,600 points. The [Training Ground](tesseract-milestone3/Stills/campaign-training.jpg) directs Link beyond the locked doors.
+* **Village and lake** · The [repair crew](tesseract-milestone3/Stills/campaign-timber.jpg) needs another bundle of timber. The [bird keeper](tesseract-milestone3/Stills/campaign-stray.jpg) has another stray. A [light in the graveyard](tesseract-milestone3/Stills/campaign-graveyard.jpg) and a [lab test](tesseract-milestone3/Stills/campaign-lab.jpg) follow earlier story events.
+
+### People under attack
+
+[Garden scout](tesseract-milestone3/Stills/campaign-garden-scout.jpg) · [Dock diver](tesseract-milestone3/Stills/campaign-dock-diver.jpg) · [Night watch](tesseract-milestone3/Stills/campaign-crypt-watch.jpg) · [Carter at the loading bay](tesseract-milestone3/Stills/campaign-loading-bay.jpg)
+
+The in-game look camera separates Link from the people under attack. Both attackers are visible on opposite sides of the carter. The other side views overlap the attackers. A second angle separates the two skeletons in [the garden](tesseract-milestone3/Stills/campaign-two-in-garden.jpg), at [the dock](tesseract-milestone3/Stills/campaign-two-at-dock.jpg) and in [the crypt](tesseract-milestone3/Stills/campaign-two-in-crypt.jpg). The dock is especially tight. The camera cuts off the tops of the skulls, but both rib cages and the diver between them are visible. No rescue outcome is counted.
+
+### Reports and rewards
+
+The [summit marker](tesseract-milestone3/Stills/campaign-summit-mark.jpg) stands beside the owl. Speaking from this position opened the owl’s own dialogue. The board is visible, but its text is still unverified. The [river marker](tesseract-milestone3/Stills/campaign-river-mark.jpg) sends Link back to Hyrule Field. [The final report](tesseract-milestone3/Stills/campaign-flight-report.jpg) offers a warning when enemies approach.
+
+[The lantern](tesseract-milestone3/Stills/campaign-lantern.jpg) gives Link a light to follow in the Wasteland. Compare the [watchman’s disappearance](tesseract-milestone3/Stills/campaign-watchman.jpg) with [his return](tesseract-milestone3/Stills/campaign-watch-report.jpg). The [family report](tesseract-milestone3/Stills/campaign-family-report.jpg) offers help watching for snares.
+
+At the archery range, [1,600 points](tesseract-milestone3/Stills/campaign-range-result.jpg) open a match on foot. The [final range report](tesseract-milestone3/Stills/campaign-range-report.jpg) refers to the second match. Separate saves show the final conversations at the [watchpost](tesseract-milestone3/Stills/campaign-watchpost-report.jpg), in the [Training Ground](tesseract-milestone3/Stills/campaign-training-report.jpg) and after the [Forest Temple duel](tesseract-milestone3/Stills/campaign-duel-report.jpg). These views verify the text at the indicated steps. They do not score the matches.
+
+### Meeting a guide
+
+[Token trail](tesseract-milestone3/Stills/campaign-token-contact.jpg) · [Follow the glimmer](tesseract-milestone3/Stills/campaign-token-guide.jpg) · [Watchman’s route](tesseract-milestone3/Stills/campaign-patrol-contact.jpg) · [Follow the patrol](tesseract-milestone3/Stills/campaign-patrol-guide.jpg)
+
+In both cases, the speaker faces Link. The guide then moves off with the “Follow” prompt. Another [guard explains the flight](tesseract-milestone3/Stills/campaign-flight-contact.jpg) near the entrance to the woods. The original owl interrupts with its own dialogue, so only the guard counts for this visit.
 
 #### Reproduce the counts
 

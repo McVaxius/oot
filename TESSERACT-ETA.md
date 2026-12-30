@@ -33,9 +33,9 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
 | Readable stock story contexts | 470 / 2,540 | 18.50% |
 | Authored placements represented by those views | 236 / 1,091 | 21.63% |
-| [Campaign appearances confirmed](docs/tesseract-plan-3.md#campaign-appearances-already-on-camera) | 101 / 224 | 45.1% |
+| [Campaign appearances confirmed](docs/tesseract-plan-3.md#campaign-appearances-already-on-camera) | 147 / 224 | 65.6% |
 
-**Remaining work** · Of the 649 actions, only Biggoron’s Guard Sweep still needs a first review and 226 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. Finish the stock story review and check the remaining 123 campaign appearances. The remaining special setups make a finish date uncertain.
+**Remaining work** · Of the 649 actions, only Biggoron’s Guard Sweep still needs a first review and 226 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. Finish the stock story review and check the remaining 77 campaign appearances. The remaining special setups make a finish date uncertain.
 
 **Equipment review complete** · The [first 120 visits](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts. The [next 300 visits](docs/tesseract-plan-3.md#comparing-gear-during-the-turn) added 840 and covered the remaining legal pairs. We checked all eight slots after saving. Of those 840 views, 819 showed movement clearly. Follow-up views showed [Navi in flight](docs/tesseract-plan-3.md#following-navi-above-the-party) in all 20 obscured cases and confirmed the [fix for Link’s tunic](docs/tesseract-plan-3.md#link-beside-skull-kid). The exact totals are for reference. Three or more specific items together or a particular combat pose can still expose a visual problem.
 
