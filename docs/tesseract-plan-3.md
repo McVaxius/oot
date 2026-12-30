@@ -784,6 +784,12 @@ Both runs use level 100 and the Deku Shield. Watch the gap between Linkle and th
 
 Young Linkle catches the leap on her Deku Shield, steps forward and strikes the landing Tektite. The shield flashes at about 2 seconds and the sword connects about a second later. She finishes at 28 Power with no HP spent. This level 100 run completes the four [Shield Counter](#shield-counter) views. The hit emptied the bar, so its exact damage bonus remains unmeasured. The level 9 and 10 controls blocked the leap but missed the reply.
 
+#### Granny and the Wound Collector
+
+[Watch the four cures](tesseract-milestone3/05t-Granny-and-the-Wound-Collector.mp4) in Jabu-Jabu’s Belly, room 9, on OTESS 14104. Each run gave Granny one gambit and adult Link was the only patient. After the sting, Granny turns, reaches out and sends green lights toward Link. Her personal Herbal Reserve spent 6 Mana and ended at 16 Power with Link at 307 HP. The automatic Burst spent all 100 Power and no Mana. Link finished at 319 HP.
+
+Shared Antidote and Herbal Stores each spent 6 Mana. Link and the warning text obscure part of both casts, so those views remain partial. The footage does not establish a cure for multiple allies. Distant Antidote and Quick Mixture did not trigger.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
