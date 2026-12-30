@@ -2,11 +2,11 @@
 
 ## Milestone 3 · December 30, 2026
 
-[Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52779831882) passed for `76b550993`. See [the Kokiri brother’s punch](docs/tesseract-plan-3.md#the-kokiri-brothers-punch), [the lake and Shadow Temple](docs/tesseract-plan-3.md#an-opening-at-the-lake-and-two-ways-to-stop-a-like-like) and [Nabooru’s guards](docs/tesseract-plan-3.md#two-upgraded-guards).
+[Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52794976247) passed for `f7bc858b7`. See [King Zora’s guard](docs/tesseract-plan-3.md#king-zora-raises-his-guard) and [Fado’s two-handed cast](docs/tesseract-plan-3.md#fado-casts-with-both-hands).
 
 **Milestone 3 is open.** The [individual audit](docs/tesseract-plan-3.md#individual-verification-plan) now covers movement and Basic attacks for all 59 forms, plus the agreed equipment review. Special actions and story appearances remain open. [Watch the before-and-after comparisons](docs/tesseract-plan-3.md#movement-and-combat-comparisons). Start with the two carpenters. Both stand, step and turn. The Gorons walk at low speed and roll to catch up. Allies choose their own attacks and Bursts through Tactics.
 
-**[Download v0.0.0.11 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.11)** · The Know-It-All Brother now brings his fists forward before striking. The preview also includes [Impa’s counter](docs/tesseract-plan-3.md#impas-thrust-counter) and [the clearer Rumors and job directions](docs/tesseract-plan-3.md#finding-the-next-quest-step).
+**[Download v0.0.0.12 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.12)** · King Zora raises his hands in front of the mantle. Fado now reaches forward before the shot. Allies no longer gain hit Power when a Stalfos ignores their seeds.
 
 In the Temple of Time, young Linkle traveled with Epona on Windows and adult Linkle traveled with her on Linux. Both pause saves reopened byte-for-byte unchanged in a new process (Windows 89,106 bytes, Linux 89,148 bytes). The Linux check used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
 
@@ -19,11 +19,11 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | README gameplay gallery | Published in the development branch | 100% |
 | Forms with a readable movement view | 59 / 59 | 100% |
 | Readable Basic attacks | 59 / 59 | 100% |
-| Readable Signature techniques | 49 / 55 | 89.1% |
-| Readable automatic ally Bursts | 44 / 55 | 80.0% |
+| Readable Signature techniques | 50 / 55 | 90.9% |
+| Readable automatic ally Bursts | 45 / 55 | 81.8% |
 | Readable player Bursts | 4 / 4 | 100% |
 | Endgame actions reviewed | 649 / 649 | 100% |
-| Endgame actions with a readable result | 490 / 649 | 75.5% |
+| Endgame actions with a readable result | 504 / 649 | 77.7% |
 | Additional loadouts checked in motion and after saving | 840 / 840 | 100% |
 | Legal two-slot combinations recorded by form | 12,333 / 12,333 | 100% |
 | Forms with every exact starting loadout recorded (reference) | 35 / 59 | 59.3% |
@@ -31,11 +31,11 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
-| Readable stock story contexts | 620 / 2,540 | 24.41% |
-| Authored placements represented by those views | 274 / 1,091 | 25.11% |
-| [Campaign appearances confirmed](docs/tesseract-plan-3.md#campaign-appearances-already-on-camera) | 159 / 224 | 71.0% |
+| Readable stock story contexts | 642 / 2,540 | 25.28% |
+| Authored placements represented by those views | 296 / 1,091 | 27.13% |
+| [Campaign appearances confirmed](docs/tesseract-plan-3.md#campaign-appearances-already-on-camera) | 166 / 224 | 74.1% |
 
-**Remaining work** · The first review covers all 649 endgame actions. The [Kokiri comparison](docs/tesseract-plan-3.md#the-kokiri-brothers-punch) shows the forward punch on the lakeshore. Link and the Stalfos sword obscure Quick Strike. [Fourteen lakeside views](docs/tesseract-plan-3.md#lake-hylia-from-the-side) show the Business Scrub’s shots, Epona’s forefeet and the difference between a stun and a damaging hit. [The sword cut and the stun](docs/tesseract-plan-3.md#a-sword-cut-and-a-stun) show two more attacks. The remaining 159 actions need better evidence, including [Biggoron’s Guard Sweep](docs/tesseract-plan-3.md#guard-sweep-in-the-tower). Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. The [castle and altar views](docs/tesseract-plan-3.md#the-six-barriers-and-the-tower) cover the active seals and the three stones. [The courier, the watchman and the duel](docs/tesseract-plan-3.md#the-courier-the-patrol-and-the-duel) add twelve appearances. Finish the stock story review and check the remaining 65 campaign appearances. The remaining special setups make a finish date uncertain.
+**Remaining work** · The first review covers all 649 endgame actions. The [Kokiri comparison](docs/tesseract-plan-3.md#the-kokiri-brothers-punch) shows the forward punch on the lakeshore. [Fourteen lakeside views](docs/tesseract-plan-3.md#lake-hylia-from-the-side) show the Business Scrub’s shots, Epona’s forefeet and the difference between a stun and a damaging hit. [The sword cut and the stun](docs/tesseract-plan-3.md#a-sword-cut-and-a-stun) show two more attacks. [Royal Stand](docs/tesseract-plan-3.md#king-zora-raises-his-guard) and [Fado’s casts](docs/tesseract-plan-3.md#fado-casts-with-both-hands) made the hands easier to follow. [Three Quick Strikes](docs/tesseract-plan-3.md#quick-strike-against-a-downward-slash) bring the total to 504 readable actions. The remaining 145 need better evidence, including [Biggoron’s Guard Sweep](docs/tesseract-plan-3.md#guard-sweep-in-the-tower). Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. The [castle and altar views](docs/tesseract-plan-3.md#the-six-barriers-and-the-tower) cover the active seals and the three stones. [The courier, the watchman and the duel](docs/tesseract-plan-3.md#the-courier-the-patrol-and-the-duel) add twelve appearances. Finish the stock story review and check the remaining 58 campaign appearances. The remaining special setups make a finish date uncertain.
 
 **Equipment review complete** · The [first 120 visits](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts. The [next 300 visits](docs/tesseract-plan-3.md#comparing-gear-during-the-turn) added 840 and covered the remaining legal pairs. We checked all eight slots after saving. Of those 840 views, 819 showed movement clearly. Follow-up views showed [Navi in flight](docs/tesseract-plan-3.md#following-navi-above-the-party) in all 20 obscured cases and confirmed the [fix for Link’s tunic](docs/tesseract-plan-3.md#link-beside-skull-kid). The exact totals are for reference. Three or more specific items together or a particular combat pose can still expose a visual problem.
 

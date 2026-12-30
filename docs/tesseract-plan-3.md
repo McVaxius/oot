@@ -1064,7 +1064,7 @@ At the upper entrance, the Goron rolls out of his crouch as Link approaches. The
 
 ### Campaign appearances already on camera
 
-The campaign inventory has 224 entries. The recordings and screenshots show **159 of 224 (71.0%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. These are separate from the Classic placements.
+The campaign inventory has 224 entries. The recordings and screenshots show **166 of 224 (74.1%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. [The Business Scrub’s trade route](#the-business-scrubs-trade-route) adds seven. These are separate from the Classic placements.
 
 | Cases | What you can see |
 | --- | --- |
@@ -1274,6 +1274,14 @@ These Windows captures on `76b550993` show twelve more campaign appearances. Sep
 | Finish the watch | [The watchman asks young Link for help](tesseract-milestone3/Stills/campaign-watch-defense.jpg) | [Watchman and attacker at the drawbridge](tesseract-milestone3/Stills/campaign-watch-attack.jpg) |
 | Salute and duel | [The armored instructor explains the counter](tesseract-milestone3/Stills/campaign-duel-salute.jpg) | [The Stalfos raises its sword](tesseract-milestone3/Stills/campaign-duel-foe.jpg) |
 
+### The Business Scrub’s trade route
+
+Two potion sellers defend the stall. Adult Link stood close enough to keep both underground, drew the Megaton Hammer and struck the ground. Both became merchants. Link could then read the [closed route notice](tesseract-milestone3/Stills/campaign-scrub-notice.jpg) between them.
+
+The recruit wears orange leaves. Compare the [route instructions](tesseract-milestone3/Stills/campaign-scrub-contact.jpg) with the [moving guide](tesseract-milestone3/Stills/campaign-scrub-follow.jpg). On the next step, the Scrub [asks for protection](tesseract-milestone3/Stills/campaign-scrub-protect.jpg). The [attacker behind the guide](tesseract-milestone3/Stills/campaign-scrub-route.jpg) is partly hidden, but its skull, raised sword arm and label are visible as the guard counter falls.
+
+The [report](tesseract-milestone3/Stills/campaign-scrub-report.jpg) and [joining message](tesseract-milestone3/Stills/campaign-scrub-joins.jpg) show the last step. These seven appearances used separate Windows saves on `76b550993`. They cover each displayed role without claiming an uninterrupted escort or defense win.
+
 #### Holding the line
 
 [Watch three guard techniques at normal speed](tesseract-milestone3/07u-Holding-the-line.mp4) on `e68a6abd8`. Each companion had one enabled gambit. Link moved and locked on without attacking.
@@ -1471,6 +1479,104 @@ The [Business Scrub](tesseract-milestone3/Stills/08h-Lake-gambits-m530aim.png) t
 | 5.7 s | [Quick Strike](tesseract-milestone3/Stills/08i-Cut-and-stun-m522hooklt.png) | The Fishing Pond Owner draws his arm back and casts. The Stalfos freezes mid-swing and turns blue. Its health bar stays full and the owner earns no Power. |
 
 The camera crops the owner’s feet. His casting arm and the Stalfos reaction are both visible.
+
+#### King Zora raises his guard
+
+[Compare Royal Stand in motion](tesseract-milestone3/Gameplay/king-zora-stand.webp) · [Before](tesseract-milestone3/Stills/king-zora-stand-before.png) · [After](tesseract-milestone3/Stills/king-zora-stand-after.png)
+
+His hands used to disappear behind the mantle. He now brings both hands up in front of it, leans into the stance and lowers them as the guard expires. The mantle still hides his upper arms. A first attempt that only turned his wrists was hard to see.
+
+[Watch ten guard actions](tesseract-milestone3/08j-Royal-Stand.mp4). Each visit used one enabled gambit. The actions share a pose. The recording shows when the guard goes up and comes down. It does not measure differences in reach or count every protected ally.
+
+| Start | Action | What to watch |
+| --- | --- | --- |
+| 0.0 s | [Royal Stand](tesseract-milestone3/Stills/08j-Royal-Stand-m540front.png) | Look for the hands coming up together above the hem. |
+| 5.7 s | [Quick Stand](tesseract-milestone3/Stills/08j-Royal-Stand-m540quick.png) | Follow the quick lift and the slow return to his sides. |
+| 11.4 s | [Wide Stand](tesseract-milestone3/Stills/08j-Royal-Stand-m545wide.png) | Watch the hand by the gold trim as the guard goes up. |
+| 17.1 s | [Reach of the Throne](tesseract-milestone3/Stills/08j-Royal-Stand-m546reach.png) | Watch the close hand rise above the cape trim. |
+| 22.8 s | [Quick Reguard](tesseract-milestone3/Stills/08j-Royal-Stand-m545reguard.png) | Watch the hands rise again after he drops the guard. |
+| 28.5 s | [Guard the Line](tesseract-milestone3/Stills/08j-Royal-Stand-m545line.png) | Watch his arms set, relax and rise again. |
+| 34.2 s | [Royal Escort](tesseract-milestone3/Stills/08j-Royal-Stand-m545escort.png) | Look above the gold trim, then watch him pivot. |
+| 39.9 s | [Steadfast Stand](tesseract-milestone3/Stills/08j-Royal-Stand-m546steady.png) | His hands stay up across the long pause before the jump. |
+| 45.6 s | [Domain Defense](tesseract-milestone3/Stills/08j-Royal-Stand-m546domain.png) | Watch the lift, hold and pivot back toward Link. |
+| 51.3 s | [Royal Bulwark](tesseract-milestone3/Stills/08j-Royal-Stand-m540royal.png) | The longer guard stays up through the start of the jump. |
+
+Eight ordinary actions earned Power from interceptions. Quick Reguard raised the hands and spent mana, but the save showed no Power gain. It remains partial. Royal Bulwark spent all 100 Power and held the longer stance. The recording shows its activation without isolating an individual block.
+
+#### Fado casts with both hands
+
+[Compare Improved Attack in motion](tesseract-milestone3/Gameplay/fado-cast.webp) · [Before](tesseract-milestone3/Stills/fado-cast-before.png) · [After](tesseract-milestone3/Stills/fado-cast-after.png)
+
+Fado previously kept her hands behind her back as the shot left. She now gathers both hands in front and leads with her right palm. [Watch two casts from opposite sides](tesseract-milestone3/08k-Fado.mp4). Both break the shell and earn 12 Power.
+
+| Start | Action | What to watch |
+| --- | --- | --- |
+| 0.0 s | [Improved Attack](tesseract-milestone3/Stills/08k-Fado-m548cast.png) | Watch both hands gather, then the palm nearest the shell. |
+| 5.7 s | [Mastered Attack](tesseract-milestone3/Stills/08k-Fado-m548fado.png) | From the other side, watch her hands open before the flash. |
+
+The comparisons start on Windows build `76b550993`. The King Zora recording uses the guard change in `bc9d62b39` before the separate Fado edit. Fado’s recording uses both changes. Neither edit changes the attack timer, collision or gambit selection.
+
+#### Quick Strike against a downward slash
+
+[Watch three Quick Strikes](tesseract-milestone3/08l-Quick-Strike.mp4) in the Spirit Temple. Each ally had one enabled gambit, **Enemy in reach → Nearest → Quick Strike**. A Tektite jumping at Link never opened this attack. Raising the sword for a downward slash did. Link never swung. These are level 100 fighters using the level 10 technique on Windows build `bc9d62b39`.
+
+| Start | Ally | What to watch |
+| --- | --- | --- |
+| 0.0 s | [Know-It-All Brother](tesseract-milestone3/Stills/08l-Quick-Strike-m557punch.png) | His fist extends just before the flash. The Stalfos recoils while Link keeps all his health. |
+| 5.7 s | [Happy Mask Salesman](tesseract-milestone3/Stills/08l-Quick-Strike-m555masklt.png) | Follow the purple sleeve, then the red health bar. Both Link and the Stalfos take a hit. |
+| 11.4 s | [Horseback archery attendant](tesseract-milestone3/Stills/08l-Quick-Strike-m556arrowlt.png) | She brings her hands up and releases. The enemy flashes red as its health bar drops. |
+
+The brother and attendant each earned 12 Power. The salesman earned 24 across two hits in the full encounter.
+
+#### Seeds and hit Power
+
+A Stalfos can shrug off a sling projectile even when the collision table lists one point of damage. The Business Scrub used to earn 24 Power over two such contacts while the enemy bar stayed full. The check now uses the projectile the companion actually released. It preserves contact effects and leaves the enemy’s damage rules alone.
+
+On Windows build `f7bc858b7`, each fight started at zero Power. These are the values in the saves after the fights.
+
+| Ally | Spirit Temple Stalfos | Lake Hylia Blue Tektite |
+| --- | --- | --- |
+| Business Scrub | Quick Strike · 0 | Coordinated Strike · 24 |
+| Skull Kid | Quick Strike · 0 | Coordinated Strike · 24 |
+| Sheik | Basic · 0 | Basic · 48 |
+| Horseback archery attendant | Quick Strike · 36 | Coordinated Strike · 24 |
+
+The Stalfos kept a full bar in the seed cases and lost health to the attendant. The Tektite lost health in all four fights. The tests used different openings because Quick Strike requires a recognized windup. These totals show what each fight awarded. They do not measure damage per shot.
+
+#### Kakariko from the village gates to the rooftops
+
+These [Classic story checks](tesseract-milestone3/story.csv) use Windows build `f7bc858b7` with the campaign off. Each pair shows the same resident from two views. The visits start from prepared Farore’s Wind points. They establish the appearance at that location without testing the route up to it.
+
+| Resident and visit | First view | Second view |
+| --- | --- | --- |
+| Village entrance guard · Young Link by day | [View 1](tesseract-milestone3/Stills/classic-kakariko-west-561-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-west-561-11.jpg) |
+| Village entrance guard · Young Link at night | [View 1](tesseract-milestone3/Stills/classic-kakariko-westnight-561-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-westnight-561-11.jpg) |
+| Cucco Lady · Young Link by day | [View 1](tesseract-milestone3/Stills/classic-kakariko-cucco-562-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-cucco-562-11.jpg) |
+| Cucco Lady · Adult Link by day | [View 1](tesseract-milestone3/Stills/classic-kakariko-cuccoadult-562-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-cuccoadult-562-11.jpg) |
+| Death Mountain gate guard · Young Link by day | [View 1](tesseract-milestone3/Stills/classic-kakariko-gate-564-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-gate-564-11.jpg) |
+| Death Mountain gate guard · Young Link at night | [View 1](tesseract-milestone3/Stills/classic-kakariko-gatenight-564-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-gatenight-564-11.jpg) |
+| Carpenter boss · Young Link by day | [View 1](tesseract-milestone3/Stills/classic-kakariko-foreman-564-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-foreman-564-11.jpg) |
+| Carpenter’s son · Young Link at night | [View 1](tesseract-milestone3/Stills/classic-kakariko-foremannight-564-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-foremannight-564-11.jpg) |
+| Guard at Impa’s house · Young Link at night | [View 1](tesseract-milestone3/Stills/classic-kakariko-impanight-565-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-impanight-565-11.jpg) |
+| Man on the roof · Young Link by day | [View 1](tesseract-milestone3/Stills/classic-kakariko-tiles-567-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-tiles-567-11.jpg) |
+| Man on the roof · Young Link at night | [View 1](tesseract-milestone3/Stills/classic-kakariko-tilesnight-567-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-tilesnight-567-11.jpg) |
+| Man on the roof · Adult Link by day | [View 1](tesseract-milestone3/Stills/classic-kakariko-tilesadult-567-10.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-tilesadult-567-11.jpg) |
+| Man on the roof · Adult Link at night | [View 1](tesseract-milestone3/Stills/classic-kakariko-tilesadultnight-567-10.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-tilesadultnight-567-11.jpg) |
+| Resident by the crates · Adult Link by day | [View 1](tesseract-milestone3/Stills/classic-kakariko-crateadult-568-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-crateadult-568-11.jpg) |
+| Resident by the crates · Adult Link at night | [View 1](tesseract-milestone3/Stills/classic-kakariko-crateadultnight-568-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-crateadultnight-568-11.jpg) |
+| Bearded villager by the scaffolding · Adult Link by day | [View 1](tesseract-milestone3/Stills/classic-kakariko-welladult-568-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-welladult-568-11.jpg) |
+| Dancing couple · Adult Link by day | [View 1](tesseract-milestone3/Stills/classic-kakariko-dancersadult-569-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-dancersadult-569-11.jpg) |
+| Dancing couple · Adult Link at night | [View 1](tesseract-milestone3/Stills/classic-kakariko-dancersadultnight-569-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-dancersadultnight-569-11.jpg) |
+| Gold Skulltula above the roof · Adult Link at night | [View 1](tesseract-milestone3/Stills/classic-kakariko-beamadultnight-569-8.jpg) | [View 2](tesseract-milestone3/Stills/classic-kakariko-beamadultnight-569-11.jpg) |
+
+At the tree, the carpenter boss stands with his arms folded during the day. His son sits against the trunk at night. On the roof, a side view shows the seated man’s shoes and how he supports himself with his hands. The lower camera hid most of his body.
+
+#### Three brown dogs in the Market
+
+The nighttime camera looks out from the fountain. We matched the running dogs to their paths in the scene data.
+
+* In the [tree view](tesseract-milestone3/Stills/classic-market-dogsnight-566-10.jpg), follow the dog on the boards left of the trunk and the dog on the cobbles to its right. [Half a second later](tesseract-milestone3/Stills/classic-market-dogsnight-566-11.jpg) both have moved away. A third dog enters the lower left.
+* In the [fountain view](tesseract-milestone3/Stills/classic-market-fountainnight-566-10.jpg), that third dog crosses the foreground. [Watch where it lands](tesseract-milestone3/Stills/classic-market-fountainnight-566-11.jpg) while the two smaller figures stay by the houses.
 
 #### Reproduce the counts
 

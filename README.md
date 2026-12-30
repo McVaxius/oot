@@ -4,9 +4,21 @@
 
 Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). Recruit **46 companions** across Hyrule. Take two with you, unlock Navi as a fourth fighter, and decide how each ally responds when a battle goes wrong.
 
-**[Milestone 3 preview · v0.0.0.11](https://github.com/McVaxius/oot/releases/tag/v0.0.0.11)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.11/Ocarina-of-Tesseract-v0.0.0.11-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.11/Ocarina-of-Tesseract-v0.0.0.11-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.12](https://github.com/McVaxius/oot/releases/tag/v0.0.0.12)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.12/Ocarina-of-Tesseract-v0.0.0.12-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.12/Ocarina-of-Tesseract-v0.0.0.12-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**New in this preview** · The Know-It-All Brother now raises his hands, draws back and punches. In this close view of Improved Attack, watch his right fist just before the blue shell flashes. The same gambit runs on both sides.
+**New in this preview** · King Zora and Fado used to keep their hands out of sight right when their gambits fired. Compare the same fights before (left) and after (right).
+
+**King Zora’s Royal Stand** · Watch his hands rise above the gold trim, hold through the jump and drop as his guard ends.
+
+[![King Zora raises both hands in front of his mantle to guard Link.](docs/tesseract-milestone3/Gameplay/king-zora-stand.webp)](docs/tesseract-plan-3.md#king-zora-raises-his-guard)
+
+**Fado’s Improved Attack** · Fado brings both hands together, then opens her right palm as the shot leaves.
+
+[![Fado casts at a Tektite on the lakeshore.](docs/tesseract-milestone3/Gameplay/fado-cast.webp)](docs/tesseract-plan-3.md#fado-casts-with-both-hands)
+
+**Hit Power** · Stalfos shrug off seeds. Allies now [earn no hit Power for those impacts](docs/tesseract-plan-3.md#seeds-and-hit-power). Arrows still work.
+
+**The Know-It-All Brother’s punch** · Watch his right fist just before the blue shell flashes.
 
 [![Before and after at Lake Hylia. On the left the Kokiri keeps his hands behind his back. On the right he punches the Tektite.](docs/tesseract-milestone3/Gameplay/kokiri-brother-punch.webp)](docs/tesseract-plan-3.md#the-kokiri-brothers-punch)
 
@@ -166,8 +178,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.11/Ocarina-of-Tesseract-v0.0.0.11-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.11/Ocarina-of-Tesseract-v0.0.0.11-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.11-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.12/Ocarina-of-Tesseract-v0.0.0.12-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.12/Ocarina-of-Tesseract-v0.0.0.12-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.12-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 
