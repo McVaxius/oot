@@ -2,13 +2,13 @@
 
 ## Milestone 3 · December 30, 2026
 
-[Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52680160341) passed for `be5174c0e`. The [level 24 and 25 comparison](docs/tesseract-plan-3.md#adult-link-after-darunia-breaks-a-guard) shows the extra damage after Darunia opens a guard. [Impa’s Twin Intercept](docs/tesseract-plan-3.md#impas-twin-intercept) still needs a clear view of the second hit. [Kokiri Forest](docs/tesseract-plan-3.md#kokiri-forest-before-and-after-the-forest-temple) adds eight daylight, nighttime and post-temple views across five placements.
+[Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52689142063) passed for `e32b46f32`. [Compare the opening scene](docs/tesseract-plan-3.md#linkle-in-the-opening-scene) before and after the fix for [issue #1](https://github.com/McVaxius/oot/issues/1). Both ages now wear all five tunics with the fitted Linkle face and braids.
 
 **Milestone 3 is open.** The first pass covered shared animation work and selected gameplay checks. The [individual audit](docs/tesseract-plan-3.md#individual-verification-plan) still needs to cover the full roster, actions, equipment combinations and story appearances. [Watch the before-and-after comparisons](docs/tesseract-plan-3.md#movement-and-combat-comparisons). Start with the two carpenters. Both stand, step and turn. The Gorons walk at low speed and roll to catch up. Allies choose their own attacks and Bursts through Tactics.
 
-**[Download v0.0.0.5 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.5)** · [Dampé’s lantern](docs/tesseract-plan-3.md#lantern-diversion-and-regroup-call) comes up before the downswing. [Defensive gambits](docs/tesseract-plan-3.md#drawing-a-stalfos-away-from-a-wounded-ally) can move an ally to the side of a Stalfos. [Young Zelda’s Feint Strike](docs/tesseract-plan-3.md#young-zeldas-feint-strike) now shows a full blade sweep and recovery.
+**[Download v0.0.0.6 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.6)** · Install the whole package so that the executable and Linkle models match. [Dodge Counter](docs/tesseract-plan-3.md#the-return-stroke-after-dodge-counter) now shows the companion raising the blade and finishing the return stroke.
 
-The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52674135034) use `a5fe8e353`. Adult Link and Epona moved through the Temple of Time on both platforms. After saving and restarting, the party was intact and each save was byte-identical. Linux ran from the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
+We tested young Linkle on Windows and adult Linkle on Linux, both in Wayfarer with Epona in the Temple of Time. Each party moved, saved and reopened in a new process. Both saves stayed byte-identical. The Linux test ran from the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
 
 **Gameplay guide delivered.** The [98-second guide](docs/tesseract-milestone3/00l-Campaign-guide.mp4) and [README gallery](README.md#gameplay) show the inventory, all eight equipment slots, a sword swap, the resulting Stats totals, gambits and other campaign features. The [fresh Stats comparison](docs/tesseract-plan-3.md#stats-layout-correction) uses the corrected layout.
 

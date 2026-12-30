@@ -4,9 +4,11 @@
 
 Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). Recruit **46 companions** across Hyrule. Take two with you, unlock Navi as a fourth fighter, and decide how each ally responds when a battle goes wrong.
 
-**[Milestone 3 preview · v0.0.0.5](https://github.com/McVaxius/oot/releases/tag/v0.0.0.5)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.5/Ocarina-of-Tesseract-v0.0.0.5-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.5/Ocarina-of-Tesseract-v0.0.0.5-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.6](https://github.com/McVaxius/oot/releases/tag/v0.0.0.6)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.6/Ocarina-of-Tesseract-v0.0.0.6-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.6/Ocarina-of-Tesseract-v0.0.0.6-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**New in this preview** · [Dampé can divert a slash](docs/tesseract-plan-3.md#lantern-diversion-and-regroup-call) before it reaches an ally. [Defensive gambits](docs/tesseract-plan-3.md#drawing-a-stalfos-away-from-a-wounded-ally) let Impa, Sheik and young Zelda move to the side of an attacking Stalfos. Watch [young Zelda’s Feint Strike](docs/tesseract-plan-3.md#young-zeldas-feint-strike) for the new sword sweep and recovery.
+**New in this preview** · Linkle keeps her own face and braids with every tunic, including [Wayfarer in the opening scene](docs/tesseract-plan-3.md#linkle-in-the-opening-scene). The opposite hero now [readies the sword before Dodge Counter](docs/tesseract-plan-3.md#the-return-stroke-after-dodge-counter) and finishes the return stroke.
+
+![Young and adult Linkle wearing Forest, Trail, Wayfarer, Crimson Mantle and Moonweave](docs/tesseract-milestone3/Gameplay/linkle-tunics.webp)
 
 [Gameplay](#gameplay) · [Equipment and stats](#equipment-and-stats) · [Gambits](#gambits) · [Build a party](#build-a-party) · [Campaign rules](#campaign-rules) · [How to play](#how-to-play)
 
@@ -152,8 +154,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.5/Ocarina-of-Tesseract-v0.0.0.5-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.5/Ocarina-of-Tesseract-v0.0.0.5-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.5-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.6/Ocarina-of-Tesseract-v0.0.0.6-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.6/Ocarina-of-Tesseract-v0.0.0.6-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.6-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 
