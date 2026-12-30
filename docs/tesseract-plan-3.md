@@ -316,6 +316,12 @@ In the stable, compare the [end stall](tesseract-milestone3/Stills/classic-ranch
 
 All views used Classic mode on Windows source `bf94b230b`. The [individual records](tesseract-milestone3/story.csv) distinguish each room, age, time and actor.
 
+#### Know-It-All Brothers and Kakariko guests
+
+[Two seats by the hearth](tesseract-milestone3/Stills/classic-house-brosyoung-137-7.jpg) show different poses. The nearer brother keeps his palms down and the farther one sits with folded arms. Both are visible by day and night at both ages. Adult Link has the Forest Medallion in these views.
+
+The Kakariko guest house changes with the story. [The foreman](tesseract-milestone3/Stills/classic-house-innyoungnight-137-4.jpg) and [Jiro and Shiro](tesseract-milestone3/Stills/classic-house-innyoungnight-137-5.jpg) appear during young Link’s night visit. Separate adult saves show [Talon asleep](tesseract-milestone3/Stills/classic-house-innadultnight-137-5.jpg) and [Talon awake](tesseract-milestone3/Stills/classic-house-innadult-137-4.jpg). The wake-up event flag controls that change. The two houses add 20 readable contexts, including clearer views of the cook and the foreman.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
