@@ -966,6 +966,14 @@ All 20 views show the flight path. Individual accessories are harder to distingu
 
 [Before](tesseract-milestone3/Stills/link-skull-kid-before.png) · [After](tesseract-milestone3/Stills/link-skull-kid-after.png) · Watch the companion on the right. In the original visit 184, Skull Kid’s drawing commands turned Link’s green cap and tunic black. Link now sets his own drawing state before the first limb. The party, eight equipment slots per character and route are the same in both clips. The follow-up used the Windows release package built from `9583f2f63`. We saved and reopened the same party in a fresh process.
 
+#### Carpenters and guards in the Thieves’ Hideout
+
+On Windows build `2af937c8b`, we used prepared Classic saves and Farore’s Wind returns to check four carpenters and six guards at both ages, by day and at night. These 40 views cover the characters in their rooms. They leave ordinary access to each room and the rescue sequence untested.
+
+The [east cell](tesseract-milestone3/Stills/classic-hideout-eastcelladultnight-269-4.jpg) shows the carpenter’s moustache between the bars. The [west cell](tesseract-milestone3/Stills/classic-hideout-westcellchild-270-2.jpg) shows his raised arms. In the [lower](tesseract-milestone3/Stills/classic-hideout-lowercelladult-271-7.jpg) and [south](tesseract-milestone3/Stills/classic-hideout-southcellchild-272-7.jpg) cells the wider angle shows the stance. The last three rooms use a prepared state with the cell key collected and the carpenter still waiting.
+
+The guards use a separate save state with all four prisoners free. In the [storeroom](tesseract-milestone3/Stills/classic-hideout-storeroomchildnight-275-5.jpg) the nearer guard walks in front of the pots while the sentry holds her spear at the far end of the table. The [east passage](tesseract-milestone3/Stills/classic-hideout-eastguardadult-274-11.jpg) and [ramp](tesseract-milestone3/Stills/classic-hideout-kitchenadult-276-11.jpg) show the friendly patrols. No pursuit or card award was tested.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

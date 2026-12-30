@@ -31,8 +31,8 @@ We checked adult Linkle in the Temple of Time with Link and Skull Kid on Windows
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
-| Readable stock story contexts | 251 / 2,540 | 9.88% |
-| Authored placements represented by those views | 123 / 1,091 | 11.27% |
+| Readable stock story contexts | 291 / 2,540 | 11.46% |
+| Authored placements represented by those views | 133 / 1,091 | 12.19% |
 
 **Remaining work** · Of the 649 actions, 25 still need a first review and 214 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups make a finish date uncertain.
 
