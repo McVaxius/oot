@@ -470,6 +470,18 @@ At 0:11 in the first reel, Biggoron occupies the second slot. [Ruto raises her a
 
 The following eight clips show the offensive part of Shield Counter and Knight’s Counter. Each hero strikes a raised shield before an incoming slash. The block and reply still need a clear view. The final clip shows [adult Linkle’s Knight’s Recovery](tesseract-milestone3/Stills/04f-Opposite-hero-counters-m72ladyrecover.png). Both young heroes and adult Link gained no Power in their separate recovery tests. Those three cases remain open.
 
+#### Navi’s warnings and marks
+
+[Sixteen encounters with the same two Stalfos](tesseract-milestone3/04g-Navi-warnings-and-marks.mp4) compare the original fairy and the two earned appearances on Windows `75ad0d55a`. [Early Warning](tesseract-milestone3/Stills/04g-Navi-warnings-and-marks-m74nativeearly.png) and [Heavy Warning](tesseract-milestone3/Stills/04g-Navi-warnings-and-marks-m74glowheavy.png) appear while the enemy has its sword raised. Link can still take the hit. All three forms also identified the [weakness to ice](tesseract-milestone3/Stills/04g-Navi-warnings-and-marks-m74wingsinspect.png). Both earned forms showed [Forewarning](tesseract-milestone3/Stills/04g-Navi-warnings-and-marks-m74wingswarn.png).
+
+Focused Mark remains partial. The enemy turns pale, but the reticle overlaps Navi during the cast. Great Fairy Ward cost 6 Mana in each recording. The flight looks much like normal movement, and the shield is difficult to see. With Link as the only potential recipient, neither Wounded Ward nor Fairy Aegis spent Mana. Those attempts earned no credit.
+
+#### Fairy Aegis with a wounded ally
+
+[Compare the three fairy forms](tesseract-milestone3/04h-Fairy-Aegis.mp4) beside Biggoron. Each spent 8 Mana on Fairy Aegis. The two earned forms gained 16 Power. Navi follows Link to the wall, but the advancing Stalfos and the flash at contact obscure the effect. All three views are partial. Biggoron went down in all three fights.
+
+In a separate approach, the original fairy spent 3 Mana on Wounded Ward. The camera turned into Link's face. Neither earned form spent Mana on that action, and changing the approach produced no further Wounded Ward casts. These attempts leave the visual check open.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
