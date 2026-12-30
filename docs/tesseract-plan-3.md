@@ -1722,6 +1722,27 @@ These 49 Classic views come from isolated Windows saves at specific ages, times 
 
 The adult courtyard visits used test saves positioned inside the courtyard. They show how the guards appear there. Normal access from the castle grounds was outside this check.
 
+#### Nabooru blocks and counters
+
+[Watch Mirror Guard at normal speed](tesseract-milestone3/08q-Mirror-Guard.mp4) · [Shield raised before the slash](tesseract-milestone3/Stills/08q-Mirror-Guard-m504shieldrt.png)
+
+Watch the last second. Nabooru steps in front of Link, raises the mirror and cuts back as the Stalfos swings down. The Stalfos flashes red and recoils. Nabooru turns and lowers the blade as the recording ends.
+
+This earlier Forest Temple recording used `e68a6abd8` with only Mirror Guard enabled. Nabooru gained 28 Power, consistent with one block and one return hit. Link overlaps her at contact, so we can’t tell whose body the shield protected. The [two upgraded guards](#two-upgraded-guards) show projectile returns separately.
+
+#### Lake swimmers and dungeon walls
+
+The [Zora by the bank](tesseract-milestone3/Stills/classic-lake-643-0-8-4.jpg) and [the swimmer by the bridge](tesseract-milestone3/Stills/classic-lake-643-1-9-3.jpg) surface at different places in Lake Hylia. The grassy slope and bridge supports distinguish them in daylight and at night.
+
+| Dungeon | Gold Skulltula views |
+| --- | --- |
+| Inside the Deku Tree | [Behind the chest](tesseract-milestone3/Stills/classic-wall-644-shelf-0-2.jpg), [on the stone wall](tesseract-milestone3/Stills/classic-wall-645-stone-2-5.jpg) and [above the pool](tesseract-milestone3/Stills/classic-wall-646-water-1-5.jpg) |
+| Inside Jabu-Jabu | [Above a jellyfish](tesseract-milestone3/Stills/classic-wall-653-far-0-3.jpg) and [on the patterned wall](tesseract-milestone3/Stills/classic-wall-648-east-1-6.jpg) |
+| Forest Temple | [On the courtyard corner](tesseract-milestone3/Stills/classic-wall-649-vine-2-3.jpg) and [above the hanging spider](tesseract-milestone3/Stills/classic-wall-655-corner-0-5.jpg) |
+| Shadow Temple | [Above the chest](tesseract-milestone3/Stills/classic-wall-651-ledge-0-4.jpg) and [by a red rupee](tesseract-milestone3/Stills/classic-wall-652-boat-3-0.jpg) |
+
+The Classic visits used Windows build `9e4a7f509` and separate saves with prepared return positions. Young Link saw both swimmers. Each dungeon placement has views for both ages by day and night. These visits check visibility in the room. They leave normal story access and token collection untested.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
