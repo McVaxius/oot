@@ -490,6 +490,20 @@ In a separate approach, the original fairy spent 3 Mana on Wounded Ward. The cam
 
 [Arrows and mirrors](tesseract-milestone3/04k-Arrows-and-mirrors.mp4) starts with the same level 25 technique as Sheik’s Prepared Needle. The menu calls it Prepared Light Arrow for young Zelda. Watch her raise and lower the bow. Both forms earned 40 Power with this technique and 20 with Caster Interrupt. Mirror Lance earned 28, but the return overlaps Link. Rauru’s last Ward view is the starting point for the shield comparison. All three clips use the Windows build from `75ad0d55a`.
 
+#### Shields and revival
+
+[Rauru’s wards](tesseract-milestone3/04l-Rauru-wards.mp4) now show a gold shield on each protected fighter. Watch [Link at the first fireball](tesseract-milestone3/Stills/04l-Rauru-wards-m80spell.png) and compare the earlier Spirit Temple fights in [04j](tesseract-milestone3/04j-Responses-to-fire.mp4) and [04k](tesseract-milestone3/04k-Arrows-and-mirrors.mp4). Spell Ward and Ward still spent 6 and 9 Mana respectively. Both earned 32 Power.
+
+[Navi’s wards](tesseract-milestone3/04m-Navi-wards.mp4) use blue light. The clearest view of Wounded Ward is [behind Link](tesseract-milestone3/Stills/04m-Navi-wards-m82nativeward.png). The Stalfos blocks the compact form’s cast and much of Fairy Aegis in both upgraded forms. [Great Fairy Ward](tesseract-milestone3/04n-Great-Fairy-Ward.mp4) follows Navi herself. It blends into her usual glow at combat distance in both takes.
+
+[Revive at Lake Hylia](tesseract-milestone3/04r-Revive.mp4) shows [Rauru raising his staff](tesseract-milestone3/Stills/04r-Revive-m92rauru.png), then compact and humanoid Navi. Each used a Downed ally gambit and spent 3 Mana. Biggoron reappeared in pink sparks with 15 of 62 HP and followed Link. The first three Water Temple runs gave the same result in the saves, but the wall and the two fighters filled the camera.
+
+#### Player actions at both ages
+
+[Red Potion](tesseract-milestone3/04o-Red-Potion.mp4) shows the full drink, refill and return to stance in the Temple of Time. Link and Linkle each went from 96 to 320 health at both ages. [Hero’s Sweep](tesseract-milestone3/04p-Hero-Sweep.mp4) opens with both adults cutting the Tektite’s health in half. At the same starting distance both children spent their full meter and missed. Across three further approach tests per child, a close opening cut defeated the target before the spin and two intermediate approaches still missed. Both child sweeps remain partial.
+
+[Focus Shot](tesseract-milestone3/04q-Focus-Shot.mp4) compares two bows and two slingshots. Each shot hit, used one arrow or seed and earned 12 Power. The camera hides recovery, and a direct shot at a stunned target leaves the aim correction unresolved. All seven comparisons from 04l through 04r use Windows build `bf94b230b`.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
