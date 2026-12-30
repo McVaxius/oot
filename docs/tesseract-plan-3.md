@@ -1870,6 +1870,14 @@ Separate Classic saves show young Link’s village by day and at night after Sar
 
 The 16 new views on Windows `4cc90c380` cover 9 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
 
+#### Mido and the village carpenters
+
+[Young Link meets Mido](tesseract-milestone3/Stills/classic-village-772-gate-4.jpg) on the path to the Great Deku Tree. [At night he asks the same question](tesseract-milestone3/Stills/classic-village-772-gatenight-9.jpg). In [Mido’s house](tesseract-milestone3/Stills/classic-village-773-rearadult-3.jpg), look between adult Link and the Kokiri in the foreground. A second Kokiri sits on the back steps, also visible [at night](tesseract-milestone3/Stills/classic-village-773-rearadultnight-9.jpg).
+
+In Kakariko Village, [Jiro in green](tesseract-milestone3/Stills/classic-village-776-square-15.jpg) runs across the square. [Shiro in pink](tesseract-milestone3/Stills/classic-village-776-bottom-2.jpg) passes Link at the foot of the steps. Their routes and trouser colors distinguish the two daytime placements.
+
+The 6 new views on Windows `4cc90c380` cover 4 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
