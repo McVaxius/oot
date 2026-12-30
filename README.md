@@ -4,9 +4,13 @@
 
 Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). Recruit **46 companions** across Hyrule. Take two with you, unlock Navi as a fourth fighter, and decide how each ally responds when a battle goes wrong.
 
-**[Milestone 3 preview · v0.0.0.13](https://github.com/McVaxius/oot/releases/tag/v0.0.0.13)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.13/Ocarina-of-Tesseract-v0.0.0.13-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.13/Ocarina-of-Tesseract-v0.0.0.13-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.14](https://github.com/McVaxius/oot/releases/tag/v0.0.0.14)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.14/Ocarina-of-Tesseract-v0.0.0.14-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.14/Ocarina-of-Tesseract-v0.0.0.14-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**New in this preview** · Find recruitment notices on the customer side of four counters and beside Medigoron’s forge. After freeing King Zora from the red ice, check behind his throne for the supply request. After winning a fishing prize, read the board on the dock twice to start the owner’s survey.
+**New in this preview** · During a dive, the party’s warning moves clear of the Stinger’s name and poison effect. Watch Granny cast an antidote as Link falls. [Compare the lettering before and after](docs/tesseract-plan-3.md#the-warning-during-a-dive).
+
+[![Granny warns Link about the next dive, then green lights travel from her hand to him.](docs/tesseract-milestone3/Gameplay/stinger-warning.webp)](docs/tesseract-plan-3.md#the-warning-during-a-dive)
+
+**Recruitment notices** · Find requests on the customer side of four counters and beside Medigoron’s forge. After freeing King Zora from the red ice, check behind his throne for the supply request. After winning a fishing prize, read the board on the dock twice to start the owner’s survey.
 
 [![Link reads the pond owner’s request for a second catch.](docs/tesseract-milestone3/Gameplay/pond-survey.webp)](docs/tesseract-plan-3.md#recruitment-notices-at-four-counters)
 
@@ -184,8 +188,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.13/Ocarina-of-Tesseract-v0.0.0.13-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.13/Ocarina-of-Tesseract-v0.0.0.13-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.13-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.14/Ocarina-of-Tesseract-v0.0.0.14-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.14/Ocarina-of-Tesseract-v0.0.0.14-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.14-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 

@@ -1772,6 +1772,25 @@ The earlier Herbal Remedy clip lost the gesture behind the enemy text. On Window
 
 Each of the six separate saves used OTESS 14104, one active gambit and a single patient. Each recorded 6 Mana spent and 16 Power gained. The views establish a cure for Link. Maximum range, exact recovery time, healing amount and simultaneous treatment of multiple allies remain unmeasured.
 
+#### The warning during a dive
+
+[Before](tesseract-milestone3/Stills/stinger-warning-before.png) · [After](tesseract-milestone3/Stills/stinger-warning-after.png) · [Watch the dive](tesseract-milestone3/Gameplay/stinger-warning.webp)
+
+The Stinger’s gold description used to run through the party’s warning to block. In `4cc90c380`, the warning waits for the enemy label and its attached health bar to take their final positions for that frame. It can appear above or below them as the Stinger moves.
+
+Two Windows runs in Jabu-Jabu’s Belly used OTESS 14104 with Granny and Link. Both kept the lines separate, including the instant Link took the hit. The 4.9-second clip shows the warning about a second before impact. The panels switch places during the dive and the yellow targeting marker briefly crosses the lettering. The health bar and mirrored layout were checked separately in a layout model. Each native save recorded 6 Mana spent and 16 Power gained. These are repeat checks of two previously counted actions.
+
+#### Behind the gate and above the ivy
+
+| Place | What to watch |
+| --- | --- |
+| Water Temple | In the west chamber, compare the [adult view past the gate](tesseract-milestone3/Stills/classic-wall-689-west-2-2.jpg) with the [closer child view](tesseract-milestone3/Stills/classic-wall-695-westwalk-0-5.jpg). The pale entrance effect still crosses the lower legs. Farther on, look [through the waterfall](tesseract-milestone3/Stills/classic-wall-690-gallery-2-2.jpg). |
+| Forest Temple | On the courtyard ivy, the [nearer skull on the right](tesseract-milestone3/Stills/classic-wall-694-highwall-0-9.jpg) and the [smaller one above and left](tesseract-milestone3/Stills/classic-wall-694-highwall-0-10.jpg) are two distinct placements. The lowest spider already had a record. |
+| Haunted Wasteland | The [gold spider between the two torches](tesseract-milestone3/Stills/classic-wall-696-vault-1-5.jpg) turns against the masonry inside the shelter. |
+| Night visits | Young Link sees the [ladder at Zora’s River](tesseract-milestone3/Stills/classic-wall-699-river-1-5.jpg). Adult Link looks up the [Sacred Forest Meadow wall](tesseract-milestone3/Stills/classic-wall-700-hedge-3-6.jpg). Neither daylight visit showed the spider. |
+
+On Windows build `4cc90c380`, the 28 views use staged arrivals and the normal camera controls. They establish visibility. Reaching the rooms through ordinary progression, defeating the enemies and collecting the tokens remain separate checks. The Graveyard angles showed fences and grass, the Lost Woods camera faced a bank and the Water Temple current carried Link out of view. Those visits earned no credit.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
