@@ -89,6 +89,8 @@ struct Region {
     const char* party;
     const char* contact;
     const char* destination;
+    const char* greeting;
+    const char* request;
     const char* job;
     const char* helped;
     const char* failed;
@@ -99,7 +101,9 @@ constexpr Region regions[] = {
     { SCENE_KOKIRI_FOREST, SCENE_FOREST_TEMPLE, TESS_EVENT_GARDEN_RESCUE, TESS_RECRUIT_MIDO,
       { Good::Red, Good::Stick, Good::Nut },
       "Forest market", "Forest scouts", "Lark, scout captain", "Forest Temple garden",
-      "Help the scout caught at the garden wall.",
+      "We gather Deku sticks and nuts for the stall by Saria's house.",
+      "One of our scouts is trapped in the Forest Temple garden.",
+      "Go down the steps and fight off the monsters by the west wall.",
       "The scout is home and the forest remedies are back in stock.",
       "The scout's pack was lost. Remedies are short until our next delivery.",
       { 0, { 300, 0, 460 }, { 490, 0, 460 }, 0, "Lawn in front of Saria's house" },
@@ -107,7 +111,9 @@ constexpr Region regions[] = {
     { SCENE_LON_LON_RANCH, SCENE_DODONGOS_CAVERN, TESS_EVENT_LOADING_FIGHT, TESS_RECRUIT_TALON,
       { Good::Seed, Good::Red, Good::Nut },
       "Ranch market", "Field carters", "Orin, lead carter", "Dodongo's Cavern loading bay",
-      "Protect the freight delivery in the loading bay.",
+      "We haul supplies from the cavern to the ranch.",
+      "Our cart's under attack in Dodongo's Cavern!",
+      "Head east from the main cavern. Help the carter in the loading bay.",
       "We brought the cart back whole. The ranch stall is stocked again.",
       "The freight was lost. We need more provisions until the next cart.",
       { 0, { 955, 0, -2900 }, { 955, 0, -2705 }, -0x4000, "Yard wall by the stable" },
@@ -115,14 +121,18 @@ constexpr Region regions[] = {
     { SCENE_GORON_CITY, SCENE_FIRE_TEMPLE, TESS_EVENT_FORGE_CACHE, TESS_RECRUIT_MEDIGORON,
       { Good::Bomb, Good::Nut, Good::Red },
       "Mountain market", "Forge crew", "Flint, forge hauler", "Fire Temple forge vault",
-      "Recover the missing shipment after securing the forge vault.",
+      "We carry bombs up here so you can stock up before the trail.",
+      "Our shipment's past the upper west door in the Fire Temple.",
+      "Cross the bridge. Break the seal and defeat both guardians.",
       "The recovered shipment made it to the city. Metalwork supplies are easier to get.",
       "The vault shipment never arrived. We are awaiting replacement supplies.",
       { 3, { -435, 600, 805 }, { -250, 600, 835 }, 0, "Upper ring by the trail entrance" } },
     { SCENE_LAKE_HYLIA, SCENE_WATER_TEMPLE, TESS_EVENT_DOCK_RESCUE, TESS_RECRUIT_ZORA_COURIER,
       { Good::Green, Good::Red, Good::Arrow },
       "Lake market", "Lakeside divers", "Neri, dive leader", "Water Temple maintenance dock",
-      "Save the diver at the dock so the salvage can come home.",
+      "We bring up treasures from the lake and trade them for supplies.",
+      "One of our divers is cornered inside the Water Temple!",
+      "Follow the upper path north. Save the diver at the dock.",
       "The diver brought the salvage back. We can restock the restorative shelf.",
       "We lost the salvage. Restoratives are short until the next dive.",
       { 0, { -2240, -883.2f, 2040 }, { -2360, -904.1f, 2200 }, -0x8000, "Rise along the field path" },
@@ -130,7 +140,9 @@ constexpr Region regions[] = {
     { SCENE_KAKARIKO_VILLAGE, SCENE_SHADOW_TEMPLE, TESS_EVENT_CRYPT_FIGHT, TESS_RECRUIT_HYRULE_GUARD,
       { Good::Nut, Good::Red, Good::Stick },
       "Village market", "Night watch", "Linn, watch lead", "Shadow Temple side crypt",
-      "Help the watch finish its fight in the side crypt.",
+      "We keep watch over this lane while the village sleeps.",
+      "The night watch needs help in the Shadow Temple.",
+      "Go west around the inner wall. Help the patrol fight in the crypt.",
       "The watch remembers your help. Protective supplies are back on the shelf.",
       "The watch came back short of supplies. The next shift will resupply us.",
       { 0, { -640, 0, 615 }, { -450, 0, 640 }, 0, "Lower lane past the guest house" },
@@ -138,7 +150,9 @@ constexpr Region regions[] = {
     { SCENE_GERUDO_VALLEY, SCENE_SPIRIT_TEMPLE, TESS_EVENT_REFUGE_DELVER, TESS_RECRUIT_GERUDO_GUARD,
       { Good::Arrow, Good::Green, Good::Bomb },
       "Desert market", "Caravan guards", "Sahra, caravan escort", "Spirit Temple caravan refuge",
-      "Heal or escort the stranded guard at the caravan refuge.",
+      "We rest our horses here before we cross the bridge.",
+      "One of our guards is hurt inside the Spirit Temple.",
+      "Look east of the entrance. Heal the guard or lead them to safety.",
       "The guard made it back. The reopened stop can supply the next caravan.",
       "The guard did not make it back with supplies. Another caravan must restock us.",
       { 0, { 2530, -236.65f, 480 }, { 2550, -252.29f, 670 }, 0x4000, "Field path before the bridge" },
@@ -261,6 +275,12 @@ TradeQuote Quote(u8 region, u8 good, const TesseractRegionalMarket& market) {
              static_cast<u16>(std::max<int>(1, product.buy / 3)), stock };
 }
 
+bool JobVisible(u8 region) {
+    if (LINK_IS_CHILD && regions[region].event != TESS_EVENT_LOADING_FIGHT) return false;
+    const auto& party = PartyState(region);
+    return (party.job != Accepted && party.job != Refused) || party.arrivalAge == Age();
+}
+
 const char* JobStatus(u8 region) {
     const auto& party = PartyState(region);
     if (party.job == Helped) return Day() < party.dueDay ? "Returning with supplies" : "Returned safely";
@@ -268,15 +288,12 @@ const char* JobStatus(u8 region) {
     const u8 outcome = Tesseract_DungeonEventOutcome(regions[region].event);
     if (outcome == TESS_EVENT_UNASSISTED) return "Fight ended without your help";
     if (outcome >= TESS_EVENT_WON) return "Job closed";
-    if ((party.job == Accepted || party.job == Refused) && party.arrivalAge != Age()) {
-        return party.arrivalAge == 1 ? "Continue as an adult" : "Continue as a child";
-    }
     if (party.job == Accepted) {
         return outcome == TESS_EVENT_ACTIVE ? "Job underway" : "On the route";
     }
     if (party.job == Refused && !CanRetryDeclinedJob(party)) return "Help declined";
     if (ResourceMgr_IsSceneMasterQuest(regions[region].branch)) return "Route unavailable in this layout";
-    return LINK_IS_CHILD && regions[region].event != TESS_EVENT_LOADING_FIGHT ? "Help wanted as an adult" : "Help wanted";
+    return "Help wanted";
 }
 
 bool Home(u8 region, PlayState* play) {
@@ -363,6 +380,7 @@ std::string Choice(const char* first, const char* second, const char* third = nu
 std::string JobTextFor(const Actor* actor) {
     const u8 region = RegionOf(actor);
     const auto& record = regions[region];
+    if (!JobVisible(region)) return record.greeting;
     const auto& party = PartyState(region);
     if (party.job == Helped) {
         if (Day() < party.dueDay) return "The party is on the way back with supplies. Check again at dawn.";
@@ -375,19 +393,14 @@ std::string JobTextFor(const Actor* actor) {
     const u8 outcome = Tesseract_DungeonEventOutcome(record.event);
     if (outcome == TESS_EVENT_UNASSISTED) return "The fight ended without your help. The usual stock is on the shelf.";
     if (outcome >= TESS_EVENT_WON) return std::string("The work at ") + record.destination + " has ended.";
-    if ((party.job == Accepted || party.job == Refused) && party.arrivalAge != Age()) {
-        return std::string(JobStatus(region)) + " to meet this party again.";
-    }
     if (party.job == Accepted) {
-        return std::string(record.job) + "&Meet us at " + record.destination + ".";
+        return std::string(record.request) + "&" + record.job;
     }
     if (party.job == Refused && !CanRetryDeclinedJob(party))
         return "We remember you passed on the job. Check back after our next shift.";
     if (ResourceMgr_IsSceneMasterQuest(record.branch))
         return "The path we use is closed in this layout. The market is open.";
-    if (LINK_IS_CHILD && record.event != TESS_EVENT_LOADING_FIGHT)
-        return std::string(record.job) + "&Meet the party as an adult at " + record.destination + ".";
-    return std::string(record.job) + "&" + record.destination + "^Will you help?&" +
+    return std::string(record.request) + "&" + record.job + "^Will you help?&" +
            Choice("Help the party", "Decline", "Leave");
 }
 
@@ -407,7 +420,7 @@ void ReadyTalk(Actor* actor) {
     const u8 region = RegionOf(actor);
     if (KindOf(actor) == Merchant) {
         std::string greeting = regions[region].name;
-        if (!contacts[Party]) greeting += std::string("&") + JobStatus(region);
+        if (!contacts[Party] && JobVisible(region)) greeting += std::string("&") + JobStatus(region);
         SetSpeech(actor, MarketText, greeting + "&" + Choice("Trade supplies", "Leave"));
     } else {
         SetSpeech(actor, JobText, JobTextFor(actor));
@@ -460,7 +473,7 @@ void ActOnChoice(Actor* actor, PlayState* play) {
         case JobText: {
             auto& party = PartyState(region);
             if (selected < 2 && !ResourceMgr_IsSceneMasterQuest(regions[region].branch) &&
-                (LINK_IS_ADULT || regions[region].event == TESS_EVENT_LOADING_FIGHT) &&
+                JobVisible(region) &&
                 Tesseract_DungeonEventOutcome(regions[region].event) < TESS_EVENT_WON &&
                 (party.job == Offered || CanRetryDeclinedJob(party))) {
                 party.job = selected == 0 ? Accepted : Refused;
@@ -468,7 +481,7 @@ void ActOnChoice(Actor* actor, PlayState* play) {
                 party.dueDay = Day() + 1u;
                 SaveChange(play);
                 Continue(play, actor, ResultText, selected == 0
-                    ? std::string("We'll meet at ") + regions[region].destination + "."
+                    ? std::string("Thank you!&") + regions[region].job
                     : "We will continue without you.");
                 return;
             }
@@ -772,7 +785,9 @@ bool Tesseract_GetRegionSummary(u8 region, u8 good, TesseractRegionSummary* out)
     const auto market = CurrentMarket(region);
     const auto quote = Quote(region, good, market);
     const auto& product = ProductAt(region, good);
-    *out = { data.name, data.site.landmark, data.party, product.name, data.destination, data.job, JobStatus(region),
+    const bool showJob = JobVisible(region);
+    *out = { data.name, data.site.landmark, data.party, product.name, showJob ? data.destination : nullptr,
+             showJob ? data.job : data.greeting, showJob ? JobStatus(region) : nullptr,
              MarketCause(region, good, market), quote.buy, quote.sell, quote.stock, product.bundle };
     return true;
 }
