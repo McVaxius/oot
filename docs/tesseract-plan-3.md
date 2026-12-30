@@ -368,6 +368,12 @@ At the stone circle near Mido’s house, the boy shows young Link how to lift a 
 
 The girl stays seated on the awning during the targeting lesson. The views from below show where she sits relative to the doorway. The eight pairs cover five distinct placements.
 
+#### Ingo outside the barn
+
+[Approach the barn](tesseract-milestone3/Stills/classic-square-free-210-6.jpg) · [Stand beside Ingo](tesseract-milestone3/Stills/classic-square-free-210-7.jpg)
+
+In Classic, adult Link finds Ingo in a white shirt with green shoulder patches after winning Epona. The Speak prompt stays visible as Link steps closer. The save already has the race outcome. The other approaches left the horses behind the fence or too far away to identify an individual placement.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
