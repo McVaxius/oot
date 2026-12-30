@@ -946,6 +946,18 @@ Of the new views, 819 showed the movement clearly. In 20, Navi’s equipment sur
 | [70–72](tesseract-milestone3/06y-Gear-in-motion-24.mp4) | Malon, Impa, Nabooru | [Compare](tesseract-milestone3/Stills/06y-Gear-in-motion-24-set-70.png) |
 | [73–75](tesseract-milestone3/06z-Gear-in-motion-25.mp4) | Nabooru, Malon, Biggoron | [Compare](tesseract-milestone3/Stills/06z-Gear-in-motion-25-set-73.png) |
 
+#### Following Navi above the party
+
+[Watch all 20 follow-up views](tesseract-milestone3/07a-Navi-over-the-party.mp4) · The first recordings showed the party moving with Navi’s gear saved, but the fairy was difficult to see. For the second pass we used the ordinary **A** button while standing still, then followed the same route with the same party and gear. Watch the dark doorway above the lead as the party moves toward the carpet.
+
+| View | What to look for |
+| --- | --- |
+| [1](tesseract-milestone3/Stills/07a-Navi-over-the-party-set-01.png) and [2](tesseract-milestone3/Stills/07a-Navi-over-the-party-set-02.png) | The white fairy crosses the doorway and leaves a trail of sparks. |
+| [3](tesseract-milestone3/Stills/07a-Navi-over-the-party-set-03.png) and [4](tesseract-milestone3/Stills/07a-Navi-over-the-party-set-04.png) | The lower panels of view 3 switch to compact Navi. Darunia can briefly obscure her during the return. |
+| [5](tesseract-milestone3/Stills/07a-Navi-over-the-party-set-05.png) | Compare compact Navi above with the upright humanoid form below. |
+
+All 20 views show the flight path. Individual accessories are harder to distinguish at this distance. Each number beside the lead identifies the original visit. These follow-ups add no new loadouts.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
