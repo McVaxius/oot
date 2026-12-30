@@ -714,6 +714,14 @@ In separate Spirit Temple fights, Impa and Sheik each earned 16 Power while Link
 
 Previously the short turn was easier to see than the sword. Build `a5fe8e353` gives young Zelda a fitted right-arm sweep and recovery over eight ticks. The hit still starts immediately. In the Forest Temple retake, watch Zelda on the left as the Stalfos raises its sword. Link hides the precise tip contact, but the blade extension, sweep, recoil and recovery are visible. Two takes recorded 12 Power each. The original camera setup produced no hit on the new build.
 
+#### Nabooru at the edge of the platform
+
+[Tempered Guard · 0:05.7](tesseract-milestone3/05k-Tempered-Guard.mp4) · [Raised shield](tesseract-milestone3/Stills/05k-Tempered-Guard-m163temper.png)
+
+Nabooru turns toward the Stalfos with her scimitar and mirror up. Its body hides the instant of contact, and Link takes a hit as it passes. Nabooru earned 44 Power across the fight and spent no HP. The timing of the counter remains unclear.
+
+Three earlier saves dropped incompatible accessories. The replacement tests kept all eight slots as configured. Reflect, Gauntlet Counter and Scimitar Riposte still lack a confirmed response. The separate Shield Stance test with the Hyrule Guard showed no clear protection.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
