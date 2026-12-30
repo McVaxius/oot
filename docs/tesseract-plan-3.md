@@ -266,6 +266,15 @@ At night [Malon stands on the market path](tesseract-milestone3/Stills/classic-t
 
 [Young Link finds Mido above the chests](tesseract-milestone3/Stills/classic-town-midokid-4.jpg) after the conversation about the Deku Tree. [Adult Link meets a seated Kokiri](tesseract-milestone3/Stills/classic-town-midoolder-4.jpg) before earning the Forest Medallion. The [dialogue](tesseract-milestone3/Stills/classic-town-midoolder-6.jpg) distinguishes the speaker from the other Kokiri placement. These are separate Classic saves. All twelve games closed with unchanged file bytes on Windows `bf94b230b`. The alley dogs and the daytime patrol lacked a clear match to an individual placement.
 
+#### Night visits and a daytime walk through the stable
+
+These Classic views use separate Windows saves on `bf94b230b`. Each visit left its save unchanged.
+
+- [Four carpenters in the tent](tesseract-milestone3/Stills/classic-visits-tentnight-4.jpg) · The red and green carpenters stand while the other two sit on the rug. [Speaking to the carpenter by the door](tesseract-milestone3/Stills/classic-visits-tentnight-7.jpg) brings the camera closer.
+- [The father after 100 tokens](tesseract-milestone3/Stills/classic-visits-grownnight-4.jpg) · He stands in the central aisle. The son in the left bay [greets young Link](tesseract-milestone3/Stills/classic-visits-kidnight-6.jpg) and [offers adult Link a reward](tesseract-milestone3/Stills/classic-visits-grown-9.jpg). These captures stop before the handoff.
+- [Ingo by day](tesseract-milestone3/Stills/classic-indoors-kidstable-112-1.jpg) and [at night](tesseract-milestone3/Stills/classic-indoors-kidstablenight-114-4.jpg) · Young Link visits after Talon returns. In a separate visit before earning Epona, [adult Link finds Malon by the stalls](tesseract-milestone3/Stills/classic-indoors-grownstable-114-5.jpg).
+- The Cucco Lady gives [young Link](tesseract-milestone3/Stills/classic-indoors-kidimpnight-112-7.jpg) and [adult Link](tesseract-milestone3/Stills/classic-indoors-grownimpnight-112-7.jpg) the same warning in Impa’s house at night.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
@@ -534,6 +543,12 @@ In a separate approach, the original fairy spent 3 Mana on Wounded Ward. The cam
 - [Young Link](tesseract-milestone3/Stills/04u-Dodge-Counter-m106boy.png) and [young Linkle](tesseract-milestone3/Stills/04u-Dodge-Counter-m106girl.png) step closer before the cut. The Tektite keeps two HP at level 39 and one at level 40.
 
 All eight strikes earned 12 Power. The Tektite jumps again near the end of the young heroes’ clips. Only the first leap and return strike count here.
+
+#### Shield-break Combo
+
+[Watch all four attempts](tesseract-milestone3/04v-Shield-break-Combo.mp4) on Windows build `bf94b230b`. At level 100, a second sword strike against the same Stalfos shield within 45 gameplay frames briefly stuns the defender. Watch for two flashes, the blue tint and the pause before the Stalfos raises its guard again.
+
+[Adult Linkle](tesseract-milestone3/Stills/04v-Shield-break-Combo-m113ladyside.png) and [young Link](tesseract-milestone3/Stills/04v-Shield-break-Combo-m113boyside.png) show the full sequence. The last two clips show single blocks. [Adult Link](tesseract-milestone3/Stills/04v-Shield-break-Combo-m113manside.png) backs away after the impact. [Young Linkle](tesseract-milestone3/Stills/04v-Shield-break-Combo-m113girllock.png) lands her next strike on the body. Both remain partial after three setups.
 
 #### Reproduce the counts
 
