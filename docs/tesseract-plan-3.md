@@ -1578,6 +1578,26 @@ The nighttime camera looks out from the fountain. We matched the running dogs to
 * In the [tree view](tesseract-milestone3/Stills/classic-market-dogsnight-566-10.jpg), follow the dog on the boards left of the trunk and the dog on the cobbles to its right. [Half a second later](tesseract-milestone3/Stills/classic-market-dogsnight-566-11.jpg) both have moved away. A third dog enters the lower left.
 * In the [fountain view](tesseract-milestone3/Stills/classic-market-fountainnight-566-10.jpg), that third dog crosses the foreground. [Watch where it lands](tesseract-milestone3/Stills/classic-market-fountainnight-566-11.jpg) while the two smaller figures stay by the houses.
 
+#### Guru-Guru speeds up Forge Cleave
+
+[Watch ten Tempo comparisons](tesseract-milestone3/08m-Tempo-and-Forge-Cleave.mp4) · [Windmill Tempo](tesseract-milestone3/Stills/08m-Tempo-and-Forge-Cleave-m576burst.png) · [Quick Tempo](tesseract-milestone3/Stills/08m-Tempo-and-Forge-Cleave-m576quick.png)
+
+At Lake Hylia, watch the horn on the right of each scene. Guru-Guru turns toward Biggoron, dips the horn and backs away as gold light passes across the party. With Windmill Tempo, the blade reaches the Tektite while the unassisted swing is still rising. Tempo Crest follows at 5.7 seconds. The differences are smaller in the second half, starting with Quick Tempo at 28.5 seconds.
+
+Each comparison lines up the first matching sword lift at normal speed. The left side shows two separate fights with Guru-Guru’s rules disabled. The right repeats the same assisted take against each. Only Biggoron had an attack enabled. He earned 12 Power in all twelve fights. Guru-Guru spent 3 Mana and earned 16 Power on each of nine techniques. His automatic Burst spent 100 Power and no Mana. Neither control spent Mana or gained Power for Guru-Guru.
+
+The camera separates the horn from the swing, although Link’s shield briefly covers Guru-Guru’s hands. The closest releases are only a few samples apart. These views establish the cast, its effect on the swing and recovery. They do not measure exact frame savings, maximum range or cooldown. Windows build `f7bc858b7`, no gear.
+
+#### Who is at Lon Lon Ranch
+
+[Ingo outside](tesseract-milestone3/Stills/classic-ranch-out-580-8.jpg) · [Ingo on the night shift](tesseract-milestone3/Stills/classic-barn-pitchforknight-581-3.jpg) · [The riding gate](tesseract-milestone3/Stills/classic-ranch-raceadult-582-4.jpg)
+
+Before Talon returns from the castle, young Link finds Ingo outside by day and in the stable at night. Compare the shoulder, pitchfork and bucket with Ingo’s riding outfit at the gate years later. After Talon returns from Kakariko, adult Link finds him [inside by day](tesseract-milestone3/Stills/classic-barn-corneradult-583-5.jpg) and [at the gate by night](tesseract-milestone3/Stills/classic-ranch-fatheradultnight-580-8.jpg).
+
+Malon sings in the same pasture [before](tesseract-milestone3/Stills/classic-ranch-singadultnight-580-8.jpg) and [after](tesseract-milestone3/Stills/classic-ranch-returnadultnight-580-11.jpg) Link earns Epona. Separate Classic saves set the two story states. The visits cover her appearance at each point. They do not replay the race.
+
+At night, young Link sees three Gold Skulltulas on the [paddock wall](tesseract-milestone3/Stills/classic-ranch-postnight-582-4.jpg), [upstairs shutter](tesseract-milestone3/Stills/classic-ranch-roofnight-584-7.jpg) and [western rock face](tesseract-milestone3/Stills/classic-ranch-stonenight-584-8.jpg). The [left stall](tesseract-milestone3/Stills/classic-barn-hayadult-579-10.jpg) completes the eleven new views. Windows build `f7bc858b7`.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
