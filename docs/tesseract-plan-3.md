@@ -556,6 +556,20 @@ All eight strikes earned 12 Power. The Tektite jumps again near the end of the y
 
 [Mido](tesseract-milestone3/Stills/04w-Guards-m115mido.png) meets the slash, flashes at contact and strikes back. His own guard is visible. An earlier blow reached Link. The [rescued carpenter](tesseract-milestone3/Stills/04w-Guards-m115worker.png) counters with a hammer, but the incoming blow also reaches Link. [Pierre](tesseract-milestone3/Stills/04w-Guards-m115pierre.png) stays planted while the sword crosses both him and Link. Those two guards remain partial.
 
+#### Equipment on the Temple steps
+
+[The movement records](tesseract-milestone3/movement.csv) list each panel’s eight slots and the limits of the view. On Windows build `bf94b230b`, each panel comes from a separate game. Young heroes appear on the left, adults on the right. Link leads on top and Linkle below. Each set lasts 4.8 seconds at normal speed.
+
+The title names the lead’s **Combat Gear**. The colored label names the opposite hero’s gear. Gold marks a different pairing. The native sword stays in the player’s hand during the swing even when the Combat Gear slot is empty. The opposite hero follows with a sheathed blade. These checks cover movement and the saved equipment. They leave ally combat and rolled bonuses separate.
+
+| Watch the sets | What to look for | Still |
+| --- | --- | --- |
+| [1–3](tesseract-milestone3/05a-Shields.mp4) | Trailkeeper Shield, Kite Shield and Reed Buckler. Watch the shield on each adult hero move from back to arm. Rauru obscures young Link’s second swing. | [Set 2](tesseract-milestone3/Stills/05a-Shields-set-02.png) |
+| [4–6](tesseract-milestone3/05b-Off-hand-and-sword.mp4) | Parry Knife, Prism Focus and Field Sword. Darunia rolls, stands and brings up his hammer. His shield faces away. Impa carries two blades. | [Set 4](tesseract-milestone3/Stills/05b-Off-hand-and-sword-set-04.png) |
+| [7–9](tesseract-milestone3/05c-Sword-and-shields.mp4) | Field Sword with three shields. Impa crosses behind young Link. Her blades stay low on the far side of the step. | [Set 7](tesseract-milestone3/Stills/05c-Sword-and-shields-set-07.png) |
+| [10–12](tesseract-milestone3/05d-Sword-and-blade.mp4) | Field Sword with a knife or focus, then Scout Blade. Nabooru’s curved blade is clear. Her mirror and Zelda’s hand items remain hard to see. | [Set 10](tesseract-milestone3/Stills/05d-Sword-and-blade-set-10.png) |
+| [13–15](tesseract-milestone3/05e-Blade-and-shields.mp4) | Scout Blade with three shields. Biggoron’s greatblade crosses the first draw. The native fairy’s Star Lens is confirmed only in the save. | [Set 13](tesseract-milestone3/Stills/05e-Blade-and-shields-set-13.png) |
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
