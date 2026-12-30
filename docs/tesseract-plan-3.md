@@ -1064,7 +1064,7 @@ At the upper entrance, the Goron rolls out of his crouch as Link approaches. The
 
 ### Campaign appearances already on camera
 
-The campaign inventory has 224 entries. The recordings and screenshots show **190 of 224 (84.8%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. [The Business Scrub’s trade route](#the-business-scrubs-trade-route) adds seven. [The lantern and sparring visits](#following-a-lantern-and-facing-a-sparring-partner) add 15. [The pen, tent and windmill](#the-pen-tent-and-windmill), [four counters](#recruitment-notices-at-four-counters) and [the blade shop](#at-the-blade-shop) add eight. [King Zora’s supply request](#king-zoras-supply-request) adds one more. These are separate from the Classic placements.
+The campaign inventory has 224 entries. The recordings and screenshots show **189 of 224 (84.4%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. [The Business Scrub’s trade route](#the-business-scrubs-trade-route) adds seven. [The lantern and sparring visits](#following-a-lantern-and-facing-a-sparring-partner) add 15. [The pen, tent and windmill](#the-pen-tent-and-windmill), [four counters](#recruitment-notices-at-four-counters) and [the blade shop](#at-the-blade-shop) add seven distinct notices. The Cucco Lady’s second visit shows the [same opening request](tesseract-milestone3/Stills/campaign-stray.jpg), so both views count once. [King Zora’s supply request](#king-zoras-supply-request) adds one more. These are separate from the Classic placements.
 
 | Cases | What you can see |
 | --- | --- |
@@ -1667,7 +1667,7 @@ Each Windows visit on `f7bc858b7` enables one guard gambit against Link’s targ
 
 #### The pen, tent and windmill
 
-Three opening notices on Windows `f7bc858b7` show where to start each request. In Kakariko, the [Cucco Lady’s notice](tesseract-milestone3/Stills/campaign-cucco-keeper.jpg) mentions another stray. Inside the tent, the [rescued carpenter’s notice](tesseract-milestone3/Stills/campaign-bridge-worker.jpg) points to the valley road. In the windmill, the [notice beside Guru-Guru](tesseract-milestone3/Stills/campaign-windmill-tune.jpg) asks about a familiar tune. These are separate visits with the story requirements met. Each counts once for opening the notice.
+Three opening notices on Windows `f7bc858b7` show where to start each request. In Kakariko, the [Cucco Lady’s notice](tesseract-milestone3/Stills/campaign-cucco-keeper.jpg) mentions another stray. Inside the tent, the [rescued carpenter’s notice](tesseract-milestone3/Stills/campaign-bridge-worker.jpg) points to the valley road. In the windmill, the [notice beside Guru-Guru](tesseract-milestone3/Stills/campaign-windmill-tune.jpg) asks about a familiar tune. These are separate visits with the story requirements met. The tent and windmill add two new openings. The pen gives a second view of the bird keeper’s earlier request.
 
 #### Recruitment notices at four counters
 
@@ -1825,6 +1825,16 @@ The 36 new views on Windows `4cc90c380` cover 9 additional placements. See the [
 The name **Quick First Aid** refers to recovery. [The combat code](../soh/soh/Enhancements/Tesseract/Companions.cpp) halves the cooldown at level 55. The level 10 version halves the preparation time, which explains why its first heal lands earlier. Each take shows a single use.
 
 Each Windows visit on `4cc90c380` started with six hearts, one assigned red potion and one active gambit. Link locked onto the Freezard. The ally chose when to heal. All four saves showed twenty hearts, one emptied bottle and 16 Power gained by the ally. The camera shows the cast and the refill. Bottle use comes from the save.
+
+#### Eight bosses in their arenas
+
+[Queen Gohma’s eye](tesseract-milestone3/Stills/classic-boss-745-0-0.jpg) fills the frame before [the camera pulls back](tesseract-milestone3/Stills/classic-boss-745-0-5.jpg). Across the other early dungeons, [King Dodongo opens his jaws](tesseract-milestone3/Stills/classic-boss-742-1-0.jpg) and [Barinade hangs over Link](tesseract-milestone3/Stills/classic-boss-743-0-3.jpg).
+
+The first meeting gives a clear view of [Phantom Ganon’s face](tesseract-milestone3/Stills/classic-boss-753-2-20.jpg) and [the mounted rider](tesseract-milestone3/Stills/classic-boss-753-2-40.jpg) before the decoys appear. In the Water Temple, follow [Morpha’s red and cyan nucleus](tesseract-milestone3/Stills/classic-boss-754-3-38.jpg) as it [rises through the tentacle](tesseract-milestone3/Stills/classic-boss-754-3-40.jpg). Compare [Volvagia’s mane](tesseract-milestone3/Stills/classic-boss-744-3-6.jpg), [Bongo Bongo’s eye between its hands](tesseract-milestone3/Stills/classic-boss-747-2-0.jpg) and [Ganondorf’s raised fist](tesseract-milestone3/Stills/classic-boss-749-2-2.jpg).
+
+Staged Classic returns cover both ages by day and night. They check how each boss appears, including visits outside normal progression. Gohma’s encounter had already started and Ganondorf’s used the rematch. The Spirit Temple remains open because the two witches appeared separately.
+
+The 32 new views on Windows `4cc90c380` cover 8 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
 
 #### Reproduce the counts
 
