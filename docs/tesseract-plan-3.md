@@ -1141,6 +1141,26 @@ The [saddled horse rears](tesseract-milestone3/Stills/classic-ranch-earlyrideadu
 
 The [two closer takes](tesseract-milestone3/07q-Grave-Spade-Contact.mp4) show what the first Graveyard angle missed. Dampé lifts the Grave Spade as the Poe reappears. He [swings down to the left](tesseract-milestone3/Stills/07q-Grave-Spade-Contact-m351left.png), the Poe flashes red and Dampé brings the spade back up. The [opposite view](tesseract-milestone3/Stills/07q-Grave-Spade-Contact-m351right.png) shows the Poe turning red and dissolving. Link never swings. Both saves recorded a gain of 28 Power. The first take confirms the visible follow-up. Neither quantifies the damage bonus.
 
+#### Market patrols after dark
+
+At the [castle road](tesseract-milestone3/Stills/classic-market-guardsnight-345-9.jpg), the guard beside the crates is visible from helmet to boots. Plants cover the other guard’s legs. Staying by the [blue stall](tesseract-milestone3/Stills/classic-market-wallnight-345-12.jpg) gives a brighter view of the resident upstairs than the earlier walk into the exit.
+
+Two white dogs have separate routes. One passes the [outside stairs](tesseract-milestone3/Stills/classic-market-westnight-345-14.jpg) and the other turns [behind the stall](tesseract-milestone3/Stills/classic-market-wallnight-345-7.jpg). The brown dogs beside the [temple steps](tesseract-milestone3/Stills/classic-market-eastnight-345-0.jpg) and the [crates](tesseract-milestone3/Stills/classic-market-lowernight-346-4.jpg) follow different paths. The ordinary Guard House exit restored the overhead street background but gave the same distant view as before. Those three entrance reviews stay partial.
+
+#### Reflect on the Spirit Temple bridge
+
+Watch [Nabooru return a fireball from opposite ends of the bridge](tesseract-milestone3/07r-Reflect-on-the-Bridge.mp4). The [first angle](tesseract-milestone3/Stills/07r-Reflect-on-the-Bridge-m359north.png) shows her blade dropping as she meets the fireball. From the [opposite side](tesseract-milestone3/Stills/07r-Reflect-on-the-Bridge-m359south.png), follow the orange sparks back over the trap. Both Anubis targets flashed red.
+
+Nabooru had only Attack / Nearest / Reflect enabled. In each successful run she gained 16 Power and spent no health. Link kept 256 health. With the sword input delayed, both repeats left Nabooru at 0 Power with 33 health spent.
+
+#### The riverbank and the Lost Woods
+
+In Gerudo Valley, compare the cow [in daylight](tesseract-milestone3/Stills/classic-valley-shore-354-7.jpg) and [after dark](tesseract-milestone3/Stills/classic-valley-shorenight-354-7.jpg). Standing beside the crate brings the [Gerudo by the waterfall](tesseract-milestone3/Stills/classic-valley-bank-354-14.jpg) into view when she speaks.
+
+In the Lost Woods, the [two musicians](tesseract-milestone3/Stills/classic-woods-perch-361-0.jpg) become visible when young Link reaches the short stump. The lower fork is on the left and the upper one is on the right. Both are also visible [at night](tesseract-milestone3/Stills/classic-woods-perchnight-361-4.jpg). In the other clearing, compare the [lone musician](tesseract-milestone3/Stills/classic-woods-stump-356-8.jpg) with [the same clearing as an adult](tesseract-milestone3/Stills/classic-woods-stumpadult-356-8.jpg). The carpenter’s son sits at the base of the stump. [Mido](tesseract-milestone3/Stills/classic-woods-pathadultnight-357-14.jpg) greets adult Link in a separate passage.
+
+The archive also lists a Skull Kid on each short stump. In [EnSkj_Init](../soh/src/overlays/actors/ovl_En_Skj/z_en_skj.c), types 5 and 6 disable drawing and handle the song and memory game. Those four child day and night entries remain in the inventory without visual credit.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
