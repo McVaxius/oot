@@ -900,6 +900,12 @@ On Windows build `2af937c8b`, the fairies spread out as [young Link steps into t
 
 At night [Richard’s owner](tesseract-milestone3/Stills/classic-square-ladychildnight-256-7.jpg) turns to young Link to ask about her missing puppy. With [adult Link](tesseract-milestone3/Stills/classic-square-ladyadultnight-256-7.jpg) she looks up. The table hides the bottom of her dress. The [story records](tesseract-milestone3/story.csv) include both views of each case.
 
+#### Cows and Gold Skulltulas in the grottos
+
+On Windows build `2af937c8b`, the [cow beside the hearts](tesseract-milestone3/Stills/classic-grotto-cowchildnight-258-2.jpg) and the [cow beside the pots](tesseract-milestone3/Stills/classic-grotto-grottoadult-259-3.jpg) occupy different rooms. First-person views show the [Gold Skulltula behind the second cow](tesseract-milestone3/Stills/classic-grotto-cowwebadult-264-3.jpg) and [another high on the web in room 13](tesseract-milestone3/Stills/classic-grotto-spiderchildnight-262-4.jpg). The larger spider hanging below the latter is a separate actor.
+
+The four placements have two views each as young and adult Link, by day and at night. Prepared Farore’s Wind returns placed Link inside the rooms. The 16 checks cover appearance only. The three placements behind breakable walls in room 8 remain open.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
