@@ -482,6 +482,14 @@ Focused Mark remains partial. The enemy turns pale, but the reticle overlaps Nav
 
 In a separate approach, the original fairy spent 3 Mana on Wounded Ward. The camera turned into Link's face. Neither earned form spent Mana on that action, and changing the approach produced no further Wounded Ward casts. These attempts leave the visual check open.
 
+#### Feints, fireballs and reflections
+
+[Sure Feint](tesseract-milestone3/04i-Sure-Feint.mp4) shows the adult throw and young Zelda’s gesture. Both gained 24 Power. Link still takes a hit, and neither view establishes a clean diversion. A lower Smoke Feint row also produced attacks with Needle Follow-up and Feint Strike selected. Without an unmistakable opening and follow-up those four cases stay open. Neither age demonstrated Open Guard, Smoke Screen or a two-target release against the Stalfos.
+
+[Responses to fire](tesseract-milestone3/04j-Responses-to-fire.mp4) shows Sheik throwing across the gap, Rauru lifting his staff and Nabooru turning the central fireball back. Watch the Anubis turn red above Link. The second fireball comes from the left. Nabooru earned 16 Power for Aimed Reflection. Rauru spent 6 Mana and earned 32 Power, but his recipient is hard to identify.
+
+[Arrows and mirrors](tesseract-milestone3/04k-Arrows-and-mirrors.mp4) starts with the same level 25 technique as Sheik’s Prepared Needle. The menu calls it Prepared Light Arrow for young Zelda. Watch her raise and lower the bow. Both forms earned 40 Power with this technique and 20 with Caster Interrupt. Mirror Lance earned 28, but the return overlaps Link. Rauru’s last Ward view is the starting point for the shield comparison. All three clips use the Windows build from `75ad0d55a`.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
