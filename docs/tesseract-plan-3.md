@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · December 30, 2026.** The [v0.0.0.8 preview](https://github.com/McVaxius/oot/releases/tag/v0.0.0.8) fixes [Link’s tunic beside Skull Kid](#link-beside-skull-kid). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52712263918) use `9583f2f63`. Both passed movement, save and restart checks. See the [current coverage](../TESSERACT-ETA.md).
+**Individual verification open · December 30, 2026.** The [v0.0.0.9 preview](https://github.com/McVaxius/oot/releases/tag/v0.0.0.9) clarifies [quest directions](#finding-the-next-quest-step) and fixes [Nabooru’s return after a heavy block](#naboorus-gauntlet-counter). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52724014425) use `39bdf1851`. Both passed movement, save and restart checks. See the [current coverage](../TESSERACT-ETA.md).
 
 **[Watch the updated carpenter walk](tesseract-milestone3/Gameplay/carpenters-temple.webp)** or [compare both faces with hammers equipped](#carpenter-faces-and-equipped-hammers). The [earlier movement reel](tesseract-milestone3/00f-Standing-and-rolling.mp4) shows the Gorons rolling into position at 0:33. [Combat · 0:36](tesseract-milestone3/00e-Combat-after.mp4) opens with the Guard’s spear. Download the MP4 if your browser shows a file page.
 
@@ -1005,6 +1005,24 @@ Adult Link approached the four friendly guards and the gate attendant in dayligh
 [Watch the Kokiri Sword strike](tesseract-milestone3/07d-Young-Link-Guard-Follow-up.mp4) · [Impact](tesseract-milestone3/Stills/07d-Young-Link-Guard-Follow-up-m294boyd55.png) · [Compare the Master Sword](#guard-follow-up-with-the-master-sword)
 
 After Darunia broke the Stalfos guard, level 55 Link stepped in and struck low. The full health bar fell to about 60%. The guard-break notice, the hit and the recovery are all visible. Link finished with 12 Power and no XP. The four approach tests all used the Kokiri Sword and ended with a native pause save.
+
+### Darunia and Biggoron answer a sword strike
+
+[Watch the three exchanges](tesseract-milestone3/07e-Hammer-Replies.mp4) · [Brace](tesseract-milestone3/Stills/07e-Hammer-Replies-m282brace.png) · [Counter Slam](tesseract-milestone3/Stills/07e-Hammer-Replies-m282slam.png) · [Biggoron’s swing](tesseract-milestone3/Stills/07e-Hammer-Replies-m282retaliate.png)
+
+Darunia has Counter Slam above Brace in his gambits. At the first slash he plants his feet and brings the hammer in front of him. Watch the next exchange at 0:06. The game confirms the block and then a hammer hit as he strikes back. The same fight left him with 56 Power. The Stalfos hides the hammer head briefly, and the feedback covers the technique name.
+
+At 0:11 Biggoron has Retaliation above Set Feet. His hammer rises above his shoulder after the sword passes, then swings low. The Stalfos has moved out of frame, so the result of that swing remains open.
+
+### Hyrule Castle before Talon goes home
+
+[Malon in daylight](tesseract-milestone3/Stills/classic-castle-malon-300-9.jpg) · [At night](tesseract-milestone3/Stills/classic-castle-malonnight-300-11.jpg) · [Talon by the moat](tesseract-milestone3/Stills/classic-castle-talon-300-10.jpg) · [The owl at night](tesseract-milestone3/Stills/classic-castle-malonnight-299-8.jpg)
+
+On the first approach the owl turns his head as he warns Link. With that conversation complete, Malon stands with folded arms by the vines. Talon is meant to be asleep here. He props up his head with one hand. His wake-up and the egg exchange are outside these views.
+
+[Guard at the gate](tesseract-milestone3/Stills/classic-castle-gate-299-8.jpg) · [The bend at night](tesseract-milestone3/Stills/classic-castle-bendnight-297-9.jpg) · [The castle steps by day](tesseract-milestone3/Stills/classic-castle-doors-297-6.jpg) · [The same steps at night](tesseract-milestone3/Stills/classic-castle-pairsnight-296-7.jpg)
+
+The gatekeeper and nine sentries appear in both lighting conditions. At the locked door the guard on the right lowers his spear to step forward. At the fork the farther guard is small enough that only his stance and armor are clear. The [story records](tesseract-milestone3/story.csv) pair each view with the guard’s placement.
 
 #### Reproduce the counts
 
