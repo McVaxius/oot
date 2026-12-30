@@ -338,6 +338,12 @@ The [resident in brown](tesseract-milestone3/Stills/classic-alley-manor-earlyyou
 
 The [night visit](tesseract-milestone3/Stills/classic-alley-east-fledyoungnight-146-13.jpg) shows the white dog beside the guard. The two brown dogs remain unassigned. The [dancers at night](tesseract-milestone3/Stills/classic-alley-lane-fledyoungnight-145-14.jpg) appear back in the square after the scene changes.
 
+#### The sentry outside Impa’s house
+
+[Speaking distance](tesseract-milestone3/Stills/classic-village-impayoung-152-2.jpg) · [At the latch](tesseract-milestone3/Stills/classic-village-impayoung-152-8.jpg)
+
+In daytime Kakariko, the sentry keeps his spear upright as the prompt changes from Speak to Open. The mountain gate visit yielded only one clear angle, so the guard there remains open.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
@@ -685,6 +691,14 @@ The four saves show 12, 12, 36 and 12 Power respectively. Those totals cover the
 #### Twin Needles against two Stalfos
 
 [Young Zelda fires twice](tesseract-milestone3/05b-Twin-Needles.mp4). Link’s third Deku Nut brings the two stun windows together. Watch Zelda’s arm on the left of the screen. The nearer Stalfos flashes red and recoils, then the other does the same as she lowers her hands. Her save shows 12 Power, consistent with [one award for the pair](../soh/soh/Enhancements/Tesseract/Companions.cpp#L5944). Adult Sheik had only one stunned target at a time in the separate attempt. That case remains open.
+
+#### Drawing a Stalfos away from a wounded ally
+
+[Watch the two defensive gambits](tesseract-milestone3/05c-Drawing-the-slash.mp4) · [Impa](tesseract-milestone3/Stills/05c-Drawing-the-slash-m153decoy.png) · [Sheik](tesseract-milestone3/Stills/05c-Drawing-the-slash-m154sscreen.png)
+
+In a head-on fight, ordinary party spacing kept the decoy too close to Link’s line of attack. Build `6a3e438c1` lets a configured Decoy Feint or Smoke Screen approach the flank while the Stalfos threatens a wounded ally. Each step checks the floor and obstacles. After 40 ticks of preparation the fighter gives lower rows a 20-tick opportunity. The original release and support checks still decide whether the slash turned far enough.
+
+In separate Spirit Temple fights, Impa and Sheik each earned 16 Power while Link remained at 128 HP. Watch Impa extend her arm, draw the sword sideways and recover. Sheik’s view at 0:05.7 is partial because the edge of the frame hides some of the turn. Young Zelda earned no Smoke Screen credit in either Spirit Temple setup. All three earlier Forest Temple attempts on this build ended at zero.
 
 #### Reproduce the counts
 
