@@ -3207,6 +3207,11 @@ bool IsNabooruRiposte(const Fighter& f) {
            !Tesseract_TrialRunning();
 }
 
+bool IsGauntletCounter(const Fighter& f) {
+    return f.kit->id == TESS_RECRUIT_NABOORU && !f.burst && f.action == TESS_ACTION_L25 &&
+           !Tesseract_TrialRunning() && Tesseract_CanUseTechnique(f.kit->id, TESS_ACTION_L25);
+}
+
 void GiveWardensAnswer(PlayState* play, Fighter& f, u32 copy) {
     if (LiveWardensAnswer(play)) return; // No refresh or second recipient.
     const auto& party = gSaveContext.ship.tesseract.activeParty;
@@ -3244,7 +3249,8 @@ void ObserveCircleGuardDamage(PlayState* play, const Collider* receiver, const C
     auto& reply = f->circleReply;
     if (reply.impactFrame != play->gameplayFrames || f->strikeBearingFrame != reply.impactFrame ||
         f->strikeBearing != StrikeBearing::Melee || !f->recentBlock || f->blockedThreat != reply.attacker ||
-        f->target != reply.attacker || (f->action != TESS_ACTION_BASIC && !IsNabooruRiposte(*f)) ||
+        f->target != reply.attacker ||
+        (f->action != TESS_ACTION_BASIC && !IsGauntletCounter(*f) && !IsNabooruRiposte(*f)) ||
         f->burst || f->recovery || Tesseract_TrialRunning() || !FieldActive(play) ||
         LivingAlly(play, TESS_RECRUIT_NABOORU) != &f->actor || WornReplyCopy(reply.spell != nullptr) != reply.copy ||
         hit->acHit != &f->attack.base || hit->acHitInfo != &f->attack.info || receiver->ac != &f->actor ||
@@ -8127,6 +8133,8 @@ void Fight(PlayState* play, Fighter& f) {
             f.circleReply.released = true;
             f.circleReply.impactFrame = play->gameplayFrames + 1;
         }
+        const bool gauntletReply = f.heavyBlock && f.heavyBlock == f.blockedThreat && f.target == f.heavyBlock &&
+                                   IsGauntletCounter(f);
         if (nabooruField && f.heavyBlock) {
             if (ChoosesNabooruRiposte(play, f)) {
                 f.target = f.heavyBlock;
@@ -8136,7 +8144,7 @@ void Fight(PlayState* play, Fighter& f) {
                 if (!f.heavyBlock) return;
             }
             f.heavyBlock = nullptr;
-            f.riposteSwing = {};
+            if (!gauntletReply) f.riposteSwing = {};
         }
         const bool reachable = CanReach(play, f, f.target, f.kit->range);
         if (f.quickCounter && (!reachable || f.recovery || f.target != f.blockedThreat || !IsMasterySignature(f))) {
@@ -8144,14 +8152,14 @@ void Fight(PlayState* play, Fighter& f) {
             return;
         }
         if (reachable) {
-            // Twin Needles has already returned. This reachable follow-up fires a Basic directly.
+            // Use the ordinary swing. Only a heavy block carries Gauntlet Counter through to impact.
             if (const int delay = SpendCrazegrip(f)) {
                 f.follow = delay;
                 return;
             }
             bool wasBurst = f.burst;
             f.burst = false;
-            f.action = TESS_ACTION_BASIC;
+            f.action = gauntletReply ? TESS_ACTION_L25 : TESS_ACTION_BASIC;
             f.signature = false;
             Fire(play, f);
             if (f.quickCounter) f.cooldown = std::min(f.cooldown, 14);
@@ -12297,7 +12305,7 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
         return attacker == &f.attack.base && receiver->actor == f.target &&
                Clear(play, f.shot, f.target->focus.pos);
     }
-    if (IsNabooruRiposte(f)) {
+    if (IsNabooruRiposte(f) || IsGauntletCounter(f)) {
         return attacker == &f.attack.base && receiver->actor == f.target &&
                receiver->actor == f.blockedThreat && VisibleInRoom(play, f.target) &&
                Tesseract_CanUseTechnique(f.kit->id, f.action) &&
@@ -13338,11 +13346,14 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                                   stalfos.meleeWeaponState > 0 && stalfos.actionFunc == f.riposteSwing.action &&
                                   stalfos.skelAnime.animation == f.riposteSwing.animation &&
                                   stalfos.skelAnime.curFrame >= f.riposteSwing.frame;
-            const bool replying = ownSword && f.follow && f.heavyBlock == threat && ChoosesNabooruRiposte(play, f);
+            const bool gauntlet = IsGauntletCounter(f);
+            const bool replying = ownSword && f.follow && f.heavyBlock == threat &&
+                                  (gauntlet || ChoosesNabooruRiposte(play, f));
+            const bool released = !f.heavyBlock && (IsNabooruRiposte(f) || (gauntlet && !f.signature));
             if (ownSword && !f.recovery && !f.burst && !Tesseract_TrialRunning() &&
-                Tesseract_CanUseTechnique(id, TESS_ACTION_L55) &&
-                (blockAge == 0 || replying || (IsNabooruRiposte(f) && !f.heavyBlock))) return true;
-            // The selected Riposte protects only this sword's contact with Nabooru's own body.
+                (gauntlet || Tesseract_CanUseTechnique(id, TESS_ACTION_L55)) &&
+                (blockAge == 0 || replying || released)) return true;
+            // The selected counter protects only this sword's contact with Nabooru's own body.
             if (!blockAge) continue;
         }
         if (IsRecruitGuard(f)) {
@@ -13418,8 +13429,9 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
             if (id == TESS_RECRUIT_NABOORU && !f.burst && !Tesseract_TrialRunning() && !projectile && realContact &&
                 receiver == &f.body.base && receiverInfo == &f.body.info && target == LivingAlly(play, id) &&
                 attackInfo->toucher.damage >= 0x10 && !(attack->atFlags & AT_BOUNCED) &&
-                Tesseract_CanUseTechnique(id, TESS_ACTION_L55) && VisibleInRoom(play, threat) &&
-                CanReach(play, f, threat, f.kit->range) && Clear(play, Origin(f), *hit)) {
+                (IsGauntletCounter(f) || Tesseract_CanUseTechnique(id, TESS_ACTION_L55)) &&
+                VisibleInRoom(play, threat) && CanReach(play, f, threat, f.kit->range) &&
+                Clear(play, Origin(f), *hit)) {
                 if (!(receiver->acFlags & (AC_HARD | AC_BOUNCED)) &&
                     (attackInfo->toucher.effect == HIT_SPECIAL_EFFECT_NONE ||
                      attackInfo->toucher.effect == HIT_SPECIAL_EFFECT_KNOCKBACK)) {
@@ -13429,7 +13441,7 @@ extern "C" bool Tesseract_FieldDefends(PlayState* play, const Collider* attack, 
                 if (threat->id == ACTOR_EN_TEST) {
                     const auto& stalfos = *reinterpret_cast<const EnTest*>(threat);
                     if (attack == &stalfos.swordCollider.base && attackInfo == &stalfos.swordCollider.info &&
-                        stalfos.meleeWeaponState > 0 && ChoosesNabooruRiposte(play, f)) {
+                        stalfos.meleeWeaponState > 0 && (IsGauntletCounter(f) || ChoosesNabooruRiposte(play, f))) {
                         f.riposteSwing = { stalfos.actionFunc, stalfos.skelAnime.animation, stalfos.skelAnime.curFrame };
                     }
                 }
