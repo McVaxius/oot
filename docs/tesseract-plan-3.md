@@ -748,6 +748,12 @@ Each Forest Temple clip shows young Link, young Linkle, adult Linkle and adult L
 
 The two follow-ups share the same swing. For each visit, the saved first gambit selected only the named follow-up. The second gambit supplied Shield-break Combo. All eight saves retained the expected rules and equipment. The footage establishes the movement and reaction. It does not measure the damage bonus.
 
+#### Adult Link after Darunia breaks a guard
+
+[Watch the level 24 and 25 comparison](tesseract-milestone3/05p-Focused-Strike-Lead.mp4) · [Level 24](tesseract-milestone3/Stills/05p-Focused-Strike-Lead-m179man24.png) · [Level 25](tesseract-milestone3/Stills/05p-Focused-Strike-Lead-m179man25.png)
+
+Darunia uses Hammer Strike in the Spirit Temple. Watch for **Guard broken!** and the blue Stalfos. Link then hits with the Master Sword. The enemy starts with a full bar both times. About 80% remains at level 24 and 70% at level 25, when Focused Strike unlocks. Each run earned Link 12 Power. Only the second segment counts toward the technique review.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
