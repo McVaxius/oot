@@ -1330,6 +1330,18 @@ The vine wall has two spiders. The gold spider turns above and to the left of th
 * [Forge Guard](tesseract-milestone3/Stills/07x-Medigoron-at-the-gate-m449smithlt.png) was Medigoron’s only enabled action. His raised arms catch the blade with a flash. He counters, the Stalfos flashes red and its health bar drops. Medigoron earned 28 Power and Link kept all 320 HP.
 * [Quarry Stand](tesseract-milestone3/Stills/07x-Medigoron-at-the-gate-m448ironlt.png) starts at 5.7 seconds. Medigoron spends his full meter and braces. Link also takes a hit, ending at 292 HP. Basic attacks were enabled below the Burst, so the later hits cannot confirm a successful guard. This view remains partial.
 
+#### Where Ruto waits in Jabu-Jabu
+
+Look for the shape of Ruto’s head fins, the webbing at her hands and where her feet meet the floor. The fairy sometimes crosses her face in the front view. Moving to the side separates the two.
+
+| Saved quest state | Facing Ruto | From the side |
+| --- | --- | --- |
+| Back upstairs near the pits | [Upper floor](tesseract-milestone3/Stills/classic-jabu-holes-450-4.jpg) | [Beside the jellyfish](tesseract-milestone3/Stills/classic-jabu-holes-450-10.jpg) |
+| After she jumps down | [Lower ledge](tesseract-milestone3/Stills/classic-jabu-depths-451-4.jpg) | [Edge of the drop](tesseract-milestone3/Stills/classic-jabu-depths-451-10.jpg) |
+| Left at the switch | [Branching passage](tesseract-milestone3/Stills/classic-jabu-fork-452-4.jpg) | [Switch behind her](tesseract-milestone3/Stills/classic-jabu-fork-452-10.jpg) |
+
+The table follows young Link. All three placements also have a night view and separate adult day and night views in the [story records](tesseract-milestone3/story.csv). Each of the twelve Classic visits used a disposable save with the relevant quest state and Farore’s Wind destination set before launch. The adult views check how the scene renders outside the usual story route. All twelve files stayed byte-identical.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
