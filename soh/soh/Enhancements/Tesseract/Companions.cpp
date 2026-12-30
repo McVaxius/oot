@@ -1055,7 +1055,22 @@ bool RecruitReveal(u8 id, u8 action) {
            (RecruitSignature(action) || action == TESS_ACTION_L40 || action == TESS_ACTION_L100);
 }
 
+bool SpearWindingUp(const Actor& foe, int ticksNeeded);
+bool VisibleInRoom(PlayState* play, const Actor* actor);
+
+// Meadow patrols disable player targeting. Only Impa's counter can use their visible spear windup.
+bool CanParrySpear(PlayState* play, Fighter& impa, Actor* foe, float range) {
+    if (!play || !gSaveContext.ship.tesseractEnabled || !VisibleInRoom(play, foe) ||
+        foe->category != ACTORCAT_ENEMY || !(foe->flags & ACTOR_FLAG_HOSTILE) || !foe->colChkInfo.health ||
+        !SpearWindingUp(*foe, 1)) return false;
+    Vec3f from = Origin(impa);
+    return Math_Vec3f_DistXYZ(&from, &foe->focus.pos) <= range && Clear(play, from, foe->focus.pos);
+}
+
 bool CanReachRecruitAction(PlayState* play, Fighter& f, Actor* foe, float range, u8 action) {
+    if (f.kit->id == TESS_RECRUIT_IMPA && action == TESS_ACTION_L70 && !Tesseract_TrialRunning()) {
+        return CanParrySpear(play, f, foe, range);
+    }
     if (ExpansionRecruit(f.kit->id) && ConcealedPoe(foe)) {
         if (!RecruitReveal(f.kit->id, action) ||
             (foe->room >= 0 && foe->room != play->roomCtx.curRoom.num)) return false;
@@ -2303,7 +2318,8 @@ bool FindShadowPass(PlayState* play, Fighter& impa, Actor* foe, ShadowPassRoute&
 
 bool ImpaTechniqueReady(PlayState* play, Fighter& impa, Actor* foe, u8 action, Vec3f& first, Vec3f& second,
                         int thrustTicks) {
-    if (!VisibleInRoom(play, foe) || foe->category != ACTORCAT_ENEMY || !CanReach(play, impa, foe, impa.kit->range)) {
+    if (!VisibleInRoom(play, foe) || foe->category != ACTORCAT_ENEMY ||
+        !CanReachRecruitAction(play, impa, foe, impa.kit->range, action)) {
         return false;
     }
     if (action == TESS_ACTION_L55) return WoundedFeintAlly(play, impa, foe) != nullptr;
@@ -4026,7 +4042,8 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             if (focusedMark && (!reachable || !FocusedMarkThreat(play, foe, false))) return;
             if (id == TESS_RECRUIT_RUTO && action == TESS_ACTION_L10 &&
                 (!reachable || !PlanRescueLine(play, foe).ally)) return;
-            const bool thrustInterrupt = impaTechnique && action == TESS_ACTION_L70 && tactic == TESS_TACTIC_INTERRUPT;
+            const bool thrustInterrupt = impaTechnique && action == TESS_ACTION_L70 &&
+                                         (tactic == TESS_TACTIC_INTERRUPT || tactic == TESS_TACTIC_ATTACK);
             const bool cleaveGuard = biggoron && action == TESS_ACTION_L40 && tactic == TESS_TACTIC_GUARD_UP;
             const bool inspectWeakness = inspect && tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS;
             // A real release on this row takes precedence over getting into position for a later slash.
@@ -6238,7 +6255,7 @@ void ResolveHit(PlayState* play, Fighter& f) {
         f.attack.base.atFlags &= ~(AT_HIT | AT_BOUNCED);
         f.attack.base.at = nullptr;
         if (parried && !f.windup && Tesseract_CanUseTechnique(f.kit->id, f.action) &&
-            VisibleInRoom(play, f.target) && CanReach(play, f, f.target, f.kit->range) && SpearWindingUp(*f.target, 1)) {
+            CanParrySpear(play, f, f.target, f.kit->range)) {
             EnMb_SetupSpearEndChargeQuick(reinterpret_cast<EnMb*>(f.target));
             Spark(play, f.target->focus.pos, f.kit->color);
             Tesseract_RecordContribution(f.kit->id, TESS_OUTCOME_INTERRUPT);
@@ -12275,10 +12292,13 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
         return true;
     }
     auto& f = *reinterpret_cast<Fighter*>(source);
-    if (!Tesseract_IsInParty(f.kit->id) || !FieldActive(play) || f.down ||
-        !Tesseract_FieldCanTarget(play, receiver->actor)) {
-        return false;
+    if (!Tesseract_IsInParty(f.kit->id) || !FieldActive(play) || f.down) return false;
+    if (f.action == TESS_ACTION_L70 && IsImpaFieldTechnique(f)) {
+        return attacker == &f.attack.base && receiver->actor == f.target &&
+               Tesseract_CanUseTechnique(f.kit->id, f.action) && CanParrySpear(play, f, f.target, f.kit->range) &&
+               receiver == &reinterpret_cast<const EnMb*>(f.target)->frontShielding.base;
     }
+    if (!Tesseract_FieldCanTarget(play, receiver->actor)) return false;
     if (ExpansionRecruit(f.kit->id)) {
         if (attacker != &f.attack.base || ConcealedPoe(receiver->actor)) return false;
         if (f.cuccoRush.target) {
@@ -12360,10 +12380,6 @@ extern "C" bool Tesseract_FieldAllowsHit(PlayState* play, const Collider* attack
     if (IsImpaFieldTechnique(f)) {
         if (attacker != &f.attack.base || receiver->actor != f.target || !VisibleInRoom(play, f.target) ||
             !Tesseract_CanUseTechnique(f.kit->id, f.action)) return false;
-        if (f.action == TESS_ACTION_L70) {
-            return SpearWindingUp(*f.target, 1) && receiver == &reinterpret_cast<const EnMb*>(f.target)->frontShielding.base &&
-                   CanReach(play, f, f.target, f.kit->range);
-        }
         if (f.action == TESS_ACTION_L100) {
             return (!f.interceptLocked || GET_PLAYER(play)->focusActor == f.target) &&
                    ImpaInterceptPosition(play, *f.target, f.actor.world.pos);
