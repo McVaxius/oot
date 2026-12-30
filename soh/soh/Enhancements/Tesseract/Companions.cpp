@@ -8217,6 +8217,8 @@ void Fight(PlayState* play, Fighter& f) {
         if (ExpansionRecruit(f.kit->id) && !Tesseract_TrialRunning()) {
             const u8 recruit = f.kit->id;
             if (action == TESS_ACTION_L10) f.windup = std::max(2, f.windup / 2);
+            // Stalfos tracks Link through frame three. Turn the slash on frames four to six, before CanBait closes.
+            if (recruit == TESS_RECRUIT_DAMPE && action == TESS_ACTION_L25) f.windup = 4;
             if (RecruitSignature(action) && IsRecruitGuard(f)) {
                 // An interrupt order must brace before the short downward slash lands.
                 if (WindingUp(f.target) || recruit == TESS_RECRUIT_TALON) f.windup = 3;
