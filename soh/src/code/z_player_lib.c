@@ -1042,8 +1042,12 @@ Gfx* sBootDListGroups[][2] = {
 static u8 sDrawEye;
 static u8 sDrawMouth;
 
-static bool Player_ApplyCampaignLimb(PlayState* play, s32 limb, Gfx** list, u8 outfit) {
+static bool Player_ApplyCampaignLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot, u8 outfit) {
     bool linkle = gSaveContext.ship.tesseract.lead == TESS_LEAD_LINKLE;
+    if (linkle && !Player_IsCustomLinkModel() &&
+        Tesseract_OverrideLinkleOutfitLimb(play, limb, list, pos, rot, outfit, sDrawEye, sDrawMouth)) {
+        return true;
+    }
     if (linkle && limb == PLAYER_LIMB_HEAD && *list && (sDrawEye || sDrawMouth)) {
         *list = Tesseract_AnimatedHead(play, outfit, sDrawEye, sDrawMouth);
         return true;
@@ -1473,7 +1477,7 @@ s32 Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx**
                                                               sRightHandType == PLAYER_MODELTYPE_RH_OPEN,
                                                               handPath, sDrawEye, sDrawMouth);
         if (!fittedLinkle) {
-            Player_ApplyCampaignLimb(play, limbIndex, dList, outfit);
+            Player_ApplyCampaignLimb(play, limbIndex, dList, pos, rot, outfit);
         }
     }
     GameInteractor_Should(VB_PLAYER_OVERRIDE_LIMB_DRAW, true, limbIndex, dList, thisx, play);
@@ -2067,7 +2071,8 @@ s32 Player_OverrideLimbDrawPause(PlayState* play, s32 limbIndex, Gfx** dList, Ve
     Gfx** dLists;
     size_t ptrSize = sizeof(uint32_t);
 
-    if (gSaveContext.ship.tesseractEnabled && Player_ApplyCampaignLimb(play, limbIndex, dList, Tesseract_PreviewOutfit())) {
+    if (gSaveContext.ship.tesseractEnabled &&
+        Player_ApplyCampaignLimb(play, limbIndex, dList, pos, rot, Tesseract_PreviewOutfit())) {
         GameInteractor_Should(VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE, true, limbIndex, dList, GET_PLAYER(play), play);
         return 0;
     }

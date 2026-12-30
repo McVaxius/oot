@@ -183,7 +183,7 @@ static const LinkleJointPair sLinkleJointPairs[] = {
 
 #include "LinkleBindPose.inc"
 
-static Gfx* LinkleDrawForest(PlayState* play, Gfx* body, bool child, bool leftOpen, bool rightOpen,
+static Gfx* LinkleDrawFitted(PlayState* play, Gfx* mesh, Gfx* tunic, bool child, bool leftOpen, bool rightOpen,
                              Vec3f* pos, Vec3s* rot, u8 eye, u8 mouth) {
     static const char* left[] = { "objects/tesseract/linkle/Adult/LeftHand.xml",
                                   "objects/tesseract/linkle/Child/LeftHand.xml" };
@@ -235,13 +235,16 @@ static Gfx* LinkleDrawForest(PlayState* play, Gfx* body, bool child, bool leftOp
     Gfx* material = ResourceMgr_LoadGfxByName(materials[child][materialIndex]);
     Gfx* openLeft = leftOpen ? ResourceMgr_LoadGfxByName(left[child]) : NULL;
     Gfx* openRight = rightOpen ? ResourceMgr_LoadGfxByName(right[child]) : NULL;
-    Gfx* commands = Graph_Alloc(play->state.gfxCtx, 10 * sizeof(Gfx));
+    Gfx* commands = Graph_Alloc(play->state.gfxCtx, 11 * sizeof(Gfx));
     Gfx* cursor = commands;
+    if (tunic != NULL) {
+        gSPDisplayList(cursor++, tunic);
+    }
     gSPSegment(cursor++, 0x0E, (uintptr_t)matrices);
     if (material != NULL) {
         gSPDisplayList(cursor++, material);
     }
-    gSPDisplayList(cursor++, body);
+    gSPDisplayList(cursor++, mesh);
     if (openLeft != NULL) {
         gSPDisplayList(cursor++, openLeft);
     }
@@ -254,6 +257,31 @@ static Gfx* LinkleDrawForest(PlayState* play, Gfx* body, bool child, bool leftOp
     gSPMatrix(cursor++, *play->flexLimbOverrideMTX, G_MTX_LOAD);
     gSPEndDisplayList(cursor);
     return commands;
+}
+
+// Draw the fitted head with the outfit torso. At this point both flex transforms
+// are available, including the blend between the adult braids and the shoulders.
+bool Tesseract_OverrideLinkleOutfitLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot,
+                                        u8 outfit, u8 eye, u8 mouth) {
+    static const char* heads[] = { "objects/tesseract/linkle/Adult/Head.xml",
+                                    "objects/tesseract/linkle/Child/Head.xml" };
+    if (*list == NULL || outfit >= TESS_OUTFIT_COUNT ||
+        (limb != PLAYER_LIMB_HEAD && limb != PLAYER_LIMB_HAT && limb != PLAYER_LIMB_TORSO)) {
+        return false;
+    }
+
+    const bool child = LINK_IS_CHILD;
+    Gfx* head = ResourceMgr_LoadGfxByName(heads[child]);
+    if (head == NULL) {
+        return false;
+    }
+    if (limb == PLAYER_LIMB_TORSO) {
+        Gfx* tunic = Tesseract_GetOutfitPreviewTorso(play->state.gfxCtx, child, true, outfit);
+        *list = LinkleDrawFitted(play, head, tunic ? tunic : *list, child, false, false, pos, rot, eye, mouth);
+    } else {
+        *list = NULL;
+    }
+    return true;
 }
 
 // A native sword and its hand share one display list. Keep the weapon commands in their
@@ -387,7 +415,7 @@ bool Tesseract_OverrideLinkleForestLimb(PlayState* play, s32 limb, Gfx** list, V
     }
     switch (limb) {
         case PLAYER_LIMB_TORSO:
-            *list = LinkleDrawForest(play, body, child, leftOpen, rightOpen, pos, rot, eye, mouth);
+            *list = LinkleDrawFitted(play, body, NULL, child, leftOpen, rightOpen, pos, rot, eye, mouth);
             return true;
         case PLAYER_LIMB_L_HAND:
         case PLAYER_LIMB_R_HAND: {
