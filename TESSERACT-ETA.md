@@ -15,11 +15,11 @@
 | README gameplay gallery | Published in the development branch | 100% |
 | Forms with a readable movement view | 59 / 59 | 100% |
 | Readable Basic attacks | 59 / 59 | 100% |
-| Readable Signature techniques | 41 / 55 | 74.5% |
+| Readable Signature techniques | 43 / 55 | 78.2% |
 | Readable automatic ally Bursts | 33 / 55 | 60.0% |
 | Readable player Bursts | 2 / 4 | 50.0% |
-| Endgame actions reviewed | 590 / 649 | 90.9% |
-| Endgame actions with a readable result | 382 / 649 | 58.9% |
+| Endgame actions reviewed | 591 / 649 | 91.1% |
+| Endgame actions with a readable result | 384 / 649 | 59.2% |
 | Recorded starting loadouts by form | 756 / 4,106,019 | 0.0184% |
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
@@ -27,7 +27,7 @@
 | Readable stock story contexts | 177 / 2,540 | 6.97% |
 | Authored placements represented by those views | 76 / 1,091 | 6.97% |
 
-**Remaining work** · Of the 649 actions, 59 still need a first review and 208 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 58 still need a first review and 207 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
 
 **Equipment** · The automated inventory enumerated all 4,106,019 legal base loadouts. The [four-way comparisons](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts across 120 visits with both ages of Link and Linkle. The game saved all eight slots as equipped. Every legal hand pairing and every individual item in each allowed slot now has a recorded input. The two accessory slots count separately. Of the new views, 20 remain partial. These results apply only to the movement shown in each clip.
 
@@ -36,6 +36,8 @@ Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-
 [Windows and Linux](https://github.com/McVaxius/oot/actions/runs/52637254883) passed for `75ad0d55a`. Ruto now skips Rescue Line when there is no safe retreat for another ally. The new [Stalfos and Green Bubble clips](docs/tesseract-plan-3.md#stalfos-reactions-and-magic-guards) show enemy reactions. [The opposite hero comparisons](docs/tesseract-plan-3.md#blades-shields-and-the-opposite-hero) separate offensive swings from actual counters.
 
 The [Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52632104970) passed for `87bbaf524`. [Automatic cures](docs/tesseract-plan-3.md#automatic-cures-after-a-hit) show which ally received help. [Hammer strikes, bow shots and tethers](docs/tesseract-plan-3.md#hammer-strikes-bow-shots-and-tethers) include the original Rescue Line failure at both ages.
+
+[Windows and Linux](https://github.com/McVaxius/oot/actions/runs/52665000335) passed on `2e91780a4`. Dampé can now redirect a Stalfos slash before the opening closes. The [Fire Temple reel](docs/tesseract-plan-3.md#ranch-rally-and-two-protective-spells) shows Element Ward, Bubble Guard and two partial views of young Malon’s Ranch Rally.
 
 **Preview checks for v0.0.0.4** · The [Windows and Linux jobs](https://github.com/McVaxius/oot/actions/runs/52645342801) passed on `bf94b230b`. On both platforms, adult Link and Epona moved through the Temple of Time. After a pause save and a fresh launch, both returned and the save stayed byte-identical (Windows 89,145 bytes, Linux 89,148 bytes). Linux used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960. The macOS job was cancelled.
 

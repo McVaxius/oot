@@ -649,6 +649,14 @@ The three setups on Windows build `bf94b230b` did not establish Brace or Counter
 
 Both Malon saves recorded 16 Power. The guard had all six tactics switched off. The retreat takes a single short step before ordinary movement resumes, so the turn and the space opening up beside the Stalfos are the easiest cues to see.
 
+#### Ranch Rally and two protective spells
+
+[Watch both angles and the two wards · 0:23](tesseract-milestone3/04z-Ranch-Rally-and-wards.mp4). These Fire Temple encounters on Windows `2e91780a4` use one automatic gambit apiece. The child saves use a prepared Farore return point. [Young Malon](tesseract-milestone3/Stills/04z-Ranch-Rally-and-wards-m138young.png) spends 100 Power in each take. The [second angle](tesseract-milestone3/Stills/04z-Ranch-Rally-and-wards-m140young.png) shows the blue arc reaching Link after a cold dive. The overlap in the first take and the event text in the second hide the crook during release, so the gesture remains partial.
+
+At 0:11 the [scientist](tesseract-milestone3/Stills/04z-Ranch-Rally-and-wards-m138ward.png) brings his hands together and sends a pale arc toward Link. At 0:17 the [Zora shopkeeper](tesseract-milestone3/Stills/04z-Ranch-Rally-and-wards-m138guard.png) spreads both fins and a blue ward appears. The scientist spent 15 Mana and the shopkeeper spent 12 over their respective fights. Each earned 16 Power for protection that changed a hit. The saves do not identify the individual hit or measure damage prevented.
+
+In Jabu-Jabu, none of six additional Granny gambits spent Mana or Power. The Wound Collector must poison a different party member before she can cure them. Damage to Granny or a hit from an ordinary Stinger does not meet that condition.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
