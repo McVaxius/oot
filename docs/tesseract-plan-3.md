@@ -356,6 +356,18 @@ The first guard [stands beside the hedge](tesseract-milestone3/Stills/classic-ca
 
 At the [Bombchu Shop](tesseract-milestone3/Stills/classic-shop-bombnight-167-5.jpg), the merchant [turns to face Link](tesseract-milestone3/Stills/classic-shop-bombnight-167-7.jpg) after greeting him. The child save includes the Dodongo’s Cavern blue warp that opens this shop. At the [Treasure Chest Game](tesseract-milestone3/Stills/classic-shop-chestnight-167-2.jpg), stepping to the side [clears the attendant’s face](tesseract-milestone3/Stills/classic-shop-chestnight-167-7.jpg) from behind the heart display. These Classic visits cover the nighttime counters only.
 
+#### Kokiri Forest before and after the Forest Temple
+
+At the stone circle near Mido’s house, the boy shows young Link how to lift a rock. When adult Link returns, he asks for fencing lessons. The two adult views use the Forest Medallion and the blue warp from the Forest Temple. The game selects that village layout by story progress, even in daylight.
+
+| Location | Young Link by day | Young Link at night | Adult Link after the temple |
+| --- | --- | --- | --- |
+| Stone circle | [Leaning down](tesseract-milestone3/Stills/classic-kokiri-rocks-189-3.jpg) · [Lifting instructions](tesseract-milestone3/Stills/classic-kokiri-rocks-189-9.jpg) | [Bending](tesseract-milestone3/Stills/classic-kokiri-rocksnight-189-2.jpg) · [Lifting](tesseract-milestone3/Stills/classic-kokiri-rocksnight-189-5.jpg) | [By the stones](tesseract-milestone3/Stills/classic-kokiri-rockslate-189-5.jpg) · [Fencing request](tesseract-milestone3/Stills/classic-kokiri-rockslate-189-10.jpg) |
+| Shop awning | [Targeting lesson](tesseract-milestone3/Stills/classic-kokiri-shop-193-3.jpg) · [From below](tesseract-milestone3/Stills/classic-kokiri-shop-193-11.jpg) | [Seated](tesseract-milestone3/Stills/classic-kokiri-shopnight-193-3.jpg) · [By the fairy](tesseract-milestone3/Stills/classic-kokiri-shopnight-193-10.jpg) | [From the side](tesseract-milestone3/Stills/classic-kokiri-shoplate-191-0.jpg) · [Above the door](tesseract-milestone3/Stills/classic-kokiri-shoplate-191-12.jpg) |
+| Path out of the forest | [Blocking the path](tesseract-milestone3/Stills/classic-square-bridge-185-5.jpg) · [Warning](tesseract-milestone3/Stills/classic-square-bridge-185-8.jpg) | [Approach](tesseract-milestone3/Stills/classic-kokiri-bridgenight-189-3.jpg) · [Sidestep](tesseract-milestone3/Stills/classic-kokiri-bridgenight-189-7.jpg) | No adult result recorded |
+
+The girl stays seated on the awning during the targeting lesson. The views from below show where she sits relative to the doorway. The eight pairs cover five distinct placements.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
