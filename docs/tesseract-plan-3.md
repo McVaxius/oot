@@ -935,6 +935,9 @@ Each party saved through the pause menu. After the game closed, we checked the w
 | [49–51](tesseract-milestone3/06r-Gear-in-motion-17.mp4) | Zora Domain courier, Hyrule guard, Rauru | [Compare](tesseract-milestone3/Stills/06r-Gear-in-motion-17-set-49.png) |
 | [52–54](tesseract-milestone3/06s-Gear-in-motion-18.mp4) | Ruto, Rauru | [Compare](tesseract-milestone3/Stills/06s-Gear-in-motion-18-set-52.png) |
 | [55–57](tesseract-milestone3/06t-Gear-in-motion-19.mp4) | Ruto, Rauru, Saria, Biggoron, Navi | [Compare](tesseract-milestone3/Stills/06t-Gear-in-motion-19-set-55.png) |
+| [58–60](tesseract-milestone3/06u-Gear-in-motion-20.mp4) | Saria, Biggoron, Ruto, Navi, Dampe | [Compare](tesseract-milestone3/Stills/06u-Gear-in-motion-20-set-58.png) |
+| [61–63](tesseract-milestone3/06v-Gear-in-motion-21.mp4) | Zelda, Saria, Dampe, Navi, Darunia | [Compare](tesseract-milestone3/Stills/06v-Gear-in-motion-21-set-61.png) |
+| [64–66](tesseract-milestone3/06w-Gear-in-motion-22.mp4) | Zelda, Darunia, Dampe, Navi, Impa, Sheik | [Compare](tesseract-milestone3/Stills/06w-Gear-in-motion-22-set-64.png) |
 
 #### Reproduce the counts
 
