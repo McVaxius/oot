@@ -1653,6 +1653,8 @@ extern "C" void Tesseract_DrawOppositeHeroCombat(PlayState* play, Vec3s* joints,
         play->msgCtx.msgMode == MSGMODE_TEXT_DISPLAYING) draw.mouth = (play->gameplayFrames >> 2) & 1;
     gSPSegment(opa++, 0x08, (uintptr_t)eyes[LINK_IS_CHILD][draw.eye]);
     gSPSegment(opa++, 0x09, (uintptr_t)mouths[LINK_IS_CHILD][draw.mouth]);
+    // Adult Link calls this segment from his limbs. Skull Kid uses it to set black.
+    gSPSegment(opa++, 0x0C, (uintptr_t)gCullBackDList);
     gDPSetEnvColor(opa++, 30, 105, 50, 255);
     SkelAnime& skeleton = GET_PLAYER(play)->skelAnime;
     SkelAnime_DrawFlexLod(play, skeleton.skeleton, joints, skeleton.dListCount, HeroLimb, HeroWeapon, &draw, 0);
