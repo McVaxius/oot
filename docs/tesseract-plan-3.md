@@ -1064,7 +1064,7 @@ At the upper entrance, the Goron rolls out of his crouch as Link approaches. The
 
 ### Campaign appearances already on camera
 
-The campaign inventory has 224 entries. The recordings and screenshots show **189 of 224 (84.4%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. [The Business Scrub’s trade route](#the-business-scrubs-trade-route) adds seven. [The lantern and sparring visits](#following-a-lantern-and-facing-a-sparring-partner) add 15. [The pen, tent and windmill](#the-pen-tent-and-windmill), [four counters](#recruitment-notices-at-four-counters) and [the blade shop](#at-the-blade-shop) add seven distinct notices. The Cucco Lady’s second visit shows the [same opening request](tesseract-milestone3/Stills/campaign-stray.jpg), so both views count once. [King Zora’s supply request](#king-zoras-supply-request) adds one more. These are separate from the Classic placements.
+The campaign inventory has 224 entries. The recordings and screenshots show **199 of 224 (88.8%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. [The Business Scrub’s trade route](#the-business-scrubs-trade-route) adds seven. [The lantern and sparring visits](#following-a-lantern-and-facing-a-sparring-partner) add 15. [The pen, tent and windmill](#the-pen-tent-and-windmill), [four counters](#recruitment-notices-at-four-counters) and [the blade shop](#at-the-blade-shop) add seven distinct notices. The Cucco Lady’s second visit shows the [same opening request](tesseract-milestone3/Stills/campaign-stray.jpg), so both views count once. [King Zora’s supply request](#king-zoras-supply-request) adds one more. [Richard’s trail and three rescue scenes](#richards-trail-and-three-rescue-scenes) add ten. The 224 catalog rows include twelve general quest entries in `Story.cpp` with matching opening signs in `RecruitDesert.cpp`. We count a sighting only once, even when both entries describe it.
 
 | Cases | What you can see |
 | --- | --- |
@@ -1847,6 +1847,18 @@ The 32 new views on Windows `4cc90c380` cover 8 additional placements. See the [
 | [Business Scrub](tesseract-milestone3/Stills/08t-Red-potion-gambits-m759scrub.png) | The Scrub reaches forward briefly. Its snout stays pointed at Link through the refill before it turns away. |
 
 The last two visits deliberately leave time for the ally to move clear of Link before the first hit. Both show a full refill followed by more damage. The Windows saves on `4cc90c380` confirm one emptied bottle and 16 Power gained in each visit. Link finished at 320 health with Rauru and 302 in each of the other two visits.
+
+#### Richard’s trail and three rescue scenes
+
+In the night Market, young Link can [approach the board between the dogs](tesseract-milestone3/Stills/campaign-market-dog-notice.jpg) and [read about an old trail](tesseract-milestone3/Stills/campaign-market-dog-request.jpg). This is Richard’s opening notice after the lost dog has been returned.
+
+| Location | First view | Second view |
+| --- | --- | --- |
+| Fire Temple, room 0 | [The traveler between two attackers](tesseract-milestone3/Stills/campaign-fire-traveler-pair.jpg) | [The attackers turn in](tesseract-milestone3/Stills/campaign-fire-traveler-swing.jpg) |
+| Inside Jabu-Jabu, room 9 | [The guard near the Boomerang chest](tesseract-milestone3/Stills/campaign-jabu-guard-pair.jpg) | [Both attackers from behind the guard](tesseract-milestone3/Stills/campaign-jabu-guard-reverse.jpg) |
+| Forest Temple, room 6, rules 14 | [The guard and both attackers](tesseract-milestone3/Stills/campaign-legacy-guard-pair.jpg) | [The side view clears the notice board](tesseract-milestone3/Stills/campaign-legacy-guard-side.jpg) |
+
+These Windows views on `4cc90c380` use separate staged saves with seed 52 and the native room-clear flags set. They establish the appearance of each defender and both attackers. The Forest Temple location checks the older placement of the fight now found inside Jabu-Jabu. Entering the rooms through normal progression, earning the clear flags and collecting rewards are outside this comparison.
 
 #### Reproduce the counts
 
