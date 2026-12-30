@@ -919,6 +919,10 @@ Each party saved through the pause menu. After the game closed, we checked the w
 | [1–3](tesseract-milestone3/06b-Gear-in-motion-01.mp4) | Epona and Mido | [Compare](tesseract-milestone3/Stills/06b-Gear-in-motion-01-set-01.png) |
 | [4–6](tesseract-milestone3/06c-Gear-in-motion-02.mp4) | Fado, the Know-It-All Brother and Talon | [Compare](tesseract-milestone3/Stills/06c-Gear-in-motion-02-set-04.png) |
 | [7–9](tesseract-milestone3/06d-Gear-in-motion-03.mp4) | Ingo carrying his pitchfork | [Compare](tesseract-milestone3/Stills/06d-Gear-in-motion-03-set-07.png) |
+| [10–12](tesseract-milestone3/06e-Gear-in-motion-04-turn.mp4) | Ingo with and without the Scout Spear, then Darunia’s son | [Compare](tesseract-milestone3/Stills/06e-Gear-in-motion-04-turn-set-10.png) |
+| [13–15](tesseract-milestone3/06f-Gear-in-motion-05-turn.mp4) | Darunia’s son and the Rolling Goron | [Compare](tesseract-milestone3/Stills/06f-Gear-in-motion-05-turn-set-13.png) |
+| [16–18](tesseract-milestone3/06g-Gear-in-motion-06.mp4) | Rolling Goron, Medigoron | [Compare](tesseract-milestone3/Stills/06g-Gear-in-motion-06-set-16.png) |
+| [19–21](tesseract-milestone3/06h-Gear-in-motion-07.mp4) | Medigoron, Zora diving instructor | [Compare](tesseract-milestone3/Stills/06h-Gear-in-motion-07-set-19.png) |
 
 #### Reproduce the counts
 
