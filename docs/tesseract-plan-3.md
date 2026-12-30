@@ -1659,6 +1659,12 @@ The Windows review on `f7bc858b7` records 40 additional Classic appearances acro
 * In the Spirit Temple, [the sisters flank the throne](tesseract-milestone3/Stills/classic-spirit-knight-608-6.jpg). A direct start at the armor sequence left the armored fighter standing behind Nabooru. Setting the [completed battle flag](../soh/src/overlays/actors/ovl_En_Ik/z_en_ik.c) removed that extra figure. The second visit shows [the breastplate falling](tesseract-milestone3/Stills/classic-spirit-free-611-8.jpg) and [Nabooru lifting her head](tesseract-milestone3/Stills/classic-spirit-free-611-46.jpg).
 * In Kokiri Forest, [Link bends over the leaves](tesseract-milestone3/Stills/classic-forest-sprout-610-42.jpg) just before [the sprout knocks him over](tesseract-milestone3/Stills/classic-forest-sprout-610-54.jpg). A separate visit follows [their conversation](tesseract-milestone3/Stills/classic-forest-roots-613-17.jpg). The village view that opened without visible ground remains uncredited.
 
+#### Bracing against the ice
+
+[Watch six guard actions at normal speed](tesseract-milestone3/08p-Bracing-against-the-ice.mp4). The [rescued carpenter](tesseract-milestone3/Stills/08p-Bracing-against-the-ice-m616rescue.png) steps past Link. The [foreman](tesseract-milestone3/Stills/08p-Bracing-against-the-ice-m617foreman.png) braces with his hammer low. [Medigoron](tesseract-milestone3/Stills/08p-Bracing-against-the-ice-m618hammer.png) raises his forearm. Watch for the flash at their feet just before Link turns red.
+
+Each Windows visit on `f7bc858b7` enables one guard gambit against Link’s target. The [guard contact](../soh/soh/Enhancements/Tesseract/Companions.cpp) earns [16 Power](../soh/soh/Enhancements/Tesseract/Progression.cpp) in each save. The breath continues, costing each carpenter 22 HP and Medigoron 21 HP. Link also takes damage and Rauru loses 24 HP each time. These views show a block. They leave protection of another fighter and differences in stance duration unresolved.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
