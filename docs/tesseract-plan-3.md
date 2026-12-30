@@ -1299,6 +1299,30 @@ Each visit used Classic mode on `2af937c8b` with a separate starting position fo
 
 The [individual records](tesseract-milestone3/story.csv) link the other views. Framing a prisoner through the bars was often difficult. For the closer angles the starting position was inside the gate. These checks cover appearance only. They do not test the switches or the rescue route.
 
+#### Scarecrow Stand and Forest Watch
+
+[Compare Pierre and Mido against a Stalfos](tesseract-milestone3/07w-Sentry-and-scarecrow.mp4) on `e68a6abd8`. Each ally started with 100 Power. The first gambit permitted a Burst against any enemy. The second allowed a Basic attack so the ally could approach. Link moved and locked on. No party command or lead attack was used.
+
+* [Pierre’s block](tesseract-milestone3/Stills/07w-Sentry-and-scarecrow-m446scarelt.png) shows the sword hit with a flash, followed immediately by a counter. The Stalfos flashes red and its bar shrinks. Link finished at 320 HP and Pierre at 12 Power.
+* [Mido’s stance](tesseract-milestone3/Stills/07w-Sentry-and-scarecrow-m446woodrt.png) starts at 5.7 seconds. He spends his meter and stands between Link and the blade. The swing lacks a clear contact cue. Link took damage earlier, and this later view cannot show whether the guard stopped a hit. Forest Watch remains partial.
+
+#### The temple sentries and the cavern walls
+
+These Classic views on `2af937c8b` show the Iron Knuckles waiting at their gates and the spiders turning on the walls. The [individual records](tesseract-milestone3/story.csv) include each age by day and at night. The table shows the young daytime views.
+
+| Subject | Room | Views |
+| --- | --- | --- |
+| West Spirit Temple Iron Knuckle | Spirit Temple 10 | [First angle](tesseract-milestone3/Stills/classic-spirit-west-438-4.jpg) · [Second angle](tesseract-milestone3/Stills/classic-spirit-west-438-9.jpg) |
+| East Spirit Temple Iron Knuckle | Spirit Temple 20 | [First angle](tesseract-milestone3/Stills/classic-spirit-east-439-4.jpg) · [Second angle](tesseract-milestone3/Stills/classic-spirit-east-439-10.jpg) |
+| Lower Skullwalltula above the pot | Spirit Temple 4 | [First angle](tesseract-milestone3/Stills/classic-spirit-hall-440-3.jpg) · [Second angle](tesseract-milestone3/Stills/classic-spirit-hall-440-11.jpg) |
+| Skullwalltula on the right of the vine wall | Dodongo’s Cavern 2 | [First angle](tesseract-milestone3/Stills/classic-cavern-stairs-441-3.jpg) · [Second angle](tesseract-milestone3/Stills/classic-cavern-stairs-441-11.jpg) |
+| Gold Skulltula above the staircase | Dodongo’s Cavern 2 | [First angle](tesseract-milestone3/Stills/classic-cavern-stairs-441-4.jpg) · [Second angle](tesseract-milestone3/Stills/classic-cavern-stairs-441-6.jpg) |
+| Gold Skulltula on the stone ledge | Dodongo’s Cavern 1 | [First angle](tesseract-milestone3/Stills/classic-cavern-stone-442-1.jpg) · [Second angle](tesseract-milestone3/Stills/classic-cavern-stone-442-3.jpg) |
+| Gold Skulltula by the torch | Dodongo’s Cavern 11 | [First angle](tesseract-milestone3/Stills/classic-cavern-side-444-1.jpg) · [Second angle](tesseract-milestone3/Stills/classic-cavern-side-444-3.jpg) |
+| Gold Skulltula behind the statue | Dodongo’s Cavern 14 | [First angle](tesseract-milestone3/Stills/classic-cavern-flank-447-1.jpg) · [Second angle](tesseract-milestone3/Stills/classic-cavern-flank-447-11.jpg) |
+
+The vine wall has two spiders. The gold spider turns above and to the left of the white skull. In the Spirit Temple, the view above the pot identifies only the lower spider. The higher one still needs its own view.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
