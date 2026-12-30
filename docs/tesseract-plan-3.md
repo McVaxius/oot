@@ -306,6 +306,16 @@ The next 39 visits on `bf94b230b` covered all five bays. The [individual records
 
 Look just beyond the crate on the right for the last pair. The adults’ wider views make the faces smaller, but the hanging bodies and leg movements remain visible. All 39 saves were unchanged on exit.
 
+#### Ranch animals and the cow in Link’s house
+
+[Inside the tower](tesseract-milestone3/Stills/classic-ranch-toweryoung-129-1.jpg), the cow by the cart hides much of the animal behind it. [Looking across the hay from the crates](tesseract-milestone3/Stills/classic-ranch-toweryoung-131-8.jpg) separates the two. The new pairs cover both cows at both ages and times. They also replace two earlier partial views for scoring.
+
+In the stable, compare the [end stall](tesseract-milestone3/Stills/classic-ranch-stallyoung-133-4.jpg) and [the next stall at night](tesseract-milestone3/Stills/classic-ranch-stalladultnight-133-3.jpg). The end stall still needs a second clear adult daytime angle. The horses appear only at night. The actor also draws a second horse across the aisle, so a glimpse through the rail alone does not identify its placement.
+
+[Impa’s enclosure](tesseract-milestone3/Stills/classic-ranch-loftadultnight-131-0.jpg) shows the cow and the visitor in the red cap. [After Link picks up the heart piece](tesseract-milestone3/Stills/classic-ranch-loftadultnight-131-10.jpg), the same pair remains in view. Only the disposable saves changed during the pickup. [The prize cow at home](tesseract-milestone3/Stills/classic-ranch-homeadultnight-129-10.jpg) used an adult save with the race reward already set.
+
+All views used Classic mode on Windows source `bf94b230b`. The [individual records](tesseract-milestone3/story.csv) distinguish each room, age, time and actor.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
