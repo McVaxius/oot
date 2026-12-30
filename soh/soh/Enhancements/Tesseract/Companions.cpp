@@ -6828,7 +6828,7 @@ float GroundedEase(float value) {
 }
 
 void PoseZoraKokiriStride(Vec3s* joints, const GroundedRecruitRig& rig, float scale, float distance, float& phase,
-                          float& step, bool family = false, bool ready = false, float prepare = 0, float contact = 0) {
+                          float& step, int fighter = -1, bool ready = false, float prepare = 0, float contact = 0) {
     const float targetStep = std::min(distance / 2.5f, 1.0f);
     step += std::clamp(targetStep - step, -0.42f, 0.52f);
     phase = std::fmod(phase + distance / rig.stepDistance, 1.0f);
@@ -6849,7 +6849,7 @@ void PoseZoraKokiriStride(Vec3s* joints, const GroundedRecruitRig& rig, float sc
         const float lift = 0.86f * amplitude * swing * (1.0f - swing);
         const float forward = amplitude * foot + (leg ? brace : -brace) - weightShift;
         // Both right leg segments on the freed family rig are one model unit shorter.
-        const float trim = family && leg == 1 ? 1.0f : 0.0f;
+        const float trim = fighter == TESS_RECRUIT_SKULLTULA_FAMILY && leg == 1 ? 1.0f : 0.0f;
         PoseGroundedRecruitLeg(&joints[2 + 3 * leg], rig.thigh - trim, rig.shin - trim, pelvis - lift, forward);
     }
 
@@ -6857,15 +6857,15 @@ void PoseZoraKokiriStride(Vec3s* joints, const GroundedRecruitRig& rig, float sc
     constexpr int LeftShoulder = 9, LeftElbow = 10;
     constexpr int RightShoulder = 12, RightElbow = 13;
     const float counterSwing = step * std::sin(phase * 2.0f * static_cast<float>(M_PI));
-    // The borrowed Kokiri pose puts the freed child's longer arms behind the hips.
-    // Hang them beside the body when walking and bring the forearms up in combat.
-    if (family) {
+    // The Kokiri idle pose holds both hands behind the hips. Start punches with the forearms in front.
+    const bool freeHands = fighter == TESS_RECRUIT_SKULLTULA_FAMILY || fighter == TESS_RECRUIT_KNOW_IT_ALL_BROTHER;
+    if (freeHands) {
         joints[LeftShoulder] = ready ? Vec3s{ 2400, -2600, 28236 } : Vec3s{ 2100, -1800, 32036 };
         joints[RightShoulder] = ready ? Vec3s{ -2600, 3000, 28536 } : Vec3s{ -2100, 1800, 32036 };
         joints[LeftElbow] = ready ? Vec3s{ 0, 1100, -12000 } : Vec3s{ 0, 500, -2600 };
         joints[RightElbow] = ready ? Vec3s{ 0, -800, -13000 } : Vec3s{ 0, -500, -2600 };
     }
-    const int readyBend = ready && !family ? 2100 : 0;
+    const int readyBend = ready && !freeHands ? 2100 : 0;
     joints[Torso].x += static_cast<s16>(650.0f * counterSwing);
     joints[Torso].z += static_cast<s16>((ready ? 700.0f : 0.0f) + 780.0f * step);
     joints[LeftShoulder].z += static_cast<s16>(1700.0f * counterSwing - readyBend);
@@ -6900,15 +6900,15 @@ void PoseZoraKokiriFamily(Fighter& f, float distance) {
     float contact = released ? 1.0f - GroundedEase(std::clamp((animation.releaseAge - 2) / 5.0f, 0.0f, 1.0f)) :
                                f.guarding ? 1.0f : 0.0f;
     const u8 action = released ? animation.releaseAction : f.action;
-    const bool familyStrike = family && action != TESS_ACTION_RED_POTION && action != TESS_ACTION_REVIVE;
-    if (familyStrike && f.windup) {
+    const bool punch = (brother || family) && action != TESS_ACTION_RED_POTION && action != TESS_ACTION_REVIVE;
+    if (punch && f.windup) {
         // Lead with the left arm. Drive the right hand through the final third of the windup.
         const float phase = static_cast<float>(f.poseWindup - f.windup + 1) / (f.poseWindup + 1);
         contact = GroundedEase(std::clamp(3.0f * phase - 2.0f, 0.0f, 1.0f));
         prepare = GroundedEase(std::clamp(1.5f * phase, 0.0f, 1.0f)) - contact;
     }
     PoseZoraKokiriStride(joints, rig, f.kit->scale, distance, animation.groundStepPhase, animation.groundStepWeight,
-                         family, ready, prepare, contact);
+                         id, ready, prepare, contact);
     constexpr int Torso = 8;
     constexpr int LeftShoulder = 9, LeftElbow = 10;
     constexpr int RightShoulder = 12, RightElbow = 13, RightHand = 14;
@@ -6928,7 +6928,7 @@ void PoseZoraKokiriFamily(Fighter& f, float distance) {
     const float leftSupport = ward ? 1.0f : dispatch || (family && (f.ward || RecruitFinisher(f))) ? 0.68f : 0.35f;
     joints[Torso].x += static_cast<s16>(cast ? 1000.0f * (prepare - contact) : 3400.0f * prepare - 3300.0f * contact);
     joints[Torso].z += static_cast<s16>(-1100.0f * prepare + (wide ? 2700.0f : 1900.0f) * contact);
-    if (familyStrike && !cast) {
+    if (punch && !cast) {
         joints[LeftShoulder].z += static_cast<s16>(-6400.0f * prepare + 2200.0f * contact);
         joints[LeftElbow].z += static_cast<s16>(3000.0f * prepare + 5800.0f * contact);
         joints[RightShoulder].y += static_cast<s16>(12500.0f * prepare - 5350.0f * contact);
