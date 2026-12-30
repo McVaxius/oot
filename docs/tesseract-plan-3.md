@@ -326,6 +326,12 @@ The Kakariko guest house changes with the story. [The foreman](tesseract-milesto
 
 With adult Link and the medallion still missing, the third brother [sits by the fire](tesseract-milestone3/Stills/classic-house-beforeadult-139-0.jpg) both day and night. With the medallion he [stands by the entrance](tesseract-milestone3/Stills/classic-house-brosadult-137-0.jpg). The game selects two different placements of the same boy. In Kakariko a separate angle shows the [night guest in red](tesseract-milestone3/Stills/classic-house-benchadultnight-139-10.jpg) on the bench by the door.
 
+#### Market square by day
+
+Four shop exits give different views of the same square. In the [Bazaar view](tesseract-milestone3/Stills/classic-square-bazaaryoung-142-0.jpg) the dancers turn in front of the fountain. Outside [Bombchu Bowling](tesseract-milestone3/Stills/classic-square-gamesyoung-142-5.jpg), look above the striped awning for the man shading his eyes. Follow the [two men by the tree](tesseract-milestone3/Stills/classic-square-gamesyoung-142-6.jpg) toward the [blue stall](tesseract-milestone3/Stills/classic-square-gamesyoung-142-11.jpg). Each haggling crowd counts as one placement.
+
+The [mask shop view](tesseract-milestone3/Stills/classic-square-masksyoung-142-4.jpg) shows the dog by its owner. By the [Shooting Gallery](tesseract-milestone3/Stills/classic-square-masksyoung-142-10.jpg), the man opposite the woman in yellow folds his arms. These visits add 16 daytime appearances. Malon, the girl chasing the Cucco and the woman in yellow retain their earlier entries.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
