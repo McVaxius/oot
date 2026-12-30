@@ -6857,13 +6857,18 @@ void PoseZoraKokiriStride(Vec3s* joints, const GroundedRecruitRig& rig, float sc
     constexpr int LeftShoulder = 9, LeftElbow = 10;
     constexpr int RightShoulder = 12, RightElbow = 13;
     const float counterSwing = step * std::sin(phase * 2.0f * static_cast<float>(M_PI));
-    // The Kokiri idle pose holds both hands behind the hips. Start punches with the forearms in front.
-    const bool freeHands = fighter == TESS_RECRUIT_SKULLTULA_FAMILY || fighter == TESS_RECRUIT_KNOW_IT_ALL_BROTHER;
+    // The Kokiri idle pose holds both hands behind the hips. Free the arms before a punch or cast.
+    const bool freeHands = fighter == TESS_RECRUIT_SKULLTULA_FAMILY || fighter == TESS_RECRUIT_KNOW_IT_ALL_BROTHER ||
+                           fighter == TESS_RECRUIT_FADO;
     if (freeHands) {
         joints[LeftShoulder] = ready ? Vec3s{ 2400, -2600, 28236 } : Vec3s{ 2100, -1800, 32036 };
         joints[RightShoulder] = ready ? Vec3s{ -2600, 3000, 28536 } : Vec3s{ -2100, 1800, 32036 };
         joints[LeftElbow] = ready ? Vec3s{ 0, 1100, -12000 } : Vec3s{ 0, 500, -2600 };
         joints[RightElbow] = ready ? Vec3s{ 0, -800, -13000 } : Vec3s{ 0, -500, -2600 };
+        if (fighter == TESS_RECRUIT_FADO && !ready) {
+            joints[LeftShoulder].y = -3600;
+            joints[RightShoulder].y = 3600;
+        }
     }
     const int readyBend = ready && !freeHands ? 2100 : 0;
     joints[Torso].x += static_cast<s16>(650.0f * counterSwing);
@@ -6872,6 +6877,21 @@ void PoseZoraKokiriStride(Vec3s* joints, const GroundedRecruitRig& rig, float sc
     joints[RightShoulder].z -= static_cast<s16>(1700.0f * counterSwing + readyBend);
     joints[LeftElbow].z -= readyBend;
     joints[RightElbow].z -= readyBend;
+}
+
+void PoseFadoCast(const Fighter& f, Vec3s* joints, float contact) {
+    // Gather with both hands, then send the right palm forward before the projectile leaves.
+    Vec3s gather[] = { { 2400, -2600, 25000 }, { 0, 1100, -17200 }, { 0, 0, 2500 },
+                       { -2600, 3700, 26400 }, { 0, -1300, -19000 }, { -1800, 0, 4200 } };
+    Vec3s release[] = { { 2300, -2200, 25300 }, { 0, 950, -17000 }, { 0, 0, 900 },
+                        { -1800, 4600, 20000 }, { 0, -1800, -15500 }, { -4800, 0, 1000 } };
+    const float phase = f.windup ? 1.0f - static_cast<float>(f.windup - 1) / std::max(f.poseWindup, f.windup) : 1.0f;
+    const float weight = f.windup ? GroundedEase(std::min(1.0f, phase / 0.55f)) : contact;
+    const float drive = GroundedEase(std::clamp((phase - 0.55f) / 0.45f, 0.0f, 1.0f));
+    joints[8].x += static_cast<s16>(weight * std::lerp(650.0f, -550.0f, drive));
+    joints[8].z += static_cast<s16>(weight * std::lerp(-900.0f, 1100.0f, drive));
+    SkelAnime_InterpFrameTable(ARRAY_COUNT(gather), gather, gather, release, drive);
+    SkelAnime_InterpFrameTable(ARRAY_COUNT(gather), &joints[9], &joints[9], gather, weight);
 }
 
 void PoseZoraKokiriFamily(Fighter& f, float distance) {
@@ -6918,6 +6938,10 @@ void PoseZoraKokiriFamily(Fighter& f, float distance) {
     const auto aid = FieldAid(id, action, burst);
     const bool remedy = aid == RecruitAidKind::Potion || action == TESS_ACTION_RED_POTION || action == TESS_ACTION_REVIVE;
     const bool reveal = fado && (released ? animation.releaseLantern : RecruitReveal(id, action) && ConcealedPoe(f.target));
+    if (fado && !remedy && !reveal) {
+        PoseFadoCast(f, joints, contact);
+        return;
+    }
     const bool ward = aid == RecruitAidKind::Bubble || aid == RecruitAidKind::TrialHeal || f.guarding || reveal;
     const bool launch = id == TESS_RECRUIT_ZORA_DIVING_INSTRUCTOR || fado;
     const bool thrust = !burst && BasicScoutSpear(id, action);
@@ -7084,6 +7108,27 @@ void PoseKingZora(Fighter& f, float step, const SeatedGesture& gesture) {
     joints[8].z += static_cast<s16>(step * 650.0f - gesture.reach * 950.0f);
     joints[9].z += static_cast<s16>(1300.0f * gesture.prepare - 4200.0f * gesture.reach);
     joints[10].z += static_cast<s16>(1700.0f * gesture.prepare - 5700.0f * gesture.reach);
+}
+
+void PoseKingZoraBrace(const Fighter& f, s32 limb, Vec3f& position, Vec3s& rotation) {
+    if (f.skel.limbCount != 12 || limb < 8 || limb > 10) return;
+    const bool preparing = f.windup && FieldAid(f.kit->id, f.action, f.burst) == RecruitAidKind::Anchor;
+    if (!preparing && !f.guarding) return;
+
+    const auto gesture = SeatedReleasePose(f);
+    const float hold = GroundedEase(std::clamp((f.guarding - 1.0f) / 5.0f, 0.0f, 1.0f));
+    const float brace = preparing ? 0.82f * GroundedEase(gesture.prepare)
+                                  : hold * (0.85f + (f.animation.releaseClip ? 0.15f * gesture.reach : 0.0f));
+    if (limb == 8) {
+        rotation.z += static_cast<s16>(1500.0f * brace);
+        return;
+    }
+    // The wrists attach directly to the mantle. Slide their roots under its front edge as he leans in.
+    const bool left = limb == 9;
+    position.x += 2480.0f * brace;
+    position.y += 1820.0f * brace;
+    position.z += (left ? 710.0f : -710.0f) * brace;
+    FitSeatedArm(rotation, rotation, { rotation.x, static_cast<s16>(left ? -4600 : 4600), 8000 }, { 0.0f, brace });
 }
 
 void PoseSeatedRecruits(Fighter& f, float distance) {
@@ -9698,6 +9743,7 @@ s32 RecruitLimb(PlayState*, s32 limb, Gfx** list, Vec3f* position, Vec3s* rotati
     const u8 id = f.kit->id;
     if (id == TESS_RECRUIT_LAKESIDE_SCIENTIST && limb == 1 && draw.seatedLegs) *list = nullptr;
     if (id == TESS_RECRUIT_HYRULE_GUARD) PoseHyruleGuardLimb(f, limb, *rotation);
+    if (id == TESS_RECRUIT_KING_ZORA) PoseKingZoraBrace(f, limb, *position, *rotation);
     if (id == TESS_RECRUIT_MALON) PoseMalonLimb(f, limb, list, *position, *rotation);
     PoseRanchAndGerudoLimb(f, limb, *position, *rotation);
     if (id == TESS_RECRUIT_POE_COLLECTOR && limb == 1) {
