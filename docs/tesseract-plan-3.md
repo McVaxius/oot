@@ -526,6 +526,15 @@ In a separate approach, the original fairy spent 3 Mana on Wounded Ward. The cam
 
 [Adult Linkle](tesseract-milestone3/Stills/04t-Knights-Recovery-m101lady.png) and [young Link](tesseract-milestone3/Stills/04t-Knights-Recovery-m101boy.png) give up less ground with mastery. Watch the floor behind their feet before they lower the shield. The controls earned 16 Power for guarding. Only the mastered runs included the return strike, so the later swings cannot establish a speed difference. [Adult Link](tesseract-milestone3/Stills/04t-Knights-Recovery-m101man.png) earned 28 Power in both runs, but the enemy hit at different points in the leap and caught him again in the control. His comparison remains partial.
 
+#### Dodge Counter
+
+[Compare all four rolls and return strikes at normal speed](tesseract-milestone3/04u-Dodge-Counter.mp4) on Windows build `bf94b230b`. Each pair starts with a full-health Blue Tektite. Level 39 plays on the left and level 40 on the right. Watch the flash during the roll, then the health bar after the sword connects. Dodge Counter adds one point of damage in every pair.
+
+- [Adult Link](tesseract-milestone3/Stills/04u-Dodge-Counter-m106man.png) and [adult Linkle](tesseract-milestone3/Stills/04u-Dodge-Counter-m106lady.png) leave one of four HP at level 39 and defeat the Tektite at level 40.
+- [Young Link](tesseract-milestone3/Stills/04u-Dodge-Counter-m106boy.png) and [young Linkle](tesseract-milestone3/Stills/04u-Dodge-Counter-m106girl.png) step closer before the cut. The Tektite keeps two HP at level 39 and one at level 40.
+
+All eight strikes earned 12 Power. The Tektite jumps again near the end of the young heroes’ clips. Only the first leap and return strike count here.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
