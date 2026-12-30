@@ -1261,6 +1261,24 @@ At the archery range, [1,600 points](tesseract-milestone3/Stills/campaign-range-
 
 In both cases, the speaker faces Link. The guide then moves off with the “Follow” prompt. Another [guard explains the flight](tesseract-milestone3/Stills/campaign-flight-contact.jpg) near the entrance to the woods. The original owl interrupts with its own dialogue, so only the guard counts for this visit.
 
+#### Holding the line
+
+[Watch three guard techniques at normal speed](tesseract-milestone3/07u-Holding-the-line.mp4) on `e68a6abd8`. Each companion had one enabled gambit. Link moved and locked on without attacking.
+
+| Start | Technique | What to watch |
+| --- | --- | --- |
+| 0.0 s | [Timber Guard](tesseract-milestone3/Stills/07u-Holding-the-line-m420close.png) | The Carpenter Boss steps between Link and the Stalfos. A spark appears at his feet as the sword lands. He turns back to face it. |
+| 5.7 s | [Crate Guard](tesseract-milestone3/Stills/07u-Holding-the-line-m414trt.png) | Talon catches the swing, counters and steps away. The Stalfos flashes red and its health bar drops. |
+| 11.4 s | [Plant Feet](tesseract-milestone3/Stills/07u-Holding-the-line-m414plt.png) | Pierre holds his ground, counters and turns back with his arms spread. The Stalfos raises its shield again. |
+
+The Carpenter Boss earned 16 Power with Timber Guard and zero with tactics off. He took 48 and 144 damage respectively. The Stalfos moved differently in the two runs and a Green Bubble crossed the room. Link ended both at 306 HP. The comparison confirms the guard contact but leaves the amount of damage prevented unresolved.
+
+#### Guard Sweep in the tower
+
+[Guard Sweep at the tower](tesseract-milestone3/07v-Guard-Sweep-at-the-tower.mp4) gives Biggoron his first review for this level 25 action. He carried a greatblade and had only Guard Sweep enabled. Link never attacked. The [Stalfos at the left edge](tesseract-milestone3/Stills/07v-Guard-Sweep-at-the-tower-m423edge.png) flashes red. Biggoron gained 12 Power. [The game checks for lost health before crediting the hit](../soh/soh/Enhancements/Tesseract/Companions.cpp#L10289).
+
+The camera faces the corner when the attack lands. The swing, recovery and result against the second Stalfos still need a clear view. The review counts as partial.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
