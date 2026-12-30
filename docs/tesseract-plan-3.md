@@ -574,7 +574,7 @@ The last two cases in the second reel document a bug on Windows `87bbaf524`. [Yo
 
 Windows `75ad0d55a` checks for a living companion close to the enemy and a safe step toward the lead that increases the gap. Ruto checks again before paying for the move. With the same starting saves as the earlier failures, [young Ruto](tesseract-milestone3/Stills/04a-Rescue-Line-m66save.png) and [adult Ruto](tesseract-milestone3/Stills/04a-Rescue-Line-m66rescue.png) each spent **0 Mana**, down from 9. With Tether in the next row, [adult Ruto took that shot instead](tesseract-milestone3/Stills/04b-Rescue-Line-priority-m67lower.png).
 
-At 0:11 in the first reel, Biggoron occupies the second slot. [Ruto raises her arms](tesseract-milestone3/Stills/04a-Rescue-Line-m66pull.png) and earns 16 Power for one rescue at a cost of 3 Mana. Their silhouettes overlap during the pull. The payment and gambit behavior pass. The motion needs a clearer view, and young Ruto still needs a successful rescue. Three more camera setups with Biggoron produced no paid rescue.
+At 0:11 in the first reel, Biggoron occupies the second slot. [Ruto raises her arms](tesseract-milestone3/Stills/04a-Rescue-Line-m66pull.png) and earns 16 Power for one rescue at a cost of 3 Mana. Their silhouettes overlap during the pull. Three more camera setups with Biggoron produced no paid rescue. The [later side views at both ages](#ruto-pulls-biggoron-clear) show the movement.
 
 #### Stalfos reactions and magic guards
 
@@ -1407,6 +1407,12 @@ At 0:12, [young Zelda raises her bow](tesseract-milestone3/Stills/08b-Spirit-Lan
 [Compare twelve gambits at normal speed · 1:08](tesseract-milestone3/08c-Staff-and-pounce.mp4). The first ten clips alternate between the Poe Collector in the Shadow Temple and Richard at Lake Hylia. They show Extended Reach, Improved Attack, Mastered Attack, Opening Strike and Finishing Strike in pairs. Each run used one enabled gambit. Some upgrades reuse the same motion, so the saved action and progression identify the version. These clips show the casts and pounces in combat. They do not measure a range or damage bonus.
 
 At 0:57 the [Collector’s Quick Follow-up](tesseract-milestone3/Stills/08c-Staff-and-pounce-m499quick.png) turns the body of the Like Like white. Its mouth can deflect an incoming hit. A spark at the mouth alone was insufficient. At 1:03 [Richard’s Coordinated Strike](tesseract-milestone3/Stills/08c-Staff-and-pounce-m500east.png) uses Link’s target lock. The first hit leaves a quarter of the bar and the second breaks the Tektite apart. Richard earned 24 Power. Link kept 320 HP without attacking.
+
+#### Ruto pulls Biggoron clear
+
+[Rescue Line at both ages · 0:11](tesseract-milestone3/08d-Rescue-Line-at-both-ages.mp4) follows the [empty-slot and gambit priority checks](#rescue-line-and-gambit-priority). On Death Mountain Trail, [young Ruto](tesseract-milestone3/Stills/08d-Rescue-Line-at-both-ages-m501trail.png) raises her hands and a string of blue diamonds reaches Biggoron. He moves toward Link before another jump. Ruto spends 3 Mana and earns 16 Power.
+
+At Lake Hylia, [adult Ruto](tesseract-milestone3/Stills/08d-Rescue-Line-at-both-ages-m501lake.png) pulls him toward Link as the Tektite jumps across him. This is the second pull. The full encounter cost 6 Mana and earned 32 Power. Biggoron had no attack gambit in either run. The pull moves him out of immediate danger. He can still take a later hit.
 
 #### Reproduce the counts
 
