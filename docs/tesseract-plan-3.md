@@ -1024,6 +1024,28 @@ On the first approach the owl turns his head as he warns Link. With that convers
 
 The gatekeeper and nine sentries appear in both lighting conditions. At the locked door the guard on the right lowers his spear to step forward. At the fork the farther guard is small enough that only his stance and armor are clear. The [story records](tesseract-milestone3/story.csv) pair each view with the guard’s placement.
 
+### Young allies in the Spirit Temple
+
+[Watch the two encounters](tesseract-milestone3/07f-Young-Heroes-in-the-Spirit-Temple.mp4) · [Link closing from the right](tesseract-milestone3/Stills/07f-Young-Heroes-in-the-Spirit-Temple-m301linkyoung.png) · [Linkle ducking behind Link](tesseract-milestone3/Stills/07f-Young-Heroes-in-the-Spirit-Temple-m302linkleyoung.png)
+
+Each ally has Knight’s Recovery as the only active gambit. Link moves in as the sword comes down beside Linkle. In the second encounter, Linkle crouches behind Link just before the Stalfos flashes red and its health bar shortens. Both allies earned 12 Power. The lead and the hit flash hide the decisive motion in each fight, so both reviews remain partial.
+
+### Scarecrows and mountain guides
+
+[Bonooru in childhood](tesseract-milestone3/Stills/classic-lake-straw-303-11.jpg) · [As an adult](tesseract-milestone3/Stills/classic-lake-strawadult-303-11.jpg) · [Pierre after dark](tesseract-milestone3/Stills/classic-lake-piernight-304-9.jpg) · [Owl by the bridge](tesseract-milestone3/Stills/classic-lake-owl-304-1.jpg)
+
+Young Link sees Bonooru on the lower terrace and Pierre above the fence. Adult Link finds only Bonooru in the same fields. The red neckerchief and blue eyes are clear even at night. These visits cover the resting poses. Playing a song and calling Pierre elsewhere are separate actions.
+
+[The smaller Goron](tesseract-milestone3/Stills/classic-trail-rocknight-305-11.jpg) · [By the bomb flower](tesseract-milestone3/Stills/classic-trail-road-305-11.jpg) · [By the cavern](tesseract-milestone3/Stills/classic-trail-cavern-307-9.jpg) · [Owl on the summit sign](tesseract-milestone3/Stills/classic-trail-owlnight-308-1.jpg)
+
+On Death Mountain Trail the camera shows three Gorons and the owl by day and at night. The summit approach put the camera too close to Biggoron to see his pose. The rolling Goron was outside the stretch of road in view. Neither counts toward this group.
+
+### Young Zelda’s feint
+
+[Watch Open Guard](tesseract-milestone3/07g-Young-Zelda-Open-Guard.mp4) · [Zelda’s hand position](tesseract-milestone3/Stills/07g-Young-Zelda-Open-Guard-m301zelda.png)
+
+Watch the right side at 0:03. Zelda turns toward the Stalfos, brings her hands together and lowers them as its sword passes. The flash overlaps the slash. Link stays to the left and never tests the opening with his own sword. This shows the gesture and leaves the effect unconfirmed.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
