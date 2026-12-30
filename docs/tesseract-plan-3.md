@@ -616,6 +616,19 @@ In Forest Temple room 6, Link steps aside and leaves both Stalfos in view. Darun
 
 The three setups on Windows build `bf94b230b` did not establish Brace or Counter Slam. Those two actions remain open. The shield in the last setup belongs to the same recorded loadout used in the [Kite Shield movement comparison](tesseract-milestone3/05b-Off-hand-and-sword.mp4).
 
+#### Lantern Diversion and Regroup Call
+
+[Watch the Stalfos turn and the guard retreat](tesseract-milestone3/04y-Lantern-and-Regroup.mp4) · 23 seconds, normal speed. These are local Windows builds. Link moves and raises his shield. Each ally has a single enabled action.
+
+| Time | What to watch |
+| --- | --- |
+| 0:00 | [Before the change](tesseract-milestone3/Stills/04y-Lantern-and-Regroup-m124divert.png) on the v0.0.0.4 source, `bf94b230b`. Dampé needed ten updates to prepare his lantern. The Stalfos opening closed at frame seven. |
+| 0:06 | [Lantern Diversion](tesseract-milestone3/Stills/04y-Lantern-and-Regroup-m130divert.png) on `2e91780a4`. The Stalfos starts toward Link, then swings toward Dampé. A four-update preparation lets him redirect the sword after it stops tracking Link. The diversion earned 16 Power. The rear angle hides the lantern hand, so the visual review remains partial. |
+| 0:11 | [Adult Malon](tesseract-milestone3/Stills/04y-Lantern-and-Regroup-m130rally.png) lifts the crook. Watch the guard move toward Link as the flash appears. |
+| 0:17 | [Young Malon](tesseract-milestone3/Stills/04y-Lantern-and-Regroup-m130young.png) turns just before the sword falls. The guard pivots and runs clear. |
+
+Both Malon saves recorded 16 Power. The guard had all six tactics switched off. The retreat takes a single short step before ordinary movement resumes, so the turn and the space opening up beside the Stalfos are the easiest cues to see.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
