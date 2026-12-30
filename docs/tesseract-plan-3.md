@@ -1461,6 +1461,17 @@ At 0:11 the Fishing Pond Owner swings his arm out. The Tektite turns blue and st
 
 The [Business Scrub](tesseract-milestone3/Stills/08h-Lake-gambits-m530aim.png) turns its snout into view at 0:23. The next five shots show the same motion from the opposite side. At 0:57 the owl banks low over the grass, strikes and climbs back toward Link. The diving instructor closes the reel. Each take shows the response to one enabled gambit. Power totals can include more than one hit.
 
+#### A sword cut and a stun
+
+[Watch both attacks at normal speed](tesseract-milestone3/08i-Cut-and-stun.mp4) on Windows build `76b550993`. Each companion had one enabled gambit. Link never attacked.
+
+| Start | Attack | What to watch |
+| --- | --- | --- |
+| 0.0 s | [Opening Strike](tesseract-milestone3/Stills/08i-Cut-and-stun-m535cut.png) | The Training Ground attendant comes out from behind Link and sweeps her blade across the Tektite. It breaks apart. She earned 12 Power. |
+| 5.7 s | [Quick Strike](tesseract-milestone3/Stills/08i-Cut-and-stun-m522hooklt.png) | The Fishing Pond Owner draws his arm back and casts. The Stalfos freezes mid-swing and turns blue. Its health bar stays full and the owner earns no Power. |
+
+The camera crops the owner’s feet. His casting arm and the Stalfos reaction are both visible.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
