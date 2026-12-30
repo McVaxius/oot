@@ -979,6 +979,7 @@ void DrawRegions(GfxPrint& printer) {
     }
     Text(printer, 18, 45, region.market, Ink::Gold);
     Text(printer, 248, 45, std::to_string(menu.cursor + 1) + "/" + std::to_string(Tesseract_RegionCount()), Ink::Sage);
+    Text(printer, 18, 58, region.landmark, Ink::Sage);
     if (menu.marketView) {
         Text(printer, 18, 71, region.product, Ink::Gold);
         Text(printer, 248, 71, std::to_string(menu.marketGood + 1) + "/" + std::to_string(TESS_MARKET_GOOD_COUNT),
@@ -1428,6 +1429,7 @@ void SpeakFocus(bool entering) {
             TesseractRegionSummary region{};
             if (!Tesseract_GetRegionSummary(static_cast<u8>(menu.cursor), menu.marketGood, &region)) break;
             add(region.market);
+            add(region.landmark);
             if (menu.marketView) {
                 add(region.product);
                 add(std::to_string(region.bundle) + " per bundle");

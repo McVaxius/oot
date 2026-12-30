@@ -3181,13 +3181,28 @@ static TesseractGearCopy* AcquisitionCell(u8 base, u32 discard) {
     for (auto& c : State().owned[base]) if (c.id == discard && !c.locked && !c.wearer) return &c;
     return nullptr;
 }
+// Grants and saves are immediate. Show the receipt after the item text closes.
+static std::vector<std::string> rewardNotices;
+
+static void ShowRewardNotices() {
+    if (rewardNotices.empty() || !gPlayState || gPlayState->msgCtx.msgMode != MSGMODE_NONE) return;
+    Player* player = GET_PLAYER(gPlayState);
+    if (!player || (player->stateFlags1 & (PLAYER_STATE1_GETTING_ITEM | PLAYER_STATE1_IN_ITEM_CS))) return;
+    for (const auto& message : rewardNotices) {
+        Notification::Emit({ .message = message, .fitMessage = true });
+    }
+    rewardNotices.clear();
+}
+
 static void RevealReward(const TesseractGearCopy& copy, bool pending) {
     lastReward = std::string(Tiers[Tier(copy)]) + " ";
     if (const char* prefix = PrefixName(copy)) lastReward += std::string(prefix) + " ";
     lastReward += Catalog[copy.base].name;
     if (const char* suffix = SuffixName(copy)) lastReward += std::string(" ") + suffix;
+    rewardNotices.push_back(lastReward +
+                            (pending ? "\nCopy limit reached. Saved in Pending rewards." : "\nAdded to Shared inventory.") +
+                            "\nWhen safe, pause on Quest Status.\nPress C-Down, then select Gear.");
     if (pending) lastReward += " (compare)";
-    Notification::Emit({ .message = lastReward });
 }
 
 static void Grant(const TesseractGearCopy& copy, int claim, int roll = 0) {
@@ -3321,7 +3336,11 @@ static void QuestGear(GetItemEntry item) {
 }
 static void RegisterGear() {
     GameInteractor::Instance->RegisterGameHook<GameInteractor::OnItemReceive>(QuestGear);
-    GameInteractor::Instance->RegisterGameHook<GameInteractor::OnPlayDestroy>([]{ lastReward.clear(); });
+    GameInteractor::Instance->RegisterGameHook<GameInteractor::OnPlayerUpdate>(ShowRewardNotices);
+    GameInteractor::Instance->RegisterGameHook<GameInteractor::OnPlayDestroy>([] {
+        lastReward.clear();
+        rewardNotices.clear();
+    });
 }
 static RegisterShipInitFunc registerGear(RegisterGear);
 

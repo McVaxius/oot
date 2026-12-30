@@ -5,6 +5,7 @@
 
 struct TesseractRegionSummary {
     const char* market;
+    const char* landmark;
     const char* party;
     const char* product;
     const char* destination;

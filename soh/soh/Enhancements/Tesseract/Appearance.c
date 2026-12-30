@@ -183,6 +183,42 @@ static const LinkleJointPair sLinkleJointPairs[] = {
 
 #include "LinkleBindPose.inc"
 
+// The fitted mesh stores painted RGB in the normal bytes. Keep that detail and
+// modulate it by the room's ambient light and the mean of its two fill lights.
+static void LinkleRoomLight(PlayState* play, Gfx* command) {
+    u8 color[3];
+    for (size_t i = 0; i < ARRAY_COUNT(color); ++i) {
+        const int fill = play->envCtx.dirLight1.params.dir.color[i] + play->envCtx.dirLight2.params.dir.color[i];
+        const int value = play->lightCtx.ambientColor[i] + fill / 2;
+        color[i] = value > 255 ? 255 : value;
+    }
+    gDPSetPrimColor(command, 0, 0, color[0], color[1], color[2], 255);
+}
+
+// Leave the same one-cycle texture and shade combiner as the original fitted
+// material. Native weapons and the tunic use their own colors and lighting.
+static Gfx* LinkleEndLight(Gfx* cursor) {
+    gDPPipeSync(cursor++);
+    gDPSetCycleType(cursor++, G_CYC_1CYCLE);
+    gDPSetCombineLERP(cursor++, TEXEL0, 0, SHADE, 0, 0, 0, 0, 1, TEXEL0, 0, SHADE, 0, 0, 0, 0, 1);
+    gDPSetPrimColor(cursor++, 0, 0, 255, 255, 255, 255);
+    return cursor;
+}
+
+static Gfx* LinkleGrip(PlayState* play, const char* path) {
+    Gfx* grip = ResourceMgr_LoadGfxByName(path);
+    if (grip == NULL) return NULL;
+    Gfx* draw = Graph_Alloc(play->state.gfxCtx, 8 * sizeof(Gfx));
+    if (draw == NULL) return NULL;
+    Gfx* cursor = draw;
+    gDPPipeSync(cursor++);
+    LinkleRoomLight(play, cursor++);
+    gSPDisplayList(cursor++, grip);
+    cursor = LinkleEndLight(cursor);
+    gSPEndDisplayList(cursor);
+    return draw;
+}
+
 static Gfx* LinkleDrawFitted(PlayState* play, Gfx* mesh, Gfx* tunic, bool child, bool leftOpen, bool rightOpen,
                              Vec3f* pos, Vec3s* rot, u8 eye, u8 mouth) {
     static const char* left[] = { "objects/tesseract/linkle/Adult/LeftHand.xml",
@@ -235,7 +271,7 @@ static Gfx* LinkleDrawFitted(PlayState* play, Gfx* mesh, Gfx* tunic, bool child,
     Gfx* material = ResourceMgr_LoadGfxByName(materials[child][materialIndex]);
     Gfx* openLeft = leftOpen ? ResourceMgr_LoadGfxByName(left[child]) : NULL;
     Gfx* openRight = rightOpen ? ResourceMgr_LoadGfxByName(right[child]) : NULL;
-    Gfx* commands = Graph_Alloc(play->state.gfxCtx, 11 * sizeof(Gfx));
+    Gfx* commands = Graph_Alloc(play->state.gfxCtx, 16 * sizeof(Gfx));
     Gfx* cursor = commands;
     if (tunic != NULL) {
         gSPDisplayList(cursor++, tunic);
@@ -243,6 +279,7 @@ static Gfx* LinkleDrawFitted(PlayState* play, Gfx* mesh, Gfx* tunic, bool child,
     gSPSegment(cursor++, 0x0E, (uintptr_t)matrices);
     if (material != NULL) {
         gSPDisplayList(cursor++, material);
+        LinkleRoomLight(play, cursor++);
     }
     gSPDisplayList(cursor++, mesh);
     if (openLeft != NULL) {
@@ -251,6 +288,7 @@ static Gfx* LinkleDrawFitted(PlayState* play, Gfx* mesh, Gfx* tunic, bool child,
     if (openRight != NULL) {
         gSPDisplayList(cursor++, openRight);
     }
+    cursor = LinkleEndLight(cursor);
     gSPTexture(cursor++, 0, 0, 0, G_TX_RENDERTILE, G_OFF);
     gSPSetGeometryMode(cursor++, G_LIGHTING | G_CULL_BACK);
     gSPSegment(cursor++, 0x0E, (uintptr_t)gZBuffer);
@@ -300,7 +338,7 @@ static Gfx* LinkleHeldSword(PlayState* play, Gfx* sword, const char* path, bool 
         return NULL;
     }
 
-    Gfx* grip = ResourceMgr_LoadGfxByName(grips[child]);
+    Gfx* grip = LinkleGrip(play, grips[child]);
     if (grip == NULL) {
         return NULL;
     }
@@ -358,7 +396,7 @@ static Gfx* LinkleHeldShield(PlayState* play, Gfx* shield, const char* path, con
             if (opcode != G_TRI1 && opcode != G_TRI2) return NULL;
         }
     }
-    Gfx* grip = ResourceMgr_LoadGfxByName(fist);
+    Gfx* grip = LinkleGrip(play, fist);
     if (grip == NULL) return NULL;
     Gfx* draw = Graph_Alloc(play->state.gfxCtx, (fit->count + 1) * sizeof(Gfx));
     if (draw == NULL) return NULL;
@@ -393,7 +431,7 @@ static Gfx* LinkleHand(PlayState* play, Gfx* native, const char* path, bool chil
         // Use the resolved mesh. A shield slot can resolve to a bare fist at either age.
         for (size_t lod = 0; lod < 2; ++lod) {
             if (strcmp(path, fists[child][left][lod]) == 0) {
-                return ResourceMgr_LoadGfxByName(fitted[child][left]);
+                return LinkleGrip(play, fitted[child][left]);
             }
             if (left && strcmp(path, swords[child][lod]) == 0) {
                 return LinkleHeldSword(play, native, path, child, lod != 0);

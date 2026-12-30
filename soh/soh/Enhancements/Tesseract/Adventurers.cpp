@@ -71,6 +71,14 @@ constexpr Pose poses[] = {
       { gGerudoPurpleEyeOpenTex, gGerudoPurpleEyeHalfTex, gGerudoPurpleEyeClosedTex }, nullptr, 0.01f, 52.0f },
 };
 
+struct MarketSite {
+    s8 room;
+    Vec3f merchant;
+    Vec3f party;
+    s16 yaw;
+    const char* landmark;
+};
+
 struct Region {
     s16 scene;
     s16 branch;
@@ -84,6 +92,7 @@ struct Region {
     const char* job;
     const char* helped;
     const char* failed;
+    MarketSite site;
     TesseractEventPartyMember branchMember{};
 };
 constexpr Region regions[] = {
@@ -93,6 +102,7 @@ constexpr Region regions[] = {
       "Help the scout caught at the garden wall.",
       "The scout is home and the forest remedies are back in stock.",
       "The scout's pack was lost. Remedies are short until our next delivery.",
+      { 0, { 300, 0, 460 }, { 490, 0, 460 }, 0, "Lawn in front of Saria's house" },
       { "Forest scout", "The forest scouts' lookout is pinned against the garden wall." } },
     { SCENE_LON_LON_RANCH, SCENE_DODONGOS_CAVERN, TESS_EVENT_LOADING_FIGHT, TESS_RECRUIT_TALON,
       { Good::Seed, Good::Red, Good::Nut },
@@ -100,19 +110,22 @@ constexpr Region regions[] = {
       "Protect the freight delivery in the loading bay.",
       "We brought the cart back whole. The ranch stall is stocked again.",
       "The freight was lost. We need more provisions until the next cart.",
+      { 0, { 955, 0, -2900 }, { 955, 0, -2705 }, -0x4000, "Yard wall by the stable" },
       { "Field carter", "The field carters are under attack. Help defend the loading bay." } },
     { SCENE_GORON_CITY, SCENE_FIRE_TEMPLE, TESS_EVENT_FORGE_CACHE, TESS_RECRUIT_MEDIGORON,
       { Good::Bomb, Good::Nut, Good::Red },
       "Mountain market", "Forge crew", "Flint, forge hauler", "Fire Temple forge vault",
       "Recover the missing shipment after securing the forge vault.",
       "The recovered shipment made it to the city. Metalwork supplies are easier to get.",
-      "The vault shipment never arrived. We are awaiting replacement supplies." },
+      "The vault shipment never arrived. We are awaiting replacement supplies.",
+      { 3, { -435, 600, 805 }, { -250, 600, 835 }, 0, "Upper ring by the trail entrance" } },
     { SCENE_LAKE_HYLIA, SCENE_WATER_TEMPLE, TESS_EVENT_DOCK_RESCUE, TESS_RECRUIT_ZORA_COURIER,
       { Good::Green, Good::Red, Good::Arrow },
       "Lake market", "Lakeside divers", "Neri, dive leader", "Water Temple maintenance dock",
       "Save the diver at the dock so the salvage can come home.",
       "The diver brought the salvage back. We can restock the restorative shelf.",
       "We lost the salvage. Restoratives are short until the next dive.",
+      { 0, { -2240, -883.2f, 2040 }, { -2360, -904.1f, 2200 }, -0x8000, "Rise along the field path" },
       { "Lakeside diver", "Monsters have cornered a member of the lakeside party at the dock." } },
     { SCENE_KAKARIKO_VILLAGE, SCENE_SHADOW_TEMPLE, TESS_EVENT_CRYPT_FIGHT, TESS_RECRUIT_HYRULE_GUARD,
       { Good::Nut, Good::Red, Good::Stick },
@@ -120,6 +133,7 @@ constexpr Region regions[] = {
       "Help the watch finish its fight in the side crypt.",
       "The watch remembers your help. Protective supplies are back on the shelf.",
       "The watch came back short of supplies. The next shift will resupply us.",
+      { 0, { -640, 0, 615 }, { -450, 0, 640 }, 0, "Lower lane past the guest house" },
       { "Night watch guard", "The night watch is fighting in the crypt. You can join in." } },
     { SCENE_GERUDO_VALLEY, SCENE_SPIRIT_TEMPLE, TESS_EVENT_REFUGE_DELVER, TESS_RECRUIT_GERUDO_GUARD,
       { Good::Arrow, Good::Green, Good::Bomb },
@@ -127,6 +141,7 @@ constexpr Region regions[] = {
       "Heal or escort the stranded guard at the caravan refuge.",
       "The guard made it back. The reopened stop can supply the next caravan.",
       "The guard did not make it back with supplies. Another caravan must restock us.",
+      { 0, { 2530, -236.65f, 480 }, { 2550, -252.29f, 670 }, 0x4000, "Field path before the bridge" },
       { "Caravan guard", "The caravan guards' escort is wounded and waiting at the refuge." } },
 };
 static_assert(ARRAY_COUNT(regions) == TESS_REGIONAL_PARTY_COUNT && ARRAY_COUNT(poses) == ARRAY_COUNT(regions));
@@ -391,8 +406,9 @@ void Continue(PlayState* play, Actor* owner, u16 id, std::string text) {
 void ReadyTalk(Actor* actor) {
     const u8 region = RegionOf(actor);
     if (KindOf(actor) == Merchant) {
-        SetSpeech(actor, MarketText, std::string(regions[region].name) + "&" +
-                                         Choice("Trade supplies", "Ask about the party", "Leave"));
+        std::string greeting = regions[region].name;
+        if (!contacts[Party]) greeting += std::string("&") + JobStatus(region);
+        SetSpeech(actor, MarketText, greeting + "&" + Choice("Trade supplies", "Leave"));
     } else {
         SetSpeech(actor, JobText, JobTextFor(actor));
     }
@@ -406,10 +422,6 @@ void ActOnChoice(Actor* actor, PlayState* play) {
             if (selected == 0) {
                 Continue(play, actor, GoodsText, "Choose a supply.&" +
                              Choice(ProductAt(region, 0).name, ProductAt(region, 1).name, ProductAt(region, 2).name));
-                return;
-            }
-            if (selected == 1) {
-                Continue(play, actor, JobText, JobTextFor(actor));
                 return;
             }
             break;
@@ -603,8 +615,7 @@ Vec3f Offset(Vec3f point, s16 yaw, f32 distance) {
     return point;
 }
 
-bool OpenSpot(PlayState* play, const Vec3f& anchor, s16 yaw, f32 distance, Vec3f& spot) {
-    spot = Offset(anchor, yaw, distance);
+bool OpenSpot(PlayState* play, const Vec3f& anchor, Vec3f& spot) {
     if (!DryFloor(play, spot)) return false;
     Vec3f from = anchor, to = spot;
     from.y += 35.0f;
@@ -636,13 +647,22 @@ void Spawn(PlayState* play, u8 region, ContactKind kind, const Vec3f& anchor, s1
                               ContactDraw, nullptr };
         contactId = ActorDB::Instance->AddEntry(entry).entry.id;
     }
-    const s16 lead = kind == Party ? 0x3000 : -0x3000;
+    const s16 params = region * ContactCount + kind;
+    if (kind != BranchContact) {
+        // A home stall stays put across entrances. A blocked spot waits until
+        // it is clear instead of moving to a different side of the player.
+        Vec3f point = anchor;
+        if (OpenSpot(play, Offset(anchor, yaw, 48.0f), point)) {
+            contacts[kind] = Actor_Spawn(&play->actorCtx, play, contactId, point.x, point.y, point.z, 0, yaw, 0, params);
+        }
+        return;
+    }
+    const s16 lead = -0x3000;
     for (f32 distance : { 110.0f, 170.0f, 76.0f }) {
         for (s16 offset : { lead, static_cast<s16>(lead + lead / 2), static_cast<s16>(lead / 2),
                             static_cast<s16>(lead * 2) }) {
-            Vec3f point;
-            if (!OpenSpot(play, anchor, static_cast<s16>(yaw + offset), distance, point)) continue;
-            const s16 params = region * ContactCount + kind;
+            Vec3f point = Offset(anchor, static_cast<s16>(yaw + offset), distance);
+            if (!OpenSpot(play, anchor, point)) continue;
             contacts[kind] = Actor_Spawn(&play->actorCtx, play, contactId, point.x, point.y, point.z, 0,
                                         static_cast<s16>(yaw + offset + 0x8000), 0, params);
             return;
@@ -673,15 +693,13 @@ void Tick() {
             branch = true;
             Spawn(play, region, BranchContact, point, Math_Vec3f_Yaw(&point, &GET_PLAYER(play)->actor.world.pos));
         }
-        if (home || !Home(region, play) || !play->linkActorEntry || !play->setupEntranceList ||
-            play->setupEntranceList[play->curSpawn].room != play->roomCtx.curRoom.num) continue;
+        const auto& site = route.site;
+        if (home || !Home(region, play) || site.room != play->roomCtx.curRoom.num) continue;
         home = true;
-        const auto& entry = *play->linkActorEntry;
-        const Vec3f anchor{ static_cast<f32>(entry.pos.x), static_cast<f32>(entry.pos.y), static_cast<f32>(entry.pos.z) };
-        Spawn(play, region, Merchant, anchor, entry.rot.y);
+        Spawn(play, region, Merchant, site.merchant, site.yaw);
         partyHere = (party.job != Accepted || Tesseract_DungeonEventOutcome(regions[region].event) >= TESS_EVENT_WON) &&
                     ((!party.arrivalAge || party.arrivalAge == Age()) && (party.job == Offered || Day() >= party.dueDay));
-        if (partyHere) Spawn(play, region, Party, anchor, entry.rot.y);
+        if (partyHere) Spawn(play, region, Party, site.party, site.yaw);
     }
     if (!home) Remove(Merchant, play);
     if (!partyHere) Remove(Party, play);
@@ -754,7 +772,7 @@ bool Tesseract_GetRegionSummary(u8 region, u8 good, TesseractRegionSummary* out)
     const auto market = CurrentMarket(region);
     const auto quote = Quote(region, good, market);
     const auto& product = ProductAt(region, good);
-    *out = { data.name, data.party, product.name, data.destination, data.job, JobStatus(region),
+    *out = { data.name, data.site.landmark, data.party, product.name, data.destination, data.job, JobStatus(region),
              MarketCause(region, good, market), quote.buy, quote.sell, quote.stock, product.bundle };
     return true;
 }
