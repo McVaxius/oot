@@ -1279,6 +1279,26 @@ The Carpenter Boss earned 16 Power with Timber Guard and zero with tactics off. 
 
 The camera faces the corner when the attack lands. The swing, recovery and result against the second Stalfos still need a clear view. The review counts as partial.
 
+#### Tower armor and the Fire Temple cells
+
+In the [tower gate view](tesseract-milestone3/Stills/classic-tower-iron-426-4.jpg), the Iron Knuckle on the left wears black and gold. Its neighbor wears white and gold. [The view beside adult Link](tesseract-milestone3/Stills/classic-tower-ironadult-426-9.jpg) shows the scale of the shoulder plates and axes. Both are still at the gate.
+
+Each visit used Classic mode on `2af937c8b` with a separate starting position for the room. Both ages visited by day and at night. Each pair of Iron Knuckles shares one gate view. The prisoner views show the Gorons curled up before rescue. The two placements in room 5 are on different floors.
+
+| Fire Temple cell | Near view | Side view |
+| --- | --- | --- |
+| Room 2 | [Young Link at night](tesseract-milestone3/Stills/classic-fire-chiefnight-429-4.jpg) | [Position in the cell](tesseract-milestone3/Stills/classic-fire-chiefnight-429-11.jpg) |
+| Room 4 | [Adult Link by day](tesseract-milestone3/Stills/classic-fire-upperadult-430-4.jpg) | [Position in the cell](tesseract-milestone3/Stills/classic-fire-upperadult-430-9.jpg) |
+| Room 5 lower | [Young Link by day](tesseract-milestone3/Stills/classic-fire-grove-436-3.jpg) | [Position in the cell](tesseract-milestone3/Stills/classic-fire-grove-436-9.jpg) |
+| Room 5 upper | [Young Link at night](tesseract-milestone3/Stills/classic-fire-roofnight-437-4.jpg) | [Position in the cell](tesseract-milestone3/Stills/classic-fire-roofnight-437-9.jpg) |
+| Room 11 | [Adult Link at night](tesseract-milestone3/Stills/classic-fire-westadultnight-431-4.jpg) | [Position in the cell](tesseract-milestone3/Stills/classic-fire-westadultnight-431-9.jpg) |
+| Room 17 | [Young Link at night](tesseract-milestone3/Stills/classic-fire-stepsnight-433-4.jpg) | [Beside the patterned chest](tesseract-milestone3/Stills/classic-fire-stepsnight-433-5.jpg) |
+| Room 20 | [Adult Link at night](tesseract-milestone3/Stills/classic-fire-ledgeadultnight-435-4.jpg) | [Position in the cell](tesseract-milestone3/Stills/classic-fire-ledgeadultnight-435-9.jpg) |
+| Room 22 | [Adult Link by day](tesseract-milestone3/Stills/classic-fire-northadult-434-4.jpg) | [Position in the cell](tesseract-milestone3/Stills/classic-fire-northadult-434-9.jpg) |
+| Room 23 | [Young Link by day](tesseract-milestone3/Stills/classic-fire-rise-432-4.jpg) | [Position in the cell](tesseract-milestone3/Stills/classic-fire-rise-432-9.jpg) |
+
+The [individual records](tesseract-milestone3/story.csv) link the other views. Framing a prisoner through the bars was often difficult. For the closer angles the starting position was inside the gate. These checks cover appearance only. They do not test the switches or the rescue route.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

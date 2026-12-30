@@ -31,8 +31,8 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
-| Readable stock story contexts | 470 / 2,540 | 18.50% |
-| Authored placements represented by those views | 236 / 1,091 | 21.63% |
+| Readable stock story contexts | 514 / 2,540 | 20.24% |
+| Authored placements represented by those views | 247 / 1,091 | 22.64% |
 | [Campaign appearances confirmed](docs/tesseract-plan-3.md#campaign-appearances-already-on-camera) | 147 / 224 | 65.6% |
 
 **Remaining work** · Every endgame action has a first review. The [three Spirit Temple guards](docs/tesseract-plan-3.md#holding-the-line) read clearly. The remaining 224 actions need better evidence, including [Biggoron’s Guard Sweep](docs/tesseract-plan-3.md#guard-sweep-in-the-tower). Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. Finish the stock story review and check the remaining 77 campaign appearances. The remaining special setups make a finish date uncertain.
