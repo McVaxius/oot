@@ -926,6 +926,9 @@ Each party saved through the pause menu. After the game closed, we checked the w
 | [22–24](tesseract-milestone3/06i-Gear-in-motion-08.mp4) | Zora diving instructor, Zora shopkeeper, King Zora | [Compare](tesseract-milestone3/Stills/06i-Gear-in-motion-08-set-22.png) |
 | [25–27](tesseract-milestone3/06j-Gear-in-motion-09.mp4) | King Zora, Granny | [Compare](tesseract-milestone3/Stills/06j-Gear-in-motion-09-set-25.png) |
 | [28–30](tesseract-milestone3/06k-Gear-in-motion-10.mp4) | Granny, Lakeside scientist | [Compare](tesseract-milestone3/Stills/06k-Gear-in-motion-10-set-28.png) |
+| [31–33](tesseract-milestone3/06l-Gear-in-motion-11.mp4) | Fishing pond owner, Guru-Guru, Carpenter Boss | [Compare](tesseract-milestone3/Stills/06l-Gear-in-motion-11-set-31.png) |
+| [34–36](tesseract-milestone3/06m-Gear-in-motion-12.mp4) | Carpenter Boss, Rescued carpenter, Poe Collector | [Compare](tesseract-milestone3/Stills/06m-Gear-in-motion-12-set-34.png) |
+| [37–39](tesseract-milestone3/06n-Gear-in-motion-13.mp4) | Poe Collector, Happy Mask Salesman, Richard, Gerudo fortress guard | [Compare](tesseract-milestone3/Stills/06n-Gear-in-motion-13-set-37.png) |
 
 #### Reproduce the counts
 
