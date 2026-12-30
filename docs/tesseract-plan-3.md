@@ -906,6 +906,20 @@ On Windows build `2af937c8b`, the [cow beside the hearts](tesseract-milestone3/S
 
 The four placements have two views each as young and adult Link, by day and at night. Prepared Farore’s Wind returns placed Link inside the rooms. The 16 checks cover appearance only. The three placements behind breakable walls in room 8 remain open.
 
+#### Comparing gear during the turn
+
+[Watch the foal and the saddled adult side by side](tesseract-milestone3/06b-Gear-in-motion-01.mp4). The two upper views use Link as the lead. The lower views use Linkle. The left column shows childhood and the right shows adulthood.
+
+Each panel follows one party for 2.7 seconds at normal speed on Windows build `2af937c8b`. Watch the first steps, the turn at the carpet and the return. The heading names the lead’s Combat Gear. The gold text names one ally and the contents of that ally’s two accessory slots in order. Empty means that slot had no item. An accessory can change the stats without changing the model. The sword and shield visible on the lead come from story equipment.
+
+Each party saved through the pause menu. After the game closed, we checked the wearer and all eight slots against the starting equipment. The [movement records](tesseract-milestone3/movement.csv) identify the form, panel, time and exact eight base item IDs for each new loadout. These records cover starting equipment and travel. Combat, rolled effects and other combinations need their own evidence.
+
+| Sets | Who to watch | Opening view |
+| --- | --- | --- |
+| [1–3](tesseract-milestone3/06b-Gear-in-motion-01.mp4) | Epona and Mido | [Compare](tesseract-milestone3/Stills/06b-Gear-in-motion-01-set-01.png) |
+| [4–6](tesseract-milestone3/06c-Gear-in-motion-02.mp4) | Fado, the Know-It-All Brother and Talon | [Compare](tesseract-milestone3/Stills/06c-Gear-in-motion-02-set-04.png) |
+| [7–9](tesseract-milestone3/06d-Gear-in-motion-03.mp4) | Ingo carrying his pitchfork | [Compare](tesseract-milestone3/Stills/06d-Gear-in-motion-03-set-07.png) |
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

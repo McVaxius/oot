@@ -75,7 +75,7 @@ def duration(path):
 
 def read_evidence(folder, forms, actions):
     durations = {}
-    seen = set()
+    seen = defaultdict(dict)
     for category in ("movement", "combat"):
         with (folder / f"{category}.csv").open(encoding="utf-8-sig", newline="") as source:
             for line, row in enumerate(csv.DictReader(source), 2):
@@ -102,9 +102,17 @@ def read_evidence(folder, forms, actions):
                 if not (math.isfinite(end) and 0 <= start < end <= durations[path] + .001):
                     raise ValueError(f"{where}: time outside recording ({durations[path]:.3f} s)")
                 key = (category, form, row.get("action"), path, start, end)
-                if key in seen:
+                # Independent runs in a four-panel movement clip can share a time
+                # interval. Require both a distinct panel and distinct saved gear.
+                panel, separator, _ = row["observed"].partition(" · ")
+                gear = tuple(map(int, row.get("base_loadout", "").split()))
+                if (category != "movement" or not separator or len(gear) != 8 or
+                        panel not in {"Upper left", "Upper right", "Lower left", "Lower right"}):
+                    panel = None
+                views = seen[key]
+                if views and (panel is None or None in views or panel in views or gear in views.values()):
                     raise ValueError(f"{where}: duplicate review interval")
-                seen.add(key)
+                views[panel] = gear
                 yield category, row
 
 
