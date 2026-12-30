@@ -923,6 +923,9 @@ Each party saved through the pause menu. After the game closed, we checked the w
 | [13–15](tesseract-milestone3/06f-Gear-in-motion-05-turn.mp4) | Darunia’s son and the Rolling Goron | [Compare](tesseract-milestone3/Stills/06f-Gear-in-motion-05-turn-set-13.png) |
 | [16–18](tesseract-milestone3/06g-Gear-in-motion-06.mp4) | Rolling Goron, Medigoron | [Compare](tesseract-milestone3/Stills/06g-Gear-in-motion-06-set-16.png) |
 | [19–21](tesseract-milestone3/06h-Gear-in-motion-07.mp4) | Medigoron, Zora diving instructor | [Compare](tesseract-milestone3/Stills/06h-Gear-in-motion-07-set-19.png) |
+| [22–24](tesseract-milestone3/06i-Gear-in-motion-08.mp4) | Zora diving instructor, Zora shopkeeper, King Zora | [Compare](tesseract-milestone3/Stills/06i-Gear-in-motion-08-set-22.png) |
+| [25–27](tesseract-milestone3/06j-Gear-in-motion-09.mp4) | King Zora, Granny | [Compare](tesseract-milestone3/Stills/06j-Gear-in-motion-09-set-25.png) |
+| [28–30](tesseract-milestone3/06k-Gear-in-motion-10.mp4) | Granny, Lakeside scientist | [Compare](tesseract-milestone3/Stills/06k-Gear-in-motion-10-set-28.png) |
 
 #### Reproduce the counts
 

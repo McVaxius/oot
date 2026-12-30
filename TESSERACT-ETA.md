@@ -24,7 +24,7 @@ We tested young Linkle on Windows and adult Linkle on Linux in Wayfarer with Epo
 | Readable player Bursts | 4 / 4 | 100% |
 | Endgame actions reviewed | 624 / 649 | 96.1% |
 | Endgame actions with a readable result | 410 / 649 | 63.2% |
-| Recorded starting loadouts by form | 1,019 / 4,106,019 | 0.0248% |
+| Recorded starting loadouts by form | 1,127 / 4,106,019 | 0.0274% |
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
