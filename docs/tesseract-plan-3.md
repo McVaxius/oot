@@ -1062,6 +1062,51 @@ Darunia stands between the torches and turns to speak. Outside, young Link hears
 
 At the upper entrance, the Goron rolls out of his crouch as Link approaches. The two night visits complete the earlier daytime pair. Both ages also met the stairwell, passage and platform residents by day and at night. The rolling Goron on the middle floor was outside the camera view.
 
+### Campaign appearances already on camera
+
+The campaign inventory has 224 entries. The existing recordings and screenshots show at least **64 of 224 (28.6%)**. These are separate from the Classic placements. The 160 remaining cases include Sahra, the two first meetings with unrecruited visitors, and quest and event appearances.
+
+| Cases | What you can see |
+| --- | --- |
+| 51 party appearances | The [movement records](tesseract-milestone3/movement.csv) match the recruits by age and form where the campaign list distinguishes them. Young Epona is the foal. The four playable lead forms and native Navi are outside this count. |
+| Six market contacts | [Forest](tesseract-milestone3/Stills/forest-trade.jpg) · [Ranch](tesseract-milestone3/Stills/ranch-trade.jpg) · [Mountain](tesseract-milestone3/Stills/mountain-trade.jpg) · [Lake](tesseract-milestone3/Stills/lake-trade.jpg) · [Village](tesseract-milestone3/Stills/village-trade.jpg) · [Valley](tesseract-milestone3/Stills/valley-trade.jpg) |
+| Five adventurers at home | The Forest, Mountain, Lake and Village views also show Lark, Flint, Neri and Linn. [Orin stands with the Ranch carters](tesseract-milestone3/Gameplay/ranch-carters.png). |
+| Two event objects | In the Spirit Temple, the [lookout’s clue](tesseract-milestone3/Gameplay/lookout.png) and [stash](tesseract-milestone3/Gameplay/stash.png) belong to event 17 in the entrance hall. |
+
+These views establish who or what appears. The first meetings, quest outcomes and payouts need their own evidence.
+
+### Biggoron against an exposed Iron Knuckle
+
+[Compare the two finishes](tesseract-milestone3/07h-The-Exposed-Iron-Knuckle.mp4) · [Armor Seam selected first](tesseract-milestone3/Stills/07h-The-Exposed-Iron-Knuckle-m321leftseam.png) · [Quarry Break selected first](tesseract-milestone3/Stills/07h-The-Exposed-Iron-Knuckle-m321leftquarry.png)
+
+Link falls out of the way just before the greatblade comes down. In both encounters the Iron Knuckle flashes red and Biggoron returns to the party with 60 Power. The swing and its result are clear. Both technique reviews remain partial. The first hit comes more than four seconds after the armor flinch, too late for the expected quick reply. The second shows no distinct overhead spark. Forge Cleave was available in both fights.
+
+### The river log and the bean seller
+
+[Underwater prompt](tesseract-milestone3/Stills/classic-river-log-325-0.jpg) · [First splash](tesseract-milestone3/Stills/classic-river-log-325-3.jpg) · [Five frogs by day](tesseract-milestone3/Stills/classic-river-log-325-11.jpg) · [Five at night](tesseract-milestone3/Stills/classic-river-lognight-325-11.jpg)
+
+When young Link takes out the ocarina, the frogs climb onto the opposite log. Blue and red sit in front, yellow occupies the middle, and purple and white perch above them. Each visit covers the five bodies and the separate gathering point that triggers the camera change. The gathering point has no body of its own. The visits end before any song or reward.
+
+[The bean seller](tesseract-milestone3/Stills/classic-river-beans-322-9.jpg) stays seated, holding a patterned sack. At [night](tesseract-milestone3/Stills/classic-river-beansnight-322-14.jpg) the conversation starts in the same spot by the gate.
+
+### Covering Link in the Forest Temple
+
+[Watch Shield Stance](tesseract-milestone3/07i-Nabooru-Shield-Stance.mp4) · [The Stalfos swings](tesseract-milestone3/Stills/07i-Nabooru-Shield-Stance-m324stancert.png)
+
+Nabooru raises her blue mirror and scimitar. Link leaves his shield on his back. His hearts hold through the slash and he stays on his feet. Nabooru finished with 16 Power from Shield Stance, her only active gambit. Link appears to receive protection. The view leaves the second charge and Impa’s protection unresolved.
+
+### Shopkeepers and customers
+
+[Behind the counter](tesseract-milestone3/Stills/classic-kokiri-counternight-328-16.jpg) · [Rising to greet Link](tesseract-milestone3/Stills/classic-kokiri-counternight-328-18.jpg) · [Two Kokiri customers](tesseract-milestone3/Stills/classic-kokiri-beforeadult-328-1.jpg) · [Goron at the Bazaar](tesseract-milestone3/Stills/classic-market-goron-329-12.jpg)
+
+The Kokiri shopkeeper holds the counter as he dips and rises. The night visit with young Link and both visits with adult Link now show the face. Before the Forest Medallion a second customer stands on the right. At the Bazaar, young Link can speak to the Goron with the Goron Ruby in hand. The visits began inside each shop and do not establish its opening hours.
+
+### Granny’s two antidote gambits
+
+[Watch the two cures](tesseract-milestone3/07j-Granny-and-the-Stinger.mp4) · [Distant Antidote](tesseract-milestone3/Stills/07j-Granny-and-the-Stinger-m326distantbank.png) · [Quick Mixture](tesseract-milestone3/Stills/07j-Granny-and-the-Stinger-m326mixbank.png)
+
+After the Stinger dives, Granny turns toward Link and sends green lights across the floor to him. She lowers her hands as he recovers. Each visit used one gambit, spent 6 Mana and earned 16 Power. The shared gesture is visible in both. These casts leave maximum range and the time until the next dose unmeasured.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
