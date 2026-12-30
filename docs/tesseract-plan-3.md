@@ -1743,6 +1743,21 @@ The [Zora by the bank](tesseract-milestone3/Stills/classic-lake-643-0-8-4.jpg) a
 
 The Classic visits used Windows build `9e4a7f509` and separate saves with prepared return positions. Young Link saw both swimmers. Each dungeon placement has views for both ages by day and night. These visits check visibility in the room. They leave normal story access and token collection untested.
 
+#### The ranch dancers and eleven dungeon walls
+
+At the ranch celebration, compare the [step to the side](tesseract-milestone3/Stills/classic-ranch-line-586-38.jpg) with the [six raised knees](tesseract-milestone3/Stills/classic-ranch-line-586-45.jpg). From left to right the Gerudo placements are 21, 18, 19, 20, 22 and 24. Their order follows the fence and the three hairstyles repeat in the same order. The views also show [the runner in blue trousers](tesseract-milestone3/Stills/classic-ranch-town-585-0.jpg), [the blue and white outfits by the fire](tesseract-milestone3/Stills/classic-ranch-town-585-5.jpg) and [the red and green outfits on either side of the Running Man](tesseract-milestone3/Stills/classic-ranch-town-585-18.jpg). These eleven appearances come from the earlier Windows recordings on `f7bc858b7`. The wide shots establish the positions and poses. Faces in the back row are hard to see.
+
+| Dungeon | Gold Skulltula sightings |
+| --- | --- |
+| Shadow Temple | [Side recess](tesseract-milestone3/Stills/classic-wall-661-recess-0-3.jpg), [raised floor](tesseract-milestone3/Stills/classic-wall-662-lower-0-3.jpg) and [beside the spinning skull](tesseract-milestone3/Stills/classic-wall-668-flank-1-4.jpg) |
+| Spirit Temple | [Inscribed wall](tesseract-milestone3/Stills/classic-wall-664-statue-0-2.jpg) |
+| Bottom of the Well | [Above the pots](tesseract-milestone3/Stills/classic-wall-666-pots-0-2.jpg) |
+| Forest Temple | [Beyond the balcony](tesseract-milestone3/Stills/classic-wall-669-balcony-1-3.jpg) |
+| Fire Temple | [Brick recess](tesseract-milestone3/Stills/classic-wall-671-maze-2-2.jpg) and [metal mesh](tesseract-milestone3/Stills/classic-wall-672-tower-3-4.jpg) |
+| Ice Cavern | [Over the spikes](tesseract-milestone3/Stills/classic-wall-673-ice-0-7.jpg), [on the blue wall](tesseract-milestone3/Stills/classic-wall-674-frost-2-3.jpg) and [on a pillar](tesseract-milestone3/Stills/classic-wall-675-sleet-3-7.jpg) |
+
+The Windows dungeon visits on `9e4a7f509` show 43 of 44 age and time combinations at these eleven sites. Young Link’s daytime view over the Forest Temple railing produced only one clear frame. That case remains open. Prepared Farore’s Wind returns test visibility inside each room. Normal access and token collection require separate checks.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
