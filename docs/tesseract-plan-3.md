@@ -1113,6 +1113,18 @@ After the Stinger dives, Granny turns toward Link and sends green lights across 
 
 Impa strikes from the right while Link is down. She steps clear as he rises. The view leaves open whether Hover Pivot or ordinary repositioning took her back to him. In the second fight, adult Link crouches behind his shield as Linkle’s companion. He stows it before the later contact. In the last fight Nabooru’s blade crosses the Stalfos as it flashes red, but the round shield hides the triggering block. All three reviews remain partial.
 
+#### Young Linkle beside the Stalfos
+
+In the [Dodge Counter comparison](tesseract-milestone3/07n-Young-Linkle-Dodge-Counter.mp4), Linkle draws back, dips and steps to one side as Link takes the slash. A second flash appears by the Stalfos’s shield. She saved 16 Power, but the enemy’s health bar stays full. The [sidestep](tesseract-milestone3/Stills/07n-Young-Linkle-Dodge-Counter-m330linkleyoung.png) is visible. The return strike remains unconfirmed.
+
+#### Malon, Epona and the ranch
+
+Young Link found [Epona beside Malon](tesseract-milestone3/Stills/classic-ranch-malon-336-7.jpg) after Talon returned. A [slight turn](tesseract-milestone3/Stills/classic-ranch-malon-336-9.jpg) separates their faces. Compare the [west bend before Talon returns](tesseract-milestone3/Stills/classic-ranch-earlycorner-335-7.jpg) with the [other horse afterward](tesseract-milestone3/Stills/classic-ranch-latecorner-335-7.jpg). The [adult gate visit](tesseract-milestone3/Stills/classic-ranch-freenorthadult-336-7.jpg) shows a different horse after Epona joins.
+
+The [stable aisle](tesseract-milestone3/Stills/classic-stable-stallsnight-333-4.jpg) and [overhead view](tesseract-milestone3/Stills/classic-stable-stallsnight-333-8.jpg) show four horses at night. The [horse actor](../soh/src/overlays/actors/ovl_En_Horse_Normal/z_en_horse_normal.c#L670) draws each of two placements twice. Each counts once per age. The day visits had empty stalls because [daytime initialization](../soh/src/overlays/actors/ovl_En_Horse_Normal/z_en_horse_normal.c#L239) removes both actors. Stable room 0, indices 4 and 7 in layers 0 and 2, remain outside the readable total.
+
+The archive includes 727 contexts on cutscene layers. Ordinary visits cannot establish those appearances. For example, the first adult return to the Temple of Time with the Spirit and Shadow Medallions [selects the Light Arrows sequence](../soh/src/code/z_demo.c#L2250). Keep all 2,540 contexts in the comparison and count only the exact scene, layer, room, source, index and actor shown.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
