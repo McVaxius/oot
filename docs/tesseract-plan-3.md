@@ -1323,6 +1323,13 @@ These Classic views on `2af937c8b` show the Iron Knuckles waiting at their gates
 
 The vine wall has two spiders. The gold spider turns above and to the left of the white skull. In the Spirit Temple, the view above the pot identifies only the lower spider. The higher one still needs its own view.
 
+#### Medigoron at the gate
+
+[Compare Forge Guard and Quarry Stand](tesseract-milestone3/07x-Medigoron-at-the-gate.mp4) on `e68a6abd8`. The same Stalfos swings at Link in both takes.
+
+* [Forge Guard](tesseract-milestone3/Stills/07x-Medigoron-at-the-gate-m449smithlt.png) was Medigoron’s only enabled action. His raised arms catch the blade with a flash. He counters, the Stalfos flashes red and its health bar drops. Medigoron earned 28 Power and Link kept all 320 HP.
+* [Quarry Stand](tesseract-milestone3/Stills/07x-Medigoron-at-the-gate-m448ironlt.png) starts at 5.7 seconds. Medigoron spends his full meter and braces. Link also takes a hit, ending at 292 HP. Basic attacks were enabled below the Burst, so the later hits cannot confirm a successful guard. This view remains partial.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
