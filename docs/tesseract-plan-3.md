@@ -1917,6 +1917,14 @@ Each dungeon visit starts on the ledge with the custom call and its adult event 
 
 The 20 new views on Windows `4cc90c380` cover 6 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
 
+#### Four more dungeon perches
+
+In the Shadow Temple, compare [the eastern wall and bars](tesseract-milestone3/Stills/classic-perch-791-east-18.jpg) with [the narrow western platform](tesseract-milestone3/Stills/classic-perch-792-westadult-18.jpg). The two perches share room 21. Each has its own position and actor index.
+
+The other two views show Pierre [turning by the carved wall](tesseract-milestone3/Stills/classic-perch-790-spiritadultnight-16.jpg) in the Spirit Temple and [rising between the posts](tesseract-milestone3/Stills/classic-perch-793-trainingnight-18.jpg) in the Gerudo Training Ground. All four sites use the same staged Classic setup as the previous six. The visits show the summon alone.
+
+The 16 new views on Windows `4cc90c380` cover 4 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
