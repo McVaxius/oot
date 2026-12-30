@@ -1598,6 +1598,16 @@ Malon sings in the same pasture [before](tesseract-milestone3/Stills/classic-ran
 
 At night, young Link sees three Gold Skulltulas on the [paddock wall](tesseract-milestone3/Stills/classic-ranch-postnight-582-4.jpg), [upstairs shutter](tesseract-milestone3/Stills/classic-ranch-roofnight-584-7.jpg) and [western rock face](tesseract-milestone3/Stills/classic-ranch-stonenight-584-8.jpg). The [left stall](tesseract-milestone3/Stills/classic-barn-hayadult-579-10.jpg) completes the eleven new views. Windows build `f7bc858b7`.
 
+#### The song lesson and the closing celebration
+
+[Young Link, Malon and the foal](tesseract-milestone3/Stills/classic-ranch-song-587-16.jpg) · [Ingo and Talon](tesseract-milestone3/Stills/classic-ranch-fire-585-8.jpg) · [Guru-Guru upside down](tesseract-milestone3/Stills/classic-ranch-crowd-585-18.jpg) · [The merchants on the rug](tesseract-milestone3/Stills/classic-ranch-crowd-585-43.jpg) · [Mido looks up](tesseract-milestone3/Stills/classic-ranch-sky-585-35.jpg)
+
+The ranch comparison adds 32 Classic appearances from the lesson and ending. Original camera moves and on-screen credits are intact. Each visit starts at the selected scene in a disposable Windows save on `f7bc858b7`. The lesson starts with the acknowledgement. It does not test learning the song through play.
+
+The [carpenters beside Epona](tesseract-milestone3/Stills/classic-ranch-crowd-585-54.jpg) and [the other half of the line](tesseract-milestone3/Stills/classic-ranch-riders-585-7.jpg) flank the foreman in striped trousers. Count outward from him to distinguish repeated clothing colors. The [ending actors](../soh/src/overlays/actors/ovl_Demo_Ec/z_demo_ec.c) use their own animation and hair attachments. The camera passes all eight carpenters. The two shots follow the same part of the celebration from separate starts. The Cuccos [around their keeper](tesseract-milestone3/Stills/classic-ranch-watch-586-19.jpg) overlap too much to identify each bird.
+
+**Open** · The entrance table lists ranch layers 12 and 13, but both the scene and the room in the supplied game data end at layer 11. I tried to start layers 12 and 13 directly in disposable saves before checking that distinction. Both clients exited before a usable frame. Windows recorded a failure in the crash reporter, so the original fault remains unconfirmed. These entries stay in the catalog without visual credit. The lesson ran independently and closed normally with its save unchanged.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
