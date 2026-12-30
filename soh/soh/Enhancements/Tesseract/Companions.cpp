@@ -782,6 +782,7 @@ struct Fighter {
         float frame;
     } riposteSwing{};
     Actor* feintAlly{};
+    u8 feintApproachTicks{};
     struct {
         Actor* target;
         u32 frame;
@@ -3840,8 +3841,19 @@ struct RescueLine {
 
 RescueLine PlanRescueLine(PlayState* play, Actor* foe);
 
+struct FeintApproach {
+    Actor* foe{};
+    Vec3f landing{};
+    bool move{};
+};
+
+constexpr int FeintApproachWindow = 40;
+constexpr int FeintFallbackWindow = 20;
+bool PlanFeintApproach(PlayState* play, Fighter& f, Actor* foe, FeintApproach& approach);
+
 Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, const char*& warningText,
-              bool* focusedMarkLocked = nullptr, bool allowInspect = true, bool* interruptOrder = nullptr) {
+              bool* focusedMarkLocked = nullptr, bool allowInspect = true, bool* interruptOrder = nullptr,
+              FeintApproach* approach = nullptr) {
     auto& campaign = gSaveContext.ship.tesseract;
     const int id = f.kit->id;
     f.recruitSlowOrder = f.recruitRevealOrder = false;
@@ -3964,6 +3976,7 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             (shieldStance && !SelectShieldStance(play, f).ticks)) continue;
         Actor* best = nullptr;
         float bestDist = 451;
+        FeintApproach flank{};
         const float advance = warning && Tesseract_CanUseTechnique(id, TESS_ACTION_MASTERY) ? 3.0f : 0.0f;
         const bool requiresLock = selector == TESS_TARGET_LINK || tactic == TESS_TACTIC_FOCUS ||
                                   (counterpart && action == TESS_ACTION_L70);
@@ -4008,6 +4021,12 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
             const bool thrustInterrupt = impaTechnique && action == TESS_ACTION_L70 && tactic == TESS_TACTIC_INTERRUPT;
             const bool cleaveGuard = biggoron && action == TESS_ACTION_L40 && tactic == TESS_TACTIC_GUARD_UP;
             const bool inspectWeakness = inspect && tactic == TESS_TACTIC_ELEMENTAL_WEAKNESS;
+            // A real release on this row takes precedence over getting into position for a later slash.
+            if (!reachable && approach && !best && IsWoundedFeint(id, action) &&
+                (needsSlow || Tesseract_FieldTacticMatches(play, foe, tactic, GambitDamage(play, f, foe, action))) &&
+                (!flank.foe || Actor_WorldDistXZToActor(&f.actor, foe) < Actor_WorldDistXZToActor(&f.actor, flank.foe))) {
+                PlanFeintApproach(play, f, foe, flank);
+            }
             if (!reachable || (!thrustInterrupt && !cleaveGuard &&
                                !(needsSlow || needsConceal || (inspectWeakness ? NaviWeaknesses(foe) != 0 :
                                  Tesseract_FieldTacticMatches(play, foe, tactic, GambitDamage(play, f, foe, action)))))) {
@@ -4071,6 +4090,9 @@ Actor* Choose(PlayState* play, Fighter& f, u8& action, u8& remedyRecipient, cons
                 return best;
             }
             if (best != f.lastInspected) inspectionTarget = best;
+        } else if (flank.foe) {
+            *approach = flank;
+            return flank.foe;
         }
     }
     if (inspectionTarget) {
@@ -4177,6 +4199,47 @@ bool RecruitStepClear(PlayState* play, Vec3f start, Vec3f end, float radius, flo
            Clear(play, { start.x - x, start.y + sideY, start.z - z },
                  { end.x - x, end.y + sideY, end.z - z }) &&
            Clear(play, { end.x, end.y + 3.0f, end.z }, { end.x, end.y + height, end.z });
+}
+
+bool PlanFeintApproach(PlayState* play, Fighter& f, Actor* foe, FeintApproach& approach) {
+    if (f.recovery || f.baited || (f.feintApproachTicks && f.feintApproachTicks <= FeintFallbackWindow) ||
+        !VisibleInRoom(play, foe) || foe->id != ACTOR_EN_TEST || foe->category != ACTORCAT_ENEMY ||
+        foe->freezeTimer || !CanReach(play, f, foe, 190.0f) ||
+        std::fabs(f.actor.world.pos.y - foe->world.pos.y) > 38.0f) return false;
+
+    const auto& party = gSaveContext.ship.tesseract.activeParty;
+    const u8 ids[] = { TESS_RECRUIT_NONE, party[0], party[1] };
+    for (u8 id : ids) {
+        if (id == TESS_RECRUIT_NAVI) continue;
+        TesseractFighterSheet sheet{};
+        Actor* ally = RecoveryAlly(play, f, id, false, sheet);
+        if (!VisibleInRoom(play, ally) || Actor_WorldDistXZToActor(foe, ally) > 110.0f ||
+            std::fabs(ally->world.pos.y - foe->world.pos.y) > 38.0f ||
+            !Clear(play, foe->focus.pos, ally->focus.pos)) continue;
+        const s16 bearing = Actor_WorldYawTowardActor(foe, ally);
+        const s16 incoming = bearing - foe->shape.rot.y;
+        if (std::abs(static_cast<int>(incoming)) > 0x3000) continue;
+
+        // Circle on the nearer side. Short arcs keep the path outside the Stalfos body.
+        const s16 offset = Actor_WorldYawTowardActor(foe, &f.actor) - bearing;
+        const int angle = f.kit->id == TESS_RECRUIT_SHEIK ? 0x5C00 : 0x4000;
+        const int arc = std::min(angle, std::abs(static_cast<int>(offset)) + 0x2000);
+        const s16 yaw = bearing + (offset < 0 ? -arc : arc);
+        Vec3f goal = foe->world.pos;
+        goal.x += 46.0f * Math_SinS(yaw);
+        goal.z += 46.0f * Math_CosS(yaw);
+        if (Math_Vec3f_DistXZ(&f.actor.world.pos, &goal) < 5.0f) {
+            approach = { foe, {}, false };
+            return true;
+        }
+        Vec3f next;
+        if (PlanStep(play, f.actor, goal, 5.0f * Tesseract_GearFootSpeed(f.kit->id), next) &&
+            RecruitStepClear(play, f.actor.world.pos, next, f.body.dim.radius * 0.72f, f.body.dim.height)) {
+            approach = { foe, next, true };
+            return true;
+        }
+    }
+    return false;
 }
 
 bool RecruitStep(PlayState* play, Fighter& f, Vec3f goal, float speed) {
@@ -7571,6 +7634,7 @@ void ClearActionPose(Fighter& f) {
 }
 
 void Cancel(Fighter& f, bool keepFieldEffects = false, bool finishRelease = false) {
+    f.feintApproachTicks = 0;
     if (!finishRelease || f.windup) ClearActionPose(f);
     if (!keepFieldEffects) f.recruitProtection = {};
     if (f.cuccoRush.target) {
@@ -8046,9 +8110,20 @@ void Fight(PlayState* play, Fighter& f) {
     const char* warningText = nullptr;
     bool focusedMarkLocked = false;
     bool interruptOrder = false;
-    Actor* chosen = Choose(play, f, action, remedyRecipient, warningText, &focusedMarkLocked, true, &interruptOrder);
+    FeintApproach approach{};
+    Actor* chosen = Choose(play, f, action, remedyRecipient, warningText, &focusedMarkLocked, true, &interruptOrder,
+                           &approach);
     // A launched attack retains its target and action through collision resolution.
     if (f.flight || (f.attack.base.atFlags & AT_HIT)) {
+        return;
+    }
+    if (approach.foe) {
+        // Reevaluate every tick. Leave lower rows a turn if the enemy never commits.
+        if (!f.feintApproachTicks) f.feintApproachTicks = FeintApproachWindow + FeintFallbackWindow;
+        f.target = approach.foe;
+        f.moving = approach.move;
+        if (approach.move) ApplyStep(f.actor, approach.landing);
+        else f.actor.shape.rot.y = Actor_WorldYawTowardActor(&f.actor, f.target);
         return;
     }
     if (warningText && action == TESS_ACTION_L40 && !Tesseract_NaviWarn(play, chosen, warningText)) {
@@ -8515,6 +8590,7 @@ void Update(Actor* actor, PlayState* play) {
     if (f.ward) --f.ward;
     if (f.recentBlock) --f.recentBlock;
     if (f.recentFeint && --f.recentFeint == 0 && f.feintAlly) ClearWoundedFeint(f);
+    if (f.feintApproachTicks) --f.feintApproachTicks;
     if (Tesseract_TrialRunning()) f.temperedGuard = f.steadyCleave = 0;
     if (f.temperedGuard) --f.temperedGuard;
     if (f.steadyCleave) --f.steadyCleave;
