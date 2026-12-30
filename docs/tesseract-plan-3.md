@@ -663,6 +663,19 @@ At 0:11 the [scientist](tesseract-milestone3/Stills/04z-Ranch-Rally-and-wards-m1
 
 In Jabu-Jabu, none of six additional Granny gambits spent Mana or Power. The Wound Collector must poison a different party member before she can cure them. Damage to Granny or a hit from an ordinary Stinger does not meet that condition.
 
+#### Feint follow-ups in the Forest Temple
+
+[Watch the four exchanges at normal speed](tesseract-milestone3/05a-Feint-follow-ups.mp4). Each fighter has a follow-up first and Open Guard on Interrupt second. Link moves and guards. The Stalfos must commit to the feint before the first rule can fire.
+
+| Start | Move | Result |
+| --- | --- | --- |
+| 0:00 | Sheik · Needle Follow-up | Sheik turns, raises an arm again into the downswing and returns to stance as the same Stalfos flashes red and reels back. The short flight is hard to see. |
+| 0:05.7 | Young Zelda · Needle Follow-up | The nearer shield covers her hands when the second attacker recoils. Partial. |
+| 0:11.4 | Sheik · Feint Strike | The right attacker takes a hit. The blade extension is clearer on the next exchange. Partial. |
+| 0:17.1 | Young Zelda · Feint Strike | She turns close to the knee and the attacker pulls back. Its shield hides much of her preparation. Partial. |
+
+The four saves show 12, 12, 36 and 12 Power respectively. Those totals cover the whole fight. The [Stalfos damage handler](../soh/src/overlays/actors/ovl_En_Test/z_en_test.c#L1701) ignores slingshot impacts and handles light arrows as a stun. The [follow-ups](../soh/soh/Enhancements/Tesseract/Companions.cpp#L5623) use a physical arrow or blade. The red recoil helps identify the response. The lead never attacked, so the bonus from Open Guard remains unverified.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
