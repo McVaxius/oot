@@ -980,6 +980,32 @@ The guards use a separate save state with all four prisoners free. In the [store
 
 In Forest Temple room 6, Link approached between the two Stalfos and threw a Deku Nut. Both turned blue. Sheik’s only enabled gambit selected Twin Needles. Watch Sheik raise both arms, throw, pivot and throw again. The Stalfos on the right flashes red first, then the one on the left. The save on Windows build `2af937c8b` showed 12 Power and 0 XP. The individual damage values were hidden.
 
+#### Finding the next quest step
+
+[Issue #6](https://github.com/McVaxius/oot/issues/6) · In Kokiri Forest, talk to Lark by Saria’s house. A [child hears about the local stall](tesseract-milestone3/Stills/quest-forest-child.jpg) and can still [browse supplies](tesseract-milestone3/Stills/quest-forest-shop.jpg). An [adult gets directions to the trapped scout](tesseract-milestone3/Stills/quest-forest-adult.jpg), can [choose whether to help](tesseract-milestone3/Stills/quest-forest-offer.jpg) and sees the [directions again after accepting](tesseract-milestone3/Stills/quest-forest-accepted.jpg). The adult save recorded the Forest job as accepted. The other five jobs stayed untouched.
+
+Open **Quest Status → C-Down → Regions** to check a local party. Compare the [child](tesseract-milestone3/Stills/quest-regions-child.jpg) and [adult](tesseract-milestone3/Stills/quest-regions-adult.jpg) Forest pages. In prepared saves with new offers, all six regions showed directions for the adult. Only the [Ranch delivery](tesseract-milestone3/Stills/quest-ranch-child.jpg) was available to the child. Both Forest markets showed three red potions, 30 rupees to buy and 10 to sell.
+
+**Rumors** shows the current step of a discovered recruitment quest. Examples include [finding the Gate raider](tesseract-milestone3/Stills/quest-rumor-patrol.jpg), [raising a shield at the practice post](tesseract-milestone3/Stills/quest-rumor-shield.jpg) and [bringing back the second cucco](tesseract-milestone3/Stills/quest-rumor-cucco.jpg). The Windows checks used prepared progress for those three views. All 143 objectives fit the menu, with the original order and step counts for all 36 quests.
+
+#### Nabooru’s Gauntlet Counter
+
+[Watch the two returns](tesseract-milestone3/07c-Nabooru-Gauntlet-Counter.mp4) · [First impact](tesseract-milestone3/Stills/07c-Nabooru-Gauntlet-Counter-m281guard.png) · [Second angle](tesseract-milestone3/Stills/07c-Nabooru-Gauntlet-Counter-m287counter3.png)
+
+On `306b7d988`, Nabooru can carry the level 25 stagger through the return swing after a heavy block against the same attacker. Previously the swing reset to Basic before impact. The test used a high-level fighter with her Personal upgrade still locked. Her blade crosses the Stalfos as it swings, the target flashes red and she steps back. The first save recorded 56 Power with no HP spent. In the second run the flash hid the opening block, and she went down later in the fight. Eighteen focused checks covered the counter rules. The footage shows the reaction but cannot establish the exact stagger duration.
+
+#### Fortress guards after the rescues
+
+[Crate lane](tesseract-milestone3/Stills/classic-fortress-fort23-283-8.jpg) · [Upper terrace](tesseract-milestone3/Stills/classic-fortress-fort24-283-10.jpg) · [Outer wall at night](tesseract-milestone3/Stills/classic-fortress-fort25night-284-9.jpg) · [Courtyard](tesseract-milestone3/Stills/classic-fortress-fort26-284-10.jpg) · [Training Ground gate](tesseract-milestone3/Stills/classic-fortress-fort28-285-11.jpg)
+
+Adult Link approached the four friendly guards and the gate attendant in daylight and again at night in Classic. Close views show the eyes and face coverings. Side views show the spears and stance, or the attendant’s folded arms. All ten saves stayed unchanged. The [story records](tesseract-milestone3/story.csv) identify both views of each placement. These visits cover appearance after the rescues. They leave pursuit, dialogue and gate admission untested.
+
+#### Young Link’s Guard Follow-up
+
+[Watch the Kokiri Sword strike](tesseract-milestone3/07d-Young-Link-Guard-Follow-up.mp4) · [Impact](tesseract-milestone3/Stills/07d-Young-Link-Guard-Follow-up-m294boyd55.png) · [Compare the Master Sword](#guard-follow-up-with-the-master-sword)
+
+After Darunia broke the Stalfos guard, level 55 Link stepped in and struck low. The full health bar fell to about 60%. The guard-break notice, the hit and the recovery are all visible. Link finished with 12 Power and no XP. The four approach tests all used the Kokiri Sword and ended with a native pause save.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

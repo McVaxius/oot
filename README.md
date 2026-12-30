@@ -4,9 +4,9 @@
 
 Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). Recruit **46 companions** across Hyrule. Take two with you, unlock Navi as a fourth fighter, and decide how each ally responds when a battle goes wrong.
 
-**[Milestone 3 preview · v0.0.0.8](https://github.com/McVaxius/oot/releases/tag/v0.0.0.8)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.8/Ocarina-of-Tesseract-v0.0.0.8-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.8/Ocarina-of-Tesseract-v0.0.0.8-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.9](https://github.com/McVaxius/oot/releases/tag/v0.0.0.9)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.9/Ocarina-of-Tesseract-v0.0.0.9-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.9/Ocarina-of-Tesseract-v0.0.0.9-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**New in this preview** · Adult Link keeps his green cap and tunic when he travels with Skull Kid. In the [equipment review](docs/tesseract-plan-3.md#comparing-gear-during-the-turn), you can compare both heroes and their companions across 300 visits to the Temple of Time.
+**New in this preview** · The [Rumors page](docs/tesseract-plan-3.md#finding-the-next-quest-step) gives clearer directions for 36 recruitment quests. Market contacts offer jobs your hero can take at their current age. Nabooru’s Gauntlet Counter keeps its stagger when she strikes back after a heavy block.
 
 [![Young and adult Linkle in daylight and at night](docs/tesseract-milestone3/Gameplay/linkle-lighting.webp)](docs/tesseract-plan-3.md#linkle-in-daylight-and-at-night)
 
@@ -158,8 +158,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.8/Ocarina-of-Tesseract-v0.0.0.8-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.8/Ocarina-of-Tesseract-v0.0.0.8-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.8-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.9/Ocarina-of-Tesseract-v0.0.0.9-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.9/Ocarina-of-Tesseract-v0.0.0.9-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.9-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 
