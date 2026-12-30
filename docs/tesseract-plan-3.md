@@ -778,6 +778,12 @@ Impa is on the right. She draws the blade back and strikes as the nearer Stalfos
 
 Both runs use level 100 and the Deku Shield. Watch the gap between Linkle and the Tektite when she lowers her shield. With Knight’s Recovery on the right, she stays closer. The first flashes line up at 1.70 seconds. Each save recorded 16 Power. This completes the [four lead forms](tesseract-milestone3/04t-Knights-Recovery.mp4) for this technique.
 
+#### Young Linkle’s Shield Counter
+
+[Normal-speed clip](tesseract-milestone3/05s-Young-Linkle-Shield-Counter.mp4) · [Kokiri Sword thrust](tesseract-milestone3/Stills/05s-Young-Linkle-Shield-Counter-m205girl100step.png)
+
+Young Linkle catches the leap on her Deku Shield, steps forward and strikes the landing Tektite. The shield flashes at about 2 seconds and the sword connects about a second later. She finishes at 28 Power with no HP spent. This level 100 run completes the four [Shield Counter](#shield-counter) views. The hit emptied the bar, so its exact damage bonus remains unmeasured. The level 9 and 10 controls blocked the leap but missed the reply.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
