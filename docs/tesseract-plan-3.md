@@ -1107,6 +1107,12 @@ The Kokiri shopkeeper holds the counter as he dips and rises. The night visit wi
 
 After the Stinger dives, Granny turns toward Link and sends green lights across the floor to him. She lowers her hands as he recovers. Each visit used one gambit, spent 6 Mana and earned 16 Power. The shared gesture is visible in both. These casts leave maximum range and the time until the next dose unmeasured.
 
+### Watching a return strike
+
+[Impa on the flank](tesseract-milestone3/07k-Impa-on-the-Flank.mp4) · [Adult Link bracing](tesseract-milestone3/07l-Adult-Link-in-the-Forest-Temple.mp4) · [Nabooru’s scimitar](tesseract-milestone3/07m-Nabooru-Scimitar-Reply.mp4)
+
+Impa strikes from the right while Link is down. She steps clear as he rises. The view leaves open whether Hover Pivot or ordinary repositioning took her back to him. In the second fight, adult Link crouches behind his shield as Linkle’s companion. He stows it before the later contact. In the last fight Nabooru’s blade crosses the Stalfos as it flashes red, but the round shield hides the triggering block. All three reviews remain partial.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
