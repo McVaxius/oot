@@ -1342,6 +1342,19 @@ Look for the shape of Ruto’s head fins, the webbing at her hands and where her
 
 The table follows young Link. All three placements also have a night view and separate adult day and night views in the [story records](tesseract-milestone3/story.csv). Each of the twelve Classic visits used a disposable save with the relevant quest state and Farore’s Wind destination set before launch. The adult views check how the scene renders outside the usual story route. All twelve files stayed byte-identical.
 
+#### Darunia and Ruto before the fight
+
+Turning off **Skip story cutscenes** in the disposable Classic profiles brought back both temple meetings. Compare their opening poses before the dialogue panel covers the lower part of the picture.
+
+| Meeting | Opening | Camera change |
+| --- | --- | --- |
+| Fire Temple | [Darunia faces Link](tesseract-milestone3/Stills/classic-fire-daruniaadult-459-0.jpg) | [Hair and arm marking in profile](tesseract-milestone3/Stills/classic-fire-daruniaadult-459-1.jpg) |
+| Water Temple | [Ruto in the passage](tesseract-milestone3/Stills/classic-water-rutoadult-460-0.jpg) | [Ruto blinks in close-up](tesseract-milestone3/Stills/classic-water-rutoadult-460-6.jpg) |
+
+[Darunia’s encounter](../soh/src/overlays/actors/ovl_En_Du/z_en_du.c#L179) requires adult Link. Both adult visits count. Ruto appeared by day and night at both ages on staged files. Her later swim remains unreviewed.
+
+In the Forest Temple, compare the [lower Skullwalltula](tesseract-milestone3/Stills/classic-forest-vines-456-4.jpg) with the [view from the grass](tesseract-milestone3/Stills/classic-forest-vines-456-9.jpg). The white skull and striped legs stand out against the vines. Only the lowest spider was clear enough to count across all four visits.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
