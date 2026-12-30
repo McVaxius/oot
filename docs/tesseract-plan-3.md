@@ -504,6 +504,10 @@ In a separate approach, the original fairy spent 3 Mana on Wounded Ward. The cam
 
 [Focus Shot](tesseract-milestone3/04q-Focus-Shot.mp4) compares two bows and two slingshots. Each shot hit, used one arrow or seed and earned 12 Power. The camera hides recovery, and a direct shot at a stunned target leaves the aim correction unresolved. All seven comparisons from 04l through 04r use Windows build `bf94b230b`.
 
+#### Shield Counter
+
+[Shield Counter](tesseract-milestone3/04s-Shield-Counter.mp4) shows [adult Link](tesseract-milestone3/Stills/04s-Shield-Counter-m97mancounter.png), [adult Linkle](tesseract-milestone3/Stills/04s-Shield-Counter-m97ladycounter.png) and [young Link](tesseract-milestone3/Stills/04s-Shield-Counter-m97boycounter.png) on Windows build `bf94b230b`. Each blocked the leap and struck as the Tektite landed. Each earned 28 Power. The finishing hits leave the extra damage unmeasured. Young Linkle’s attempts showed an ordinary hit or a late block, so her counter remains open.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
