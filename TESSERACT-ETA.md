@@ -2,13 +2,13 @@
 
 ## Milestone 3 · December 30, 2026
 
-[Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52724014425) passed for `39bdf1851`. Compare [quest directions at both ages](docs/tesseract-plan-3.md#finding-the-next-quest-step), [Nabooru’s counter](docs/tesseract-plan-3.md#naboorus-gauntlet-counter) and the [Fortress guards](docs/tesseract-plan-3.md#fortress-guards-after-the-rescues).
+[Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52744666345) passed for `e68a6abd8`. Compare [Impa’s Thrust Counter](docs/tesseract-plan-3.md#impas-thrust-counter), [Fado and the courtyard patrols](docs/tesseract-plan-3.md#fado-and-the-courtyard-patrols) and the [quest directions at both ages](docs/tesseract-plan-3.md#finding-the-next-quest-step).
 
 **Milestone 3 is open.** The [individual audit](docs/tesseract-plan-3.md#individual-verification-plan) now covers movement and Basic attacks for all 59 forms, plus the agreed equipment review. Special actions and story appearances remain open. [Watch the before-and-after comparisons](docs/tesseract-plan-3.md#movement-and-combat-comparisons). Start with the two carpenters. Both stand, step and turn. The Gorons walk at low speed and roll to catch up. Allies choose their own attacks and Bursts through Tactics.
 
-**[Download v0.0.0.9 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.9)** · Regional contacts now offer work appropriate to your age. All 36 recruitment quests have clearer Rumors, and Nabooru keeps her level 25 stagger after a qualifying heavy block.
+**[Download v0.0.0.10 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.10)** · Impa’s level 70 Thrust Counter now works against the roaming spear patrols in the Sacred Forest Meadow. The previous preview added clearer Rumors for all 36 recruitment quests and preserved Nabooru’s stagger after a heavy block.
 
-In the Temple of Time, young Linkle traveled with Epona on Windows and adult Linkle traveled with her on Linux. Both pause saves reopened byte-for-byte unchanged in a new process (Windows 89,106 bytes, Linux 89,148 bytes). The Linux check used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
+In the Temple of Time, young Linkle traveled with Epona on Windows and adult Linkle traveled with her on Linux. Both pause saves reopened byte-for-byte unchanged in a new process (Windows 89,106 bytes, Linux 89,150 bytes). The Linux check used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
 
 **Gameplay guide delivered.** The [98-second guide](docs/tesseract-milestone3/00l-Campaign-guide.mp4) and [README gallery](README.md#gameplay) show the inventory, all eight equipment slots, a sword swap, the resulting Stats totals, gambits and other campaign features. The [fresh Stats comparison](docs/tesseract-plan-3.md#stats-layout-correction) uses the corrected layout.
 
@@ -22,8 +22,8 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Readable Signature techniques | 43 / 55 | 78.2% |
 | Readable automatic ally Bursts | 34 / 55 | 61.8% |
 | Readable player Bursts | 4 / 4 | 100% |
-| Endgame actions reviewed | 645 / 649 | 99.4% |
-| Endgame actions with a readable result | 420 / 649 | 64.7% |
+| Endgame actions reviewed | 646 / 649 | 99.5% |
+| Endgame actions with a readable result | 421 / 649 | 64.9% |
 | Additional loadouts checked in motion and after saving | 840 / 840 | 100% |
 | Legal two-slot combinations recorded by form | 12,333 / 12,333 | 100% |
 | Forms with every exact starting loadout recorded (reference) | 35 / 59 | 59.3% |
@@ -31,11 +31,11 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
-| Readable stock story contexts | 433 / 2,540 | 17.05% |
-| Authored placements represented by those views | 218 / 1,091 | 19.98% |
+| Readable stock story contexts | 444 / 2,540 | 17.48% |
+| Authored placements represented by those views | 228 / 1,091 | 20.90% |
 | [Campaign appearances confirmed](docs/tesseract-plan-3.md#campaign-appearances-already-on-camera) | 64 / 224 | 28.6% |
 
-**Remaining work** · Of the 649 actions, 4 still need a first review and 225 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. Finish the stock story review and check the remaining 160 campaign appearances. The remaining special setups make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 3 still need a first review and 225 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. Finish the stock story review and check the remaining 160 campaign appearances. The remaining special setups make a finish date uncertain.
 
 **Equipment review complete** · The [first 120 visits](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts. The [next 300 visits](docs/tesseract-plan-3.md#comparing-gear-during-the-turn) added 840 and covered the remaining legal pairs. We checked all eight slots after saving. Of those 840 views, 819 showed movement clearly. Follow-up views showed [Navi in flight](docs/tesseract-plan-3.md#following-navi-above-the-party) in all 20 obscured cases and confirmed the [fix for Link’s tunic](docs/tesseract-plan-3.md#link-beside-skull-kid). The exact totals are for reference. Three or more specific items together or a particular combat pose can still expose a visual problem.
 

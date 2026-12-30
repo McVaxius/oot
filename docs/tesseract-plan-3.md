@@ -1161,6 +1161,20 @@ In the Lost Woods, the [two musicians](tesseract-milestone3/Stills/classic-woods
 
 The archive also lists a Skull Kid on each short stump. In [EnSkj_Init](../soh/src/overlays/actors/ovl_En_Skj/z_en_skj.c), types 5 and 6 disable drawing and handle the song and memory game. Those four child day and night entries remain in the inventory without visual credit.
 
+#### Impa’s Thrust Counter
+
+[Watch the same patrol before and after the fix](tesseract-milestone3/07s-Thrust-Counter.mp4). In the [old build](tesseract-milestone3/Stills/07s-Thrust-Counter-m358first.png), the Moblin catches Link while Impa stands beside him. In the [corrected build](tesseract-milestone3/Stills/07s-Thrust-Counter-m363first.png), she turns across the lane and meets its shield. The spear rises, Impa lowers her blades and the patrol starts another windup. The second charge can still hit Link.
+
+All five spear patrols in the original Sacred Forest Meadow disable player lock-on. Impa had inherited that restriction. Build `e68a6abd8` lets her recognize a visible spear windup within reach and in clear sight. The hit still has to meet the patrol’s front shield. Link’s targeting and the other gambits retain their existing rules.
+
+With Interrupt as her only gambit, level 100 Impa gained 0 Power in each of four original runs and 20 in each matched run after the fix. Both level 69 controls stayed at 0. At level 70, Interrupt and [Attack](tesseract-milestone3/Stills/07s-Thrust-Counter-m364firstattack.png) each earned 20. The party spent no mana on the counter.
+
+#### Fado and the courtyard patrols
+
+Fado stands by the tree in the Lost Woods when adult Link carries the Odd Potion. Compare her [daytime profile](tesseract-milestone3/Stills/classic-woods-rightadult-367-4.jpg) with the [night view](tesseract-milestone3/Stills/classic-woods-rightadultnight-367-4.jpg). The carpenter’s son has already left in both.
+
+The courtyard uses paths that sometimes put two guards in the same shot. The [first hedge](tesseract-milestone3/Stills/classic-courtyard-start-371-12.jpg), [fountains](tesseract-milestone3/Stills/classic-courtyard-near-368-8.jpg), [trellis](tesseract-milestone3/Stills/classic-courtyard-path-368-2.jpg), [stone monument](tesseract-milestone3/Stills/classic-courtyard-statue-371-0.jpg) and [last hedge](tesseract-milestone3/Stills/classic-courtyard-end-369-6.jpg) show the eight patrols. The [two posted sentries](tesseract-milestone3/Stills/classic-courtyard-post-371-0.jpg) use a different story state in the same daytime courtyard. These views cover young Link in the daytime scene only.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
