@@ -929,6 +929,9 @@ Each party saved through the pause menu. After the game closed, we checked the w
 | [31–33](tesseract-milestone3/06l-Gear-in-motion-11.mp4) | Fishing pond owner, Guru-Guru, Carpenter Boss | [Compare](tesseract-milestone3/Stills/06l-Gear-in-motion-11-set-31.png) |
 | [34–36](tesseract-milestone3/06m-Gear-in-motion-12.mp4) | Carpenter Boss, Rescued carpenter, Poe Collector | [Compare](tesseract-milestone3/Stills/06m-Gear-in-motion-12-set-34.png) |
 | [37–39](tesseract-milestone3/06n-Gear-in-motion-13.mp4) | Poe Collector, Happy Mask Salesman, Richard, Gerudo fortress guard | [Compare](tesseract-milestone3/Stills/06n-Gear-in-motion-13-set-37.png) |
+| [40–42](tesseract-milestone3/06o-Gear-in-motion-14.mp4) | Gerudo fortress guard, Horseback archery attendant | [Compare](tesseract-milestone3/Stills/06o-Gear-in-motion-14-set-40.png) |
+| [43–45](tesseract-milestone3/06p-Gear-in-motion-15.mp4) | Horseback archery attendant, Training Ground attendant | [Compare](tesseract-milestone3/Stills/06p-Gear-in-motion-15-set-43.png) |
+| [46–48](tesseract-milestone3/06q-Gear-in-motion-16.mp4) | Training Ground attendant, Skull Kid, Business Scrub, Pierre, Freed Skulltula family member, Kaepora Gaebora, Wandering Poe, Stalfos challenger | [Compare](tesseract-milestone3/Stills/06q-Gear-in-motion-16-set-46.png) |
 
 #### Reproduce the counts
 
