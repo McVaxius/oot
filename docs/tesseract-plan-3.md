@@ -796,6 +796,22 @@ Young Linkle catches the leap on her Deku Shield, steps forward and strikes the 
 
 Shared Antidote and Herbal Stores each spent 6 Mana. Link and the warning text obscure part of both casts, so those views remain partial. The footage does not establish a cure for multiple allies. Distant Antidote and Quick Mixture did not trigger.
 
+#### Linkle in the opening scene
+
+[Issue #1](https://github.com/McVaxius/oot/issues/1) showed Link’s face under Linkle’s braids when she wore Wayfarer. The two opening runs used the same child save, with the original introduction enabled. The fitted head, neck and braids now move together. The scarf and the rest of the selected tunic stay in place.
+
+| Wayfarer before | Wayfarer after |
+| --- | --- |
+| ![Link’s face and hair under the added braids](tesseract-milestone3/Stills/linkle-tunics-before.jpg) | ![Young Linkle looking up in the rain](tesseract-milestone3/Stills/linkle-tunics-after.jpg) |
+
+[On the bed](tesseract-milestone3/Stills/linkle-tunics-bed.jpg) · [Sitting up](tesseract-milestone3/Stills/linkle-tunics-awake.jpg) · [Child equipment screen](tesseract-milestone3/Stills/linkle-tunics-child-pause.jpg) · [Adult equipment screen](tesseract-milestone3/Stills/linkle-tunics-adult-pause.jpg)
+
+On Windows, we compared ordinary Link, Forest Linkle and Wayfarer Linkle in the nightmare. We followed Wayfarer through Navi’s visit and checked Trail in the rain. The face uses the existing fitted expressions. With the original [default setting](tesseract-milestone3/Stills/linkle-tunics-default.jpg), her eyes stay open in the first side view on the bed. Turning on **Fix Link's Eyes Open while Sleeping** in Ship of Harkinian [closes her eyes](tesseract-milestone3/Stills/linkle-tunics-closed.jpg). Both captures use the same starting save.
+
+![Young and adult Linkle approaching the camera in five outfits](tesseract-milestone3/Gameplay/linkle-tunics.webp)
+
+The Temple of Time comparison shows young Linkle on the left and adult Linkle on the right. Both wear Forest, Trail, Wayfarer, Crimson Mantle and Moonweave in that order. We checked movement and the equipment screen for each combination. These checks use the standard player skeleton. Third-party skeleton replacements were outside this test.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
