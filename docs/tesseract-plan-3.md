@@ -1420,6 +1420,12 @@ At Lake Hylia, [adult Ruto](tesseract-milestone3/Stills/08d-Rescue-Line-at-both-
 
 With the personal technique still locked, the same incoming spell hurt both fighters. The base guard needs a different contact check. The two Sun Mirror attempts kept all 100 Power.
 
+### An opening at the lake and two ways to stop a Like Like
+
+[Lake Hylia and the Shadow Temple · 1:08](tesseract-milestone3/08f-Lake-and-Shadow-Temple.mp4) opens on [adult Epona in profile](tesseract-milestone3/Stills/08f-Lake-and-Shadow-Temple-m508horse.png). Watch her head lower and her forefeet strike before the Tektite tumbles. The owl then dives at the base of a Like Like.
+
+At 0:11 the Fishing Pond Owner starts four casts. Each leaves the [Like Like blue and still](tesseract-milestone3/Stills/08f-Lake-and-Shadow-Temple-m509act5.png). The enemy’s [Hookshot response](../soh/src/overlays/actors/ovl_En_Rr/z_en_rr.c#L135) gives a stun with zero damage. The owner earned no Power. At 0:34 the [Wandering Poe](tesseract-milestone3/Stills/08f-Lake-and-Shadow-Temple-m507poe.png) swings its lantern. In all six takes the enemy flashes red and burns, and the Poe earns 12 Power. These comparisons show the release, the enemy’s response and the recovery. They leave differences in range and damage unmeasured.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
