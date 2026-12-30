@@ -22,8 +22,8 @@
 | Endgame actions with a readable result | 372 / 649 | 57.3% |
 | Recorded starting loadouts by form | 498 / 4,106,019 | 0.0121% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
-| Readable stock story contexts | 58 / 2,540 | 2.28% |
-| Authored placements represented by those views | 38 / 1,091 | 3.48% |
+| Readable stock story contexts | 63 / 2,540 | 2.48% |
+| Authored placements represented by those views | 43 / 1,091 | 3.94% |
 
 **Remaining work** · Of the 649 actions, 71 still need a first review and 206 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
 

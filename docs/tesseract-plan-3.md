@@ -260,6 +260,12 @@ In the Zora shop, [young Link passes a customer](tesseract-milestone3/Stills/cla
 
 Twelve isolated Windows visits on `bf94b230b` covered six interiors at both ages. Twelve of the 16 nighttime contexts had clear views, including the [Goron merchant](tesseract-milestone3/Stills/classic-night-goron-adult-5.jpg) and [lake scientist](tesseract-milestone3/Stills/classic-night-lab-kid-2.jpg). The [welcome text](tesseract-milestone3/Stills/classic-night-forest-kid-6.jpg) and the [pond camera](tesseract-milestone3/Stills/classic-night-pond-adult-2.jpg) obscured the other four. All reused previously seen placements. The six shop visits rewrote their temporary files without changing any starting base field. The other six files stayed byte-identical. All games closed normally.
 
+#### The market, Mido’s house and the castle watch
+
+At night [Malon stands on the market path](tesseract-milestone3/Stills/classic-town-castle-0.jpg). The [two guards inside the courtyard](tesseract-milestone3/Stills/classic-town-gatepair-1.jpg) are easier to see than the [sentry at the market entrance](tesseract-milestone3/Stills/classic-town-gatenight-2.jpg). The [tower cows](tesseract-milestone3/Stills/classic-town-tower-2.jpg) overlap near the cart.
+
+[Young Link finds Mido above the chests](tesseract-milestone3/Stills/classic-town-midokid-4.jpg) after the conversation about the Deku Tree. [Adult Link meets a seated Kokiri](tesseract-milestone3/Stills/classic-town-midoolder-4.jpg) before earning the Forest Medallion. The [dialogue](tesseract-milestone3/Stills/classic-town-midoolder-6.jpg) distinguishes the speaker from the other Kokiri placement. These are separate Classic saves. All twelve games closed with unchanged file bytes on Windows `bf94b230b`. The alley dogs and the daytime patrol lacked a clear match to an individual placement.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
