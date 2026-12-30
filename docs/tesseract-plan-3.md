@@ -569,6 +569,13 @@ The title names the lead’s **Combat Gear**. The colored label names the opposi
 | [7–9](tesseract-milestone3/05c-Sword-and-shields.mp4) | Field Sword with three shields. Impa crosses behind young Link. Her blades stay low on the far side of the step. | [Set 7](tesseract-milestone3/Stills/05c-Sword-and-shields-set-07.png) |
 | [10–12](tesseract-milestone3/05d-Sword-and-blade.mp4) | Field Sword with a knife or focus, then Scout Blade. Nabooru’s curved blade is clear. Her mirror and Zelda’s hand items remain hard to see. | [Set 10](tesseract-milestone3/Stills/05d-Sword-and-blade-set-10.png) |
 | [13–15](tesseract-milestone3/05e-Blade-and-shields.mp4) | Scout Blade with three shields. Biggoron’s greatblade crosses the first draw. The native fairy’s Star Lens is confirmed only in the save. | [Set 13](tesseract-milestone3/Stills/05e-Blade-and-shields-set-13.png) |
+| [16–18](tesseract-milestone3/05f-Blade-and-bow.mp4) | Scout Blade with knife or focus, then Scout Bow. Malon carries the crook low. Dampé carries a shovel even with no main-hand item. | [Set 16](tesseract-milestone3/Stills/05f-Blade-and-bow-set-16.png) |
+| [19–21](tesseract-milestone3/05g-Hammer-and-shields.mp4) | Guard Hammer and two shield pairings. Compare Dampé with the Grave Spade alone and with a Reed Buckler. His back obscures the off hand. | [Set 20](tesseract-milestone3/Stills/05g-Hammer-and-shields-set-20.png) |
+| [22–24](tesseract-milestone3/05h-Hammer-and-spear.mp4) | Guard Hammer with buckler, knife or focus. Granny walks behind Link, but the rod is difficult to separate from her profile. | [Set 22](tesseract-milestone3/Stills/05h-Hammer-and-spear-set-22.png) |
+| [25–27](tesseract-milestone3/05i-Spear-and-shields.mp4) | Scout Spear alone and with two shields. Both adults still draw a sword and bring their native shields forward. | [Set 27](tesseract-milestone3/Stills/05i-Spear-and-shields-set-27.png) |
+| [28–30](tesseract-milestone3/05j-Spear-and-focus.mp4) | Scout Spear with buckler, knife and focus. The last two passes show each lead alone, making the draw and follow-through easy to see. | [Set 29](tesseract-milestone3/Stills/05j-Spear-and-focus-set-29.png) |
+
+The 120 distinct visits added 257 distinct starting loadouts, including the remaining 237 hand pairings. In each visit, the native pause save preserved all eight slots for everyone listed. Across all recordings, each legal nonempty base item appears at least once in its allowed slot for each applicable form. This includes the two accessory positions separately. The movement review shows 237 clear views and 20 partial views. Other combinations of those pieces and different rolls still need their own evidence.
 
 #### Reproduce the counts
 

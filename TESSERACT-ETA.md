@@ -20,15 +20,16 @@
 | Readable player Bursts | 2 / 4 | 50.0% |
 | Endgame actions reviewed | 586 / 649 | 90.3% |
 | Endgame actions with a readable result | 379 / 649 | 58.4% |
-| Recorded starting loadouts by form | 636 / 4,106,019 | 0.0155% |
-| Recorded main-hand and off-hand pairings by form | 296 / 410 | 72.2% |
+| Recorded starting loadouts by form | 755 / 4,106,019 | 0.0184% |
+| Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
+| Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
 | Readable stock story contexts | 78 / 2,540 | 3.07% |
 | Authored placements represented by those views | 49 / 1,091 | 4.49% |
 
 **Remaining work** · Of the 649 actions, 63 still need a first review and 207 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
 
-**Equipment** · The automated inventory enumerated all 4,106,019 legal base loadouts. The [four-way comparisons](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) show both ages of Link and Linkle. The first 60 visits added 138 distinct loadouts, including 123 missing hand pairings. The game saved all eight slots as equipped. A matching save alone cannot establish how the gear fits during movement.
+**Equipment** · The automated inventory enumerated all 4,106,019 legal base loadouts. The [four-way comparisons](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts across 120 visits with both ages of Link and Linkle. The game saved all eight slots as equipped. Every legal hand pairing and every individual item in each allowed slot now has a recorded input. The two accessory slots count separately. Of the new views, 20 remain partial. These results apply only to the movement shown in each clip.
 
 Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
 
