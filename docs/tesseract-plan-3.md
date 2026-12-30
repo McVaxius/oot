@@ -1907,6 +1907,16 @@ The last thirteen appearances bring the visual review to **212 of 212 distinct a
 
 The twelve shared entries belong to the Gerudo Guard, Archery Attendant, Training Ground Attendant, Skull Kid, Business Scrub, Pierre, Skulltula Family, Kaepora Gaebora, Wandering Poe, Stalfos Challenger, Zora Courier and Hyrule Guard. Their later quest stages still count separately. This review covers visible appearances. It does not establish a complete playthrough of all quests.
 
+#### Six scarecrow perches in Classic
+
+[Over the grate in the Fire Temple](tesseract-milestone3/Stills/classic-perch-785-fireadult-17.jpg) · [In Dodongo’s Cavern](tesseract-milestone3/Stills/classic-perch-787-cavern-18.jpg) · [Above the Forest Temple courtyard](tesseract-milestone3/Stills/classic-perch-788-gardenadultnight-16.jpg) · [Along the Water Temple wall](tesseract-milestone3/Stills/classic-perch-789-waternight-18.jpg)
+
+Link’s custom call brings Pierre up from the ground. At Lake Hylia he appears on [the bank](tesseract-milestone3/Stills/classic-perch-786-bankadult-16.jpg) and [the island](tesseract-milestone3/Stills/classic-perch-786-islandadultnight-21.jpg). Compare the empty space beside him with the [quest sign in campaign mode](tesseract-milestone3/Stills/campaign-lake-hidden-board.jpg).
+
+Each dungeon visit starts on the ledge with the custom call and its adult event flag set in a disposable Classic save. These checks cover the visible scarecrow at both ages, without claiming that young Link can learn the call or reach those ledges in an ordinary playthrough. Lake Hylia uses only the two adult layouts.
+
+The 20 new views on Windows `4cc90c380` cover 6 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
