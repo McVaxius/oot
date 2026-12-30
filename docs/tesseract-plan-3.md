@@ -1791,6 +1791,16 @@ Two Windows runs in Jabu-Jabu’s Belly used OTESS 14104 with Granny and Link. B
 
 On Windows build `4cc90c380`, the 28 views use staged arrivals and the normal camera controls. They establish visibility. Reaching the rooms through ordinary progression, defeating the enemies and collecting the tokens remain separate checks. The Graveyard angles showed fences and grass, the Lost Woods camera faced a bank and the Water Temple current carried Link out of view. Those visits earned no credit.
 
+#### Spider walls and the castle escape
+
+In the Fire Temple, use the Like Like to tell the two galleries apart. The Gold Skulltula appears [on its right in the lower room](tesseract-milestone3/Stills/classic-wall-706-hall-0-3.jpg) and [on its left in the upper room](tesseract-milestone3/Stills/classic-wall-707-east-1-3.jpg). In the Spirit Temple, look for the [higher white mask on the right](tesseract-milestone3/Stills/classic-wall-708-high-0-7.jpg) and [another above the spikes beside the blue beam](tesseract-milestone3/Stills/classic-wall-709-sun-2-14.jpg).
+
+Compare Zelda beside the upper grate from [young Link’s eye level](tesseract-milestone3/Stills/classic-escape-717-0-4.jpg) and [adult Link’s eye level](tesseract-milestone3/Stills/classic-escape-717-2-4.jpg). On the way down, she [turns by the red carpet](tesseract-milestone3/Stills/classic-escape-711-2-5.jpg), [waits near the steps](tesseract-milestone3/Stills/classic-escape-712-3-9.jpg) and [stands beside the fallen rocks](tesseract-milestone3/Stills/classic-escape-710-2-10.jpg). On the castle bridge, [look past the ReDead](tesseract-milestone3/Stills/classic-escape-714-2-10.jpg) to see her beside the bars. The [close view on the final stairs](tesseract-milestone3/Stills/classic-escape-716-1-8.jpg) shows her circlet and the purple panel on her dress.
+
+Each placement has a pair of views for each credited age and time. The four scene layers use separate Classic saves with staged return points. That lets us check how the actors appear even in combinations outside normal progression, such as young Link on the escape route. The gate and Zelda count separately. The [lower corridor](tesseract-milestone3/Stills/classic-escape-718-3-8.jpg) shows the bars alone. At the top of the stairs, [violet light surrounds the bars](tesseract-milestone3/Stills/classic-escape-719-2-7.jpg) just before [the exit clears](tesseract-milestone3/Stills/classic-escape-719-2-8.jpg). These short visits leave the full escort untested.
+
+The 68 new views on Windows `4cc90c380` cover 17 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
