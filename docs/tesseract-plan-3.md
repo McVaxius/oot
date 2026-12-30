@@ -1046,6 +1046,22 @@ On Death Mountain Trail the camera shows three Gorons and the owl by day and at 
 
 Watch the right side at 0:03. Zelda turns toward the Stalfos, brings her hands together and lowers them as its sword passes. The flash overlaps the slash. Link stays to the left and never tests the opening with his own sword. This shows the gesture and leaves the effect unconfirmed.
 
+### Biggoron and Medigoron
+
+[Biggoron on the ridge](tesseract-milestone3/Stills/classic-trail-highadult-312-0.jpg) · [Speaking after dark](tesseract-milestone3/Stills/classic-trail-highadultnight-312-16.jpg) · [Medigoron with young Link](tesseract-milestone3/Stills/classic-city-smith-314-13.jpg) · [Medigoron with adult Link](tesseract-milestone3/Stills/classic-city-smithadultnight-314-14.jpg)
+
+Stepping back along the summit ridge brings Biggoron’s face into view. The ledge still hides his lower body. In Goron City, Medigoron rests his arms across the workshop opening and looks toward Link as the conversation starts. These Classic visits cover the approach and greeting. Neither smith made a sale.
+
+[Darunia in his chamber](tesseract-milestone3/Stills/classic-city-chief-315-10.jpg) · [Outside his door as a child](tesseract-milestone3/Stills/classic-city-floor-316-14.jpg) · [The same door after the Fire Temple](tesseract-milestone3/Stills/classic-city-flooradultnight-316-14.jpg)
+
+Darunia stands between the torches and turns to speak. Outside, young Link hears about Big Brother. The same Goron thanks adult Link after the Fire Medallion. Darunia’s dance still needs a separate view.
+
+### Around Goron City
+
+[The stairwell](tesseract-milestone3/Stills/classic-city-stairs-317-0.jpg) · [The Lost Woods passage](tesseract-milestone3/Stills/classic-city-woodsadultnight-318-14.jpg) · [The suspended platform](tesseract-milestone3/Stills/classic-city-island-319-0.jpg) · [Curled up at the entrance](tesseract-milestone3/Stills/classic-city-doorwaynight-320-5.jpg) · [Standing up](tesseract-milestone3/Stills/classic-city-doorwaynight-320-14.jpg)
+
+At the upper entrance, the Goron rolls out of his crouch as Link approaches. The two night visits complete the earlier daytime pair. Both ages also met the stairwell, passage and platform residents by day and at night. The rolling Goron on the middle floor was outside the camera view.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

@@ -31,8 +31,8 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
-| Readable stock story contexts | 341 / 2,540 | 13.43% |
-| Authored placements represented by those views | 162 / 1,091 | 14.85% |
+| Readable stock story contexts | 367 / 2,540 | 14.45% |
+| Authored placements represented by those views | 174 / 1,091 | 15.95% |
 
 **Remaining work** · Of the 649 actions, 16 still need a first review and 218 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups make a finish date uncertain.
 
