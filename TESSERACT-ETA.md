@@ -20,8 +20,8 @@ The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52
 | Readable Signature techniques | 43 / 55 | 78.2% |
 | Readable automatic ally Bursts | 33 / 55 | 60.0% |
 | Readable player Bursts | 2 / 4 | 50.0% |
-| Endgame actions reviewed | 600 / 649 | 92.4% |
-| Endgame actions with a readable result | 388 / 649 | 59.8% |
+| Endgame actions reviewed | 610 / 649 | 94.0% |
+| Endgame actions with a readable result | 398 / 649 | 61.3% |
 | Recorded starting loadouts by form | 763 / 4,106,019 | 0.0186% |
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
@@ -29,7 +29,7 @@ The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52
 | Readable stock story contexts | 206 / 2,540 | 8.11% |
 | Authored placements represented by those views | 105 / 1,091 | 9.62% |
 
-**Remaining work** · Of the 649 actions, 49 still need a first review and 212 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 39 still need a first review and 212 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
 
 **Equipment** · The automated inventory enumerated all 4,106,019 legal base loadouts. The [four-way comparisons](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts across 120 visits with both ages of Link and Linkle. The game saved all eight slots as equipped. Every legal hand pairing and every individual item in each allowed slot now has a recorded input. The two accessory slots count separately. Of the new views, 20 remain partial. These results apply only to the movement shown in each clip.
 

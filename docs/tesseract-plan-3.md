@@ -732,6 +732,22 @@ Three earlier saves dropped incompatible accessories. The replacement tests kept
 
 Adult Linkle leads on the left. On the right, Link ducks under the attack and the Stalfos flashes red. His save shows 28 Power and no HP spent, but his sword appears to stay on his back through the counter. The response needs a clearer attack and recovery. The other three age and lead combinations earned no counter credit in this room.
 
+#### The return stroke after Dodge Counter
+
+[Before](tesseract-milestone3/05l-Dodge-Counter.mp4) · [After, both adult companions and young Link](tesseract-milestone3/05m-Dodge-Counter-return.mp4) · [Link](tesseract-milestone3/Stills/05m-Dodge-Counter-return-m172ladult.png) · [Linkle](tesseract-milestone3/Stills/05m-Dodge-Counter-return-m173dadult.png)
+
+On `be5174c0e`, the companion raises the blade as the Stalfos prepares its slash. Watch the low cut, the red reaction and the blade coming back up. The move now uses the eight frames of the sword recovery. The hit still lands on the original attack frame. Each adult companion earned 28 Power and lost no HP. The lead took a separate hit. The camera crops the tip of Linkle’s blade at the bottom of her swing.
+
+[Young Link](tesseract-milestone3/Stills/05m-Dodge-Counter-return-m166lchild.png) earned 56 Power, but the ledge view cuts off too much of the action to pass. Young Linkle has no confirmed counter in these visits.
+
+#### Two follow-ups to a broken shield
+
+[Focused Strike](tesseract-milestone3/05n-Focused-Strike.mp4) · [Guard Follow-up](tesseract-milestone3/05o-Guard-Follow-up.mp4)
+
+Each Forest Temple clip shows young Link, young Linkle, adult Linkle and adult Link as companions, in that order. Watch the Stalfos turn blue after Shield-break Combo. The companion then raises the blade, cuts low and pulls back as the Stalfos turns red. The lead holds lock and moves aside without attacking.
+
+The two follow-ups share the same swing. For each visit, the saved first gambit selected only the named follow-up. The second gambit supplied Shield-break Combo. All eight saves retained the expected rules and equipment. The footage establishes the movement and reaction. It does not measure the damage bonus.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
