@@ -6507,7 +6507,21 @@ PoseSample LoopPose(Fighter& f, const char* clip, TesseractHeroCombatPose grip, 
     return { clip, grip, static_cast<int>(animation.loopFrame), true };
 }
 
+// The attack pose and equipment mounts use the child Zelda skeleton's one-based joint indices.
+enum ZeldaLimb {
+    ZeldaRoot = 1, ZeldaLeftLeg = 3, ZeldaRightFoot = 6, ZeldaUpperDress = 7,
+    ZeldaTorso = 10, ZeldaLeftForearm = 12, ZeldaLeftHand = 13,
+    ZeldaRightUpperArm = 14, ZeldaRightForearm = 15, ZeldaRightHand = 16, ZeldaHead = 17,
+};
+
 constexpr int ZeldaBowRecoveryTicks = 7;
+constexpr int ZeldaBladeRecoveryTicks = 8;
+
+bool ZeldaFeintStrike(const Fighter& f) {
+    const auto& a = f.animation;
+    return f.kit == &childZeldaKit && f.skel.limbCount == ZeldaHead + 1 && a.releaseClip && !a.releaseBurst &&
+           !a.releaseSmoke && a.releaseAction == TESS_ACTION_L40 && !Tesseract_TrialRunning();
+}
 
 bool ZeldaBowWindup(const Fighter& f) {
     if (f.kit != &childZeldaKit || f.action == TESS_ACTION_RED_POTION || f.action == TESS_ACTION_REVIVE) return false;
@@ -6571,6 +6585,12 @@ PoseSample SamplePose(Fighter& f, float distance) {
         return { clip, grip, frame, f.poseWindup > 2 };
     }
     f.poseWindup = 0;
+    if (ZeldaFeintStrike(f)) {
+        if (animation.releaseAge++ < ZeldaBladeRecoveryTicks) {
+            return { f.kit->idle, TESS_HERO_COMBAT_REST, 0, false };
+        }
+        animation.releaseClip = nullptr;
+    }
     if (f.kit == &childZeldaKit && animation.releaseClip && animation.releaseGrip == TESS_HERO_COMBAT_BOW) {
         if (animation.releaseAge++ < ZeldaBowRecoveryTicks) {
             return { f.kit->idle, TESS_HERO_COMBAT_BOW, 0, false };
@@ -7306,6 +7326,24 @@ void FitBladeArm(const MtxF& chest, Vec3s* joints, const BladeArmPose& pose, boo
 }
 
 void PoseRecruitBlade(const Fighter& f, const PoseSample& sample, Vec3s* joints) {
+    if (ZeldaFeintStrike(f)) {
+        // Feint Strike hits immediately. Start extended, sweep across and settle back into guard.
+        constexpr BladeArmPose contact{ { -.12f, .10f, .99f }, { .18f, .18f, .97f }, { -.25f, .32f, .91f } };
+        constexpr BladeArmPose across{ { .24f, -.23f, .94f }, { .67f, -.17f, .72f }, { .94f, -.20f, .25f } };
+        constexpr BladeArmPose guard{ { -.35f, -.84f, .41f }, { .09f, -.12f, .98f }, { -.45f, .49f, .74f } };
+        const int age = f.animation.releaseAge - 1;
+        const float sweep = SageAndBladeEase(age / 3.0f);
+        const float settle = SageAndBladeEase((age - 3.0f) / (ZeldaBladeRecoveryTicks - 4));
+        const float lean = 1.0f - settle;
+        MtxF root, torso, chest;
+        SkinMatrix_SetRotateZYX(&root, joints[ZeldaRoot].x, joints[ZeldaRoot].y, joints[ZeldaRoot].z);
+        joints[ZeldaTorso].x += static_cast<s16>(5200.0f * sweep * lean);
+        joints[ZeldaTorso].z += static_cast<s16>(1500.0f * lean);
+        SkinMatrix_SetRotateZYX(&torso, joints[ZeldaTorso].x, joints[ZeldaTorso].y, joints[ZeldaTorso].z);
+        SkinMatrix_MtxFMtxFMult(&root, &torso, &chest);
+        FitBladeArm(chest, &joints[ZeldaRightUpperArm], BlendBladeArm(BlendBladeArm(contact, across, sweep), guard, settle), false);
+        return;
+    }
     const bool impa = f.kit->skeleton == gImpaSkel;
     const bool nabooru = f.kit->skeleton == gNabooruSkel;
     const bool sheik = f.kit->skeleton == gSheikSkel;
@@ -8929,13 +8967,6 @@ void Destroy(Actor* actor, PlayState* play) {
 struct EquipmentMounts {
     int mainHand, offHand, forearm;
     float mainGrip, offGrip, shieldOffset;
-};
-
-// Draw callbacks use the child Zelda skeleton's one-based joint indices.
-enum ZeldaLimb {
-    ZeldaRoot = 1, ZeldaLeftLeg = 3, ZeldaRightFoot = 6, ZeldaUpperDress = 7,
-    ZeldaTorso = 10, ZeldaLeftForearm = 12, ZeldaLeftHand = 13,
-    ZeldaRightForearm = 15, ZeldaRightHand = 16, ZeldaHead = 17,
 };
 
 EquipmentMounts HandMounts(const Fighter& f) {
