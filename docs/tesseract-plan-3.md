@@ -894,6 +894,12 @@ On Windows build `2af937c8b`, the six directions were visible in the book. We us
 
 Each silent loop shows young Linkle by day and at night, then adult Linkle in the same order. The nearby merchants also moved between builds. These views cover lighting and leave the individual combat and equipment counts unchanged.
 
+#### Fountain fairies and Richard’s owner
+
+On Windows build `2af937c8b`, the fairies spread out as [young Link steps into the pool](tesseract-milestone3/Stills/classic-square-fairychild-255-3.jpg). A [second group behind the grave wall](tesseract-milestone3/Stills/classic-square-walladult-257-2.jpg) moves between the columns. Each location has two views at both ages by day and at night. The eight checks use prepared Farore’s Wind return points inside the chambers. Each group counts as one authored placement. The approach and opening the wall remain separate.
+
+At night [Richard’s owner](tesseract-milestone3/Stills/classic-square-ladychildnight-256-7.jpg) turns to young Link to ask about her missing puppy. With [adult Link](tesseract-milestone3/Stills/classic-square-ladyadultnight-256-7.jpg) she looks up. The table hides the bottom of her dress. The [story records](tesseract-milestone3/story.csv) include both views of each case.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

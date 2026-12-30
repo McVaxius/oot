@@ -28,8 +28,8 @@ We tested young Linkle on Windows and adult Linkle on Linux in Wayfarer with Epo
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
-| Readable stock story contexts | 225 / 2,540 | 8.86% |
-| Authored placements represented by those views | 116 / 1,091 | 10.63% |
+| Readable stock story contexts | 235 / 2,540 | 9.25% |
+| Authored placements represented by those views | 119 / 1,091 | 10.91% |
 
 **Remaining work** · Of the 649 actions, 25 still need a first review and 214 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
 
