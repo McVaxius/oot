@@ -1811,6 +1811,21 @@ These Classic saves use separate return points before and after the rooftop scen
 
 The 36 new views on Windows `4cc90c380` cover 9 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
 
+#### First Aid in the Ice Cavern
+
+[Watch four heals at normal speed · 23 seconds](tesseract-milestone3/08s-First-Aid-in-the-Ice-Cavern.mp4)
+
+| Start | Look for |
+| ---: | --- |
+| 0:00 | [Adult Malon](tesseract-milestone3/Stills/08s-First-Aid-in-the-Ice-Cavern-m740firstaid.png) turns toward Link, brings the crook forward and lowers it as the hearts fill. |
+| 0:06 | [Young Malon](tesseract-milestone3/Stills/08s-First-Aid-in-the-Ice-Cavern-m740youngaid.png) reaches across the gap. Her hair briefly covers her rear hand. |
+| 0:11 | [Quick First Aid](tesseract-milestone3/Stills/08s-First-Aid-in-the-Ice-Cavern-m741quickaid.png) sends a line of pink lights over Link. |
+| 0:17 | [The Zora shopkeeper](tesseract-milestone3/Stills/08s-First-Aid-in-the-Ice-Cavern-m741handout.png) bends at the knees and lifts the spear before Potion Handout. |
+
+The name **Quick First Aid** refers to recovery. [The combat code](../soh/soh/Enhancements/Tesseract/Companions.cpp) halves the cooldown at level 55. The level 10 version halves the preparation time, which explains why its first heal lands earlier. Each take shows a single use.
+
+Each Windows visit on `4cc90c380` started with six hearts, one assigned red potion and one active gambit. Link locked onto the Freezard. The ally chose when to heal. All four saves showed twenty hearts, one emptied bottle and 16 Power gained by the ally. The camera shows the cast and the refill. Bottle use comes from the save.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
