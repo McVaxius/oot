@@ -1064,7 +1064,7 @@ At the upper entrance, the Goron rolls out of his crouch as Link approaches. The
 
 ### Campaign appearances already on camera
 
-The campaign inventory has 224 entries. The recordings and screenshots show **166 of 224 (74.1%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. [The Business Scrub’s trade route](#the-business-scrubs-trade-route) adds seven. These are separate from the Classic placements.
+The campaign inventory has 224 entries. The recordings and screenshots show **181 of 224 (80.8%)**. The table lists the first 64. The [first meetings and route signs](#first-meetings-and-route-signs) add three encounters, twelve signs and thirteen event appearances. [Nine recruitment notices](#recruitment-notices) bring the total to 101. [Later visits](#finding-a-second-clue) add 46 appearances across quest notices, lost horses, people in trouble and their attackers and guides. [The courier, the patrol and the duel](#the-courier-the-patrol-and-the-duel) add twelve more. [The Business Scrub’s trade route](#the-business-scrubs-trade-route) adds seven. [The lantern and sparring visits](#following-a-lantern-and-facing-a-sparring-partner) add 15. These are separate from the Classic placements.
 
 | Cases | What you can see |
 | --- | --- |
@@ -1607,6 +1607,30 @@ The ranch comparison adds 32 Classic appearances from the lesson and ending. Ori
 The [carpenters beside Epona](tesseract-milestone3/Stills/classic-ranch-crowd-585-54.jpg) and [the other half of the line](tesseract-milestone3/Stills/classic-ranch-riders-585-7.jpg) flank the foreman in striped trousers. Count outward from him to distinguish repeated clothing colors. The [ending actors](../soh/src/overlays/actors/ovl_Demo_Ec/z_demo_ec.c) use their own animation and hair attachments. The camera passes all eight carpenters. The two shots follow the same part of the celebration from separate starts. The Cuccos [around their keeper](tesseract-milestone3/Stills/classic-ranch-watch-586-19.jpg) overlap too much to identify each bird.
 
 **Open** · The entrance table lists ranch layers 12 and 13, but both the scene and the room in the supplied game data end at layer 11. I tried to start layers 12 and 13 directly in disposable saves before checking that distinction. Both clients exited before a usable frame. Windows recorded a failure in the crash reporter, so the original fault remains unconfirmed. These entries stay in the catalog without visual credit. The lesson ran independently and closed normally with its save unchanged.
+
+#### The Door of Time and the six sages
+
+The Windows review on `f7bc858b7` adds 43 Classic appearances. The saves start on individual camera sequences. They cover what appears on screen, including the [closed door](tesseract-milestone3/Stills/classic-temple-light-588-1.jpg) behind adult Link in one setup and the [opening door](tesseract-milestone3/Stills/classic-temple-altar-591-19.jpg) in another. These visits do not test the order of the story flags.
+
+* At the altar, compare the view from the [emerald](tesseract-milestone3/Stills/classic-temple-arch-588-23.jpg), [ruby](tesseract-milestone3/Stills/classic-temple-light-588-10.jpg) and [sapphire](tesseract-milestone3/Stills/classic-temple-door-588-10.jpg) ends of the camera sweep. After the warp, [adult Link checks his arms](tesseract-milestone3/Stills/classic-temple-adult-588-43.jpg). In the closing sequence [young Link stands by the sword](tesseract-milestone3/Stills/classic-temple-farewell-591-39.jpg).
+* [Sheik on the carpet](tesseract-milestone3/Stills/classic-temple-hall-590-25.jpg) and [Zelda after the flash](tesseract-milestone3/Stills/classic-temple-change-592-69.jpg) use separate actors. The [yellow light](tesseract-milestone3/Stills/classic-temple-gift-592-82.jpg) grows between Zelda’s hands before the arrow appears.
+* [Rauru](tesseract-milestone3/Stills/classic-chamber-six-589-40.jpg) lifts both sleeves. [Darunia](tesseract-milestone3/Stills/classic-chamber-faces-591-63.jpg) spreads his fists, [Ruto](tesseract-milestone3/Stills/classic-chamber-faces-591-75.jpg) crosses her arms and [Nabooru](tesseract-milestone3/Stills/classic-chamber-faces-591-83.jpg) raises hers. [Impa](tesseract-milestone3/Stills/classic-chamber-six-589-49.jpg) holds her arms across her chest. [Saria](tesseract-milestone3/Stills/classic-chamber-six-589-60.jpg) looks up. The [six bands of light](tesseract-milestone3/Stills/classic-chamber-six-589-84.jpg) count once as an effect. The faster camera cuts needed a second pass with closer sampling.
+
+#### Following a lantern and facing a sparring partner
+
+Seven separate campaign saves on the same build show 15 appearances. Each guide has a conversation and a role in the field. Both protection attempts ended when the attacker reached the guide. The guard counter fell while Link stood still. Neither attempt earned a rescue.
+
+| Where | Conversation | What happens next |
+| --- | --- | --- |
+| Graveyard | [Family trail](tesseract-milestone3/Stills/campaign-family-trail.jpg) | [The guide turns away from the gate](tesseract-milestone3/Stills/campaign-family-follow.jpg) |
+| Graveyard | [Free the trapped traveler](tesseract-milestone3/Stills/campaign-traveler-ask.jpg) | [Attacker to the right](tesseract-milestone3/Stills/campaign-traveler-guard.jpg) · [Guard falls to one](tesseract-milestone3/Stills/campaign-traveler-hit.jpg) |
+| Haunted Wasteland | [Guide the lantern](tesseract-milestone3/Stills/campaign-poe-way.jpg) | [Timed escort](tesseract-milestone3/Stills/campaign-poe-follow.jpg) |
+| Haunted Wasteland | [Defend the lantern](tesseract-milestone3/Stills/campaign-poe-danger.jpg) | [Attacker to the left](tesseract-milestone3/Stills/campaign-poe-guard.jpg) · [The next hit](tesseract-milestone3/Stills/campaign-poe-hit.jpg) |
+| Haunted Wasteland | [Return the lantern](tesseract-milestone3/Stills/campaign-lantern-report.jpg) | [Wandering Poe joins](tesseract-milestone3/Stills/campaign-lantern-joins.jpg) on the separate report save |
+| Gerudo watchpost | [Honor match](tesseract-milestone3/Stills/campaign-honor-talk.jpg) | [The sparring opponent draws her blades](tesseract-milestone3/Stills/campaign-honor-fight.jpg) |
+| Archery range | [Foot match](tesseract-milestone3/Stills/campaign-foot-talk.jpg) | [The timed match starts](tesseract-milestone3/Stills/campaign-foot-fight.jpg) |
+
+The route attacker’s skull and limbs are visible beside each guide. The overlapping bodies obscure the point of contact. Both sparring visits end before a result.
 
 #### Reproduce the counts
 
