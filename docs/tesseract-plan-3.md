@@ -550,6 +550,12 @@ All eight strikes earned 12 Power. The Tektite jumps again near the end of the y
 
 [Adult Linkle](tesseract-milestone3/Stills/04v-Shield-break-Combo-m113ladyside.png) and [young Link](tesseract-milestone3/Stills/04v-Shield-break-Combo-m113boyside.png) show the full sequence. The last two clips show single blocks. [Adult Link](tesseract-milestone3/Stills/04v-Shield-break-Combo-m113manside.png) backs away after the impact. [Young Linkle](tesseract-milestone3/Stills/04v-Shield-break-Combo-m113girllock.png) lands her next strike on the body. Both remain partial after three setups.
 
+#### Defensive gambits against Stalfos
+
+[Watch the three guards](tesseract-milestone3/04w-Guards.mp4) on Windows build `bf94b230b`. Each fighter had only the Signature gambit enabled. Link moved to one side without attacking.
+
+[Mido](tesseract-milestone3/Stills/04w-Guards-m115mido.png) meets the slash, flashes at contact and strikes back. His own guard is visible. An earlier blow reached Link. The [rescued carpenter](tesseract-milestone3/Stills/04w-Guards-m115worker.png) counters with a hammer, but the incoming blow also reaches Link. [Pierre](tesseract-milestone3/Stills/04w-Guards-m115pierre.png) stays planted while the sword crosses both him and Link. Those two guards remain partial.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
