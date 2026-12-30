@@ -1836,6 +1836,18 @@ Staged Classic returns cover both ages by day and night. They check how each bos
 
 The 32 new views on Windows `4cc90c380` cover 8 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
 
+#### Three red potion gambits
+
+[Watch three automatic heals at normal speed](tesseract-milestone3/08t-Red-potion-gambits.mp4). Each ally has the same instruction to use a red potion on a wounded party member.
+
+| Ally | What to watch |
+| --- | --- |
+| [Rauru](tesseract-milestone3/Stills/08t-Red-potion-gambits-m756rauru.png) | Link starts with six hearts. Rauru opens his arms and lifts his staff as the hearts fill. Pink sparks appear above Link. |
+| [Zora shopkeeper](tesseract-milestone3/Stills/08t-Red-potion-gambits-m759brewer.png) | Link starts at full health. Watch the half-heart loss in the ice, then the raised spear and the arc of light back toward Link. |
+| [Business Scrub](tesseract-milestone3/Stills/08t-Red-potion-gambits-m759scrub.png) | The Scrub reaches forward briefly. Its snout stays pointed at Link through the refill before it turns away. |
+
+The last two visits deliberately leave time for the ally to move clear of Link before the first hit. Both show a full refill followed by more damage. The Windows saves on `4cc90c380` confirm one emptied bottle and 16 Power gained in each visit. Link finished at 320 health with Rauru and 302 in each of the other two visits.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
