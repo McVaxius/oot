@@ -292,6 +292,20 @@ Seven Classic visits on Windows build `bf94b230b` used separate saves with zero 
 
 [Young Link passing the freed father](tesseract-milestone3/Stills/classic-family-rightyoung-4.jpg) completes the daytime comparison. Each save stayed byte-identical through exit. The dialogue shows a reward offer. We did not test collecting it.
 
+#### Five sons before and after the curse
+
+The next 39 visits on `bf94b230b` covered all five bays. The [individual records](tesseract-milestone3/story.csv) now have readable views of **all 48 appearances in the house**. That covers the father and five sons in both states, with young and adult Link by day and at night. Four clearer daytime pairs replace obstructed views for scoring. The earlier photos remain available.
+
+| Son by location | Cursed, zero tokens | Freed, 100 tokens |
+| --- | --- | --- |
+| Near right | [Hanging beside the post](tesseract-milestone3/Stills/classic-family-curserightyoung-6.jpg) | [Turning in the green tunic](tesseract-milestone3/Stills/classic-family-rightyoung-6.jpg) |
+| Near left | [Speaking to Link](tesseract-milestone3/Stills/classic-family-curseleftyoungnight-9.jpg) | [Arms spread](tesseract-milestone3/Stills/classic-family-nearfreeyoung-6.jpg) |
+| Rear center | [Descending](tesseract-milestone3/Stills/classic-family-cursemidadult-4.jpg) | [Offering a reward](tesseract-milestone3/Stills/classic-family-rearadult-11.jpg) |
+| Rear left | [Facing Link](tesseract-milestone3/Stills/classic-family-far-curseleftyoungnight-10.jpg) | [Pale blue tunic](tesseract-milestone3/Stills/classic-family-far-leftyoungnight-10.jpg) |
+| Rear right | [By the crate](tesseract-milestone3/Stills/classic-family-far-curserightyoung-11.jpg) | [Rising from a crouch](tesseract-milestone3/Stills/classic-family-far-rightyoung-10.jpg) |
+
+Look just beyond the crate on the right for the last pair. The adults’ wider views make the faces smaller, but the hanging bodies and leg movements remain visible. All 39 saves were unchanged on exit.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
