@@ -231,6 +231,7 @@ constexpr float CounterpartFocusRange = 220.0f;
 constexpr float CounterpartFocusSpeed = 28.0f;
 constexpr float CounterpartDodgeDistance = 18.0f;
 constexpr int CounterpartDodgeTicks = 11;
+constexpr int CounterpartReturnTicks = 8;
 constexpr int CounterpartBreakTicks = 36;
 constexpr float ScoutSpearTipRange = 60.0f;
 constexpr u16 NeedlewoundStagger = 6;
@@ -568,6 +569,7 @@ struct FighterAnimation {
     bool following;
     float groundStepPhase, groundStepWeight;
     int blendTicks, releaseAge, dodgeTicks;
+    int counterReturnTicks;
     TesseractHeroCombatPose grip, releaseGrip;
     u8 mainModel, offModel, releaseAction, rejoinTicks, naviCastTicks;
     bool releaseBurst, releaseSpear, releaseSmoke, releaseLantern;
@@ -4689,6 +4691,7 @@ void ShowRelease(Fighter& f, TesseractHeroCombatPose grip) {
     visual.releaseLantern = false;
     visual.releaseAge = 0;
     visual.dodgeTicks = 0;
+    visual.counterReturnTicks = IsCounterpartTechnique(f) && f.action == TESS_ACTION_L40 ? CounterpartReturnTicks : 0;
     if (f.kit->id == TESS_RECRUIT_NAVI) visual.naviCastTicks = NaviCastPoseTicks + 1;
 }
 
@@ -6544,6 +6547,7 @@ PoseSample SamplePose(Fighter& f, float distance) {
     const bool hero = id == TESS_RECRUIT_COUNTERPART;
     if (f.windup) {
         animation.releaseClip = nullptr;
+        animation.counterReturnTicks = 0;
         f.poseWindup = std::max(f.poseWindup, f.windup);
         const int elapsed = f.poseWindup - f.windup;
         if (ZeldaBowWindup(f)) {
@@ -6652,6 +6656,18 @@ PoseSample SamplePose(Fighter& f, float distance) {
             return { clip, animation.releaseGrip, std::min(frame, end), false };
         }
         animation.releaseClip = nullptr;
+    }
+    // Contact is the final frame of the slash. Play the separate return without
+    // extending releaseClip, which also affects spacing when rejoining the party.
+    if (animation.counterReturnTicks) {
+        const char* end = gPlayerAnim_link_fighter_normal_kiru_end;
+        const int elapsed = CounterpartReturnTicks - animation.counterReturnTicks--;
+        return { end, TESS_HERO_COMBAT_SWORD, elapsed * LastFrame(end) / (CounterpartReturnTicks - 1), false };
+    }
+    if (hero && f.action == TESS_ACTION_L40 && (f.evade || f.follow) && IsCounterpartTechnique(f)) {
+        // Ready the blade on the tell and drop into the cut on the actual sidestep.
+        const int frame = f.follow ? 2 : std::min(1, CounterpartDodgeTicks - f.evade);
+        return { f.kit->strike, TESS_HERO_COMBAT_SWORD, std::min(frame, LastFrame(f.kit->strike)), !f.follow };
     }
     if (animation.dodgeTicks > 0) {
         const char* dodge = gPlayerAnim_link_fighter_Lside_jump;
@@ -7668,6 +7684,7 @@ void PoseCarpenter(const Fighter& f, const PoseSample& sample, Vec3s* joints, fl
 void ClearActionPose(Fighter& f) {
     f.animation.releaseClip = nullptr;
     f.animation.releaseAge = f.animation.dodgeTicks = f.poseWindup = 0;
+    f.animation.counterReturnTicks = 0;
     f.animation.naviCastTicks = 0;
 }
 
