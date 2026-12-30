@@ -830,6 +830,24 @@ In Gerudo Valley, watch the foreman change from [folded arms](tesseract-mileston
 
 In the Sacred Forest Meadow, Saria stays seated as Link [approaches from the warp pad](tesseract-milestone3/Stills/classic-meadow-stump-225-6.jpg). The [closer daylight view](tesseract-milestone3/Stills/classic-meadow-stump-225-8.jpg) and [night view](tesseract-milestone3/Stills/classic-meadow-stumpnight-225-8.jpg) show both hands at the ocarina. This is her story pose after Link learns the song. Her companion walk is a separate animation.
 
+#### Focused Strike with adult Linkle
+
+[Compare the two Master Sword strikes](tesseract-milestone3/05v-Linkle-Focused-Strike.mp4) · [Level 24](tesseract-milestone3/Stills/05v-Linkle-Focused-Strike-m228lady24.png) · [Level 25](tesseract-milestone3/Stills/05v-Linkle-Focused-Strike-m228lady25.png)
+
+Watch for **Guard broken!** after Darunia’s hammer lands. In both views Linkle steps forward and strikes the blue Stalfos. At level 24 the full bar drops to about 80%. At level 25 the Stalfos has already taken damage, so the bar starts at 80% and drops to 50%. That second stroke takes an extra tenth of the full bar. Linkle earns 12 Power in either case. Only the level 25 view counts toward Focused Strike.
+
+#### Young Linkle’s Guard Follow-up
+
+[Two Kokiri Sword strikes](tesseract-milestone3/05w-Young-Linkle-Guard-Follow-up.mp4) · [Level 54 control](tesseract-milestone3/Stills/05w-Young-Linkle-Guard-Follow-up-m232girl54.png) · [Level 55 follow-up](tesseract-milestone3/Stills/05w-Young-Linkle-Guard-Follow-up-m232girl55.png)
+
+After Darunia breaks the guard, watch the change in the red bar during the sword hit. At level 54 the Stalfos loses about three tenths of the full bar. Darunia hides most of Linkle during that stroke. At level 55 Linkle steps out beside him, thrusts, then recovers as the Stalfos raises its shield. The bar drops from about 80% to 40%. Both saves show 12 Power gained.
+
+#### Young Link’s Focused Strike
+
+[Compare the two hits](tesseract-milestone3/05x-Young-Link-Focused-Strike.mp4) · [Level 24](tesseract-milestone3/Stills/05x-Young-Link-Focused-Strike-m231boy24.png) · [Level 25](tesseract-milestone3/Stills/05x-Young-Link-Focused-Strike-m233boy25.png)
+
+Darunia breaks the guard while the Stalfos still has full health. Link closes the gap and thrusts with the Kokiri Sword. At level 24 the bar drops by about a tenth. At level 25 it drops by a fifth. Link earns 12 Power in both encounters. The Stalfos has its shield back up for the second stroke.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
