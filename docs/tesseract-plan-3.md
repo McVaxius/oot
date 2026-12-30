@@ -1355,6 +1355,33 @@ Turning off **Skip story cutscenes** in the disposable Classic profiles brought 
 
 In the Forest Temple, compare the [lower Skullwalltula](tesseract-milestone3/Stills/classic-forest-vines-456-4.jpg) with the [view from the grass](tesseract-milestone3/Stills/classic-forest-vines-456-9.jpg). The white skull and striped legs stand out against the vines. Only the lowest spider was clear enough to count across all four visits.
 
+#### Daybreak and the Scrub
+
+[Watch the Lake Hylia comparison](tesseract-milestone3/07y-Daybreak-and-the-Scrub.mp4) on `e68a6abd8`. The side views separate each attacker from the Blue Tektite. Link never attacks. Each ally has one enabled gambit.
+
+| Start | Action | What to watch |
+| --- | --- | --- |
+| 0 s | [Daybreak](tesseract-milestone3/Stills/07y-Daybreak-and-the-Scrub-m462light.png) | Rauru spreads his arms and lifts his staff. The Tektite breaks apart on his left. His meter fell from 100 to zero. |
+| 5.7 s | [Nut Shot](tesseract-milestone3/Stills/07y-Daybreak-and-the-Scrub-m467throw.png) | The Business Scrub rocks back, levels its snout and fires. The Tektite flashes red. The Scrub finished with 36 Power across the encounter. |
+| 11.4 s | [Scrub Volley](tesseract-milestone3/Stills/07y-Daybreak-and-the-Scrub-m469volley.png) | The same short pose leads into the flash at the leg. The only enabled action spent all 100 Power. |
+
+The two Scrub moves look very similar against one enemy. The saved gambits and Power changes distinguish them. The comparison does not establish how many targets a volley can hit.
+
+#### Wild Gallop at both ages
+
+[Watch the four automatic Bursts](tesseract-milestone3/07z-Wild-Gallop-and-close-strikes.mp4) on `e68a6abd8`. Each fighter had one enabled gambit and spent a full meter against a Blue Tektite. Link stayed at 320 HP in all four encounters.
+
+| Start | Fighter | What to watch |
+| --- | --- | --- |
+| 0 s | [Adult Epona at Lake Hylia](tesseract-milestone3/Stills/07z-Wild-Gallop-and-close-strikes-m470side.png) | Her chest lifts, her head comes down and her forelegs reach forward. She plants them before turning back to Link. |
+| 5.7 s | [Foal in the Water Temple](tesseract-milestone3/Stills/07z-Wild-Gallop-and-close-strikes-m472near.png) | The same movement reads at the smaller scale beside young Link. Both Wild Gallop takes show the forward strike. Hind Kick has a separate review. |
+| 11.4 s | [Training Ground attendant](tesseract-milestone3/Stills/07z-Wild-Gallop-and-close-strikes-m470reach.png) | First Breach shows the blade coming forward, the Tektite lifting off the ground and the blade returning to guard. A small gap at the tip is visible in the still. |
+| 17.1 s | [Richard](tesseract-milestone3/Stills/07z-Wild-Gallop-and-close-strikes-m473close.png) | His spring and landing are visible. Link hides the start of Pack Alarm, which remains partial. |
+
+#### Returning to the armored fighter
+
+In the Spirit Temple, [the close view](tesseract-milestone3/Stills/classic-spirit-axeadultnight-474-5.jpg) shows the axe grip and shoulder plates. [Stepping sideways](tesseract-milestone3/Stills/classic-spirit-axeadultnight-474-9.jpg) brings the full suit into view. Four Classic visits used the saved state after the fight begins. They cover one placement at both ages by day and night. The introductory scene and Nabooru’s unmasking still need their own evidence.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
