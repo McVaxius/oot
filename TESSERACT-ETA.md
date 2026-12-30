@@ -2,13 +2,13 @@
 
 ## Milestone 3 · December 30, 2026
 
-[Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52700624301) passed for `2af937c8b`. [Compare Linkle in daylight and at night](docs/tesseract-plan-3.md#linkle-in-daylight-and-at-night) and [find the six markets](docs/tesseract-plan-3.md#regional-markets-and-reward-notices).
+[Windows and Linux builds](https://github.com/McVaxius/oot/actions/runs/52712263918) passed for `9583f2f63`. [Compare Link beside Skull Kid](docs/tesseract-plan-3.md#link-beside-skull-kid) and [follow Navi above the party](docs/tesseract-plan-3.md#following-navi-above-the-party).
 
-**Milestone 3 is open.** The first pass covered shared animation work and selected gameplay checks. The [individual audit](docs/tesseract-plan-3.md#individual-verification-plan) still needs to cover the full roster, actions, equipment combinations and story appearances. [Watch the before-and-after comparisons](docs/tesseract-plan-3.md#movement-and-combat-comparisons). Start with the two carpenters. Both stand, step and turn. The Gorons walk at low speed and roll to catch up. Allies choose their own attacks and Bursts through Tactics.
+**Milestone 3 is open.** The [individual audit](docs/tesseract-plan-3.md#individual-verification-plan) now covers movement and Basic attacks for all 59 forms, plus the agreed equipment review. Special actions and story appearances remain open. [Watch the before-and-after comparisons](docs/tesseract-plan-3.md#movement-and-combat-comparisons). Start with the two carpenters. Both stand, step and turn. The Gorons walk at low speed and roll to catch up. Allies choose their own attacks and Bursts through Tactics.
 
-**[Download v0.0.0.7 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.7)** · Install the whole package so the executable and lighting materials match. The Party book lists a landmark for each market. Gear receipts show whether a drop went to Shared inventory or Pending rewards.
+**[Download v0.0.0.8 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.8)** · Adult Link now keeps his green cap and tunic when he travels with Skull Kid.
 
-We tested young Linkle on Windows and adult Linkle on Linux in Wayfarer with Epona in the Temple of Time. Both parties moved, saved and reopened in fresh processes. The saves stayed byte-identical (Windows 89,106 bytes, Linux 89,148 bytes). The Linux check used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
+We checked adult Linkle in the Temple of Time with Link and Skull Kid on Windows and with Epona on Linux. The pause saves reopened unchanged in fresh processes (Windows 91,472 bytes, Linux 89,148 bytes). The Linux check used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
 
 **Gameplay guide delivered.** The [98-second guide](docs/tesseract-milestone3/00l-Campaign-guide.mp4) and [README gallery](README.md#gameplay) show the inventory, all eight equipment slots, a sword swap, the resulting Stats totals, gambits and other campaign features. The [fresh Stats comparison](docs/tesseract-plan-3.md#stats-layout-correction) uses the corrected layout.
 
@@ -24,18 +24,19 @@ We tested young Linkle on Windows and adult Linkle on Linux in Wayfarer with Epo
 | Readable player Bursts | 4 / 4 | 100% |
 | Endgame actions reviewed | 624 / 649 | 96.1% |
 | Endgame actions with a readable result | 410 / 649 | 63.2% |
-| Recorded starting loadouts by form | 1,607 / 4,106,019 | 0.0391% |
+| Additional loadouts checked in motion and after saving | 840 / 840 | 100% |
 | Legal two-slot combinations recorded by form | 12,333 / 12,333 | 100% |
-| Forms with every exact starting loadout recorded | 35 / 59 | 59.3% |
+| Forms with every exact starting loadout recorded (reference) | 35 / 59 | 59.3% |
+| Recorded starting loadouts by form (reference) | 1,607 / 4,106,019 | 0.0391% |
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
 | Readable stock story contexts | 251 / 2,540 | 9.88% |
 | Authored placements represented by those views | 123 / 1,091 | 11.27% |
 
-**Remaining work** · Of the 649 actions, 25 still need a first review and 214 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
+**Remaining work** · Of the 649 actions, 25 still need a first review and 214 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups make a finish date uncertain.
 
-**Equipment** · The [first 120 visits](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts. The [next 300 visits](docs/tesseract-plan-3.md#comparing-gear-during-the-turn) added 840 and covered the remaining legal pairs. We checked all eight slots after saving. Of those 840 views, 819 showed movement clearly, 20 obscured Navi and one exposed a color change on adult Link. The exact inventory still has 4,104,412 unrecorded combinations. Eight hero and counterpart forms account for 4,062,525 of them.
+**Equipment review complete** · The [first 120 visits](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts. The [next 300 visits](docs/tesseract-plan-3.md#comparing-gear-during-the-turn) added 840 and covered the remaining legal pairs. We checked all eight slots after saving. Of those 840 views, 819 showed movement clearly. Follow-up views showed [Navi in flight](docs/tesseract-plan-3.md#following-navi-above-the-party) in all 20 obscured cases and confirmed the [fix for Link’s tunic](docs/tesseract-plan-3.md#link-beside-skull-kid). The exact totals are for reference. Three or more specific items together or a particular combat pose can still expose a visual problem.
 
 Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
 

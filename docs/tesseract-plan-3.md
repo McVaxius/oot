@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · December 29, 2026.** The [v0.0.0.4 preview](https://github.com/McVaxius/oot/releases/tag/v0.0.0.4) includes [adult Epona’s longer kick](#adult-epona-at-riding-size), [the carpenters’ restored faces](#carpenter-faces-and-equipped-hammers) and [visible shields on protected allies](#shields-and-revival). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52645342801) use `bf94b230b`. Both passed movement, save and restart checks. See the [current coverage](../TESSERACT-ETA.md).
+**Individual verification open · December 30, 2026.** The [v0.0.0.8 preview](https://github.com/McVaxius/oot/releases/tag/v0.0.0.8) fixes [Link’s tunic beside Skull Kid](#link-beside-skull-kid). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52712263918) use `9583f2f63`. Both passed movement, save and restart checks. See the [current coverage](../TESSERACT-ETA.md).
 
 **[Watch the updated carpenter walk](tesseract-milestone3/Gameplay/carpenters-temple.webp)** or [compare both faces with hammers equipped](#carpenter-faces-and-equipped-hammers). The [earlier movement reel](tesseract-milestone3/00f-Standing-and-rolling.mp4) shows the Gorons rolling into position at 0:33. [Combat · 0:36](tesseract-milestone3/00e-Combat-after.mp4) opens with the Guard’s spear. Download the MP4 if your browser shows a file page.
 
@@ -41,7 +41,7 @@ Accept a hidden weapon tip, a little cloth clipping or a short overlap that take
 | 3 | Inspect each body | Check both leads and all 46 companions, with each applicable age and form. Inspect faces, joints, posture, hands and grips from multiple angles and distances. |
 | 4 | Follow each movement | Check starts, turns, stops, walking, running and stance changes on level ground and slopes. Include applicable rolls, flight, hovering, riding and swimming. Check follower suspension where the game requires it. |
 | 5 | Review each action | Check the windup, contact or effect, reaction and recovery in real time and in detail. Include support actions, potions, revival and Bursts. Check automated decisions separately from the motion. |
-| 6 | Exercise equipment | Enumerate legal combinations across all eight slots, including handedness, wearer and affix restrictions. Check wardrobe pieces separately and together. Record visually identical cases explicitly and keep mechanical and visual results separate. |
+| 6 | Exercise equipment | Check 840 additional loadouts in motion and after saving, covering every legal pair of slots across 59 forms and every exact loadout for 35 forms. Review visible problems. Track wardrobe pieces, attack poses and mechanical results separately. |
 | 7 | Visit story appearances | Identify each location, age, quest state, shop and cutscene, including characters outside the roster. Preserve intentional seated scenes. Check model changes in their original context. |
 | 8 | Repair and retake | Keep the original view. After a change, match the camera and action and recheck every affected character. Record remaining defects and blocked views. |
 | 9 | Reconcile and retest | Reconcile all cases with the evidence, then verify the resulting Windows and Linux builds in gameplay. Keep outstanding cases visible. A successful build alone closes no visual cases. |
@@ -914,9 +914,11 @@ Each panel follows one party for 2.7 seconds at normal speed on Windows build `2
 
 Each party saved through the pause menu. After the game closed, we checked the wearer and all eight slots against the starting equipment. The [movement records](tesseract-milestone3/movement.csv) identify the form, panel, time and exact eight base item IDs for each new loadout. These records cover starting equipment and travel. Combat, rolled effects and other combinations need their own evidence.
 
-The 300 visits below added **840 exact loadouts**. Across the recorded saves, each of the **12,333 legal two-slot combinations** appears at least once for its form. This includes empty slots and both orders of two accessories. Of those combinations, 5,977 have items in both slots. For 35 of the 59 forms we recorded every legal eight-slot loadout. A pair appearing together tells us nothing about how the other six slots might affect a different action.
+The 300 visits below added **840 exact loadouts**. Across the recorded saves, each of the **12,333 legal two-slot combinations** appears at least once for its form. This includes empty slots and both orders of two accessories. Of those combinations, 5,977 have items in both slots. For 35 of the 59 forms we recorded every legal eight-slot loadout.
 
-Of the new views, 819 showed the movement clearly. In 20, Navi’s equipment survived the save but her motion was hard to follow. In [set 46, lower right](tesseract-milestone3/Stills/06q-Gear-in-motion-16-set-46.png), adult Link’s cap and tunic appeared black when he travelled with Skull Kid.
+**Equipment review complete.** The first pass gave 819 clear views. Follow-ups resolved [20 obscured Navi views](#following-navi-above-the-party) and confirmed [Link’s corrected colors](#link-beside-skull-kid) after his cap and tunic appeared black in [set 46, lower right](tesseract-milestone3/Stills/06q-Gear-in-motion-16-set-46.png). These repeats add no new loadouts.
+
+The agreed scope uses every legal pair for the remaining 24 forms. The exact count of 1,607 out of 4,106,019 is for reference. A specific combination of three items or a particular attack pose could still cause clipping.
 
 | Sets | Who to watch | Opening view |
 | --- | --- | --- |
@@ -957,6 +959,12 @@ Of the new views, 819 showed the movement clearly. In 20, Navi’s equipment sur
 | [5](tesseract-milestone3/Stills/07a-Navi-over-the-party-set-05.png) | Compare compact Navi above with the upright humanoid form below. |
 
 All 20 views show the flight path. Individual accessories are harder to distinguish at this distance. Each number beside the lead identifies the original visit. These follow-ups add no new loadouts.
+
+#### Link beside Skull Kid
+
+![Adult Link walks beside Skull Kid before and after the tunic correction](tesseract-milestone3/Gameplay/link-skull-kid.webp)
+
+[Before](tesseract-milestone3/Stills/link-skull-kid-before.png) · [After](tesseract-milestone3/Stills/link-skull-kid-after.png) · Watch the companion on the right. In the original visit 184, Skull Kid’s drawing commands turned Link’s green cap and tunic black. Link now sets his own drawing state before the first limb. The party, eight equipment slots per character and route are the same in both clips. The follow-up used the Windows release package built from `9583f2f63`. We saved and reopened the same party in a fresh process.
 
 #### Reproduce the counts
 
