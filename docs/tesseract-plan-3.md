@@ -1396,6 +1396,18 @@ These Classic visits used prepared return points to show each placement at both 
 
 Compare the [closed door behind the bare altar](tesseract-milestone3/Stills/classic-temple-door-488-0.jpg) with the [open passage](tesseract-milestone3/Stills/classic-temple-jewels-487-0.jpg). [The closer view](tesseract-milestone3/Stills/classic-temple-jewelsadultnight-487-4.jpg) shows the Kokiri Emerald, Goron Ruby and Zora Sapphire from left to right. Each stone has a distinct placement. The two room states were prepared separately. The ceremony itself remains unverified.
 
+#### Spirit Lantern and Zelda’s bow
+
+[Two casts and a bow shot · 0:17](tesseract-milestone3/08b-Spirit-Lantern-and-Zeldas-bow.mp4) show what happens when the target can take the attack. In the Shadow Temple, the [Poe Collector’s Spectral Shot](tesseract-milestone3/Stills/08b-Spirit-Lantern-and-Zeldas-bow-m493cast.png) turns a Like Like white and earns 12 Power. Fire hits Link separately. At 0:06, [Spirit Lantern](tesseract-milestone3/Stills/08b-Spirit-Lantern-and-Zeldas-bow-m490glow.png) sends a pale trail into the same kind of enemy. Its blue sparks stand out against the white body. These views leave the hidden-Poe effect open.
+
+At 0:12, [young Zelda raises her bow](tesseract-milestone3/Stills/08b-Spirit-Lantern-and-Zeldas-bow-m494bow.png) on Death Mountain Trail. The nearest red Tektite lifts and breaks apart as Zelda lowers the bow. The other Tektites keep fighting. Each Burst spent 100 Power with only that gambit enabled.
+
+#### Staff and pounce
+
+[Compare twelve gambits at normal speed · 1:08](tesseract-milestone3/08c-Staff-and-pounce.mp4). The first ten clips alternate between the Poe Collector in the Shadow Temple and Richard at Lake Hylia. They show Extended Reach, Improved Attack, Mastered Attack, Opening Strike and Finishing Strike in pairs. Each run used one enabled gambit. Some upgrades reuse the same motion, so the saved action and progression identify the version. These clips show the casts and pounces in combat. They do not measure a range or damage bonus.
+
+At 0:57 the [Collector’s Quick Follow-up](tesseract-milestone3/Stills/08c-Staff-and-pounce-m499quick.png) turns the body of the Like Like white. Its mouth can deflect an incoming hit. A spark at the mouth alone was insufficient. At 1:03 [Richard’s Coordinated Strike](tesseract-milestone3/Stills/08c-Staff-and-pounce-m500east.png) uses Link’s target lock. The first hit leaves a quarter of the bar and the second breaks the Tektite apart. Richard earned 24 Power. Link kept 320 HP without attacking.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

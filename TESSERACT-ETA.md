@@ -19,11 +19,11 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | README gameplay gallery | Published in the development branch | 100% |
 | Forms with a readable movement view | 59 / 59 | 100% |
 | Readable Basic attacks | 59 / 59 | 100% |
-| Readable Signature techniques | 48 / 55 | 87.3% |
-| Readable automatic ally Bursts | 42 / 55 | 76.4% |
+| Readable Signature techniques | 49 / 55 | 89.1% |
+| Readable automatic ally Bursts | 44 / 55 | 80.0% |
 | Readable player Bursts | 4 / 4 | 100% |
 | Endgame actions reviewed | 649 / 649 | 100% |
-| Endgame actions with a readable result | 435 / 649 | 67.0% |
+| Endgame actions with a readable result | 450 / 649 | 69.3% |
 | Additional loadouts checked in motion and after saving | 840 / 840 | 100% |
 | Legal two-slot combinations recorded by form | 12,333 / 12,333 | 100% |
 | Forms with every exact starting loadout recorded (reference) | 35 / 59 | 59.3% |
@@ -35,7 +35,7 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Authored placements represented by those views | 274 / 1,091 | 25.11% |
 | [Campaign appearances confirmed](docs/tesseract-plan-3.md#campaign-appearances-already-on-camera) | 147 / 224 | 65.6% |
 
-**Remaining work** · Every endgame action has a first review. The [three Spirit Temple guards](docs/tesseract-plan-3.md#holding-the-line) read clearly. [Pierre’s Scarecrow Stand](docs/tesseract-plan-3.md#scarecrow-stand-and-forest-watch) also passed. [Medigoron’s Forge Guard](docs/tesseract-plan-3.md#medigoron-at-the-gate) passed, while Quarry Stand still needs a clear block. [Wild Gallop at both ages](docs/tesseract-plan-3.md#wild-gallop-at-both-ages) and [Daybreak, Nut Shot and Scrub Volley](docs/tesseract-plan-3.md#daybreak-and-the-scrub) now have clear views. [Fault Line and Pack Alarm](docs/tesseract-plan-3.md#fault-line-and-pack-alarm) now show the full motion from the side. The remaining 214 actions need better evidence, including [Biggoron’s Guard Sweep](docs/tesseract-plan-3.md#guard-sweep-in-the-tower). Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. The [castle and altar views](docs/tesseract-plan-3.md#the-six-barriers-and-the-tower) cover the active seals and the three stones. Finish the stock story review and check the remaining 77 campaign appearances. The remaining special setups make a finish date uncertain.
+**Remaining work** · Every endgame action has a first review. [Spirit Lantern and Zelda’s bow](docs/tesseract-plan-3.md#spirit-lantern-and-zeldas-bow) show three ranged attacks. [Staff and pounce](docs/tesseract-plan-3.md#staff-and-pounce) compares twelve moves by the Poe Collector and Richard. The remaining 199 actions need better evidence, including [Biggoron’s Guard Sweep](docs/tesseract-plan-3.md#guard-sweep-in-the-tower). Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. The [castle and altar views](docs/tesseract-plan-3.md#the-six-barriers-and-the-tower) cover the active seals and the three stones. Finish the stock story review and check the remaining 77 campaign appearances. The remaining special setups make a finish date uncertain.
 
 **Equipment review complete** · The [first 120 visits](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts. The [next 300 visits](docs/tesseract-plan-3.md#comparing-gear-during-the-turn) added 840 and covered the remaining legal pairs. We checked all eight slots after saving. Of those 840 views, 819 showed movement clearly. Follow-up views showed [Navi in flight](docs/tesseract-plan-3.md#following-navi-above-the-party) in all 20 obscured cases and confirmed the [fix for Link’s tunic](docs/tesseract-plan-3.md#link-beside-skull-kid). The exact totals are for reference. Three or more specific items together or a particular combat pose can still expose a visual problem.
 
