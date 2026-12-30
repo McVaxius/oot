@@ -352,6 +352,10 @@ From the [guest house corner](tesseract-milestone3/Stills/classic-village-guesta
 
 The first guard [stands beside the hedge](tesseract-milestone3/Stills/classic-castle-hedgeyoung-161-6.jpg), then [lowers his spear and walks away](tesseract-milestone3/Stills/classic-castle-hedgeyoung-161-11.jpg). At night, [Talon lies by the moat](tesseract-milestone3/Stills/classic-castle-moatyoungnight-161-10.jpg) while Link [steps toward the crates](tesseract-milestone3/Stills/classic-castle-moatyoungnight-161-11.jpg). The daytime visit only showed Talon clearly once.
 
+#### Two nighttime counters
+
+At the [Bombchu Shop](tesseract-milestone3/Stills/classic-shop-bombnight-167-5.jpg), the merchant [turns to face Link](tesseract-milestone3/Stills/classic-shop-bombnight-167-7.jpg) after greeting him. The child save includes the Dodongo’s Cavern blue warp that opens this shop. At the [Treasure Chest Game](tesseract-milestone3/Stills/classic-shop-chestnight-167-2.jpg), stepping to the side [clears the attendant’s face](tesseract-milestone3/Stills/classic-shop-chestnight-167-7.jpg) from behind the heart display. These Classic visits cover the nighttime counters only.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
