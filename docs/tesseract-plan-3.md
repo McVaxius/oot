@@ -348,6 +348,10 @@ In daytime Kakariko, the sentry keeps his spear upright as the prompt changes fr
 
 From the [guest house corner](tesseract-milestone3/Stills/classic-village-guestadult-157-7.jpg), look past adult Link to the right of the building. In the [closer view](tesseract-milestone3/Stills/classic-village-guestadult-157-14.jpg), the blue and red shirts distinguish two villagers facing each other across the tree. Their feet are partly hidden by plants.
 
+#### Hyrule Castle and the first hedge patrol
+
+The first guard [stands beside the hedge](tesseract-milestone3/Stills/classic-castle-hedgeyoung-161-6.jpg), then [lowers his spear and walks away](tesseract-milestone3/Stills/classic-castle-hedgeyoung-161-11.jpg). At night, [Talon lies by the moat](tesseract-milestone3/Stills/classic-castle-moatyoungnight-161-10.jpg) while Link [steps toward the crates](tesseract-milestone3/Stills/classic-castle-moatyoungnight-161-11.jpg). The daytime visit only showed Talon clearly once.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
