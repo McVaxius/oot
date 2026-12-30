@@ -24,7 +24,9 @@ We tested young Linkle on Windows and adult Linkle on Linux in Wayfarer with Epo
 | Readable player Bursts | 4 / 4 | 100% |
 | Endgame actions reviewed | 624 / 649 | 96.1% |
 | Endgame actions with a readable result | 410 / 649 | 63.2% |
-| Recorded starting loadouts by form | 1,543 / 4,106,019 | 0.0376% |
+| Recorded starting loadouts by form | 1,607 / 4,106,019 | 0.0391% |
+| Legal two-slot combinations recorded by form | 12,333 / 12,333 | 100% |
+| Forms with every exact starting loadout recorded | 35 / 59 | 59.3% |
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
@@ -33,7 +35,7 @@ We tested young Linkle on Windows and adult Linkle on Linux in Wayfarer with Epo
 
 **Remaining work** · Of the 649 actions, 25 still need a first review and 214 need clearer evidence. Conditional support moves need an actual opening, such as a slowed or poisoned ally. The four player-controlled Bursts are separate from automatic ally Bursts. Check slopes, stance changes and equipment during motion. The loadout counts measure inputs only. Finish the stock story review and check the 224 campaign cases separately. The remaining special setups and equipment comparisons make a finish date uncertain.
 
-**Equipment** · The automated inventory enumerated all 4,106,019 legal base loadouts. The [four-way comparisons](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts across 120 visits with both ages of Link and Linkle. The game saved all eight slots as equipped. Every legal hand pairing and every individual item in each allowed slot now has a recorded input. The two accessory slots count separately. Of the new views, 20 remain partial. These results apply only to the movement shown in each clip.
+**Equipment** · The [first 120 visits](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts. The [next 300 visits](docs/tesseract-plan-3.md#comparing-gear-during-the-turn) added 840 and covered the remaining legal pairs. We checked all eight slots after saving. Of those 840 views, 819 showed movement clearly, 20 obscured Navi and one exposed a color change on adult Link. The exact inventory still has 4,104,412 unrecorded combinations. Eight hero and counterpart forms account for 4,062,525 of them.
 
 Use [ordinary gameplay speed and camera distance](docs/tesseract-plan-3.md#what-passes). Limit minor refinements to three rounds per issue. Keep gameplay failures and missing actions open.
 

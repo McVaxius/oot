@@ -914,6 +914,10 @@ Each panel follows one party for 2.7 seconds at normal speed on Windows build `2
 
 Each party saved through the pause menu. After the game closed, we checked the wearer and all eight slots against the starting equipment. The [movement records](tesseract-milestone3/movement.csv) identify the form, panel, time and exact eight base item IDs for each new loadout. These records cover starting equipment and travel. Combat, rolled effects and other combinations need their own evidence.
 
+The 300 visits below added **840 exact loadouts**. Across the recorded saves, each of the **12,333 legal two-slot combinations** appears at least once for its form. This includes empty slots and both orders of two accessories. Of those combinations, 5,977 have items in both slots. For 35 of the 59 forms we recorded every legal eight-slot loadout. A pair appearing together tells us nothing about how the other six slots might affect a different action.
+
+Of the new views, 819 showed the movement clearly. In 20, Navi’s equipment survived the save but her motion was hard to follow. In [set 46, lower right](tesseract-milestone3/Stills/06q-Gear-in-motion-16-set-46.png), adult Link’s cap and tunic appeared black when he travelled with Skull Kid.
+
 | Sets | Who to watch | Opening view |
 | --- | --- | --- |
 | [1–3](tesseract-milestone3/06b-Gear-in-motion-01.mp4) | Epona and Mido | [Compare](tesseract-milestone3/Stills/06b-Gear-in-motion-01-set-01.png) |
@@ -938,6 +942,9 @@ Each party saved through the pause menu. After the game closed, we checked the w
 | [58–60](tesseract-milestone3/06u-Gear-in-motion-20.mp4) | Saria, Biggoron, Ruto, Navi, Dampe | [Compare](tesseract-milestone3/Stills/06u-Gear-in-motion-20-set-58.png) |
 | [61–63](tesseract-milestone3/06v-Gear-in-motion-21.mp4) | Zelda, Saria, Dampe, Navi, Darunia | [Compare](tesseract-milestone3/Stills/06v-Gear-in-motion-21-set-61.png) |
 | [64–66](tesseract-milestone3/06w-Gear-in-motion-22.mp4) | Zelda, Darunia, Dampe, Navi, Impa, Sheik | [Compare](tesseract-milestone3/Stills/06w-Gear-in-motion-22-set-64.png) |
+| [67–69](tesseract-milestone3/06x-Gear-in-motion-23.mp4) | Impa, Dampe, Sheik, Navi, Malon | [Compare](tesseract-milestone3/Stills/06x-Gear-in-motion-23-set-67.png) |
+| [70–72](tesseract-milestone3/06y-Gear-in-motion-24.mp4) | Malon, Impa, Nabooru | [Compare](tesseract-milestone3/Stills/06y-Gear-in-motion-24-set-70.png) |
+| [73–75](tesseract-milestone3/06z-Gear-in-motion-25.mp4) | Nabooru, Malon, Biggoron | [Compare](tesseract-milestone3/Stills/06z-Gear-in-motion-25-set-73.png) |
 
 #### Reproduce the counts
 
