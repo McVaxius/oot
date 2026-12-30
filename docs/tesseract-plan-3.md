@@ -1125,6 +1125,22 @@ The [stable aisle](tesseract-milestone3/Stills/classic-stable-stallsnight-333-4.
 
 The archive includes 727 contexts on cutscene layers. Ordinary visits cannot establish those appearances. For example, the first adult return to the Temple of Time with the Spirit and Shadow Medallions [selects the Light Arrows sequence](../soh/src/code/z_demo.c#L2250). Keep all 2,540 contexts in the comparison and count only the exact scene, layer, room, source, index and actor shown.
 
+#### Saria’s Slowing Arrow
+
+Watch the [Ice Cavern approach](tesseract-milestone3/07o-Saria-in-the-Ice-Cavern.mp4) at normal speed. Saria on Link’s right draws as the White Wolfos moves in. The [arrow passes the wolf](tesseract-milestone3/Stills/07o-Saria-in-the-Ice-Cavern-m339bank.png) and she lowers her bow. The wolf keeps its full bar, and Saria has 0 Power after saving. This shows a missed shot. A hit during pursuit and the resulting change in speed still need a clear view.
+
+#### Dampé and the returning Poe
+
+In the [Graveyard](tesseract-milestone3/07p-Dampe-and-the-Graveyard-Poe.mp4), follow the floating lantern near the left edge. Dampé [lifts his spade](tesseract-milestone3/Stills/07p-Dampe-and-the-Graveyard-Poe-m344row.png) when the Poe comes back into view, swings and turns toward Link. His only gambits were Quick Follow-up and Reveal. He finished with the Grave Spade, the Grave Lantern and 28 Power. The camera crops the contact and hides the Poe’s remaining health.
+
+#### The pasture gate before and after Epona joins
+
+The [saddled horse rears](tesseract-milestone3/Stills/classic-ranch-earlyrideadult-343-7.jpg) by the closed gate, then [lands on its forelegs](tesseract-milestone3/Stills/classic-ranch-earlyrideadult-343-9.jpg). After Epona joins, [Malon stands beside the open gate](tesseract-milestone3/Stills/classic-ranch-freenorthadult-336-7.jpg). In a closer visit, [she thanks Link](tesseract-milestone3/Stills/classic-ranch-freefaceadult-343-14.jpg). The [horse by the long rail](tesseract-milestone3/Stills/classic-ranch-freerailadult-350-1.jpg) runs away before the camera can show its face.
+
+#### Grave Spade contact from both sides
+
+The [two closer takes](tesseract-milestone3/07q-Grave-Spade-Contact.mp4) show what the first Graveyard angle missed. Dampé lifts the Grave Spade as the Poe reappears. He [swings down to the left](tesseract-milestone3/Stills/07q-Grave-Spade-Contact-m351left.png), the Poe flashes red and Dampé brings the spade back up. The [opposite view](tesseract-milestone3/Stills/07q-Grave-Spade-Contact-m351right.png) shows the Poe turning red and dissolving. Link never swings. Both saves recorded a gain of 28 Power. The first take confirms the visible follow-up. Neither quantifies the damage bonus.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
