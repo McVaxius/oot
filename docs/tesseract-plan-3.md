@@ -1440,6 +1440,14 @@ The starting pose held his hands behind his hips through most of the swing. The 
 
 Quick Strike at 0:06 remains partial. The Stalfos takes damage during the downswing and the brother earns 12 Power. The sword and Link obscure the fist. The Tektite tests alone could never resolve this move because it needs an enemy preparing an attack.
 
+### Lake Hylia from the side
+
+[Fourteen gambits at Lake Hylia · 1:20](tesseract-milestone3/08h-Lake-gambits.mp4) shows what the rear views hid. The first two clips show [adult Epona striking with both forefeet](tesseract-milestone3/Stills/08h-Lake-gambits-m534stamp.png). She raises them together, lowers her neck and stamps before she turns. These are Extended Reach and Finishing Strike. Her Signature uses the hind legs.
+
+At 0:11 the Fishing Pond Owner swings his arm out. The Tektite turns blue and stops with a full health bar. At 0:17 the [Wandering Poe swings its lantern](tesseract-milestone3/Stills/08h-Lake-gambits-m527poe.png) and the health bar empties. Both allies chose Coordinated Strike while Link held the target.
+
+The [Business Scrub](tesseract-milestone3/Stills/08h-Lake-gambits-m530aim.png) turns its snout into view at 0:23. The next five shots show the same motion from the opposite side. At 0:57 the owl banks low over the grass, strikes and climbs back toward Link. The diving instructor closes the reel. Each take shows the response to one enabled gambit. Power totals can include more than one hit.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.

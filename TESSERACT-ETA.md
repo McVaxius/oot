@@ -23,7 +23,7 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Readable automatic ally Bursts | 44 / 55 | 80.0% |
 | Readable player Bursts | 4 / 4 | 100% |
 | Endgame actions reviewed | 649 / 649 | 100% |
-| Endgame actions with a readable result | 474 / 649 | 73.0% |
+| Endgame actions with a readable result | 488 / 649 | 75.2% |
 | Additional loadouts checked in motion and after saving | 840 / 840 | 100% |
 | Legal two-slot combinations recorded by form | 12,333 / 12,333 | 100% |
 | Forms with every exact starting loadout recorded (reference) | 35 / 59 | 59.3% |
@@ -35,7 +35,7 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Authored placements represented by those views | 274 / 1,091 | 25.11% |
 | [Campaign appearances confirmed](docs/tesseract-plan-3.md#campaign-appearances-already-on-camera) | 147 / 224 | 65.6% |
 
-**Remaining work** · The first review covers all 649 endgame actions. The [Kokiri comparison](docs/tesseract-plan-3.md#the-kokiri-brothers-punch) shows the forward punch on the lakeshore. Link and the Stalfos sword obscure Quick Strike. The remaining 175 actions need better evidence, including [Biggoron’s Guard Sweep](docs/tesseract-plan-3.md#guard-sweep-in-the-tower). Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. The [castle and altar views](docs/tesseract-plan-3.md#the-six-barriers-and-the-tower) cover the active seals and the three stones. Finish the stock story review and check the remaining 77 campaign appearances. The remaining special setups make a finish date uncertain.
+**Remaining work** · The first review covers all 649 endgame actions. The [Kokiri comparison](docs/tesseract-plan-3.md#the-kokiri-brothers-punch) shows the forward punch on the lakeshore. Link and the Stalfos sword obscure Quick Strike. [Fourteen lakeside views](docs/tesseract-plan-3.md#lake-hylia-from-the-side) show the Business Scrub’s shots, Epona’s forefeet and the difference between a stun and a damaging hit. The remaining 161 actions need better evidence, including [Biggoron’s Guard Sweep](docs/tesseract-plan-3.md#guard-sweep-in-the-tower). Conditional support moves need an actual opening, such as a slowed or poisoned ally. Check slopes, stance changes and equipment during attacks. The [castle and altar views](docs/tesseract-plan-3.md#the-six-barriers-and-the-tower) cover the active seals and the three stones. Finish the stock story review and check the remaining 77 campaign appearances. The remaining special setups make a finish date uncertain.
 
 **Equipment review complete** · The [first 120 visits](docs/tesseract-plan-3.md#equipment-on-the-temple-steps) added 257 distinct loadouts. The [next 300 visits](docs/tesseract-plan-3.md#comparing-gear-during-the-turn) added 840 and covered the remaining legal pairs. We checked all eight slots after saving. Of those 840 views, 819 showed movement clearly. Follow-up views showed [Navi in flight](docs/tesseract-plan-3.md#following-navi-above-the-party) in all 20 obscured cases and confirmed the [fix for Link’s tunic](docs/tesseract-plan-3.md#link-beside-skull-kid). The exact totals are for reference. Three or more specific items together or a particular combat pose can still expose a visual problem.
 
