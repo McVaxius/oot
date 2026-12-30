@@ -254,6 +254,12 @@ Of 12 additional story contexts, eight have readable views. Compare the upper wa
 
 The [Goron](tesseract-milestone3/Stills/classic-visit-stone-near.jpg) and [Zora](tesseract-milestone3/Stills/classic-visit-zora-near.jpg) merchants greet adult Link. The [Kokiri customer](tesseract-milestone3/Stills/classic-visit-forest-counter.jpg) is clear at the left wall, but the shopkeeper is difficult to see behind the welcome text. The cook, windmill musician and pond owner also need closer views. The market entrance cut away before the crowd could be checked. The four shop visits changed the disposable save files, with no change detected in the starting base fields. All 12 games exited normally.
 
+#### Classic at night
+
+In the Zora shop, [young Link passes a customer](tesseract-milestone3/Stills/classic-night-zora-kid-0.jpg). [Adult Link finds the aisle empty](tesseract-milestone3/Stills/classic-night-zora-adult-0.jpg). Both meet the merchant. At the twins’ house, [one sister stays seated](tesseract-milestone3/Stills/classic-night-twins-kid-1.jpg). The [adult visit](tesseract-milestone3/Stills/classic-night-twins-adult-6.jpg) shows her sister standing nearby. These poses belong to the scene.
+
+Twelve isolated Windows visits on `bf94b230b` covered six interiors at both ages. Twelve of the 16 nighttime contexts had clear views, including the [Goron merchant](tesseract-milestone3/Stills/classic-night-goron-adult-5.jpg) and [lake scientist](tesseract-milestone3/Stills/classic-night-lab-kid-2.jpg). The [welcome text](tesseract-milestone3/Stills/classic-night-forest-kid-6.jpg) and the [pond camera](tesseract-milestone3/Stills/classic-night-pond-adult-2.jpg) obscured the other four. All reused previously seen placements. The six shop visits rewrote their temporary files without changing any starting base field. The other six files stayed byte-identical. All games closed normally.
+
 #### What changes when an ally equips a weapon
 
 These 24 Windows recordings use build `dc6b8b05d` and the Basic gambit at level 9. Each closed save confirmed all eight equipment slots. Fifteen attacks read clearly. Nine views leave the result or part of the movement unclear. The recordings add equipment examples without increasing the Basic count.
