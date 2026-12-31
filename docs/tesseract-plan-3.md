@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · December 30, 2026.** [Preview v0.0.0.17](https://github.com/McVaxius/oot/releases/tag/v0.0.0.17) raises [Navi’s mark](#navis-mark-above-the-shield) above shields and brightens Great Fairy Ward. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52900920837) use `b83c3a617`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
+**Individual verification open · December 31, 2026.** [Preview v0.0.0.17](https://github.com/McVaxius/oot/releases/tag/v0.0.0.17) raises [Navi’s mark](#navis-mark-above-the-shield) above shields and brightens Great Fairy Ward. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52900920837) use `b83c3a617`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
 
 [Preview v0.0.0.16](https://github.com/McVaxius/oot/releases/tag/v0.0.0.16) restores [Granny’s right arm](#granny-casts-with-both-arms), adjusts [King Zora’s grip](#a-spear-in-the-palm) and improves [turns on slopes](#turning-on-death-mountain-trail). Both [release builds](https://github.com/McVaxius/oot/actions/runs/52890166601) use `00c22174d`. In the Temple of Time the Windows save (89,106 bytes) and Linux save (89,150 bytes) each reopened unchanged. [See progress by category](../TESSERACT-ETA.md).
 
@@ -2012,6 +2012,15 @@ On the [Spirit Temple bridge](tesseract-milestone3/10c-Mark-on-the-Bridge.mp4) t
 
 These Windows recordings use `b83c3a617` except for Saria’s three opening shots, Three Replies and Great Fairy Ward. Those use the local development build labeled `2c3712bec+motion43` in [the combat records](tesseract-milestone3/combat.csv). Its ward effect matches the later build. The two Focused Mark clips use the later position above the shield.
 
+#### Clean Landing and Fairy Aegis
+
+Two gambits in the Spirit Temple on Windows `b83c3a617` show the motion at normal speed.
+
+| Action | What to watch |
+| --- | --- |
+| [Impa · Clean Landing](tesseract-milestone3/10i-Clean-Landing.mp4) | Follow [both feet](tesseract-milestone3/Stills/10i-Clean-Landing-m973clean.png) as she steps right, cuts across the shield and straightens. The Stalfos loses health. The view does not measure the mastery timing bonus. |
+| [Humanoid Navi · Fairy Aegis](tesseract-milestone3/10j-Fairy-Aegis.mp4) | Navi dips, then rises through a trail of stars. [Blue light surrounds Link](tesseract-milestone3/Stills/10j-Fairy-Aegis-m966wingsaegis.png) and returns after a hit. The save shows 8 Mana spent. The amount absorbed remains unverified. |
+
 #### Back to shore at Lake Hylia
 
 [Watch the four swims](tesseract-milestone3/09g-Back-to-shore.mp4). Each lead runs into the water, changes to a swimming stroke, turns and climbs back onto the bank. Ruto and the Hyrule Guard stop following at swim depth. Both reappear as the lead returns to land.
@@ -2354,6 +2363,19 @@ These 17 Classic views use prepared entrances and saves on Windows `b83c3a617`. 
 #### Three greetings from the owl
 
 In the Lost Woods, compare the [first call](tesseract-milestone3/Stills/classic-970owl-8.jpg) with the [question about Saria’s Song](tesseract-milestone3/Stills/classic-970songnight-36.jpg) in a different clearing. At Zora’s River the camera moves from [Link looking up](tesseract-milestone3/Stills/classic-971river-5.jpg) to [the owl calling him over](tesseract-milestone3/Stills/classic-971river-16.jpg). All three greetings appeared by day and at night on Windows `b83c3a617`, using prepared saves.
+
+#### Four calls across Hyrule Field
+
+Windows `b83c3a617` adds 17 Classic appearances from separate prepared saves. The owl’s four perches distinguish the calls along [the forest path](tesseract-milestone3/Stills/classic-978field-6.jpg), [the Kakariko road](tesseract-milestone3/Stills/classic-978kak-39.jpg), [the pass](tesseract-milestone3/Stills/classic-978pass-6.jpg) and [the lake gate](tesseract-milestone3/Stills/classic-978lake-6.jpg). The [Running Man](tesseract-milestone3/Stills/classic-979runnernight-31.jpg) sits back on his hands between visits from the Stalchildren.
+
+| Day and night | Day | Night |
+| --- | --- | --- |
+| Desert Colossus | [Owl on the ledge](tesseract-milestone3/Stills/classic-979sand-2.jpg) | [Greeting](tesseract-milestone3/Stills/classic-979sandnight-17.jpg) |
+| Kakariko Village | [Tower platform](tesseract-milestone3/Stills/classic-980tower-2.jpg) | [Lookout](tesseract-milestone3/Stills/classic-980towernight-17.jpg) |
+| Gerudo’s Fortress | [Gate](tesseract-milestone3/Stills/classic-980gate-8.jpg) | [Guard](tesseract-milestone3/Stills/classic-980gatenight-13.jpg) |
+| Goron City, young Link | [Rolling Goron](tesseract-milestone3/Stills/classic-981city-0.jpg) | [Passing Link](tesseract-milestone3/Stills/classic-981citynight-2.jpg) |
+| Goron City, adult Link | [Darunia’s son](tesseract-milestone3/Stills/classic-981son-4.jpg) | [Close view](tesseract-milestone3/Stills/classic-981sonnight-14.jpg) |
+| Death Mountain Trail | [Small rolling Goron](tesseract-milestone3/Stills/classic-982trail-0.jpg) | [By the door](tesseract-milestone3/Stills/classic-982trailnight-4.jpg) |
 
 #### Why some catalog entries stay unseen
 
