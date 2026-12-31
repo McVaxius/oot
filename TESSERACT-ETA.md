@@ -2,7 +2,11 @@
 
 ## Milestone 3 · December 30, 2026
 
-**[Download v0.0.0.16 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.16)** · [Granny casts with both arms](docs/tesseract-plan-3.md#granny-casts-with-both-arms). [King Zora grips his spear](docs/tesseract-plan-3.md#a-spear-in-the-palm), and [followers stay on the trail](docs/tesseract-plan-3.md#turning-on-death-mountain-trail) near steep walls.
+**[Download v0.0.0.17 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.17)** · [Focused Mark](docs/tesseract-plan-3.md#navis-mark-above-the-shield) stays above a raised shield. [Saria](docs/tesseract-plan-3.md#saria-hits-two-targets) hits two Tektites with one Split Shot, and [Rauru](docs/tesseract-plan-3.md#rauru-and-the-green-flame) extinguishes a Bubble’s flame.
+
+The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52900920837) use `b83c3a617`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Both saved and reopened the file in a fresh process. The saves stayed byte-for-byte identical (Windows 89,106 bytes, Linux 89,148 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
+
+**[Previous preview · v0.0.0.16](https://github.com/McVaxius/oot/releases/tag/v0.0.0.16)** · [Granny casts with both arms](docs/tesseract-plan-3.md#granny-casts-with-both-arms). [King Zora grips his spear](docs/tesseract-plan-3.md#a-spear-in-the-palm), and [followers stay on the trail](docs/tesseract-plan-3.md#turning-on-death-mountain-trail) near steep walls.
 
 The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52890166601) were built from `00c22174d`. Young Linkle on Windows and adult Linkle on Linux each moved with Epona in the Temple of Time, saved and reopened the file in a fresh process. Both saves stayed byte-for-byte identical (Windows 89,106 bytes, Linux 89,150 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
 

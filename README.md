@@ -4,9 +4,9 @@
 
 Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). Recruit **46 companions** across Hyrule. Take two with you, unlock Navi as a fourth fighter, and decide how each ally responds when a battle goes wrong.
 
-**[Milestone 3 preview · v0.0.0.16](https://github.com/McVaxius/oot/releases/tag/v0.0.0.16)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.16/Ocarina-of-Tesseract-v0.0.0.16-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.16/Ocarina-of-Tesseract-v0.0.0.16-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.17](https://github.com/McVaxius/oot/releases/tag/v0.0.0.17)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.17/Ocarina-of-Tesseract-v0.0.0.17-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.17/Ocarina-of-Tesseract-v0.0.0.17-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**On the development branch** · The next three clips show work since v0.0.0.16.
+**New in this preview** · Navi’s mark stays visible above a raised shield. Great Fairy Ward has a brighter halo that follows her in flight.
 
 **Focused Mark** · Watch the two blue arrows follow the Stalfos above its shield. They tell you which enemy Navi marked. [Compare all three forms and the new ward effect](docs/tesseract-plan-3.md#navis-mark-above-the-shield).
 
@@ -20,7 +20,7 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 
 [![Adult Ruto guards Link from an Anubis fireball on a narrow bridge.](docs/tesseract-milestone3/Gameplay/water-guard.webp)](docs/tesseract-milestone3/Gameplay/water-guard.png)
 
-**In v0.0.0.16** · Granny has both arms again. Watch her reach out during Herbal Remedy as the green trail leads to Link. [Compare the two casts](docs/tesseract-plan-3.md#granny-casts-with-both-arms).
+**Earlier in Milestone 3** · Granny has both arms again. Watch her reach out during Herbal Remedy as the green trail leads to Link. [Compare the two casts](docs/tesseract-plan-3.md#granny-casts-with-both-arms).
 
 [![Granny raises her hand and sends a green antidote trail to Link after the Stinger dives.](docs/tesseract-milestone3/Gameplay/granny-remedy.webp)](docs/tesseract-plan-3.md#granny-casts-with-both-arms)
 
@@ -212,8 +212,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.16/Ocarina-of-Tesseract-v0.0.0.16-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.16/Ocarina-of-Tesseract-v0.0.0.16-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.16-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.17/Ocarina-of-Tesseract-v0.0.0.17-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.17/Ocarina-of-Tesseract-v0.0.0.17-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.17-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 
