@@ -1872,6 +1872,14 @@ The axe meets the heavy-hit threshold. The pillar hides its first contact, and t
 
 Sun Mirror was the only enabled gambit. Nabooru started with 100 Power and the save recorded 16 after the Burst and block. This checks a close attack. A reflected projectile still needs a separate demonstration.
 
+#### Five support casts in two dungeons
+
+[Quick Relief, All Together and Quick Cleanse](tesseract-milestone3/09a-Casts-through-the-dive.mp4) run at game speed. The [courier](tesseract-milestone3/Stills/09a-Casts-through-the-dive-m835fast.png) reaches for Link in the Fire Temple. At 0:06 [young Malon](tesseract-milestone3/Stills/09a-Casts-through-the-dive-m836together.png) raises the crook and lowers it as the blue arc passes a wing. At 0:11 [Cucco Lady](tesseract-milestone3/Stills/09a-Casts-through-the-dive-m832cleanse.png) brings both hands up in Jabu-Jabu. Green stars leave her hands and travel left.
+
+[Compare the courier’s two long casts](tesseract-milestone3/09b-Dispatch-across-the-sign.mp4). Both fins rise for [Far Dispatch](tesseract-milestone3/Stills/09b-Dispatch-across-the-sign-m840masterl.png). At 0:06 the warning crosses the courier’s face during [Distant Relief](tesseract-milestone3/Stills/09b-Dispatch-across-the-sign-m840farr.png). Follow the outstretched fin below the text and the sparks above it.
+
+On Windows build `8e7ca7770`, each ally had one enabled gambit. Each closed save showed 3 Mana spent and 16 Power gained. The five clips show casting and recovery. They leave maximum range, simultaneous recipients and the exact frame of status removal unverified.
+
 #### Relief after the dive
 
 [Watch the five casts at normal speed](tesseract-milestone3/08z-Relief-after-the-dive.mp4). The Frostbitten Cinderwing’s dive slows Link. Follow the blue lights from the caster to Link. The flames can keep burning after Slow ends.
@@ -2017,6 +2025,23 @@ The [wide view](tesseract-milestone3/Stills/classic-ranch-fire-585-17.jpg) separ
 Under Guru-Guru, [two girls dance beside the fence](tesseract-milestone3/Stills/classic-ranch-crowd-585-17.jpg). [Across the fire](tesseract-milestone3/Stills/classic-ranch-watch-586-40.jpg), one Goron waves and another claps, with two more dancers in the distance. Other cuts show the [Bombchu shopkeeper](tesseract-milestone3/Stills/classic-ranch-watch-586-5.jpg), a [Goron beside the Cucco Lady](tesseract-milestone3/Stills/classic-ranch-watch-586-12.jpg) and [green and blue trails overhead](tesseract-milestone3/Stills/classic-ranch-sky-585-65.jpg). The three Cuccos share one starting position. The footage cannot reliably identify each bird, so their entries remain open.
 
 The 19 new views on Windows `f7bc858b7` cover 19 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
+#### Night patrols and the castle grotto
+
+In the back alley, [a brown dog turns beside the crates](tesseract-milestone3/Stills/classic-833alleynight-6.jpg). Outside the Temple of Time, [one runs below the four stones](tesseract-milestone3/Stills/classic-833templenight-4.jpg) and [a white dog crosses the steps](tesseract-milestone3/Stills/classic-833marketnight-0.jpg). The [Market entrance](tesseract-milestone3/Stills/classic-837gatenight-8.jpg) gives a [second view](tesseract-milestone3/Stills/classic-837gatenight-14.jpg) of a fourth dog. The overhead camera still hides its stride, so it remains partial.
+
+The Castle Storms grotto has a white skull on each wall. A Gold Skulltula shares the west recess. The temporary test saves started with the three bomb walls open. The four visits per side used Farore’s Wind and the ordinary first-person camera.
+
+| Entry | West pair | East wall |
+| --- | --- | --- |
+| Young Link by day | [Both spiders](tesseract-milestone3/Stills/classic-838westkid-2.jpg) | [Above the floor](tesseract-milestone3/Stills/classic-839eastkid-3.jpg) |
+| Young Link at night | [Both spiders](tesseract-milestone3/Stills/classic-838westkidnight-2.jpg) | [Above the floor](tesseract-milestone3/Stills/classic-839eastkidnight-3.jpg) |
+| Adult Link by day | [Both spiders](tesseract-milestone3/Stills/classic-838westadult-2.jpg) | [Above the floor](tesseract-milestone3/Stills/classic-839eastadult-3.jpg) |
+| Adult Link at night | [Both spiders](tesseract-milestone3/Stills/classic-838westadultnight-2.jpg) | [Above the floor](tesseract-milestone3/Stills/classic-839eastadultnight-3.jpg) |
+
+In Kakariko, look [behind the pots](tesseract-milestone3/Stills/classic-841northnight-1.jpg), [up the ladder](tesseract-milestone3/Stills/classic-841laddernight-5.jpg), [above the brickwork](tesseract-milestone3/Stills/classic-841sitenight-4.jpg) and [under the shutters](tesseract-milestone3/Stills/classic-841shednight-2.jpg). The remaining views cover [the graveyard](tesseract-milestone3/Stills/classic-842stonenight-10.jpg), Zora’s Fountain with [young](tesseract-milestone3/Stills/classic-842lognight-2.jpg) and [adult Link](tesseract-milestone3/Stills/classic-844peakadultnight-4.jpg), and Gerudo Valley’s [stream](tesseract-milestone3/Stills/classic-844banknight-3.jpg), [stone arch](tesseract-milestone3/Stills/classic-844archadultnight-11.jpg) and [rock face](tesseract-milestone3/Stills/classic-844tentadultnight-3.jpg).
+
+These 25 views on Windows `8e7ca7770` cover 16 additional placements. The [story records](tesseract-milestone3/story.csv) identify each scene, room, layer and actor.
 
 #### Scene layers and stock arrivals
 
