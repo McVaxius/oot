@@ -4134,7 +4134,7 @@ bool HazardousFloor(PlayState* play, CollisionPoly* poly, s32 bg) {
 }
 
 bool PlanStep(PlayState* play, Actor& actor, Vec3f goal, float speed, Vec3f& landing, bool hover = false,
-              bool* crossedStrip = nullptr, int slowResistance = 0) {
+              bool* crossedStrip = nullptr, int slowResistance = 0, bool requireFloor = false) {
     Vec3f from = actor.world.pos;
     float distance = Math_Vec3f_DistXZ(&from, &goal);
     if (distance < 5) {
@@ -4152,7 +4152,9 @@ bool PlanStep(PlayState* play, Actor& actor, Vec3f goal, float speed, Vec3f& lan
     s32 bg;
     float floor = BgCheck_EntityRaycastFloor3(&play->colCtx, &poly, &bg, &next);
     const Vec3f ground{ next.x, floor, next.z };
-    if (!poly || std::fabs(floor-actor.world.pos.y) > 21.0f ||
+    // Floor3 also reports upward-facing walls. A small step can climb one a little at a time.
+    if (!poly || (requireFloor && poly->normal.y <= COLPOLY_SNORMAL(0.5f)) ||
+        std::fabs(floor-actor.world.pos.y) > 21.0f ||
         (HazardousFloor(play, poly, bg) && !Tesseract_MoltenFoothold(play, actor, ground, poly, bg)) ||
         Tesseract_TrialOnStrip(&actor, next)) {
         return false;
@@ -4163,7 +4165,8 @@ bool PlanStep(PlayState* play, Actor& actor, Vec3f goal, float speed, Vec3f& lan
     float midFloor = BgCheck_EntityRaycastFloor3(&play->colCtx, &midPoly, &midBg, &midpoint);
     const bool strip = Tesseract_TrialOnStrip(&actor, midpoint);
     midpoint.y = midFloor;
-    if ((!midPoly || midFloor < floor - 21 || strip ||
+    if ((!midPoly || (requireFloor && midPoly->normal.y <= COLPOLY_SNORMAL(0.5f)) ||
+        midFloor < floor - 21 || strip ||
         (HazardousFloor(play, midPoly, midBg) && !Tesseract_MoltenFoothold(play, actor, midpoint, midPoly, midBg))) &&
         !hover) return false;
     next.y = floor;
@@ -4315,9 +4318,14 @@ bool FormationSpacing(const Vec3f& start, const Vec3f& end, const Vec3f& peerSta
 FormationStep StepInFormation(PlayState* play, Fighter& f, Player& link, Vec3f goal, float speed, bool recruit) {
     Vec3f start = f.actor.world.pos;
     const s16 yaw = f.actor.shape.rot.y;
-    if (!(recruit ? RecruitStep(play, f, goal, speed) : Step(play, f.actor, goal, speed))) {
-        return FormationStep::Held;
-    }
+    const auto advance = [&](Vec3f point, float radius, float height) {
+        Vec3f next;
+        if (!PlanStep(play, f.actor, point, speed, next, false, nullptr, 0, !f.kit->lift)) return false;
+        if (radius && !RecruitStepClear(play, start, next, radius * 0.72f, height)) return false;
+        ApplyStep(f.actor, next);
+        return true;
+    };
+    if (!advance(goal, recruit ? f.kit->bodyRadius : 0.0f, f.kit->bodyHeight)) return FormationStep::Held;
     // Keep long-distance catch-up and flight on their existing paths.
     if (f.kit->lift || f.actor.xzDistToPlayer > 120.0f || f.guarding || f.animation.releaseClip ||
         link.focusActor || Tesseract_TrialRunning()) return FormationStep::Moved;
@@ -4362,9 +4370,8 @@ FormationStep StepInFormation(PlayState* play, Fighter& f, Player& link, Vec3f g
         const s16 direction = heading + offset;
         const Vec3f side{ start.x + Math_SinS(direction) * distance, goal.y,
                           start.z + Math_CosS(direction) * distance };
-        if (Step(play, f.actor, side, speed) &&
-            FormationSpacing(start, f.actor.world.pos, peerStart, peerEnd, spacing) &&
-            RecruitStepClear(play, start, f.actor.world.pos, f.body.dim.radius * 0.72f, f.body.dim.height)) {
+        if (advance(side, f.body.dim.radius, f.body.dim.height) &&
+            FormationSpacing(start, f.actor.world.pos, peerStart, peerEnd, spacing)) {
             return FormationStep::Moved;
         }
     }
@@ -6706,6 +6713,11 @@ PoseSample SamplePose(Fighter& f, float distance) {
         return { clip, TESS_HERO_COMBAT_REST, ContactFrame(clip, LastFrame(clip)), true };
     }
     if (distance > 0.0f && f.kit->walk != f.kit->idle) {
+        if (id == TESS_RECRUIT_STALFOS_CHALLENGER && animation.following && distance >= 3.0f) {
+            // Match EnTest's fast advance, scaled to the shorter stride of the companion.
+            const float speed = distance * 0.2f * (0.015f / f.kit->scale);
+            return LoopPose(f, gStalfosFastAdvanceAnim, TESS_HERO_COMBAT_REST, std::min(speed, 2.5f));
+        }
         const char* clip = f.kit->walk;
         if (hero && distance < (f.pose == f.kit->walk ? 4.5f : 5.5f))
             clip = gPlayerAnim_link_normal_walk_free;
