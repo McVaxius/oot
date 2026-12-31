@@ -1959,6 +1959,16 @@ The original 2,540 contexts include **127 confirmed cases with no stock view** u
 
 A closed door, a missing camera angle or an NPC that only appears at a particular hour still needs investigation. None of those alone qualifies a row for this table.
 
+#### Sheik’s lessons and Zelda’s courtyard
+
+Sheik raises the harp in the [meadow](tesseract-milestone3/Stills/classic-story-minuet-806-108.jpg), on the [crater bridge](tesseract-milestone3/Stills/classic-story-bolero-806-81.jpg) and in the [Ice Cavern](tesseract-milestone3/Stills/classic-story-serenade-806-168.jpg). Each staged Classic visit shows Link raise the ocarina and stops at the input prompt. The staff sometimes crosses the lower body. These views cover the demonstration and the start of Link’s response.
+
+On Death Mountain, [light above Darunia’s hands](tesseract-milestone3/Stills/classic-story-gift-806-165.jpg) gives way to the [Goron’s Ruby](tesseract-milestone3/Stills/classic-story-gift-806-216.jpg). The [first two Gorons](tesseract-milestone3/Stills/classic-story-hug-808-275.jpg) land in sequence behind Link. The [third](tesseract-milestone3/Stills/classic-story-hug-808-296.jpg) rolls into his path farther uphill.
+
+In the ending, [Zelda turns from the window](tesseract-milestone3/Stills/classic-story-window-808-61.jpg) as [Link approaches](tesseract-milestone3/Stills/classic-story-window-808-71.jpg). Two other courtyard visits show [Impa teaching the lullaby](tesseract-milestone3/Stills/classic-story-royal-808-99.jpg) and [her greeting under the arch](tesseract-milestone3/Stills/classic-story-departure-808-6.jpg). Each visit starts at its own scene entrance.
+
+The 16 new views on Windows `4cc90c380` cover 16 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
