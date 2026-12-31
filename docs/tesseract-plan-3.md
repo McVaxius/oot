@@ -1933,6 +1933,32 @@ At Death Mountain Crater, compare [the south platform](tesseract-milestone3/Stil
 
 The 12 new views on Windows `4cc90c380` cover 7 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
 
+#### Who answers at the gate and the ranch
+
+At Gerudo’s Fortress, compare the [gate operator above the ladder](tesseract-milestone3/Stills/classic-visit-799-gateadult-5.jpg) with the [guard below](tesseract-milestone3/Stills/classic-visit-799-loweradult-14.jpg). The rail crosses the later conversation upstairs. A [second guard](tesseract-milestone3/Stills/classic-visit-800-eastadultnight-13.jpg) greets Link by the east path. The [horse beside the archery attendant](tesseract-milestone3/Stills/classic-visit-800-archeradult-3.jpg) raises its head under the canopy.
+
+Ingo sleeps in the same bed [before](tesseract-milestone3/Stills/classic-visit-801-beforeadultnight-13.jpg) and [after](tesseract-milestone3/Stills/classic-visit-801-afteradultnight-13.jpg) Link wins Epona. Compare the red and white outfits. The two adult saves select different actors at the same coordinates. In young Link’s visit, [Talon sleeps downstairs among the Cuccos](tesseract-milestone3/Stills/classic-visit-801-talonnight-1.jpg).
+
+In the graveyard, [the boy](tesseract-milestone3/Stills/classic-visit-802-digger-13.jpg) gives way to [Dampé](tesseract-milestone3/Stills/classic-visit-802-diggernight-13.jpg) at dusk. By the Spirit Temple crawlspace, Nabooru turns [from profile](tesseract-milestone3/Stills/classic-visit-803-crawl-5.jpg) to [face young Link](tesseract-milestone3/Stills/classic-visit-803-crawl-7.jpg). These visits start in the relevant area with the required age and quest flags already set.
+
+The 15 new views on Windows `4cc90c380` cover 13 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
+#### Classic contexts with no visible actor
+
+The original 2,540 contexts include **127 confirmed cases with no stock view** under the listed conditions. All remain in the denominator. None received visual credit. The table uses zero-based actor indices from the NTSC 1.2 archive. Child and adult each cover two ordinary layers.
+
+| Where | Rows | Why the actor cannot be photographed there |
+| --- | ---: | --- |
+| Ganon arena | 44 | The [tower initializer](../soh/src/overlays/actors/ovl_Demo_Gt/z_demo_gt.c#L436) removes structures 0–5 and 15–19 on all four ordinary layers. |
+| Kokiri interiors | 20 | The [Kokiri checks](../soh/src/overlays/actors/ovl_En_Ko/z_en_ko.c#L989) exclude child views of Know-It-All 4, Twins 0, Mido 0 and 2, Saria 0 and shop 3. The [rotation check](../soh/src/overlays/actors/ovl_En_Ko/z_en_ko.c#L1168) also excludes Know-It-All 5 on every ordinary layer. [Mido](../soh/src/overlays/actors/ovl_En_Md/z_en_md.c#L487) and [Saria](../soh/src/overlays/actors/ovl_En_Sa/z_en_sa.c#L386) each exclude adult views of actor 1 in their houses. |
+| Kakariko guest house | 18 | Children cannot see [Talon 2](../soh/src/overlays/actors/ovl_En_Ta/z_en_ta.c#L124) or [guests 7–10](../soh/src/overlays/actors/ovl_En_Hy/z_en_hy.c#L862). Adults cannot see the [foreman 3](../soh/src/overlays/actors/ovl_En_Toryo/z_en_toryo.c#L96) or [carpenters 4–6](../soh/src/overlays/actors/ovl_En_Daiku_Kakariko/z_en_daiku_kakariko.c#L127). |
+| Ranch interiors | 16 | [Ingo](../soh/src/overlays/actors/ovl_En_In/z_en_in.c#L368) excludes adult stable rows 0–2 and child upstairs rows 3–4. The stable excludes child [Malon 3](../soh/src/overlays/actors/ovl_En_Ma2/z_en_ma2.c#L143) and [Talon 8](../soh/src/overlays/actors/ovl_En_Ta/z_en_ta.c#L142). Downstairs Talon 0 excludes adults. |
+| Other age restrictions | 16 | Adults cannot see Bazaar 3, Market potion customer 2, Kakariko potion carpenter 2, [Zora Shop customer 2](../soh/src/overlays/actors/ovl_En_Zo/z_en_zo.c#L579) or [Spirit Temple Nabooru 8](../soh/src/overlays/actors/ovl_En_Nb/z_en_nb.c#L1103). Children cannot see [Kakariko potion seller 0](../soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c#L616), [Impa’s rear guest 3](../soh/src/overlays/actors/ovl_En_Hy/z_en_hy.c#L830) or [Fire Temple Darunia 1](../soh/src/overlays/actors/ovl_En_Du/z_en_du.c#L179). |
+| Lost Woods stumps | 4 | The [Skull Kid controllers](../soh/src/overlays/actors/ovl_En_Skj/z_en_skj.c#L369) at index 1 in rooms 1 and 9 clear their draw functions on both child layers. |
+| Removed melody effects | 9 | Five Shooting Gallery entries, two in Death Mountain Crater, one in Ice Cavern and one at Desert Colossus use [types 8–12](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.h#L20). The [effect renderer](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c#L429) has no drawing case for them. |
+
+A closed door, a missing camera angle or an NPC that only appears at a particular hour still needs investigation. None of those alone qualifies a row for this table.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
