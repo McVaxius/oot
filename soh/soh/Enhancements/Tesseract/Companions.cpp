@@ -559,6 +559,7 @@ struct FighterAnimation {
         s8 room;
         RecruitAidKind kind;
         u8 first;
+        bool burstBlock;
     } aid;
     s16 aidTurn;
     Vec3f moveStart;
@@ -5414,7 +5415,7 @@ void ReleaseFieldSupport(PlayState* play, Fighter& f, const RecruitAidCast& cast
             Spark(play, aid.ally->focus.pos, f.kit->color);
         }
         if (!helped) return;
-        f.animation.aid = { helped, play->gameplayFrames, play->roomCtx.curRoom.num, cast.kind, first };
+        f.animation.aid = { helped, play->gameplayFrames, play->roomCtx.curRoom.num, cast.kind, first, false };
         // Protection earns its field contribution when it actually changes a hit.
         if (!f.burst && !cast.ticks) Tesseract_RecordContribution(id, TESS_OUTCOME_SUPPORT);
         Tesseract_TrialEvent(id, TESS_TRIAL_COMPANION_SUPPORT, f.target);
@@ -5670,7 +5671,7 @@ void Fire(PlayState* play, Fighter& f) {
             recipients |= 1ULL << charge.id;
             Spark(play, charge.ally->focus.pos, f.kit->color);
         }
-        f.animation.aid = { recipients, play->gameplayFrames, play->roomCtx.curRoom.num, RecruitAidKind::None, 0 };
+        f.animation.aid = { recipients, play->gameplayFrames, play->roomCtx.curRoom.num, RecruitAidKind::None, 0, false };
         return;
     }
     f.attack.info.toucher.dmgFlags = f.kit->damage;
@@ -5841,7 +5842,7 @@ void Fire(PlayState* play, Fighter& f) {
         ApplyStep(*ally, rescue.landing);
         ShowRelease(f);
         f.animation.aid = { 1ULL << other, play->gameplayFrames, play->roomCtx.curRoom.num,
-                            RecruitAidKind::Rescue, other };
+                            RecruitAidKind::Rescue, other, false };
         bool showGearEffect = Tesseract_GrantRescueLineGrip(play, other, ally);
         const u32 answeredCallCopy = mana && !Tesseract_TrialRunning() ? TesseractGear::WornAnsweredCallCopy() : 0;
         TesseractFighterSheet rescued{};
@@ -8096,7 +8097,7 @@ void Fight(PlayState* play, Fighter& f) {
                             : Tesseract_UseRedPotion(play, f.kit->id, f.remedyRecipient))) {
                     ShowRelease(f, TESS_HERO_COMBAT_REST);
                     f.animation.aid = { 1ULL << f.remedyRecipient, play->gameplayFrames, play->roomCtx.curRoom.num,
-                                        RecruitAidKind::Potion, f.remedyRecipient };
+                                        RecruitAidKind::Potion, f.remedyRecipient, false };
                     if (!revive && !Tesseract_TrialRunning() && f.kit->id == TESS_RECRUIT_RAURU &&
                         f.remedyRecipient != TESS_RECRUIT_RAURU && f.remedyRecipient != TESS_RECRUIT_NAVI &&
                         LivingAlly(play, f.remedyRecipient) == f.target) {
@@ -10067,7 +10068,8 @@ void DrawPartyWards() {
 void DrawSupportCast(PlayState* play, Fighter& f) {
     const auto& aid = f.animation.aid;
     const u32 age = play->gameplayFrames - aid.frame;
-    if (!aid.recipients || age >= 12 || aid.room != play->roomCtx.curRoom.num) return;
+    const u32 duration = aid.burstBlock ? 16 : 12;
+    if (!aid.recipients || age >= duration || aid.room != play->roomCtx.curRoom.num) return;
 
     Color_RGBA8 color = f.kit->color;
     switch (aid.kind) {
@@ -10084,7 +10086,8 @@ void DrawSupportCast(PlayState* play, Fighter& f) {
     auto* gfx = play->state.gfxCtx;
     Gfx*& xlu = gfx->polyXlu.p;
     const Vec3f from = Origin(f);
-    const float fade = std::min(1.0f, (12.0f - age) / 5.0f);
+    const float fade = std::min(1.0f, (duration - age) / 5.0f);
+    if (aid.burstBlock) color = { 32, 204, 255, 255 };
     for (u8 id = 0; id < TESS_RECRUIT_COUNT; ++id) {
         if (!(aid.recipients & (1ULL << id))) continue;
         Actor* ally = LivingAlly(play, id);
@@ -10095,15 +10098,20 @@ void DrawSupportCast(PlayState* play, Fighter& f) {
         Gfx_SetupDL_25Xlu2(gfx);
         gDPSetPrimColor(xlu++, 0, 0, (255 + color.r) / 2, (255 + color.g) / 2, (255 + color.b) / 2, 240);
         gDPSetEnvColor(xlu++, color.r, color.g, color.b, 255);
-        // Lead with a bright star, then fan out at shoulder height as the caster recovers.
-        for (int i = 0; i < 5; ++i) {
-            const float t = std::clamp((age + 3.0f - i) / 7.0f, 0.0f, 1.0f);
-            const float lift = 64.0f * t * (1.0f - t) + t * age;
-            const float size = (0.64f - 0.065f * i) * fade;
+        // A Burst block opens into a blue V around the protected fighter.
+        // Keep ordinary casts on their original five-star arc.
+        const int count = aid.burstBlock ? 7 : 5;
+        for (int i = 0; i < count; ++i) {
+            const int offset = i - count / 2;
+            const int delay = aid.burstBlock ? std::abs(offset) : i;
+            const float t = std::clamp((age + 3.0f - delay) / 7.0f, 0.0f, 1.0f);
+            const float lift = 64.0f * t * (1.0f - t) + t * (aid.burstBlock ? 4.0f : age);
+            const float size = (aid.burstBlock ? 0.82f : 0.64f - 0.065f * i) * fade;
             Matrix_Translate(from.x + t * (to.x - from.x), from.y + t * (to.y - from.y) + lift,
                              from.z + t * (to.z - from.z), MTXMODE_NEW);
             Matrix_ReplaceRotation(&play->billboardMtxF);
-            Matrix_Translate((i - 2) * 8.0f * t * t, 0.0f, 0.0f, MTXMODE_APPLY);
+            Matrix_Translate(offset * 8.0f * t * t, aid.burstBlock ? std::abs(offset) * 5.0f * t : 0.0f, 0.0f,
+                             MTXMODE_APPLY);
             Matrix_RotateZ(0.27f * age + i, MTXMODE_APPLY);
             Matrix_Scale(size, size, 1.0f, MTXMODE_APPLY);
             gSPMatrix(xlu++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
@@ -13052,6 +13060,17 @@ bool DefendWithRecruitGuard(PlayState* play, Fighter& f, const Collider* attack,
     f.blockFrame = play->gameplayFrames;
     f.recruitGuardContact = { attack, attackInfo, receiver, receiverInfo, ally, stopProjectile };
     if (ally != &f.actor) ProtectedAlly(f);
+    if (ally != &f.actor || f.burst) {
+        // Signal the actual recipient only after the hit has been intercepted.
+        const auto& party = gSaveContext.ship.tesseract.activeParty;
+        const u8 recipients[] = { TESS_RECRUIT_NONE, party[0], party[1] };
+        for (u8 recipient : recipients) {
+            if (recipient >= TESS_RECRUIT_COUNT || LivingAlly(play, recipient) != ally) continue;
+            f.animation.aid = { 1ULL << recipient, play->gameplayFrames, play->roomCtx.curRoom.num,
+                                RecruitAidKind::None, recipient, f.burst };
+            break;
+        }
+    }
     if (!f.burst) Tesseract_RecordContribution(id, TESS_OUTCOME_GUARD);
     Spark(play, hit, f.kit->color);
     return true;

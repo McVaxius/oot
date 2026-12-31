@@ -365,7 +365,7 @@ const Lines Remarks[] = {
     { "My light will stay close.", "Look inside the shadow!", "I'll lead it toward my lantern. You may see where the darkness is weakest." },
     { "Your step is steady.", "I'll split its guard!", "An undead guard can still be turned aside. I'll open it for your next strike." },
     { "The shortest route is clear.", "I'll reach the straggler!", "Keep moving with the group. If someone gets slowed, I'll go back for them." },
-    { "This road is under watch.", "Caster, behind my shield!", "I'll stand between a threatened caster and the next blow. Take the opening I leave." },
+    { "This road is under watch.", "Casters, stay close!", "I'll stand between a threatened caster and the next blow. Take the opening I leave." },
 };
 static_assert(ARRAY_COUNT(Remarks) == TESS_RECRUIT_COUNT);
 
