@@ -2045,6 +2045,12 @@ These Windows recordings use `b83c3a617`. The six newly readable actions count o
 
 These four Windows recordings on `b83c3a617` add five distinct actions.
 
+#### Knight’s Recovery
+
+[Watch both shield comparisons · 23 seconds](tesseract-milestone3/10r-Knights-Recovery.mp4). Look at the space between adult Link’s rear boot and the pillar to his right. When the Tektite lands, [Link slides back](tesseract-milestone3/Stills/10r-Knights-Recovery-m1052firstbase.png) and the sword dips nearly level. [With mastery](tesseract-milestone3/Stills/10r-Knights-Recovery-m1012master.png), the boot barely moves. Compare the [ordinary block](tesseract-milestone3/Stills/10r-Knights-Recovery-m1012base.png) and [mastery block](tesseract-milestone3/Stills/10r-Knights-Recovery-m1052othermaster.png) again as the Tektite rises.
+
+All four timed blocks earned 16 Power. At 960 × 540, the projected gap narrowed by 37 pixels versus 7 on landing and 33 versus 4 on the rise. The comparison runs from the first flash to the next frame, before either shield release. The holds differ afterward, so the views establish reduced recoil without measuring world distance or time to idle. These four takes on Windows `b83c3a617` cover one action.
+
 #### Back to shore at Lake Hylia
 
 [Watch the four swims](tesseract-milestone3/09g-Back-to-shore.mp4). Each lead runs into the water, changes to a swimming stroke, turns and climbs back onto the bank. Ruto and the Hyrule Guard stop following at swim depth. Both reappear as the lead returns to land.
@@ -2415,6 +2421,12 @@ The [path outside Ganon’s Castle](tesseract-milestone3/Stills/classic-1003clif
 
 During the closing celebration, [three points of light](tesseract-milestone3/Stills/classic-1029comets-96.jpg) separate into [red, violet and orange trails](tesseract-milestone3/Stills/classic-1029comets-102.jpg). They count as three light effects. No rider or body is distinguishable. Together these prepared Classic views on Windows `b83c3a617` add nine contexts.
 
+#### Above the clouds and across the bridge
+
+In Hyrule Field, [Zelda lowers her head](tesseract-milestone3/Stills/classic-1030royal-144.jpg) as [adult Link faces her](tesseract-milestone3/Stills/classic-1030royal-18.jpg) above [the clouds](tesseract-milestone3/Stills/classic-1030royal-39.jpg). Outside the drawbridge, [Impa stands with her arms folded](tesseract-milestone3/Stills/classic-1030horse-109.jpg) and [young Link turns toward the field](tesseract-milestone3/Stills/classic-1030horse-111.jpg). On the Lost Woods bridge, [Saria clasps her hands](tesseract-milestone3/Stills/classic-1030bridge-56.jpg) and [Link raises the ocarina](tesseract-milestone3/Stills/classic-1030bridge-104.jpg). The handoff is outside the recorded views.
+
+At the ranch, [one Cucco rises on the left](tesseract-milestone3/Stills/classic-1030fowl-12.jpg) while [a second descends on the right and the third walks across the boots](tesseract-milestone3/Stills/classic-1030fowl-14.jpg). They share a starting point. Their three paths distinguish them within one animation cycle. In Goron City, a gold Skulltula peeks over the suspended platform by [day](tesseract-milestone3/Stills/classic-1027lower-24.jpg) and [night](tesseract-milestone3/Stills/classic-1027lowernight-23.jpg). These Windows Classic views on `b83c3a617` add 12 contexts across 11 placements.
+
 #### Why some catalog entries stay unseen
 
 The original 2,540 contexts include placements the engine skips. We keep those entries in the total and count only visible subjects. The following 58 are separate from the 150 absent draws, 180 entrance substitutions and 22 daytime and travel restrictions above.
@@ -2443,6 +2455,19 @@ These **32 additional contexts** remain in the original catalog. The first 21 la
 | Market interiors | 11 | The ruins have no usable doors to five shops on either adult layer. These are the Bombchu Shop, Happy Mask Shop and Market Potion Shop (index 0), Bowling Alley (1) and Treasure Chest Game (2), all in room 0. The child daytime door to the Treasure Chest Game is [closed](../soh/src/overlays/actors/ovl_En_Door/z_en_door.c#L150). |
 
 On maps with a running clock the same layer can persist into night. Those daytime arrivals still need a visit. The daytime Bombchu Shop view above uses a prepared indoor start.
+
+#### Missing models and scene conditions
+
+The following 25 contexts are distinct from the 442 already identified. They stay in the original total with no visual credit. The [actor loader](../soh/src/code/z_actor.c#L3362) needs the correct model bank in the selected room. A matching actor in an ordinary visit cannot supply a missing bank in a scripted scene.
+
+| Place | Entries | What happens |
+| --- | ---: | --- |
+| Graveyard | 4 | Both adult room 1 headers omit the spider bank `OBJECT_ST`. White Skullwalltulas 7 and 8 cannot spawn on either layer. |
+| Zelda’s Courtyard | 4 | Room 0 on layers 5 and 6 lacks `OBJECT_SD` for guards 0 and 1. |
+| Kokiri Forest | 6 | Room 1 on layers 8 and 9 lacks the required models for Saria, Mido and the Kokiri at indices 4, 11 and 13. |
+| Carpenters’ tent | 2 | The [Running Man](../soh/src/overlays/actors/ovl_En_Mm2/z_en_mm2.c#L149) at index 4 disappears on both child layers. |
+| Temple of Time | 7 | Layers 4 and 6 never set the [blue rain flag](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c#L435) for room 0 index 1. Layer 11 keeps [jewels 3–5](../soh/src/overlays/actors/ovl_Demo_Effect/z_demo_effect.c#L1728) hidden in room 1. Neither ordinary child visit triggers the Prelude orb at room 0 index 0. |
+| Chamber of the Sages | 2 | On the Fire Temple route the intervening Kakariko scene sets noon. Darunia at index 3 cannot arrive on either night layer through that route. |
 
 #### Reproduce the counts
 
