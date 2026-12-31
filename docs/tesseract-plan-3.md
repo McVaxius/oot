@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · December 30, 2026.** The [v0.0.0.10 preview](https://github.com/McVaxius/oot/releases/tag/v0.0.0.10) fixes [Impa’s Thrust Counter](#impas-thrust-counter) and includes the [quest directions](#finding-the-next-quest-step) and [Nabooru’s return after a heavy block](#naboorus-gauntlet-counter) from v0.0.0.9. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52744666345) use `e68a6abd8`. Both passed movement, save and restart checks. See the [current coverage](../TESSERACT-ETA.md).
+**Individual verification open · December 30, 2026.** [Preview v0.0.0.15](https://github.com/McVaxius/oot/releases/tag/v0.0.0.15) shows [who gets guard cover](#who-gets-the-guard). [Sun Mirror](#sun-mirror-at-lake-hylia) and [Ranch Rally](#relief-after-the-dive) complete the automatic Burst views. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52874326045) use `8e7ca7770`. See [current coverage and platform checks](../TESSERACT-ETA.md).
 
 **[Watch the updated carpenter walk](tesseract-milestone3/Gameplay/carpenters-temple.webp)** or [compare both faces with hammers equipped](#carpenter-faces-and-equipped-hammers). The [earlier movement reel](tesseract-milestone3/00f-Standing-and-rolling.mp4) shows the Gorons rolling into position at 0:33. [Combat · 0:36](tesseract-milestone3/00e-Combat-after.mp4) opens with the Guard’s spear. Download the MP4 if your browser shows a file page.
 
@@ -1866,6 +1866,26 @@ The Freezard keeps breathing after the first block. The protected fighter can st
 
 The axe meets the heavy-hit threshold. The pillar hides its first contact, and this comparison cannot establish how long the enemy stays vulnerable. Both saves ended at 212 health for Link and 222 HP spent for Medigoron.
 
+#### Sun Mirror at Lake Hylia
+
+[Watch Nabooru at normal speed](tesseract-milestone3/Gameplay/sun-mirror.webp) or [see the full comparison shot](tesseract-milestone3/08y-Sun-Mirror.mp4). She turns toward the first jump, [raises the mirror and scimitar](tesseract-milestone3/Stills/08y-Sun-Mirror-m830sun2.png) and braces. A low flash appears as the Tektite lands. Watch the second jump and the change in her stance as she lowers both arms.
+
+Sun Mirror was the only enabled gambit. Nabooru started with 100 Power and the save recorded 16 after the Burst and block. This checks a close attack. A reflected projectile still needs a separate demonstration.
+
+#### Relief after the dive
+
+[Watch the five casts at normal speed](tesseract-milestone3/08z-Relief-after-the-dive.mp4). The Frostbitten Cinderwing’s dive slows Link. Follow the blue lights from the caster to Link. The flames can keep burning after Slow ends.
+
+| Time | What to watch |
+| --- | --- |
+| 0:00 | [Young Malon](tesseract-milestone3/Stills/08z-Relief-after-the-dive-m827child.png) levels the crook for Shared Rally. The bat passes her as she turns back. |
+| 0:06 | [Adult Malon](tesseract-milestone3/Stills/08z-Relief-after-the-dive-m831adult.png) leans into the same cast. The next dive covers the end of the arc. |
+| 0:11 | [Mastered Rally](tesseract-milestone3/Stills/08z-Relief-after-the-dive-m827master.png) sends the lights across a wing and over Link. |
+| 0:17 | [Ranch Rally](tesseract-milestone3/Stills/08z-Relief-after-the-dive-m826rallyb.png) spends 100 Power. The wing crosses the start of the motion, then clears as Malon extends the crook. |
+| 0:23 | [Shared Relief](tesseract-milestone3/Stills/08z-Relief-after-the-dive-m828share.png) shows the Zora courier leaning forward and lowering both arms. The warning crosses the courier’s head. |
+
+The four ordinary casts each cost 3 Mana and earned 16 Power. These Windows recordings on `8e7ca7770` used separate test saves with one active ally. They show a single recipient and do not establish maximum range or simultaneous treatment. The young Malon setup tests her motion independently of normal dungeon access.
+
 #### Richard’s trail and three rescue scenes
 
 In the night Market, young Link can [approach the board between the dogs](tesseract-milestone3/Stills/campaign-market-dog-notice.jpg) and [read about an old trail](tesseract-milestone3/Stills/campaign-market-dog-request.jpg). This is Richard’s opening notice after the lost dog has been returned.
@@ -1963,11 +1983,14 @@ The 15 new views on Windows `4cc90c380` cover 13 additional placements. See the 
 
 #### Classic contexts with no visible actor
 
-The original 2,540 contexts include **127 confirmed cases with no stock view** under the listed conditions. All remain in the denominator. None received visual credit. The table uses zero-based actor indices from the NTSC 1.2 archive. Child and adult each cover two ordinary layers.
+The original 2,540 contexts include **150 confirmed cases with no stock view** under the listed conditions. All remain in the denominator. None received visual credit. The table uses zero-based actor indices from the NTSC 1.2 archive. Child and adult each cover two ordinary layers.
 
 | Where | Rows | Why the actor cannot be photographed there |
 | --- | ---: | --- |
 | Ganon arena | 44 | The [tower initializer](../soh/src/overlays/actors/ovl_Demo_Gt/z_demo_gt.c#L436) removes structures 0–5 and 15–19 on all four ordinary layers. |
+| Ganon collapse | 15 | On layer 4 the [rubble initializer](../soh/src/overlays/actors/ovl_Demo_Gj/z_demo_gj.c#L257) removes room 0 actors 0–14. |
+| Zelda’s courtyard | 4 | The [blue rain initializer](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c#L196) excludes the courtyard. This affects actor 3 on all four ordinary layers. |
+| Chamber of the Sages | 4 | Actor 4 starts at zero scale. The five medallion scripts give it only action 1, which [keeps the light hidden](../soh/src/overlays/actors/ovl_Demo_Effect/z_demo_effect.c#L1046) on the four ordinary layers. |
 | Kokiri interiors | 20 | The [Kokiri checks](../soh/src/overlays/actors/ovl_En_Ko/z_en_ko.c#L989) exclude child views of Know-It-All 4, Twins 0, Mido 0 and 2, Saria 0 and shop 3. The [rotation check](../soh/src/overlays/actors/ovl_En_Ko/z_en_ko.c#L1168) also excludes Know-It-All 5 on every ordinary layer. [Mido](../soh/src/overlays/actors/ovl_En_Md/z_en_md.c#L487) and [Saria](../soh/src/overlays/actors/ovl_En_Sa/z_en_sa.c#L386) each exclude adult views of actor 1 in their houses. |
 | Kakariko guest house | 18 | Children cannot see [Talon 2](../soh/src/overlays/actors/ovl_En_Ta/z_en_ta.c#L124) or [guests 7–10](../soh/src/overlays/actors/ovl_En_Hy/z_en_hy.c#L862). Adults cannot see the [foreman 3](../soh/src/overlays/actors/ovl_En_Toryo/z_en_toryo.c#L96) or [carpenters 4–6](../soh/src/overlays/actors/ovl_En_Daiku_Kakariko/z_en_daiku_kakariko.c#L127). |
 | Ranch interiors | 16 | [Ingo](../soh/src/overlays/actors/ovl_En_In/z_en_in.c#L368) excludes adult stable rows 0–2 and child upstairs rows 3–4. The stable excludes child [Malon 3](../soh/src/overlays/actors/ovl_En_Ma2/z_en_ma2.c#L143) and [Talon 8](../soh/src/overlays/actors/ovl_En_Ta/z_en_ta.c#L142). Downstairs Talon 0 excludes adults. |
@@ -1997,7 +2020,7 @@ The 19 new views on Windows `f7bc858b7` cover 19 additional placements. See the 
 
 #### Scene layers and stock arrivals
 
-The [entrance table](../soh/include/tables/entrance_table.h) and [layer selection](../soh/src/code/z_play.c#L432) route 180 catalog entries to another scene under ordinary play. For example, an adult approaching the Market reaches the ruins. The same door at another time can lead to a different scene. The 180 entries are separate from the [127 actors with no visible draw](#classic-contexts-with-no-visible-actor).
+The [entrance table](../soh/include/tables/entrance_table.h) and [layer selection](../soh/src/code/z_play.c#L432) route 180 catalog entries to another scene under ordinary play. For example, an adult approaching the Market reaches the ruins. The same door at another time can lead to a different scene. The 180 entries are separate from the [150 actors with no visible draw](#classic-contexts-with-no-visible-actor).
 
 | Catalog scene | Layers without a matching stock arrival | Entries |
 | --- | --- | ---: |
