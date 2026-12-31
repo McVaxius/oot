@@ -16,7 +16,7 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 
 **Combat warnings** · During a dive, the party’s warning moves clear of the Stinger’s name and poison effect. Watch Granny cast an antidote as Link falls. [Compare the lettering before and after](docs/tesseract-plan-3.md#the-warning-during-a-dive).
 
-[![Granny warns Link about the next dive, then green lights travel from her hand to him.](docs/tesseract-milestone3/Gameplay/stinger-warning.webp)](docs/tesseract-plan-3.md#the-warning-during-a-dive)
+[![Granny raises her hand and sends a green antidote trail to Link after the Stinger dives.](docs/tesseract-milestone3/Gameplay/granny-remedy.webp)](docs/tesseract-plan-3.md#granny-casts-with-both-arms)
 
 **Recruitment notices** · Find requests on the customer side of four counters and beside Medigoron’s forge. After freeing King Zora from the red ice, check behind his throne for the supply request. After winning a fishing prize, read the board on the dock twice to start the owner’s survey.
 

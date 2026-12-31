@@ -1907,6 +1907,23 @@ The original raycast returned a wall as a higher surface one short step at a tim
 
 [Watch both rides](tesseract-milestone3/09o-Riding-in-Hyrule-Field.mp4) on `c754f818c`. [Adult Linkle](tesseract-milestone3/Stills/09o-Riding-in-Hyrule-Field-m889linkle.png) mounts first. [Adult Link](tesseract-milestone3/Stills/09o-Riding-in-Hyrule-Field-m889link.png) follows at 0:19.5. Each climbs aboard from the ground, rides out from the bridge, stops and dismounts. These saves start beside the rideable Epona with no active companion. The camera follows from behind and hides the far leg.
 
+#### Granny casts with both arms
+
+[Compare the earlier cast](tesseract-milestone3/Gameplay/stinger-warning.webp) with [Herbal Remedy after the fix](tesseract-milestone3/Gameplay/granny-remedy.webp). In [issue #9](https://github.com/McVaxius/oot/issues/9) a player spotted that Granny was missing her right arm. The original shop pose needed only one arm in view. As a companion she faces the camera and walks in the open.
+
+| [Watch the comparison](tesseract-milestone3/09p-Granny.mp4) | What to look for |
+| --- | --- |
+| [Before](tesseract-milestone3/Stills/09p-Granny-m688remedy.png) · 0:00 | The sleeve is missing on the viewer’s left as Granny faces Link. |
+| [After](tesseract-milestone3/Stills/09p-Granny-m887remedy.png) · 0:05.7 | Both hands are visible before the dive. Follow the green lights from her hand to Link. |
+| [Climbing](tesseract-milestone3/Stills/09p-Granny-m890fair.png) · 0:11.4 | The new arm swings in time with her stride. |
+| [Coming back](tesseract-milestone3/Stills/09p-Granny-m890flank.png) · 0:17.1 | Look for the hand moving clear of her blouse as she turns. |
+
+The first cast used `4cc90c380`, the other three views used `00c22174d`. Both casts spent 6 Mana and earned 16 Power. The change is confined to Granny’s companion appearance. Her [original shop scene](tesseract-milestone3/Stills/classic-granny-counter.jpg) stays intact.
+
+#### Richard answers the downswing
+
+In the [Spirit Temple recording](tesseract-milestone3/09q-Richard.mp4), watch Richard plant his paws at about 1.7 seconds. He [rears and reaches forward](tesseract-milestone3/Stills/09q-Richard-m557hound.png) as the Stalfos swings. It flashes red and Richard lands. Quick Strike was his only enabled gambit. The save recorded 12 Power, 48 HP spent and no XP. The shield hides the exact point of contact. This view comes from the original `bc9d62b39` take.
+
 #### Back to shore at Lake Hylia
 
 [Watch the four swims](tesseract-milestone3/09g-Back-to-shore.mp4). Each lead runs into the water, changes to a swimming stroke, turns and climbs back onto the bank. Ruto and the Hyrule Guard stop following at swim depth. Both reappear as the lead returns to land.
@@ -2075,6 +2092,20 @@ Ingo sleeps in the same bed [before](tesseract-milestone3/Stills/classic-visit-8
 In the graveyard, [the boy](tesseract-milestone3/Stills/classic-visit-802-digger-13.jpg) gives way to [Dampé](tesseract-milestone3/Stills/classic-visit-802-diggernight-13.jpg) at dusk. By the Spirit Temple crawlspace, Nabooru turns [from profile](tesseract-milestone3/Stills/classic-visit-803-crawl-5.jpg) to [face young Link](tesseract-milestone3/Stills/classic-visit-803-crawl-7.jpg). These visits start in the relevant area with the required age and quest flags already set.
 
 The 15 new views on Windows `4cc90c380` cover 13 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
+#### From the Sapphire to the Nocturne
+
+| Scene | First view | Second view |
+| --- | --- | --- |
+| Zora’s Fountain | [Ruto leans toward Link](tesseract-milestone3/Stills/classic-888sapphire-101.jpg) | [The Sapphire above his hands](tesseract-milestone3/Stills/classic-888sapphire-359.jpg) |
+| Desert Colossus | [The two sisters bank around the pillars](tesseract-milestone3/Stills/classic-888sand-94.jpg) | [Nabooru struggles in the vortex](tesseract-milestone3/Stills/classic-888sand-108.jpg) |
+| Lake Hylia | [Sheik by the water](tesseract-milestone3/Stills/classic-888lake-163.jpg) | [Link looks across the lake](tesseract-milestone3/Stills/classic-888lake-278.jpg) |
+| Requiem of Spirit | [The owl crosses the sky above Sheik](tesseract-milestone3/Stills/classic-888harp-89.jpg) | [Link plays on the steps](tesseract-milestone3/Stills/classic-888harp-278.jpg) |
+| Kakariko Village | [The shadow slips out of the well](tesseract-milestone3/Stills/classic-891well-272.jpg) | [It climbs the building across the lane](tesseract-milestone3/Stills/classic-891well-290.jpg) |
+| Nocturne of Shadow | [Sheik kneels beside Link](tesseract-milestone3/Stills/classic-891song-25.jpg) | [Link plays beside the well](tesseract-milestone3/Stills/classic-891song-400.jpg) |
+| Sacred Forest Meadow | [Saria on the stump](tesseract-milestone3/Stills/classic-891saria-76.jpg) | [Link answers on the ocarina](tesseract-milestone3/Stills/classic-891saria-302.jpg) |
+
+These seven scenes add 21 readable contexts on Windows `00c22174d`. They used the native cutscene setups with the campaign disabled. The two Kakariko scenes were opened separately. The owl in flight counts once. The separate perched owl and the interrupted castle collapse have no credit here.
 
 #### Classic contexts with no visible actor
 
