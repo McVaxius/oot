@@ -6,7 +6,11 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 
 **[Milestone 3 preview · v0.0.0.16](https://github.com/McVaxius/oot/releases/tag/v0.0.0.16)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.16/Ocarina-of-Tesseract-v0.0.0.16-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.16/Ocarina-of-Tesseract-v0.0.0.16-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**On the development branch** · The next two clips show work since v0.0.0.16.
+**On the development branch** · The next three clips show work since v0.0.0.16.
+
+**Focused Mark** · Watch the two blue arrows follow the Stalfos above its shield. They tell you which enemy Navi marked. [Compare all three forms and the new ward effect](docs/tesseract-plan-3.md#navis-mark-above-the-shield).
+
+[![Two cyan arrows bracket the Stalfos above its raised shield.](docs/tesseract-milestone3/Gameplay/focused-mark.webp)](docs/tesseract-milestone3/Gameplay/focused-mark.png)
 
 **Shield Counter** · When Link leads, Linkle can guard and answer a swing on her own. Watch her raise the shield, cut low and bring the sword back to guard. [Compare both heroes at both ages](docs/tesseract-plan-3.md#a-shield-in-front).
 

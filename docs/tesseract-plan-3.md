@@ -596,7 +596,7 @@ The following eight clips show the offensive part of Shield Counter and Knight�
 
 [Sixteen encounters with the same two Stalfos](tesseract-milestone3/04g-Navi-warnings-and-marks.mp4) compare the original fairy and the two earned appearances on Windows `75ad0d55a`. [Early Warning](tesseract-milestone3/Stills/04g-Navi-warnings-and-marks-m74nativeearly.png) and [Heavy Warning](tesseract-milestone3/Stills/04g-Navi-warnings-and-marks-m74glowheavy.png) appear while the enemy has its sword raised. Link can still take the hit. All three forms also identified the [weakness to ice](tesseract-milestone3/Stills/04g-Navi-warnings-and-marks-m74wingsinspect.png). Both earned forms showed [Forewarning](tesseract-milestone3/Stills/04g-Navi-warnings-and-marks-m74wingswarn.png).
 
-Focused Mark remains partial. The enemy turns pale, but the reticle overlaps Navi during the cast. Great Fairy Ward cost 6 Mana in each recording. The flight looks much like normal movement, and the shield is difficult to see. With Link as the only potential recipient, neither Wounded Ward nor Fairy Aegis spent Mana. Those attempts earned no credit.
+These early Focused Mark views were partial. [Later views](#navis-mark-above-the-shield) show the new marker and halo. The enemy turns pale, but the reticle overlaps Navi during the cast. Great Fairy Ward cost 6 Mana in each recording. The flight looks much like normal movement, and the shield is difficult to see. With Link as the only potential recipient, neither Wounded Ward nor Fairy Aegis spent Mana. Those attempts earned no credit.
 
 #### Fairy Aegis with a wounded ally
 
@@ -1984,6 +1984,32 @@ All three reels use Windows build `cb707c9f6`. The companions act on their gambi
 
 Both Windows saves on `cb707c9f6` retained 320 HP. Each Ruto spent 9 Mana across the encounter and earned 16 Power from one block. The fire hides the contact point. Adult Ruto’s hand effect fades just before she lowers her arms.
 
+#### Navi’s mark above the shield
+
+[Watch Focused Mark](tesseract-milestone3/10b-Focused-Mark.mp4) on the Stalfos. The two cyan arrowheads follow its head even when the shield covers its chest. Compare [native Navi](tesseract-milestone3/Stills/10b-Focused-Mark-m950native.png), [compact Navi](tesseract-milestone3/Stills/10b-Focused-Mark-m950glow.png) at 0:05.70 and [humanoid Navi](tesseract-milestone3/Stills/10b-Focused-Mark-m950wings.png) at 0:11.40.
+
+On the [Spirit Temple bridge](tesseract-milestone3/10c-Mark-on-the-Bridge.mp4) the arrows stay on the Anubis as it spits fire. Link still burns. Compare that with [Great Fairy Ward](tesseract-milestone3/10d-Great-Fairy-Ward.mp4). The cyan halo follows [Navi’s wings](tesseract-milestone3/Stills/10d-Great-Fairy-Ward-m945wingsgreat.png) and fades when the ward ends. Link is outside its reach in these views. Both casts cost 3 Mana and earned 0 Power.
+
+#### Saria hits two targets
+
+[Saria interrupts a sword swing](tesseract-milestone3/09z-Saria-Arrows.mp4), draws on two Fire Keese at 0:05.70 and fires Forest Volley at 0:11.40. Watch for the two flashes on the back wall. A third Keese crosses the foreground, so the third impact is uncertain.
+
+[Split Shot in the Water Temple](tesseract-milestone3/10h-Two-Tektites.mp4) has the clearer finish. The arrows fly to either side of Link. [Both Tektites spring up](tesseract-milestone3/Stills/10h-Two-Tektites-m951pair.png) and fall apart. Saria earns 12 Power for the volley.
+
+#### A spade and a greatblade
+
+[Watch Dampé’s second swing](tesseract-milestone3/10e-Down-with-the-Spade.mp4) in both takes. During Improved Attack he sweeps the spade across the shield. At 0:05.70 Finishing Strike starts. [The downswing ends in a flash](tesseract-milestone3/Stills/10e-Down-with-the-Spade-m947finish.png) and the Stalfos folds. The shield hides the blade and we cannot measure the finishing bonus here.
+
+[Mido and Biggoron brace](tesseract-milestone3/10f-Brace-and-Counter.mp4) against a Stalfos. Mido raises a bare hand. The round shield belongs to the enemy. At 0:05.70 Biggoron takes his place. He plants the greatblade upright, meets a sweep and answers the next one with a low cut. His 28 Power covers both Set Feet and Retaliation.
+
+[Three more replies](tesseract-milestone3/10a-Three-Replies.mp4) show Nabooru’s low riposte, young Linkle slipping under the sword and Nabooru stopping an Anubis fireball. The bright flash on Linkle’s right is Link taking a separate hit. In the final shot the fire and Link hide the return path, but the Anubis flashes red and Link keeps all 320 HP.
+
+#### Rauru and the green flame
+
+[Compare Radiant Shot and Dispelling Circle](tesseract-milestone3/10g-Green-Bubbles.mp4). Follow the dotted trail to the nearer Bubble. Its flame shrinks while the health bar stays full. At 0:05.70 watch the same flame go out, rekindle and go out again. The farther Bubble stays lit. In a separate 8.85-second visit with Rauru’s gambits off, the near flame stayed lit throughout. The footage shows a single guard breaking each time.
+
+These Windows recordings use `b83c3a617` except for Saria’s three opening shots, Three Replies and Great Fairy Ward. Those use the local development build labeled `2c3712bec+motion43` in [the combat records](tesseract-milestone3/combat.csv). Its ward effect matches the later build. The two Focused Mark clips use the later position above the shield.
+
 #### Back to shore at Lake Hylia
 
 [Watch the four swims](tesseract-milestone3/09g-Back-to-shore.mp4). Each lead runs into the water, changes to a swimming stroke, turns and climbs back onto the bank. Ruto and the Hyrule Guard stop following at swim depth. Both reappear as the lead returns to land.
@@ -2314,6 +2340,18 @@ These nine Classic views use prepared return points on Windows `00c22174d`. The 
 The camera pulls away from [the three Spiritual Stones](tesseract-milestone3/Stills/classic-929altar-0.jpg) in the Temple of Time. [Young Link](tesseract-milestone3/Stills/classic-929altar-64.jpg) comes into view as the camera returns to gameplay on the same scene layer. In [Zelda’s recollection](tesseract-milestone3/Stills/classic-929song-58.jpg), look for the outline of the closed door behind the altar. Over Gerudo Valley, [an owl spreads its wings](tesseract-milestone3/Stills/classic-901sun6-31.jpg) before the cut to the fortress. In a different shot, [four rocks move past the camera](tesseract-milestone3/Stills/classic-901sun5-2.jpg). The fifth remains outside the frame.
 
 These twelve Classic views on Windows `00c22174d` start at the individual sequences.
+
+#### The guard on the bridge
+
+The [gate guard in white](tesseract-milestone3/Stills/classic-965bridge-2.jpg) stands with her arms crossed. Compare the [night view](tesseract-milestone3/Stills/classic-965bridgenight-9.jpg). The [patrol by the torch](tesseract-milestone3/Stills/classic-959north-19.jpg) and the [guard by the canyon wall](tesseract-milestone3/Stills/classic-959gate-24.jpg) carry their polearms at different angles.
+
+In Kokiri Forest, [Fado](tesseract-milestone3/Stills/classic-960stump-11.jpg) blinks on the stump and [Saria](tesseract-milestone3/Stills/classic-960friendnight-2.jpg) waits near the ladder at night. The [Happy Mask Shop customer](tesseract-milestone3/Stills/classic-954guestkid-13.jpg) appears before the guard sees Zelda’s letter. In the grave [Dampé opens his greeting](tesseract-milestone3/Stills/classic-955ghostadult-20.jpg). Each interior has four views across the two ages and both times of day.
+
+These 17 Classic views use prepared entrances and saves on Windows `b83c3a617`. They verify who appears in the scene. They do not establish ordinary story access to every combination.
+
+#### Three greetings from the owl
+
+In the Lost Woods, compare the [first call](tesseract-milestone3/Stills/classic-970owl-8.jpg) with the [question about Saria’s Song](tesseract-milestone3/Stills/classic-970songnight-36.jpg) in a different clearing. At Zora’s River the camera moves from [Link looking up](tesseract-milestone3/Stills/classic-971river-5.jpg) to [the owl calling him over](tesseract-milestone3/Stills/classic-971river-16.jpg). All three greetings appeared by day and at night on Windows `b83c3a617`, using prepared saves.
 
 #### Why some catalog entries stay unseen
 
