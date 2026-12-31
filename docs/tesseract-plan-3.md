@@ -1872,6 +1872,45 @@ The axe meets the heavy-hit threshold. The pillar hides its first contact, and t
 
 Sun Mirror was the only enabled gambit. Nabooru started with 100 Power and the save recorded 16 after the Burst and block. This checks a close attack. A reflected projectile still needs a separate demonstration.
 
+#### Back to shore at Lake Hylia
+
+[Watch the four swims](tesseract-milestone3/09g-Back-to-shore.mp4). Each lead runs into the water, changes to a swimming stroke, turns and climbs back onto the bank. Ruto and the Hyrule Guard stop following at swim depth. Both reappear as the lead returns to land.
+
+| Start | Return to shore |
+| --- | --- |
+| 0:00 | [Young Link](tesseract-milestone3/Stills/09g-Back-to-shore-m867young.png) |
+| 0:15.5 | [Young Linkle](tesseract-milestone3/Stills/09g-Back-to-shore-m867braids.png) |
+| 0:34 | [Adult Link](tesseract-milestone3/Stills/09g-Back-to-shore-m867link.png) |
+| 0:53.5 | [Adult Linkle](tesseract-milestone3/Stills/09g-Back-to-shore-m867linkle.png) |
+
+All four visits used the raised lake and a prepared return point on Windows `8e7ca7770`. The camera follows the lead from behind on entry and faces the lead on the way back. The water hides most of the leg movement. Both allies had their gambits off. All four save files stayed unchanged.
+
+#### A fist and a fin
+
+[Watch two more Quick Strikes](tesseract-milestone3/09f-Fist-and-fin.mp4) in the Spirit Temple. [Medigoron](tesseract-milestone3/Stills/09f-Fist-and-fin-m859stone.png) steps in and drives his arm forward. The Stalfos snaps its head back. At 0:06 the [diving instructor](tesseract-milestone3/Stills/09f-Fist-and-fin-m859fin.png) sweeps a fin toward the same kind of opponent. The Stalfos flashes red, then both fighters recover.
+
+The isolated saves show 12 Power for Medigoron and 24 for the instructor. The angle keeps the Stalfos in view through both reactions. Adult Epona still loses her front feet below the edge of the picture in this fight.
+
+#### Five foal attacks in the Water Temple
+
+[Watch young Epona from the side](tesseract-milestone3/09e-Five-foal-attacks.mp4). The closer camera behind Link hid the opening motion. Starting across the landing keeps the Tektite and both pairs of legs in view.
+
+| Time | Gambit | What to watch |
+| --- | --- | --- |
+| 0:00 | [Opening Strike](tesseract-milestone3/Stills/09e-Five-foal-attacks-m858open.png) | The foal stretches both front legs forward, lands and trots away. |
+| 0:06 | [Coordinated Strike](tesseract-milestone3/Stills/09e-Five-foal-attacks-m852pair.png) | Link holds a lock. The foal braces, the bar empties and the Tektite falls apart. |
+| 0:11 | [Extended Reach](tesseract-milestone3/Stills/09e-Five-foal-attacks-m858reach.png) | The Tektite flashes red, survives the first hit and jumps again. |
+| 0:17 | [Mastered Attack](tesseract-milestone3/Stills/09e-Five-foal-attacks-m858master.png) | Look for the turn, the hind legs extending together and the return to all fours. |
+| 0:23 | [Finishing Strike](tesseract-milestone3/Stills/09e-Five-foal-attacks-m858finish.png) | The front legs extend and the Tektite breaks apart as the foal recovers. |
+
+Each Windows `8e7ca7770` save had one enabled gambit and eight empty equipment slots. Extended Reach earned 24 Power across the fight. Each other visit earned 12. Only Coordinated Strike gives a clear bar reading. The footage leaves the reach limit and the low-health bonus unmeasured.
+
+#### Quick Strikes in the Spirit Temple
+
+[Compare the two Quick Strikes](tesseract-milestone3/09d-Quick-Strikes.mp4). [Fado](tesseract-milestone3/Stills/09d-Quick-Strikes-m853fado.png) crouches, raises both hands and reaches forward. The Stalfos flashes and she straightens. At 0:06 the [Wandering Poe](tesseract-milestone3/Stills/09d-Quick-Strikes-m854poe.png) swings its lantern down, the skull snaps back and the Poe settles into a hover.
+
+Each ally had one enabled gambit. The saves on Windows `8e7ca7770` show Fado gained 36 Power and the Poe gained 24 across their respective fights. The first cast is visible in each clip. The later shots and individual damage amounts are harder to distinguish.
+
 #### One lock and four Coordinated Strikes
 
 [Watch the four gambits at the lake](tesseract-milestone3/09c-Lock-and-strike.mp4). Link holds an ordinary target lock. Each ally has one enabled rule for Coordinated Strike on the leader’s target. All eight equipment slots are empty.
@@ -2063,6 +2102,33 @@ These 25 views on Windows `8e7ca7770` cover 16 additional placements. The [story
 The [lower recess](tesseract-milestone3/Stills/classic-847nookadult-5.jpg) shows the gold spider at both adult hours and [above young Link at night](tesseract-milestone3/Stills/classic-847nooknight-11.jpg). The child daytime view remains blocked. Two more cling to the [lower](tesseract-milestone3/Stills/classic-846silveradultnight-1.jpg) and [upper](tesseract-milestone3/Stills/classic-846summitadultnight-1.jpg) boulder sites. These visits started with the relevant obstacles already removed.
 
 At the Fortress the camera looks up from [the parapet](tesseract-milestone3/Stills/classic-848roofadultnight-5.jpg) and [the crates beside the target](tesseract-milestone3/Stills/classic-848rangeadultnight-6.jpg). At the Desert Colossus the [side view below the palm leaves](tesseract-milestone3/Stills/classic-848palmadultnight-12.jpg) shows the white jaws and the shell. These 14 observations use Windows build `8e7ca7770`.
+
+#### The six Sages after the seals break
+
+Adult Link used Farore’s Wind to return to each seal room and fired a Light Arrow at the sphere. The camera then turned to the room’s Sage. Watch Ruto spread her fins, Darunia raise his fists and Nabooru cross her bracers. Each row shows the same character on two adult entries.
+
+| Trial | Sage | Day | Night |
+| --- | --- | --- | --- |
+| Water | Ruto | [First](tesseract-milestone3/Stills/classic-861awateradult-30.jpg) · [Second](tesseract-milestone3/Stills/classic-861awateradult-60.jpg) | [First](tesseract-milestone3/Stills/classic-861bwateradultnight-30.jpg) · [Second](tesseract-milestone3/Stills/classic-861bwateradultnight-60.jpg) |
+| Forest | Saria | [First](tesseract-milestone3/Stills/classic-863forestadult-32.jpg) · [Second](tesseract-milestone3/Stills/classic-863forestadult-63.jpg) | [First](tesseract-milestone3/Stills/classic-863forestadultnight-32.jpg) · [Second](tesseract-milestone3/Stills/classic-863forestadultnight-63.jpg) |
+| Light | Rauru | [First](tesseract-milestone3/Stills/classic-863lightadult-32.jpg) · [Second](tesseract-milestone3/Stills/classic-863lightadult-60.jpg) | [First](tesseract-milestone3/Stills/classic-863lightadultnight-32.jpg) · [Second](tesseract-milestone3/Stills/classic-863lightadultnight-60.jpg) |
+| Shadow | Impa | [First](tesseract-milestone3/Stills/classic-864shadowadult-33.jpg) · [Second](tesseract-milestone3/Stills/classic-864shadowadult-64.jpg) | [First](tesseract-milestone3/Stills/classic-864shadowadultnight-33.jpg) · [Second](tesseract-milestone3/Stills/classic-864shadowadultnight-64.jpg) |
+| Fire | Darunia | [First](tesseract-milestone3/Stills/classic-864fireadult-31.jpg) · [Second](tesseract-milestone3/Stills/classic-864fireadult-32.jpg) | [First](tesseract-milestone3/Stills/classic-864fireadultnight-31.jpg) · [Second](tesseract-milestone3/Stills/classic-864fireadultnight-32.jpg) |
+| Spirit | Nabooru | [First](tesseract-milestone3/Stills/classic-865spiritadult-31.jpg) · [Second](tesseract-milestone3/Stills/classic-865spiritadult-32.jpg) | [First](tesseract-milestone3/Stills/classic-865spiritadultnight-31.jpg) · [Second](tesseract-milestone3/Stills/classic-865spiritadultnight-32.jpg) |
+
+The twelve scenes count the Sage in the seal room. Each return point was prepared separately. These shots leave the routes through the trials, the children’s entries and the tower barrier sequence open.
+
+In the Chamber of the Sages, [Saria names herself as the Forest Sage](tesseract-milestone3/Stills/classic-862sariaadult-58.jpg). The [closer view](tesseract-milestone3/Stills/classic-862sarianight-115.jpg) shows her face and hands. Four prepared visits select the Forest award directly.
+
+Two more scenes use the first cutscene layer. [Young Link watches](tesseract-milestone3/Stills/classic-866opening-3.jpg) as [Darunia dances](tesseract-milestone3/Stills/classic-866opening-27.jpg). Outside the castle, [Rauru calls to adult Link](tesseract-milestone3/Stills/classic-866lights-9.jpg) and [colored lights gather](tesseract-milestone3/Stills/classic-866lights-63.jpg). The direct entry puts Link on the outer approach. These four observations cover the characters and the shower of lights. The visit leaves the ordinary bridge trigger unverified.
+
+#### Ganon and the six outer blocks
+
+After the transformation, Ganon [raises his swords](tesseract-milestone3/Stills/classic-860arena-269.jpg), then [lowers them as he advances](tesseract-milestone3/Stills/classic-860arenaadult-276.jpg). The [right edge during lightning](tesseract-milestone3/Stills/classic-860arena-280.jpg) reveals the fan pattern on the low angled slab. The [closer pillar](tesseract-milestone3/Stills/classic-860arenaadult-332.jpg) has narrow teeth across the top.
+
+In the [wide view](tesseract-milestone3/Stills/classic-860arenaadult-294.jpg), a sloping block stands on the left. Two taller pillars rise behind it and across the floor to the right. The [shorter distant post](tesseract-milestone3/Stills/classic-860arena-312.jpg) stands between Ganon and the striped face at the right edge.
+
+These 28 views on Windows `8e7ca7770` cover Ganon and room actors 20–25 on four prepared entries. The clock resets in the arena. The child entries show how the scene renders. They do not establish story access. Actor 9 from the earlier mound remains difficult to distinguish from the flying debris.
 
 #### The arena before the rise
 
