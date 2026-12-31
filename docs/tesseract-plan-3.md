@@ -2033,6 +2033,18 @@ At 0:06 compact Navi dips toward Link’s hands. [Wounded Ward](tesseract-milest
 
 These Windows recordings use `b83c3a617`. The six newly readable actions count once each.
 
+#### Two rebounds and an opening
+
+[Forest Temple · 11 seconds](tesseract-milestone3/10n-Two-shield-bounces.mp4). [Adult Link](tesseract-milestone3/Stills/10n-Two-shield-bounces-m1013march.png) and [young Linkle](tesseract-milestone3/Stills/10n-Two-shield-bounces-m1013marchkid.png) both catch the shield twice. A red body hit falls between the rebounds. The second rebound leaves the Stalfos blue and still.
+
+[Spirit Temple · 11 seconds](tesseract-milestone3/10o-The-second-bounce.mp4). This side view separates the stun from the damage. [Link’s cut](tesseract-milestone3/Stills/10o-The-second-bounce-m1018step.png) lands after the blue tint clears. [Linkle triggers two stuns](tesseract-milestone3/Stills/10o-The-second-bounce-m1018stepkid.png) and the bar stays full. The two locations show the same two Shield-break Combos, counted once per lead.
+
+[Fire Temple vault · 11 seconds](tesseract-milestone3/10p-Guardians-of-the-vault.mp4). The [Business Scrub](tesseract-milestone3/Stills/10p-Guardians-of-the-vault-m1021scrub.png) dips and springs up. The [Poe Collector](tesseract-milestone3/Stills/10p-Guardians-of-the-vault-m1021poe.png) raises his stick and points. Each guardian recoils in red. The saves show 36 Power apiece. Leaves and flashes obscure parts of the shots, and the enemy health bar is out of view. All 59 level 10 actions now have a readable result.
+
+[Guard Follow-up · 11 seconds](tesseract-milestone3/10q-Past-the-hammer.mp4). Adult Linkle’s [level 54 swing](tesseract-milestone3/Stills/10q-Past-the-hammer-m1025left54.png) falls short. At level 55 she [steps past Darunia](tesseract-milestone3/Stills/10q-Past-the-hammer-m1025left55.png) after his hammer breaks the guard. Her cut takes the bar from about 70% to 20% and she settles into guard. The miss in the first view leaves the damage bonus unmeasured.
+
+These four Windows recordings on `b83c3a617` add five distinct actions.
+
 #### Back to shore at Lake Hylia
 
 [Watch the four swims](tesseract-milestone3/09g-Back-to-shore.mp4). Each lead runs into the water, changes to a swimming stroke, turns and climbs back onto the bank. Ruto and the Hyrule Guard stop following at swim depth. Both reappear as the lead returns to land.
@@ -2396,6 +2408,12 @@ Windows `b83c3a617` adds 17 Classic appearances from separate prepared saves. Th
 Inside Jabu-Jabu, there are two spiders on the [ribbed red walls](tesseract-milestone3/Stills/classic-989shelf-2.jpg). [The nearer one](tesseract-milestone3/Stills/classic-990wall-7.jpg) turns above the shelf. At the Bottom of the Well, look [above the ledge](tesseract-milestone3/Stills/classic-992crypt-10.jpg) and [above the chest](tesseract-milestone3/Stills/classic-1005wallnight-5.jpg) before the Like Like reaches Link.
 
 The [path outside Ganon’s Castle](tesseract-milestone3/Stills/classic-1003cliff-7.jpg) has its own evening clock. Both arrival layers show the same spider. In the [Bombchu Shop](tesseract-milestone3/Stills/classic-1004shop-5.jpg) the owner raises his hand and [turns to Link](tesseract-milestone3/Stills/classic-1004shop-8.jpg). These prepared Classic visits on Windows `b83c3a617` add 21 views. They establish how the actors look in those setups. They do not establish ordinary story access for every age and time.
+
+#### Zelda’s letter and the lights over the ranch
+
+[Zelda offers the letter](tesseract-milestone3/Stills/classic-1016garden-14.jpg) in the courtyard. At night [the bowling attendant looks up](tesseract-milestone3/Stills/classic-1015counterhousenight-30.jpg), [the man in green stands by the stove](tesseract-milestone3/Stills/classic-1015greennight-13.jpg) and [a Kokiri turns on Saria’s rug](tesseract-milestone3/Stills/classic-1022sarianight-12.jpg). The carpenter talks to young Link in the potion shop by [day](tesseract-milestone3/Stills/classic-1022customer-32.jpg) and [night](tesseract-milestone3/Stills/classic-1022customernight-32.jpg). These prepared visits show the characters inside. The nighttime shop entrance remains untested.
+
+During the closing celebration, [three points of light](tesseract-milestone3/Stills/classic-1029comets-96.jpg) separate into [red, violet and orange trails](tesseract-milestone3/Stills/classic-1029comets-102.jpg). They count as three light effects. No rider or body is distinguishable. Together these prepared Classic views on Windows `b83c3a617` add nine contexts.
 
 #### Why some catalog entries stay unseen
 
