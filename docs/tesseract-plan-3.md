@@ -1969,6 +1969,29 @@ In the ending, [Zelda turns from the window](tesseract-milestone3/Stills/classic
 
 The 16 new views on Windows `4cc90c380` cover 16 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
 
+#### Around the ranch bonfire
+
+The [wide view](tesseract-milestone3/Stills/classic-ranch-fire-585-17.jpg) separates the two small Gorons at the far left, three Zoras, two Kokiri girls and the shell of the dancer nearest the camera. The [close view](tesseract-milestone3/Stills/classic-ranch-fire-585-8.jpg) also shows the face of a Goron below Talon. The camera crops his body.
+
+Under Guru-Guru, [two girls dance beside the fence](tesseract-milestone3/Stills/classic-ranch-crowd-585-17.jpg). [Across the fire](tesseract-milestone3/Stills/classic-ranch-watch-586-40.jpg), one Goron waves and another claps, with two more dancers in the distance. Other cuts show the [Bombchu shopkeeper](tesseract-milestone3/Stills/classic-ranch-watch-586-5.jpg), a [Goron beside the Cucco Lady](tesseract-milestone3/Stills/classic-ranch-watch-586-12.jpg) and [green and blue trails overhead](tesseract-milestone3/Stills/classic-ranch-sky-585-65.jpg). The three Cuccos share one starting position. The footage cannot reliably identify each bird, so their entries remain open.
+
+The 19 new views on Windows `f7bc858b7` cover 19 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
+#### Scene layers and stock arrivals
+
+The [entrance table](../soh/include/tables/entrance_table.h) and [layer selection](../soh/src/code/z_play.c#L432) route 180 catalog entries to another scene under ordinary play. For example, an adult approaching the Market reaches the ruins. The same door at another time can lead to a different scene. The 180 entries are separate from the [127 actors with no visible draw](#classic-contexts-with-no-visible-actor).
+
+| Catalog scene | Layers without a matching stock arrival | Entries |
+| --- | --- | ---: |
+| Market day and night | Day 1–3, night 0, 2, 3 | 93 |
+| Market entrance day and night | Day 1–3, night 0, 2, 3 | 9 |
+| Hyrule Castle and outside Ganon’s Castle | Castle 2–3, exterior 0–1 | 32 |
+| Courtyard patrols | Day 1 and 3, night 0 and 2 | 24 |
+| Back alleys | Day 1 and 3, night 0 and 2 | 16 |
+| Temple of Time exterior at night | 0, 2, 3 | 6 |
+
+Inside Ganon’s Castle, the catalog repeats 15 placements on each of layers 4–10. The [trial orb](../soh/src/overlays/actors/ovl_Demo_Kekkai/z_demo_kekkai.c#L247) starts the sage scene in the loaded room. The [completion commands](../soh/src/code/z_demo.c#L1220) return through ordinary entrances. The 105 repeated entries still count toward 2,540, with no credit for seeing the corresponding sage on an ordinary layer. A staged visit and a normal route are different checks.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
