@@ -2021,6 +2021,18 @@ Two gambits in the Spirit Temple on Windows `b83c3a617` show the motion at norma
 | [Impa · Clean Landing](tesseract-milestone3/10i-Clean-Landing.mp4) | Follow [both feet](tesseract-milestone3/Stills/10i-Clean-Landing-m973clean.png) as she steps right, cuts across the shield and straightens. The Stalfos loses health. The view does not measure the mastery timing bonus. |
 | [Humanoid Navi · Fairy Aegis](tesseract-milestone3/10j-Fairy-Aegis.mp4) | Navi dips, then rises through a trail of stars. [Blue light surrounds Link](tesseract-milestone3/Stills/10j-Fairy-Aegis-m966wingsaegis.png) and returns after a hit. The save shows 8 Mana spent. The amount absorbed remains unverified. |
 
+#### Turning the Stalfos away from Link
+
+[Watch the diversion and two replies · 17 seconds](tesseract-milestone3/10k-Drawing-the-sword.mp4). In the Spirit Temple, [Sheik raises her hands](tesseract-milestone3/Stills/10k-Drawing-the-sword-m996smoke.png) and the Stalfos swings to Link’s right. Two diversions earned 32 Power. At 0:06 [young Zelda brings up her bow](tesseract-milestone3/Stills/10k-Drawing-the-sword-m996needle.png). The Stalfos recoils in red and Zelda switches back to her short blade. The sword arc hides the arrow in flight. In the last exchange Link’s shield hides Sheik’s counter.
+
+[Watch the second angle and both wards · 17 seconds](tesseract-milestone3/10l-A-crescent-of-stars.mp4). The closer angle shows [Sheik’s blade against the red recoil](tesseract-milestone3/Stills/10l-A-crescent-of-stars-m999faint.png). The long white arc is the enemy’s swing. Zelda’s Needle Follow-up and Sheik’s Feint Strike each finished at 28 Power. The enemy bar appears after the strike, so these views do not establish the damage bonus.
+
+At 0:06 compact Navi dips toward Link’s hands. [Wounded Ward](tesseract-milestone3/Stills/10l-A-crescent-of-stars-m1001hallwound.png) leaves a crescent of stars over his cap. [Fairy Aegis](tesseract-milestone3/Stills/10l-A-crescent-of-stars-m1001hallward.png) has the same motion, with part of the return behind the Stalfos. The saves show 3 and 8 Mana spent respectively. The amount absorbed remains unmeasured.
+
+[Impa at the tower gate · 11 seconds](tesseract-milestone3/10m-A-step-to-the-left.mp4). Follow Impa against the bars after her first flank cut. She [springs left](tesseract-milestone3/Stills/10m-A-step-to-the-left-m998pivot.png) as the Dinolfos hits Link, turns and comes back in. Its health stays level during Hover Pivot. The second take shows [one cut](tesseract-milestone3/Stills/10m-A-step-to-the-left-m998cut.png) and one drop on the bar. Twin Intercept still needs a second hit on that same enemy.
+
+These Windows recordings use `b83c3a617`. The six newly readable actions count once each.
+
 #### Back to shore at Lake Hylia
 
 [Watch the four swims](tesseract-milestone3/09g-Back-to-shore.mp4). Each lead runs into the water, changes to a swimming stroke, turns and climbs back onto the bank. Ruto and the Hyrule Guard stop following at swim depth. Both reappear as the lead returns to land.
@@ -2377,6 +2389,14 @@ Windows `b83c3a617` adds 17 Classic appearances from separate prepared saves. Th
 | Goron City, adult Link | [Darunia’s son](tesseract-milestone3/Stills/classic-981son-4.jpg) | [Close view](tesseract-milestone3/Stills/classic-981sonnight-14.jpg) |
 | Death Mountain Trail | [Small rolling Goron](tesseract-milestone3/Stills/classic-982trail-0.jpg) | [By the door](tesseract-milestone3/Stills/classic-982trailnight-4.jpg) |
 
+#### Above the waterline
+
+[Look up from the whirlpool](tesseract-milestone3/Stills/classic-994vortexadult-1.jpg) to see a Gold Skulltula against the wall. [The closer angle](tesseract-milestone3/Stills/classic-994vortexadult-12.jpg) separates its legs from the dark stone. Elsewhere in the Water Temple, [falling water](tesseract-milestone3/Stills/classic-989spray-7.jpg) softens the outline.
+
+Inside Jabu-Jabu, there are two spiders on the [ribbed red walls](tesseract-milestone3/Stills/classic-989shelf-2.jpg). [The nearer one](tesseract-milestone3/Stills/classic-990wall-7.jpg) turns above the shelf. At the Bottom of the Well, look [above the ledge](tesseract-milestone3/Stills/classic-992crypt-10.jpg) and [above the chest](tesseract-milestone3/Stills/classic-1005wallnight-5.jpg) before the Like Like reaches Link.
+
+The [path outside Ganon’s Castle](tesseract-milestone3/Stills/classic-1003cliff-7.jpg) has its own evening clock. Both arrival layers show the same spider. In the [Bombchu Shop](tesseract-milestone3/Stills/classic-1004shop-5.jpg) the owner raises his hand and [turns to Link](tesseract-milestone3/Stills/classic-1004shop-8.jpg). These prepared Classic visits on Windows `b83c3a617` add 21 views. They establish how the actors look in those setups. They do not establish ordinary story access for every age and time.
+
 #### Why some catalog entries stay unseen
 
 The original 2,540 contexts include placements the engine skips. We keep those entries in the total and count only visible subjects. The following 58 are separate from the 150 absent draws, 180 entrance substitutions and 22 daytime and travel restrictions above.
@@ -2390,6 +2410,21 @@ The original 2,540 contexts include placements the engine skips. We keep those e
 | Zelda on the first Light Arrows visit | 1 | Layer 12 supplies Sheik’s cue. [Zelda](../soh/src/overlays/actors/ovl_En_Zl2/z_en_zl2.c#L917) in room 1 index 3 needs a different cue and remains invisible. |
 
 Another 136 unobserved entries reuse the base scene and room data through [alternate header selection](../soh/soh/z_scene_otr.cpp#L337). They span Spirit Temple (30), Lon Lon Ranch (28), Market Day (20), Hyrule Castle (16), Zora’s Domain (11), Temple of Time (10), Death Mountain Trail (10), Hyrule Field (5), Shooting Gallery (4) and Zora’s Fountain (2). Together with the castle’s 105 rows, that makes 241 repeated placements. A different script can still change the view. Each needs its own evidence.
+
+#### Clocks, shop doors and cutscene cues
+
+These **32 additional contexts** remain in the original catalog. The first 21 lack a visible actor in the indicated setup. The last 11 lack an ordinary route into the shop for that age or hour. Each row below is separate from the earlier 410 exclusions.
+
+| Location | Contexts | What prevents a view |
+| --- | ---: | --- |
+| Gold Skulltulas on stopped clocks | 5 | The [spider shrinks out of sight by day](../soh/src/overlays/actors/ovl_En_Sw/z_en_sw.c#L543). Changing to night with Sun’s Song reloads the scene on another layer. The affected room/index pairs are Kokiri Forest 0/30 on layer 0, then Sacred Forest Meadow 0/14, Zora’s Domain 1/7, Zora’s Fountain 0/47 and Lost Woods 6/1 on layer 2. |
+| Bazaar Goron | 2 | The [Goron initializer](../soh/src/overlays/actors/ovl_En_Go2/z_en_go2.c#L1580) removes room 0 index 2 on both adult layers. The earlier age check covered the other customer at index 3. |
+| Link’s house | 2 | The [cow from Malon’s race](../soh/src/overlays/actors/ovl_En_Cow/z_en_cow.c#L123) appears only for an adult who has won the race. Room 0 index 1 is absent on child layers 0 and 1. |
+| Chamber of the Sages | 4 | Layer 5 supplies cues for Rauru and Link. Saria, Darunia, Ruto and the light at room 0 indices 0, 1, 3 and 4 remain hidden. The layer 6 player already counts among the mode-zero starts. |
+| Spirit Temple boss introduction | 8 | Layer 4 omits the [armor cues](../soh/src/overlays/actors/ovl_Demo_Ik/z_demo_ik.c#L359) and Nabooru’s appearance in room 1, indices 8–15. The defeat uses different cues. Its missing armor view stays open. |
+| Market interiors | 11 | The ruins have no usable doors to five shops on either adult layer. These are the Bombchu Shop, Happy Mask Shop and Market Potion Shop (index 0), Bowling Alley (1) and Treasure Chest Game (2), all in room 0. The child daytime door to the Treasure Chest Game is [closed](../soh/src/overlays/actors/ovl_En_Door/z_en_door.c#L150). |
+
+On maps with a running clock the same layer can persist into night. Those daytime arrivals still need a visit. The daytime Bombchu Shop view above uses a prepared indoor start.
 
 #### Reproduce the counts
 
