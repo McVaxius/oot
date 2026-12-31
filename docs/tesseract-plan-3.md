@@ -1960,6 +1960,24 @@ Each ally used **Interrupt → Nearest → Shield Counter** on their own. Each r
 
 [Three replies to a Stalfos](tesseract-milestone3/09u-Against-the-Stalfos.mp4) on `cb707c9f6`. The [foal’s forelegs](tesseract-milestone3/Stills/09u-Against-the-Stalfos-m918foal.png) now show clearly from the side. She dips, reaches forward and settles as the skeleton recoils. This angle resolves the [earlier blocked view](#eponas-quick-strike). At 0:05.70 [young Link](tesseract-milestone3/Stills/09u-Against-the-Stalfos-m918boy.png) holds his sword high and pivots under the swing before cutting low. At 0:11.40 [young Linkle](tesseract-milestone3/Stills/09u-Against-the-Stalfos-m918girl.png) makes the cut, but her step blends into the swing. That view remains partial.
 
+#### Ruto stops the jump
+
+[Watch Ruto in the Water Temple](tesseract-milestone3/09v-Ruto-in-the-Water-Temple.mp4). The Blue Tektite hangs in midair after [young Ruto](tesseract-milestone3/Stills/09v-Ruto-in-the-Water-Temple-m922child.png) and [adult Ruto](tesseract-milestone3/Stills/09v-Ruto-in-the-Water-Temple-m922adult.png) lift their hands. Long Tether leaves its health bar full at both ages. The projectile trail is faint. The hold is easier to see than the trail.
+
+At 0:11.40, watch the same bar through [Water Follow-up](tesseract-milestone3/Stills/09v-Ruto-in-the-Water-Temple-m922follow.png). The first flash leaves it full. The second takes it to about a quarter. Adult Ruto gained 12 Power and spent 3 Mana. The target survived.
+
+#### Knight counters at both ages
+
+[Compare the seven replies](tesseract-milestone3/09w-Knight-Counters.mp4). The first four show Knight’s Counter with adult Linkle, adult Link, young Linkle and young Link. Look for the [raised shield](tesseract-milestone3/Stills/09w-Knight-Counters-m924lady.png), the low sword cut and the red flash on the Stalfos. The sword stays out as the fighter regains balance.
+
+At 0:22.80, Knight’s Recovery repeats the move with [adult Link](tesseract-milestone3/Stills/09w-Knight-Counters-m924man.png), young Linkle and young Link. The lead takes a separate hit. These clips show the stance after impact. Timing the next available counter would need a second opening.
+
+#### Three openings against a shield
+
+[Watch the three attacks](tesseract-milestone3/09x-Three-Openings.mp4). [Young Link](tesseract-milestone3/Stills/09x-Three-Openings-m925combo.png) comes up for a second swing after the shield flash. Sparks fly near the edge of the frame and he earns 20 Power. The earlier [Shield-break Combo view](tesseract-milestone3/04f-Opposite-hero-counters.mp4#t=11.4) shows the Stalfos turn blue. At 0:05.70 [Mido](tesseract-milestone3/Stills/09x-Three-Openings-m925mido.png) raises his fists, strikes down and puts his hands back on his hips. At 0:11.40 the [Rolling Goron](tesseract-milestone3/Stills/09x-Three-Openings-m925roll.png) bounces off the shield before his next swing hits the body.
+
+All three reels use Windows build `cb707c9f6`. The companions act on their gambits. Power totals cover the saved encounter.
+
 #### Back to shore at Lake Hylia
 
 [Watch the four swims](tesseract-milestone3/09g-Back-to-shore.mp4). Each lead runs into the water, changes to a swimming stroke, turns and climbs back onto the bank. Ruto and the Hyrule Guard stop following at swim depth. Both reappear as the lead returns to land.
@@ -2276,6 +2294,12 @@ The Spirit Temple defeat scene on `00c22174d` starts after the intact suit has d
 Look up from the ledge at the [gold shell high in the vines](tesseract-milestone3/Stills/classic-904treekid-4.jpg) in the Forest Temple entrance. The [white skull in the courtyard](tesseract-milestone3/Stills/classic-905ledgeadultnight-2.jpg) stands out above a railing in room 7. In the Fire Temple, look for [silver spikes beside the carved band](tesseract-milestone3/Stills/classic-906fireadult-2.jpg) in room 8.
 
 The first-person views on `00c22174d` cover both ages by day and at night. Each room entry has two frames in the [story ledger](tesseract-milestone3/story.csv). The prepared return points test visibility at each placement. They do not establish a normal route to each ledge at both ages.
+
+#### Looking past the stonework
+
+In the Spirit Temple, look [up through the arch](tesseract-milestone3/Stills/classic-907sunadult-3.jpg) in room 13 and [down over the ledge](tesseract-milestone3/Stills/classic-908sandkidnight-4.jpg) in room 4. The gold bodies and striped legs are visible at both ages by day and at night. In the Forest Temple, the [camera clears the railing](tesseract-milestone3/Stills/classic-912grovekid-3.jpg) in room 2 as young Link looks up in daylight.
+
+These nine Classic views use prepared return points on Windows `00c22174d`. The views at the well and in Jabu-Jabu’s Belly did not show enough of the intended targets to count.
 
 #### Why some catalog entries stay unseen
 
