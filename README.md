@@ -6,7 +6,11 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 
 **[Milestone 3 preview · v0.0.0.14](https://github.com/McVaxius/oot/releases/tag/v0.0.0.14)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.14/Ocarina-of-Tesseract-v0.0.0.14-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.14/Ocarina-of-Tesseract-v0.0.0.14-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**New in this preview** · During a dive, the party’s warning moves clear of the Stinger’s name and poison effect. Watch Granny cast an antidote as Link falls. [Compare the lettering before and after](docs/tesseract-plan-3.md#the-warning-during-a-dive).
+**Guard signals** · The Hyrule Guard’s gambit protects Ruto from a hit. Watch the blue V open around her during Castle Watch. The Freezard can still hit her again. [Compare who gets cover](docs/tesseract-plan-3.md#who-gets-the-guard).
+
+[![The Hyrule Guard braces against the ice as blue lights fan out around Ruto.](docs/tesseract-milestone3/Gameplay/guard-cover.webp)](docs/tesseract-plan-3.md#who-gets-the-guard)
+
+**Combat warnings** · During a dive, the party’s warning moves clear of the Stinger’s name and poison effect. Watch Granny cast an antidote as Link falls. [Compare the lettering before and after](docs/tesseract-plan-3.md#the-warning-during-a-dive).
 
 [![Granny warns Link about the next dive, then green lights travel from her hand to him.](docs/tesseract-milestone3/Gameplay/stinger-warning.webp)](docs/tesseract-plan-3.md#the-warning-during-a-dive)
 

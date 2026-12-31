@@ -1848,6 +1848,24 @@ The 32 new views on Windows `4cc90c380` cover 8 additional placements. See the [
 
 The last two visits deliberately leave time for the ally to move clear of Link before the first hit. Both show a full refill followed by more damage. The Windows saves on `4cc90c380` confirm one emptied bottle and 16 Power gained in each visit. Link finished at 320 health with Rauru and 302 in each of the other two visits.
 
+#### Who gets the guard
+
+[Watch Caster Cover before the change](tesseract-milestone3/08u-Guard-before-cover.mp4), then [compare Ruto and the Diving Instructor](tesseract-milestone3/08v-Guard-cover.mp4). On Windows `4cc90c380`, the Guard earned 28 Power beside Ruto, but a low flash left the recipient unclear. On `8e7ca7770`, watch for the stars around the fighter who received the block.
+
+| Gambit | What to watch in the Ice Cavern |
+| --- | --- |
+| Caster Cover | The Guard sweeps the spear and [gold lights surround Ruto](tesseract-milestone3/Stills/08v-Guard-cover-m816ruto.png). He earns 28 Power. The [Diving Instructor](tesseract-milestone3/Stills/08v-Guard-cover-m816diver.png) carries the same spear but is outside the caster role. The Guard earns zero. |
+| Improved Brace and Mastered Brace | At 0:11 and 0:17 the Guard sets his feet and turns through the sweep. [Both ranks](tesseract-milestone3/Stills/08v-Guard-cover-m817g1.png) earn 28 Power beside Ruto. These views leave the maximum duration untested. |
+| Castle Watch | At 0:23 [a blue V opens around Ruto](tesseract-milestone3/Gameplay/guard-cover.webp). At 0:29 [the Instructor gets no such signal](tesseract-milestone3/Stills/08v-Guard-cover-m815diver.png). The Guard spends all 100 Power in both fights. |
+
+The Freezard keeps breathing after the first block. The protected fighter can still take damage. In [five more automatic Bursts](tesseract-milestone3/08w-Five-guard-Bursts.mp4), compare [Mido’s crouch](tesseract-milestone3/Stills/08w-Five-guard-Bursts-m818g0.png), Talon raising both hands, the two carpenters planting their feet and [Medigoron’s broad stance](tesseract-milestone3/Stills/08w-Five-guard-Bursts-m820b0.png). The final shot shows Talon from behind. Ice and overlapping fighters obscure the exact recipient in these five examples.
+
+#### Quarry Stand against a heavy swing
+
+[Compare the two visits side by side](tesseract-milestone3/08x-Quarry-Stand.mp4) or [inspect the first reaction](tesseract-milestone3/Stills/08x-Quarry-Stand-m825quarry.png). One Deku Nut wakes the Iron Knuckle in each visit. On the left, Link falls. On the right, Medigoron spends 100 Power on Quarry Stand. Blue sparks appear around him, the armor flashes red and Link stays upright until a later swing.
+
+The axe meets the heavy-hit threshold. The pillar hides its first contact, and this comparison cannot establish how long the enemy stays vulnerable. Both saves ended at 212 health for Link and 222 HP spent for Medigoron.
+
 #### Richard’s trail and three rescue scenes
 
 In the night Market, young Link can [approach the board between the dogs](tesseract-milestone3/Stills/campaign-market-dog-notice.jpg) and [read about an old trail](tesseract-milestone3/Stills/campaign-market-dog-request.jpg). This is Richard’s opening notice after the lost dog has been returned.
