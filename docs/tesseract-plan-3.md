@@ -1872,6 +1872,19 @@ The axe meets the heavy-hit threshold. The pillar hides its first contact, and t
 
 Sun Mirror was the only enabled gambit. Nabooru started with 100 Power and the save recorded 16 after the Burst and block. This checks a close attack. A reflected projectile still needs a separate demonstration.
 
+#### One lock and four Coordinated Strikes
+
+[Watch the four gambits at the lake](tesseract-milestone3/09c-Lock-and-strike.mp4). Link holds an ordinary target lock. Each ally has one enabled rule for Coordinated Strike on the leader’s target. All eight equipment slots are empty.
+
+| Time | What changes |
+| --- | --- |
+| 0:00 | [Adult Epona](tesseract-milestone3/Stills/09c-Lock-and-strike-m849hoof.png) raises a front hoof, strikes and plants it again. The full bar empties. This is a different move from Hind Kick. |
+| 0:06 | [Mido](tesseract-milestone3/Stills/09c-Lock-and-strike-m849mido.png) steps in after Link takes a hit. His punch costs the Tektite half its bar, then he puts his hands on his hips. |
+| 0:11 | [The Business Scrub](tesseract-milestone3/Stills/09c-Lock-and-strike-m849nut.png) bobs into aim. The first shot halves the bar. The leaves partly hide the release. |
+| 0:17 | [The diving instructor](tesseract-milestone3/Stills/09c-Lock-and-strike-m849fin.png) sweeps his fin and takes the last quarter of the bar with his second shot. |
+
+The closed Windows saves on `8e7ca7770` show 12 Power for Epona and Mido and 24 for the Scrub and the diving instructor. The Scrub’s second shot lands after lock drops, so the bar gives no second reading.
+
 #### Five support casts in two dungeons
 
 [Quick Relief, All Together and Quick Cleanse](tesseract-milestone3/09a-Casts-through-the-dive.mp4) run at game speed. The [courier](tesseract-milestone3/Stills/09a-Casts-through-the-dive-m835fast.png) reaches for Link in the Fire Temple. At 0:06 [young Malon](tesseract-milestone3/Stills/09a-Casts-through-the-dive-m836together.png) raises the crook and lowers it as the blue arc passes a wing. At 0:11 [Cucco Lady](tesseract-milestone3/Stills/09a-Casts-through-the-dive-m832cleanse.png) brings both hands up in Jabu-Jabu. Green stars leave her hands and travel left.
@@ -2042,6 +2055,34 @@ The Castle Storms grotto has a white skull on each wall. A Gold Skulltula shares
 In Kakariko, look [behind the pots](tesseract-milestone3/Stills/classic-841northnight-1.jpg), [up the ladder](tesseract-milestone3/Stills/classic-841laddernight-5.jpg), [above the brickwork](tesseract-milestone3/Stills/classic-841sitenight-4.jpg) and [under the shutters](tesseract-milestone3/Stills/classic-841shednight-2.jpg). The remaining views cover [the graveyard](tesseract-milestone3/Stills/classic-842stonenight-10.jpg), Zora’s Fountain with [young](tesseract-milestone3/Stills/classic-842lognight-2.jpg) and [adult Link](tesseract-milestone3/Stills/classic-844peakadultnight-4.jpg), and Gerudo Valley’s [stream](tesseract-milestone3/Stills/classic-844banknight-3.jpg), [stone arch](tesseract-milestone3/Stills/classic-844archadultnight-11.jpg) and [rock face](tesseract-milestone3/Stills/classic-844tentadultnight-3.jpg).
 
 These 25 views on Windows `8e7ca7770` cover 16 additional placements. The [story records](tesseract-milestone3/story.csv) identify each scene, room, layer and actor.
+
+#### The Trail wall and the archery target
+
+[The first ladder](tesseract-milestone3/Stills/classic-850rightadult-3.jpg) sits below two more spiders. The view from farther left shows the upper pair [by day](tesseract-milestone3/Stills/classic-846walladult-7.jpg) and [at night](tesseract-milestone3/Stills/classic-846walladultnight-7.jpg). A Tektite interrupted the first approach. Moving back kept the adult camera clear.
+
+The [lower recess](tesseract-milestone3/Stills/classic-847nookadult-5.jpg) shows the gold spider at both adult hours and [above young Link at night](tesseract-milestone3/Stills/classic-847nooknight-11.jpg). The child daytime view remains blocked. Two more cling to the [lower](tesseract-milestone3/Stills/classic-846silveradultnight-1.jpg) and [upper](tesseract-milestone3/Stills/classic-846summitadultnight-1.jpg) boulder sites. These visits started with the relevant obstacles already removed.
+
+At the Fortress the camera looks up from [the parapet](tesseract-milestone3/Stills/classic-848roofadultnight-5.jpg) and [the crates beside the target](tesseract-milestone3/Stills/classic-848rangeadultnight-6.jpg). At the Desert Colossus the [side view below the palm leaves](tesseract-milestone3/Stills/classic-848palmadultnight-12.jpg) shows the white jaws and the shell. These 14 observations use Windows build `8e7ca7770`.
+
+#### The arena before the rise
+
+The [wide pass](tesseract-milestone3/Stills/classic-845arenaadult-8.jpg) separates the outer ramparts, diagonal beam, short upright under its high end, broad central slope, dark rear crossbar and tall spiked pillar. As the camera [pulls back](tesseract-milestone3/Stills/classic-845arenaadult-12.jpg), a [short spike wall](tesseract-milestone3/Stills/classic-845arenaadult-24.jpg) comes into view just right of the pillar. The crossbar is partly covered. Only a thin edge of a different piece, actor 9, peeks between two blocks. That view remains open.
+
+Four prepared Farore returns reached the ordinary arena on Windows `8e7ca7770`. The room sets the clock to 17:00 after entry. The 28 views count seven placements on four entry layers, including the child test setups. They do not establish a child route through the campaign or four different lighting conditions.
+
+#### Daytime interiors and the adult alleys
+
+Twelve further room 0 placements are absent at ordinary daytime initialization. All use a stopped indoor clock. Their nighttime appearances have separate layer numbers.
+
+| Interior | Day layer and actor numbers | Reason |
+| --- | --- | --- |
+| Kakariko guest house | Child 0, actors 3–6. Adult 2, actors 7, 8 and 10. | The [foreman](../soh/src/overlays/actors/ovl_En_Toryo/z_en_toryo.c#L96), [carpenters](../soh/src/overlays/actors/ovl_En_Daiku_Kakariko/z_en_daiku_kakariko.c#L127) and [three guests](../soh/src/overlays/actors/ovl_En_Hy/z_en_hy.c#L862) require night. |
+| Impa’s house | Child 0 and adult 2, actor 2. Adult 2, actor 3. | The [Cucco Lady](../soh/src/overlays/actors/ovl_En_Niw_Lady/z_en_niw_lady.c#L70) and [guest](../soh/src/overlays/actors/ovl_En_Hy/z_en_hy.c#L830) disappear by day. |
+| Dog Lady’s house | Child 0 and adult 2, actor 1. | The [owner](../soh/src/overlays/actors/ovl_En_Hy/z_en_hy.c#L854) requires night. |
+
+Ten other open entries have an ordinary travel restriction. The adult Market Ruins still list the two alley exits, but the NTSC 1.2 collision mesh has no exit surfaces for them. The child Market has two surfaces for each. This leaves room 0 actors 0–3 in both adult alleys (day layer 2 and night layer 3), plus room 0 actor 1 in the Man in Green’s house on both adult layers. The earlier staged adult night visit to the Dog Lady’s house shows that the room can render. It does not establish an ordinary route.
+
+These 22 entries are separate from the 180 entrance substitutions and 150 missing draws. They remain in the catalog with no visual credit.
 
 #### Scene layers and stock arrivals
 
