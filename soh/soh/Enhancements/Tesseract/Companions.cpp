@@ -9077,7 +9077,8 @@ EquipmentMounts HandMounts(const Fighter& f) {
         case TESS_RECRUIT_ZORA_DIVING_INSTRUCTOR:
         case TESS_RECRUIT_ZORA_SHOPKEEPER:
         case TESS_RECRUIT_ZORA_COURIER: return { 14, 11, 10, 360.0f, 360.0f, 430.0f };
-        case TESS_RECRUIT_KING_ZORA: return { 10, 9, 9, 520.0f, 520.0f, 590.0f };
+        // King Zora's arm and fist share a limb. The palm is near local X 3400.
+        case TESS_RECRUIT_KING_ZORA: return { 10, 9, 9, 3400.0f, 520.0f, 590.0f };
         case TESS_RECRUIT_BIGGORON:
         case TESS_RECRUIT_DARUNIAS_SON:
         case TESS_RECRUIT_ROLLING_GORON:
