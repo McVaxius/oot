@@ -1925,6 +1925,14 @@ The other two views show Pierre [turning by the carved wall](tesseract-milestone
 
 The 16 new views on Windows `4cc90c380` cover 4 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
 
+#### Six outdoor perches
+
+The camera catches Pierre [turning against the hedge](tesseract-milestone3/Stills/classic-perch-794-meadowadultnight-18.jpg) in the Sacred Forest Meadow and [raising an arm on the laboratory roof](tesseract-milestone3/Stills/classic-perch-795-labadult-16.jpg) at Lake Hylia. At [Zora’s Fountain](tesseract-milestone3/Stills/classic-perch-796-fountainadult-17.jpg), the clearest view comes just before the camera returns to Link. At [Gerudo’s Fortress](tesseract-milestone3/Stills/classic-perch-797-fortadult-17.jpg), the day and night actor lists give the same terrace perch different indices.
+
+At Death Mountain Crater, compare [the south platform](tesseract-milestone3/Stills/classic-perch-798-southadult-17.jpg) and [the north platform](tesseract-milestone3/Stills/classic-perch-798-northadultnight-17.jpg). Both stand above lava in the same room. Adult Link started near each site with the song learned. All six outdoor tests show the summon by day and at night.
+
+The 12 new views on Windows `4cc90c380` cover 7 additional placements. See the [individual records](tesseract-milestone3/story.csv) for the exact rooms and camera limitations.
+
 #### Reproduce the counts
 
 Run these from the checkout with Python 3.10 or later and Pillow. The first command validates the review rows against the form and action catalogs, the time bounds of the recordings, the paired PNG dimensions for WebP clips and the retained story views. The second prints the exact actions and reviews for one form. The third matches each story observation to a local NTSC 1.2 archive and reports separate counts for contexts and authored placements.
