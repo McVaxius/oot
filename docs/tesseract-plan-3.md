@@ -1,6 +1,8 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · December 30, 2026.** [Preview v0.0.0.15](https://github.com/McVaxius/oot/releases/tag/v0.0.0.15) shows [who gets guard cover](#who-gets-the-guard). [Sun Mirror](#sun-mirror-at-lake-hylia) and [Ranch Rally](#relief-after-the-dive) complete the automatic Burst views. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52874326045) use `8e7ca7770`. See [current coverage and platform checks](../TESSERACT-ETA.md).
+**Individual verification open · December 30, 2026.** [Preview v0.0.0.16](https://github.com/McVaxius/oot/releases/tag/v0.0.0.16) restores [Granny’s right arm](#granny-casts-with-both-arms), adjusts [King Zora’s grip](#a-spear-in-the-palm) and improves [turns on slopes](#turning-on-death-mountain-trail). Both [release builds](https://github.com/McVaxius/oot/actions/runs/52890166601) use `00c22174d`. In the Temple of Time the Windows save (89,106 bytes) and Linux save (89,150 bytes) each reopened unchanged. [See progress by category](../TESSERACT-ETA.md).
+
+[Preview v0.0.0.15](https://github.com/McVaxius/oot/releases/tag/v0.0.0.15) shows [who gets guard cover](#who-gets-the-guard). [Sun Mirror](#sun-mirror-at-lake-hylia) and [Ranch Rally](#relief-after-the-dive) complete the automatic Burst views. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52874326045) use `8e7ca7770`. See [current coverage and platform checks](../TESSERACT-ETA.md).
 
 **[Watch the updated carpenter walk](tesseract-milestone3/Gameplay/carpenters-temple.webp)** or [compare both faces with hammers equipped](#carpenter-faces-and-equipped-hammers). The [earlier movement reel](tesseract-milestone3/00f-Standing-and-rolling.mp4) shows the Gorons rolling into position at 0:33. [Combat · 0:36](tesseract-milestone3/00e-Combat-after.mp4) opens with the Guard’s spear. Download the MP4 if your browser shows a file page.
 
@@ -1924,6 +1926,10 @@ The first cast used `4cc90c380`, the other three views used `00c22174d`. Both ca
 
 In the [Spirit Temple recording](tesseract-milestone3/09q-Richard.mp4), watch Richard plant his paws at about 1.7 seconds. He [rears and reaches forward](tesseract-milestone3/Stills/09q-Richard-m557hound.png) as the Stalfos swings. It flashes red and Richard lands. Quick Strike was his only enabled gambit. The save recorded 12 Power, 48 HP spent and no XP. The shield hides the exact point of contact. This view comes from the original `bc9d62b39` take.
 
+#### Epona’s Quick Strike
+
+[Compare the adult and the foal](tesseract-milestone3/09r-Epona-Quick-Strike.mp4) in the Spirit Temple on `00c22174d`. At 2.15 seconds [adult Epona](tesseract-milestone3/Stills/09r-Epona-Quick-Strike-m892adult.png) dips her head and sweeps a foreleg forward. The Stalfos flashes red and recoils as she plants her hoof. The [foal’s turn](tesseract-milestone3/Stills/09r-Epona-Quick-Strike-m892foal.png) starts in the second half. The skeleton blocks the camera during her strike, so that view remains open. The two saves show 36 and 24 Power across their respective fights.
+
 #### Back to shore at Lake Hylia
 
 [Watch the four swims](tesseract-milestone3/09g-Back-to-shore.mp4). Each lead runs into the water, changes to a swimming stroke, turns and climbs back onto the bank. Ruto and the Hyrule Guard stop following at swim depth. Both reappear as the lead returns to land.
@@ -2230,6 +2236,10 @@ The [entrance table](../soh/include/tables/entrance_table.h) and [layer selectio
 | Temple of Time exterior at night | 0, 2, 3 | 6 |
 
 Inside Ganon’s Castle, the catalog repeats 15 placements on each of layers 4–10. The [trial orb](../soh/src/overlays/actors/ovl_Demo_Kekkai/z_demo_kekkai.c#L247) starts the sage scene in the loaded room. The [completion commands](../soh/src/code/z_demo.c#L1220) return through ordinary entrances. The 105 repeated entries still count toward 2,540, with no credit for seeing the corresponding sage on an ordinary layer. A staged visit and a normal route are different checks.
+
+#### The armor comes apart
+
+The Spirit Temple defeat scene on `00c22174d` starts after the intact suit has disappeared. In the [first view](tesseract-milestone3/Stills/classic-897split-27.jpg), follow the [riveted half of the helmet](tesseract-milestone3/Stills/classic-897split-31.jpg) down and left. The [emblem plate](tesseract-milestone3/Stills/classic-897split-35.jpg) is still high in the frame. The later floor shot uses a second instance of that plate. On the right, a [silver shard](tesseract-milestone3/Stills/classic-897split-71.jpg) spins past the [smaller red piece](tesseract-milestone3/Stills/classic-897split-91.jpg). These three views cover room 1, layer 5, indices 8, 11 and 13. The other half of the helmet and the lower plate remain obscured.
 
 #### Reproduce the counts
 

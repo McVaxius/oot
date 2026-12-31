@@ -4,9 +4,13 @@
 
 Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). Recruit **46 companions** across Hyrule. Take two with you, unlock Navi as a fourth fighter, and decide how each ally responds when a battle goes wrong.
 
-**[Milestone 3 preview · v0.0.0.15](https://github.com/McVaxius/oot/releases/tag/v0.0.0.15)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.15/Ocarina-of-Tesseract-v0.0.0.15-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.15/Ocarina-of-Tesseract-v0.0.0.15-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.16](https://github.com/McVaxius/oot/releases/tag/v0.0.0.16)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.16/Ocarina-of-Tesseract-v0.0.0.16-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.16/Ocarina-of-Tesseract-v0.0.0.16-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**New in this preview** · The Hyrule Guard’s gambit protects Ruto from a hit. Watch the blue V open around her during Castle Watch. The Freezard can still hit her again. [Compare who gets cover](docs/tesseract-plan-3.md#who-gets-the-guard).
+**New in this preview** · Granny has both arms again. Watch her reach out during Herbal Remedy as the green trail leads to Link. [Compare the two casts](docs/tesseract-plan-3.md#granny-casts-with-both-arms).
+
+[![Granny raises her hand and sends a green antidote trail to Link after the Stinger dives.](docs/tesseract-milestone3/Gameplay/granny-remedy.webp)](docs/tesseract-plan-3.md#granny-casts-with-both-arms)
+
+**Castle Watch** · The Hyrule Guard’s gambit protects Ruto from a hit. Watch the blue V open around her during Castle Watch. The Freezard can still hit her again. [Compare who gets cover](docs/tesseract-plan-3.md#who-gets-the-guard).
 
 [![The Hyrule Guard braces against the ice as blue lights fan out around Ruto.](docs/tesseract-milestone3/Gameplay/guard-cover.webp)](docs/tesseract-plan-3.md#who-gets-the-guard)
 
@@ -15,8 +19,6 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 [![Nabooru turns to meet a Blue Tektite at Lake Hylia.](docs/tesseract-milestone3/Gameplay/sun-mirror.webp)](docs/tesseract-plan-3.md#sun-mirror-at-lake-hylia)
 
 **Combat warnings** · During a dive, the party’s warning moves clear of the Stinger’s name and poison effect. Watch Granny cast an antidote as Link falls. [Compare the lettering before and after](docs/tesseract-plan-3.md#the-warning-during-a-dive).
-
-[![Granny raises her hand and sends a green antidote trail to Link after the Stinger dives.](docs/tesseract-milestone3/Gameplay/granny-remedy.webp)](docs/tesseract-plan-3.md#granny-casts-with-both-arms)
 
 **Recruitment notices** · Find requests on the customer side of four counters and beside Medigoron’s forge. After freeing King Zora from the red ice, check behind his throne for the supply request. After winning a fishing prize, read the board on the dock twice to start the owner’s survey.
 
@@ -196,8 +198,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.15/Ocarina-of-Tesseract-v0.0.0.15-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.15/Ocarina-of-Tesseract-v0.0.0.15-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.15-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.16/Ocarina-of-Tesseract-v0.0.0.16-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.16/Ocarina-of-Tesseract-v0.0.0.16-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.16-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 
