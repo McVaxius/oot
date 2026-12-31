@@ -15,6 +15,7 @@
 #include "soh/Notification/Notification.h"
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/ShipInit.hpp"
+#include "soh/cvar_prefixes.h"
 #include "soh/frame_interpolation.h"
 #include "soh/resource/type/Skeleton.h"
 #include <algorithm>
@@ -22,6 +23,7 @@
 #include <bit>
 #include <cmath>
 #include <cstring>
+#include <libultraship/bridge/consolevariablebridge.h>
 #include <limits>
 #include <string>
 #include <vector>
@@ -9751,7 +9753,7 @@ void PoseRanchAndGerudoLimb(const Fighter& f, s32 limb, Vec3f& position, Vec3s& 
     }
 }
 
-s32 RecruitLimb(PlayState*, s32 limb, Gfx** list, Vec3f* position, Vec3s* rotation, void* ref, Gfx**) {
+s32 RecruitLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* position, Vec3s* rotation, void* ref, Gfx** gfx) {
     const auto& draw = *static_cast<RecruitDraw*>(ref);
     const auto& f = draw.fighter;
     const u8 id = f.kit->id;
@@ -9767,6 +9769,21 @@ s32 RecruitLimb(PlayState*, s32 limb, Gfx** list, Vec3f* position, Vec3s* rotati
     if (id == TESS_RECRUIT_GRANNY && limb == 2) {
         // The cat belongs to the shop pose.
         *list = nullptr;
+    }
+    if (id == TESS_RECRUIT_GRANNY && limb == 4 && f.skel.limbCount == 6 && *list) {
+        // The counter model has just one arm. Reflect it across the torso before the normal arm draw.
+        const bool mirrored = R_PAUSE_MENU_MODE <= 1 && CVarGetInteger(CVAR_ENHANCEMENT("MirroredWorld"), 0);
+        const float step = f.animation.strideAmount * std::sin(f.animation.stridePhase * 2.0f * static_cast<float>(M_PI));
+        Vec3s support{ 0, 0, static_cast<s16>(8800 + 1700 * step) };
+        FitSeatedArm(support, { 800, -3600, 4300 }, { 800, -5000, 2200 }, SeatedReleasePose(f));
+        Matrix_Push();
+        Matrix_Scale(1.0f, 1.0f, -1.0f, MTXMODE_APPLY);
+        Matrix_TranslateRotateZYX(position, &support);
+        gSPMatrix((*gfx)++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD | G_MTX_MODELVIEW | G_MTX_NOPUSH);
+        gSPExtraGeometryMode((*gfx)++, G_EX_INVERT_CULLING, mirrored ? 0 : G_EX_INVERT_CULLING);
+        gSPDisplayList((*gfx)++, *list);
+        gSPExtraGeometryMode((*gfx)++, G_EX_INVERT_CULLING, mirrored ? G_EX_INVERT_CULLING : 0);
+        Matrix_Pop();
     }
     if ((id == TESS_RECRUIT_WANDERING_POE && limb == 18) || (limb == 15 && RecruitHead(id)) ||
         (id == TESS_RECRUIT_GERUDO_GUARD && limb == 11 && f.animation.mainModel == TESS_SCOUT_SPEAR)) {
