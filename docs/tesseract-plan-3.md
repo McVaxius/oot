@@ -1882,6 +1882,19 @@ Sun Mirror was the only enabled gambit. Nabooru started with 100 Power and the s
 
 The second half of 09h shows two allies with a Channeling Rod equipped. The Scientist raises his bare hands for Quick Ward and Lasting Element Ward. The Poe Collector points the stick from his own model for Spectral Shot and Finishing Strike. Neither shows a separate rod. The saves record 16 Power per ward and 12 per shot.
 
+#### Four lead Focus Shots
+
+[Watch Link and Linkle fire at both ages](tesseract-milestone3/09s-Focus-Shot.mp4). A Deku Nut stops the Blue Tektite with its health bar full. Each lead draws, releases one shot, then lowers the weapon as the lock ends. The wider Water Temple angle keeps both the shooter and target in view through impact.
+
+| Lead | Weapon | Impact |
+| --- | --- | --- |
+| Adult Link | Bow | [0:03](tesseract-milestone3/Stills/09s-Focus-Shot-m913manshot.png) |
+| Adult Linkle | Bow | [0:09](tesseract-milestone3/Stills/09s-Focus-Shot-m913ladyshot.png) |
+| Young Link | Slingshot | [0:15](tesseract-milestone3/Stills/09s-Focus-Shot-m913boyshot.png) |
+| Young Linkle | Slingshot | [0:20](tesseract-milestone3/Stills/09s-Focus-Shot-m913girlshot.png) |
+
+All four `00c22174d` saves had 29 of 30 arrows or seeds, four of five Nuts, 12 Power and 0 XP. These direct shots show the animation and result. The [earlier turning test](tesseract-plan.md) measured the change in aim separately.
+
 #### Adult Focus Shot from the side
 
 [Watch Link and Linkle draw and release](tesseract-milestone3/09m-Focus-Shot.mp4) in the Water Temple on `dab68fcad`. Stepping to the side clears the [rear view](tesseract-milestone3/01q-Focus-Shot.mp4) that hid the draw. [Link](tesseract-milestone3/Stills/09m-Focus-Shot-m882mana.png) lowers his bow as the Tektite flashes beside him. In the second take [Linkle](tesseract-milestone3/Stills/09m-Focus-Shot-m882ladya.png) releases as the Tektite loses the last half of its bar. The arrow itself is hard to see. Each ally earned 24 Power and 2 XP over the encounter.
@@ -1929,6 +1942,23 @@ In the [Spirit Temple recording](tesseract-milestone3/09q-Richard.mp4), watch Ri
 #### Epona’s Quick Strike
 
 [Compare the adult and the foal](tesseract-milestone3/09r-Epona-Quick-Strike.mp4) in the Spirit Temple on `00c22174d`. At 2.15 seconds [adult Epona](tesseract-milestone3/Stills/09r-Epona-Quick-Strike-m892adult.png) dips her head and sweeps a foreleg forward. The Stalfos flashes red and recoils as she plants her hoof. The [foal’s turn](tesseract-milestone3/Stills/09r-Epona-Quick-Strike-m892foal.png) starts in the second half. The skeleton blocks the camera during her strike, so that view remains open. The two saves show 36 and 24 Power across their respective fights.
+
+#### A shield in front
+
+[Compare the original guard and all four revised counters](tesseract-milestone3/09t-Shield-Counter.mp4) in the Spirit Temple. Linkle used to hold the shield [low beside her hip](tesseract-milestone3/Stills/09t-Shield-Counter-m893lady.png). Her sword appeared for a single frame after contact. [The new stance](tesseract-milestone3/Stills/09t-Shield-Counter-m915lady.png) puts the shield between her and the Stalfos. The return now shows about 0.4 seconds of sword movement before she stands up again.
+
+| Companion | Start | What to watch |
+| --- | --- | --- |
+| Adult Linkle | 0:05.70 | [The face of the shield](tesseract-milestone3/Stills/09t-Shield-Counter-m915lady.png) stays forward during the crouch. |
+| Adult Link | 0:11.40 | [The brace](tesseract-milestone3/Stills/09t-Shield-Counter-m915man.png) leads straight into the low cut. |
+| Young Link | 0:17.10 | [The wooden shield](tesseract-milestone3/Stills/09t-Shield-Counter-m915boy.png) covers his chest. |
+| Young Linkle | 0:22.80 | [The return starts below the sweep](tesseract-milestone3/Stills/09t-Shield-Counter-m915girl.png). The attacker passes the left edge. |
+
+Each ally used **Interrupt → Nearest → Shield Counter** on their own. Each revised take earned 28 Power. The blade partly hides the point of contact. The guard protects the companion and the same sweep can still hit the lead. The first view uses `00c22174d`. The next four use `cb707c9f6`, which changes the guard and recovery poses and keeps the original combat timing.
+
+#### The foal and the low cut
+
+[Three replies to a Stalfos](tesseract-milestone3/09u-Against-the-Stalfos.mp4) on `cb707c9f6`. The [foal’s forelegs](tesseract-milestone3/Stills/09u-Against-the-Stalfos-m918foal.png) now show clearly from the side. She dips, reaches forward and settles as the skeleton recoils. This angle resolves the [earlier blocked view](#eponas-quick-strike). At 0:05.70 [young Link](tesseract-milestone3/Stills/09u-Against-the-Stalfos-m918boy.png) holds his sword high and pivots under the swing before cutting low. At 0:11.40 [young Linkle](tesseract-milestone3/Stills/09u-Against-the-Stalfos-m918girl.png) makes the cut, but her step blends into the swing. That view remains partial.
 
 #### Back to shore at Lake Hylia
 
@@ -2240,6 +2270,26 @@ Inside Ganon’s Castle, the catalog repeats 15 placements on each of layers 4�
 #### The armor comes apart
 
 The Spirit Temple defeat scene on `00c22174d` starts after the intact suit has disappeared. In the [first view](tesseract-milestone3/Stills/classic-897split-27.jpg), follow the [riveted half of the helmet](tesseract-milestone3/Stills/classic-897split-31.jpg) down and left. The [emblem plate](tesseract-milestone3/Stills/classic-897split-35.jpg) is still high in the frame. The later floor shot uses a second instance of that plate. On the right, a [silver shard](tesseract-milestone3/Stills/classic-897split-71.jpg) spins past the [smaller red piece](tesseract-milestone3/Stills/classic-897split-91.jpg). These three views cover room 1, layer 5, indices 8, 11 and 13. The other half of the helmet and the lower plate remain obscured.
+
+#### Skulltulas above the ledges
+
+Look up from the ledge at the [gold shell high in the vines](tesseract-milestone3/Stills/classic-904treekid-4.jpg) in the Forest Temple entrance. The [white skull in the courtyard](tesseract-milestone3/Stills/classic-905ledgeadultnight-2.jpg) stands out above a railing in room 7. In the Fire Temple, look for [silver spikes beside the carved band](tesseract-milestone3/Stills/classic-906fireadult-2.jpg) in room 8.
+
+The first-person views on `00c22174d` cover both ages by day and at night. Each room entry has two frames in the [story ledger](tesseract-milestone3/story.csv). The prepared return points test visibility at each placement. They do not establish a normal route to each ledge at both ages.
+
+#### Why some catalog entries stay unseen
+
+The original 2,540 contexts include placements the engine skips. We keep those entries in the total and count only visible subjects. The following 58 are separate from the 150 absent draws, 180 entrance substitutions and 22 daytime and travel restrictions above.
+
+| Context | Count | What prevents a view |
+| --- | ---: | --- |
+| Player starts with mode zero | 28 | The [player initializer](../soh/src/overlays/actors/ovl_player_actor/z_player.c#L11178) clears the draw function. These are 27 starts with parameter `00FF` and the Death Mountain Trail layer 7 start with `0006`. |
+| Child visits to Sheik | 4 | The [age checks](../soh/src/overlays/actors/ovl_En_Xc/z_en_xc.c#L353) remove Sheik in Ice Cavern room 7 index 1 and Temple of Time room 0 index 5, on layers 0 and 1. |
+| Ranch schedules | 11 | Stable room 0 omits horses 4 and 7 on layers 0 and 2, [Ingo](../soh/src/overlays/actors/ovl_En_In/z_en_in.c#L368) at indices 0 and 2 on layer 0 and index 1 on layer 1, and Malon 3 and Talon 8 on layer 3. The ranch buildings omit Ingo 3 and 4 in room 2 on layer 2. |
+| Temple of Time, opposite room | 14 | The [hallway trigger](../soh/src/overlays/actors/ovl_En_Holl/z_en_holl.c#L222) follows the cutscene camera. These scripts leave before streaming room 1 index 1 on layer 5, room 0 indices 1 and 2 on layers 8–10 and 12–14, or room 0 index 0 on layer 11. |
+| Zelda on the first Light Arrows visit | 1 | Layer 12 supplies Sheik’s cue. [Zelda](../soh/src/overlays/actors/ovl_En_Zl2/z_en_zl2.c#L917) in room 1 index 3 needs a different cue and remains invisible. |
+
+Another 136 unobserved entries reuse the base scene and room data through [alternate header selection](../soh/soh/z_scene_otr.cpp#L337). They span Spirit Temple (30), Lon Lon Ranch (28), Market Day (20), Hyrule Castle (16), Zora’s Domain (11), Temple of Time (10), Death Mountain Trail (10), Hyrule Field (5), Shooting Gallery (4) and Zora’s Fountain (2). Together with the castle’s 105 rows, that makes 241 repeated placements. A different script can still change the view. Each needs its own evidence.
 
 #### Reproduce the counts
 
