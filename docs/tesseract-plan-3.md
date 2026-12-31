@@ -1872,6 +1872,41 @@ The axe meets the heavy-hit threshold. The pillar hides its first contact, and t
 
 Sun Mirror was the only enabled gambit. Nabooru started with 100 Power and the save recorded 16 after the Burst and block. This checks a close attack. A reflected projectile still needs a separate demonstration.
 
+#### A spear in the palm
+
+[Watch the original grip and four casts](tesseract-milestone3/09h-Equipped-casts-and-guards.mp4) on Windows `8e7ca7770`. At 0:05, the [Scout Spear](tesseract-milestone3/Stills/09h-Equipped-casts-and-guards-m868quick.png) passes below King Zora?s wrist. His whole arm and fist move as one piece. The attachment sat at his cuff.
+
+[Watch the corrected grip](tesseract-milestone3/09l-Scout-Spear.mp4) on `dab68fcad`. The [side view](tesseract-milestone3/Stills/09l-Scout-Spear-m880quick.png) follows the spear as he raises his hand. This first take ended with zero Power. At 0:06 the [second Quick Reguard](tesseract-milestone3/Stills/09l-Scout-Spear-m880king.png) shows the brace, flash and recoil while the spear stays in his hand. The save recorded 16 Power, as did Royal Stand and Wide Stand in the next two takes. The clips show the guard itself. They do not measure his reach, cooldown or interception of a hit meant for Link.
+
+The second half of 09h shows two allies with a Channeling Rod equipped. The Scientist raises his bare hands for Quick Ward and Lasting Element Ward. The Poe Collector points the stick from his own model for Spectral Shot and Finishing Strike. Neither shows a separate rod. The saves record 16 Power per ward and 12 per shot.
+
+#### Adult Focus Shot from the side
+
+[Watch Link and Linkle draw and release](tesseract-milestone3/09m-Focus-Shot.mp4) in the Water Temple on `dab68fcad`. Stepping to the side clears the [rear view](tesseract-milestone3/01q-Focus-Shot.mp4) that hid the draw. [Link](tesseract-milestone3/Stills/09m-Focus-Shot-m882mana.png) lowers his bow as the Tektite flashes beside him. In the second take [Linkle](tesseract-milestone3/Stills/09m-Focus-Shot-m882ladya.png) releases as the Tektite loses the last half of its bar. The arrow itself is hard to see. Each ally earned 24 Power and 2 XP over the encounter.
+
+#### Four views of the creation story
+
+The [castle lights](tesseract-milestone3/Stills/classic-871bridgeadult-61.jpg) form separate colored points before a [blue flare](tesseract-milestone3/Stills/classic-871bridgeadultnight-69.jpg) fills the lower edge. The daytime and nighttime approaches on `8e7ca7770` each show both effects. The direct scene start also shows the flare.
+
+Four prepared Classic starts on `dab68fcad` played the original scripts. The openings show [Farore](tesseract-milestone3/Stills/classic-881origin-67.jpg), [Din](tesseract-milestone3/Stills/classic-881origin-78.jpg) and [Nayru](tesseract-milestone3/Stills/classic-881origin-96.jpg). In the next sequence the [three paths meet](tesseract-milestone3/Stills/classic-881union-4.jpg) and the [Triforce turns](tesseract-milestone3/Stills/classic-881union-95.jpg). The [legend](tesseract-milestone3/Stills/classic-881legend-160.jpg) and [return to the Sacred Realm](tesseract-milestone3/Stills/classic-881seal-120.jpg) use different camera paths. These views count the actors and effects that appear on screen. All four player starts remain uncredited.
+
+#### Turning on Death Mountain Trail
+
+Three reels follow the same bend above Kakariko. All 59 forms entered the test. The camera sometimes loses a foot or a wing. A readable turn does not establish every walking speed or a complete stop.
+
+| Windows build | Recording | What to watch |
+| --- | --- | --- |
+| `8e7ca7770` | [On the incline](tesseract-milestone3/09i-On-the-incline.mp4) | At 0:09 young Malon climbs the left rock face above Linkle. Later the two Gorons roll uphill and rise again. |
+| `8e7ca7770` | [Down to the sign](tesseract-milestone3/09j-Down-to-the-sign.mp4) | Compare the carpenters? strides, Richard?s turn and the Business Scrub?s hops. The lower edge crops Richard?s paws early in the climb. |
+| `8e7ca7770` | [Turns and flight](tesseract-milestone3/09k-Turns-and-flight.mp4) | At 0:16 the Stalfos slides past the sign in a guard stance. The last three takes show Navi climbing and starting back before she withdraws. |
+| `c754f818c` | [Back on the Trail](tesseract-milestone3/09n-Back-on-the-Trail.mp4) | [Young Malon](tesseract-milestone3/Stills/09n-Back-on-the-Trail-m884foal.png) turns on the path. At 0:16 the [Stalfos](tesseract-milestone3/Stills/09n-Back-on-the-Trail-m885dark.png) alternates feet as it catches up. |
+
+The original raycast returned a wall as a higher surface one short step at a time. Grounded followers now check the surface halfway along a step and where it lands, including steps around a party member. The Stalfos uses its faster advance when catching up. Small foot drift remains near the sign. Both corrections passed a repeat of the original route. These checks cover the turn for all 59 forms, with a shorter descent for the three fairy forms.
+
+#### Riding in Hyrule Field
+
+[Watch both rides](tesseract-milestone3/09o-Riding-in-Hyrule-Field.mp4) on `c754f818c`. [Adult Linkle](tesseract-milestone3/Stills/09o-Riding-in-Hyrule-Field-m889linkle.png) mounts first. [Adult Link](tesseract-milestone3/Stills/09o-Riding-in-Hyrule-Field-m889link.png) follows at 0:19.5. Each climbs aboard from the ground, rides out from the bridge, stops and dismounts. These saves start beside the rideable Epona with no active companion. The camera follows from behind and hides the far leg.
+
 #### Back to shore at Lake Hylia
 
 [Watch the four swims](tesseract-milestone3/09g-Back-to-shore.mp4). Each lead runs into the water, changes to a swimming stroke, turns and climbs back onto the bank. Ruto and the Hyrule Guard stop following at swim depth. Both reappear as the lead returns to land.
