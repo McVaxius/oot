@@ -10039,10 +10039,50 @@ s32 CuccoWing(PlayState* play, s32 limb, Gfx**, Vec3f*, Vec3s* rotation, void*) 
     return false;
 }
 
+// Draw on confirmed marks only. The projectile sparks can also appear on a miss.
+void DrawNaviMarks(PlayState* play) {
+    if (marks.empty() || !Tesseract_IsInParty(TESS_RECRUIT_NAVI)) return;
+    static Vtx arrows[] = {
+        {{{ -22,  9, 0 }, 0, { 0, 0 }, {  18, 138, 211, 255 }}},
+        {{{ -10,  0, 0 }, 0, { 0, 0 }, { 220, 255, 255, 255 }}},
+        {{{ -22, -9, 0 }, 0, { 0, 0 }, {  18, 138, 211, 255 }}},
+        {{{ -17,  0, 0 }, 0, { 0, 0 }, {  45, 235, 255, 255 }}},
+        {{{  22,  9, 0 }, 0, { 0, 0 }, {  18, 138, 211, 255 }}},
+        {{{  10,  0, 0 }, 0, { 0, 0 }, { 220, 255, 255, 255 }}},
+        {{{  22, -9, 0 }, 0, { 0, 0 }, {  18, 138, 211, 255 }}},
+        {{{  17,  0, 0 }, 0, { 0, 0 }, {  45, 235, 255, 255 }}},
+    };
+    auto* gfx = play->state.gfxCtx;
+    Gfx*& xlu = gfx->polyXlu.p;
+    for (const auto& mark : marks) {
+        const Actor* target = mark.enemy;
+        if (mark.ticks <= 0 || !VisibleInRoom(play, target) || !Tesseract_FieldCanTarget(play, target) ||
+            ConcealedPoe(target)) continue;
+        const auto& pos = target->focus.pos;
+        FrameInterpolation_RecordOpenChild(target, 0x4D4B);
+        Matrix_Push();
+        // Bracket the head above a raised shield without floating far above small enemies.
+        const float lift = std::clamp((pos.y - target->world.pos.y) * 0.8f, 10.0f, 36.0f);
+        Matrix_Translate(pos.x, pos.y + lift, pos.z, MTXMODE_NEW);
+        Matrix_ReplaceRotation(&play->billboardMtxF);
+        Gfx_SetupDL_27Xlu(gfx);
+        gSPMatrix(xlu++, MATRIX_NEWMTX(gfx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        gSPClearGeometryMode(xlu++, G_LIGHTING | G_CULL_BOTH);
+        gDPSetCombineMode(xlu++, G_CC_SHADE, G_CC_SHADE);
+        gSPVertex(xlu++, reinterpret_cast<uintptr_t>(arrows), 8, 0);
+        gSP2Triangles(xlu++, 0, 1, 3, 0, 3, 1, 2, 0);
+        gSP2Triangles(xlu++, 4, 7, 5, 0, 7, 6, 5, 0);
+        Gfx_SetupDL_25Xlu(gfx);
+        Matrix_Pop();
+        FrameInterpolation_RecordCloseChild();
+    }
+}
+
 // The underwater particle expires on land. Draw the shield on its recipient for the life of the ward.
 void DrawPartyWards() {
     PlayState* play = gPlayState;
     if (!FieldActive(play)) return;
+    DrawNaviMarks(play);
     static Vtx quad[] = {
         {{{ -1,  1, 0 }, 0, {   0,   0 }, { 255, 255, 255, 255 }}},
         {{{ -1, -1, 0 }, 0, {   0, 512 }, { 255, 255, 255, 255 }}},
@@ -10054,7 +10094,8 @@ void DrawPartyWards() {
         const float height = id == TESS_RECRUIT_NONE ? Player_GetHeight(GET_PLAYER(play))
                              : id == TESS_RECRUIT_NAVI ? 0.0f
                              : std::clamp(ally.focus.pos.y - pos.y, 24.0f, 86.0f);
-        const float radius = 12.0f + height * 0.55f;
+        // Clear both sets of wings so the moving ward is distinct from Navi's glow.
+        const float radius = id == TESS_RECRUIT_NAVI ? 22.0f : 12.0f + height * 0.55f;
         GraphicsContext* gfx = play->state.gfxCtx;
         Gfx*& xlu = gfx->polyXlu.p;
         FrameInterpolation_RecordOpenChild(key, id);
@@ -10091,7 +10132,9 @@ void DrawPartyWards() {
         auto color = caster->kit->color;
         color.a = 184;
         // Great Fairy Ward moves with Navi and shares one block across nearby allies.
-        if (navi && caster->ward) draw(&caster->ward, *GET_PLAYER(play)->naviActor, id, color);
+        if (navi && caster->ward) {
+            draw(&caster->ward, *GET_PLAYER(play)->naviActor, id, { 55, 225, 255, 235 });
+        }
         const auto& ward = navi ? caster->naviWard : caster->spellWard;
         if (!ward.ticks) continue;
         for (const auto& charge : ward.charges) {
