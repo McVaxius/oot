@@ -6,7 +6,17 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 
 **[Milestone 3 preview · v0.0.0.16](https://github.com/McVaxius/oot/releases/tag/v0.0.0.16)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.16/Ocarina-of-Tesseract-v0.0.0.16-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.16/Ocarina-of-Tesseract-v0.0.0.16-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**New in this preview** · Granny has both arms again. Watch her reach out during Herbal Remedy as the green trail leads to Link. [Compare the two casts](docs/tesseract-plan-3.md#granny-casts-with-both-arms).
+**On the development branch** · The next two clips show work since v0.0.0.16.
+
+**Shield Counter** · When Link leads, Linkle can guard and answer a swing on her own. Watch her raise the shield, cut low and bring the sword back to guard. [Compare both heroes at both ages](docs/tesseract-plan-3.md#a-shield-in-front).
+
+[![Linkle braces as a Stalfos swings, then cuts back while Link takes a separate hit.](docs/tesseract-milestone3/Gameplay/shield-counter.webp)](docs/tesseract-milestone3/Gameplay/shield-counter.png)
+
+**Water Guard** · Ruto lifts both arms before the fireball reaches Link. Watch the flames disappear and the hearts stay full. [See both ages](docs/tesseract-plan-3.md#ruto-stops-a-fireball).
+
+[![Adult Ruto guards Link from an Anubis fireball on a narrow bridge.](docs/tesseract-milestone3/Gameplay/water-guard.webp)](docs/tesseract-milestone3/Gameplay/water-guard.png)
+
+**In v0.0.0.16** · Granny has both arms again. Watch her reach out during Herbal Remedy as the green trail leads to Link. [Compare the two casts](docs/tesseract-plan-3.md#granny-casts-with-both-arms).
 
 [![Granny raises her hand and sends a green antidote trail to Link after the Stinger dives.](docs/tesseract-milestone3/Gameplay/granny-remedy.webp)](docs/tesseract-plan-3.md#granny-casts-with-both-arms)
 

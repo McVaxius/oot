@@ -1978,6 +1978,12 @@ At 0:22.80, Knight’s Recovery repeats the move with [adult Link](tesseract-mil
 
 All three reels use Windows build `cb707c9f6`. The companions act on their gambits. Power totals cover the saved encounter.
 
+#### Ruto stops a fireball
+
+[Compare Water Guard at both ages](tesseract-milestone3/09y-Water-Guard.mp4). Watch [young Ruto](tesseract-milestone3/Stills/09y-Water-Guard-m931child.png) raise her arms on the right. At 0:05.70 [adult Ruto](tesseract-milestone3/Stills/09y-Water-Guard-m931adult.png) takes her place. Link’s swing draws fire from the Anubis. The fireball disappears without burning Link, knocking him back or costing him a heart.
+
+Both Windows saves on `cb707c9f6` retained 320 HP. Each Ruto spent 9 Mana across the encounter and earned 16 Power from one block. The fire hides the contact point. Adult Ruto’s hand effect fades just before she lowers her arms.
+
 #### Back to shore at Lake Hylia
 
 [Watch the four swims](tesseract-milestone3/09g-Back-to-shore.mp4). Each lead runs into the water, changes to a swimming stroke, turns and climbs back onto the bank. Ruto and the Hyrule Guard stop following at swim depth. Both reappear as the lead returns to land.
@@ -2300,6 +2306,14 @@ The first-person views on `00c22174d` cover both ages by day and at night. Each 
 In the Spirit Temple, look [up through the arch](tesseract-milestone3/Stills/classic-907sunadult-3.jpg) in room 13 and [down over the ledge](tesseract-milestone3/Stills/classic-908sandkidnight-4.jpg) in room 4. The gold bodies and striped legs are visible at both ages by day and at night. In the Forest Temple, the [camera clears the railing](tesseract-milestone3/Stills/classic-912grovekid-3.jpg) in room 2 as young Link looks up in daylight.
 
 These nine Classic views use prepared return points on Windows `00c22174d`. The views at the well and in Jabu-Jabu’s Belly did not show enough of the intended targets to count.
+
+#### Behind the armor and the altar
+
+[Spot the Iron Knuckle](tesseract-milestone3/Stills/classic-928helmet-23.jpg) near the rear door of the Spirit Temple boss room. The [gold edge of the helmet](tesseract-milestone3/Stills/classic-928helmet-30.jpg) moves behind the chest emblem as its blue-gray counterpart falls left. The lower plate stays hidden behind the emblem in both takes. These views start in the defeat sequence with the two battle flags clear.
+
+The camera pulls away from [the three Spiritual Stones](tesseract-milestone3/Stills/classic-929altar-0.jpg) in the Temple of Time. [Young Link](tesseract-milestone3/Stills/classic-929altar-64.jpg) comes into view as the camera returns to gameplay on the same scene layer. In [Zelda’s recollection](tesseract-milestone3/Stills/classic-929song-58.jpg), look for the outline of the closed door behind the altar. Over Gerudo Valley, [an owl spreads its wings](tesseract-milestone3/Stills/classic-901sun6-31.jpg) before the cut to the fortress. In a different shot, [four rocks move past the camera](tesseract-milestone3/Stills/classic-901sun5-2.jpg). The fifth remains outside the frame.
+
+These twelve Classic views on Windows `00c22174d` start at the individual sequences.
 
 #### Why some catalog entries stay unseen
 
