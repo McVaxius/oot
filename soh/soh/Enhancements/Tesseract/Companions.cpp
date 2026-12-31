@@ -6597,8 +6597,8 @@ PoseSample SamplePose(Fighter& f, float distance) {
             return { ready, grip, frame, false };
         }
         if (hero && IsGuardTechnique(f)) {
-            const char* raise = gPlayerAnim_link_normal_defense_free;
-            return { raise, TESS_HERO_COMBAT_SHIELD, elapsed * LastFrame(raise) / f.poseWindup, f.poseWindup > 2 };
+            const char* raise = gPlayerAnim_link_normal_defense;
+            return { raise, TESS_HERO_COMBAT_SHIELD, (elapsed + 1) * LastFrame(raise) / f.poseWindup, false };
         }
         if (id == TESS_RECRUIT_MIDO && IsGuardTechnique(f)) {
             const char* raise = gMidoRaiseHand1Anim;
@@ -6707,8 +6707,14 @@ PoseSample SamplePose(Fighter& f, float distance) {
         const int frame = (4 - animation.dodgeTicks--) * LastFrame(dodge) / 4;
         return { dodge, TESS_HERO_COMBAT_REST, frame, false };
     }
+    // Keep the shield up across the contact tick while the return swing is pending.
+    if (hero && !f.actionStagger && (f.guarding || (f.follow && f.signature && f.recentBlock &&
+                                                   f.target == f.blockedThreat && !IsCounterpartTechnique(f)))) {
+        auto guard = LoopPose(f, gPlayerAnim_link_normal_defense_wait, TESS_HERO_COMBAT_SHIELD, 1.0f);
+        guard.blend = false;
+        return guard;
+    }
     if (f.guarding && !f.actionStagger) {
-        if (hero) return LoopPose(f, gPlayerAnim_link_normal_defense_wait_free, TESS_HERO_COMBAT_SHIELD, 1.0f);
         if (ChildRuto(f)) return LoopPose(f, gRutoChildHoldArmsUpAnim, TESS_HERO_COMBAT_REST, 1.0f);
         if (id == TESS_RECRUIT_MIDO) return LoopPose(f, gMidoHaltAnim, TESS_HERO_COMBAT_REST, 1.0f);
         const char* clip = f.kit->strike;
@@ -8239,6 +8245,11 @@ void Fight(PlayState* play, Fighter& f) {
             f.action = gauntletReply ? TESS_ACTION_L25 : TESS_ACTION_BASIC;
             f.signature = false;
             Fire(play, f);
+            // A guard reply goes straight to the contact frame without a sword windup.
+            if (f.kit->id == TESS_RECRUIT_COUNTERPART &&
+                f.animation.releaseClip == gPlayerAnim_link_fighter_normal_kiru) {
+                f.animation.counterReturnTicks = CounterpartReturnTicks;
+            }
             if (f.quickCounter) f.cooldown = std::min(f.cooldown, 14);
             f.credited = wasBurst;
         }
