@@ -16,16 +16,16 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 | Additional loadouts in motion and after saving | 840/840 | 100% |
 | Legal pairs of equipment slots | 12,333/12,333 | 100% |
 | Distinct campaign appearances | 212/212 | 100% |
-| Classic story contexts | 1,972/2,540 | 77.64% |
-| Classic placements seen | 927/1,091 | 84.97% |
+| Classic story contexts | 1,974/2,540 | 77.72% |
+| Classic placements seen | 929/1,091 | 85.15% |
 
 **[Milestone 3 preview · v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.22/Ocarina-of-Tesseract-v0.0.0.22-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.22/Ocarina-of-Tesseract-v0.0.0.22-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
 **New in this preview** · A [Jabu-Jabu room fix](docs/tesseract-plan-3.md#across-the-channel-in-jabu-jabu) lets Link reach the doorway opposite Ruto without crashing in a prepared Classic scene.
 
-**Since v0.0.0.22** · 25 more Classic views, including [blue rain at the pedestal, two Ranch horses and the edge of Nabooru’s armor](docs/tesseract-plan-3.md#blue-rain-and-the-edge-of-the-armor), [Medigoron and the Ruby](docs/tesseract-plan-3.md#medigoron-and-the-gorons-ruby) and [the six seals](docs/tesseract-plan-3.md#young-link-at-the-six-seals). [See which appearances remain](docs/tesseract-plan-3.md#which-classic-appearances-remain).
+**Since v0.0.0.22** · 27 new Classic views. [Ruto upstairs and young Link in the Tomb](docs/tesseract-plan-3.md#ruto-above-the-channel) join the [Temple rain, Ranch horses and armor](docs/tesseract-plan-3.md#blue-rain-and-the-edge-of-the-armor), [Medigoron and the Ruby](docs/tesseract-plan-3.md#medigoron-and-the-gorons-ruby) and [the six seals](docs/tesseract-plan-3.md#young-link-at-the-six-seals). [All remaining appearances](docs/tesseract-plan-3.md#which-classic-appearances-remain).
 
-**Still in review** · Of the 568 Classic contexts without a clear view, 525 lack a separate scene, model, cue or supported way in. The remaining 43 still need review. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+**Still in review** · Of the 566 Classic contexts still unseen, 543 have documented limits on access, visibility or camera position. 23 remain under review. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
 
 [Latest findings](TESSERACT-ETA.md) · [Ruto across the channel](docs/tesseract-plan-3.md#across-the-channel-in-jabu-jabu) · [13 new Classic views](docs/tesseract-plan-3.md#from-the-torch-floor-to-the-rope-bridge) · [25 more Classic views](docs/tesseract-plan-3.md#two-sides-of-the-castle-gate) · [19 new Classic views](docs/tesseract-plan-3.md#from-the-throne-room-to-the-title-screen) · [Sheik on the crater bridge](docs/tesseract-plan-3.md#sheik-on-the-crater-bridge) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Weapons in motion](docs/tesseract-plan-3.md#when-the-bow-replaces-the-blade) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Sheik by day and night](docs/tesseract-plan-3.md#sheik-at-the-bridge-and-in-the-meadow) · [The carpet merchant](docs/tesseract-plan-3.md#the-carpet-merchants-greeting)
 

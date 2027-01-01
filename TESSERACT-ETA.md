@@ -2,7 +2,7 @@
 
 ## Milestone 3 · January 1, 2027
 
-**Since v0.0.0.22** · 25 more Classic views, including [blue rain at the pedestal, two Ranch horses and the edge of Nabooru’s armor](docs/tesseract-plan-3.md#blue-rain-and-the-edge-of-the-armor), [Medigoron and the Ruby](docs/tesseract-plan-3.md#medigoron-and-the-gorons-ruby) and [the six seals](docs/tesseract-plan-3.md#young-link-at-the-six-seals). [See which appearances remain](docs/tesseract-plan-3.md#which-classic-appearances-remain).
+**Since v0.0.0.22** · 27 new Classic views. [Ruto upstairs and young Link in the Tomb](docs/tesseract-plan-3.md#ruto-above-the-channel) join the [Temple rain, Ranch horses and armor](docs/tesseract-plan-3.md#blue-rain-and-the-edge-of-the-armor), [Medigoron and the Ruby](docs/tesseract-plan-3.md#medigoron-and-the-gorons-ruby) and [the six seals](docs/tesseract-plan-3.md#young-link-at-the-six-seals). [All remaining appearances](docs/tesseract-plan-3.md#which-classic-appearances-remain).
 
 **[Download v0.0.0.22 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22)** · A prepared Classic visit inside Jabu-Jabu now reaches [the channel across from Ruto](docs/tesseract-plan-3.md#across-the-channel-in-jabu-jabu). Together with [13 more views](docs/tesseract-plan-3.md#from-the-torch-floor-to-the-rope-bridge), this brings the Classic review to 1,947 of 2,540 contexts across 917 of 1,091 placements.
 
@@ -79,11 +79,11 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
-| [Readable Classic story contexts](docs/tesseract-plan-3.md#which-classic-appearances-remain) | 1,972 / 2,540 | 77.64% |
+| [Readable Classic story contexts](docs/tesseract-plan-3.md#which-classic-appearances-remain) | 1,974 / 2,540 | 77.72% |
 | Ordinary scene appearances | 1,612 / 1,813 | 88.91% |
-| Cutscene actor appearances | 293 / 598 | 49.00% |
-| Cutscene starts | 67 / 129 | 51.94% |
-| Authored placements represented by those views | 927 / 1,091 | 84.97% |
+| Cutscene actor appearances | 294 / 598 | 49.16% |
+| Cutscene starts | 68 / 129 | 52.71% |
+| Authored placements represented by those views | 929 / 1,091 | 85.15% |
 | [Distinct campaign appearances](docs/tesseract-plan-3.md#counting-the-campaign-appearances) | 212 / 212 | 100% |
 | [Campaign appearances against the original catalog](docs/tesseract-plan-3.md#campaign-appearances-already-on-camera) | 212 / 224 | 94.6% |
 
