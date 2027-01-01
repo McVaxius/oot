@@ -2059,6 +2059,18 @@ The camera clips the left Stalfos and Biggoron’s back hides his hand during th
 
 Both visits on Windows `b83c3a617` used **Attack → Nearest → Twin Intercept** and ended with 12 Power. Only the first hit awards Power. The two angles show the same enemy surviving one cut and breaking apart on the next.
 
+#### Two arrows at Bramble
+
+[Watch Saria’s Slowing Arrow](tesseract-milestone3/10w-Saria-and-Bramble.mp4) · 5.7 seconds. Watch the Wolfos health bar at 0:00.80 and [at 0:03.20](tesseract-milestone3/Stills/10w-Saria-and-Bramble-m1092short.png). Each shot makes Bramble flash red and takes another piece off the bar. After the first recoil, Bramble approaches slowly from 0:01.75 to 0:02.60 and closes faster just before the second shot. The camera angle prevents an exact speed or duration measurement.
+
+On Windows `b83c3a617`, Saria’s only gambit was **Attack → Leader’s target → Slowing Arrow**. She saved 24 Power and 0 XP.
+
+#### Sheik ducks under the sword
+
+[Watch adult Sheik’s Sure Feint](tesseract-milestone3/10x-Sheik-and-the-Stalfos.mp4) · 5.7 seconds. On the left, Sheik raises an empty hand and ducks as the Stalfos swings. At [0:02.70](tesseract-milestone3/Stills/10x-Sheik-and-the-Stalfos-m1087mask.png) the short blade meets the Stalfos. It flashes red and reels as Sheik returns to guard.
+
+Sheik used the same two gambits as young Zelda below. On Windows `b83c3a617`, [Feint Strike requires an opening](../soh/soh/Enhancements/Tesseract/Companions.cpp#L2183). The follow-up and the enemy’s reaction are visible. Sheik saved 12 Power and 0 XP. The clip leaves the exact damage bonus unmeasured.
+
 #### Zelda answers the downswing
 
 [Watch Sure Feint at game speed](tesseract-milestone3/10v-Sure-Feint.mp4) · 5.7 seconds. Watch the right side of the screen. Young Zelda turns toward the Stalfos and clasps her hands. At 0:03.40 the enemy’s sword passes overhead and she [sweeps her blade forward](tesseract-milestone3/Stills/10v-Sure-Feint-m1066baitkid.png), then lowers it.
