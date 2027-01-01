@@ -14,16 +14,16 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 | Signatures and automatic ally Bursts | 55/55 each | 100% |
 | Player Bursts | 4/4 | 100% |
 | Endgame actions with a readable result | 649/649 | 100% |
-| Forms with a visible equipped attack | 59/59 | 100% |
+| Forms with a visible equipped attack (403 examples) | 59/59 | 100% |
 | Additional loadouts in motion and after saving | 840/840 | 100% |
 | Legal pairs of equipment slots | 12,333/12,333 | 100% |
 | Distinct campaign appearances | 212/212 | 100% |
-| Classic story contexts | 1,757/2,540 | 69.17% |
-| Classic placements seen | 848/1,091 | 77.73% |
+| Classic story contexts | 1,809/2,540 | 71.22% |
+| Classic placements seen | 850/1,091 | 77.91% |
 
-**Still in review** · 783 Classic contexts, weapon fits and movement transitions. A placement can appear at several ages or times of day. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+**Still in review** · 731 Classic contexts lack a clear view. Some actors only appear at certain ages or times. Weapon fit and movement transitions still need review. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
 
-[Latest findings](TESSERACT-ETA.md) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [See the Market after dark](docs/tesseract-plan-3.md#at-night-in-the-market)
+[Latest findings](TESSERACT-ETA.md) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Five equipped attacks at the lake](docs/tesseract-plan-3.md#weapons-at-the-lake) · [From the alleys to the courtyard](docs/tesseract-plan-3.md#from-the-alleys-to-the-courtyard)
 
 ### Gameplay highlights
 

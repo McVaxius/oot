@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · December 31, 2026.** [Preview v0.0.0.19](https://github.com/McVaxius/oot/releases/tag/v0.0.0.19) gives followers room to [turn at doorways](#how-the-party-clears-the-doorway). [Equipped combat examples](#equipment-during-attacks) now cover all 59 forms. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53084436582) use `c5b96d7d3`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
+**Individual verification open · January 1, 2027.** [Preview v0.0.0.19](https://github.com/McVaxius/oot/releases/tag/v0.0.0.19) gives followers room to [turn at doorways](#how-the-party-clears-the-doorway). [Equipped combat examples](#equipment-during-attacks) now cover all 59 forms. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53084436582) use `c5b96d7d3`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
 
 [Preview v0.0.0.18](https://github.com/McVaxius/oot/releases/tag/v0.0.0.18) changes the way both heroes [brace and swing](#behind-the-shield) during Shield Counter. The English opening now refers to Linkle as a girl. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53068853593) use `3e8b25a8d`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
 
@@ -2116,6 +2116,20 @@ The six Windows visits on `c5b96d7d3` used both wardrobe pieces on each Goron. T
 
 All three stay visible through the descent after recall. The glow obscures the smallest accessories.
 
+#### Weapons at the lake
+
+[Watch five takes at normal speed](tesseract-milestone3/11s-Weapons-at-the-lake.mp4) · 17.5 seconds. Saria’s two takes show different parts of the same attack. Together the five clips add four examples to the [equipped combat record](tesseract-milestone3/combat.csv), bringing it to 403.
+
+| Start | What to watch |
+| --- | --- |
+| 0:00 | [Saria draws beside Link](tesseract-milestone3/Stills/11s-Weapons-at-the-lake-m1198eastdraw.png). The Tektite moves off screen. Her Scout Blade comes back as she turns. |
+| 0:03.5 | [Saria fires again](tesseract-milestone3/Stills/11s-Weapons-at-the-lake-m1200westbow.png). Link covers the start of the draw. Follow the streak to the shell as it breaks apart. |
+| 0:07 | [Impa raises her Field Sword](tesseract-milestone3/Stills/11s-Weapons-at-the-lake-m1195eastguard.png). The Trailkeeper Shield turns broadside as she comes out of the cut. |
+| 0:10.5 | [Biggoron lifts the Guard Hammer](tesseract-milestone3/Stills/11s-Weapons-at-the-lake-m1195westhammer.png) in one hand. The head passes the near leg and comes back up from the ground. |
+| 0:14 | [Sheik throws beside Link](tesseract-milestone3/Stills/11s-Weapons-at-the-lake-m1200westneedle.png). The Tektite flashes after Link takes a separate hit. The Scout Blade returns and the Smoke Kit follows the other hand. |
+
+The saves confirm the equipment and Power gained across each encounter. Saria gained 12 in each take, Impa 24, Biggoron 12 and Sheik 48. The views establish the attack and recovery. They leave exact damage and finger placement unresolved. Sheik carries the kit without releasing smoke.
+
 #### Equipment during attacks
 
 [Four equipped shots](tesseract-milestone3/11o-Four-equipped-shots.mp4) · 22.8 seconds. [Young Link](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152boyshot.png) and [young Linkle](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152girlshot.png) use the slingshot. At adult size, watch [Link’s bow](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152manshot.png) and [Linkle’s release](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152ladyshot.png) to the right of the shield. Each Focus Shot empties the Tektite’s health bar. Each save shows 29 of the original 30 projectiles, 12 Power and the same seven equipped items. The story weapon remains in the lead’s hand.
@@ -2382,6 +2396,23 @@ The stock [entrance table](../soh/include/tables/entrance_table.h#L1189) normall
 On Windows `c5b96d7d3`, look for [the white dog sitting beside Malon](tesseract-milestone3/Stills/classic-1169eastnight-0.jpg), [the dancers turning](tesseract-milestone3/Stills/classic-1169bazaarnight-7.jpg), [the lookout above the striped stall](tesseract-milestone3/Stills/classic-1170westnight-14.jpg) and [two men talking under the tree](tesseract-milestone3/Stills/classic-1170westnight-24.jpg). The [runner at the blue stall](tesseract-milestone3/Stills/classic-1170bazaarnight-11.jpg) is a separate placement from the group under the awning. The six visits cover all 19 room actors on that layer.
 
 In ten more visits, adult Link reached the same square on the day and night settings. The [runner passing the dancers](tesseract-milestone3/Stills/classic-1171bazaarday-7.jpg), [two men beside the tree](tesseract-milestone3/Stills/classic-1172treenight-24.jpg) and [girl chasing a Cucco](tesseract-milestone3/Stills/classic-1172stepsday-17.jpg) are visible. The [white dog sits alone](tesseract-milestone3/Stills/classic-1171eastnight-0.jpg) where Malon stood on the child visit. [Young Malon’s appearance rule](../soh/src/overlays/actors/ovl_En_Ma1/z_en_ma1.c#L198) excludes adult Link here. Both adult settings show 18 of 19 placements. An ordinary adult visit leads to the ruins.
+
+#### From the alleys to the courtyard
+
+The [Classic record](tesseract-milestone3/story.csv) adds 52 age, time and scene combinations here. These are prepared visits. They show who appears on screen, even when the normal entrance would take the player elsewhere.
+
+| Where to look | First view | Second view |
+| --- | --- | --- |
+| The bright alley at night | [Red cap beside the doorway](tesseract-milestone3/Stills/classic-1192west1night-4.jpg) | [The resident turns beside the wall](tesseract-milestone3/Stills/classic-1194dayfled1night-10.jpg) |
+| The man in green | [Above the bench before Zelda flees](tesseract-milestone3/Stills/classic-1205early2day-25.jpg) | [By the stove inside the house](tesseract-milestone3/Stills/classic-1197stove3night-17.jpg) |
+| The wounded guard | [Young Link and two dogs by day](tesseract-milestone3/Stills/classic-1205fled0day-26.jpg) | [White dog at the guard’s boots at night](tesseract-milestone3/Stills/classic-1206darkfled3night-25.jpg) |
+| Hyrule Castle | [Two sentries on the rise](tesseract-milestone3/Stills/classic-1183rise3night-6.jpg) | [Adult Link looks up](tesseract-milestone3/Stills/classic-1183rise3night-9.jpg) |
+| Courtyard patrols | [Under the trellis](tesseract-milestone3/Stills/classic-1201path1night-15.jpg) | [Opposite directions around the statue](tesseract-milestone3/Stills/classic-1202end3night-6.jpg) |
+| Courtyard sentries | [Bright garden at midnight](tesseract-milestone3/Stills/classic-1203post1night-6.jpg) | [Dark garden during daylight](tesseract-milestone3/Stills/classic-1204post2day-6.jpg) |
+
+Both ages saw all eight patrols in the bright courtyard and the two fixed posts in each version of the garden. The [guard’s appearance rules](../soh/src/overlays/actors/ovl_En_Heishi1/z_en_heishi1.c#L134) depend on the clock and Zelda’s flight. The castle rise shows both sentries, but the speaker is unclear. Two other adult castle tests ended unexpectedly and add no credit. In the alleys, the two missing nighttime views of the seated man in green are excluded by [his daytime check](../soh/src/overlays/actors/ovl_En_Hy/z_en_hy.c#L876).
+
+Two older Temple views also count. [Link at the far left](tesseract-milestone3/Stills/classic-temple-door-588-6.jpg) shows only part of his cap, ear, glove and boot. Look above him and left of Navi for [brown dust](tesseract-milestone3/Stills/classic-592gift-120.jpg) that [spreads across the rafters](tesseract-milestone3/Stills/classic-592gift-121.jpg) in the scene with Zelda.
 
 #### At night in the Market
 
