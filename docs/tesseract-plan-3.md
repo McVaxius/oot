@@ -2383,6 +2383,23 @@ On Windows `c5b96d7d3`, look for [the white dog sitting beside Malon](tesseract-
 
 In ten more visits, adult Link reached the same square on the day and night settings. The [runner passing the dancers](tesseract-milestone3/Stills/classic-1171bazaarday-7.jpg), [two men beside the tree](tesseract-milestone3/Stills/classic-1172treenight-24.jpg) and [girl chasing a Cucco](tesseract-milestone3/Stills/classic-1172stepsday-17.jpg) are visible. The [white dog sits alone](tesseract-milestone3/Stills/classic-1171eastnight-0.jpg) where Malon stood on the child visit. [Young Malon’s appearance rule](../soh/src/overlays/actors/ovl_En_Ma1/z_en_ma1.c#L198) excludes adult Link here. Both adult settings show 18 of 19 placements. An ordinary adult visit leads to the ruins.
 
+#### At night in the Market
+
+The clock and the scenery can disagree on a prepared visit. At the bridge, young Link gets a [warning to go indoors](tesseract-milestone3/Stills/classic-1174lit1night-18.jpg) in bright sunshine and a [daytime welcome](tesseract-milestone3/Stills/classic-1174dark0day-18.jpg) on the dark street. The [white dog](tesseract-milestone3/Stills/classic-1176bridge2day-3.jpg) also appears for adult Link. The [forest warp flag](../soh/src/code/z_play.c#L470) affects the setup when the starting entrance points into Kokiri Forest. The adult day comparison uses the corrected starting state with that flag clear.
+
+In the dark square, compare [young Link with Malon and both guards](tesseract-milestone3/Stills/classic-1175guards0day-0.jpg) with [adult Link in the same lane](tesseract-milestone3/Stills/classic-1175guards2day-0.jpg). The dogs and [upstairs resident](tesseract-milestone3/Stills/classic-1175wall3night-12.jpg) still appear. [The guard](../soh/src/overlays/actors/ovl_En_Heishi4/z_en_heishi4.c#L171) and [Malon](../soh/src/overlays/actors/ovl_En_Ma1/z_en_ma1.c#L198) both require young Link here.
+
+| Where to look | First view | Follow the movement |
+| --- | --- | --- |
+| Beside the tree | [Left on the boards, right by the plants](tesseract-milestone3/Stills/classic-1178dogs2day-21.jpg) | [The paths separate](tesseract-milestone3/Stills/classic-1178dogs2day-22.jpg) |
+| Below the window | [White dog facing the crate](tesseract-milestone3/Stills/classic-1175wall0day-6.jpg) | [Turning toward Link](tesseract-milestone3/Stills/classic-1175wall0day-7.jpg) |
+| Near the fountain | [Approach from the left](tesseract-milestone3/Stills/classic-1179fountain3night-10.jpg) | [Crossing the boards](tesseract-milestone3/Stills/classic-1179fountain3night-11.jpg) |
+| Outside the Temple | [Brown dog below the stones](tesseract-milestone3/Stills/classic-1180stone0day-10.jpg) | [White dog by the steps](tesseract-milestone3/Stills/classic-1180steps3night-4.jpg) |
+
+The [dancers turn](tesseract-milestone3/Stills/classic-1181turn3night-8.jpg) and [exchange places](tesseract-milestone3/Stills/classic-1181turn3night-15.jpg) on all three additional setups. The bridge contributes five views, the dark square 30 and the Temple exterior six. Together with the 55 views of the daytime square, that accounts for **96 of the 108** catalog entries at these locations that ordinary arrivals redirect. The 12 remaining entries are four adult views of young Malon and eight of child-only guards. They have no visual credit. All these checks used Windows `c5b96d7d3` and prepared starting positions or returns via Farore’s Wind.
+
+In the back alley, an [earlier view](tesseract-milestone3/Stills/classic-alley-east-fledyoungnight-146-9.jpg) shows the brown dog just above the wounded guard’s boots. It [turns away](tesseract-milestone3/Stills/classic-alley-east-fledyoungnight-146-10.jpg) as young Link moves right. The white dog stays farther to the right. This adds one placement from the earlier night visit on `bf94b230b`.
+
 #### Behind the closed shop doors
 
 These eleven Classic views start **inside** five Market shops. The daytime Treasure Chest Game door stays shut for young Link. Adult Link’s ruined Market lacks the five entrances. The recordings show the people behind the counters. They establish no route from the street or access to purchases and prizes.
