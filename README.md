@@ -4,9 +4,11 @@
 
 Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). Recruit **46 companions** across Hyrule. Take two with you, unlock Navi as a fourth fighter, and decide how each ally responds when a battle goes wrong.
 
-**[Milestone 3 preview · v0.0.0.18](https://github.com/McVaxius/oot/releases/tag/v0.0.0.18)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.18/Ocarina-of-Tesseract-v0.0.0.18-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.18/Ocarina-of-Tesseract-v0.0.0.18-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.19](https://github.com/McVaxius/oot/releases/tag/v0.0.0.19)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.19/Ocarina-of-Tesseract-v0.0.0.19-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.19/Ocarina-of-Tesseract-v0.0.0.19-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**New in this preview** · Link and Linkle now ready their weapon behind the shield and stay low after a counter. The English opening also calls young Linkle a girl.
+**New in this preview** · Followers leave room for their shoulders when walking past a doorpost. Watch the carpenter on the left as Linkle stops at the Temple entrance. His coat and both boots stay in view. [Compare the original and corrected walks](docs/tesseract-plan-3.md#walking-into-the-temple-doorway).
+
+[![The carpenter and Granny follow young Linkle to the Temple doorway. The carpenter stops beside the pillar.](docs/tesseract-milestone3/Gameplay/temple-doorway.webp)](docs/tesseract-milestone3/Gameplay/temple-doorway.png)
 
 **Shield Counter** · Watch Linkle’s sword above her shoulder as the Stalfos winds up. Her gambit blocks the swing and answers with a low cut. Link still takes a hit. [Compare the old swing and all four new versions](docs/tesseract-plan-3.md#behind-the-shield).
 
@@ -212,8 +214,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.18/Ocarina-of-Tesseract-v0.0.0.18-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.18/Ocarina-of-Tesseract-v0.0.0.18-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.18-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.19/Ocarina-of-Tesseract-v0.0.0.19-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.19/Ocarina-of-Tesseract-v0.0.0.19-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.19-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 

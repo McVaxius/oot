@@ -1,6 +1,8 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · December 31, 2026.** [Preview v0.0.0.18](https://github.com/McVaxius/oot/releases/tag/v0.0.0.18) changes the way both heroes [brace and swing](#behind-the-shield) during Shield Counter. The English opening now refers to Linkle as a girl. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53068853593) use `3e8b25a8d`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
+**Individual verification open · December 31, 2026.** [Preview v0.0.0.19](https://github.com/McVaxius/oot/releases/tag/v0.0.0.19) gives followers room to [turn at doorways](#how-the-party-clears-the-doorway). [Equipped combat examples](#equipment-during-attacks) now cover all 59 forms. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53084436582) use `c5b96d7d3`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
+
+[Preview v0.0.0.18](https://github.com/McVaxius/oot/releases/tag/v0.0.0.18) changes the way both heroes [brace and swing](#behind-the-shield) during Shield Counter. The English opening now refers to Linkle as a girl. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53068853593) use `3e8b25a8d`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
 
 [Preview v0.0.0.17](https://github.com/McVaxius/oot/releases/tag/v0.0.0.17) raises [Navi’s mark](#navis-mark-above-the-shield) above shields and brightens Great Fairy Ward. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52900920837) use `b83c3a617`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
 
@@ -2069,6 +2071,35 @@ The first three recordings use Windows `b83c3a617` at game speed. The left stick
 
 [Beside the pillar](tesseract-milestone3/11f-Beside-the-pillar.mp4) · 34.5 seconds. Watch the left side after each stop. The doorway cuts through the [carpenter’s coat and leg](tesseract-milestone3/Stills/11f-Beside-the-pillar-m1124walk11.png), the [Poe Collector’s cloak](tesseract-milestone3/Stills/11f-Beside-the-pillar-m1124walk8.png) and [most of Richard](tesseract-milestone3/Stills/11f-Beside-the-pillar-m1125walk16.png). The overlap lasts while the party waits.
 
+#### How the party clears the doorway
+
+On Windows `c5b96d7d3`, followers check how much room their bodies need before each step. When a diagonal step meets a wall, they can follow the wall while keeping their footing and distance from one another. The check applies to travel in formation. Attacks, reach and the separate movement used by Saria and Darunia stay the same.
+
+All six followers who stopped inside the left pillar now stop clear of it on the same route. Compare [the carpenter’s last step](tesseract-milestone3/Gameplay/temple-doorway.webp) with the first walk in *Beside the pillar* above. The recordings below use the same stick settings and run at game speed. Each pair gets 11½ seconds.
+
+| Recording | What to watch |
+| --- | --- |
+| [The left pillar](tesseract-milestone3/11g-The-left-pillar.mp4) | [The carpenter’s coat and both boots](tesseract-milestone3/Stills/11g-The-left-pillar-m1141walk11.png), [the Collector’s cloak](tesseract-milestone3/Stills/11g-The-left-pillar-m1141walk8.png) and [Richard sitting down](tesseract-milestone3/Stills/11g-The-left-pillar-m1141walk16.png) remain visible. |
+| [At the door](tesseract-milestone3/11h-At-the-door.mp4) | Watch [the freed family member](tesseract-milestone3/Stills/11h-At-the-door-m1141walk4.png) and [the pond owner](tesseract-milestone3/Stills/11h-At-the-door-m1141walk6.png) plant their feet. [Saria and Darunia](tesseract-milestone3/Stills/11h-At-the-door-m1141walk20.png) take opposite sides. |
+| [Back to Kakariko](tesseract-milestone3/11i-Back-to-Kakariko.mp4) | [The owl banks and the Goron walks](tesseract-milestone3/Stills/11i-Back-to-Kakariko-m1143wake.png). [Richard gets up](tesseract-milestone3/Stills/11i-Back-to-Kakariko-m1143feet.png) as the lead turns downhill. |
+| [Turning in the hall](tesseract-milestone3/11j-Turning-in-the-hall.mp4) | Four pairs stop and reverse direction. [Talon and Medigoron](tesseract-milestone3/Stills/11j-Turning-in-the-hall-m1146walk22.png) trade places between the walls. |
+| [The attendant and five pairs](tesseract-milestone3/11k-The-attendant-and-five-pairs.mp4) | The sixth repeat opens the reel. Check [the attendant’s arm and trousers](tesseract-milestone3/Stills/11k-The-attendant-and-five-pairs-m1136walk3.png) beside the stone. |
+| [Foal and saddle](tesseract-milestone3/11l-Foal-and-saddle.mp4) | Compare [adult Epona beside Link](tesseract-milestone3/Stills/11l-Foal-and-saddle-m1137walk18.png) with [the foal beside young Linkle](tesseract-milestone3/Stills/11l-Foal-and-saddle-m1137walk19.png). |
+| [Wings at the door](tesseract-milestone3/11m-Wings-at-the-door.mp4) | [The owl passes the wall](tesseract-milestone3/Stills/11m-Wings-at-the-door-m1138walk23.png). [The Poe hovers](tesseract-milestone3/Stills/11m-Wings-at-the-door-m1138walk24.png) as Darunia’s son stands up. |
+| [Around the carpet](tesseract-milestone3/11n-Around-the-carpet.mp4) | [The Cucco Lady’s skirt](tesseract-milestone3/Stills/11n-Around-the-carpet-m1149walk7.png) clears the turn. [Dampé](tesseract-milestone3/Stills/11n-Around-the-carpet-m1149walk9.png) settles on the border. |
+
+The [movement records](tesseract-milestone3/movement.csv) cover 26 pairs on the original approach, four reversals and four hillside returns. Of those 68 individual observations, 67 are clear. Saria’s is partial. At about 0:28.8 in *At the door*, the pillar cuts across her torso for three frames during her last step. She stays clear once she stops.
+
+The same walks show both lead stances. In *The left pillar*, watch young Linkle at the start and adult Linkle at 0:23. In *The attendant and five pairs*, watch adult Link at 0:11.5 and young Link at 0:34.5. Each comes to a stop, cuts left, lowers into a guard and stows the sword. The adult shield covers more of the torso during the turn.
+
+#### Equipment during attacks
+
+[Four equipped shots](tesseract-milestone3/11o-Four-equipped-shots.mp4) · 22.8 seconds. [Young Link](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152boyshot.png) and [young Linkle](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152girlshot.png) use the slingshot. At adult size, watch [Link’s bow](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152manshot.png) and [Linkle’s release](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152ladyshot.png) to the right of the shield. Each Focus Shot empties the Tektite’s health bar. Each save shows 29 of the original 30 projectiles, 12 Power and the same seven equipped items. The story weapon remains in the lead’s hand.
+
+[Accessories in combat](tesseract-milestone3/11p-Accessories-in-combat.mp4) · 12 seconds. Watch [the brother’s fist rise](tesseract-milestone3/Stills/11p-Accessories-in-combat-m1154punch.png) before the Stalfos finishes its swing. [The Poe’s lantern](tesseract-milestone3/Stills/11p-Accessories-in-combat-m1153poe.png) sweeps across Link and swings back. At Lake Hylia [Guru-Guru leans toward Biggoron](tesseract-milestone3/Stills/11p-Accessories-in-combat-m1155instant.png) and turns away before the downswing. Instant Tempo used 3 Mana and earned 16 Power. All three saves retained both accessories.
+
+These seven Windows recordings on `c5b96d7d3` bring the [combat record](tesseract-milestone3/combat.csv) to 399 readable examples with equipment. All 59 forms now have at least one. This measures readable action with the recorded loadout. Small accessories may be hidden, and many stat items share a model or have no separate mesh.
+
 #### Two strikes after the armor breaks
 
 Compare Biggoron’s two gambit setups in the Spirit Temple on Windows `b83c3a617`. The Iron Knuckle swings at Link in both fights. Follow Biggoron on the left and the red bar above the enemy.
@@ -2320,11 +2351,27 @@ The 15 new views on Windows `4cc90c380` cover 13 additional placements. See the 
 
 These seven scenes add 21 readable contexts on Windows `00c22174d`. They used the native cutscene setups with the campaign disabled. The two Kakariko scenes were opened separately. The owl in flight counts once. The separate perched owl and the interrupted castle collapse have no credit here.
 
+#### What falls from the Iron Knuckle
+
+Adult Link won the fight in two Classic recordings on Windows `b83c3a617`, one by day and one at night. Watch [the helmet split](tesseract-milestone3/Stills/classic-1133lock-441.jpg). The half with the dark opening [drops to the left](tesseract-milestone3/Stills/classic-1133lock-444.jpg). The bright half [tips right](tesseract-milestone3/Stills/classic-1151locknight-443.jpg). The [front plate](tesseract-milestone3/Stills/classic-1133lock-452.jpg) swings aside to [reveal Nabooru’s face](tesseract-milestone3/Stills/classic-1133lock-454.jpg). The rear plate stays hidden behind it in both recordings.
+
+After the low camera cut, the [breastplate rolls over](tesseract-milestone3/Stills/classic-1151locknight-470.jpg), a [bronze rim](tesseract-milestone3/Stills/classic-1133lock-499.jpg) passes the camera and a [red fragment spins by Link’s boots](tesseract-milestone3/Stills/classic-1151locknight-532.jpg). These are three separate [armor actors](../soh/src/overlays/actors/ovl_Demo_Ik/z_demo_ik.c) in the second shot. [Nabooru looks up](tesseract-milestone3/Stills/classic-1133lock-731.jpg). [Kotake hovers behind her](tesseract-milestone3/Stills/classic-1151locknight-1058.jpg) and [Koume turns in the foreground](tesseract-milestone3/Stills/classic-1133lock-979.jpg). The [scene record](tesseract-milestone3/story.csv) counts nine visible placements in each recording.
+
+#### Ingo inside the corral
+
+[The riding timer starts](tesseract-milestone3/Stills/classic-1150ride-74.jpg) inside Lon Lon Ranch after Link pays ten rupees. [Ingo explains how to talk from horseback](tesseract-milestone3/Stills/classic-1150ride-79.jpg). This is his position during the rental. His appearance after two wins remains open.
+
+#### The opening dream
+
+With the introduction enabled, [young Link sleeps beneath the window](tesseract-milestone3/Stills/classic-1145dream-110.jpg) as [the narration fades](tesseract-milestone3/Stills/classic-1145dream-140.jpg). This is the opening scene in Link’s house, separate from returning home in ordinary play.
+
 #### Light around the Master Sword
 
 When [young Link pulls the sword](tesseract-milestone3/Stills/classic-1059pull-45.jpg), blue light circles the pedestal. The camera [looks down through the light](tesseract-milestone3/Stills/classic-1059pull-56.jpg). When [adult Link puts the sword back](tesseract-milestone3/Stills/classic-1059return-40.jpg), the same ring rises into [a column above the steps](tesseract-milestone3/Stills/classic-1059return-52.jpg).
 
 These two daytime views on Windows `b83c3a617` show the [time warp](../soh/src/overlays/actors/ovl_Demo_Effect/z_demo_effect.c#L469) on the ordinary child and adult layers. Both start from the pedestal in Classic. The return from the Chamber of Sages uses a different sequence.
+
+At night, compare [the draw](tesseract-milestone3/Stills/classic-1144pullnight-45.jpg) and [the view from overhead](tesseract-milestone3/Stills/classic-1144pullnight-56.jpg) with [the return](tesseract-milestone3/Stills/classic-1144returnnight-40.jpg) and [the rising column](tesseract-milestone3/Stills/classic-1144returnnight-53.jpg). Both ages show the light spreading across the steps.
 
 #### The tower comes down
 
