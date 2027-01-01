@@ -2429,6 +2429,25 @@ On Windows `c5b96d7d3`, look for [the white dog sitting beside Malon](tesseract-
 
 In ten more visits, adult Link reached the same square on the day and night settings. The [runner passing the dancers](tesseract-milestone3/Stills/classic-1171bazaarday-7.jpg), [two men beside the tree](tesseract-milestone3/Stills/classic-1172treenight-24.jpg) and [girl chasing a Cucco](tesseract-milestone3/Stills/classic-1172stepsday-17.jpg) are visible. The [white dog sits alone](tesseract-milestone3/Stills/classic-1171eastnight-0.jpg) where Malon stood on the child visit. [Young Malon’s appearance rule](../soh/src/overlays/actors/ovl_En_Ma1/z_en_ma1.c#L198) excludes adult Link here. Both adult settings show 18 of 19 placements. An ordinary adult visit leads to the ruins.
 
+#### The carpet merchant’s greeting
+
+Stand to one side of the carpet to see the merchant lift his hand. From directly behind Link, his cap or shield hides the merchant’s face.
+
+| Visitor | Day | Night |
+| --- | --- | --- |
+| Young Link | [On the carpet](tesseract-milestone3/Stills/classic-1238carpetyoungday-7.jpg) · [Raised palm](tesseract-milestone3/Stills/classic-1238carpetyoungday-11.jpg) | [On the carpet](tesseract-milestone3/Stills/classic-1238carpetyoungnight-7.jpg) · [Greeting](tesseract-milestone3/Stills/classic-1238carpetyoungnight-13.jpg) |
+| Adult Link | [Wide view](tesseract-milestone3/Stills/classic-1238carpetadultday-9.jpg) · [Beside the shield](tesseract-milestone3/Stills/classic-1238carpetadultday-11.jpg) | [Wide view](tesseract-milestone3/Stills/classic-1238carpetadultnight-9.jpg) · [Greeting](tesseract-milestone3/Stills/classic-1238carpetadultnight-13.jpg) |
+
+All four Windows visits on `d712001ed` started on the carpet using prepared saves. Each reached the greeting and left the save unchanged. These views cover one merchant placement. Reaching him from the desert entrance and buying an item are outside this check.
+
+#### Sheik at the bridge and in the meadow
+
+In Sacred Forest Meadow, compare the scarf in [daylight](tesseract-milestone3/Stills/classic-1236meadowday-55.jpg) and [at night](tesseract-milestone3/Stills/classic-1236meadownight-55.jpg). The change in light is clearer when the camera pulls back. Look at the grass between Link and Sheik in the [day](tesseract-milestone3/Stills/classic-1236meadowday-69.jpg) and [night](tesseract-milestone3/Stills/classic-1236meadownight-69.jpg) views.
+
+The lava lights the crater bridge on both visits. By day, Sheik [faces Link](tesseract-milestone3/Stills/classic-1235craterday-77.jpg) and [brings the harp into view](tesseract-milestone3/Stills/classic-1235craterday-81.jpg). At night, watch the left arm [reach back](tesseract-milestone3/Stills/classic-1235craternight-79.jpg) and [bring the harp forward](tesseract-milestone3/Stills/classic-1235craternight-82.jpg).
+
+Four prepared adult arrivals on Windows `d712001ed` triggered these scenes in the field. Each location contributes one placement and two time settings. The earlier visits that started directly in the cutscenes count separately. These pictures cover Sheik’s appearance before each lesson.
+
 #### Gold Skulltulas at dusk
 
 When does the spider appear? At Lake Hylia, the [base of the stone in daylight](tesseract-milestone3/Stills/classic-1219lakepostday-4.jpg) looks empty. [As the light fades](tesseract-milestone3/Stills/classic-1219lakepostday-9.jpg), white bands stand out against the stone. [After dark](tesseract-milestone3/Stills/classic-1219lakepostday-16.jpg), the gold back has turned sideways.
