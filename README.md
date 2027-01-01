@@ -12,18 +12,18 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 | Signatures and automatic ally Bursts | 55/55 each | 100% |
 | Player Bursts | 4/4 | 100% |
 | Endgame actions with a readable result | 649/649 | 100% |
-| Forms with a visible equipped attack (409 examples) | 59/59 | 100% |
+| Forms with a visible equipped attack (425 examples) | 59/59 | 100% |
 | Additional loadouts in motion and after saving | 840/840 | 100% |
 | Legal pairs of equipment slots | 12,333/12,333 | 100% |
 | Distinct campaign appearances | 212/212 | 100% |
-| Classic story contexts | 1,844/2,540 | 72.60% |
+| Classic story contexts | 1,845/2,540 | 72.64% |
 | Classic placements seen | 866/1,091 | 79.38% |
 
 **[Milestone 3 preview · v0.0.0.20](https://github.com/McVaxius/oot/releases/tag/v0.0.0.20)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.20/Ocarina-of-Tesseract-v0.0.0.20-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.20/Ocarina-of-Tesseract-v0.0.0.20-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**Still in review** · 696 Classic contexts lack a clear view. Some actors only appear at certain ages or times. Weapon fit and movement transitions still need review. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+**Still in review** · 695 Classic contexts lack a clear view. Some actors only appear at certain ages or times. Weapon fit and movement transitions still need review. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
 
-[Latest findings](TESSERACT-ETA.md) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Gold Skulltulas at dusk](docs/tesseract-plan-3.md#gold-skulltulas-at-dusk)
+[Latest findings](TESSERACT-ETA.md) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Weapons in motion](docs/tesseract-plan-3.md#when-the-bow-replaces-the-blade) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Gold Skulltulas at dusk](docs/tesseract-plan-3.md#gold-skulltulas-at-dusk)
 
 ### Gameplay highlights
 
