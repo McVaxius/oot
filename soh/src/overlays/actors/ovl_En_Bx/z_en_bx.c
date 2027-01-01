@@ -68,6 +68,12 @@ static ColliderQuadInit sQuadInit = {
     { { { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } } },
 };
 
+static void* sTentacleTextures[] = {
+    object_bxa_Tex_0024F0,
+    object_bxa_Tex_0027F0,
+    object_bxa_Tex_0029F0,
+};
+
 void EnBx_Init(Actor* thisx, PlayState* play) {
     EnBx* this = (EnBx*)thisx;
     Vec3f sp48 = { 0.015f, 0.015f, 0.015f };
@@ -100,7 +106,9 @@ void EnBx_Init(Actor* thisx, PlayState* play) {
     thisx->colChkInfo.mass = MASS_IMMOVABLE;
     this->unk_14C = 0;
     thisx->uncullZoneDownward = 2000.0f;
-    if (Flags_GetSwitch(play, (thisx->params >> 8) & 0xFF)) {
+    // Some Jabu-Jabu cutscene rooms specify 0x3FFF, which has no texture. Bit 7 controls orientation.
+    if ((thisx->params & 0x7F) >= ARRAY_COUNT(sTentacleTextures) ||
+        Flags_GetSwitch(play, (thisx->params >> 8) & 0xFF)) {
         Actor_Kill(&this->actor);
     }
     thisx->params &= 0xFF;
@@ -198,11 +206,6 @@ void EnBx_Update(Actor* thisx, PlayState* play) {
 }
 
 void EnBx_Draw(Actor* thisx, PlayState* play) {
-    static void* D_809D2560[] = {
-        object_bxa_Tex_0024F0,
-        object_bxa_Tex_0027F0,
-        object_bxa_Tex_0029F0,
-    };
     EnBx* this = (EnBx*)thisx;
     s32 pad;
     Mtx* mtx = Graph_Alloc(play->state.gfxCtx, 4 * sizeof(Mtx));
@@ -213,7 +216,7 @@ void EnBx_Draw(Actor* thisx, PlayState* play) {
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
 
     gSPSegment(POLY_OPA_DISP++, 0x0C, mtx);
-    gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(D_809D2560[this->actor.params & 0x7F]));
+    gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(sTentacleTextures[this->actor.params & 0x7F]));
     gSPSegment(POLY_OPA_DISP++, 0x09,
                Gfx_TwoTexScrollEx(play->state.gfxCtx, 0, 0, 0, 16, 16, 1, 0, (play->gameplayFrames * -10) % 128, 32, 32,
                                   0, 0, 0, -10));
