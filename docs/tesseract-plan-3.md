@@ -2221,6 +2221,10 @@ On Windows `b83c3a617`, Zelda had just two gambits, **Interrupt → Nearest → 
 
 #### Behind the shield
 
+[Linkle’s counter at game speed and in slow motion](tesseract-milestone3/Gameplay/shield-reply.webp) · [Sword extended](tesseract-milestone3/Gameplay/shield-reply.png). In the [earlier README view](tesseract-milestone3/Gameplay/shield-counter.webp), the camera turns and the shield hides the cut. For [#13](https://github.com/McVaxius/oot/issues/13) Link steps to the side before the attack. Linkle’s only gambit is **Interrupt → Nearest → Shield Counter**. Her sword rises above her shoulder, extends toward the Stalfos and drops. Link gets hit and the Stalfos flashes red. The replay uses the same frames at one-fifth speed.
+
+The new view uses `ba4123539` in Spirit Temple room 3. In the original take `m1265near`, the blade rises at frame 58, extends on 62 and the Stalfos turns red on 64. Linkle saved 24 Power and 0 XP over the full encounter. This changes the demonstration only. It adds no action to the coverage count.
+
 [Compare the five counters at game speed](tesseract-milestone3/10s-Behind-the-Shield.mp4) · 28.5 seconds. In the [older version](tesseract-milestone3/Stills/10s-Behind-the-Shield-m915lady.png), the blade first appears at the bottom of the cut. The new pose draws the weapon behind the shield during the brace. The swing starts as the game queues contact. The ally stays low for three more updates, about 0.15 seconds, before rising.
 
 | Start | Look for |
@@ -2429,6 +2433,43 @@ On Windows `c5b96d7d3`, look for [the white dog sitting beside Malon](tesseract-
 
 In ten more visits, adult Link reached the same square on the day and night settings. The [runner passing the dancers](tesseract-milestone3/Stills/classic-1171bazaarday-7.jpg), [two men beside the tree](tesseract-milestone3/Stills/classic-1172treenight-24.jpg) and [girl chasing a Cucco](tesseract-milestone3/Stills/classic-1172stepsday-17.jpg) are visible. The [white dog sits alone](tesseract-milestone3/Stills/classic-1171eastnight-0.jpg) where Malon stood on the child visit. [Young Malon’s appearance rule](../soh/src/overlays/actors/ovl_En_Ma1/z_en_ma1.c#L198) excludes adult Link here. Both adult settings show 18 of 19 placements. An ordinary adult visit leads to the ruins.
 
+#### Keeping the spear on the attacker
+
+In the [side-by-side comparison](tesseract-milestone3/Gameplay/guard-counter.webp), watch the Guard’s feet and spear as the Tektite flashes red. The earlier version turned him back toward Link while the spear was horizontal. The [new pose](tesseract-milestone3/Gameplay/guard-counter.png) keeps him facing the attacker until the tip comes up. The two clips line up at the enemy’s reaction. They use independent encounters.
+
+[Watch all four runs](tesseract-milestone3/11z-Mastered-Brace.mp4) at normal speed on Lake Hylia’s west bank. Each used a level 100 Hyrule Guard with Field Bead and Thorn Guard. His gambit picked Mastered Brace. Link moved to one side without attacking.
+
+| Link’s position | Before · `d712001ed` | After · `ba4123539` |
+| --- | --- | --- |
+| Left | [0:00 · The point crosses Link’s waist](tesseract-milestone3/Stills/11z-Mastered-Brace-m1259bracea.png) | [0:06.5 · The Guard faces the Tektite](tesseract-milestone3/Stills/11z-Mastered-Brace-m1263bracea.png) |
+| Right | [0:13 · The shaft turns toward Link](tesseract-milestone3/Stills/11z-Mastered-Brace-m1259braced.png) | [0:19.5 · The point stays down toward the attacker](tesseract-milestone3/Stills/11z-Mastered-Brace-m1263braced.png) |
+
+In all four runs the enemy bar fell to a quarter. The saves showed 28 Power and 0 XP for the Guard, and 313 health for Link. The Guard spent 24 HP in the first three runs and 48 in the last. The flash and the enemy briefly hide the tip. The change rotates the drawn model for the reply, leaving movement, collision and damage calculations unchanged.
+
+#### Walking and running on the incline
+
+[Compare the four leads on Death Mountain Trail](tesseract-milestone3/11y-On-the-incline.mp4) on Windows `d712001ed`. The left view uses 72% stick sensitivity and the right uses 100%. These are separate takes at normal speed. Each lead heads uphill, turns between Cucco Lady and the Training Ground attendant, stops, draws, guards and puts the sword away.
+
+| Start | Lead | What to watch |
+| --- | --- | --- |
+| 0:00 | [Young Link](tesseract-milestone3/Stills/11y-On-the-incline-m1254younglink.png) | The Deku Shield comes round from his back as the sword clears his side. |
+| 0:11.5 | [Young Linkle](tesseract-milestone3/Stills/11y-On-the-incline-m1254younglinkle.png) | The two followers change sides. Linkle sinks behind the shield. |
+| 0:23 | [Adult Link](tesseract-milestone3/Stills/11y-On-the-incline-m1255adultlink.png) | The blue shield comes forward and the blade crosses it. |
+| 0:34.5 | [Adult Linkle](tesseract-milestone3/Stills/11y-On-the-incline-m1255adultlinkle.png) | Watch the left view for the blade returning to its sheath. The right camera swings past a follower. |
+
+#### From the throne room to the title screen
+
+[The silver half of the helmet](tesseract-milestone3/Stills/classic-1253ward-414.jpg) drops to the left as [the gold half](tesseract-milestone3/Stills/classic-1253ward-416.jpg) falls away on the other side. Follow [the breastplate](tesseract-milestone3/Stills/classic-1253ward-430.jpg) down to the floor, then watch [Nabooru](tesseract-milestone3/Stills/classic-1253ward-528.jpg) [raise her head](tesseract-milestone3/Stills/classic-1253ward-555.jpg). The prepared throne room opening continued into the fight in the same room. Seven appearances are clear. The rear plate stays hidden.
+
+These Windows Classic checks add **19 contexts at 19 previously unseen placements**. The [scene records](tesseract-milestone3/story.csv) distinguish direct scene setups from ordinary play. They use `d712001ed` except for the two earlier recordings identified below.
+
+| Scene | What to look for |
+| --- | --- |
+| Hyrule Field | Link appears [under the torches](tesseract-milestone3/Stills/classic-1252field4-42.jpg), [at the lowering drawbridge](tesseract-milestone3/Stills/classic-1253bridge-174.jpg), [in the monochrome recollection](tesseract-milestone3/Stills/classic-1252field6-44.jpg) and [on horseback outside the Ranch](tesseract-milestone3/Stills/classic-1253ten-51.jpg). The title view catches [the horse rearing](tesseract-milestone3/Stills/classic-1258rider-300.jpg). In another opening, [young Link raises the ocarina](tesseract-milestone3/Stills/classic-1260water-37.jpg). |
+| Courtyard | [One guard](tesseract-milestone3/Stills/classic-808window-25.jpg) shows through the window on `4cc90c380`. The second guard stays hidden. [Link faces Impa by the arch](tesseract-milestone3/Stills/classic-1258farewell-15.jpg) in a separate scene. |
+| Graveyard and fountain | Look behind the headstones for [Dampé’s pale arm and shovel](tesseract-milestone3/Stills/classic-1258grave-18.jpg). At the fountain, compare [the close profile](tesseract-milestone3/Stills/classic-1258spring-21.jpg) with [the long view down the dock](tesseract-milestone3/Stills/classic-1258spring-140.jpg). |
+| Forest and Chamber | [Distant Link beside a sign](tesseract-milestone3/Stills/classic-1258tree-48.jpg) appears against a missing village floor in this prepared setup. At the [right edge of the white fade](tesseract-milestone3/Stills/classic-589four-66.jpg) on `f7bc858b7`, only his outline is clear. Neither shot supports a close inspection of his gear. |
+
 #### Sheik on the crater bridge
 
 Watch [Link cross the bridge](tesseract-milestone3/Stills/classic-1245crater-25.jpg) above the lava. The view reverses as [Sheik lands with both arms out](tesseract-milestone3/Stills/classic-1245crater-35.jpg), then [lowers them](tesseract-milestone3/Stills/classic-1245crater-42.jpg). In the Ice Cavern, opening the Iron Boots chest brings the camera from [Sheik’s gloves and emblem](tesseract-milestone3/Stills/classic-1239bootsday-58.jpg) to [the eye above the scarf](tesseract-milestone3/Stills/classic-1239bootsday-60.jpg). The [night visit](tesseract-milestone3/Stills/classic-1239bootsnight-77.jpg) shows Link beside the open chest.
@@ -2572,7 +2613,7 @@ At night, compare [the draw](tesseract-milestone3/Stills/classic-1144pullnight-4
 
 [Zelda turns toward Link](tesseract-milestone3/Stills/classic-1055collapse-2.jpg) before [Link looks back](tesseract-milestone3/Stills/classic-1055collapse-8.jpg). Watch the [lower walkway](tesseract-milestone3/Stills/classic-1055collapse-40.jpg) fall first, then the [upper railing](tesseract-milestone3/Stills/classic-1055collapse-56.jpg). When the [near spire tilts away](tesseract-milestone3/Stills/classic-1055collapse-221.jpg), the camera can see [the inner roof](tesseract-milestone3/Stills/classic-1055collapse-258.jpg).
 
-This Classic sequence on Windows `b83c3a617` adds 28 views on layer 4. The [scene record](tesseract-milestone3/story.csv) pairs two frames for each of the two runners, eight tower sections and 18 stones. One more stone, actor 35, stays obscured. The game removes [15 other rubble actors](../soh/src/overlays/actors/ovl_Demo_Gj/z_demo_gj.c#L257) during setup.
+This Classic sequence on Windows `b83c3a617` adds 28 views on layer 4. The [scene record](tesseract-milestone3/story.csv) pairs two frames for each of the two runners, eight tower sections and 18 stones. A later review identified [stone 35 above the rib](tesseract-milestone3/Stills/classic-1055collapse-154.jpg). The game removes 15 other rubble actors during setup.
 
 #### Classic contexts with no visible actor
 
@@ -2581,7 +2622,7 @@ The original 2,540 contexts include **150 confirmed cases with no stock view** u
 | Where | Rows | Why the actor cannot be photographed there |
 | --- | ---: | --- |
 | Ganon arena | 44 | The [tower initializer](../soh/src/overlays/actors/ovl_Demo_Gt/z_demo_gt.c#L436) removes structures 0–5 and 15–19 on all four ordinary layers. |
-| Ganon collapse | 15 | On layer 4 the [rubble initializer](../soh/src/overlays/actors/ovl_Demo_Gj/z_demo_gj.c#L257) removes room 0 actors 0–14. |
+| Ganon collapse | 15 | The [layer check](../soh/src/overlays/actors/ovl_Demo_Gj/z_demo_gj.c#L257) removes room 0 actors 0–9 and 14. Actors 10–13 have unsupported types 18–21 and the [type switch](../soh/src/overlays/actors/ovl_Demo_Gj/z_demo_gj.c#L1354) removes them. |
 | Zelda’s courtyard | 4 | The [blue rain initializer](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c#L196) excludes the courtyard. This affects actor 3 on all four ordinary layers. |
 | Chamber of the Sages | 4 | Actor 4 starts at zero scale. The five medallion scripts give it only action 1, which [keeps the light hidden](../soh/src/overlays/actors/ovl_Demo_Effect/z_demo_effect.c#L1046) on the four ordinary layers. |
 | Kokiri interiors | 20 | The [Kokiri checks](../soh/src/overlays/actors/ovl_En_Ko/z_en_ko.c#L989) exclude child views of Know-It-All 4, Twins 0, Mido 0 and 2, Saria 0 and shop 3. The [rotation check](../soh/src/overlays/actors/ovl_En_Ko/z_en_ko.c#L1168) also excludes Know-It-All 5 on every ordinary layer. [Mido](../soh/src/overlays/actors/ovl_En_Md/z_en_md.c#L487) and [Saria](../soh/src/overlays/actors/ovl_En_Sa/z_en_sa.c#L386) each exclude adult views of actor 1 in their houses. |
@@ -2665,9 +2706,9 @@ These 28 views on Windows `8e7ca7770` cover Ganon and room actors 20–25 on fou
 
 #### The arena before the rise
 
-The [wide pass](tesseract-milestone3/Stills/classic-845arenaadult-8.jpg) separates the outer ramparts, diagonal beam, short upright under its high end, broad central slope, dark rear crossbar and tall spiked pillar. As the camera [pulls back](tesseract-milestone3/Stills/classic-845arenaadult-12.jpg), a [short spike wall](tesseract-milestone3/Stills/classic-845arenaadult-24.jpg) comes into view just right of the pillar. The crossbar is partly covered. Only a thin edge of a different piece, actor 9, peeks between two blocks. That view remains open.
+The [wide pass](tesseract-milestone3/Stills/classic-845arenaadult-8.jpg) separates the outer ramparts, diagonal beam, short upright under its high end, broad central slope, dark rear crossbar and tall spiked pillar. As the camera [pulls back](tesseract-milestone3/Stills/classic-845arenaadult-12.jpg), a [short spike wall](tesseract-milestone3/Stills/classic-845arenaadult-24.jpg) comes into view just right of the pillar. The crossbar is partly covered. A second look at [the ridge between the blocks](tesseract-milestone3/Stills/classic-845arena-12.jpg) and [the wider angle](tesseract-milestone3/Stills/classic-845arena-24.jpg) identifies actor 9 by its upper edge.
 
-Four prepared Farore returns reached the ordinary arena on Windows `8e7ca7770`. The room sets the clock to 17:00 after entry. The 28 views count seven placements on four entry layers, including the child test setups. They do not establish a child route through the campaign or four different lighting conditions.
+Four prepared Farore returns reached the ordinary arena on Windows `8e7ca7770`. The room sets the clock to 17:00 after entry. With the ridge included, the 32 views count eight placements on four entry layers, including the child test setups. They do not establish a child route through the campaign or four different lighting conditions.
 
 #### Daytime interiors and the adult alleys
 

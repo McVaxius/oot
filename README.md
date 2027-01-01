@@ -12,20 +12,24 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 | Signatures and automatic ally Bursts | 55/55 each | 100% |
 | Player Bursts | 4/4 | 100% |
 | Endgame actions with a readable result | 649/649 | 100% |
-| Forms with a visible equipped attack (425 examples) | 59/59 | 100% |
+| Forms with a visible equipped attack (427 examples) | 59/59 | 100% |
 | Additional loadouts in motion and after saving | 840/840 | 100% |
 | Legal pairs of equipment slots | 12,333/12,333 | 100% |
 | Distinct campaign appearances | 212/212 | 100% |
-| Classic story contexts | 1,889/2,540 | 74.37% |
-| Classic placements seen | 887/1,091 | 81.30% |
+| Classic story contexts | 1,908/2,540 | 75.12% |
+| Classic placements seen | 906/1,091 | 83.04% |
 
 **[Milestone 3 preview · v0.0.0.20](https://github.com/McVaxius/oot/releases/tag/v0.0.0.20)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.20/Ocarina-of-Tesseract-v0.0.0.20-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.20/Ocarina-of-Tesseract-v0.0.0.20-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**Still in review** · 651 Classic contexts lack a clear view. These include 245 appearances in ordinary scenes, 331 in cutscenes and 75 cutscene starts. Some entries never show a character. Weapon fit and movement transitions still need review. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+**Still in review** · 632 Classic contexts lack a clear view. These include 245 appearances in ordinary scenes, 322 in cutscenes and 65 cutscene starts. Some entries never show a character. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
 
-[Latest findings](TESSERACT-ETA.md) · [Sheik on the crater bridge](docs/tesseract-plan-3.md#sheik-on-the-crater-bridge) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Weapons in motion](docs/tesseract-plan-3.md#when-the-bow-replaces-the-blade) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Sheik by day and night](docs/tesseract-plan-3.md#sheik-at-the-bridge-and-in-the-meadow) · [The carpet merchant](docs/tesseract-plan-3.md#the-carpet-merchants-greeting)
+[Latest findings](TESSERACT-ETA.md) · [19 new Classic views](docs/tesseract-plan-3.md#from-the-throne-room-to-the-title-screen) · [Sheik on the crater bridge](docs/tesseract-plan-3.md#sheik-on-the-crater-bridge) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Weapons in motion](docs/tesseract-plan-3.md#when-the-bow-replaces-the-blade) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Sheik by day and night](docs/tesseract-plan-3.md#sheik-at-the-bridge-and-in-the-meadow) · [The carpet merchant](docs/tesseract-plan-3.md#the-carpet-merchants-greeting)
 
 ### Gameplay highlights
+
+**Hyrule Guard · Mastered Brace** · Watch the spear when the Tektite turns red. On the left the Guard turns back toward Link too soon. On the right he finishes the counter before turning. [See both angles and the combat results](docs/tesseract-plan-3.md#keeping-the-spear-on-the-attacker).
+
+[![The Guard keeps his spear aimed at the Tektite through the counter in the right-hand view.](docs/tesseract-milestone3/Gameplay/guard-counter.webp)](docs/tesseract-milestone3/Gameplay/guard-counter.png)
 
 **Ruto’s Reed Buckler** · Watch the fin nearest the camera as Ruto lifts her hands. Its markings now stay visible through Long Tether. [Compare the old and new casts at both ages](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler).
 
@@ -35,9 +39,9 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 
 [![The carpenter and Granny follow young Linkle to the Temple doorway. The carpenter stops beside the pillar.](docs/tesseract-milestone3/Gameplay/temple-doorway.webp)](docs/tesseract-milestone3/Gameplay/temple-doorway.png)
 
-**Shield Counter** · Watch Linkle’s sword above her shoulder as the Stalfos winds up. Her gambit blocks the swing and answers with a low cut. Link still takes a hit. [Compare the old swing and all four new versions](docs/tesseract-plan-3.md#behind-the-shield).
+**Shield Counter** · Watch Linkle in the foreground. She raises her sword, then cuts across the Stalfos as it swings at Link. The Stalfos flashes red. Link still gets hit. The same exchange plays again at one-fifth speed. [Compare the counters at both ages](docs/tesseract-plan-3.md#behind-the-shield).
 
-[![Linkle braces behind the shield, sweeps the sword low and rises as the Stalfos recoils.](docs/tesseract-milestone3/Gameplay/shield-counter.webp)](docs/tesseract-milestone3/Gameplay/shield-counter.png)
+[![Linkle counters the Stalfos in the Spirit Temple. The close replay shows her sword arm extending past the shield.](docs/tesseract-milestone3/Gameplay/shield-reply.webp)](docs/tesseract-milestone3/Gameplay/shield-reply.png)
 
 **Focused Mark** · Watch the two blue arrows follow the Stalfos above its shield. They tell you which enemy Navi marked. [Compare all three forms and the new ward effect](docs/tesseract-plan-3.md#navis-mark-above-the-shield).
 
