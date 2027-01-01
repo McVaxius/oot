@@ -9409,9 +9409,10 @@ void Equipment(PlayState* play, s32 limb, Gfx**, Vec3s*, void* ref, Gfx** gfx) {
             EquipmentMesh(play, gfx, gGiBombDL, 13.0f);
             break;
     }
-    // Get-item meshes clear fog. Restore it for the sleeves and heads drawn after the hands.
+    // Get-item meshes clear fog. Later limbs, including adult Ruto's opposite fin, need it for vertex alpha.
     if (f.kit->id == TESS_RECRUIT_SHEIK || f.kit->id == TESS_RECRUIT_CARPENTER_BOSS ||
-        f.kit->id == TESS_RECRUIT_RESCUED_CARPENTER) {
+        f.kit->id == TESS_RECRUIT_RESCUED_CARPENTER ||
+        (f.kit->id == TESS_RECRUIT_RUTO && !childRuto && item == TESS_REED_BUCKLER)) {
         gSPSetGeometryMode((*gfx)++, G_FOG);
     }
     Matrix_Pop();

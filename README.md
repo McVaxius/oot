@@ -10,7 +10,7 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 
 | Visual review | Verified | Coverage |
 | --- | ---: | ---: |
-| Movement, Trail turns and Basic attacks | 59/59 forms each | 100% |
+| Movement, Trail turns, Basic and level 10 attacks | 59/59 forms each | 100% |
 | Signatures and automatic ally Bursts | 55/55 each | 100% |
 | Player Bursts | 4/4 | 100% |
 | Endgame actions with a readable result | 649/649 | 100% |
@@ -18,12 +18,12 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 | Additional loadouts in motion and after saving | 840/840 | 100% |
 | Legal pairs of equipment slots | 12,333/12,333 | 100% |
 | Distinct campaign appearances | 212/212 | 100% |
-| Classic story contexts | 1,809/2,540 | 71.22% |
-| Classic placements seen | 850/1,091 | 77.91% |
+| Classic story contexts | 1,817/2,540 | 71.54% |
+| Classic placements seen | 855/1,091 | 78.37% |
 
-**Still in review** · 731 Classic contexts lack a clear view. Some actors only appear at certain ages or times. Weapon fit and movement transitions still need review. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+**Still in review** · 723 Classic contexts lack a clear view. Some actors only appear at certain ages or times. Weapon fit and movement transitions still need review. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
 
-[Latest findings](TESSERACT-ETA.md) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Five equipped attacks at the lake](docs/tesseract-plan-3.md#weapons-at-the-lake) · [From the alleys to the courtyard](docs/tesseract-plan-3.md#from-the-alleys-to-the-courtyard)
+[Latest findings](TESSERACT-ETA.md) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Five equipped attacks at the lake](docs/tesseract-plan-3.md#weapons-at-the-lake) · [The altar and the guest house](docs/tesseract-plan-3.md#a-seat-by-the-wall-and-two-views-of-the-altar)
 
 ### Gameplay highlights
 

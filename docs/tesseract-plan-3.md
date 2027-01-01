@@ -2397,6 +2397,14 @@ On Windows `c5b96d7d3`, look for [the white dog sitting beside Malon](tesseract-
 
 In ten more visits, adult Link reached the same square on the day and night settings. The [runner passing the dancers](tesseract-milestone3/Stills/classic-1171bazaarday-7.jpg), [two men beside the tree](tesseract-milestone3/Stills/classic-1172treenight-24.jpg) and [girl chasing a Cucco](tesseract-milestone3/Stills/classic-1172stepsday-17.jpg) are visible. The [white dog sits alone](tesseract-milestone3/Stills/classic-1171eastnight-0.jpg) where Malon stood on the child visit. [Young Malon’s appearance rule](../soh/src/overlays/actors/ovl_En_Ma1/z_en_ma1.c#L198) excludes adult Link here. Both adult settings show 18 of 19 placements. An ordinary adult visit leads to the ruins.
 
+#### A seat by the wall and two views of the altar
+
+[Sabooro sits beside the table](tesseract-milestone3/Stills/classic-1209doornight-10.jpg) with both hands around his knees in Kakariko’s guest house. When [Jiro comes into view](tesseract-milestone3/Stills/classic-1209doornight-11.jpg), Link partly hides Sabooro. The conversation that follows is with Jiro. The [seated pose](../soh/src/overlays/actors/ovl_En_Daiku_Kakariko/z_en_daiku_kakariko.c#L188) belongs to the original night scene.
+
+After the first adult conversation with Sheik, Link walks out of the sword chamber toward the back of the altar. Compare the [wide faces](tesseract-milestone3/Stills/classic-1207first-428.jpg) of the Zora Sapphire and Goron Ruby with their [narrow edges](tesseract-milestone3/Stills/classic-1207first-430.jpg). Link hides the Kokiri Emerald. The open doorway cannot show the [closed door](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c#L235).
+
+Five views come from rechecking the existing arena images against the shapes and positions of the stones. The narrow ridge behind the short upright appears at [the start of the camera move](tesseract-milestone3/Stills/classic-845arena-12.jpg) and [farther back](tesseract-milestone3/Stills/classic-845arena-24.jpg) in all four age and clock settings. The broad slab hides the lower face. In the overhead shot a [mottled wedge](tesseract-milestone3/Stills/classic-1055collapse-154.jpg) stays above the striped rib as [the red smoke shifts](tesseract-milestone3/Stills/classic-1055collapse-175.jpg). Only the exposed edge of that stone is visible.
+
 #### From the alleys to the courtyard
 
 The [Classic record](tesseract-milestone3/story.csv) adds 52 age, time and scene combinations here. These are prepared visits. They show who appears on screen, even when the normal entrance would take the player elsewhere.
