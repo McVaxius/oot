@@ -2059,6 +2059,12 @@ The camera clips the left Stalfos and Biggoron’s back hides his hand during th
 
 Both visits on Windows `b83c3a617` used **Attack → Nearest → Twin Intercept** and ended with 12 Power. Only the first hit awards Power. The two angles show the same enemy surviving one cut and breaking apart on the next.
 
+#### Zelda answers the downswing
+
+[Watch Sure Feint at game speed](tesseract-milestone3/10v-Sure-Feint.mp4) · 5.7 seconds. Watch the right side of the screen. Young Zelda turns toward the Stalfos and clasps her hands. At 0:03.40 the enemy’s sword passes overhead and she [sweeps her blade forward](tesseract-milestone3/Stills/10v-Sure-Feint-m1066baitkid.png), then lowers it.
+
+On Windows `b83c3a617`, Zelda had just two gambits, **Interrupt → Nearest → Sure Feint** and **Attack → Nearest → Feint Strike**. The [follow-up requires an opening](../soh/soh/Enhancements/Tesseract/Companions.cpp#L2183). Zelda saved 24 Power across the fight, which included an earlier bow shot. The Stalfos moves off the right edge, so the clip cannot establish the damage bonus or whether the blow would have hit Link.
+
 #### Behind the shield
 
 [Compare the five counters at game speed](tesseract-milestone3/10s-Behind-the-Shield.mp4) · 28.5 seconds. In the [older version](tesseract-milestone3/Stills/10s-Behind-the-Shield-m915lady.png), the blade first appears at the bottom of the cut. The new pose draws the weapon behind the shield during the brace. The swing starts as the game queues contact. The ally stays low for three more updates, about 0.15 seconds, before rising.
@@ -2473,6 +2479,14 @@ The [sprout at night](tesseract-milestone3/Stills/classic-1036sproutnight-1.jpg)
 In Hyrule Field, [Zelda lowers her head](tesseract-milestone3/Stills/classic-1030royal-144.jpg) as [adult Link faces her](tesseract-milestone3/Stills/classic-1030royal-18.jpg) above [the clouds](tesseract-milestone3/Stills/classic-1030royal-39.jpg). Outside the drawbridge, [Impa stands with her arms folded](tesseract-milestone3/Stills/classic-1030horse-109.jpg) and [young Link turns toward the field](tesseract-milestone3/Stills/classic-1030horse-111.jpg). On the Lost Woods bridge, [Saria clasps her hands](tesseract-milestone3/Stills/classic-1030bridge-56.jpg) and [Link raises the ocarina](tesseract-milestone3/Stills/classic-1030bridge-104.jpg). The handoff is outside the recorded views.
 
 At the ranch, [one Cucco rises on the left](tesseract-milestone3/Stills/classic-1030fowl-12.jpg) while [a second descends on the right and the third walks across the boots](tesseract-milestone3/Stills/classic-1030fowl-14.jpg). They share a starting point. Their three paths distinguish them within one animation cycle. In Goron City, a gold Skulltula peeks over the suspended platform by [day](tesseract-milestone3/Stills/classic-1027lower-24.jpg) and [night](tesseract-milestone3/Stills/classic-1027lowernight-23.jpg). These Windows Classic views on `b83c3a617` add 12 contexts across 11 placements.
+
+#### The rooftop and the sages
+
+Sheik faces adult Link across the Temple of Time steps [by day](tesseract-milestone3/Stills/classic-1060harp-5.jpg) and [at night](tesseract-milestone3/Stills/classic-1060harpnight-16.jpg). These two visits end during the conversation before the harp performance.
+
+The Fire Temple exit takes the camera through Kakariko. The [lookout tips backward](tesseract-milestone3/Stills/classic-1046fireadult-34.jpg) on the roof, then [gets to his feet](tesseract-milestone3/Stills/classic-1046fireadult-40.jpg). During the flip, look left of the red roof for the [villager in blue](tesseract-milestone3/Stills/classic-1046fireadult-36.jpg) on the upper landing. The silhouette is visible at that distance, but the face is too small to assess.
+
+In the Chamber of the Sages, compare [Darunia’s cheek markings](tesseract-milestone3/Stills/classic-1046fireadult-128.jpg) and [Nabooru’s stance](tesseract-milestone3/Stills/classic-1046spiritadult-78.jpg). Three separate nighttime exits show [Ruto in profile](tesseract-milestone3/Stills/classic-1047wateradultnight-61.jpg), [Impa with her arms crossed](tesseract-milestone3/Stills/classic-1047shadowadultnight-60.jpg) and [Nabooru looking toward Link](tesseract-milestone3/Stills/classic-1047spiritadultnight-73.jpg). These nine contexts on Windows `b83c3a617` add five distinct placements to the [story records](tesseract-milestone3/story.csv).
 
 #### Why some catalog entries stay unseen
 
