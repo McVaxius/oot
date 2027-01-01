@@ -4321,10 +4321,35 @@ bool FormationSpacing(const Vec3f& start, const Vec3f& end, const Vec3f& peerSta
 FormationStep StepInFormation(PlayState* play, Fighter& f, Player& link, Vec3f goal, float speed, bool recruit) {
     Vec3f start = f.actor.world.pos;
     const s16 yaw = f.actor.shape.rot.y;
+    // A clear center line can still leave half a follower inside a doorpost.
+    // The native check also reports tangency, so measure the actual wall push.
+    const auto wallPush = [&](Vec3f at) {
+        Vec3f clear;
+        CollisionPoly* wall;
+        const float center = f.body.dim.yShift + f.body.dim.height * 0.5f;
+        if (!BgCheck_EntitySphVsWall1(&play->colCtx, &clear, &at, &at, f.body.dim.radius, &wall, center)) {
+            return Vec3f{};
+        }
+        return Vec3f{ clear.x - at.x, 0.0f, clear.z - at.z };
+    };
+    const auto depthSq = [](Vec3f v) { return v.x * v.x + v.z * v.z; };
     const auto advance = [&](Vec3f point, float radius, float height) {
         Vec3f next;
-        if (!PlanStep(play, f.actor, point, speed, next, false, nullptr, 0, !f.kit->lift)) return false;
-        if (radius && !RecruitStepClear(play, start, next, radius * 0.72f, height)) return false;
+        const auto plan = [&](Vec3f to) {
+            return PlanStep(play, f.actor, to, speed, next, false, nullptr, 0, !f.kit->lift) &&
+                   (!radius || RecruitStepClear(play, start, next, radius * 0.72f, height));
+        };
+        if (!plan(point)) return false;
+        const Vec3f push = wallPush(next);
+        const float depth = depthSq(push);
+        constexpr float toleranceSq = 0.01f * 0.01f;
+        if (depth > toleranceSq && depth >= depthSq(wallPush(start))) {
+            // The flank goal can lie beyond a corridor wall. Follow along it
+            // using the same terrain checks, and allow a crowded start to escape.
+            const float along = ((point.x - start.x) * push.z - (point.z - start.z) * push.x) / depth;
+            const Vec3f slide{ start.x + along * push.z, point.y, start.z - along * push.x };
+            if (!plan(slide) || depthSq(wallPush(next)) > toleranceSq) return false;
+        }
         ApplyStep(f.actor, next);
         return true;
     };
