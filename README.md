@@ -4,17 +4,17 @@
 
 Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). Recruit **46 companions** across Hyrule. Take two with you, unlock Navi as a fourth fighter, and decide how each ally responds when a battle goes wrong.
 
-**[Milestone 3 preview · v0.0.0.17](https://github.com/McVaxius/oot/releases/tag/v0.0.0.17)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.17/Ocarina-of-Tesseract-v0.0.0.17-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.17/Ocarina-of-Tesseract-v0.0.0.17-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.18](https://github.com/McVaxius/oot/releases/tag/v0.0.0.18)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.18/Ocarina-of-Tesseract-v0.0.0.18-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.18/Ocarina-of-Tesseract-v0.0.0.18-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**New in this preview** · Navi’s mark stays visible above a raised shield. Great Fairy Ward has a brighter halo that follows her in flight.
+**New in this preview** · Link and Linkle now ready their weapon behind the shield and stay low after a counter. The English opening also calls young Linkle a girl.
+
+**Shield Counter** · Watch Linkle’s sword above her shoulder as the Stalfos winds up. Her gambit blocks the swing and answers with a low cut. Link still takes a hit. [Compare the old swing and all four new versions](docs/tesseract-plan-3.md#behind-the-shield).
+
+[![Linkle braces behind the shield, sweeps the sword low and rises as the Stalfos recoils.](docs/tesseract-milestone3/Gameplay/shield-counter.webp)](docs/tesseract-milestone3/Gameplay/shield-counter.png)
 
 **Focused Mark** · Watch the two blue arrows follow the Stalfos above its shield. They tell you which enemy Navi marked. [Compare all three forms and the new ward effect](docs/tesseract-plan-3.md#navis-mark-above-the-shield).
 
 [![Two cyan arrows bracket the Stalfos above its raised shield.](docs/tesseract-milestone3/Gameplay/focused-mark.webp)](docs/tesseract-milestone3/Gameplay/focused-mark.png)
-
-**Shield Counter** · When Link leads, Linkle can guard and answer a swing on her own. Watch her raise the shield, cut low and bring the sword back to guard. [Compare both heroes at both ages](docs/tesseract-plan-3.md#a-shield-in-front).
-
-[![Linkle braces as a Stalfos swings, then cuts back while Link takes a separate hit.](docs/tesseract-milestone3/Gameplay/shield-counter.webp)](docs/tesseract-milestone3/Gameplay/shield-counter.png)
 
 **Water Guard** · Ruto lifts both arms before the fireball reaches Link. Watch the flames disappear and the hearts stay full. [See both ages](docs/tesseract-plan-3.md#ruto-stops-a-fireball).
 
@@ -212,8 +212,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.17/Ocarina-of-Tesseract-v0.0.0.17-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.17/Ocarina-of-Tesseract-v0.0.0.17-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.17-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.18/Ocarina-of-Tesseract-v0.0.0.18-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.18/Ocarina-of-Tesseract-v0.0.0.18-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.18-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 

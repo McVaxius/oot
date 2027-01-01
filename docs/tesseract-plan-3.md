@@ -1,6 +1,8 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · December 31, 2026.** [Preview v0.0.0.17](https://github.com/McVaxius/oot/releases/tag/v0.0.0.17) raises [Navi’s mark](#navis-mark-above-the-shield) above shields and brightens Great Fairy Ward. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52900920837) use `b83c3a617`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
+**Individual verification open · December 31, 2026.** [Preview v0.0.0.18](https://github.com/McVaxius/oot/releases/tag/v0.0.0.18) changes the way both heroes [brace and swing](#behind-the-shield) during Shield Counter. The English opening now refers to Linkle as a girl. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53068853593) use `3e8b25a8d`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
+
+[Preview v0.0.0.17](https://github.com/McVaxius/oot/releases/tag/v0.0.0.17) raises [Navi’s mark](#navis-mark-above-the-shield) above shields and brightens Great Fairy Ward. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/52900920837) use `b83c3a617`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
 
 [Preview v0.0.0.16](https://github.com/McVaxius/oot/releases/tag/v0.0.0.16) restores [Granny’s right arm](#granny-casts-with-both-arms), adjusts [King Zora’s grip](#a-spear-in-the-palm) and improves [turns on slopes](#turning-on-death-mountain-trail). Both [release builds](https://github.com/McVaxius/oot/actions/runs/52890166601) use `00c22174d`. In the Temple of Time the Windows save (89,106 bytes) and Linux save (89,150 bytes) each reopened unchanged. [See progress by category](../TESSERACT-ETA.md).
 
@@ -1302,7 +1304,7 @@ The Carpenter Boss earned 16 Power with Timber Guard and zero with tactics off. 
 
 [Guard Sweep at the tower](tesseract-milestone3/07v-Guard-Sweep-at-the-tower.mp4) gives Biggoron his first review for this level 25 action. He carried a greatblade and had only Guard Sweep enabled. Link never attacked. The [Stalfos at the left edge](tesseract-milestone3/Stills/07v-Guard-Sweep-at-the-tower-m423edge.png) flashes red. Biggoron gained 12 Power. [The game checks for lost health before crediting the hit](../soh/soh/Enhancements/Tesseract/Companions.cpp#L10289).
 
-The camera faces the corner when the attack lands. The swing, recovery and result against the second Stalfos still need a clear view. The review counts as partial.
+The camera faces the corner when the attack lands. This first review stays partial. A [wider view](#one-sweep-against-two-stalfos) shows the swing, recovery and both Stalfos reacting.
 
 #### Tower armor and the Fire Temple cells
 
@@ -2029,7 +2031,7 @@ Two gambits in the Spirit Temple on Windows `b83c3a617` show the motion at norma
 
 At 0:06 compact Navi dips toward Link’s hands. [Wounded Ward](tesseract-milestone3/Stills/10l-A-crescent-of-stars-m1001hallwound.png) leaves a crescent of stars over his cap. [Fairy Aegis](tesseract-milestone3/Stills/10l-A-crescent-of-stars-m1001hallward.png) has the same motion, with part of the return behind the Stalfos. The saves show 3 and 8 Mana spent respectively. The amount absorbed remains unmeasured.
 
-[Impa at the tower gate · 11 seconds](tesseract-milestone3/10m-A-step-to-the-left.mp4). Follow Impa against the bars after her first flank cut. She [springs left](tesseract-milestone3/Stills/10m-A-step-to-the-left-m998pivot.png) as the Dinolfos hits Link, turns and comes back in. Its health stays level during Hover Pivot. The second take shows [one cut](tesseract-milestone3/Stills/10m-A-step-to-the-left-m998cut.png) and one drop on the bar. Twin Intercept still needs a second hit on that same enemy.
+[Impa at the tower gate · 11 seconds](tesseract-milestone3/10m-A-step-to-the-left.mp4). Follow Impa against the bars after her first flank cut. She [springs left](tesseract-milestone3/Stills/10m-A-step-to-the-left-m998pivot.png) as the Dinolfos hits Link, turns and comes back in. Its health stays level during Hover Pivot. The second take shows [one cut](tesseract-milestone3/Stills/10m-A-step-to-the-left-m998cut.png) and one drop on the bar. [Twin Intercept in the Ice Cavern](#two-hits-in-the-ice-cavern) shows both hits on the same enemy.
 
 These Windows recordings use `b83c3a617`. The six newly readable actions count once each.
 
@@ -2045,7 +2047,32 @@ These Windows recordings use `b83c3a617`. The six newly readable actions count o
 
 These four Windows recordings on `b83c3a617` add five distinct actions.
 
-#### Knight’s Recovery
+#### One sweep against two Stalfos
+
+[Watch Guard Sweep in the tower](tesseract-milestone3/10u-Guard-Sweep.mp4) · 5.7 seconds. Biggoron turns away from Link, raises the greatblade and swings. At 0:04.80 [both Stalfos flash red](tesseract-milestone3/Stills/10u-Guard-Sweep-m1064secondedge.png) and recoil. The sword drops as Biggoron straightens.
+
+The camera clips the left Stalfos and Biggoron’s back hides his hand during the cut. The save on Windows `b83c3a617` shows 12 Power with Guard Sweep as his only active rule. The two reactions are visible. The hidden health bars prevent a separate damage measurement for each target.
+
+#### Two hits in the Ice Cavern
+
+[Watch Twin Intercept from both sides](tesseract-milestone3/10t-Twin-Intercept.mp4) · 11.4 seconds. At 0:00.95 the Freezard flashes red but keeps its yellow marker. Impa steps to the right. At 0:01.40 [her blade crosses the ice](tesseract-milestone3/Stills/10t-Twin-Intercept-m1081frostleft.png), the marker vanishes and the Freezard shatters. The second take starts at 0:05.70 and shows [the first hit](tesseract-milestone3/Stills/10t-Twin-Intercept-m1081frostright.png) more clearly.
+
+Both visits on Windows `b83c3a617` used **Attack → Nearest → Twin Intercept** and ended with 12 Power. Only the first hit awards Power. The two angles show the same enemy surviving one cut and breaking apart on the next.
+
+#### Behind the shield
+
+[Compare the five counters at game speed](tesseract-milestone3/10s-Behind-the-Shield.mp4) · 28.5 seconds. In the [older version](tesseract-milestone3/Stills/10s-Behind-the-Shield-m915lady.png), the blade first appears at the bottom of the cut. The new pose draws the weapon behind the shield during the brace. The swing starts as the game queues contact. The ally stays low for three more updates, about 0.15 seconds, before rising.
+
+| Start | Look for |
+| --- | --- |
+| 0:05.70 | [Adult Linkle](tesseract-milestone3/Stills/10s-Behind-the-Shield-m1076lady.png) bends her knees with the blade over her shoulder. |
+| 0:11.40 | [Adult Link](tesseract-milestone3/Stills/10s-Behind-the-Shield-m1076man.png) shows the clearest separation between sword and shield. |
+| 0:17.10 | [Young Linkle](tesseract-milestone3/Stills/10s-Behind-the-Shield-m1076girl.png) crouches behind the smaller shield. Her hood partly hides the blade. |
+| 0:22.80 | [Young Link](tesseract-milestone3/Stills/10s-Behind-the-Shield-m1076boy.png) stays low as the Stalfos recoils at the left edge. |
+
+All five used **Interrupt → Nearest → Shield Counter**. The camera turns at impact, and the same sweep hits the lead. The older take used `cb707c9f6`. The four new takes used `666330846`. They saved 28, 40, 28 and 28 Power respectively over the full encounters. Those totals include actions outside the clips. The change affects the pose and recovery, with the same hit timing and damage rules.
+
+#### Knight’s Recovery against a Tektite
 
 [Watch both shield comparisons · 23 seconds](tesseract-milestone3/10r-Knights-Recovery.mp4). Look at the space between adult Link’s rear boot and the pillar to his right. When the Tektite lands, [Link slides back](tesseract-milestone3/Stills/10r-Knights-Recovery-m1052firstbase.png) and the sword dips nearly level. [With mastery](tesseract-milestone3/Stills/10r-Knights-Recovery-m1012master.png), the boot barely moves. Compare the [ordinary block](tesseract-milestone3/Stills/10r-Knights-Recovery-m1012base.png) and [mastery block](tesseract-milestone3/Stills/10r-Knights-Recovery-m1052othermaster.png) again as the Tektite rises.
 
@@ -2234,6 +2261,18 @@ The 15 new views on Windows `4cc90c380` cover 13 additional placements. See the 
 
 These seven scenes add 21 readable contexts on Windows `00c22174d`. They used the native cutscene setups with the campaign disabled. The two Kakariko scenes were opened separately. The owl in flight counts once. The separate perched owl and the interrupted castle collapse have no credit here.
 
+#### Light around the Master Sword
+
+When [young Link pulls the sword](tesseract-milestone3/Stills/classic-1059pull-45.jpg), blue light circles the pedestal. The camera [looks down through the light](tesseract-milestone3/Stills/classic-1059pull-56.jpg). When [adult Link puts the sword back](tesseract-milestone3/Stills/classic-1059return-40.jpg), the same ring rises into [a column above the steps](tesseract-milestone3/Stills/classic-1059return-52.jpg).
+
+These two daytime views on Windows `b83c3a617` show the [time warp](../soh/src/overlays/actors/ovl_Demo_Effect/z_demo_effect.c#L469) on the ordinary child and adult layers. Both start from the pedestal in Classic. The return from the Chamber of Sages uses a different sequence.
+
+#### The tower comes down
+
+[Zelda turns toward Link](tesseract-milestone3/Stills/classic-1055collapse-2.jpg) before [Link looks back](tesseract-milestone3/Stills/classic-1055collapse-8.jpg). Watch the [lower walkway](tesseract-milestone3/Stills/classic-1055collapse-40.jpg) fall first, then the [upper railing](tesseract-milestone3/Stills/classic-1055collapse-56.jpg). When the [near spire tilts away](tesseract-milestone3/Stills/classic-1055collapse-221.jpg), the camera can see [the inner roof](tesseract-milestone3/Stills/classic-1055collapse-258.jpg).
+
+This Classic sequence on Windows `b83c3a617` adds 28 views on layer 4. The [scene record](tesseract-milestone3/story.csv) pairs two frames for each of the two runners, eight tower sections and 18 stones. One more stone, actor 35, stays obscured. The game removes [15 other rubble actors](../soh/src/overlays/actors/ovl_Demo_Gj/z_demo_gj.c#L257) during setup.
+
 #### Classic contexts with no visible actor
 
 The original 2,540 contexts include **150 confirmed cases with no stock view** under the listed conditions. All remain in the denominator. None received visual credit. The table uses zero-based actor indices from the NTSC 1.2 archive. Child and adult each cover two ordinary layers.
@@ -2421,6 +2460,14 @@ The [path outside Ganon’s Castle](tesseract-milestone3/Stills/classic-1003clif
 
 During the closing celebration, [three points of light](tesseract-milestone3/Stills/classic-1029comets-96.jpg) separate into [red, violet and orange trails](tesseract-milestone3/Stills/classic-1029comets-102.jpg). They count as three light effects. No rider or body is distinguishable. Together these prepared Classic views on Windows `b83c3a617` add nine contexts.
 
+#### Ruto, the sages and the ranch crowd
+
+[The owl spreads its wings above the ranch](tesseract-milestone3/Stills/classic-587song-36.jpg). Down by the fire, the [Kokiri and Gerudo dancers](tesseract-milestone3/Stills/classic-1029comets-0.jpg) share the frame with several groups of spectators. The [Goron crossing in front](tesseract-milestone3/Stills/classic-1029comets-88.jpg) helps distinguish the two sides of the crowd. The [giant Goron](tesseract-milestone3/Stills/classic-ranch-watch-586-37.jpg) is cropped at the top. [Young Link on foot](tesseract-milestone3/Stills/classic-586sunrise-36.jpg) is a prepared race scene.
+
+Inside Jabu-Jabu, [young Link](tesseract-milestone3/Stills/classic-943bellykid-0.jpg) and [adult Link](tesseract-milestone3/Stills/classic-943bellyadultnight-2.jpg) see Ruto on the platform by day and at night with the rescue flag already set. [The spinning Sapphire](tesseract-milestone3/Stills/classic-944jabu-45.jpg) and [Link beside the platform](tesseract-milestone3/Stills/classic-944jabu-66.jpg) come from a separate scene. [Ruto](tesseract-milestone3/Stills/classic-1045wateradult-59.jpg) and [Impa](tesseract-milestone3/Stills/classic-1045shadowadult-57.jpg) appear after the adult portal transitions to the Chamber of the Sages.
+
+The [sprout at night](tesseract-milestone3/Stills/classic-1036sproutnight-1.jpg) and [closed Door of Time](tesseract-milestone3/Stills/classic-temple-reveal-590-60.jpg) bring this group to 31 new Classic views. The [story ledger](tesseract-milestone3/story.csv) identifies each placement and the parts hidden by the camera.
+
 #### Above the clouds and across the bridge
 
 In Hyrule Field, [Zelda lowers her head](tesseract-milestone3/Stills/classic-1030royal-144.jpg) as [adult Link faces her](tesseract-milestone3/Stills/classic-1030royal-18.jpg) above [the clouds](tesseract-milestone3/Stills/classic-1030royal-39.jpg). Outside the drawbridge, [Impa stands with her arms folded](tesseract-milestone3/Stills/classic-1030horse-109.jpg) and [young Link turns toward the field](tesseract-milestone3/Stills/classic-1030horse-111.jpg). On the Lost Woods bridge, [Saria clasps her hands](tesseract-milestone3/Stills/classic-1030bridge-56.jpg) and [Link raises the ocarina](tesseract-milestone3/Stills/classic-1030bridge-104.jpg). The handoff is outside the recorded views.
@@ -2466,7 +2513,7 @@ The following 25 contexts are distinct from the 442 already identified. They sta
 | Zelda’s Courtyard | 4 | Room 0 on layers 5 and 6 lacks `OBJECT_SD` for guards 0 and 1. |
 | Kokiri Forest | 6 | Room 1 on layers 8 and 9 lacks the required models for Saria, Mido and the Kokiri at indices 4, 11 and 13. |
 | Carpenters’ tent | 2 | The [Running Man](../soh/src/overlays/actors/ovl_En_Mm2/z_en_mm2.c#L149) at index 4 disappears on both child layers. |
-| Temple of Time | 7 | Layers 4 and 6 never set the [blue rain flag](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c#L435) for room 0 index 1. Layer 11 keeps [jewels 3–5](../soh/src/overlays/actors/ovl_Demo_Effect/z_demo_effect.c#L1728) hidden in room 1. Neither ordinary child visit triggers the Prelude orb at room 0 index 0. |
+| Temple of Time | 7 | The opening scripts on layers 4 and 6 do not set the [blue rain flag](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c#L435) for room 0 index 1. The later sword sequence on those layers remains untested. Layer 11 keeps [jewels 3–5](../soh/src/overlays/actors/ovl_Demo_Effect/z_demo_effect.c#L1728) hidden in room 1. Neither ordinary child visit triggers the Prelude orb at room 0 index 0. |
 | Chamber of the Sages | 2 | On the Fire Temple route the intervening Kakariko scene sets noon. Darunia at index 3 cannot arrive on either night layer through that route. |
 
 #### Reproduce the counts
