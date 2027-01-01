@@ -2059,6 +2059,16 @@ The camera clips the left Stalfos and Biggoron’s back hides his hand during th
 
 Both visits on Windows `b83c3a617` used **Attack → Nearest → Twin Intercept** and ended with 12 Power. Only the first hit awards Power. The two angles show the same enemy surviving one cut and breaking apart on the next.
 
+#### Walking into the Temple doorway
+
+The first three recordings use Windows `b83c3a617` at game speed. The left stick is set to 72% sensitivity with a 20% dead zone. Walking straight, then pressing diagonally, changes the pace without changing the game clock. The party stops before the lead draws, guards and puts the sword away.
+
+[From walk to guard](tesseract-milestone3/11d-From-walk-to-guard.mp4) · 42 seconds. Watch [Fado’s short steps on the left](tesseract-milestone3/Stills/11d-From-walk-to-guard-m1115step.png), [the brother on the carpet](tesseract-milestone3/Stills/11d-From-walk-to-guard-m1120brother.png) at 0:14 and [the archer folding her arms](tesseract-milestone3/Stills/11d-From-walk-to-guard-m1120aim.png) at 0:28. The first turn takes Fado out of view. The last two swings meet stone.
+
+[Turns at the door](tesseract-milestone3/11e-Turns-at-the-door.mp4) · 46 seconds. [Adult Linkle lowers her shield](tesseract-milestone3/Stills/11e-Turns-at-the-door-m1122walk3.png). The camera catches [King Zora’s knee](tesseract-milestone3/Stills/11e-Turns-at-the-door-m1122walk4.png) as the mantle swings aside. [Ingo’s pitchfork](tesseract-milestone3/Stills/11e-Turns-at-the-door-m1122walk5.png) stays behind him while he walks. [Ruto and the Fishing Pond Owner](tesseract-milestone3/Stills/11e-Turns-at-the-door-m1122walk6.png) start on opposite sides of Linkle. After the turn, the attendant, freed family member and pond owner each stop partly inside the left pillar.
+
+[Beside the pillar](tesseract-milestone3/11f-Beside-the-pillar.mp4) · 34.5 seconds. Watch the left side after each stop. The doorway cuts through the [carpenter’s coat and leg](tesseract-milestone3/Stills/11f-Beside-the-pillar-m1124walk11.png), the [Poe Collector’s cloak](tesseract-milestone3/Stills/11f-Beside-the-pillar-m1124walk8.png) and [most of Richard](tesseract-milestone3/Stills/11f-Beside-the-pillar-m1125walk16.png). The overlap lasts while the party waits.
+
 #### Two strikes after the armor breaks
 
 Compare Biggoron’s two gambit setups in the Spirit Temple on Windows `b83c3a617`. The Iron Knuckle swings at Link in both fights. Follow Biggoron on the left and the red bar above the enemy.
@@ -2522,6 +2532,26 @@ The [sprout at night](tesseract-milestone3/Stills/classic-1036sproutnight-1.jpg)
 In Hyrule Field, [Zelda lowers her head](tesseract-milestone3/Stills/classic-1030royal-144.jpg) as [adult Link faces her](tesseract-milestone3/Stills/classic-1030royal-18.jpg) above [the clouds](tesseract-milestone3/Stills/classic-1030royal-39.jpg). Outside the drawbridge, [Impa stands with her arms folded](tesseract-milestone3/Stills/classic-1030horse-109.jpg) and [young Link turns toward the field](tesseract-milestone3/Stills/classic-1030horse-111.jpg). On the Lost Woods bridge, [Saria clasps her hands](tesseract-milestone3/Stills/classic-1030bridge-56.jpg) and [Link raises the ocarina](tesseract-milestone3/Stills/classic-1030bridge-104.jpg). The handoff is outside the recorded views.
 
 At the ranch, [one Cucco rises on the left](tesseract-milestone3/Stills/classic-1030fowl-12.jpg) while [a second descends on the right and the third walks across the boots](tesseract-milestone3/Stills/classic-1030fowl-14.jpg). They share a starting point. Their three paths distinguish them within one animation cycle. In Goron City, a gold Skulltula peeks over the suspended platform by [day](tesseract-milestone3/Stills/classic-1027lower-24.jpg) and [night](tesseract-milestone3/Stills/classic-1027lowernight-23.jpg). These Windows Classic views on `b83c3a617` add 12 contexts across 11 placements.
+
+#### Navi’s flight and the Kokiri Emerald
+
+[Follow Mido](tesseract-milestone3/Stills/classic-1062fairy-75.jpg) through the passage to the [girl on the awning](tesseract-milestone3/Stills/classic-1062fairy-99.jpg). The camera passes the [girl by the stepping stones](tesseract-milestone3/Stills/classic-1062fairy-108.jpg), [boy in the stone circle](tesseract-milestone3/Stills/classic-1062fairy-114.jpg), [girl by the slope](tesseract-milestone3/Stills/classic-1062fairy-137.jpg) and [boy at the far right fence](tesseract-milestone3/Stills/classic-1062fairy-147.jpg). Two other fairy lights have no identifiable companion in view. [Sleeping Link](tesseract-milestone3/Stills/classic-1070wake-28.jpg) sits up [on the bed](tesseract-milestone3/Stills/classic-1070wake-152.jpg) after the flight. That appearance belongs to his house.
+
+At the [Great Deku Tree](tesseract-milestone3/Stills/classic-1070hover-127.jpg), look above the open mouth for the [green flash](tesseract-milestone3/Stills/classic-1062emerald-47.jpg). The small blue-white light below it is Navi. [Link raises his hands](tesseract-milestone3/Stills/classic-1062emerald-97.jpg) before the close view of the [Emerald in its gold setting](tesseract-milestone3/Stills/classic-1062emerald-122.jpg).
+
+The six fountain sequences show Link on the crest. Compare the [front view at the magic upgrade](tesseract-milestone3/Stills/classic-1063magic5-91.jpg), [overhead defense sequence](tesseract-milestone3/Stills/classic-1063magic6-98.jpg) and [open hands during Farore’s Wind](tesseract-milestone3/Stills/classic-1063spell4-102.jpg). Inside Jabu-Jabu, look at the far right for [Ruto beside the platform](tesseract-milestone3/Stills/classic-1070princess-13.jpg). Only the room 6 placement is visible there.
+
+#### The courtyard and the Chamber
+
+The [left and right sentries](tesseract-milestone3/Stills/classic-1118royal-7.jpg) stand on opposite sides of the carpet beyond the window. Approach the arch for [Impa’s face](tesseract-milestone3/Stills/classic-1118royalnight-57.jpg). A lower view catches [Zelda at the window](tesseract-milestone3/Stills/classic-1121tiara-7.jpg) before [she turns toward adult Link](tesseract-milestone3/Stills/classic-1121tiaranight-39.jpg). [Young Link’s nighttime visit](tesseract-milestone3/Stills/classic-1118girlinnight-7.jpg) gives another look at her headdress.
+
+The Chamber views put young Link across from [Ruto](tesseract-milestone3/Stills/classic-1048waterchild-95.jpg), [Impa](tesseract-milestone3/Stills/classic-1049shadowchildnight-113.jpg), [Nabooru](tesseract-milestone3/Stills/classic-1048spiritchild-95.jpg) and [Darunia](tesseract-milestone3/Stills/classic-1048firechild-149.jpg). These Windows `b83c3a617` checks used prepared Classic saves. The courtyard starts with the letter and song. The Chamber starts from cleared temple exits. Seeing those ages together here establishes how the actors appear. It leaves ordinary story access untested.
+
+#### Horses beyond the rail
+
+Look past the closest horse to the runner beyond the fence [before Talon returns](tesseract-milestone3/Stills/classic-335earlycorner-13.jpg) and [after he returns](tesseract-milestone3/Stills/classic-335latecorner-14.jpg). Those are separate placements on the same track, recorded on Windows `2af937c8b`. During the song lesson on `f7bc858b7`, the [horse near the shed](tesseract-milestone3/Stills/classic-587song-15.jpg) and the [two in the overhead view](tesseract-milestone3/Stills/classic-587song-46.jpg) bring the lesson count up by three. The distance limits the check to their outlines.
+
+A [prepared lesson with Talon away](tesseract-milestone3/Stills/classic-1128absent-11.jpg) shows a horse behind Link, another [by the far fence](tesseract-milestone3/Stills/classic-1128absent-19.jpg) and one [at upper right](tesseract-milestone3/Stills/classic-1128absent-45.jpg) in the overhead view. Two actors also draw [a second horse at a fixed position](../soh/src/overlays/actors/ovl_En_Horse_Normal/z_en_horse_normal.c#L684). For those two entries, the footage shows only the secondary body [beside the shed](tesseract-milestone3/Stills/classic-1128absent-17.jpg) and [at upper left](tesseract-milestone3/Stills/classic-1128absent-41.jpg). Each actor counts once. The normal lesson requires Talon’s return.
 
 #### Two night views in the forest
 
