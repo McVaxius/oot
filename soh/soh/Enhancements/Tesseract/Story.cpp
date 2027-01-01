@@ -657,6 +657,10 @@ struct HeroDraw {
     bool Bow() const {
         return pose == TESS_HERO_COMBAT_BOW || pose == TESS_HERO_COMBAT_BOW_DRAW;
     }
+
+    bool SwingWeapon() const {
+        return pose == TESS_HERO_COMBAT_SWORD || (pose == TESS_HERO_COMBAT_SHIELD && main != TESS_SCOUT_SPEAR);
+    }
 };
 
 s32 HeroLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot, void* arg) {
@@ -666,9 +670,9 @@ s32 HeroLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* pos, Vec3s* rot, void
         pos->y *= 0.64f;
         pos->z *= 0.64f;
     }
-    const bool sword = draw.pose == TESS_HERO_COMBAT_SWORD &&
+    const bool sword = draw.SwingWeapon() &&
                        draw.main != TESS_SCOUT_BLADE && draw.main != TESS_GUARD_HAMMER;
-    const bool openLeft = draw.pose != TESS_HERO_COMBAT_SWORD && !draw.Bow() && draw.pose != TESS_HERO_COMBAT_SPEAR;
+    const bool openLeft = !draw.SwingWeapon() && !draw.Bow() && draw.pose != TESS_HERO_COMBAT_SPEAR;
     const bool openRight = !draw.Bow() && !draw.Shield() && draw.off != TESS_PARRY_KNIFE;
     const char* hand = nullptr;
     if (limb == PLAYER_LIMB_L_HAND) {
@@ -724,14 +728,14 @@ void HeroWeapon(PlayState* play, s32 limb, Gfx**, Vec3s*, void* arg) {
     auto& draw = *static_cast<HeroDraw*>(arg);
     Gfx*& opa = play->state.gfxCtx->polyOpa.p;
     const float palm = LINK_IS_ADULT ? 340.0f : 260.0f;
-    const bool mainBlade = limb == PLAYER_LIMB_L_HAND && draw.pose == TESS_HERO_COMBAT_SWORD &&
+    const bool mainBlade = limb == PLAYER_LIMB_L_HAND && draw.SwingWeapon() &&
                            draw.main == TESS_SCOUT_BLADE;
     if (mainBlade || (limb == PLAYER_LIMB_R_HAND && draw.off == TESS_PARRY_KNIFE)) {
         Matrix_Push();
         Matrix_Translate(0.0f, palm, 0.0f, MTXMODE_APPLY);
         Tesseract_DrawScoutBlade(play, &opa, (mainBlade ? 36.0f : 19.0f) * (LINK_IS_ADULT ? 1.0f : 0.76f));
         Matrix_Pop();
-    } else if (limb == PLAYER_LIMB_L_HAND && draw.pose == TESS_HERO_COMBAT_SWORD && draw.main == TESS_GUARD_HAMMER) {
+    } else if (limb == PLAYER_LIMB_L_HAND && draw.SwingWeapon() && draw.main == TESS_GUARD_HAMMER) {
         // The get-item handle runs from (-26, -30, 26) toward the head along (+X, +Y, -Z).
         const float scale = LINK_IS_ADULT ? 45.0f : 34.0f;
         Matrix_Push();
@@ -1728,11 +1732,12 @@ extern "C" void Tesseract_DrawOppositeHero(PlayState* play, Vec3s* joints) {
 
 extern "C" void Tesseract_DrawOppositeHeroCombat(PlayState* play, Vec3s* joints, TesseractHeroCombatPose pose) {
     HeroDraw draw{ pose };
-    if ((pose == TESS_HERO_COMBAT_SWORD || pose == TESS_HERO_COMBAT_SPEAR) && !Tesseract_TrialRunning()) {
+    if ((pose == TESS_HERO_COMBAT_SWORD || pose == TESS_HERO_COMBAT_SPEAR || pose == TESS_HERO_COMBAT_SHIELD) &&
+        !Tesseract_TrialRunning()) {
         const auto* main = TesseractGear::Worn(TESS_RECRUIT_COUNTERPART, TESS_MAIN_HAND);
         const auto* off = TesseractGear::Worn(TESS_RECRUIT_COUNTERPART, TESS_OFF_HAND);
         if (main) draw.main = main->base;
-        if (off && off != main) draw.off = off->base;
+        if (off && off != main && pose != TESS_HERO_COMBAT_SHIELD) draw.off = off->base;
     }
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     Gfx*& opa = play->state.gfxCtx->polyOpa.p;

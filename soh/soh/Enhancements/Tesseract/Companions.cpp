@@ -234,6 +234,7 @@ constexpr float CounterpartFocusSpeed = 28.0f;
 constexpr float CounterpartDodgeDistance = 18.0f;
 constexpr int CounterpartDodgeTicks = 11;
 constexpr int CounterpartReturnTicks = 8;
+constexpr int ShieldCutHoldTicks = 3;
 constexpr int CounterpartBreakTicks = 36;
 constexpr float ScoutSpearTipRange = 60.0f;
 constexpr u16 NeedlewoundStagger = 6;
@@ -6672,6 +6673,9 @@ PoseSample SamplePose(Fighter& f, float distance) {
             frame = age <= 5 ? 32 + age * 2 : last + 2;
         } else if (clip == gMidoSlamAnim) {
             frame = MidoSlamContactFrame + std::max(0, age * 2 - 1);
+        } else if (hero && animation.counterReturnTicks > CounterpartReturnTicks) {
+            // The attack is queued now. Sweep through the last arc into next tick's collision.
+            frame = age == 0 ? std::max(0, ContactFrame(clip, last) - 1) : last + 2;
         } else if (animation.releaseGrip == TESS_HERO_COMBAT_BOW) {
             constexpr int ReleaseTicks = 3;
             if (age < ReleaseTicks) return { clip, animation.releaseGrip, age * last / (ReleaseTicks - 1), false };
@@ -6690,8 +6694,11 @@ PoseSample SamplePose(Fighter& f, float distance) {
         }
         animation.releaseClip = nullptr;
     }
-    // Contact is the final frame of the slash. Play the separate return without
-    // extending releaseClip, which also affects spacing when rejoining the party.
+    // Sink into the cut before rising. Keep the hold out of releaseClip, which affects formation.
+    if (animation.counterReturnTicks > CounterpartReturnTicks) {
+        --animation.counterReturnTicks;
+        return { f.kit->strike, TESS_HERO_COMBAT_SWORD, LastFrame(f.kit->strike), false };
+    }
     if (animation.counterReturnTicks) {
         const char* end = gPlayerAnim_link_fighter_normal_kiru_end;
         const int elapsed = CounterpartReturnTicks - animation.counterReturnTicks--;
@@ -7619,6 +7626,13 @@ void Animate(Fighter& f, PlayState* play) {
     }
     if (hero) {
         AnimationContext_SetLoadFrame(play, (LinkAnimationHeader*)sample.clip, sample.frame, limbCount, joints);
+        if (sample.grip == TESS_HERO_COMBAT_SHIELD && !BasicScoutSpear(f.kit->id, TESS_ACTION_BASIC)) {
+            // Cock the weapon arm while the shield arm and planted legs keep the native brace.
+            const bool ready = sample.frame || sample.clip == gPlayerAnim_link_normal_defense_wait;
+            joints[PLAYER_LIMB_L_SHOULDER].z = ready ? 0x0800 : 0x3400;
+            joints[PLAYER_LIMB_L_FOREARM].z = ready ? -0x3600 : -0x2800;
+            joints[PLAYER_LIMB_L_HAND].y = ready ? -0x0C00 : 0;
+        }
     } else {
         SkelAnime_GetFrameData((AnimationHeader*)sample.clip, sample.frame, limbCount, joints);
     }
@@ -8245,10 +8259,10 @@ void Fight(PlayState* play, Fighter& f) {
             f.action = gauntletReply ? TESS_ACTION_L25 : TESS_ACTION_BASIC;
             f.signature = false;
             Fire(play, f);
-            // A guard reply goes straight to the contact frame without a sword windup.
+            // A guard reply has no separate sword windup.
             if (f.kit->id == TESS_RECRUIT_COUNTERPART &&
                 f.animation.releaseClip == gPlayerAnim_link_fighter_normal_kiru) {
-                f.animation.counterReturnTicks = CounterpartReturnTicks;
+                f.animation.counterReturnTicks = CounterpartReturnTicks + ShieldCutHoldTicks;
             }
             if (f.quickCounter) f.cooldown = std::min(f.cooldown, 14);
             f.credited = wasBurst;
