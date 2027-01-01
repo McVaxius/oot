@@ -4,8 +4,6 @@
 
 Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). Recruit **46 companions** across Hyrule. Take two with you, unlock Navi as a fourth fighter, and decide how each ally responds when a battle goes wrong.
 
-**[Milestone 3 preview · v0.0.0.19](https://github.com/McVaxius/oot/releases/tag/v0.0.0.19)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.19/Ocarina-of-Tesseract-v0.0.0.19-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.19/Ocarina-of-Tesseract-v0.0.0.19-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
-
 ### Milestone 3 progress · January 1, 2027
 
 | Visual review | Verified | Coverage |
@@ -14,20 +12,26 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 | Signatures and automatic ally Bursts | 55/55 each | 100% |
 | Player Bursts | 4/4 | 100% |
 | Endgame actions with a readable result | 649/649 | 100% |
-| Forms with a visible equipped attack (403 examples) | 59/59 | 100% |
+| Forms with a visible equipped attack (409 examples) | 59/59 | 100% |
 | Additional loadouts in motion and after saving | 840/840 | 100% |
 | Legal pairs of equipment slots | 12,333/12,333 | 100% |
 | Distinct campaign appearances | 212/212 | 100% |
-| Classic story contexts | 1,817/2,540 | 71.54% |
-| Classic placements seen | 855/1,091 | 78.37% |
+| Classic story contexts | 1,844/2,540 | 72.60% |
+| Classic placements seen | 866/1,091 | 79.38% |
 
-**Still in review** · 723 Classic contexts lack a clear view. Some actors only appear at certain ages or times. Weapon fit and movement transitions still need review. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+**[Milestone 3 preview · v0.0.0.20](https://github.com/McVaxius/oot/releases/tag/v0.0.0.20)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.20/Ocarina-of-Tesseract-v0.0.0.20-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.20/Ocarina-of-Tesseract-v0.0.0.20-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-[Latest findings](TESSERACT-ETA.md) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Five equipped attacks at the lake](docs/tesseract-plan-3.md#weapons-at-the-lake) · [The altar and the guest house](docs/tesseract-plan-3.md#a-seat-by-the-wall-and-two-views-of-the-altar)
+**Still in review** · 696 Classic contexts lack a clear view. Some actors only appear at certain ages or times. Weapon fit and movement transitions still need review. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+
+[Latest findings](TESSERACT-ETA.md) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Gold Skulltulas at dusk](docs/tesseract-plan-3.md#gold-skulltulas-at-dusk)
 
 ### Gameplay highlights
 
-**New in this preview** · Followers leave room for their shoulders when walking past a doorpost. Watch the carpenter on the left as Linkle stops at the Temple entrance. His coat and both boots stay in view. [Compare the original and corrected walks](docs/tesseract-plan-3.md#walking-into-the-temple-doorway).
+**Ruto’s Reed Buckler** · Watch the fin nearest the camera as Ruto lifts her hands. Its markings now stay visible through Long Tether. [Compare the old and new casts at both ages](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler).
+
+[![Adult Ruto raises both hands and her spotted fin sweeps up as a Tektite jumps.](docs/tesseract-milestone3/Gameplay/ruto-reed-buckler.webp)](docs/tesseract-milestone3/Gameplay/ruto-reed-buckler.png)
+
+**Temple doorway** · Followers leave room for their shoulders when walking past a doorpost. Watch the carpenter on the left as Linkle stops at the Temple entrance. His coat and both boots stay in view. [Compare the original and corrected walks](docs/tesseract-plan-3.md#walking-into-the-temple-doorway).
 
 [![The carpenter and Granny follow young Linkle to the Temple doorway. The carpenter stops beside the pillar.](docs/tesseract-milestone3/Gameplay/temple-doorway.webp)](docs/tesseract-milestone3/Gameplay/temple-doorway.png)
 

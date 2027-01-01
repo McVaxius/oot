@@ -1,6 +1,8 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 1, 2027.** [Preview v0.0.0.19](https://github.com/McVaxius/oot/releases/tag/v0.0.0.19) gives followers room to [turn at doorways](#how-the-party-clears-the-doorway). [Equipped combat examples](#equipment-during-attacks) now cover all 59 forms. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53084436582) use `c5b96d7d3`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
+**Individual verification open · January 1, 2027.** [Preview v0.0.0.20](https://github.com/McVaxius/oot/releases/tag/v0.0.0.20) restores the markings on adult Ruto’s arm and fin when she equips the [Reed Buckler](#ruto-and-the-reed-buckler). See the [new Classic views at dusk](#gold-skulltulas-at-dusk) and [progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53097539881) use `d712001ed`. The Temple of Time saves reopened unchanged (Windows 89,106 bytes, Linux 89,148 bytes).
+
+[Preview v0.0.0.19](https://github.com/McVaxius/oot/releases/tag/v0.0.0.19) gives followers room to [turn at doorways](#how-the-party-clears-the-doorway). [Equipped combat examples](#equipment-during-attacks) now cover all 59 forms. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53084436582) use `c5b96d7d3`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
 
 [Preview v0.0.0.18](https://github.com/McVaxius/oot/releases/tag/v0.0.0.18) changes the way both heroes [brace and swing](#behind-the-shield) during Shield Counter. The English opening now refers to Linkle as a girl. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53068853593) use `3e8b25a8d`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
 
@@ -2116,6 +2118,24 @@ The six Windows visits on `c5b96d7d3` used both wardrobe pieces on each Goron. T
 
 All three stay visible through the descent after recall. The glow obscures the smallest accessories.
 
+#### Ruto and the Reed Buckler
+
+Watch the arm nearest the camera as adult Ruto turns to cast Long Tether. The Reed Buckler used to leave the opposite arm and fin solid purple. Restoring the fog setting after drawing the buckler keeps the fin’s markings visible. This changes only the way adult Ruto is drawn.
+
+| [Before the fix](tesseract-milestone3/Gameplay/ruto-reed-before.png) | [After the fix](tesseract-milestone3/Gameplay/ruto-reed-buckler.png) |
+| --- | --- |
+| ![The right arm and fin turn purple](tesseract-milestone3/Gameplay/ruto-reed-before.webp) | ![The spotted fin swings up and settles beside Ruto](tesseract-milestone3/Gameplay/ruto-reed-buckler.webp) |
+
+The [seven Water Temple casts](tesseract-milestone3/11t-Ruto-and-the-Reed-Buckler.mp4) start with the [original](tesseract-milestone3/Stills/11t-Ruto-and-the-Reed-Buckler-m1211adultbuckler.png) on `c5b96d7d3`. The six checks on `d712001ed` used the same gambit and three loadouts at each age. Ruto’s hands briefly overlap at the top of the cast. The spear changes position quickly, but it stays with her through the motion at normal speed.
+
+| With the Reed Buckler | Adult Ruto | Young Ruto |
+| --- | --- | --- |
+| Empty main hand | [Markings through the turn](tesseract-milestone3/Stills/11t-Ruto-and-the-Reed-Buckler-m1213adultreed.png) | [Short fin through the lift](tesseract-milestone3/Stills/11t-Ruto-and-the-Reed-Buckler-m1213youngreed.png) |
+| Scout Spear | [Shaft after release](tesseract-milestone3/Stills/11t-Ruto-and-the-Reed-Buckler-m1213adultspear.png) | [Spear at her side](tesseract-milestone3/Stills/11t-Ruto-and-the-Reed-Buckler-m1213youngspear.png) |
+| Water Tether | [Fin beside the blue tip](tesseract-milestone3/Stills/11t-Ruto-and-the-Reed-Buckler-m1213adulthook.png) | [Tip overhead](tesseract-milestone3/Stills/11t-Ruto-and-the-Reed-Buckler-m1213younghook.png) |
+
+Each saved file retained the equipped items and Long Tether gambit. Ruto spent 9 Mana and ended at 0 Power and 0 XP in each take. The overlapping hands hide the exact grip at the top of the cast. The saves cannot establish the length of the tether effect.
+
 #### Weapons at the lake
 
 [Watch five takes at normal speed](tesseract-milestone3/11s-Weapons-at-the-lake.mp4) · 17.5 seconds. Saria’s two takes show different parts of the same attack. Together the five clips add four examples to the [equipped combat record](tesseract-milestone3/combat.csv), bringing it to 403.
@@ -2396,6 +2416,22 @@ The stock [entrance table](../soh/include/tables/entrance_table.h#L1189) normall
 On Windows `c5b96d7d3`, look for [the white dog sitting beside Malon](tesseract-milestone3/Stills/classic-1169eastnight-0.jpg), [the dancers turning](tesseract-milestone3/Stills/classic-1169bazaarnight-7.jpg), [the lookout above the striped stall](tesseract-milestone3/Stills/classic-1170westnight-14.jpg) and [two men talking under the tree](tesseract-milestone3/Stills/classic-1170westnight-24.jpg). The [runner at the blue stall](tesseract-milestone3/Stills/classic-1170bazaarnight-11.jpg) is a separate placement from the group under the awning. The six visits cover all 19 room actors on that layer.
 
 In ten more visits, adult Link reached the same square on the day and night settings. The [runner passing the dancers](tesseract-milestone3/Stills/classic-1171bazaarday-7.jpg), [two men beside the tree](tesseract-milestone3/Stills/classic-1172treenight-24.jpg) and [girl chasing a Cucco](tesseract-milestone3/Stills/classic-1172stepsday-17.jpg) are visible. The [white dog sits alone](tesseract-milestone3/Stills/classic-1171eastnight-0.jpg) where Malon stood on the child visit. [Young Malon’s appearance rule](../soh/src/overlays/actors/ovl_En_Ma1/z_en_ma1.c#L198) excludes adult Link here. Both adult settings show 18 of 19 placements. An ordinary adult visit leads to the ruins.
+
+#### Gold Skulltulas at dusk
+
+When does the spider appear? At Lake Hylia, the [base of the stone in daylight](tesseract-milestone3/Stills/classic-1219lakepostday-4.jpg) looks empty. [As the light fades](tesseract-milestone3/Stills/classic-1219lakepostday-9.jpg), white bands stand out against the stone. [After dark](tesseract-milestone3/Stills/classic-1219lakepostday-16.jpg), the gold back has turned sideways.
+
+Daytime arrival describes the [scene setup](../soh/src/code/z_play.c#L441). The [clock keeps running](../soh/src/code/z_kankyo.c#L256) outdoors. For the outdoor dusk views, prepared saves put Link at the viewing spot before sunset. He stayed until evening. Separate night visits started after dark. The Water Temple and Zora’s Domain views use the indoor lighting. These checks cover sightings only.
+
+| Where to look | What changes |
+| --- | --- |
+| Lake Hylia | Look [above the bridge rope](tesseract-milestone3/Stills/classic-1219lakewallday-22.jpg) as a child and [up the stump](tesseract-milestone3/Stills/classic-1219laketreeday-18.jpg) as an adult. |
+| Kokiri Forest | The child sees [the root between two ridges](tesseract-milestone3/Stills/classic-1217childnight-9.jpg). The adult has to look up behind the trunk both [before](tesseract-milestone3/Stills/classic-1217beforenight-15.jpg) and [after](tesseract-milestone3/Stills/classic-1217afternight-19.jpg) using the Forest Temple warp. That [quest flag](../soh/src/code/z_play.c#L474) selects the adult setup even at night. |
+| Water Temple | From the eastern ledge, look along the [blue wall](tesseract-milestone3/Stills/classic-1218sweep0day-8.jpg) above the moving platforms. The [door at the far end](tesseract-milestone3/Stills/classic-1218sweep3night-10.jpg) helps locate the small spider. It appeared at both ages by day and at night. |
+| Death Mountain Trail | The [lower](tesseract-milestone3/Stills/classic-1220lowerday-10.jpg) and [upper](tesseract-milestone3/Stills/classic-1220summitday-16.jpg) boulders were already clear. In the [child’s recess](tesseract-milestone3/Stills/classic-1219trailday-37.jpg) a Tektite obscured the wall and the frame cropped part of the shell. |
+| Gerudo Valley | Look [above the water](tesseract-milestone3/Stills/classic-1219bankday-19.jpg) as a child, then [under the arch](tesseract-milestone3/Stills/classic-1220archday-25.jpg) and [above the tent](tesseract-milestone3/Stills/classic-1220tentday-21.jpg) as an adult. |
+| Desert Colossus | Look down from the [ridge at dusk](tesseract-milestone3/Stills/classic-1221ridgeday-21.jpg) and [on the separate night visit](tesseract-milestone3/Stills/classic-1221ridgenight-19.jpg). |
+| Zora’s River and Zora’s Domain | As an adult, look up from the [lower river](tesseract-milestone3/Stills/classic-1221riverlowday-23.jpg) and [above the railing](tesseract-milestone3/Stills/classic-1221riveruppernight-27.jpg). As a child, follow the [ladder at dusk](tesseract-milestone3/Stills/classic-1222ladderday-19.jpg). The [diving ledge at night](tesseract-milestone3/Stills/classic-1222ledgenight-15.jpg) gives adult Link a narrow side view at the bottom of the screen. |
 
 #### A seat by the wall and two views of the altar
 
