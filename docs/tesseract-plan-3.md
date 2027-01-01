@@ -2092,6 +2092,30 @@ The [movement records](tesseract-milestone3/movement.csv) cover 26 pairs on the 
 
 The same walks show both lead stances. In *The left pillar*, watch young Linkle at the start and adult Linkle at 0:23. In *The attendant and five pairs*, watch adult Link at 0:11.5 and young Link at 0:34.5. Each comes to a stop, cuts left, lowers into a guard and stows the sword. The adult shield covers more of the torso during the turn.
 
+#### Five Gorons at two speeds
+
+[Watch the 48-second comparison](tesseract-milestone3/11r-On-foot-and-rolling.mp4). Adult Linkle takes the same straight aisle at two stick settings, 72% and 100%, with the same 20% dead zone. Both play at normal speed. At the slower pace all five Gorons walk. At the faster pace all five tuck, roll and come back to their feet. The camera loses part of the outward run. Watch the return onto the carpet to see the shells open and weapons reappear.
+
+| Pair | On foot | Fast return |
+| --- | --- | --- |
+| Darunia and his son | [0:00 · Short steps beside Darunia](tesseract-milestone3/Stills/11r-On-foot-and-rolling-m1167pair0s72.png) | [0:08 · Both hammers back in hand](tesseract-milestone3/Stills/11r-On-foot-and-rolling-m1167pair0s100.png) |
+| Medigoron and Rolling Goron | [0:16 · Stepping down](tesseract-milestone3/Stills/11r-On-foot-and-rolling-m1167pair1s72.png) | [0:24 · Two shells beside Linkle](tesseract-milestone3/Stills/11r-On-foot-and-rolling-m1167pair1s100.png) |
+| Biggoron and the Hyrule Guard | [0:32 · Greatsword and spear](tesseract-milestone3/Stills/11r-On-foot-and-rolling-m1167pair2s72.png) | [0:40 · The Guard keeps running](tesseract-milestone3/Stills/11r-On-foot-and-rolling-m1167pair2s100.png) |
+
+The six Windows visits on `c5b96d7d3` used both wardrobe pieces on each Goron. The [movement records](tesseract-milestone3/movement.csv) list the starting gear. These views cover the gait changes. They do not resolve every small clasp or finger placement.
+
+#### Navi on the descent
+
+[Watch all three descents](tesseract-milestone3/11q-Navi-on-the-descent.mp4) on Windows `c5b96d7d3`. In the [earlier turn](tesseract-milestone3/09k-Turns-and-flight.mp4) Navi withdraws on the return trip. Here Linkle stands still at the crest and calls Navi back once with A before walking downhill.
+
+| Start | What to watch |
+| --- | --- |
+| 0:00 | [Original fairy](tesseract-milestone3/Stills/11q-Navi-on-the-descent-m1159native.png) crosses between Linkle’s shoulders and rises as she stops. |
+| 0:05.7 | [Compact fairy](tesseract-milestone3/Stills/11q-Navi-on-the-descent-m1159prism.png) banks past the sign and hovers. |
+| 0:11.4 | [Humanoid fairy](tesseract-milestone3/Stills/11q-Navi-on-the-descent-m1159tall.png) stays upright as she passes over the hood. |
+
+All three stay visible through the descent after recall. The glow obscures the smallest accessories.
+
 #### Equipment during attacks
 
 [Four equipped shots](tesseract-milestone3/11o-Four-equipped-shots.mp4) · 22.8 seconds. [Young Link](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152boyshot.png) and [young Linkle](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152girlshot.png) use the slingshot. At adult size, watch [Link’s bow](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152manshot.png) and [Linkle’s release](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152ladyshot.png) to the right of the shield. Each Focus Shot empties the Tektite’s health bar. Each save shows 29 of the original 30 projectiles, 12 Power and the same seven equipped items. The story weapon remains in the lead’s hand.
@@ -2351,11 +2375,40 @@ The 15 new views on Windows `4cc90c380` cover 13 additional placements. See the 
 
 These seven scenes add 21 readable contexts on Windows `00c22174d`. They used the native cutscene setups with the campaign disabled. The two Kakariko scenes were opened separately. The owl in flight counts once. The separate perched owl and the interrupted castle collapse have no credit here.
 
+#### The daytime square on another layer
+
+The stock [entrance table](../soh/include/tables/entrance_table.h#L1189) normally sends young Link to a different square after dark. For this visual check a prepared file selected the daytime square with the child night offset. The daylight in the pictures belongs to that scene. The [engine selects layer 1](../soh/src/code/z_play.c#L455) from Link’s age and the clock, then adds that offset to the saved entrance. These views test how the actors appear together under that setup. They do not show an ordinary nighttime walk into town.
+
+On Windows `c5b96d7d3`, look for [the white dog sitting beside Malon](tesseract-milestone3/Stills/classic-1169eastnight-0.jpg), [the dancers turning](tesseract-milestone3/Stills/classic-1169bazaarnight-7.jpg), [the lookout above the striped stall](tesseract-milestone3/Stills/classic-1170westnight-14.jpg) and [two men talking under the tree](tesseract-milestone3/Stills/classic-1170westnight-24.jpg). The [runner at the blue stall](tesseract-milestone3/Stills/classic-1170bazaarnight-11.jpg) is a separate placement from the group under the awning. The six visits cover all 19 room actors on that layer.
+
+In ten more visits, adult Link reached the same square on the day and night settings. The [runner passing the dancers](tesseract-milestone3/Stills/classic-1171bazaarday-7.jpg), [two men beside the tree](tesseract-milestone3/Stills/classic-1172treenight-24.jpg) and [girl chasing a Cucco](tesseract-milestone3/Stills/classic-1172stepsday-17.jpg) are visible. The [white dog sits alone](tesseract-milestone3/Stills/classic-1171eastnight-0.jpg) where Malon stood on the child visit. [Young Malon’s appearance rule](../soh/src/overlays/actors/ovl_En_Ma1/z_en_ma1.c#L198) excludes adult Link here. Both adult settings show 18 of 19 placements. An ordinary adult visit leads to the ruins.
+
+#### Behind the closed shop doors
+
+These eleven Classic views start **inside** five Market shops. The daytime Treasure Chest Game door stays shut for young Link. Adult Link’s ruined Market lacks the five entrances. The recordings show the people behind the counters. They establish no route from the street or access to purchases and prizes.
+
+| Counter | Day | Night | What changes |
+| --- | --- | --- | --- |
+| Treasure Chest Game, young Link | [Step back](tesseract-milestone3/Stills/classic-1163chest-12.jpg) | [Earlier visit](tesseract-milestone3/Stills/classic-shop-chestnight-167-7.jpg) | The attendant’s face clears the heart display. |
+| Treasure Chest Game, adult Link | [Turn](tesseract-milestone3/Stills/classic-1163grown-9.jpg) | [Tattoo](tesseract-milestone3/Stills/classic-1163grownnight-11.jpg) | The attendant turns to follow Link along the counter. |
+| Potion Shop | [Approach](tesseract-milestone3/Stills/classic-1165potion-0.jpg) | [At the counter](tesseract-milestone3/Stills/classic-1165potionnight-6.jpg) | The green vest and folded arms come into view between the shelves. |
+| Bombchu Shop | [Facing forward](tesseract-milestone3/Stills/classic-1165bomb-0.jpg) | [Hand raised](tesseract-milestone3/Stills/classic-1165bombnight-6.jpg) | The merchant turns his head, showing the mark on his scalp. |
+| Happy Mask Shop | [Smiling](tesseract-milestone3/Stills/classic-1165mask-0.jpg) | [Head lowered](tesseract-milestone3/Stills/classic-1165masknight-6.jpg) | The salesman dips his head over clasped hands. |
+| Bombchu Bowling | [Asleep](tesseract-milestone3/Stills/classic-1166bowl-21.jpg) | [Awake](tesseract-milestone3/Stills/classic-1166bowlnight-30.jpg) | The attendant opens her eyes and lifts her head from her hand. |
+
+The last four rows use adult Link. The chest game retakes use Windows `b83c3a617`. The other four counters use `c5b96d7d3`. The [record for each visit](tesseract-milestone3/story.csv) includes two frames from that visit.
+
+#### At the Market gate
+
+The bridge camera stays overhead. Open the full 2,564 × 1,421 captures to see the guard at upper right. In [daylight](tesseract-milestone3/Stills/classic-1161sun-0.jpg) the spear stands beside his boot as he [welcomes Link](tesseract-milestone3/Stills/classic-1161sun-18.jpg). At night [Navi lights his armor](tesseract-milestone3/Stills/classic-1161gatenight-7.jpg) before he [warns Link to stay inside](tesseract-milestone3/Stills/classic-1161gatenight-18.jpg). Below them the white dog [starts a step](tesseract-milestone3/Stills/classic-1161gatenight-0.jpg) and [stretches forward](tesseract-milestone3/Stills/classic-1161gatenight-2.jpg). The far legs remain hard to see from above. These Windows `b83c3a617` views supplement the earlier smaller captures.
+
 #### What falls from the Iron Knuckle
 
 Adult Link won the fight in two Classic recordings on Windows `b83c3a617`, one by day and one at night. Watch [the helmet split](tesseract-milestone3/Stills/classic-1133lock-441.jpg). The half with the dark opening [drops to the left](tesseract-milestone3/Stills/classic-1133lock-444.jpg). The bright half [tips right](tesseract-milestone3/Stills/classic-1151locknight-443.jpg). The [front plate](tesseract-milestone3/Stills/classic-1133lock-452.jpg) swings aside to [reveal Nabooru’s face](tesseract-milestone3/Stills/classic-1133lock-454.jpg). The rear plate stays hidden behind it in both recordings.
 
 After the low camera cut, the [breastplate rolls over](tesseract-milestone3/Stills/classic-1151locknight-470.jpg), a [bronze rim](tesseract-milestone3/Stills/classic-1133lock-499.jpg) passes the camera and a [red fragment spins by Link’s boots](tesseract-milestone3/Stills/classic-1151locknight-532.jpg). These are three separate [armor actors](../soh/src/overlays/actors/ovl_Demo_Ik/z_demo_ik.c) in the second shot. [Nabooru looks up](tesseract-milestone3/Stills/classic-1133lock-731.jpg). [Kotake hovers behind her](tesseract-milestone3/Stills/classic-1151locknight-1058.jpg) and [Koume turns in the foreground](tesseract-milestone3/Stills/classic-1133lock-979.jpg). The [scene record](tesseract-milestone3/story.csv) counts nine visible placements in each recording.
+
+Young Link also reached the armor break on Windows `c5b96d7d3`. Both visits began from a prepared return to the chamber with the fight still ahead. Link cast Nayru’s Love and fought with Deku Sticks. The [daytime helmet](tesseract-milestone3/Stills/classic-1168ward-1008.jpg) opens to reveal [a gap above the crest](tesseract-milestone3/Stills/classic-1168ward-1010.jpg). In the night recording [the plate swings away](tesseract-milestone3/Stills/classic-1168wardnight-1140.jpg) and the [red fragment bounces beside his boots](tesseract-milestone3/Stills/classic-1168wardnight-1177.jpg). Compare [Nabooru’s face](tesseract-milestone3/Stills/classic-1168ward-1170.jpg), [Kotake’s blue jewel](tesseract-milestone3/Stills/classic-1168wardnight-1482.jpg) and [Koume’s orange jewel](tesseract-milestone3/Stills/classic-1168ward-1240.jpg). Each child visit adds the same nine visible placements as its adult counterpart. The back plate stays hidden at both ages. These prepared visits do not show a route through the temple as a child.
 
 #### Ingo inside the corral
 
@@ -2628,7 +2681,7 @@ Another 136 unobserved entries reuse the base scene and room data through [alter
 
 #### Clocks, shop doors and cutscene cues
 
-These **32 additional contexts** remain in the original catalog. The first 21 lack a visible actor in the indicated setup. The last 11 lack an ordinary route into the shop for that age or hour. Each row below is separate from the earlier 410 exclusions.
+These **32 additional contexts** remain in the original catalog. The first 21 lack a visible actor in the indicated setup. The last 11 lack an ordinary route into the shop for that age or hour. [Prepared indoor starts](#behind-the-closed-shop-doors) now show all eleven. Count those views once in the visual totals while retaining the access restrictions. Each row below is separate from the earlier 410 exclusions.
 
 | Location | Contexts | What prevents a view |
 | --- | ---: | --- |
