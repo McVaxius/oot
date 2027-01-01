@@ -16,14 +16,16 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 | Additional loadouts in motion and after saving | 840/840 | 100% |
 | Legal pairs of equipment slots | 12,333/12,333 | 100% |
 | Distinct campaign appearances | 212/212 | 100% |
-| Classic story contexts | 1,946/2,540 | 76.61% |
-| Classic placements seen | 916/1,091 | 83.96% |
+| Classic story contexts | 1,947/2,540 | 76.65% |
+| Classic placements seen | 917/1,091 | 84.05% |
 
-**[Milestone 3 preview · v0.0.0.21](https://github.com/McVaxius/oot/releases/tag/v0.0.0.21)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.21/Ocarina-of-Tesseract-v0.0.0.21-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.21/Ocarina-of-Tesseract-v0.0.0.21-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.22/Ocarina-of-Tesseract-v0.0.0.22-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.22/Ocarina-of-Tesseract-v0.0.0.22-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**Still in review** · 594 Classic contexts lack a clear view. These include 217 appearances in ordinary scenes, 313 in cutscenes and 64 cutscene starts. Some entries never show a character. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+**New in this preview** · A [Jabu-Jabu room fix](docs/tesseract-plan-3.md#across-the-channel-in-jabu-jabu) lets Link reach the doorway opposite Ruto without crashing in a prepared Classic scene.
 
-[Latest findings](TESSERACT-ETA.md) · [13 new Classic views](docs/tesseract-plan-3.md#from-the-torch-floor-to-the-rope-bridge) · [25 more Classic views](docs/tesseract-plan-3.md#two-sides-of-the-castle-gate) · [19 new Classic views](docs/tesseract-plan-3.md#from-the-throne-room-to-the-title-screen) · [Sheik on the crater bridge](docs/tesseract-plan-3.md#sheik-on-the-crater-bridge) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Weapons in motion](docs/tesseract-plan-3.md#when-the-bow-replaces-the-blade) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Sheik by day and night](docs/tesseract-plan-3.md#sheik-at-the-bridge-and-in-the-meadow) · [The carpet merchant](docs/tesseract-plan-3.md#the-carpet-merchants-greeting)
+**Still in review** · 593 Classic contexts lack a clear view. These include 217 appearances in ordinary scenes, 312 in cutscenes and 64 cutscene starts. Some entries never show a character. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+
+[Latest findings](TESSERACT-ETA.md) · [Ruto across the channel](docs/tesseract-plan-3.md#across-the-channel-in-jabu-jabu) · [13 new Classic views](docs/tesseract-plan-3.md#from-the-torch-floor-to-the-rope-bridge) · [25 more Classic views](docs/tesseract-plan-3.md#two-sides-of-the-castle-gate) · [19 new Classic views](docs/tesseract-plan-3.md#from-the-throne-room-to-the-title-screen) · [Sheik on the crater bridge](docs/tesseract-plan-3.md#sheik-on-the-crater-bridge) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Weapons in motion](docs/tesseract-plan-3.md#when-the-bow-replaces-the-blade) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Sheik by day and night](docs/tesseract-plan-3.md#sheik-at-the-bridge-and-in-the-meadow) · [The carpet merchant](docs/tesseract-plan-3.md#the-carpet-merchants-greeting)
 
 ### Gameplay highlights
 
@@ -243,8 +245,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.21/Ocarina-of-Tesseract-v0.0.0.21-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.21/Ocarina-of-Tesseract-v0.0.0.21-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.21-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.22/Ocarina-of-Tesseract-v0.0.0.22-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.22/Ocarina-of-Tesseract-v0.0.0.22-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.22-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 

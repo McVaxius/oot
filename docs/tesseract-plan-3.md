@@ -1,6 +1,8 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 1, 2027.** [Preview v0.0.0.21](https://github.com/McVaxius/oot/releases/tag/v0.0.0.21) changes how the Hyrule Guard [faces the attacker](#keeping-the-spear-on-the-attacker) through impact. Watch [Linkle’s Shield Counter](tesseract-milestone3/Gameplay/shield-reply.webp) from the side at full speed and in slow motion. Compare the [four leads on the incline](#walking-and-running-on-the-incline), [the castle visits](#two-sides-of-the-castle-gate) and [progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53182513659) use `8ee59e92b`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Both pause saves reopened byte-for-byte unchanged in fresh processes (Windows 89,106 bytes, Linux 89,145 bytes). The Linux check used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
+**Individual verification open · January 1, 2027.** [Preview v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22) fixes a crash on the [route to Ruto](#across-the-channel-in-jabu-jabu) in a prepared Classic scene. The review adds 14 contexts since the previous preview. [See progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53191385698) use `d1fbe82ad`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Fresh processes reopened the saves byte-for-byte unchanged (Windows 89,106 bytes, Linux 89,146 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
+
+[Preview v0.0.0.21](https://github.com/McVaxius/oot/releases/tag/v0.0.0.21) changes how the Hyrule Guard [faces the attacker](#keeping-the-spear-on-the-attacker) through impact. Watch [Linkle’s Shield Counter](tesseract-milestone3/Gameplay/shield-reply.webp) from the side at full speed and in slow motion. Compare the [four leads on the incline](#walking-and-running-on-the-incline), [the castle visits](#two-sides-of-the-castle-gate) and [progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53182513659) use `8ee59e92b`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Both pause saves reopened byte-for-byte unchanged in fresh processes (Windows 89,106 bytes, Linux 89,145 bytes). The Linux check used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
 
 [Preview v0.0.0.20](https://github.com/McVaxius/oot/releases/tag/v0.0.0.20) restores the markings on adult Ruto’s arm and fin when she equips the [Reed Buckler](#ruto-and-the-reed-buckler). See the [new Classic views at dusk](#gold-skulltulas-at-dusk) and [progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53097539881) use `d712001ed`. The Temple of Time saves reopened unchanged (Windows 89,106 bytes, Linux 89,148 bytes).
 
@@ -2458,6 +2460,14 @@ In all four runs the enemy bar fell to a quarter. The saves showed 28 Power and 
 | 0:11.5 | [Young Linkle](tesseract-milestone3/Stills/11y-On-the-incline-m1254younglinkle.png) | The two followers change sides. Linkle sinks behind the shield. |
 | 0:23 | [Adult Link](tesseract-milestone3/Stills/11y-On-the-incline-m1255adultlink.png) | The blue shield comes forward and the blade crosses it. |
 | 0:34.5 | [Adult Linkle](tesseract-milestone3/Stills/11y-On-the-incline-m1255adultlinkle.png) | Watch the left view for the blade returning to its sheath. The right camera swings past a follower. |
+
+#### Across the channel in Jabu-Jabu
+
+After the platform scene, Link can now pass through the side door and see [Ruto in front of the opposite doorway](tesseract-milestone3/Stills/classic-1283side-310.jpg). A few steps farther, [the water between them](tesseract-milestone3/Stills/classic-1283side-317.jpg) comes into view.
+
+The prepared Classic visit on Windows `ba4123539` crashed as room 3 loaded. Five alternate tentacle entries in rooms 2, 3 and 7 select texture 127. Only three textures exist. The [initializer](../soh/src/overlays/actors/ovl_En_Bx/z_en_bx.c) now skips those entries. All five ordinary entries keep their existing textures, orientation and switch behavior.
+
+On `d1fbe82ad`, the same route stayed playable and the 23,318-byte test save remained unchanged. This verifies one more Classic placement in room 3. The upper room 2 view remains open. The test used a prepared cutscene start, and we have no report of this crash during an ordinary campaign.
 
 #### From the torch floor to the rope bridge
 
