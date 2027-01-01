@@ -1,6 +1,8 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 1, 2027.** [Preview v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22) fixes a crash on the [route to Ruto](#across-the-channel-in-jabu-jabu) in a prepared Classic scene. The review adds 14 contexts since the previous preview. [See progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53191385698) use `d1fbe82ad`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Fresh processes reopened the saves byte-for-byte unchanged (Windows 89,106 bytes, Linux 89,146 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
+**Individual verification open · January 1, 2027.** [The six Sages and the east staircase](#young-link-at-the-six-seals) add 13 Classic views after v0.0.0.22. The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+
+[Preview v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22) fixes a crash on the [route to Ruto](#across-the-channel-in-jabu-jabu) in a prepared Classic scene. The review adds 14 contexts since the previous preview. [See progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53191385698) use `d1fbe82ad`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Fresh processes reopened the saves byte-for-byte unchanged (Windows 89,106 bytes, Linux 89,146 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
 
 [Preview v0.0.0.21](https://github.com/McVaxius/oot/releases/tag/v0.0.0.21) changes how the Hyrule Guard [faces the attacker](#keeping-the-spear-on-the-attacker) through impact. Watch [Linkle’s Shield Counter](tesseract-milestone3/Gameplay/shield-reply.webp) from the side at full speed and in slow motion. Compare the [four leads on the incline](#walking-and-running-on-the-incline), [the castle visits](#two-sides-of-the-castle-gate) and [progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53182513659) use `8ee59e92b`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Both pause saves reopened byte-for-byte unchanged in fresh processes (Windows 89,106 bytes, Linux 89,145 bytes). The Linux check used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
 
@@ -2461,6 +2463,48 @@ In all four runs the enemy bar fell to a quarter. The saves showed 28 Power and 
 | 0:23 | [Adult Link](tesseract-milestone3/Stills/11y-On-the-incline-m1255adultlink.png) | The blue shield comes forward and the blade crosses it. |
 | 0:34.5 | [Adult Linkle](tesseract-milestone3/Stills/11y-On-the-incline-m1255adultlinkle.png) | Watch the left view for the blade returning to its sheath. The right camera swings past a follower. |
 
+#### Young Link at the six seals
+
+On Windows build `d1fbe82ad`, the first Water trial left the sphere intact. The default [projectile check](../soh/src/overlays/actors/ovl_player_actor/z_player.c#L2648) selects slingshot ammunition for young Link. I used the existing [Bow as Child option](../soh/soh/SohGui/SohMenuEnhancements.cpp#L1085) for the twelve views below. Each Classic save had a Light Arrow equipped and a prepared Farore return to the seal room. The scenes show how the Sages look with young Link present. They leave the normal child route and equipment requirements untested.
+
+| Sage | Day entry | Night entry |
+| --- | --- | --- |
+| Ruto at the Water seal | [First](tesseract-milestone3/Stills/classic-1294water-30.jpg) · [Second](tesseract-milestone3/Stills/classic-1294water-32.jpg) | [First](tesseract-milestone3/Stills/classic-1294waternight-31.jpg) · [Second](tesseract-milestone3/Stills/classic-1294waternight-60.jpg) |
+| Saria at the Forest seal | [First](tesseract-milestone3/Stills/classic-1294forest-30.jpg) · [Second](tesseract-milestone3/Stills/classic-1294forest-32.jpg) | [First](tesseract-milestone3/Stills/classic-1295forestnight-30.jpg) · [Second](tesseract-milestone3/Stills/classic-1295forestnight-32.jpg) |
+| Rauru at the Light seal | [First](tesseract-milestone3/Stills/classic-1295light-32.jpg) · [Second](tesseract-milestone3/Stills/classic-1295light-60.jpg) | [First](tesseract-milestone3/Stills/classic-1295lightnight-32.jpg) · [Second](tesseract-milestone3/Stills/classic-1295lightnight-60.jpg) |
+| Impa at the Shadow seal | [First](tesseract-milestone3/Stills/classic-1296shadow-32.jpg) · [Second](tesseract-milestone3/Stills/classic-1296shadow-64.jpg) | [First](tesseract-milestone3/Stills/classic-1296shadownight-31.jpg) · [Second](tesseract-milestone3/Stills/classic-1296shadownight-64.jpg) |
+| Darunia at the Fire seal | [First](tesseract-milestone3/Stills/classic-1296fire-31.jpg) · [Second](tesseract-milestone3/Stills/classic-1296fire-32.jpg) | [First](tesseract-milestone3/Stills/classic-1297firenight-31.jpg) · [Second](tesseract-milestone3/Stills/classic-1297firenight-61.jpg) |
+| Nabooru at the Spirit seal | [First](tesseract-milestone3/Stills/classic-1297spirit-31.jpg) · [Second](tesseract-milestone3/Stills/classic-1297spirit-32.jpg) | [First](tesseract-milestone3/Stills/classic-1297spiritnight-31.jpg) · [Second](tesseract-milestone3/Stills/classic-1297spiritnight-32.jpg) |
+
+The [adult comparison](#the-six-sages-after-the-seals-break) shows the same six placements. Day and night identify the two save settings. The indoor light comes from the trial itself.
+
+After Darunia’s dance, [a Goron sitting on the east stairs](tesseract-milestone3/Stills/classic-1292works-563.jpg) [stands up as Link approaches](tesseract-milestone3/Stills/classic-1292works-567.jpg). The upper railing and the opening below it distinguish this landing from the rolling Goron’s path one floor down.
+
+#### Which Classic appearances remain
+
+The Windows review checks each combination of scene, layer, room and actor or player start against the NTSC 1.2 catalog. One placement can occur in more than one context. The catalog also lists controllers without a visible model, alternate layers that reuse the same actors and characters the game removes on entry. Those rows stay in the total and get no visual credit.
+
+| Scenes | Catalog | Seen | No separate scene, model, cue or supported access | Other views outstanding |
+| --- | ---: | ---: | ---: | ---: |
+| Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 239 | 38 | 12 |
+| Inside Ganon’s Castle | 161 | 56 | 105 | 0 |
+| Interiors and Market, scenes 27–57 | 438 | 317 | 121 | 0 |
+| Tomb through Ranch buildings, scenes 65–76 | 327 | 228 | 82 | 17 |
+| Ganon’s arena | 148 | 89 | 59 | 0 |
+| Field through Fortress, scenes 81–93 | 356 | 289 | 47 | 20 |
+| Castle grounds through Ranch, scenes 95–100 | 371 | 292 | 73 | 6 |
+| All other scenes | 450 | 450 | 0 | 0 |
+| **Total** | **2,540** | **1,960** | **525** | **55** |
+
+The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
+
+* In the five dungeon scenes, 30 repeated placements, six age exclusions, a removed Ice Cavern effect and the title sequence account for 38. The 12 other views are upstairs Ruto, five rear armor angles and six entries for [the merged witches](../soh/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c#L1458). The two witches flying separately do not establish a view of their combined body.
+* Inside Ganon’s Castle, seven alternate layers each repeat seven barriers, six Sages, one fairy and one player start. Breaking the seal runs [the script in the current room](../soh/src/overlays/actors/ovl_Demo_Kekkai/z_demo_kekkai.c#L247). It supplies no second set of 105 views.
+* The Market and interiors have 74 age restrictions, 23 time restrictions, four invalid rotations and 20 repeated Market placements. The tomb and adjoining group still need 12 lesson views, four camera angles and the rain effect during the sword sequence.
+* The arena excludes 44 tower placements during ordinary play. On the collapse layer, eleven rubble actors fail the layer check and four have unsupported types.
+* In scenes 81–93, 13 ordinary placements have no visible model or suitable clock, 18 fall beyond the available alternate headers and 16 starts or actors are hidden or missing. The other 20 include two Running Man finishes, two Meadow cloud views, two Colossus lesson views and 14 camera or cue checks.
+* In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. The remaining six are two Trail views, Medigoron, Ingo after the races and two horses during the Ranch lesson.
+
 #### Across the channel in Jabu-Jabu
 
 After the platform scene, Link can now pass through the side door and see [Ruto in front of the opposite doorway](tesseract-milestone3/Stills/classic-1283side-310.jpg). A few steps farther, [the water between them](tesseract-milestone3/Stills/classic-1283side-317.jpg) comes into view.
@@ -2641,7 +2685,7 @@ At night, compare [the draw](tesseract-milestone3/Stills/classic-1144pullnight-4
 
 [Zelda turns toward Link](tesseract-milestone3/Stills/classic-1055collapse-2.jpg) before [Link looks back](tesseract-milestone3/Stills/classic-1055collapse-8.jpg). Watch the [lower walkway](tesseract-milestone3/Stills/classic-1055collapse-40.jpg) fall first, then the [upper railing](tesseract-milestone3/Stills/classic-1055collapse-56.jpg). When the [near spire tilts away](tesseract-milestone3/Stills/classic-1055collapse-221.jpg), the camera can see [the inner roof](tesseract-milestone3/Stills/classic-1055collapse-258.jpg).
 
-This Classic sequence on Windows `b83c3a617` adds 28 views on layer 4. The [scene record](tesseract-milestone3/story.csv) pairs two frames for each of the two runners, eight tower sections and 18 stones. A later review identified [stone 35 above the rib](tesseract-milestone3/Stills/classic-1055collapse-154.jpg). The game removes 15 other rubble actors during setup.
+This Classic sequence on Windows `b83c3a617` adds 28 views on layer 4. The [scene record](tesseract-milestone3/story.csv) pairs two frames for each of the two runners, eight tower sections and 18 stones. A later review identified [stone 35 above the rib](tesseract-milestone3/Stills/classic-1055collapse-154.jpg). The game [rejects eleven rubble actors on this layer and four unsupported types](#classic-contexts-with-no-visible-actor).
 
 #### Classic contexts with no visible actor
 
@@ -2718,7 +2762,7 @@ Adult Link used Farore’s Wind to return to each seal room and fired a Light Ar
 | Fire | Darunia | [First](tesseract-milestone3/Stills/classic-864fireadult-31.jpg) · [Second](tesseract-milestone3/Stills/classic-864fireadult-32.jpg) | [First](tesseract-milestone3/Stills/classic-864fireadultnight-31.jpg) · [Second](tesseract-milestone3/Stills/classic-864fireadultnight-32.jpg) |
 | Spirit | Nabooru | [First](tesseract-milestone3/Stills/classic-865spiritadult-31.jpg) · [Second](tesseract-milestone3/Stills/classic-865spiritadult-32.jpg) | [First](tesseract-milestone3/Stills/classic-865spiritadultnight-31.jpg) · [Second](tesseract-milestone3/Stills/classic-865spiritadultnight-32.jpg) |
 
-The twelve scenes count the Sage in the seal room. Each return point was prepared separately. These shots leave the routes through the trials, the children’s entries and the tower barrier sequence open.
+The twelve scenes count the Sage in the seal room. Each return point was prepared separately. [Young Link’s prepared entries](#young-link-at-the-six-seals) show the same Sages. Neither set tests the routes through the trials or the tower barrier sequence.
 
 In the Chamber of the Sages, [Saria names herself as the Forest Sage](tesseract-milestone3/Stills/classic-862sariaadult-58.jpg). The [closer view](tesseract-milestone3/Stills/classic-862sarianight-115.jpg) shows her face and hands. Four prepared visits select the Forest award directly.
 
@@ -2730,7 +2774,7 @@ After the transformation, Ganon [raises his swords](tesseract-milestone3/Stills/
 
 In the [wide view](tesseract-milestone3/Stills/classic-860arenaadult-294.jpg), a sloping block stands on the left. Two taller pillars rise behind it and across the floor to the right. The [shorter distant post](tesseract-milestone3/Stills/classic-860arena-312.jpg) stands between Ganon and the striped face at the right edge.
 
-These 28 views on Windows `8e7ca7770` cover Ganon and room actors 20–25 on four prepared entries. The clock resets in the arena. The child entries show how the scene renders. They do not establish story access. Actor 9 from the earlier mound remains difficult to distinguish from the flying debris.
+These 28 views on Windows `8e7ca7770` cover Ganon and room actors 20–25 on four prepared entries. The clock resets in the arena. The child entries show how the scene renders. They do not establish story access. The [earlier camera angle](#the-arena-before-the-rise) separates actor 9 from the debris before Ganon appears.
 
 #### The arena before the rise
 
