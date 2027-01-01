@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 1, 2027.** [Medigoron and the Ruby](#medigoron-and-the-gorons-ruby) join [the six Sages and the east staircase](#young-link-at-the-six-seals) for 15 new Classic views after v0.0.0.22. The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 1, 2027.** [Ten new views](#blue-rain-and-the-edge-of-the-armor) bring the total to 25 since v0.0.0.22, including [Medigoron and the Ruby](#medigoron-and-the-gorons-ruby) and [the six Sages](#young-link-at-the-six-seals). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
 
 [Preview v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22) fixes a crash on the [route to Ruto](#across-the-channel-in-jabu-jabu) in a prepared Classic scene. The review adds 14 contexts since the previous preview. [See progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53191385698) use `d1fbe82ad`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Fresh processes reopened the saves byte-for-byte unchanged (Windows 89,106 bytes, Linux 89,146 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
 
@@ -2463,6 +2463,29 @@ In all four runs the enemy bar fell to a quarter. The saves showed 28 Power and 
 | 0:23 | [Adult Link](tesseract-milestone3/Stills/11y-On-the-incline-m1255adultlink.png) | The blue shield comes forward and the blade crosses it. |
 | 0:34.5 | [Adult Linkle](tesseract-milestone3/Stills/11y-On-the-incline-m1255adultlinkle.png) | Watch the left view for the blade returning to its sheath. The right camera swings past a follower. |
 
+#### Blue rain and the edge of the armor
+
+In the Temple of Time, adult Link walked to the altar and back after Sheik’s introduction. Returning the sword sent [long blue streaks past Link’s arms](tesseract-milestone3/Stills/classic-1305rain-401.jpg). [The wider shot](tesseract-milestone3/Stills/classic-1305rain-405.jpg) separates them from the light on the platform. The save was rewritten, with no change in the base fields.
+
+The next four views used a 1920×450 window on the same Windows build, `d1fbe82ad`. All four prepared Classic saves stayed byte-for-byte unchanged. Look at the edges of the full-size pictures.
+
+| View | Where to look | Two frames |
+| --- | --- | --- |
+| Gerudo Valley | At far right, adult Link’s cap and sword hilt rise above the lower bar. His belt comes into view beneath the fairy. | [First](tesseract-milestone3/Stills/classic-1306valley-68.jpg) · [Second](tesseract-milestone3/Stills/classic-1306valley-78.jpg) |
+| Kokiri Forest | Young Link crosses the grassy slope to the right of the gray transition. His figure is small. | [First](tesseract-milestone3/Stills/classic-1306woods-88.jpg) · [Second](tesseract-milestone3/Stills/classic-1306woods-89.jpg) |
+| Ranch after Talon returns | At far left, the horse by the fence raises its head. The other horse stays to the right of Link. | [First](tesseract-milestone3/Stills/classic-1306foal-3.jpg) · [Second](tesseract-milestone3/Stills/classic-1306foal-19.jpg) |
+| Ranch before Talon returns | As the camera climbs, a horse appears at upper left by the west fence. This visit used the port’s Widescreen Actor Culling option. | [First](tesseract-milestone3/Stills/classic-1308absent-97.jpg) · [Second](tesseract-milestone3/Stills/classic-1308absent-99.jpg) |
+
+Five earlier recordings show the back plate of Nabooru’s armor just before the breastplate swings away. Look immediately left of the chest seam, below the falling helmet. The narrow rim shifts away while the front edge stays in place. The earlier notes describe later frames where the front plate hides the back. Only the rim is visible here, as in [the direct defeat sequence](tesseract-milestone3/Stills/classic-897split-31.jpg).
+
+| Armor split | Two frames |
+| --- | --- |
+| Adult by day | [First](tesseract-milestone3/Stills/classic-1133lock-444.jpg) · [Second](tesseract-milestone3/Stills/classic-1133lock-446.jpg) |
+| Adult at night | [First](tesseract-milestone3/Stills/classic-1151locknight-444.jpg) · [Second](tesseract-milestone3/Stills/classic-1151locknight-446.jpg) |
+| Child by day | [First](tesseract-milestone3/Stills/classic-1168ward-1011.jpg) · [Second](tesseract-milestone3/Stills/classic-1168ward-1012.jpg) |
+| Child at night | [First](tesseract-milestone3/Stills/classic-1168wardnight-1134.jpg) · [Second](tesseract-milestone3/Stills/classic-1168wardnight-1135.jpg) |
+| Throne room opening | [First](tesseract-milestone3/Stills/classic-1253ward-418.jpg) · [Second](tesseract-milestone3/Stills/classic-1253ward-419.jpg) |
+
 #### Medigoron and the Goron’s Ruby
 
 Young Link took the west stairs after Darunia’s dance. The four obstacles in the passage were already clear. At the end of the passage, [Medigoron rests on his forearms](tesseract-milestone3/Stills/classic-1300workshop-817.jpg). [The conversation view](tesseract-milestone3/Stills/classic-1300workshop-829.jpg) shows his face as he tells Link his work will take a while. Link made no purchase.
@@ -2494,24 +2517,24 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 
 | Scenes | Catalog | Seen | No separate scene, model, cue or supported access | Other views outstanding |
 | --- | ---: | ---: | ---: | ---: |
-| Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 239 | 38 | 12 |
+| Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 244 | 38 | 7 |
 | Inside Ganon’s Castle | 161 | 56 | 105 | 0 |
 | Interiors and Market, scenes 27–57 | 438 | 317 | 121 | 0 |
-| Tomb through Ranch buildings, scenes 65–76 | 327 | 228 | 82 | 17 |
+| Tomb through Ranch buildings, scenes 65–76 | 327 | 229 | 82 | 16 |
 | Ganon’s arena | 148 | 89 | 59 | 0 |
-| Field through Fortress, scenes 81–93 | 356 | 289 | 47 | 20 |
-| Castle grounds through Ranch, scenes 95–100 | 371 | 294 | 73 | 4 |
+| Field through Fortress, scenes 81–93 | 356 | 291 | 47 | 18 |
+| Castle grounds through Ranch, scenes 95–100 | 371 | 296 | 73 | 2 |
 | All other scenes | 450 | 450 | 0 | 0 |
-| **Total** | **2,540** | **1,962** | **525** | **53** |
+| **Total** | **2,540** | **1,972** | **525** | **43** |
 
 The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
 
-* In the five dungeon scenes, 30 repeated placements, six age exclusions, a removed Ice Cavern effect and the title sequence account for 38. The 12 other views are upstairs Ruto, five rear armor angles and six entries for [the merged witches](../soh/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c#L1458). The two witches flying separately do not establish a view of their combined body.
+* In the five dungeon scenes, 30 repeated placements, six age exclusions, a removed Ice Cavern effect and the title sequence account for 38. The seven other views are upstairs Ruto and six entries for [the merged witches](../soh/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c#L1458). The two witches flying separately do not establish a view of their combined body.
 * Inside Ganon’s Castle, seven alternate layers each repeat seven barriers, six Sages, one fairy and one player start. Breaking the seal runs [the script in the current room](../soh/src/overlays/actors/ovl_Demo_Kekkai/z_demo_kekkai.c#L247). It supplies no second set of 105 views.
-* The Market and interiors have 74 age restrictions, 23 time restrictions, four invalid rotations and 20 repeated Market placements. The tomb and adjoining group still need 12 lesson views, four camera angles and the rain effect during the sword sequence.
+* The Market and interiors have 74 age restrictions, 23 time restrictions, four invalid rotations and 20 repeated Market placements. The tomb and adjoining group still need 12 lesson views and four camera angles.
 * The arena excludes 44 tower placements during ordinary play. On the collapse layer, eleven rubble actors fail the layer check and four have unsupported types.
-* In scenes 81–93, 13 ordinary placements have no visible model or suitable clock, 18 fall beyond the available alternate headers and 16 starts or actors are hidden or missing. The other 20 include two Running Man finishes, two Meadow cloud views, two Colossus lesson views and 14 camera or cue checks.
-* In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. The remaining four are one Trail view, Ingo after the races and two horses during the Ranch lesson.
+* In scenes 81–93, 13 ordinary placements have no visible model or suitable clock, 18 fall beyond the available alternate headers and 16 starts or actors are hidden or missing. The other 18 include two Running Man finishes, two Meadow cloud views, one Colossus lesson view and 13 camera or cue checks. The Colossus effect without a draw routine is already in the preceding group.
+* In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. The two remaining views are the Trail camera and Ingo after the races.
 
 #### Across the channel in Jabu-Jabu
 
