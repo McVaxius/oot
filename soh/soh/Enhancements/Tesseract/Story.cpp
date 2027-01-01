@@ -951,6 +951,16 @@ void OpenText(u16* id, bool* loadDefault) {
         }
     }
     ClearBubble();
+    // Keep the opening's original line breaks, color changes and timed fade.
+    if (*id == 0x109F && *loadDefault && record.lead == TESS_LEAD_LINKLE && gSaveContext.language == LANGUAGE_ENG) {
+        auto narration = CustomMessage::LoadVanillaMessageTableEntry(*id);
+        if (narration.GetEnglish(MF_RAW).find("one boy") != std::string::npos) {
+            narration.Replace("one boy", "one girl");
+            narration.LoadIntoFont();
+            *loadDefault = false;
+        }
+        return;
+    }
     if (text) {
         CustomMessage msg(text);
         msg.AutoFormat();
