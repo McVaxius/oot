@@ -564,7 +564,7 @@ struct FighterAnimation {
         u8 first;
         bool burstBlock;
     } aid;
-    s16 aidTurn;
+    s16 aidTurn, guardReplyYaw;
     Vec3f moveStart;
     Vec3s heroMorph[PLAYER_LIMB_MAX];
     float loopFrame, stridePhase, strideAmount;
@@ -576,7 +576,7 @@ struct FighterAnimation {
     int counterReturnTicks;
     TesseractHeroCombatPose grip, releaseGrip;
     u8 mainModel, offModel, releaseAction, rejoinTicks, naviCastTicks;
-    bool releaseBurst, releaseSpear, releaseSmoke, releaseLantern;
+    bool releaseBurst, releaseSpear, releaseSmoke, releaseLantern, guardReply;
     u8 kickReturnTicks;
     s16 kickBearing;
 };
@@ -4746,6 +4746,9 @@ void ShowRelease(Fighter& f, TesseractHeroCombatPose grip) {
     visual.releaseAction = f.action;
     visual.releaseBurst = f.burst;
     visual.releaseSpear = f.kit->id == TESS_RECRUIT_RUTO && visual.releaseClip == f.kit->idle;
+    visual.guardReply = f.kit->id == TESS_RECRUIT_HYRULE_GUARD && f.action == TESS_ACTION_BASIC &&
+                        f.recentBlock && f.target && f.target == f.blockedThreat;
+    if (visual.guardReply) visual.guardReplyYaw = f.actor.shape.rot.y;
     visual.releaseSmoke = false;
     visual.releaseLantern = false;
     visual.releaseAge = 0;
@@ -10325,12 +10328,21 @@ void Draw(Actor* actor, PlayState* play) {
     } else if (ChildRuto(f)) {
         DrawChildRuto(actor, play, f);
     } else if (ExpansionRecruit(f.kit->id)) {
-        if (f.animation.aidTurn) {
+        // Formation may turn the actor back toward Link on the hit frame. Let the
+        // Guard finish pointing at the attacker before the model follows that turn.
+        const auto& pose = f.animation;
+        s16 turn = pose.aidTurn;
+        if (pose.guardReply && pose.releaseClip && !f.windup && !f.actionStagger) {
+            const s16 delta = pose.guardReplyYaw - actor->shape.rot.y;
+            const float hold = GroundedEase(std::clamp((8 - pose.releaseAge) / 4.0f, 0.0f, 1.0f));
+            turn = static_cast<s16>(delta * hold);
+        }
+        if (turn) {
             Matrix_Push();
-            Matrix_RotateY(BINANG_TO_RAD(f.animation.aidTurn), MTXMODE_APPLY);
+            Matrix_RotateY(BINANG_TO_RAD(turn), MTXMODE_APPLY);
         }
         DrawRecruit(actor, play, f);
-        if (f.animation.aidTurn) Matrix_Pop();
+        if (turn) Matrix_Pop();
     } else if (f.kit->skeleton) {
         SelectEquipment(f);
         Gfx*& opa = play->state.gfxCtx->polyOpa.p;
