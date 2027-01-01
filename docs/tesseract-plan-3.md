@@ -2459,6 +2459,12 @@ In all four runs the enemy bar fell to a quarter. The saves showed 28 Power and 
 | 0:23 | [Adult Link](tesseract-milestone3/Stills/11y-On-the-incline-m1255adultlink.png) | The blue shield comes forward and the blade crosses it. |
 | 0:34.5 | [Adult Linkle](tesseract-milestone3/Stills/11y-On-the-incline-m1255adultlinkle.png) | Watch the left view for the blade returning to its sheath. The right camera swings past a follower. |
 
+#### From the torch floor to the rope bridge
+
+After Darunia’s scene, Link passes [the Goron who talks about the torches](tesseract-milestone3/Stills/classic-1281stairs-398.jpg). On the next floor, one Goron [curls up on the east walkway](tesseract-milestone3/Stills/classic-1281stairs-737.jpg) while another [stands by the west railing](tesseract-milestone3/Stills/classic-1281stairs-1137.jpg). The [rope bridge behind the hungry Goron](tesseract-milestone3/Stills/classic-1281stairs-1474.jpg) marks the upper exit. All four views come from one climb through Goron City.
+
+In the Temple of Time, watch [the light on the steps](tesseract-milestone3/Stills/classic-1275passage-191.jpg) and the [blue ring around Link](tesseract-milestone3/Stills/classic-1282grip-244.jpg) as he draws the sword. From behind the altar, a sidestep reveals [the Emerald beside the Ruby](tesseract-milestone3/Stills/classic-1280emerald-318.jpg). Prepared returns to the original castle grounds with adult Link show the [sentry](tesseract-milestone3/Stills/classic-1278sentryday-16.jpg), [owl](tesseract-milestone3/Stills/classic-1278owlnight-13.jpg) and [Talon](tesseract-milestone3/Stills/classic-1278talonnight-16.jpg) by day and night. Those returns establish visibility only. The [Classic record](tesseract-milestone3/story.csv) adds **13 contexts and seven previously unseen placements** on Windows `ba4123539`.
+
 #### Two sides of the castle gate
 
 Look at the guard’s face as he turns toward Link [by day](tesseract-milestone3/Stills/classic-1272gateday-14.jpg) and [at night](tesseract-milestone3/Stills/classic-1273gatenight-14.jpg). On the hill, [two sentries](tesseract-milestone3/Stills/classic-1273pairday-15.jpg) watch the bend. The [stairs](tesseract-milestone3/Stills/classic-1274banknight-13.jpg), [lower path](tesseract-milestone3/Stills/classic-1274lawnday-16.jpg), [stone platform](tesseract-milestone3/Stills/classic-1276roadnight-13.jpg) and [fence posts](tesseract-milestone3/Stills/classic-1276wallday-13.jpg) account for six more sentries at each time of day.
