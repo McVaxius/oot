@@ -1880,7 +1880,7 @@ Sun Mirror was the only enabled gambit. Nabooru started with 100 Power and the s
 
 #### A spear in the palm
 
-[Watch the original grip and four casts](tesseract-milestone3/09h-Equipped-casts-and-guards.mp4) on Windows `8e7ca7770`. At 0:05, the [Scout Spear](tesseract-milestone3/Stills/09h-Equipped-casts-and-guards-m868quick.png) passes below King Zora?s wrist. His whole arm and fist move as one piece. The attachment sat at his cuff.
+[Watch the original grip and four casts](tesseract-milestone3/09h-Equipped-casts-and-guards.mp4) on Windows `8e7ca7770`. At 0:05, the [Scout Spear](tesseract-milestone3/Stills/09h-Equipped-casts-and-guards-m868quick.png) passes below King Zora’s wrist. His whole arm and fist move as one piece. The attachment sat at his cuff.
 
 [Watch the corrected grip](tesseract-milestone3/09l-Scout-Spear.mp4) on `dab68fcad`. The [side view](tesseract-milestone3/Stills/09l-Scout-Spear-m880quick.png) follows the spear as he raises his hand. This first take ended with zero Power. At 0:06 the [second Quick Reguard](tesseract-milestone3/Stills/09l-Scout-Spear-m880king.png) shows the brace, flash and recoil while the spear stays in his hand. The save recorded 16 Power, as did Royal Stand and Wide Stand in the next two takes. The clips show the guard itself. They do not measure his reach, cooldown or interception of a hit meant for Link.
 
@@ -2058,6 +2058,37 @@ The camera clips the left Stalfos and Biggoron’s back hides his hand during th
 [Watch Twin Intercept from both sides](tesseract-milestone3/10t-Twin-Intercept.mp4) · 11.4 seconds. At 0:00.95 the Freezard flashes red but keeps its yellow marker. Impa steps to the right. At 0:01.40 [her blade crosses the ice](tesseract-milestone3/Stills/10t-Twin-Intercept-m1081frostleft.png), the marker vanishes and the Freezard shatters. The second take starts at 0:05.70 and shows [the first hit](tesseract-milestone3/Stills/10t-Twin-Intercept-m1081frostright.png) more clearly.
 
 Both visits on Windows `b83c3a617` used **Attack → Nearest → Twin Intercept** and ended with 12 Power. Only the first hit awards Power. The two angles show the same enemy surviving one cut and breaking apart on the next.
+
+#### Two strikes after the armor breaks
+
+Compare Biggoron’s two gambit setups in the Spirit Temple on Windows `b83c3a617`. The Iron Knuckle swings at Link in both fights. Follow Biggoron on the left and the red bar above the enemy.
+
+[Armor Seam](tesseract-milestone3/11b-Armor-Seam.mp4) · 11.4 seconds. Biggoron had **Armor Seam** above **Forge Cleave**. In the first view the armor comes off at 0:02.00. Biggoron lifts the greatsword again, [cuts down](tesseract-milestone3/Stills/11b-Armor-Seam-m1102alseam.png) and empties the bar at 0:03.60. In the [side view](tesseract-milestone3/Stills/11b-Armor-Seam-m1102heldseam.png), only 1.40 seconds separate the armor loss and final hit. Both timings fit the [short reaction window](../soh/soh/Enhancements/Tesseract/Companions.cpp#L8352). Another ordinary Forge Cleave would still be on cooldown. The first save shows 60 Power and 0 XP. The second save stayed in the starting scene, so it contributes only the visual comparison.
+
+[Quarry Break](tesseract-milestone3/11c-Quarry-Break.mp4) · 11.4 seconds. Biggoron had **Quarry Break** above **Basic**. The fourth Basic breaks the armor and leaves one third of the bar. At [0:04.45](tesseract-milestone3/Stills/11c-Quarry-Break-m1107quarry.png), Biggoron cuts down as the axe knocks Link away. The enemy flashes red and the bar empties. In the second take, [the same hit at 0:10.10](tesseract-milestone3/Stills/11c-Quarry-Break-m1107near.png) leaves Link airborne on the right.
+
+With this greatsword and melee stat, a Basic takes 5 HP. The [overhead strike](../soh/soh/Enhancements/Tesseract/Companions.cpp#L5713) uses the [Iron Knuckle’s giant sword jump response](../soh/src/overlays/actors/ovl_En_Ik/z_en_ik.c#L162) and a [level 100 bonus](../soh/soh/Enhancements/Tesseract/Companions.cpp#L12963). That explains why one strike can take the remaining 10 HP. Both saves show 60 Power and 0 XP. The bar cannot show excess damage.
+
+#### When Open Guard creates an opening
+
+[Compare young Zelda and adult Sheik](tesseract-milestone3/10y-Open-Guard.mp4) · 11.4 seconds. Both used **Interrupt → Nearest → Open Guard**, followed by **Attack → Nearest → Feint Strike**. The [gambit selection](../soh/soh/Enhancements/Tesseract/Companions.cpp#L3984) and [downswing check](../soh/soh/Enhancements/Tesseract/Companions.cpp#L5233) explain why the second move matters. The blade can come out only after the Stalfos commits to the feint.
+
+* At 0:03.70, young Zelda clasps her hands. She extends her blade as the sword comes down. The Stalfos hides part of the contact, then [the blade comes back into view](tesseract-milestone3/Stills/10y-Open-Guard-m1099child.png). Zelda saved 24 Power across the two exchanges.
+* At 0:10.20, adult Sheik spreads both hands and ducks. At [0:10.60](tesseract-milestone3/Stills/10y-Open-Guard-m1099mask.png), the Stalfos flashes red and pulls back. Sheik saved 12 Power.
+
+Both checks on Windows `b83c3a617` establish that the opening occurred. Neither shows Link hitting that same Stalfos within the [36 updates available to use the bonus](../soh/soh/Enhancements/Tesseract/Companions.cpp#L11946).
+
+#### A lantern without a body
+
+[Watch the Poe Collector use Reveal](tesseract-milestone3/10z-Against-a-Poe.mp4) · 5.7 seconds. In the Graveyard at night, the Poe disappears but its lantern keeps moving. The early flash is Link taking a hit. Watch the Collector’s stick at [0:04.45](tesseract-milestone3/Stills/10z-Against-a-Poe-m1101lower.png). The Collector points, a glow appears around the lantern and the Poe comes back into view.
+
+The Collector had only **Concealed → Nearest → Reveal**. Dampé had unlocked the condition and stayed in reserve. The Collector earned 16 Power and 0 XP on Windows `b83c3a617`. The health bar disappears before the cast. The stick is part of the Collector’s model, so this view cannot confirm a separate Channeling Rod grip.
+
+#### Dampé draws the swing
+
+[Watch Lantern Diversion from the side](tesseract-milestone3/11a-Lantern-Diversion.mp4) · 5.7 seconds. At [0:02.90](tesseract-milestone3/Stills/11a-Lantern-Diversion-m1100westflank.png) Dampé extends his lantern hand. The nearer Stalfos turns and swings toward him while Link stands clear on the left. Dampé draws his hand back. A shield and the second Stalfos partly hide the lantern during contact.
+
+Dampé’s only gambit was **Attack → Nearest → Lantern Diversion**. He saved 16 Power and 0 XP. The [diversion check](../soh/soh/Enhancements/Tesseract/Companions.cpp#L5482) requires a change of direction. This Windows `b83c3a617` view shows the arm motion hidden in the [earlier Forest Temple comparison](tesseract-milestone3/04y-Lantern-and-Regroup.mp4).
 
 #### Two arrows at Bramble
 
@@ -2491,6 +2522,10 @@ The [sprout at night](tesseract-milestone3/Stills/classic-1036sproutnight-1.jpg)
 In Hyrule Field, [Zelda lowers her head](tesseract-milestone3/Stills/classic-1030royal-144.jpg) as [adult Link faces her](tesseract-milestone3/Stills/classic-1030royal-18.jpg) above [the clouds](tesseract-milestone3/Stills/classic-1030royal-39.jpg). Outside the drawbridge, [Impa stands with her arms folded](tesseract-milestone3/Stills/classic-1030horse-109.jpg) and [young Link turns toward the field](tesseract-milestone3/Stills/classic-1030horse-111.jpg). On the Lost Woods bridge, [Saria clasps her hands](tesseract-milestone3/Stills/classic-1030bridge-56.jpg) and [Link raises the ocarina](tesseract-milestone3/Stills/classic-1030bridge-104.jpg). The handoff is outside the recorded views.
 
 At the ranch, [one Cucco rises on the left](tesseract-milestone3/Stills/classic-1030fowl-12.jpg) while [a second descends on the right and the third walks across the boots](tesseract-milestone3/Stills/classic-1030fowl-14.jpg). They share a starting point. Their three paths distinguish them within one animation cycle. In Goron City, a gold Skulltula peeks over the suspended platform by [day](tesseract-milestone3/Stills/classic-1027lower-24.jpg) and [night](tesseract-milestone3/Stills/classic-1027lowernight-23.jpg). These Windows Classic views on `b83c3a617` add 12 contexts across 11 placements.
+
+#### Two night views in the forest
+
+On Windows `b83c3a617`, look down at the Lost Woods ledge to see the [gold back](tesseract-milestone3/Stills/classic-1061ledgenight-16.jpg) and [spread legs](tesseract-milestone3/Stills/classic-1061ledgenight-29.jpg) of the Gold Skulltula. In Kokiri Forest the [pointed cap](tesseract-milestone3/Stills/classic-1061blondnight-15.jpg) sits just below the marker. Tilting down brings the [tunic, knees and shoes](tesseract-milestone3/Stills/classic-1061blondnight-16.jpg) into view. The fringe still hides the face. Both visits used adult Link at night.
 
 #### The rooftop and the sages
 
