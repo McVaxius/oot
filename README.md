@@ -16,14 +16,14 @@ Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://git
 | Additional loadouts in motion and after saving | 840/840 | 100% |
 | Legal pairs of equipment slots | 12,333/12,333 | 100% |
 | Distinct campaign appearances | 212/212 | 100% |
-| Classic story contexts | 1,853/2,540 | 72.95% |
-| Classic placements seen | 869/1,091 | 79.65% |
+| Classic story contexts | 1,889/2,540 | 74.37% |
+| Classic placements seen | 887/1,091 | 81.30% |
 
 **[Milestone 3 preview · v0.0.0.20](https://github.com/McVaxius/oot/releases/tag/v0.0.0.20)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.20/Ocarina-of-Tesseract-v0.0.0.20-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.20/Ocarina-of-Tesseract-v0.0.0.20-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**Still in review** · 687 Classic contexts lack a clear view. These include 271 appearances in ordinary scenes, 334 in cutscenes and 82 cutscene starts. Some entries never show a character. Weapon fit and movement transitions still need review. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+**Still in review** · 651 Classic contexts lack a clear view. These include 245 appearances in ordinary scenes, 331 in cutscenes and 75 cutscene starts. Some entries never show a character. Weapon fit and movement transitions still need review. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
 
-[Latest findings](TESSERACT-ETA.md) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Weapons in motion](docs/tesseract-plan-3.md#when-the-bow-replaces-the-blade) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Sheik by day and night](docs/tesseract-plan-3.md#sheik-at-the-bridge-and-in-the-meadow) · [The carpet merchant](docs/tesseract-plan-3.md#the-carpet-merchants-greeting)
+[Latest findings](TESSERACT-ETA.md) · [Sheik on the crater bridge](docs/tesseract-plan-3.md#sheik-on-the-crater-bridge) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Weapons in motion](docs/tesseract-plan-3.md#when-the-bow-replaces-the-blade) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Sheik by day and night](docs/tesseract-plan-3.md#sheik-at-the-bridge-and-in-the-meadow) · [The carpet merchant](docs/tesseract-plan-3.md#the-carpet-merchants-greeting)
 
 ### Gameplay highlights
 
