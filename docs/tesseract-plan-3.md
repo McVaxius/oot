@@ -1,6 +1,8 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 1, 2027.** [Preview v0.0.0.20](https://github.com/McVaxius/oot/releases/tag/v0.0.0.20) restores the markings on adult Ruto’s arm and fin when she equips the [Reed Buckler](#ruto-and-the-reed-buckler). See the [new Classic views at dusk](#gold-skulltulas-at-dusk) and [progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53097539881) use `d712001ed`. The Temple of Time saves reopened unchanged (Windows 89,106 bytes, Linux 89,148 bytes).
+**Individual verification open · January 1, 2027.** [Preview v0.0.0.21](https://github.com/McVaxius/oot/releases/tag/v0.0.0.21) changes how the Hyrule Guard [faces the attacker](#keeping-the-spear-on-the-attacker) through impact. Watch [Linkle’s Shield Counter](tesseract-milestone3/Gameplay/shield-reply.webp) from the side at full speed and in slow motion. Compare the [four leads on the incline](#walking-and-running-on-the-incline), [the castle visits](#two-sides-of-the-castle-gate) and [progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53182513659) use `8ee59e92b`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Both pause saves reopened byte-for-byte unchanged in fresh processes (Windows 89,106 bytes, Linux 89,145 bytes). The Linux check used the extracted AppImage on a pre-AVX Xeon X5670 with a GTX 960.
+
+[Preview v0.0.0.20](https://github.com/McVaxius/oot/releases/tag/v0.0.0.20) restores the markings on adult Ruto’s arm and fin when she equips the [Reed Buckler](#ruto-and-the-reed-buckler). See the [new Classic views at dusk](#gold-skulltulas-at-dusk) and [progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53097539881) use `d712001ed`. The Temple of Time saves reopened unchanged (Windows 89,106 bytes, Linux 89,148 bytes).
 
 [Preview v0.0.0.19](https://github.com/McVaxius/oot/releases/tag/v0.0.0.19) gives followers room to [turn at doorways](#how-the-party-clears-the-doorway). [Equipped combat examples](#equipment-during-attacks) now cover all 59 forms. The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53084436582) use `c5b96d7d3`. The Temple of Time save reopened unchanged on both platforms (Windows 89,106 bytes, Linux 89,148 bytes). [See progress by category](../TESSERACT-ETA.md).
 
@@ -2456,6 +2458,16 @@ In all four runs the enemy bar fell to a quarter. The saves showed 28 Power and 
 | 0:11.5 | [Young Linkle](tesseract-milestone3/Stills/11y-On-the-incline-m1254younglinkle.png) | The two followers change sides. Linkle sinks behind the shield. |
 | 0:23 | [Adult Link](tesseract-milestone3/Stills/11y-On-the-incline-m1255adultlink.png) | The blue shield comes forward and the blade crosses it. |
 | 0:34.5 | [Adult Linkle](tesseract-milestone3/Stills/11y-On-the-incline-m1255adultlinkle.png) | Watch the left view for the blade returning to its sheath. The right camera swings past a follower. |
+
+#### Two sides of the castle gate
+
+Look at the guard’s face as he turns toward Link [by day](tesseract-milestone3/Stills/classic-1272gateday-14.jpg) and [at night](tesseract-milestone3/Stills/classic-1273gatenight-14.jpg). On the hill, [two sentries](tesseract-milestone3/Stills/classic-1273pairday-15.jpg) watch the bend. The [stairs](tesseract-milestone3/Stills/classic-1274banknight-13.jpg), [lower path](tesseract-milestone3/Stills/classic-1274lawnday-16.jpg), [stone platform](tesseract-milestone3/Stills/classic-1276roadnight-13.jpg) and [fence posts](tesseract-milestone3/Stills/classic-1276wallday-13.jpg) account for six more sentries at each time of day.
+
+Across the other castle grounds, young Link sees [colored stars](tesseract-milestone3/Stills/classic-1271bridgenight-64.jpg) before [blue light](tesseract-milestone3/Stills/classic-1271bridgenight-69.jpg) rises over the ledge. Moving back from the slope clears the view of the Gold Skulltula [turning on the wall](tesseract-milestone3/Stills/classic-1272slopenight-8.jpg). These 22 day and night views used prepared Farore returns to inspect age combinations that ordinary travel redirects.
+
+Three more views show [Dampé behind the Poe](tesseract-milestone3/Stills/classic-1268path-285.jpg), [Link after the Shooting Gallery camera turns](tesseract-milestone3/Stills/classic-1270gallery-84.jpg) and [the back of the closed Door of Time](tesseract-milestone3/Stills/classic-1270doors-299.jpg). The [Classic record](tesseract-milestone3/story.csv) adds **25 contexts, including three previously unseen placements** on Windows `ba4123539`.
+
+A separate prepared Classic visit started inside Jabu-Jabu’s Belly on a cutscene layer. The game stopped responding after a room change. The last trace reached the tentacle draw routine. That attempt earned no visual credit. Whether normal play can reach the same state remains open.
 
 #### From the throne room to the title screen
 
