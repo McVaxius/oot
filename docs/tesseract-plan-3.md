@@ -1,6 +1,8 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 2, 2027.** [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [Young Link in the Temple memory](#young-link-in-the-temple-memory), [Malon’s prize cow at both ages](#the-cow-in-both-time-periods), [two more Kokiri during Navi’s flight](#two-kokiri-during-navis-flight), [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) bring the total to 49 new Classic views since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 2, 2027.** [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [Darunia at night](#darunia-at-night), [young Link in the Temple memory](#young-link-in-the-temple-memory), [Malon’s prize cow at both ages](#the-cow-in-both-time-periods), [two more Kokiri during Navi’s flight](#two-kokiri-during-navis-flight), [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) bring the total to 51 new Classic views since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+
+[Preview v0.0.0.24](https://github.com/McVaxius/oot/releases/tag/v0.0.0.24) shows the Channeling Rod on Granny, the Lakeside Scientist and the Poe Collector. [Compare four casts](#channeling-rods-in-action) and [the same turn on the Trail](#channeling-rods-on-the-trail).
 
 [Preview v0.0.0.23](https://github.com/McVaxius/oot/releases/tag/v0.0.0.23) gives the other hero time to walk clear before [the greeting at the Master Sword](#a-greeting-at-the-master-sword). Watch the two age changes with Linkle in the lead and check the reverse pairing in the stills. [See progress by category](../TESSERACT-ETA.md).
 
@@ -76,7 +78,7 @@ Each row records the build or development period, form, recording, time range, v
 | --- | --- | --- |
 | [Forms](../scripts/tesseract_forms.py) | 59 forms spanning both playable leads, their opposite heroes and the rest of the roster. Another 27 conditional draw paths sit under those forms. | Check individual views, stances, weapons, wardrobe pieces, terrain and transitions. |
 | [Actions](../scripts/tesseract_actions.py) | 174 form and action pairs at level 1 and 649 with the highest progression each form permits. The two sets overlap. The latter includes 403 attacks, 50 actions that can attack or support, 13 control actions and 28 modifiers. | Watch preparation, contact or effect and recovery. Distinguish conditional releases and shared actions. |
-| [Equipment](../scripts/tesseract_loadouts.py) | 1,050,634 ordered base loadouts by fighter ID, or 4,106,019 across the forms. Distinct copies can occupy both accessory positions. Some loadouts produce the same visible props at rest. | Verify actual combinations. The 155 predicted idle prop groups do not establish visual equivalence during motion. The 7,781 possible rolled copies at rules version 190 describe generation branches. Individual seed reachability and simultaneous ownership remain separate questions. |
+| [Equipment](../scripts/tesseract_loadouts.py) | 1,050,634 ordered base loadouts by fighter ID, or 4,106,019 across the forms. Distinct copies can occupy both accessory positions. Some loadouts produce the same visible props at rest. | Verify actual combinations. The 158 predicted idle prop groups do not establish visual equivalence during motion. The 7,781 possible rolled copies at rules version 190 describe generation branches. Individual seed reachability and simultaneous ownership remain separate questions. |
 | [Story](../scripts/tesseract_appearances.py) | The NTSC 1.2 archive yielded 1,091 authored placements. Its 2,542 rows describe 2,540 distinct contexts because two pairs of entrance IDs lead to the same indexed placements. Another 224 cases come from the campaign source. All 179 cutscene scripts and 29 dynamic spawn sites now have source references. | Visit the scenes and identify which candidates actually spawn. The [16 entrance references](#four-entrances-without-landing-points) have no matching landing points. Several contexts can refer to one appearance. |
 
 The [campaign guide](#gameplay-guide) shows how to set up the party. All 59 forms have at least one readable movement view. The [individual side views](tesseract-milestone3/00n-Footwork.mp4) show Mido’s wide steps and the Poe Collector’s short stride below the cloak. A turn on level ground gives no evidence for a slope, mounted movement or a swim.
@@ -134,7 +136,7 @@ The second reel shows why a guard pose alone cannot confirm protection. Watch th
 
 #### Equipment in motion
 
-The equipment audit enumerated all 4,106,019 ordered base loadouts by form. The held models at rest fall into 155 predicted groups. The review command reports how many groups have at least one exact recorded input. Use the missing groups to choose new views. An arm can clear the scabbard at rest and still pass through it during a swing, so a shared idle model grants no visual credit to another loadout.
+The equipment audit enumerated all 4,106,019 ordered base loadouts by form. The held models at rest fall into 158 predicted groups. The review command reports how many groups have at least one exact recorded input. Use the missing groups to choose new views. An arm can clear the scabbard at rest and still pass through it during a swing, so a shared idle model grants no visual credit to another loadout.
 
 [Eleven equipped fights · 1:03](tesseract-milestone3/00z-Weapon-fits.mp4) use plain test copies with no rolled bonuses. The save after each fight matched all eight starting slots. A zero in the last six slots keeps the comparisons focused on the hands. These are fit checks. They do not establish which rolls a player can obtain.
 
@@ -2215,11 +2217,40 @@ Young Zelda puts her weapons away to fire a Light Arrow. In the [six side views]
 
 Zelda, Darunia, Dampé, Saria and Navi ran on `d712001ed`. The two Saria takes count together as one example. Including earlier footage, 183 of the 410 main-hand and off-hand pairings have a readable action on camera. That includes all 162 pairings across the 51 forms outside the two heroes and 21 of 248 across the eight lead and counterpart forms. All 410 appear in the equipment review. A readable action can establish the movement even when the camera hides the exact grip.
 
+#### Channeling Rods in action
+
+[Granny’s original remedy](#granny-casts-with-both-arms) and [the earlier wards and shots](tesseract-milestone3/09h-Equipped-casts-and-guards.mp4#t=7.5) all had the Channeling Rod equipped. Granny and the Scientist cast with bare hands. Only the Collector’s built-in stick was visible.
+
+In the comparison below the **earlier build is on the left** and **Windows `bae407201` is on the right**. Both sides have the rod equipped. Each pair runs at normal speed from separate fights. The first pair puts the Scientist on opposite sides of Link so we can see his right hand.
+
+[![A ward, Finishing Strike, Herbal Remedy and Quick Ward with the original poses on the left and the new rod grips on the right.](tesseract-milestone3/Gameplay/channeling-rods.webp)](tesseract-milestone3/Gameplay/channeling-rods.png)
+
+| Time | Cast | What the new view and save show |
+| --- | --- | --- |
+| 0:00 | Lasting Element Ward | The Scientist lifts the crystal, leans toward Link and straightens as the ice closes around Link. The save records 12 Mana spent and 16 Power. |
+| 0:02.55 | Finishing Strike | The Collector lifts the staff from the floor and points. The Like Like flashes white. The save records 12 Power. The health bar is hidden, so the view cannot establish a finishing bonus. |
+| 0:04.40 | Herbal Remedy | The Wound Collector hits Link. Green lights reach him as Granny turns. Link briefly covers the tip. The save records 6 Mana spent and 16 Power, with the Echo Pendant still in the first accessory slot. |
+| 0:07.50 | Quick Ward | The Scientist bends, stars cross to Link and the rod drops back. His head partly hides the crystal in profile. The closed save totals 18 Mana spent and 16 Power. |
+
+The [hand positions](../soh/soh/Enhancements/Tesseract/Companions.cpp#L9127) follow Granny’s left hand and the Scientist’s right. The Collector’s shaft is part of his hand mesh, so equipping the rod adds just the crystal. The change leaves gambits, combat timing and save data alone. The four views bring the equipped combat count to **431**. They repeat previously reviewed actions.
+
+[Build 53259909041](https://github.com/McVaxius/oot/actions/runs/53259909041) used `bae407201` for the Windows x64 ZIP (40,159,197 bytes) and Linux x86-64 AppImage (43,828,416 bytes). In the Temple of Time, young Linkle traveled with Granny and the Scientist on Windows. Adult Linkle traveled with the Scientist and the Collector on Linux. Both parties kept their rods. Fresh launches reopened the saves byte-for-byte unchanged (Windows 89,387 bytes, Linux 89,427 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
+
+#### Channeling Rods on the Trail
+
+**Left column** · Empty main hand. **Right column** · Channeling Rod equipped. The top pair shows Granny and the Scientist with young Linkle. Below, adult Link travels with the Scientist and the Collector. Only the Collector changes equipment in the bottom pair.
+
+[![Four runs along Death Mountain Trail. The top right shows Granny and the Scientist carrying rods. The lower right shows the Collector’s crystal.](tesseract-milestone3/Gameplay/rod-trail.webp)](tesseract-milestone3/Gameplay/rod-trail.png)
+
+Watch Granny lift her hand in the first second and the Scientist run uphill. On the return at about 5.5 seconds, compare the ends of the Collector’s stick just before the sign hides it. The Scientist’s crystal crosses his hair in profile. The shaft stays with the hand through the turn.
+
+The rod creates one more visible equipment choice at rest for each of the three fighters. The review finds recorded inputs for **158 of 158** predicted groups, up from 155. The number of distinct recorded loadouts stays at **1,620**.
+
 #### Equipment during attacks
 
-Of the 427 [readable combat examples](tesseract-milestone3/combat.csv) with gear, 309 have a main-hand item, 44 have an off-hand item and an empty main hand, and 74 have gear elsewhere with both hands empty. All 42 forms that accept hand items have at least one example with one equipped. The other 17 forms cannot equip a hand item. The Hyrule Guard, for example, carries his own spear.
+Of the 431 [readable combat examples](tesseract-milestone3/combat.csv) with gear, 313 have a main-hand item, 44 have an off-hand item and an empty main hand, and 74 have gear elsewhere with both hands empty. All 42 forms that accept hand items have at least one example with one equipped. The other 17 forms cannot equip a hand item. The Hyrule Guard, for example, carries his own spear.
 
-The equipped item and the visible prop can differ. With a Channeling Rod equipped, [Granny](#granny-casts-with-both-arms) reaches out with an open hand during Herbal Remedy. In [the two wards and two shots](tesseract-milestone3/09h-Equipped-casts-and-guards.mp4#t=7.5), the Scientist gestures with bare hands and the Poe Collector points his own stick. The [equipment renderer](../soh/soh/Enhancements/Tesseract/Companions.cpp#L9127) gives none of the three a separate rod. These clips establish the cast and recovery. They cannot establish a rod grip.
+See [four paired casts](#channeling-rods-in-action) for a case where the save recorded a weapon that was missing on screen.
 
 [Four equipped shots](tesseract-milestone3/11o-Four-equipped-shots.mp4) · 22.8 seconds. [Young Link](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152boyshot.png) and [young Linkle](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152girlshot.png) use the slingshot. At adult size, watch [Link’s bow](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152manshot.png) and [Linkle’s release](tesseract-milestone3/Stills/11o-Four-equipped-shots-m1152ladyshot.png) to the right of the shield. Each Focus Shot empties the Tektite’s health bar. Each save shows 29 of the original 30 projectiles, 12 Power and the same seven equipped items. The story weapon remains in the lead’s hand.
 
@@ -2663,6 +2694,17 @@ Ship’s [Nighttime GS Always Spawn](../soh/soh/SohGui/SohMenuEnhancements.cpp#L
 
 Five prepared Classic saves on Windows `d01037672` used Farore’s Wind to reach the spots at noon. Each save stayed byte-for-byte unchanged. The five spiders already have night views, so these add five contexts and zero placements. Eleven views use optional Ship settings. Excluding these five, the wider Temple views of [Link at the altar](#what-the-classic-camera-can-show) and [young Link in the memory](#young-link-in-the-temple-memory), [two longer views in Kokiri Forest](#two-kokiri-during-navis-flight) and [two visits to the cow](#the-cow-in-both-time-periods) leaves 1,985 of 2,540.
 
+#### Darunia at night
+
+The Fire Temple exit normally sends Link through Kakariko at noon. For this comparison we turned on Ship’s **Time Sync** and **Display Time of Day** in a disposable Windows profile with separate Classic saves on build `bae407201`. The village keeps its daytime sky. The moon and clock at the upper left show the local time as the scene changes.
+
+[Time Sync](../soh/src/code/z_play.c#L1702) sets the game clock after each frame, including the last one in Kakariko. [The next scene selects its layer](../soh/src/code/z_play.c#L441) from that clock and Link’s age. Both visits started from a prepared Fire Temple exit. These views cover the two night layers of the same placement. They do not establish an ordinary nighttime route.
+
+| Lead | Arrival | First view | Second view |
+| --- | --- | --- | --- |
+| Adult Link · layer 3 | [01:51 in the Chamber](tesseract-milestone3/Stills/classic-1370fireadultnight-67.jpg) | [Cheek markings](tesseract-milestone3/Stills/classic-1370fireadultnight-114.jpg) | [Front view](tesseract-milestone3/Stills/classic-1370fireadultnight-158.jpg) |
+| Young Link · layer 1 | [01:53 in the Chamber](tesseract-milestone3/Stills/classic-1370firechildnight-67.jpg) | [Profile](tesseract-milestone3/Stills/classic-1370firechildnight-114.jpg) | [Facing young Link](tesseract-milestone3/Stills/classic-1370firechildnight-160.jpg) |
+
 #### Which Classic appearances remain
 
 The Windows review checks each combination of scene, layer, room and actor or player start against the NTSC 1.2 catalog. One placement can occur in more than one context. The catalog also lists controllers without a visible model, alternate layers that reuse the same actors and characters the game removes on entry. Those rows stay in the total and get no visual credit.
@@ -2672,12 +2714,12 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 | Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 251 | 38 | 0 |
 | Inside Ganon’s Castle | 161 | 56 | 105 | 0 |
 | Interiors and Market, scenes 27–57 | 438 | 319 | 119 | 0 |
-| Tomb through Ranch buildings, scenes 65–76 | 327 | 232 | 85 | 10 |
+| Tomb through Ranch buildings, scenes 65–76 | 327 | 234 | 83 | 10 |
 | Ganon’s arena | 148 | 89 | 59 | 0 |
 | Field through Fortress, scenes 81–93 | 356 | 302 | 53 | 1 |
 | Castle grounds through Ranch, scenes 95–100 | 371 | 297 | 74 | 0 |
 | All other scenes | 450 | 450 | 0 | 0 |
-| **Total** | **2,540** | **1,996** | **533** | **11** |
+| **Total** | **2,540** | **1,998** | **531** | **11** |
 
 The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
 
@@ -3160,7 +3202,7 @@ This earlier check covered 25 contexts separate from the original 442. The later
 | Kokiri Forest | 6 | Room 1 on layers 8 and 9 lacks the required models for Saria, Mido and the Kokiri at indices 4, 11 and 13. |
 | Carpenters’ tent | 2 | The [Running Man](../soh/src/overlays/actors/ovl_En_Mm2/z_en_mm2.c#L149) at index 4 disappears on both child layers. |
 | Temple of Time | 7 | The opening scripts on layers 4 and 6 do not set the [blue rain flag](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c#L435) for room 0 index 1. Returning the sword later showed [blue rain on layer 4](tesseract-milestone3/Stills/classic-1305rain-401.jpg). Layer 6 remains unseen. Layer 11 keeps [jewels 3–5](../soh/src/overlays/actors/ovl_Demo_Effect/z_demo_effect.c#L1728) hidden in room 1. Neither ordinary child visit triggers the Prelude orb at room 0 index 0. |
-| Chamber of the Sages | 2 | On the Fire Temple route the intervening Kakariko scene sets noon. Darunia at index 3 cannot arrive on either night layer through that route. |
+| Chamber of the Sages | 2 | On the Fire Temple route the intervening Kakariko scene sets noon. That prevents Darunia at index 3 from appearing on either night layer with the default clock. [Time Sync](#darunia-at-night) now supplies both views. |
 
 #### Reproduce the counts
 
@@ -3372,4 +3414,4 @@ At review, settle which dungeon bosses and affixes are compatible with scripted 
 
 Carry forward the [remaining observations](../TESSERACT-ETA.md) when relevant. These include Pierre’s redirect, Rauru’s first contact on resume, simultaneous potion windups, Fado’s route, owl attachment visibility, audible speech, the earlier bow stall and Shared Torch claim 88. Hardware controller testing is deferred.
 
-**Still in Milestone 3** · The [Classic catalog](#which-classic-appearances-remain) separates unresolved views from documented limits. In the party review, the [Goron transitions and crossings](#what-the-retakes-show) now have follow-up footage. Rauru’s [turn on the slope](tesseract-milestone3/09i-On-the-incline.mp4#t=46) shows the robe swinging as one piece. His model has no separate feet. [Granny, the Scientist and the Poe Collector](#equipment-during-attacks) cast with a Channeling Rod equipped. None draws a separate rod. At the pedestal, [both greetings](#a-greeting-at-the-master-sword) now wait for the heroes to separate. Intentional seated scenes stay as staged.
+**Still in Milestone 3** · The [Classic catalog](#which-classic-appearances-remain) separates unresolved views from documented limits. In the party review, the [Goron transitions and crossings](#what-the-retakes-show) now have follow-up footage. Rauru’s [turn on the slope](tesseract-milestone3/09i-On-the-incline.mp4#t=46) shows the robe swinging as one piece. His model has no separate feet. [Granny, the Scientist and the Poe Collector](#channeling-rods-in-action) now show the equipped rod during their casts. At the pedestal, [both greetings](#a-greeting-at-the-master-sword) now wait for the heroes to separate. Intentional seated scenes stay as staged.
