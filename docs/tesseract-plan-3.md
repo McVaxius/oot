@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 2, 2027.** [See beyond the opening camera](#beyond-the-opening-camera) in the courtyard, Temple and Kakariko. [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [The stable and guest house](#when-the-clock-changes-during-entry), [Link above Kakariko](#at-the-edges-of-the-picture), [Ingo in the stable and upstairs](#ingo-on-the-day-and-night-shifts), [Darunia at night](#darunia-at-night), [young Link in the Temple memory](#young-link-in-the-temple-memory), [Malon’s prize cow at both ages](#the-cow-in-both-time-periods), [two more Kokiri during Navi’s flight](#two-kokiri-during-navis-flight), [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) are among the 115 Classic views added since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 2, 2027.** [Two guards through one window](#two-guards-through-one-window), the Kakariko gate guard, the Fortress horse and the combined Twinrova add four views after v0.0.0.25. [See beyond the opening camera](#beyond-the-opening-camera) in the courtyard, Temple and Kakariko. [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [The stable and guest house](#when-the-clock-changes-during-entry), [Link above Kakariko](#at-the-edges-of-the-picture), [Ingo in the stable and upstairs](#ingo-on-the-day-and-night-shifts), [Darunia at night](#darunia-at-night), [young Link in the Temple memory](#young-link-in-the-temple-memory), [Malon’s prize cow at both ages](#the-cow-in-both-time-periods), [two more Kokiri during Navi’s flight](#two-kokiri-during-navis-flight), [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) are among the 119 Classic views added since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
 
 [Preview v0.0.0.25](https://github.com/McVaxius/oot/releases/tag/v0.0.0.25) fixes a crash and a gray screen when [leaving Zelda’s memory early](#leaving-zeldas-memory-early) with the developer shortcut. Since v0.0.0.24 the review added 64 Classic views across 38 more placements. [See progress by category](../TESSERACT-ETA.md).
 
@@ -2631,6 +2631,20 @@ Follow the fairies in the opening camera sweep on Windows `d01037672`. In the ea
 
 These two prepared visits used Ship’s **Increase Actor Draw Distance** at 5×, **Disable Kokiri Fade**, **Widescreen Actor Culling** and **Disable Black Bar Letterboxes**. The first window was 1920 × 450 and the second was 1920 × 900. Both saves stayed unchanged. The same options left the [six missing model entries](#missing-models-and-scene-conditions) on layers 8 and 9 unresolved. In Kakariko the roof still blocks the gate guard during the eruption.
 
+#### Two guards through one window
+
+Stand on [Zelda’s right](tesseract-milestone3/Stills/classic-1432sill-72.jpg) and the window frames a guard at the left end of the blue carpet. From [Zelda’s left](tesseract-milestone3/Stills/classic-1432sill-120.jpg) the guard at the other end comes into view. [Moving closer](tesseract-milestone3/Stills/classic-1432sill-201.jpg) shows the first guard from helmet to boots. The original camera showed one guard, so this adds one placement.
+
+These prepared Classic visits used Windows `388e1322c`. Ship’s developer shortcut ended the scripted camera on each scene’s original layer. The test saves stayed byte-for-byte unchanged.
+
+| Visit | First view | Second view |
+| --- | --- | --- |
+| Kakariko during the eruption, layer 7 | [Behind the gate guard](tesseract-milestone3/Stills/classic-1431pass-288.jpg) | [Helmet, spear and shoulder plates](tesseract-milestone3/Stills/classic-1431pass-312.jpg) |
+| Gerudo Fortress credits, layer 5 | [Horse by the rail](tesseract-milestone3/Stills/classic-1436view-309.jpg) | [Running past the shelter](tesseract-milestone3/Stills/classic-1436view-313.jpg) |
+| Spirit Temple preview, layer 6 | [Twinrova extends the ice wand](tesseract-milestone3/Stills/classic-1438throne-1310.jpg) | [Fire and ice around one face](tesseract-milestone3/Stills/classic-1438throne-1316.jpg) |
+
+Link walked to the Kakariko gate past the watchtower. At the Fortress, Ship’s developer camera crossed into the archery range. Look along the rail in the upper half of each frame. The empty area below the track lies outside the playable terrain. The horse is visible at a distance only.
+
 #### What the Classic camera can show
 
 [Young Link stands between the pillars](tesseract-milestone3/Stills/classic-1312tomb-108.jpg) in the Royal Family’s Tomb. The [prompt appears](tesseract-milestone3/Stills/classic-1312tomb-110.jpg) while his face, tunic and boots are still visible. The prepared Classic visit on Windows `d1fbe82ad` ended before the response. The donor stayed unchanged.
@@ -2681,7 +2695,7 @@ Two more prepared visits began in the throne room with the armor fight already c
 | Layer 4 · [The witches give orders](tesseract-milestone3/Stills/classic-1341throne-34.jpg) | [Fire and ice held high](tesseract-milestone3/Stills/classic-1341throne-900.jpg) · [Back above Link’s shield](tesseract-milestone3/Stills/classic-1341throne-924.jpg) |
 | Layer 5 · [Nabooru falls free of the armor](tesseract-milestone3/Stills/classic-1340throne-12.jpg) | [Hand extended](tesseract-milestone3/Stills/classic-1340throne-557.jpg) · [Grin below the jewel](tesseract-milestone3/Stills/classic-1340throne-561.jpg) |
 
-The game [selects a layer at entry](../soh/src/code/z_play.c#L452) and [uses it for the next room](../soh/soh/z_scene_otr.cpp#L348). Each opening has its own room 3 actor list. The four ordinary visits share a third list. Together these six views cover three placements. The [title sequence](../soh/src/code/z_demo.c#L1185) has no credit.
+The game [selects a layer at entry](../soh/src/code/z_play.c#L452) and [uses it for the next room](../soh/soh/z_scene_otr.cpp#L348). Each opening has its own room 3 actor list. The four ordinary visits share a third list. The [title preview](../soh/src/code/z_demo.c#L1185) uses a fourth list on layer 6. In a prepared visit on `388e1322c`, adult Link left the preview camera with the armor fight cleared, took the two doors to the arena and climbed the platform. After the Mirror Shield reflections, [Twinrova raised one wand](tesseract-milestone3/Stills/classic-1438throne-1310.jpg) and [turned toward Link](tesseract-milestone3/Stills/classic-1438throne-1316.jpg). The 23,415-byte save stayed unchanged. These seven views cover four placements. The last visit ended during the fight.
 
 #### Gold Skulltulas in daylight
 
@@ -2781,23 +2795,23 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 
 | Scenes | Catalog | Seen | No separate scene, model, cue or supported access | Other views outstanding |
 | --- | ---: | ---: | ---: | ---: |
-| Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 251 | 38 | 0 |
+| Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 252 | 37 | 0 |
 | Inside Ganon’s Castle | 161 | 56 | 105 | 0 |
 | Interiors and Market, scenes 27–57 | 438 | 342 | 96 | 0 |
-| Tomb through Ranch buildings, scenes 65–76 | 327 | 265 | 62 | 0 |
+| Tomb through Ranch buildings, scenes 65–76 | 327 | 266 | 61 | 0 |
 | Ganon’s arena | 148 | 89 | 59 | 0 |
-| Field through Fortress, scenes 81–93 | 356 | 311 | 45 | 0 |
+| Field through Fortress, scenes 81–93 | 356 | 313 | 43 | 0 |
 | Castle grounds through Ranch, scenes 95–100 | 371 | 298 | 73 | 0 |
 | All other scenes | 450 | 450 | 0 | 0 |
-| **Total** | **2,540** | **2,062** | **478** | **0** |
+| **Total** | **2,540** | **2,066** | **474** | **0** |
 
 The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
 
-* In the five dungeon scenes, 30 repeated placements, six age exclusions, a removed Ice Cavern effect and the title sequence account for 38. Both alternate throne room openings now have views of [Twinrova after the merge](#twinrova-after-the-merge).
+* In the five dungeon scenes, 30 repeated placements, six age exclusions and a removed Ice Cavern effect account for 37. All three throne room openings now have views of [Twinrova after the merge](#twinrova-after-the-merge).
 * Inside Ganon’s Castle, seven alternate layers each repeat seven barriers, six Sages, one fairy and one player start. Breaking the seal runs [the script in the current room](../soh/src/overlays/actors/ovl_Demo_Kekkai/z_demo_kekkai.c#L247). It supplies no second set of 105 views.
 * The Market and interiors have 72 age restrictions, four invalid rotations and 20 repeated Market placements. The eleven lesson views now have evidence. [The courtyard window and the opposite room in the Temple](#beyond-the-opening-camera) are visible after leaving the original camera.
 * The arena excludes 44 tower placements during ordinary play. On the collapse layer, eleven rubble actors fail the layer check and four have unsupported types.
-* In scenes 81–93, the original scripts leave some characters behind scenery or without a cue. [The owl on the ledge, Kakariko residents and the village gates](#beyond-the-opening-camera) now have separate views. The Colossus effect without a draw routine still receives no credit.
+* In scenes 81–93, the original scripts leave some characters behind scenery or without a cue. [The owl on the ledge, Kakariko residents and the village gates](#beyond-the-opening-camera) now have separate views. The [gate guard and Fortress horse](#two-guards-through-one-window) also have views. The Colossus effect without a draw routine still receives no credit.
 * In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. [Young Link on the canyon path](tesseract-milestone3/Stills/classic-1412path-16.jpg) is now visible.
 
 #### Four entrances without landing points
@@ -2846,7 +2860,7 @@ These Windows Classic checks add **19 contexts at 19 previously unseen placement
 | Scene | What to look for |
 | --- | --- |
 | Hyrule Field | Link appears [under the torches](tesseract-milestone3/Stills/classic-1252field4-42.jpg), [at the lowering drawbridge](tesseract-milestone3/Stills/classic-1253bridge-174.jpg), [in the monochrome recollection](tesseract-milestone3/Stills/classic-1252field6-44.jpg) and [on horseback outside the Ranch](tesseract-milestone3/Stills/classic-1253ten-51.jpg). The title view catches [the horse rearing](tesseract-milestone3/Stills/classic-1258rider-300.jpg). In another opening, [young Link raises the ocarina](tesseract-milestone3/Stills/classic-1260water-37.jpg). |
-| Courtyard | [One guard](tesseract-milestone3/Stills/classic-808window-25.jpg) shows through the window on `4cc90c380`. The second guard stays hidden. [Link faces Impa by the arch](tesseract-milestone3/Stills/classic-1258farewell-15.jpg) in a separate scene. |
+| Courtyard | [One guard](tesseract-milestone3/Stills/classic-808window-25.jpg) shows through the window on `4cc90c380`. [Moving to both sides of Zelda](#two-guards-through-one-window) shows the second guard on the same layer. [Link faces Impa by the arch](tesseract-milestone3/Stills/classic-1258farewell-15.jpg) in a separate scene. |
 | Graveyard and fountain | Look behind the headstones for [Dampé’s pale arm and shovel](tesseract-milestone3/Stills/classic-1258grave-18.jpg). At the fountain, compare [the close profile](tesseract-milestone3/Stills/classic-1258spring-21.jpg) with [the long view down the dock](tesseract-milestone3/Stills/classic-1258spring-140.jpg). |
 | Forest and Chamber | [Distant Link beside a sign](tesseract-milestone3/Stills/classic-1258tree-48.jpg) appears against a missing village floor in this prepared setup. At the [right edge of the white fade](tesseract-milestone3/Stills/classic-589four-66.jpg) on `f7bc858b7`, only his outline is clear. Neither shot supports a close inspection of his gear. |
 
