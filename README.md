@@ -2,7 +2,15 @@
   <img src="docs/tesseract-readme.svg" width="960" alt="Ocarina of Tesseract. An action RPG total conversion built on Ship of Harkinian.">
 </p>
 
-Play as Link or Linkle in an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). Recruit **46 companions** across Hyrule. Take two with you, unlock Navi as a fourth fighter, and decide how each ally responds when a battle goes wrong.
+<img align="right" src="docs/tesseract-title-preview.webp" width="280" alt="A rider crosses Hyrule by moonlight beneath an older Link’s face on the animated title screen.">
+
+I originally wanted to make a *Final Fantasy XII* mod. I still might. Then someone put an idea in my head. What if you could take a party through *Ocarina of Time* and come back to Hyrule after the credits for a raid that pushed that party to its limits?
+
+That idea became **Ocarina of Tesseract**, an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). You still swing the sword and raise the shield as Link or Linkle. Your allies follow *Final Fantasy XII*–style gambits. For example, you can tell Saria to shoot ordinary enemies on sight and save her strongest volley for a boss.
+
+The loot takes its cue from *Diablo*. Two copies of the same sword can roll different bonuses, so a spare might be just what another fighter needs. Recruit **46 companions**, take two with you and unlock Navi as a fourth fighter. Raids are an idea for a future milestone.
+
+<br clear="right">
 
 ### Milestone 3 progress · January 1, 2027
 
