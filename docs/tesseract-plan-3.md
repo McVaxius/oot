@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 2, 2027.** [Two guards through one window](#two-guards-through-one-window), the Kakariko gate guard, the Fortress horse and the combined Twinrova add four views after v0.0.0.25. [See beyond the opening camera](#beyond-the-opening-camera) in the courtyard, Temple and Kakariko. [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [The stable and guest house](#when-the-clock-changes-during-entry), [Link above Kakariko](#at-the-edges-of-the-picture), [Ingo in the stable and upstairs](#ingo-on-the-day-and-night-shifts), [Darunia at night](#darunia-at-night), [young Link in the Temple memory](#young-link-in-the-temple-memory), [Malon’s prize cow at both ages](#the-cow-in-both-time-periods), [two more Kokiri during Navi’s flight](#two-kokiri-during-navis-flight), [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) are among the 119 Classic views added since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 2, 2027.** [Two guards through one window](#two-guards-through-one-window), the Kakariko gate guard, the Fortress horse, the combined Twinrova and [clouds outside the Shooting Gallery](#clouds-outside-the-shooting-gallery) add five views after v0.0.0.25. [See beyond the opening camera](#beyond-the-opening-camera) in the courtyard, Temple and Kakariko. [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [The stable and guest house](#when-the-clock-changes-during-entry), [Link above Kakariko](#at-the-edges-of-the-picture), [Ingo in the stable and upstairs](#ingo-on-the-day-and-night-shifts), [Darunia at night](#darunia-at-night), [young Link in the Temple memory](#young-link-in-the-temple-memory), [Malon’s prize cow at both ages](#the-cow-in-both-time-periods), [two more Kokiri during Navi’s flight](#two-kokiri-during-navis-flight), [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) are among the 120 Classic views added since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
 
 [Preview v0.0.0.25](https://github.com/McVaxius/oot/releases/tag/v0.0.0.25) fixes a crash and a gray screen when [leaving Zelda’s memory early](#leaving-zeldas-memory-early) with the developer shortcut. Since v0.0.0.24 the review added 64 Classic views across 38 more placements. [See progress by category](../TESSERACT-ETA.md).
 
@@ -1211,7 +1211,7 @@ Inside the Deku Tree, look just right of the hearts for the [highest spider](tes
 
 #### How to read the Classic total
 
-The denominator stays at 2,540. Comparing the [catalog](../scripts/tesseract_appearances.py) with the [entrance table](../soh/include/tables/entrance_table.h) left 186 contexts without a matching grouped entrance, including six Shooting Gallery cutscene rows. Other ways into those scenes need separate investigation. Another 60 fail native initialization, 56 because of age and four because the same [Kokiri placement](../soh/src/overlays/actors/ovl_En_Ko/z_en_ko.c) has Z rotation 2. Another 17 fail at the listed initial time. Time can change while an entrance layer stays fixed. None of these findings earns visual credit.
+The denominator stays at 2,540. Comparing the [catalog](../scripts/tesseract_appearances.py) with the [entrance table](../soh/include/tables/entrance_table.h) left 186 contexts without a matching grouped entrance, including six Shooting Gallery cutscene rows. A [prepared visit on layer 5](#clouds-outside-the-shooting-gallery) now shows the cloud effect in that group. Another 60 fail native initialization, 56 because of age and four because the same [Kokiri placement](../soh/src/overlays/actors/ovl_En_Ko/z_en_ko.c) has Z rotation 2. Another 17 fail at the listed initial time. Time can change while an entrance layer stays fixed. None of these findings earns visual credit.
 
 ### First meetings and route signs
 
@@ -2631,6 +2631,12 @@ Follow the fairies in the opening camera sweep on Windows `d01037672`. In the ea
 
 These two prepared visits used Ship’s **Increase Actor Draw Distance** at 5×, **Disable Kokiri Fade**, **Widescreen Actor Culling** and **Disable Black Bar Letterboxes**. The first window was 1920 × 450 and the second was 1920 × 900. Both saves stayed unchanged. The same options left the [six missing model entries](#missing-models-and-scene-conditions) on layers 8 and 9 unresolved. In Kakariko the roof still blocks the gate guard during the eruption.
 
+#### Clouds outside the Shooting Gallery
+
+Watch the door at the right end of the room. A [pale cloud behind the doorway](tesseract-milestone3/Stills/classic-1439cloud-33.jpg) moves away as [another crosses below the floor](tesseract-milestone3/Stills/classic-1439cloud-34.jpg). Link stays inside. Only Ship’s developer camera moves through the wall to frame the room from outside.
+
+The prepared Classic visit on Windows `388e1322c` used entrance `0x2EB` plus [layer 5](../soh/src/code/z_play.c#L480) to select the [Shooting Gallery at `0x2F0`](../soh/include/tables/entrance_table.h). The room has one [cloud actor](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c#L656) at index 0. It draws moving clouds relative to the camera. Indices 1–5 are unused melody effects and get no credit. The 23,318-byte save stayed unchanged.
+
 #### Two guards through one window
 
 Stand on [Zelda’s right](tesseract-milestone3/Stills/classic-1432sill-72.jpg) and the window frames a guard at the left end of the blue carpet. From [Zelda’s left](tesseract-milestone3/Stills/classic-1432sill-120.jpg) the guard at the other end comes into view. [Moving closer](tesseract-milestone3/Stills/classic-1432sill-201.jpg) shows the first guard from helmet to boots. The original camera showed one guard, so this adds one placement.
@@ -2798,12 +2804,12 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 | Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 252 | 37 | 0 |
 | Inside Ganon’s Castle | 161 | 56 | 105 | 0 |
 | Interiors and Market, scenes 27–57 | 438 | 342 | 96 | 0 |
-| Tomb through Ranch buildings, scenes 65–76 | 327 | 266 | 61 | 0 |
+| Tomb through Ranch buildings, scenes 65–76 | 327 | 267 | 60 | 0 |
 | Ganon’s arena | 148 | 89 | 59 | 0 |
 | Field through Fortress, scenes 81–93 | 356 | 313 | 43 | 0 |
 | Castle grounds through Ranch, scenes 95–100 | 371 | 298 | 73 | 0 |
 | All other scenes | 450 | 450 | 0 | 0 |
-| **Total** | **2,540** | **2,066** | **474** | **0** |
+| **Total** | **2,540** | **2,067** | **473** | **0** |
 
 The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
 
@@ -2813,6 +2819,27 @@ The last two columns divide the outstanding contexts without double-counting. Th
 * The arena excludes 44 tower placements during ordinary play. On the collapse layer, eleven rubble actors fail the layer check and four have unsupported types.
 * In scenes 81–93, the original scripts leave some characters behind scenery or without a cue. [The owl on the ledge, Kakariko residents and the village gates](#beyond-the-opening-camera) now have separate views. The [gate guard and Fortress horse](#two-guards-through-one-window) also have views. The Colossus effect without a draw routine still receives no credit.
 * In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. [Young Link on the canyon path](tesseract-milestone3/Stills/classic-1412path-16.jpg) is now visible.
+
+#### What the 473 unverified contexts represent
+
+**306 refer to placements seen on another layer.** These comprise 216 repeated room actors, 88 age-dependent appearances and two child Temple effects seen on adult visits. The remaining **167 contexts cover 108 placements** without a readable picture on any layer. All 25 earlier partial story observations have a readable view of the same context elsewhere in the [story records](tesseract-milestone3/story.csv).
+
+Each row below accounts for a separate group. The last column counts distinct placements with no readable view. A zero means the placement appears in other footage. It leaves the missing contexts open.
+
+| Reason | Unverified contexts | Placements never seen |
+| --- | ---: | ---: |
+| Alternate layers list 105 room placements again without a separate scene script | 216 | 0 |
+| Those same layers list player starts without a separate script | 25 | 13 |
+| The character appears at the other age | 88 | 0 |
+| The arena removes 44 tower entries and 15 rubble entries | 59 | 26 |
+| [Start mode zero](../soh/src/overlays/actors/ovl_player_actor/z_player.c#L10936) leaves Link without a draw function | 28 | 28 |
+| The available scenes lack a cue that shows the character or effect | 22 | 14 |
+| The room omits the required model bank in the Graveyard, courtyard or Kokiri Forest | 14 | 14 |
+| Unused melody effects have [no drawing case](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c#L430) | 9 | 9 |
+| Four courtyard rain entries, four invisible stump controllers and four repetitions of an invalid Kokiri rotation | 12 | 4 |
+| **Total** | **473** | **108** |
+
+The 22 cue cases include ten ordinary views. The [Temple sparks](#beyond-the-opening-camera) appear on adult visits, the [Chamber light](../soh/src/overlays/actors/ovl_Demo_Effect/z_demo_effect.c#L1046) stays hidden in four settings and the [courtyard Triforce](../soh/src/overlays/actors/ovl_Demo_Effect/z_demo_effect.c#L839) needs action 2 on channel 3 in four settings. The twelve scripted cases cover Zelda in the Temple, four Chamber actors, Sheik in the Meadow and six Trail actors or effects.
 
 #### Four entrances without landing points
 
@@ -2833,7 +2860,7 @@ After the platform scene, Link can now pass through the side door and see [Ruto 
 
 The prepared Classic visit on Windows `ba4123539` crashed as room 3 loaded. Five alternate tentacle entries in rooms 2, 3 and 7 select texture 127. Only three textures exist. The [initializer](../soh/src/overlays/actors/ovl_En_Bx/z_en_bx.c) now skips those entries. All five ordinary entries keep their existing textures, orientation and switch behavior.
 
-On `d1fbe82ad`, the same route stayed playable and the 23,318-byte test save remained unchanged. This verifies one more Classic placement in room 3. The upper room 2 view remains open. The test used a prepared cutscene start, and we have no report of this crash during an ordinary campaign.
+On `d1fbe82ad`, the same route stayed playable and the 23,318-byte test save remained unchanged. This verifies one more Classic placement in room 3. A later visit showed [Ruto upstairs in room 2](#ruto-above-the-channel). The test used a prepared cutscene start, and we have no report of this crash during an ordinary campaign.
 
 #### From the torch floor to the rope bridge
 
@@ -3139,7 +3166,7 @@ Inside Ganon’s Castle, the catalog repeats 15 placements on each of layers 4�
 
 #### The armor comes apart
 
-The Spirit Temple defeat scene on `00c22174d` starts after the intact suit has disappeared. In the [first view](tesseract-milestone3/Stills/classic-897split-27.jpg), follow the [riveted half of the helmet](tesseract-milestone3/Stills/classic-897split-31.jpg) down and left. The [emblem plate](tesseract-milestone3/Stills/classic-897split-35.jpg) is still high in the frame. The later floor shot uses a second instance of that plate. On the right, a [silver shard](tesseract-milestone3/Stills/classic-897split-71.jpg) spins past the [smaller red piece](tesseract-milestone3/Stills/classic-897split-91.jpg). These three views cover room 1, layer 5, indices 8, 11 and 13. The other half of the helmet and the lower plate remain obscured.
+The Spirit Temple defeat scene on `00c22174d` starts after the intact suit has disappeared. In the [first view](tesseract-milestone3/Stills/classic-897split-27.jpg), follow the [riveted half of the helmet](tesseract-milestone3/Stills/classic-897split-31.jpg) down and left. The [emblem plate](tesseract-milestone3/Stills/classic-897split-35.jpg) is still high in the frame. The later floor shot uses a second instance of that plate. On the right, a [silver shard](tesseract-milestone3/Stills/classic-897split-71.jpg) spins past the [smaller red piece](tesseract-milestone3/Stills/classic-897split-91.jpg). These three views cover room 1, layer 5, indices 8, 11 and 13. This visit missed the other half of the helmet and the lower plate. See [the later armor views](#what-falls-from-the-iron-knuckle).
 
 #### Skulltulas above the ledges
 
@@ -3285,7 +3312,7 @@ This earlier check covered 25 contexts separate from the original 442. The later
 | Zelda’s Courtyard | 4 | Room 0 on layers 5 and 6 lacks `OBJECT_SD` for guards 0 and 1. |
 | Kokiri Forest | 6 | Room 1 on layers 8 and 9 lacks the required models for Saria, Mido and the Kokiri at indices 4, 11 and 13. |
 | Carpenters’ tent | 2 | The [Running Man](../soh/src/overlays/actors/ovl_En_Mm2/z_en_mm2.c#L149) at index 4 disappears on both child layers. |
-| Temple of Time | 7 | The opening scripts on layers 4 and 6 do not set the [blue rain flag](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c#L435) for room 0 index 1. Returning the sword later showed [blue rain on layer 4](tesseract-milestone3/Stills/classic-1305rain-401.jpg). Layer 6 remains unseen. Layer 11 keeps [jewels 3–5](../soh/src/overlays/actors/ovl_Demo_Effect/z_demo_effect.c#L1728) hidden in room 1. Neither ordinary child visit triggers the Prelude orb at room 0 index 0. |
+| Temple of Time | 7 | The opening scripts on layers 4 and 6 do not set the [blue rain flag](../soh/src/overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.c#L435) for room 0 index 1. Returning the sword later showed [blue rain on layer 4](tesseract-milestone3/Stills/classic-1305rain-401.jpg). Returning the sword also showed [rain on layer 6](tesseract-milestone3/Stills/classic-1406sky-44.jpg). [Leaving the memory on layer 11](#leaving-zeldas-memory-early) revealed jewels 3–5 in room 1. The two ordinary child visits still lack the sparks at room 0 index 0. |
 | Chamber of the Sages | 2 | On the Fire Temple route the intervening Kakariko scene sets noon. That prevents Darunia at index 3 from appearing on either night layer with the default clock. [Time Sync](#darunia-at-night) now supplies both views. |
 
 #### Reproduce the counts
