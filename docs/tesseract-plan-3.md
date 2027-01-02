@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 1, 2027.** [Ingo after the race](#ingo-after-the-race), [the runner and the Meadow sky](#the-runner-and-the-meadow-sky) bring the total to 31 new Classic views since v0.0.0.22, including [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 1, 2027.** [Twinrova after the merge](#twinrova-after-the-merge) brings the total to 35 new Classic views since v0.0.0.22. Earlier additions include [Ingo after the race](#ingo-after-the-race), [the runner and the Meadow sky](#the-runner-and-the-meadow-sky), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
 
 [Preview v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22) fixes a crash on the [route to Ruto](#across-the-channel-in-jabu-jabu) in a prepared Classic scene. The review adds 14 contexts since the previous preview. [See progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53191385698) use `d1fbe82ad`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Fresh processes reopened the saves byte-for-byte unchanged (Windows 89,106 bytes, Linux 89,146 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
 
@@ -2549,13 +2549,24 @@ The two prepared Meadow scenes used a wide window. Watch the pale edge move agai
 | Layer 4 | [Pale edge on the left](tesseract-milestone3/Stills/classic-1317sky-20.jpg) | [Edge approaches the roof slope](tesseract-milestone3/Stills/classic-1317sky-29.jpg) |
 | Layer 5 | [Gray wedge next to the eave](tesseract-milestone3/Stills/classic-1317light-17.jpg) | [Bright cloud spreads across the wedge](tesseract-milestone3/Stills/classic-1317light-28.jpg) |
 
+#### Twinrova after the merge
+
+The four prepared Classic visits show the same room 3 actor at both ages, by day and by night. [The game hides the combined form](../soh/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c#L1450) until the two witches merge. The separate broom riders in the earlier scenes do not count toward these views.
+
+| Link | Day | Night |
+| --- | --- | --- |
+| Adult | [Turn](tesseract-milestone3/Stills/classic-1332mirror-419.jpg) · [Face between fire and ice](tesseract-milestone3/Stills/classic-1332mirror-423.jpg) | [Arms open](tesseract-milestone3/Stills/classic-1333mirrornight-474.jpg) · [Above the platform](tesseract-milestone3/Stills/classic-1333mirrornight-684.jpg) |
+| Young | [Combined form](tesseract-milestone3/Stills/classic-1334mirror-375.jpg) · [View from the platform](tesseract-milestone3/Stills/classic-1334mirror-383.jpg) | [Close approach](tesseract-milestone3/Stills/classic-1336mirrornight-1279.jpg) · [Both arms extended](tesseract-milestone3/Stills/classic-1336mirrornight-1292.jpg) |
+
+The Windows runs used `d1fbe82ad` and a prepared Farore’s Wind return. Young Link had the Mirror Shield assigned for this visual check. These frames establish neither regular child access nor boss defeat. All four save files stayed byte-for-byte unchanged. The two alternate cutscene setups remain unverified.
+
 #### Which Classic appearances remain
 
 The Windows review checks each combination of scene, layer, room and actor or player start against the NTSC 1.2 catalog. One placement can occur in more than one context. The catalog also lists controllers without a visible model, alternate layers that reuse the same actors and characters the game removes on entry. Those rows stay in the total and get no visual credit.
 
 | Scenes | Catalog | Seen | No separate scene, model, cue or supported access | Other views outstanding |
 | --- | ---: | ---: | ---: | ---: |
-| Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 245 | 38 | 6 |
+| Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 249 | 38 | 2 |
 | Inside Ganon’s Castle | 161 | 56 | 105 | 0 |
 | Interiors and Market, scenes 27–57 | 438 | 317 | 121 | 0 |
 | Tomb through Ranch buildings, scenes 65–76 | 327 | 230 | 86 | 11 |
@@ -2563,11 +2574,11 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 | Field through Fortress, scenes 81–93 | 356 | 294 | 60 | 2 |
 | Castle grounds through Ranch, scenes 95–100 | 371 | 297 | 74 | 0 |
 | All other scenes | 450 | 450 | 0 | 0 |
-| **Total** | **2,540** | **1,978** | **543** | **19** |
+| **Total** | **2,540** | **1,982** | **543** | **15** |
 
 The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
 
-* In the five dungeon scenes, 30 repeated placements, six age exclusions, a removed Ice Cavern effect and the title sequence account for 38. The six remaining entries are for [the merged witches](../soh/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c#L1458). The two witches flying separately do not establish a view of their combined body.
+* In the five dungeon scenes, 30 repeated placements, six age exclusions, a removed Ice Cavern effect and the title sequence account for 38. The two remaining entries are alternate cutscene setups for [Twinrova after the merge](#twinrova-after-the-merge).
 * Inside Ganon’s Castle, seven alternate layers each repeat seven barriers, six Sages, one fairy and one player start. Breaking the seal runs [the script in the current room](../soh/src/overlays/actors/ovl_Demo_Kekkai/z_demo_kekkai.c#L247). It supplies no second set of 105 views.
 * The Market and interiors have 74 age restrictions, 23 time restrictions, four invalid rotations and 20 repeated Market placements. The next group has four [camera restrictions](#what-the-classic-camera-can-show) and 11 lesson views still to check.
 * The arena excludes 44 tower placements during ordinary play. On the collapse layer, eleven rubble actors fail the layer check and four have unsupported types.
