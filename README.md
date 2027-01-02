@@ -14,6 +14,8 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 
 ### Milestone 3 progress · January 2, 2027
 
+[Ingo at Lon Lon Ranch](docs/tesseract-plan-3.md#ingo-on-the-day-and-night-shifts) · Compare his shifts in the stable and his red and white shirts before and after Link wins Epona. Five more views bring the Classic review past 2,000 contexts.
+
 | Visual review | Verified | Coverage |
 | --- | ---: | ---: |
 | Movement, Trail turns, Basic and level 10 attacks | 59/59 forms each | 100% |
@@ -24,7 +26,7 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 | Additional loadouts in motion and after saving | 840/840 | 100% |
 | Legal pairs of equipment slots | 12,333/12,333 | 100% |
 | Distinct campaign appearances | 212/212 | 100% |
-| Classic story contexts | 1,998/2,540 | 78.66% |
+| Classic story contexts | 2,003/2,540 | 78.86% |
 | Classic placements seen | 940/1,091 | 86.16% |
 
 **[Milestone 3 preview · v0.0.0.24](https://github.com/McVaxius/oot/releases/tag/v0.0.0.24)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.24/Ocarina-of-Tesseract-v0.0.0.24-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.24/Ocarina-of-Tesseract-v0.0.0.24-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
@@ -39,7 +41,7 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 
 **Earlier footage** · [After the age change](docs/tesseract-plan-3.md#a-greeting-at-the-master-sword) · [All four introductions at the pedestal](docs/tesseract-plan-3.md#meeting-the-opposite-hero-at-both-ages) (last recruit spoilers) · [Riding with a party](#riding-with-a-party) · [Daytime Gold Skulltulas](docs/tesseract-plan-3.md#gold-skulltulas-in-daylight) · [Twinrova after the merge](docs/tesseract-plan-3.md#twinrova-after-the-merge) · [All remaining appearances](docs/tesseract-plan-3.md#which-classic-appearances-remain)
 
-**Still in review** · [Compare the party retakes](docs/tesseract-plan-3.md#what-the-retakes-show), including all five Gorons standing up with their weapons and six followers clearing the Temple pillar. Of 542 unseen Classic contexts, 531 have documented limits on visibility or access. The remaining 11 are tied to song lessons. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. All 42 forms that can equip hand items have a combat example with one equipped. The other 17 take gear in other slots. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+**Still in review** · [Compare the party retakes](docs/tesseract-plan-3.md#what-the-retakes-show), including all five Gorons standing up with their weapons and six followers clearing the Temple pillar. Of 537 unseen Classic contexts, 526 have documented limits on visibility or access. The remaining 11 are tied to song lessons. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. All 42 forms that can equip hand items have a combat example with one equipped. The other 17 take gear in other slots. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
 
 [Latest findings](TESSERACT-ETA.md) · [Ruto across the channel](docs/tesseract-plan-3.md#across-the-channel-in-jabu-jabu) · [13 new Classic views](docs/tesseract-plan-3.md#from-the-torch-floor-to-the-rope-bridge) · [25 more Classic views](docs/tesseract-plan-3.md#two-sides-of-the-castle-gate) · [19 new Classic views](docs/tesseract-plan-3.md#from-the-throne-room-to-the-title-screen) · [Sheik on the crater bridge](docs/tesseract-plan-3.md#sheik-on-the-crater-bridge) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Weapons in motion](docs/tesseract-plan-3.md#when-the-bow-replaces-the-blade) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Sheik by day and night](docs/tesseract-plan-3.md#sheik-at-the-bridge-and-in-the-meadow) · [The carpet merchant](docs/tesseract-plan-3.md#the-carpet-merchants-greeting)
 

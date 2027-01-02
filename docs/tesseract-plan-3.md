@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 2, 2027.** [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [Darunia at night](#darunia-at-night), [young Link in the Temple memory](#young-link-in-the-temple-memory), [Malon’s prize cow at both ages](#the-cow-in-both-time-periods), [two more Kokiri during Navi’s flight](#two-kokiri-during-navis-flight), [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) bring the total to 51 new Classic views since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 2, 2027.** [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [Ingo in the stable and upstairs](#ingo-on-the-day-and-night-shifts), [Darunia at night](#darunia-at-night), [young Link in the Temple memory](#young-link-in-the-temple-memory), [Malon’s prize cow at both ages](#the-cow-in-both-time-periods), [two more Kokiri during Navi’s flight](#two-kokiri-during-navis-flight), [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) bring the total to 56 new Classic views since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
 
 [Preview v0.0.0.24](https://github.com/McVaxius/oot/releases/tag/v0.0.0.24) shows the Channeling Rod on Granny, the Lakeside Scientist and the Poe Collector. [Compare four casts](#channeling-rods-in-action) and [the same turn on the Trail](#channeling-rods-on-the-trail).
 
@@ -2705,6 +2705,22 @@ The Fire Temple exit normally sends Link through Kakariko at noon. For this comp
 | Adult Link · layer 3 | [01:51 in the Chamber](tesseract-milestone3/Stills/classic-1370fireadultnight-67.jpg) | [Cheek markings](tesseract-milestone3/Stills/classic-1370fireadultnight-114.jpg) | [Front view](tesseract-milestone3/Stills/classic-1370fireadultnight-158.jpg) |
 | Young Link · layer 1 | [01:53 in the Chamber](tesseract-milestone3/Stills/classic-1370firechildnight-67.jpg) | [Profile](tesseract-milestone3/Stills/classic-1370firechildnight-114.jpg) | [Facing young Link](tesseract-milestone3/Stills/classic-1370firechildnight-160.jpg) |
 
+#### Ingo on the day and night shifts
+
+Young Link finds Ingo carrying a pitchfork in the stable. Upstairs in the ranch house, adult Link finds him asleep. Compare the red and white shirts in the two bedside views.
+
+| Visit | First view | Second view |
+| --- | --- | --- |
+| Before Talon returns | [Pitchfork over the shoulder](tesseract-milestone3/Stills/classic-1371barnbefore-2.jpg) | [Speak prompt](tesseract-milestone3/Stills/classic-1371barnbefore-3.jpg) |
+| After Talon returns | [Beside the rail](tesseract-milestone3/Stills/classic-1372barnafter-3.jpg) | [Ingo complains about the ranch](tesseract-milestone3/Stills/classic-1372barnafter-6.jpg) |
+| After Talon returns · night layout | [Horse at the left edge](tesseract-milestone3/Stills/classic-1376nightlayoutafter-2.jpg) | [Speak at 11:23](tesseract-milestone3/Stills/classic-1376nightlayoutafter-3.jpg) |
+| [Upstairs before obtaining Epona](tesseract-milestone3/Stills/classic-1374lodgered-237.jpg) | [Red shirt](tesseract-milestone3/Stills/classic-1374lodgered-314.jpg) | [Still asleep](tesseract-milestone3/Stills/classic-1374lodgered-335.jpg) |
+| [Upstairs after obtaining Epona](tesseract-milestone3/Stills/classic-1375lodgeafter-172.jpg) | [White shirt](tesseract-milestone3/Stills/classic-1375lodgeafter-222.jpg) | [Mumbling](tesseract-milestone3/Stills/classic-1375lodgeafter-231.jpg) |
+
+Four Classic saves on Windows `bae407201` started at noon. [Scene setup](../soh/src/code/z_play.c#L441) selected the child or adult daytime layout. Ship’s [Time Sync](../soh/src/code/z_play.c#L1702) then moved the clock past 2 a.m. [Ingo’s schedule](../soh/src/overlays/actors/ovl_En_In/z_en_in.c#L368) uses the current time and the story flags. Link used the stairs and opened the bedroom door without leaving the scene. Compare the [empty stalls](tesseract-milestone3/Stills/classic-1371barnbefore-7.jpg) with the horse at the left edge of the night layout.
+
+For the reverse check, young Link entered the stable at midnight. Only the test process used UTC+4. The clock shows 11:23 and Ingo is on the day shift. All five saves stayed unchanged. These are five new contexts at placements already seen under the usual schedules.
+
 #### Which Classic appearances remain
 
 The Windows review checks each combination of scene, layer, room and actor or player start against the NTSC 1.2 catalog. One placement can occur in more than one context. The catalog also lists controllers without a visible model, alternate layers that reuse the same actors and characters the game removes on entry. Those rows stay in the total and get no visual credit.
@@ -2713,19 +2729,19 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 | --- | ---: | ---: | ---: | ---: |
 | Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 251 | 38 | 0 |
 | Inside Ganon’s Castle | 161 | 56 | 105 | 0 |
-| Interiors and Market, scenes 27–57 | 438 | 319 | 119 | 0 |
-| Tomb through Ranch buildings, scenes 65–76 | 327 | 234 | 83 | 10 |
+| Interiors and Market, scenes 27–57 | 438 | 322 | 116 | 0 |
+| Tomb through Ranch buildings, scenes 65–76 | 327 | 236 | 81 | 10 |
 | Ganon’s arena | 148 | 89 | 59 | 0 |
 | Field through Fortress, scenes 81–93 | 356 | 302 | 53 | 1 |
 | Castle grounds through Ranch, scenes 95–100 | 371 | 297 | 74 | 0 |
 | All other scenes | 450 | 450 | 0 | 0 |
-| **Total** | **2,540** | **1,998** | **531** | **11** |
+| **Total** | **2,540** | **2,003** | **526** | **11** |
 
 The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
 
 * In the five dungeon scenes, 30 repeated placements, six age exclusions, a removed Ice Cavern effect and the title sequence account for 38. Both alternate throne room openings now have views of [Twinrova after the merge](#twinrova-after-the-merge).
 * Inside Ganon’s Castle, seven alternate layers each repeat seven barriers, six Sages, one fairy and one player start. Breaking the seal runs [the script in the current room](../soh/src/overlays/actors/ovl_Demo_Kekkai/z_demo_kekkai.c#L247). It supplies no second set of 105 views.
-* The Market and interiors have 72 age restrictions, 23 time restrictions, four invalid rotations and 20 repeated Market placements. The next group has three [camera restrictions](#what-the-classic-camera-can-show) and 10 lesson views still to check.
+* The Market and interiors have 72 age restrictions, 20 time restrictions, four invalid rotations and 20 repeated Market placements. The next group has three [camera restrictions](#what-the-classic-camera-can-show) and 10 lesson views still to check.
 * The arena excludes 44 tower placements during ordinary play. On the collapse layer, eleven rubble actors fail the layer check and four have unsupported types.
 * In scenes 81–93, eight ordinary placements have no visible model, 18 fall beyond the available alternate headers and 16 starts or actors are hidden or missing. Another 11 have no clear camera angle or necessary cue. The stationary owl during the Colossus lesson remains open. The Colossus effect without a draw routine is already in the preceding group.
 * In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. The Trail camera also leaves the player out of view. [Ingo’s reaction to losing the race](#ingo-after-the-race) completes the visible entries in this group.
@@ -3034,9 +3050,9 @@ Twelve further room 0 placements are absent at ordinary daytime initialization. 
 | Impa’s house | Child 0 and adult 2, actor 2. Adult 2, actor 3. | The [Cucco Lady](../soh/src/overlays/actors/ovl_En_Niw_Lady/z_en_niw_lady.c#L70) and [guest](../soh/src/overlays/actors/ovl_En_Hy/z_en_hy.c#L830) disappear by day. |
 | Dog Lady’s house | Child 0 and adult 2, actor 1. | The [owner](../soh/src/overlays/actors/ovl_En_Hy/z_en_hy.c#L854) requires night. |
 
-Ten other open entries have an ordinary travel restriction. The adult Market Ruins still list the two alley exits, but the NTSC 1.2 collision mesh has no exit surfaces for them. The child Market has two surfaces for each. This leaves room 0 actors 0–3 in both adult alleys (day layer 2 and night layer 3), plus room 0 actor 1 in the Man in Green’s house on both adult layers. The earlier staged adult night visit to the Dog Lady’s house shows that the room can render. It does not establish an ordinary route.
+The adult Market Ruins list two alley exits, but the NTSC 1.2 collision mesh has no exit surfaces for them. The child Market has two surfaces for each. Prepared adult visits now cover 15 of the 16 alley contexts and the Man in Green’s house [by day](tesseract-milestone3/Stills/classic-1197stove2day-15.jpg) and [at night](tesseract-milestone3/Stills/classic-1197stove3night-15.jpg). The seated man in the daylight alley [appears on the adult day layer](tesseract-milestone3/Stills/classic-1205early2day-25.jpg). His [schedule](../soh/src/overlays/actors/ovl_En_Hy/z_en_hy.c#L877) excludes him at night for both ages.
 
-These 22 entries are separate from the 180 entrance substitutions and 150 missing draws. They remain in the catalog with no visual credit.
+The 12 daytime interiors and two nighttime alley views remain unobserved. Prepared visits establish appearance only. They leave the travel restrictions in place.
 
 #### Scene layers and stock arrivals
 
@@ -3164,13 +3180,13 @@ In the Chamber of the Sages, compare [Darunia’s cheek markings](tesseract-mile
 
 #### Why some catalog entries stay unseen
 
-The original 2,540 contexts include placements the engine skips. We keep those entries in the total and count only visible subjects. The following 58 are separate from the 150 absent draws, 180 entrance substitutions and 22 daytime and travel restrictions above.
+The original 2,540 contexts include placements the engine skips. We keep those entries in the total and count only visible subjects. Of the 58 cases below, [five now have views with Time Sync](#ingo-on-the-day-and-night-shifts). The original 58 are separate from the 150 absent draws, 180 entrance substitutions and 22 daytime and travel restrictions above.
 
 | Context | Count | What prevents a view |
 | --- | ---: | --- |
 | Player starts with mode zero | 28 | The [player initializer](../soh/src/overlays/actors/ovl_player_actor/z_player.c#L11178) clears the draw function. These are 27 starts with parameter `00FF` and the Death Mountain Trail layer 7 start with `0006`. |
 | Child visits to Sheik | 4 | The [age checks](../soh/src/overlays/actors/ovl_En_Xc/z_en_xc.c#L353) remove Sheik in Ice Cavern room 7 index 1 and Temple of Time room 0 index 5, on layers 0 and 1. |
-| Ranch schedules | 11 | Stable room 0 omits horses 4 and 7 on layers 0 and 2, [Ingo](../soh/src/overlays/actors/ovl_En_In/z_en_in.c#L368) at indices 0 and 2 on layer 0 and index 1 on layer 1, and Malon 3 and Talon 8 on layer 3. The ranch buildings omit Ingo 3 and 4 in room 2 on layer 2. |
+| Ranch schedules | 11 | Six remain unseen in the stable. They are horses 4 and 7 on layers 0 and 2 and Malon 3 and Talon 8 on layer 3. [Time Sync](#ingo-on-the-day-and-night-shifts) showed Ingo 0 and 2 on stable layer 0, Ingo 1 on layer 1 and Ingo 3 and 4 upstairs on layer 2. |
 | Temple of Time, opposite room | 14 | The [hallway trigger](../soh/src/overlays/actors/ovl_En_Holl/z_en_holl.c#L222) follows the cutscene camera. These scripts leave before streaming room 1 index 1 on layer 5, room 0 indices 1 and 2 on layers 8–10 and 12–14, or room 0 index 0 on layer 11. |
 | Zelda on the first Light Arrows visit | 1 | Layer 12 supplies Sheik’s cue. [Zelda](../soh/src/overlays/actors/ovl_En_Zl2/z_en_zl2.c#L917) in room 1 index 3 needs a different cue and remains invisible. |
 
