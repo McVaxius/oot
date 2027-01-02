@@ -7344,20 +7344,27 @@ void PoseSageAndBladeTravel(Fighter& f, const PoseSample& sample, Vec3s* joints,
     const bool sheik = f.kit->skeleton == gSheikSkel;
     auto& animation = f.animation;
     if (f.kit->id == TESS_RECRUIT_RAURU && f.skel.limbCount == 11) {
-        constexpr float Stride = 31.0f;
+        // Leave at least five updates per step even when catching up to the lead.
+        constexpr float Stride = 56.0f;
         const bool casting = f.windup || animation.releaseClip || f.guarding;
-        animation.groundStepPhase = std::fmod(animation.groundStepPhase + distance / Stride, 1.0f);
+        const float advance = std::min(distance / Stride, 0.1f);
+        animation.groundStepPhase = std::fmod(animation.groundStepPhase + advance, 1.0f);
         const float targetWeight = casting ? 0.0f : std::min(distance / 3.0f, 1.0f);
         animation.groundStepWeight += std::clamp(targetWeight - animation.groundStepWeight, -0.38f, 0.48f);
         if (!casting) {
-            // The stock rig has one robe mesh at the floor and no foot joints.
-            // Shift over each stop under the hem while the robe turns about its ground pivot.
+            // The robe is a single floor-pivoted limb. Counterturn it under the shoulders
+            // and swing the sleeves past the sash without lifting the hem off the ground.
             const float phase = animation.groundStepPhase * (2.0f * static_cast<float>(M_PI));
             const float step = animation.groundStepWeight * std::sin(phase);
-            joints[0].x += static_cast<s16>(105.0f * step);
-            joints[2].x += static_cast<s16>(510.0f * step);
-            joints[2].z += static_cast<s16>(310.0f * step);
-            joints[10].y -= static_cast<s16>(660.0f * step);
+            const float weight = animation.groundStepWeight * std::cos(phase);
+            joints[0].x += static_cast<s16>(155.0f * weight);
+            joints[2].x += static_cast<s16>(780.0f * step);
+            joints[2].z += static_cast<s16>(440.0f * weight);
+            joints[3].z += static_cast<s16>(2900.0f * step);
+            joints[4].z -= static_cast<s16>(420.0f * step);
+            joints[6].z -= static_cast<s16>(2900.0f * step);
+            joints[7].z += static_cast<s16>(420.0f * step);
+            joints[10].y -= static_cast<s16>(1080.0f * step);
         } else if (f.action != TESS_ACTION_RED_POTION && f.action != TESS_ACTION_REVIVE) {
             const float prepare = f.windup && f.poseWindup
                                       ? SageAndBladeEase(1.0f - static_cast<float>(f.windup - 1) / f.poseWindup) : 0.0f;
@@ -9960,6 +9967,8 @@ void RecruitEquipment(PlayState* play, s32 limb, Gfx** list, Vec3s* rotation, vo
         Matrix_Translate(childMalon ? 145.0f : 180.0f, 0.0f, childMalon ? 105.0f : 140.0f, MTXMODE_APPLY);
         Matrix_RotateZ(-M_PI / 2, MTXMODE_APPLY);
         EquipmentMesh(play, gfx, gGiDekuShieldDL, childMalon ? 10.5f : 14.0f);
+        // The buckler clears fog. Both Malon rigs need it for the hand and opposite sleeve.
+        gSPSetGeometryMode((*gfx)++, G_FOG);
     } else if (id == TESS_RECRUIT_ARCHERY_ATTENDANT && limb == GE1_LIMB_L_HAND) {
         // Cant the bow 20 degrees around the arrow axis so the limbs separate in the rear view.
         Matrix_Translate(230.0f, -95.0f, 0.0f, MTXMODE_APPLY);
