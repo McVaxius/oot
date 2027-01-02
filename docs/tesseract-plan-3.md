@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 1, 2027.** [The runner and the Meadow sky](#the-runner-and-the-meadow-sky) bring the total to 30 new Classic views since v0.0.0.22, including [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 1, 2027.** [Ingo after the race](#ingo-after-the-race), [the runner and the Meadow sky](#the-runner-and-the-meadow-sky) bring the total to 31 new Classic views since v0.0.0.22, including [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
 
 [Preview v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22) fixes a crash on the [route to Ruto](#across-the-channel-in-jabu-jabu) in a prepared Classic scene. The review adds 14 contexts since the previous preview. [See progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53191385698) use `d1fbe82ad`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Fresh processes reopened the saves byte-for-byte unchanged (Windows 89,106 bytes, Linux 89,146 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
 
@@ -2561,9 +2561,9 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 | Tomb through Ranch buildings, scenes 65–76 | 327 | 230 | 86 | 11 |
 | Ganon’s arena | 148 | 89 | 59 | 0 |
 | Field through Fortress, scenes 81–93 | 356 | 294 | 60 | 2 |
-| Castle grounds through Ranch, scenes 95–100 | 371 | 296 | 74 | 1 |
+| Castle grounds through Ranch, scenes 95–100 | 371 | 297 | 74 | 0 |
 | All other scenes | 450 | 450 | 0 | 0 |
-| **Total** | **2,540** | **1,977** | **543** | **20** |
+| **Total** | **2,540** | **1,978** | **543** | **19** |
 
 The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
 
@@ -2572,7 +2572,7 @@ The last two columns divide the outstanding contexts without double-counting. Th
 * The Market and interiors have 74 age restrictions, 23 time restrictions, four invalid rotations and 20 repeated Market placements. The next group has four [camera restrictions](#what-the-classic-camera-can-show) and 11 lesson views still to check.
 * The arena excludes 44 tower placements during ordinary play. On the collapse layer, eleven rubble actors fail the layer check and four have unsupported types.
 * In scenes 81–93, 13 ordinary placements have no visible model or suitable clock, 18 fall beyond the available alternate headers and 16 starts or actors are hidden or missing. Another 13 have no clear camera angle or necessary cue. The daytime Running Man finish and the stationary owl during the Colossus lesson remain open. The Colossus effect without a draw routine is already in the preceding group.
-* In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. The Trail camera also leaves the player out of view. Ingo after the races remains open.
+* In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. The Trail camera also leaves the player out of view. [Ingo’s reaction to losing the race](#ingo-after-the-race) completes the visible entries in this group.
 
 #### Across the channel in Jabu-Jabu
 
@@ -2736,7 +2736,11 @@ Young Link also reached the armor break on Windows `c5b96d7d3`. Both visits bega
 
 #### Ingo inside the corral
 
-[The riding timer starts](tesseract-milestone3/Stills/classic-1150ride-74.jpg) inside Lon Lon Ranch after Link pays ten rupees. [Ingo explains how to talk from horseback](tesseract-milestone3/Stills/classic-1150ride-79.jpg). This is his position during the rental. His appearance after two wins remains open.
+[The riding timer starts](tesseract-milestone3/Stills/classic-1150ride-74.jpg) inside Lon Lon Ranch after Link pays ten rupees. [Ingo explains how to talk from horseback](tesseract-milestone3/Stills/classic-1150ride-79.jpg). This is his position during the rental.
+
+#### Ingo after the race
+
+On Windows `d1fbe82ad`, adult Link won a race from a prepared Classic start with Ship’s one-race option enabled. Ingo [leans to one side](tesseract-milestone3/Stills/classic-1327corral-365.jpg) between the ranch buildings, then [looks up with his hands on his head](tesseract-milestone3/Stills/classic-1327corral-445.jpg) as he asks about Epona. The [race result](../soh/src/overlays/actors/ovl_En_Horse_Game_Check/z_en_horse_game_check.c#L109) selects [the gate appearance](../soh/src/overlays/actors/ovl_En_In/z_en_in.c#L566) at index 23. The usual second win and the gate closing remain outside this appearance check.
 
 #### The opening dream
 
