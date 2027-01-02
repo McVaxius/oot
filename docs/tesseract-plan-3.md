@@ -1,6 +1,10 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 1, 2027.** [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [The daylight bridge finish](#the-runner-and-the-meadow-sky) brings the total to 38 new Classic views since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 2, 2027.** [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) bring the total to 44 new Classic views since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+
+[Preview v0.0.0.23](https://github.com/McVaxius/oot/releases/tag/v0.0.0.23) gives the other hero time to walk clear before [the greeting at the Master Sword](#a-greeting-at-the-master-sword). Watch the two age changes with Linkle in the lead and check the reverse pairing in the stills. [See progress by category](../TESSERACT-ETA.md).
+
+[Build 53248957524](https://github.com/McVaxius/oot/actions/runs/53248957524) used `d01037672` for the Windows x64 ZIP (40,158,481 bytes) and Linux x86-64 AppImage (43,828,416 bytes). Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Fresh processes reopened both saves byte-for-byte unchanged (Windows 89,106 bytes, Linux 89,145 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
 
 [Preview v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22) fixes a crash on the [route to Ruto](#across-the-channel-in-jabu-jabu) in a prepared Classic scene. The review adds 14 contexts since the previous preview. [See progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53191385698) use `d1fbe82ad`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Fresh processes reopened the saves byte-for-byte unchanged (Windows 89,106 bytes, Linux 89,146 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
 
@@ -1214,7 +1218,27 @@ When the other 45 companions have joined, the [last recruit](../soh/soh/Enhancem
 | Link | ![Young Link faces Linkle](tesseract-milestone3/Stills/campaign-meet-link.jpg) | ![Adult Link introduces himself to Linkle](tesseract-milestone3/Stills/campaign-meet-adult-link.jpg) |
 | Linkle | ![Young Linkle introduces herself to Link](tesseract-milestone3/Stills/campaign-meet-young-linkle.jpg) | ![Adult Linkle faces Link](tesseract-milestone3/Stills/campaign-meet-linkle.jpg) |
 
-The Windows retakes on `d1fbe82ad` used separate prepared saves with both ally slots empty. After the introduction, the game confirmed that [young Linkle joined](tesseract-milestone3/Stills/campaign-joined-young-linkle.jpg) and [adult Link joined](tesseract-milestone3/Stills/campaign-joined-adult-link.jpg). The next line was still appearing in both frames. The earlier two views used `e68a6abd8`. These four forms count as one campaign encounter. The [pedestal greeting](#checks-on-the-movement-build) happens later with the companion already in the party.
+The Windows retakes on `d1fbe82ad` used separate prepared saves with both ally slots empty. After the introduction, the game confirmed that [young Linkle joined](tesseract-milestone3/Stills/campaign-joined-young-linkle.jpg) and [adult Link joined](tesseract-milestone3/Stills/campaign-joined-adult-link.jpg). The next line was still appearing in both frames. The earlier two views used `e68a6abd8`. These four forms count as one campaign encounter. The [pedestal greeting](#a-greeting-at-the-master-sword) happens later with the companion already in the party.
+
+#### A greeting at the Master Sword
+
+After Linkle changes age, Link used to start talking while the two heroes still overlapped. Watch the doorway behind them as the camera moves in. Now Link takes a few steps clear of Linkle before he speaks. Select either clip to see the full line.
+
+| Linkle | Before | After |
+| --- | --- | --- |
+| Pulls the sword | [![Link’s cap obscures adult Linkle as the greeting begins](tesseract-milestone3/Gameplay/pedestal-adult-before.webp)](tesseract-milestone3/Stills/pedestal-adult-before.jpg) | [![Link walks clear and speaks on the left of adult Linkle](tesseract-milestone3/Gameplay/pedestal-adult-after.webp)](tesseract-milestone3/Stills/pedestal-adult-after.jpg) |
+| Returns the sword | [![The camera looks up between the two children](tesseract-milestone3/Gameplay/pedestal-young-before.webp)](tesseract-milestone3/Stills/pedestal-young-before.jpg) | [![Young Link stands between the sword and Linkle with room on both sides](tesseract-milestone3/Gameplay/pedestal-young-after.webp)](tesseract-milestone3/Stills/pedestal-young-after.jpg) |
+
+Each silent clip shows 4.56 seconds sampled every 240 milliseconds. These Windows comparisons used the same prepared saves on `d1fbe82ad` and `d01037672`, with the first sword sequence already complete and Link in Ally 1. The [greeting](../soh/soh/Enhancements/Tesseract/Story.cpp#L1071) waits until the heroes are at least 40 units apart. They still appear together briefly when the room loads.
+
+On the new build, one press of A at **Return** closed the line. Linkle [stayed an adult](tesseract-milestone3/Stills/pedestal-adult-dismissed.jpg) after pulling the sword and [stayed a child](tesseract-milestone3/Stills/pedestal-young-dismissed.jpg) after putting it back. Both pause saves retained the new age, Link in Ally 1 and the greeting flag. The same check also passed with Link leading and Linkle in Ally 2.
+
+| Link leads | At the Return prompt | After pressing A | Pause save |
+| --- | --- | --- | ---: |
+| Draws the sword | [Adult Linkle on the right](tesseract-milestone3/Stills/pedestal-ally-two-adult.jpg) | [Link stays an adult](tesseract-milestone3/Stills/pedestal-ally-two-dismissed-adult.jpg) | 89,234 bytes |
+| Returns the sword | [The sword between them](tesseract-milestone3/Stills/pedestal-ally-two-young.jpg) | [Link stays a child](tesseract-milestone3/Stills/pedestal-ally-two-dismissed-young.jpg) | 89,247 bytes |
+
+The four checks cover one conversation. On the child side, the hilt still covers part of Link’s face from this angle.
 
 #### Sheik, Sahra and the route signs
 
@@ -2548,11 +2572,13 @@ This was a prepared Classic visit to the fourth layer on Windows `d1fbe82ad` wit
 
 [Young Link stands between the pillars](tesseract-milestone3/Stills/classic-1312tomb-108.jpg) in the Royal Family’s Tomb. The [prompt appears](tesseract-milestone3/Stills/classic-1312tomb-110.jpg) while his face, tunic and boots are still visible. The prepared Classic visit on Windows `d1fbe82ad` ended before the response. The donor stayed unchanged.
 
-A check of the original camera paths, room geometry and actor cues accounts for 18 more catalog entries. None has a verified pair of views.
+In the Temple of Time, **Disable Black Bar Letterboxes** reveals [Link’s green cap, blond hair and sword hilt](tesseract-milestone3/Stills/classic-1351arch-37.jpg) at the lower right as the camera pans over the stones. [Navi crosses in front of his hair](tesseract-milestone3/Stills/classic-1351arch-54.jpg) just before the close-up. These frames establish his presence only. His face and stance are outside the picture. The prepared layer 8 visit on Windows `d01037672` left the save unchanged.
+
+A check of the original camera paths, room geometry and actor cues accounts for 17 more catalog entries. None has a verified pair of views.
 
 | Area | Entries | What prevents a view |
 | --- | ---: | --- |
-| Temple of Time | 2 | The layer 4 effect stays outside the picture during its cue. On layer 8 the player stays below the lower bar or behind the camera until the scene changes. |
+| Temple of Time | 1 | The layer 4 effect stays outside the picture during its cue. |
 | Castle Courtyard | 2 | On layer 4 the wall and sill hide the second guard. On layer 6 Zelda stays behind the camera. |
 | Kakariko | 6 | Three player starts face outside the shot. A guard is too distant or behind the roof. One resident stays below the frame and the other is behind the building. |
 | Graveyard and Zora’s Fountain | 2 | The scenery blocks the camera’s view of the player on layers 5 and 6 respectively. |
@@ -2596,6 +2622,20 @@ Two more prepared visits began in the throne room with the armor fight already c
 
 The game [selects a layer at entry](../soh/src/code/z_play.c#L452) and [uses it for the next room](../soh/soh/z_scene_otr.cpp#L348). Each opening has its own room 3 actor list. The four ordinary visits share a third list. Together these six views cover three placements. The [title sequence](../soh/src/code/z_demo.c#L1185) has no credit.
 
+#### Gold Skulltulas in daylight
+
+Ship’s [Nighttime GS Always Spawn](../soh/soh/SohGui/SohMenuEnhancements.cpp#L252) option let us see five Gold Skulltulas on the daytime maps. These maps already list each spider. The [actor normally shrinks out of sight](../soh/src/overlays/actors/ovl_En_Sw/z_en_sw.c#L556) in daylight. None of these five age and room combinations uses the [extra spawns for other locations](../soh/soh/Enhancements/QoL/DaytimeGS.cpp#L29).
+
+| Daytime visit | First view | Second view |
+| --- | --- | --- |
+| Young Link in Kokiri Forest | [Between two roots](tesseract-milestone3/Stills/classic-1348rootday-10.jpg) | [Turning on the trunk](tesseract-milestone3/Stills/classic-1348rootday-21.jpg) |
+| Adult Link in Sacred Forest Meadow | [Above the maze](tesseract-milestone3/Stills/classic-1348hedgeday-4.jpg) | [Legs against the moss](tesseract-milestone3/Stills/classic-1348hedgeday-6.jpg) |
+| Adult Link in the Lost Woods | [Spikes and striped legs](tesseract-milestone3/Stills/classic-1348woodsday-17.jpg) | [Turning on the ledge](tesseract-milestone3/Stills/classic-1348woodsday-29.jpg) |
+| Adult Link in Zora’s Domain | [Beside the diving ledge](tesseract-milestone3/Stills/classic-1349diveday-10.jpg) | [Side view](tesseract-milestone3/Stills/classic-1349diveday-17.jpg) |
+| Adult Link at Zora’s Fountain | [Above the post](tesseract-milestone3/Stills/classic-1349peakday-0.jpg) | [Looking up at the shell](tesseract-milestone3/Stills/classic-1349peakday-4.jpg) |
+
+Five prepared Classic saves on Windows `d01037672` used Farore’s Wind to reach the spots at noon. Each save stayed byte-for-byte unchanged. The five spiders already have night views, so these add five contexts and zero placements. Excluding these five and [the Temple view with letterboxing disabled](#what-the-classic-camera-can-show) leaves 1,985 of 2,540.
+
 #### Which Classic appearances remain
 
 The Windows review checks each combination of scene, layer, room and actor or player start against the NTSC 1.2 catalog. One placement can occur in more than one context. The catalog also lists controllers without a visible model, alternate layers that reuse the same actors and characters the game removes on entry. Those rows stay in the total and get no visual credit.
@@ -2605,20 +2645,20 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 | Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 251 | 38 | 0 |
 | Inside Ganon’s Castle | 161 | 56 | 105 | 0 |
 | Interiors and Market, scenes 27–57 | 438 | 317 | 121 | 0 |
-| Tomb through Ranch buildings, scenes 65–76 | 327 | 230 | 86 | 11 |
+| Tomb through Ranch buildings, scenes 65–76 | 327 | 231 | 85 | 11 |
 | Ganon’s arena | 148 | 89 | 59 | 0 |
-| Field through Fortress, scenes 81–93 | 356 | 295 | 60 | 1 |
+| Field through Fortress, scenes 81–93 | 356 | 300 | 55 | 1 |
 | Castle grounds through Ranch, scenes 95–100 | 371 | 297 | 74 | 0 |
 | All other scenes | 450 | 450 | 0 | 0 |
-| **Total** | **2,540** | **1,985** | **543** | **12** |
+| **Total** | **2,540** | **1,991** | **537** | **12** |
 
 The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
 
 * In the five dungeon scenes, 30 repeated placements, six age exclusions, a removed Ice Cavern effect and the title sequence account for 38. Both alternate throne room openings now have views of [Twinrova after the merge](#twinrova-after-the-merge).
 * Inside Ganon’s Castle, seven alternate layers each repeat seven barriers, six Sages, one fairy and one player start. Breaking the seal runs [the script in the current room](../soh/src/overlays/actors/ovl_Demo_Kekkai/z_demo_kekkai.c#L247). It supplies no second set of 105 views.
-* The Market and interiors have 74 age restrictions, 23 time restrictions, four invalid rotations and 20 repeated Market placements. The next group has four [camera restrictions](#what-the-classic-camera-can-show) and 11 lesson views still to check.
+* The Market and interiors have 74 age restrictions, 23 time restrictions, four invalid rotations and 20 repeated Market placements. The next group has three [camera restrictions](#what-the-classic-camera-can-show) and 11 lesson views still to check.
 * The arena excludes 44 tower placements during ordinary play. On the collapse layer, eleven rubble actors fail the layer check and four have unsupported types.
-* In scenes 81–93, 13 ordinary placements have no visible model or suitable clock, 18 fall beyond the available alternate headers and 16 starts or actors are hidden or missing. Another 13 have no clear camera angle or necessary cue. The stationary owl during the Colossus lesson remains open. The Colossus effect without a draw routine is already in the preceding group.
+* In scenes 81–93, eight ordinary placements have no visible model, 18 fall beyond the available alternate headers and 16 starts or actors are hidden or missing. Another 13 have no clear camera angle or necessary cue. The stationary owl during the Colossus lesson remains open. The Colossus effect without a draw routine is already in the preceding group.
 * In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. The Trail camera also leaves the player out of view. [Ingo’s reaction to losing the race](#ingo-after-the-race) completes the visible entries in this group.
 
 #### Four entrances without landing points
@@ -3069,7 +3109,7 @@ Another 136 unobserved entries reuse the base scene and room data through [alter
 
 #### Clocks, shop doors and cutscene cues
 
-These **32 additional contexts** remain in the original catalog. The first 21 lack a visible actor in the indicated setup. The last 11 lack an ordinary route into the shop for that age or hour. [Prepared indoor starts](#behind-the-closed-shop-doors) now show all eleven. Count those views once in the visual totals while retaining the access restrictions. Each row below is separate from the earlier 410 exclusions.
+These **32 additional contexts** remain in the original catalog. With default settings the first 21 lack a visible actor in the indicated setup. The [daylight option](#gold-skulltulas-in-daylight) now accounts for five of those views. The last 11 lack an ordinary route into the shop for that age or hour. [Prepared indoor starts](#behind-the-closed-shop-doors) now show all eleven. Count those views once in the visual totals while retaining the access restrictions. Each row below is separate from the earlier 410 exclusions.
 
 | Location | Contexts | What prevents a view |
 | --- | ---: | --- |
@@ -3251,7 +3291,7 @@ The movement pass covers all 46 companions and both playable leads through the 1
 | 4 · Walk and run | 00f, 00g and 00k show flat ground, a slope, turns, stops, rolls and hovering. [All four leads swam to shore](#back-to-shore-at-lake-hylia). Followers stopped at swim depth and returned on land. [Both adult leads rode Epona](#riding-in-hyrule-field) with Ruto and the Guard active. Both companions left the view at mounting and returned on foot after dismounting. |
 | 5 · Idle and combat stance | Compare the travelling party in 00g with the braced stances and recoveries in 00e and 00h. The shield and sword changes are in 00i. |
 | 6 · Attacks and gestures | 00e, 00h and 00j cover melee, ranged and magic actions. The hammer follows through and the Guard brings the spear forward. The pond owner’s [Basic cast and Bait Hook](tesseract-milestone3/00za-Hook-and-tether.mp4) each earned 12 Power and 2 XP. The rooted target broke apart before a pull could be seen. |
-| 7 · Transitions and equipment | Both age changes passed at the pedestal. 00i shows the two ranch ages, both Linkle shields, the Link comparison and the younger court companions. The [earlier wardrobe checks](tesseract-plan-2.md#windows-and-linux-verification-so-far) remain the reference for individual accessories. |
+| 7 · Transitions and equipment | Both age changes passed at the [pedestal](#a-greeting-at-the-master-sword). 00i shows the two ranch ages, both Linkle shields, the Link comparison and the younger court companions. The [earlier wardrobe checks](tesseract-plan-2.md#windows-and-linux-verification-so-far) remain the reference for individual accessories. |
 | 8 · Group integration | Windows and Linux both passed movement, autonomous combat and save checks. The shop and lab checks used Classic mode. See [the build results](#checks-on-the-movement-build) for details. |
 | 9 · Evidence and handoff | Seven new silent reels and 58 additional screenshots accompany the original studies. The gallery pairs the carpenters and Guard at comparable angles. The [exceptions](#technical-scope-and-milestone-4) remain visible for later review. Publication is a separate decision. |
 
@@ -3305,4 +3345,4 @@ At review, settle which dungeon bosses and affixes are compatible with scripted 
 
 Carry forward the [remaining observations](../TESSERACT-ETA.md) when relevant. These include Pierre’s redirect, Rauru’s first contact on resume, simultaneous potion windups, Fado’s route, owl attachment visibility, audible speech, the earlier bow stall and Shared Torch claim 88. Hardware controller testing is deferred.
 
-**Still in Milestone 3** · The [Classic catalog](#which-classic-appearances-remain) separates unresolved views from documented limits. In the party review, the [Goron transitions and crossings](#what-the-retakes-show) now have follow-up footage. Rauru’s [turn on the slope](tesseract-milestone3/09i-On-the-incline.mp4#t=46) shows the robe swinging as one piece. His model has no separate feet. [Granny, the Scientist and the Poe Collector](#equipment-during-attacks) cast with a Channeling Rod equipped. None draws a separate rod. The native Talk camera can crowd the two heroes together at the pedestal in the child-to-adult greeting. The text stays legible and dismisses normally. Intentional seated scenes stay as staged.
+**Still in Milestone 3** · The [Classic catalog](#which-classic-appearances-remain) separates unresolved views from documented limits. In the party review, the [Goron transitions and crossings](#what-the-retakes-show) now have follow-up footage. Rauru’s [turn on the slope](tesseract-milestone3/09i-On-the-incline.mp4#t=46) shows the robe swinging as one piece. His model has no separate feet. [Granny, the Scientist and the Poe Collector](#equipment-during-attacks) cast with a Channeling Rod equipped. None draws a separate rod. At the pedestal, [both greetings](#a-greeting-at-the-master-sword) now wait for the heroes to separate. Intentional seated scenes stay as staged.

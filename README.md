@@ -12,7 +12,7 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 
 <br clear="right">
 
-### Milestone 3 progress · January 1, 2027
+### Milestone 3 progress · January 2, 2027
 
 | Visual review | Verified | Coverage |
 | --- | ---: | ---: |
@@ -24,16 +24,16 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 | Additional loadouts in motion and after saving | 840/840 | 100% |
 | Legal pairs of equipment slots | 12,333/12,333 | 100% |
 | Distinct campaign appearances | 212/212 | 100% |
-| Classic story contexts | 1,985/2,540 | 78.15% |
-| Classic placements seen | 936/1,091 | 85.79% |
+| Classic story contexts | 1,991/2,540 | 78.39% |
+| Classic placements seen | 937/1,091 | 85.88% |
 
-**[Milestone 3 preview · v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.22/Ocarina-of-Tesseract-v0.0.0.22-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.22/Ocarina-of-Tesseract-v0.0.0.22-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.23](https://github.com/McVaxius/oot/releases/tag/v0.0.0.23)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.23/Ocarina-of-Tesseract-v0.0.0.23-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.23/Ocarina-of-Tesseract-v0.0.0.23-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
-**New in this preview** · A [Jabu-Jabu room fix](docs/tesseract-plan-3.md#across-the-channel-in-jabu-jabu) lets Link reach the doorway opposite Ruto without crashing in a prepared Classic scene.
+**New in this preview** · After an age change at the Master Sword, the other hero walks clear before speaking. [Compare both greetings before and after the fix](docs/tesseract-plan-3.md#a-greeting-at-the-master-sword).
 
-**Since v0.0.0.22** · [Compare all four introductions at the Temple of Time](docs/tesseract-plan-3.md#meeting-the-opposite-hero-at-both-ages) (last recruit spoilers). [Watch Link and Linkle dismount and rejoin the party](#riding-with-a-party). The Classic review added 38 views. [Twinrova after the merge](docs/tesseract-plan-3.md#twinrova-after-the-merge) now covers six views across three placements, including both throne room openings. See [Ingo after the race](docs/tesseract-plan-3.md#ingo-after-the-race) and [both bridge finishes and Meadow skies](docs/tesseract-plan-3.md#the-runner-and-the-meadow-sky). [Ruto upstairs and young Link in the Tomb](docs/tesseract-plan-3.md#ruto-above-the-channel) join the [Temple rain, Ranch horses and armor](docs/tesseract-plan-3.md#blue-rain-and-the-edge-of-the-armor), [Medigoron and the Ruby](docs/tesseract-plan-3.md#medigoron-and-the-gorons-ruby) and [the six seals](docs/tesseract-plan-3.md#young-link-at-the-six-seals). [All remaining appearances](docs/tesseract-plan-3.md#which-classic-appearances-remain).
+**New footage** · [Compare all four introductions at the Temple of Time](docs/tesseract-plan-3.md#meeting-the-opposite-hero-at-both-ages) (last recruit spoilers). [Watch Link and Linkle dismount and rejoin the party](#riding-with-a-party). The Classic review added 44 views since v0.0.0.22, including [Link at the edge of the altar shot](docs/tesseract-plan-3.md#what-the-classic-camera-can-show). Five show [Gold Skulltulas by day](docs/tesseract-plan-3.md#gold-skulltulas-in-daylight) with **Nighttime GS Always Spawn** enabled. [Twinrova after the merge](docs/tesseract-plan-3.md#twinrova-after-the-merge) now covers six views across three placements, including both throne room openings. See [Ingo after the race](docs/tesseract-plan-3.md#ingo-after-the-race) and [both bridge finishes and Meadow skies](docs/tesseract-plan-3.md#the-runner-and-the-meadow-sky). [Ruto upstairs and young Link in the Tomb](docs/tesseract-plan-3.md#ruto-above-the-channel) join the [Temple rain, Ranch horses and armor](docs/tesseract-plan-3.md#blue-rain-and-the-edge-of-the-armor), [Medigoron and the Ruby](docs/tesseract-plan-3.md#medigoron-and-the-gorons-ruby) and [the six seals](docs/tesseract-plan-3.md#young-link-at-the-six-seals). [All remaining appearances](docs/tesseract-plan-3.md#which-classic-appearances-remain).
 
-**Still in review** · [Compare the party retakes](docs/tesseract-plan-3.md#what-the-retakes-show), including all five Gorons standing up with their weapons and six followers clearing the Temple pillar. Of 555 unseen Classic contexts, 543 have documented limits on visibility or access. The remaining 12 are tied to song lessons. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. All 42 forms that can equip hand items have a combat example with one equipped. The other 17 take gear in other slots. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+**Still in review** · [Compare the party retakes](docs/tesseract-plan-3.md#what-the-retakes-show), including all five Gorons standing up with their weapons and six followers clearing the Temple pillar. Of 549 unseen Classic contexts, 537 have documented limits on visibility or access. The remaining 12 are tied to song lessons. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. All 42 forms that can equip hand items have a combat example with one equipped. The other 17 take gear in other slots. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
 
 [Latest findings](TESSERACT-ETA.md) · [Ruto across the channel](docs/tesseract-plan-3.md#across-the-channel-in-jabu-jabu) · [13 new Classic views](docs/tesseract-plan-3.md#from-the-torch-floor-to-the-rope-bridge) · [25 more Classic views](docs/tesseract-plan-3.md#two-sides-of-the-castle-gate) · [19 new Classic views](docs/tesseract-plan-3.md#from-the-throne-room-to-the-title-screen) · [Sheik on the crater bridge](docs/tesseract-plan-3.md#sheik-on-the-crater-bridge) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Weapons in motion](docs/tesseract-plan-3.md#when-the-bow-replaces-the-blade) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Sheik by day and night](docs/tesseract-plan-3.md#sheik-at-the-bridge-and-in-the-meadow) · [The carpet merchant](docs/tesseract-plan-3.md#the-carpet-merchants-greeting)
 
@@ -277,8 +277,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.22/Ocarina-of-Tesseract-v0.0.0.22-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.22/Ocarina-of-Tesseract-v0.0.0.22-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.22-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.23/Ocarina-of-Tesseract-v0.0.0.23-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.23/Ocarina-of-Tesseract-v0.0.0.23-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.23-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 
