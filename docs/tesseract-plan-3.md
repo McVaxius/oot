@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 2, 2027.** [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) bring the total to 44 new Classic views since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 2, 2027.** [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [Malon’s prize cow at both ages](#the-cow-in-both-time-periods), [two more Kokiri during Navi’s flight](#two-kokiri-during-navis-flight), [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) bring the total to 48 new Classic views since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
 
 [Preview v0.0.0.23](https://github.com/McVaxius/oot/releases/tag/v0.0.0.23) gives the other hero time to walk clear before [the greeting at the Master Sword](#a-greeting-at-the-master-sword). Watch the two age changes with Linkle in the lead and check the reverse pairing in the stills. [See progress by category](../TESSERACT-ETA.md).
 
@@ -2568,13 +2568,35 @@ Adult Link crossed the lower pool and rode the moving platform up to the north d
 
 This was a prepared Classic visit to the fourth layer on Windows `d1fbe82ad` with rooms 1, 2, 3 and 6 marked clear. The sighting belongs to room 2, apart from [the earlier view downstairs](#across-the-channel-in-jabu-jabu). It establishes neither normal story progression with adult Link nor a conversation with Ruto. The 23,399-byte test save was unchanged on exit.
 
+#### The cow in both time periods
+
+At the doorway to Link’s house, look left for the spotted flank. Walk toward the table and the cow’s head comes into view beside young Link. Ship’s [**Link’s Cow in Both Time Periods**](../soh/soh/SohGui/SohMenuEnhancements.cpp#L395) shares Malon’s race reward across ages.
+
+| Prepared arrival | Doorway | Beside the table |
+| --- | --- | --- |
+| Noon | [Young Link by the curtain](tesseract-milestone3/Stills/classic-1358cowday-1.jpg) | [Horns and muzzle](tesseract-milestone3/Stills/classic-1358cowday-34.jpg) |
+| Midnight | [Spotted flank on the left](tesseract-milestone3/Stills/classic-1358cownight-5.jpg) | [Eye patch beside Link’s cap](tesseract-milestone3/Stills/classic-1358cownight-27.jpg) |
+
+Both Classic visits on Windows `d01037672` started with the reward flag set and left the saves unchanged. The [arrival clock selects the layer](../soh/src/code/z_play.c#L441) even though the indoor light looks the same. These views check the reward’s presence. The [adult visit](tesseract-milestone3/Stills/classic-ranch-homeadult-129-10.jpg) already covers this placement.
+
+#### Two Kokiri during Navi’s flight
+
+Follow the fairies in the opening camera sweep on Windows `d01037672`. In the earlier recording, [a glow in the exit tunnel](tesseract-milestone3/Stills/classic-1062fairy-137.jpg) was the only clue to the boy standing there. The new views show him and the boy at the Twins’ House.
+
+| Look for | First view | Second view |
+| --- | --- | --- |
+| The boy at the foot of the Twins’ House ramp | [Beside the plants](tesseract-milestone3/Stills/classic-1352children-239.jpg) | [In front of the sign](tesseract-milestone3/Stills/classic-1352children-245.jpg) |
+| The boy guarding the forest exit | [In the round tunnel to the right of the girl](tesseract-milestone3/Stills/classic-1353exit-1.jpg) | [Still guarding the path as the camera swings back](tesseract-milestone3/Stills/classic-1353exit-40.jpg) |
+
+These two prepared visits used Ship’s **Increase Actor Draw Distance** at 5×, **Disable Kokiri Fade**, **Widescreen Actor Culling** and **Disable Black Bar Letterboxes**. The first window was 1920 × 450 and the second was 1920 × 900. Both saves stayed unchanged. The same options left the [six missing model entries](#missing-models-and-scene-conditions) on layers 8 and 9 unresolved. In Kakariko the roof still blocks the gate guard during the eruption.
+
 #### What the Classic camera can show
 
 [Young Link stands between the pillars](tesseract-milestone3/Stills/classic-1312tomb-108.jpg) in the Royal Family’s Tomb. The [prompt appears](tesseract-milestone3/Stills/classic-1312tomb-110.jpg) while his face, tunic and boots are still visible. The prepared Classic visit on Windows `d1fbe82ad` ended before the response. The donor stayed unchanged.
 
 In the Temple of Time, **Disable Black Bar Letterboxes** reveals [Link’s green cap, blond hair and sword hilt](tesseract-milestone3/Stills/classic-1351arch-37.jpg) at the lower right as the camera pans over the stones. [Navi crosses in front of his hair](tesseract-milestone3/Stills/classic-1351arch-54.jpg) just before the close-up. These frames establish his presence only. His face and stance are outside the picture. The prepared layer 8 visit on Windows `d01037672` left the save unchanged.
 
-A check of the original camera paths, room geometry and actor cues accounts for 17 more catalog entries. None has a verified pair of views.
+A check of the original camera paths, room geometry and actor cues accounts for 15 more catalog entries. None has a verified pair of views.
 
 | Area | Entries | What prevents a view |
 | --- | ---: | --- |
@@ -2582,7 +2604,6 @@ A check of the original camera paths, room geometry and actor cues accounts for 
 | Castle Courtyard | 2 | On layer 4 the wall and sill hide the second guard. On layer 6 Zelda stays behind the camera. |
 | Kakariko | 6 | Three player starts face outside the shot. A guard is too distant or behind the roof. One resident stays below the frame and the other is behind the building. |
 | Graveyard and Zora’s Fountain | 2 | The scenery blocks the camera’s view of the player on layers 5 and 6 respectively. |
-| Kokiri Forest | 2 | One Kokiri stays beyond the distance at which the model appears. The other is outside the frame during the visible interval. |
 | Sacred Forest Meadow and Gerudo Valley | 2 | The Meadow sequence lacks the cue for Sheik. The fifth Valley rock never receives a movement cue and stays off camera. |
 | Gerudo Fortress | 1 | Even the wider frame misses the horse on layer 5. |
 | Death Mountain Trail | 1 | The camera stays on the canyon. The scene changes before the player gets a visible cue or control. |
@@ -2634,7 +2655,7 @@ Ship’s [Nighttime GS Always Spawn](../soh/soh/SohGui/SohMenuEnhancements.cpp#L
 | Adult Link in Zora’s Domain | [Beside the diving ledge](tesseract-milestone3/Stills/classic-1349diveday-10.jpg) | [Side view](tesseract-milestone3/Stills/classic-1349diveday-17.jpg) |
 | Adult Link at Zora’s Fountain | [Above the post](tesseract-milestone3/Stills/classic-1349peakday-0.jpg) | [Looking up at the shell](tesseract-milestone3/Stills/classic-1349peakday-4.jpg) |
 
-Five prepared Classic saves on Windows `d01037672` used Farore’s Wind to reach the spots at noon. Each save stayed byte-for-byte unchanged. The five spiders already have night views, so these add five contexts and zero placements. Excluding these five and [the Temple view with letterboxing disabled](#what-the-classic-camera-can-show) leaves 1,985 of 2,540.
+Five prepared Classic saves on Windows `d01037672` used Farore’s Wind to reach the spots at noon. Each save stayed byte-for-byte unchanged. The five spiders already have night views, so these add five contexts and zero placements. Ten views use optional Ship settings. Excluding these five, [the Temple view with letterboxing disabled](#what-the-classic-camera-can-show), [two longer views in Kokiri Forest](#two-kokiri-during-navis-flight) and [two visits to the cow](#the-cow-in-both-time-periods) leaves 1,985 of 2,540.
 
 #### Which Classic appearances remain
 
@@ -2644,21 +2665,21 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 | --- | ---: | ---: | ---: | ---: |
 | Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 251 | 38 | 0 |
 | Inside Ganon’s Castle | 161 | 56 | 105 | 0 |
-| Interiors and Market, scenes 27–57 | 438 | 317 | 121 | 0 |
+| Interiors and Market, scenes 27–57 | 438 | 319 | 119 | 0 |
 | Tomb through Ranch buildings, scenes 65–76 | 327 | 231 | 85 | 11 |
 | Ganon’s arena | 148 | 89 | 59 | 0 |
-| Field through Fortress, scenes 81–93 | 356 | 300 | 55 | 1 |
+| Field through Fortress, scenes 81–93 | 356 | 302 | 53 | 1 |
 | Castle grounds through Ranch, scenes 95–100 | 371 | 297 | 74 | 0 |
 | All other scenes | 450 | 450 | 0 | 0 |
-| **Total** | **2,540** | **1,991** | **537** | **12** |
+| **Total** | **2,540** | **1,995** | **533** | **12** |
 
 The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
 
 * In the five dungeon scenes, 30 repeated placements, six age exclusions, a removed Ice Cavern effect and the title sequence account for 38. Both alternate throne room openings now have views of [Twinrova after the merge](#twinrova-after-the-merge).
 * Inside Ganon’s Castle, seven alternate layers each repeat seven barriers, six Sages, one fairy and one player start. Breaking the seal runs [the script in the current room](../soh/src/overlays/actors/ovl_Demo_Kekkai/z_demo_kekkai.c#L247). It supplies no second set of 105 views.
-* The Market and interiors have 74 age restrictions, 23 time restrictions, four invalid rotations and 20 repeated Market placements. The next group has three [camera restrictions](#what-the-classic-camera-can-show) and 11 lesson views still to check.
+* The Market and interiors have 72 age restrictions, 23 time restrictions, four invalid rotations and 20 repeated Market placements. The next group has three [camera restrictions](#what-the-classic-camera-can-show) and 11 lesson views still to check.
 * The arena excludes 44 tower placements during ordinary play. On the collapse layer, eleven rubble actors fail the layer check and four have unsupported types.
-* In scenes 81–93, eight ordinary placements have no visible model, 18 fall beyond the available alternate headers and 16 starts or actors are hidden or missing. Another 13 have no clear camera angle or necessary cue. The stationary owl during the Colossus lesson remains open. The Colossus effect without a draw routine is already in the preceding group.
+* In scenes 81–93, eight ordinary placements have no visible model, 18 fall beyond the available alternate headers and 16 starts or actors are hidden or missing. Another 11 have no clear camera angle or necessary cue. The stationary owl during the Colossus lesson remains open. The Colossus effect without a draw routine is already in the preceding group.
 * In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. The Trail camera also leaves the player out of view. [Ingo’s reaction to losing the race](#ingo-after-the-race) completes the visible entries in this group.
 
 #### Four entrances without landing points
@@ -3109,13 +3130,13 @@ Another 136 unobserved entries reuse the base scene and room data through [alter
 
 #### Clocks, shop doors and cutscene cues
 
-These **32 additional contexts** remain in the original catalog. With default settings the first 21 lack a visible actor in the indicated setup. The [daylight option](#gold-skulltulas-in-daylight) now accounts for five of those views. The last 11 lack an ordinary route into the shop for that age or hour. [Prepared indoor starts](#behind-the-closed-shop-doors) now show all eleven. Count those views once in the visual totals while retaining the access restrictions. Each row below is separate from the earlier 410 exclusions.
+These **32 additional contexts** remain in the original catalog. With default settings the first 21 lack a visible actor in the indicated setup. The [daylight option](#gold-skulltulas-in-daylight) now accounts for five of those views and [sharing the cow across ages](#the-cow-in-both-time-periods) adds two. The last 11 lack an ordinary route into the shop for that age or hour. [Prepared indoor starts](#behind-the-closed-shop-doors) now show all eleven. Count those views once in the visual totals while retaining the access restrictions. Each row below is separate from the earlier 410 exclusions.
 
 | Location | Contexts | What prevents a view |
 | --- | ---: | --- |
 | Gold Skulltulas on stopped clocks | 5 | The [spider shrinks out of sight by day](../soh/src/overlays/actors/ovl_En_Sw/z_en_sw.c#L543). Changing to night with Sun’s Song reloads the scene on another layer. The affected room/index pairs are Kokiri Forest 0/30 on layer 0, then Sacred Forest Meadow 0/14, Zora’s Domain 1/7, Zora’s Fountain 0/47 and Lost Woods 6/1 on layer 2. |
 | Bazaar Goron | 2 | The [Goron initializer](../soh/src/overlays/actors/ovl_En_Go2/z_en_go2.c#L1580) removes room 0 index 2 on both adult layers. The earlier age check covered the other customer at index 3. |
-| Link’s house | 2 | The [cow from Malon’s race](../soh/src/overlays/actors/ovl_En_Cow/z_en_cow.c#L123) appears only for an adult who has won the race. Room 0 index 1 is absent on child layers 0 and 1. |
+| Link’s house | 2 | By default the [cow from Malon’s race](../soh/src/overlays/actors/ovl_En_Cow/z_en_cow.c#L123) appears only for an adult who has won the race. The [optional setting](../soh/soh/Enhancements/TimeSavers/timesaver_hook_handlers.cpp#L676) also shows room 0 index 1 on child layers 0 and 1. |
 | Chamber of the Sages | 4 | Layer 5 supplies cues for Rauru and Link. Saria, Darunia, Ruto and the light at room 0 indices 0, 1, 3 and 4 remain hidden. The layer 6 player already counts among the mode-zero starts. |
 | Spirit Temple boss introduction | 8 | Layer 4 omits the [armor cues](../soh/src/overlays/actors/ovl_Demo_Ik/z_demo_ik.c#L359) and Nabooru’s appearance in room 1, indices 8–15. Layer 5 uses different cues. The [edge of the back plate](tesseract-milestone3/Stills/classic-897split-31.jpg) is visible there. |
 | Market interiors | 11 | The ruins have no usable doors to five shops on either adult layer. These are the Bombchu Shop, Happy Mask Shop and Market Potion Shop (index 0), Bowling Alley (1) and Treasure Chest Game (2), all in room 0. The child daytime door to the Treasure Chest Game is [closed](../soh/src/overlays/actors/ovl_En_Door/z_en_door.c#L150). |
