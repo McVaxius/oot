@@ -1,6 +1,10 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 2, 2027.** [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [The stable and guest house](#when-the-clock-changes-during-entry), [Link above Kakariko](#at-the-edges-of-the-picture), [Ingo in the stable and upstairs](#ingo-on-the-day-and-night-shifts), [Darunia at night](#darunia-at-night), [young Link in the Temple memory](#young-link-in-the-temple-memory), [Malon’s prize cow at both ages](#the-cow-in-both-time-periods), [two more Kokiri during Navi’s flight](#two-kokiri-during-navis-flight), [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) bring the total to 79 new Classic views since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 2, 2027.** [See beyond the opening camera](#beyond-the-opening-camera) in the courtyard, Temple and Kakariko. [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [The stable and guest house](#when-the-clock-changes-during-entry), [Link above Kakariko](#at-the-edges-of-the-picture), [Ingo in the stable and upstairs](#ingo-on-the-day-and-night-shifts), [Darunia at night](#darunia-at-night), [young Link in the Temple memory](#young-link-in-the-temple-memory), [Malon’s prize cow at both ages](#the-cow-in-both-time-periods), [two more Kokiri during Navi’s flight](#two-kokiri-during-navis-flight), [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) are among the 115 Classic views added since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+
+[Preview v0.0.0.25](https://github.com/McVaxius/oot/releases/tag/v0.0.0.25) fixes a crash and a gray screen when [leaving Zelda’s memory early](#leaving-zeldas-memory-early) with the developer shortcut. Since v0.0.0.24 the review added 64 Classic views across 38 more placements. [See progress by category](../TESSERACT-ETA.md).
+
+[Build 53284739649](https://github.com/McVaxius/oot/actions/runs/53284739649) used `388e1322c` for the Windows x64 ZIP (40,159,226 bytes) and Linux x86-64 AppImage (43,828,416 bytes). In the Temple of Time, young Linkle walked with Granny and the Lakeside Scientist on Windows. Adult Linkle walked with the Scientist and the Poe Collector on Linux. Both parties kept their Channeling Rods. Fresh launches reopened the saves byte-for-byte unchanged (Windows 89,387 bytes, Linux 89,427 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
 
 [Preview v0.0.0.24](https://github.com/McVaxius/oot/releases/tag/v0.0.0.24) shows the Channeling Rod on Granny, the Lakeside Scientist and the Poe Collector. [Compare four casts](#channeling-rods-in-action) and [the same turn on the Trail](#channeling-rods-on-the-trail).
 
@@ -2633,7 +2637,7 @@ These two prepared visits used Ship’s **Increase Actor Draw Distance** at 5×,
 
 In the Temple of Time, **Disable Black Bar Letterboxes** reveals [Link’s green cap, blond hair and sword hilt](tesseract-milestone3/Stills/classic-1351arch-37.jpg) at the lower right as the camera pans over the stones. [Navi crosses in front of his hair](tesseract-milestone3/Stills/classic-1351arch-54.jpg) just before the close-up. These frames establish his presence only. His face and stance are outside the picture. The prepared layer 8 visit on Windows `d01037672` left the save unchanged.
 
-A check of the original camera paths, room geometry and actor cues accounts for 12 more catalog entries. Three others now have [paired views at the edges of the picture](#at-the-edges-of-the-picture).
+The original camera paths hide the following 12 subjects. [Walking through the same rooms after ending the camera sequence](#beyond-the-opening-camera) revealed several of them. The three [edge views](#at-the-edges-of-the-picture) used the original camera.
 
 | Area | Entries | What prevents a view |
 | --- | ---: | --- |
@@ -2644,7 +2648,7 @@ A check of the original camera paths, room geometry and actor cues accounts for 
 | Gerudo Fortress | 1 | Even the wider frame misses the horse on layer 5. |
 | Death Mountain Trail | 1 | The camera stays on the canyon. The scene changes before the player gets a visible cue or control. |
 
-The 11 remaining lesson views cover nine Temple of Time entries, Zelda in the courtyard and the stationary owl at the Desert Colossus. The built-in lesson skip omits the footage needed to verify them. The [owl in flight](tesseract-milestone3/Stills/classic-888harp-81.jpg) is a separate actor.
+All eleven lesson views now have pictures [beyond the opening camera](#beyond-the-opening-camera). The final one shows [green rays over the pedestal](tesseract-milestone3/Stills/classic-1429light-330.jpg). The [flying owl](tesseract-milestone3/Stills/classic-888harp-81.jpg) and the perched owl are separate actors.
 
 #### The runner and the Meadow sky
 
@@ -2741,6 +2745,36 @@ For the reverse check, each save started at midnight. Only the game processes us
 * **Temple of Time** · Look just to the right of [the dark opening](tesseract-milestone3/Stills/classic-1305rain-1.jpg), then at [the larger star above it](tesseract-milestone3/Stills/classic-1305rain-11.jpg). The [yellow-green light](../soh/src/overlays/actors/ovl_Demo_6K/z_demo_6k.c#L318) emits these four-point sparks during the opening warp. Only the sparks are visible. The center of the light is outside the shot. The original Windows `d1fbe82ad` recording also shows [blue rain](tesseract-milestone3/Stills/classic-1305rain-401.jpg) much later as Link returns the sword.
 * **Kakariko Village** · At the far left of [the sky](tesseract-milestone3/Stills/classic-1387well-14.jpg), look for the green tunic, white leggings and boots. [A small light](tesseract-milestone3/Stills/classic-1387well-18.jpg) appears above Link as he crosses the frame. The 2560 × 94 window on Windows `bae407201` stretches the image at this angle. It shows where Link appears on layer 8 but cannot establish body proportions.
 
+#### Leaving Zelda’s memory early
+
+Ship’s D-right developer shortcut could leave the Temple of Time gray and then crash the game. On the memory layer, the scene ended while Zelda’s actor still expected its next cue. The screen also kept the last full-screen fade. The fix checks for a live cue before using it and clears the fade when the shortcut ends the cutscene.
+
+| Before | After the cue check alone | After both changes |
+| --- | --- | --- |
+| [The message over a gray screen before the crash](tesseract-milestone3/Stills/classic-1419layer11-message.jpg) | [The game kept running behind the fade](tesseract-milestone3/Stills/classic-1420layer11-89.jpg) | [Link can walk through the mist](tesseract-milestone3/Stills/classic-1426layer11-78.jpg) |
+
+On Windows, the same prepared adult save went from [the memory](tesseract-milestone3/Stills/classic-1426layer11-2.jpg) to [the hall](tesseract-milestone3/Stills/classic-1426layer11-5.jpg), past [the three stones](tesseract-milestone3/Stills/classic-1426layer11-62.jpg) and up [the steps](tesseract-milestone3/Stills/classic-1426layer11-119.jpg). On this misty layer only a [faint diagonal boundary](tesseract-milestone3/Stills/classic-1426layer11-113.jpg) separates the warmer light from the blue haze. In a separate run without the shortcut, [Zelda’s message appeared](tesseract-milestone3/Stills/classic-1427memory-70.jpg) and [the camera moved to her profile](tesseract-milestone3/Stills/classic-1427memory-105.jpg). Both games closed normally and left their respective saves unchanged.
+
+#### Beyond the opening camera
+
+The owl on the stone ledge and the one in flight are separate actors. Look near the center of [the ledge above the Spirit Temple](tesseract-milestone3/Stills/classic-1414ridge-87.jpg). The [closer angle](tesseract-milestone3/Stills/classic-1414ridge-73.jpg) shows the ear tufts and tail against the rock. Compare [the spread wings over Sheik](tesseract-milestone3/Stills/classic-888harp-81.jpg).
+
+The Classic tests used Windows builds `bae407201` and `388e1322c`. In disposable saves, Ship’s [built-in control](../soh/src/code/z_demo.c#L1723) ended the opening camera sequence while keeping the same scene layer. That let Link turn around or walk to another room. The pictures establish that the actors were visible on those layers. They do not establish that the original camera shows them, or that a lesson was completed.
+
+| Visit | What to look for |
+| --- | --- |
+| Zelda’s Courtyard | [Above the stairs](tesseract-milestone3/Stills/classic-1396court-38.jpg) and [beside the window](tesseract-milestone3/Stills/classic-1396court-58.jpg) on layer 5. On layer 6, [turn away from Impa](tesseract-milestone3/Stills/classic-1413window-30.jpg) to see [Zelda beyond the flowers](tesseract-milestone3/Stills/classic-1413window-34.jpg). |
+| Temple of Time | The three stones reverse order between [the pedestal side](tesseract-milestone3/Stills/classic-1393hall-41.jpg) and [the front of the altar](tesseract-milestone3/Stills/classic-1393hall-83.jpg). With the door closed, a stone panel blocks [young Link](tesseract-milestone3/Stills/classic-1399doorfive-42.jpg) and [adult Link](tesseract-milestone3/Stills/classic-1394door-41.jpg) on their respective visits. |
+| Beside Sheik | Returning the sword on layer 6 raises [a blue ring](tesseract-milestone3/Stills/classic-1406sky-36.jpg) around the platform. Look for the [thin cyan rain](tesseract-milestone3/Stills/classic-1406sky-44.jpg) inside [the column](tesseract-milestone3/Stills/classic-1406sky-48.jpg). |
+| Kakariko | The [windmill](tesseract-milestone3/Stills/classic-1409gate-6.jpg) and [eruption](tesseract-milestone3/Stills/classic-1408village-28.jpg) visits put Link on the same path between the wooden gates. |
+| Other starts | Young Link approaches [the Graveyard gate](tesseract-milestone3/Stills/classic-1410grave-17.jpg), climbs [the steps at Zora’s Fountain](tesseract-milestone3/Stills/classic-1411pier-21.jpg) and appears [between the canyon walls](tesseract-milestone3/Stills/classic-1412path-5.jpg) on Death Mountain Trail. |
+| Kakariko residents | On the eruption visit, Link passed [the elder beside the stairs](tesseract-milestone3/Stills/classic-1416locals-194.jpg) and [a woman in blue by the upper door](tesseract-milestone3/Stills/classic-1416locals-488.jpg). |
+| Master Sword chamber | Light across the steps and the blue ring when returning the sword are visible on layers [8](tesseract-milestone3/Stills/classic-1415gate-130.jpg), [9](tesseract-milestone3/Stills/classic-1417layer9-207.jpg), [10](tesseract-milestone3/Stills/classic-1418layer10-90.jpg), [12](tesseract-milestone3/Stills/classic-1421layer12-225.jpg), [13](tesseract-milestone3/Stills/classic-1422layer13-124.jpg) and [14](tesseract-milestone3/Stills/classic-1423layer14-152.jpg). The sword is absent during [Zelda’s memory on layer 11](#leaving-zeldas-memory-early). |
+
+For the last view of Sheik’s lesson, the tester ended the camera sequence with D-right and used Ship’s D-left developer control to replay it with the gameplay camera. The top 240 pixels show [yellow-green rays](tesseract-milestone3/Stills/classic-1429light-330.jpg) and [stars above Navi](tesseract-milestone3/Stills/classic-1429light-350.jpg). This checks only the light effect. The test did not verify song input or completion.
+
+Two ordinary adult arrivals in the Temple kept the original camera. With [Sheik’s first meeting](../soh/src/overlays/actors/ovl_En_Xc/z_en_xc.c#L2191) pending, the roof fills the screen. Four-point sparks cross the opening at [noon](tesseract-milestone3/Stills/classic-1398sun-29.jpg) and [midnight](tesseract-milestone3/Stills/classic-1398night-26.jpg). As in the [first recording](#at-the-edges-of-the-picture), only the sparks are visible.
+
 #### Which Classic appearances remain
 
 The Windows review checks each combination of scene, layer, room and actor or player start against the NTSC 1.2 catalog. One placement can occur in more than one context. The catalog also lists controllers without a visible model, alternate layers that reuse the same actors and characters the game removes on entry. Those rows stay in the total and get no visual credit.
@@ -2750,21 +2784,21 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 | Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 251 | 38 | 0 |
 | Inside Ganon’s Castle | 161 | 56 | 105 | 0 |
 | Interiors and Market, scenes 27–57 | 438 | 342 | 96 | 0 |
-| Tomb through Ranch buildings, scenes 65–76 | 327 | 237 | 80 | 10 |
+| Tomb through Ranch buildings, scenes 65–76 | 327 | 265 | 62 | 0 |
 | Ganon’s arena | 148 | 89 | 59 | 0 |
-| Field through Fortress, scenes 81–93 | 356 | 304 | 51 | 1 |
-| Castle grounds through Ranch, scenes 95–100 | 371 | 297 | 74 | 0 |
+| Field through Fortress, scenes 81–93 | 356 | 311 | 45 | 0 |
+| Castle grounds through Ranch, scenes 95–100 | 371 | 298 | 73 | 0 |
 | All other scenes | 450 | 450 | 0 | 0 |
-| **Total** | **2,540** | **2,026** | **503** | **11** |
+| **Total** | **2,540** | **2,062** | **478** | **0** |
 
 The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
 
 * In the five dungeon scenes, 30 repeated placements, six age exclusions, a removed Ice Cavern effect and the title sequence account for 38. Both alternate throne room openings now have views of [Twinrova after the merge](#twinrova-after-the-merge).
 * Inside Ganon’s Castle, seven alternate layers each repeat seven barriers, six Sages, one fairy and one player start. Breaking the seal runs [the script in the current room](../soh/src/overlays/actors/ovl_Demo_Kekkai/z_demo_kekkai.c#L247). It supplies no second set of 105 views.
-* The Market and interiors have 72 age restrictions, four invalid rotations and 20 repeated Market placements. The next group has two [camera restrictions](#what-the-classic-camera-can-show) and 10 lesson views still to check.
+* The Market and interiors have 72 age restrictions, four invalid rotations and 20 repeated Market placements. The eleven lesson views now have evidence. [The courtyard window and the opposite room in the Temple](#beyond-the-opening-camera) are visible after leaving the original camera.
 * The arena excludes 44 tower placements during ordinary play. On the collapse layer, eleven rubble actors fail the layer check and four have unsupported types.
-* In scenes 81–93, eight ordinary placements have no visible model, 18 fall beyond the available alternate headers and 16 starts or actors are hidden or missing. Another nine have no clear camera angle or necessary cue. The stationary owl during the Colossus lesson remains open. The Colossus effect without a draw routine is already in the preceding group.
-* In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. The Trail camera also leaves the player out of view. [Ingo’s reaction to losing the race](#ingo-after-the-race) completes the visible entries in this group.
+* In scenes 81–93, the original scripts leave some characters behind scenery or without a cue. [The owl on the ledge, Kakariko residents and the village gates](#beyond-the-opening-camera) now have separate views. The Colossus effect without a draw routine still receives no credit.
+* In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. [Young Link on the canyon path](tesseract-milestone3/Stills/classic-1412path-16.jpg) is now visible.
 
 #### Four entrances without landing points
 
@@ -3207,7 +3241,7 @@ The original 2,540 contexts include placements the engine skips. We keep those e
 | Player starts with mode zero | 28 | The [player initializer](../soh/src/overlays/actors/ovl_player_actor/z_player.c#L11178) clears the draw function. These are 27 starts with parameter `00FF` and the Death Mountain Trail layer 7 start with `0006`. |
 | Child visits to Sheik | 4 | The [age checks](../soh/src/overlays/actors/ovl_En_Xc/z_en_xc.c#L353) remove Sheik in Ice Cavern room 7 index 1 and Temple of Time room 0 index 5, on layers 0 and 1. |
 | Ranch schedules | 11 | The [latest stable visits](#when-the-clock-changes-during-entry) show horses 4 and 7 on layers 0 and 2 and Malon 3 and Talon 8 on layer 3. [Time Sync](#ingo-on-the-day-and-night-shifts) showed Ingo 0 and 2 on stable layer 0, Ingo 1 on layer 1 and Ingo 3 and 4 upstairs on layer 2. |
-| Temple of Time, opposite room | 14 | The [hallway trigger](../soh/src/overlays/actors/ovl_En_Holl/z_en_holl.c#L222) follows the cutscene camera. These scripts leave before streaming room 1 index 1 on layer 5, room 0 indices 1 and 2 on layers 8–10 and 12–14, or room 0 index 0 on layer 11. |
+| Temple of Time, opposite room | 14 | The [hallway trigger](../soh/src/overlays/actors/ovl_En_Holl/z_en_holl.c#L222) follows the camera. The original scripts end before showing the door on layer 5 or the chamber on layers 8–14. [Walking after the camera ends](#beyond-the-opening-camera) now covers 14 of these 14 entries. |
 | Zelda on the first Light Arrows visit | 1 | Layer 12 supplies Sheik’s cue. [Zelda](../soh/src/overlays/actors/ovl_En_Zl2/z_en_zl2.c#L917) in room 1 index 3 needs a different cue and remains invisible. |
 
 Another 136 unobserved entries reuse the base scene and room data through [alternate header selection](../soh/soh/z_scene_otr.cpp#L337). They span Spirit Temple (30), Lon Lon Ranch (28), Market Day (20), Hyrule Castle (16), Zora’s Domain (11), Temple of Time (10), Death Mountain Trail (10), Hyrule Field (5), Shooting Gallery (4) and Zora’s Fountain (2). Together with the castle’s 105 rows, that makes 241 repeated placements. A different script can still change the view. Each needs its own evidence.

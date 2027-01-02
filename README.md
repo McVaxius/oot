@@ -14,7 +14,9 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 
 ### Milestone 3 progress · January 2, 2027
 
-**23 new Classic views** · Compare the [empty stalls](docs/tesseract-milestone3/Stills/classic-1371barnbefore-7.jpg) with [both horses](docs/tesseract-milestone3/Stills/classic-1380stable-7.jpg) on the same daytime layout. See [who appears when the clock changes](docs/tesseract-plan-3.md#when-the-clock-changes-during-entry) and [the fifth rock over Gerudo Valley](docs/tesseract-plan-3.md#at-the-edges-of-the-picture).
+**[Leaving Zelda’s memory early](docs/tesseract-plan-3.md#leaving-zeldas-memory-early)** · Ship’s developer shortcut now returns control to Link without leaving a gray screen. [Compare the interrupted scene and the normal conversation](docs/tesseract-plan-3.md#leaving-zeldas-memory-early).
+
+**36 new Classic views** · See [the stones from behind the altar](docs/tesseract-milestone3/Stills/classic-1393hall-41.jpg), [Zelda at the courtyard window](docs/tesseract-milestone3/Stills/classic-1396court-58.jpg) and [the owl above the Spirit Temple](docs/tesseract-milestone3/Stills/classic-1414ridge-87.jpg). [How we reached these views](docs/tesseract-plan-3.md#beyond-the-opening-camera) · [Earlier clock checks](docs/tesseract-plan-3.md#when-the-clock-changes-during-entry)
 
 | Visual review | Verified | Coverage |
 | --- | ---: | ---: |
@@ -26,10 +28,14 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 | Additional loadouts in motion and after saving | 840/840 | 100% |
 | Legal pairs of equipment slots | 12,333/12,333 | 100% |
 | Distinct campaign appearances | 212/212 | 100% |
-| Classic story contexts | 2,026/2,540 | 79.76% |
-| Classic placements seen | 943/1,091 | 86.43% |
+| Classic story contexts | 2,062/2,540 | 81.18% |
+| Classic placements seen | 978/1,091 | 89.64% |
 
-**[Milestone 3 preview · v0.0.0.24](https://github.com/McVaxius/oot/releases/tag/v0.0.0.24)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.24/Ocarina-of-Tesseract-v0.0.0.24-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.24/Ocarina-of-Tesseract-v0.0.0.24-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.25](https://github.com/McVaxius/oot/releases/tag/v0.0.0.25)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.25/Ocarina-of-Tesseract-v0.0.0.25-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.25/Ocarina-of-Tesseract-v0.0.0.25-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+
+| [Back inside the Temple](docs/tesseract-milestone3/Stills/classic-1426layer11-78.jpg) | [Light above the pedestal](docs/tesseract-milestone3/Stills/classic-1429light-350.jpg) |
+| --- | --- |
+| ![Link approaches the steps through the mist](docs/tesseract-milestone3/Stills/classic-1426layer11-78.jpg) | ![Green light and stars above Navi during Sheik’s lesson](docs/tesseract-milestone3/Stills/classic-1429light-350.jpg) |
 
 **Channeling Rods in action** · Watch the old build on the left and the new one on the right. The Lakeside Scientist raises his rod to cast a ward. The Poe Collector’s staff gains a blue crystal. Granny uses her rod to cure Link after a Stinger dives.
 
@@ -37,11 +43,11 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 
 [Compare the same walk with and without the rods](docs/tesseract-plan-3.md#channeling-rods-on-the-trail) · [See all four casts and their saved results](docs/tesseract-plan-3.md#channeling-rods-in-action)
 
-**Seven more Classic views since the last preview** · [Darunia greets Link at both ages](docs/tesseract-plan-3.md#darunia-at-night) with Ship’s clock synced to local nighttime. [Young Link stands beside Zelda in the Temple memory](docs/tesseract-plan-3.md#young-link-in-the-temple-memory). Ship’s optional settings also reveal [Malon’s prize cow at both ages](docs/tesseract-plan-3.md#the-cow-in-both-time-periods) and [two more Kokiri during Navi’s flight](docs/tesseract-plan-3.md#two-kokiri-during-navis-flight).
+**Seven Classic views added in v0.0.0.24** · [Darunia greets Link at both ages](docs/tesseract-plan-3.md#darunia-at-night) with Ship’s clock synced to local nighttime. [Young Link stands beside Zelda in the Temple memory](docs/tesseract-plan-3.md#young-link-in-the-temple-memory). Ship’s optional settings also reveal [Malon’s prize cow at both ages](docs/tesseract-plan-3.md#the-cow-in-both-time-periods) and [two more Kokiri during Navi’s flight](docs/tesseract-plan-3.md#two-kokiri-during-navis-flight).
 
 **Earlier footage** · [After the age change](docs/tesseract-plan-3.md#a-greeting-at-the-master-sword) · [All four introductions at the pedestal](docs/tesseract-plan-3.md#meeting-the-opposite-hero-at-both-ages) (last recruit spoilers) · [Riding with a party](#riding-with-a-party) · [Daytime Gold Skulltulas](docs/tesseract-plan-3.md#gold-skulltulas-in-daylight) · [Twinrova after the merge](docs/tesseract-plan-3.md#twinrova-after-the-merge) · [All remaining appearances](docs/tesseract-plan-3.md#which-classic-appearances-remain)
 
-**Still in review** · [Compare the party retakes](docs/tesseract-plan-3.md#what-the-retakes-show), including all five Gorons standing up with their weapons and six followers clearing the Temple pillar. Of 514 unseen Classic contexts, 503 have documented limits on visibility or access. The remaining 11 are tied to song lessons. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. All 42 forms that can equip hand items have a combat example with one equipped. The other 17 take gear in other slots. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+**Visual review** · [Compare the party retakes](docs/tesseract-plan-3.md#what-the-retakes-show), including all five Gorons standing up with their weapons and six followers clearing the Temple pillar. The [Classic catalog](docs/tesseract-plan-3.md#which-classic-appearances-remain) explains why 478 contexts still lack a separate view. These receive no visual credit. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. All 42 forms that can equip hand items have a combat example with one equipped. The other 17 take gear in other slots. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
 
 [Latest findings](TESSERACT-ETA.md) · [Ruto across the channel](docs/tesseract-plan-3.md#across-the-channel-in-jabu-jabu) · [13 new Classic views](docs/tesseract-plan-3.md#from-the-torch-floor-to-the-rope-bridge) · [25 more Classic views](docs/tesseract-plan-3.md#two-sides-of-the-castle-gate) · [19 new Classic views](docs/tesseract-plan-3.md#from-the-throne-room-to-the-title-screen) · [Sheik on the crater bridge](docs/tesseract-plan-3.md#sheik-on-the-crater-bridge) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Weapons in motion](docs/tesseract-plan-3.md#when-the-bow-replaces-the-blade) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Sheik by day and night](docs/tesseract-plan-3.md#sheik-at-the-bridge-and-in-the-meadow) · [The carpet merchant](docs/tesseract-plan-3.md#the-carpet-merchants-greeting)
 
@@ -285,8 +291,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.24/Ocarina-of-Tesseract-v0.0.0.24-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.24/Ocarina-of-Tesseract-v0.0.0.24-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.24-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.25/Ocarina-of-Tesseract-v0.0.0.25-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.25/Ocarina-of-Tesseract-v0.0.0.25-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.25-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 
