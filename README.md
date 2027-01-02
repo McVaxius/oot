@@ -14,6 +14,12 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 
 ### Milestone 3 progress · January 2, 2027
 
+**Rauru and Malon on Death Mountain Trail** · Watch Rauru’s sleeves as Link stops by the sign. Malon keeps her sleeve pattern and hand color when she equips the Reed Buckler. Both comparisons show the earlier version on the left and the update on the right.
+
+| [Rauru catches up](docs/tesseract-plan-3.md#rauru-and-malon-on-death-mountain-trail) | [Malon at both ages](docs/tesseract-milestone3/Gameplay/malon-buckler.png) |
+| --- | --- |
+| ![Rauru shifts his weight and swings his sleeves on the descent](docs/tesseract-milestone3/Gameplay/rauru-trail.webp) | ![Young and adult Malon turn with the Ranch Crook and Reed Buckler](docs/tesseract-milestone3/Gameplay/malon-buckler.webp) |
+
 **[Leaving Zelda’s memory early](docs/tesseract-plan-3.md#leaving-zeldas-memory-early)** · Ship’s developer shortcut now returns control to Link without leaving a gray screen. [Compare the interrupted scene and the normal conversation](docs/tesseract-plan-3.md#leaving-zeldas-memory-early).
 
 **[Eight new Classic views](docs/tesseract-plan-3.md#saria-mido-and-the-courtyard-guards)** · See [Saria waving to Link](docs/tesseract-milestone3/Stills/classic-1444forest8-171.jpg), [Mido at the path to the Deku Tree](docs/tesseract-milestone3/Stills/classic-1443forest9-635.jpg) and [the guards behind Zelda’s window](docs/tesseract-milestone3/Stills/classic-1440lullaby-201.jpg). These prepared visits used Enemy Randomizer to load the characters. The courtyard views also used Ship’s developer camera.
@@ -32,10 +38,10 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 | Additional loadouts in motion and after saving | 840/840 | 100% |
 | Legal pairs of equipment slots | 12,333/12,333 | 100% |
 | Distinct campaign appearances | 212/212 | 100% |
-| Classic story contexts | 2,075/2,540 | 81.69% |
+| [Classic story contexts](docs/tesseract-plan-3.md#what-the-465-unverified-contexts-represent) | 2,075/2,540 | 81.69% |
 | Classic placements seen | 991/1,091 | 90.83% |
 
-**[Milestone 3 preview · v0.0.0.25](https://github.com/McVaxius/oot/releases/tag/v0.0.0.25)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.25/Ocarina-of-Tesseract-v0.0.0.25-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.25/Ocarina-of-Tesseract-v0.0.0.25-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
+**[Milestone 3 preview · v0.0.0.26](https://github.com/McVaxius/oot/releases/tag/v0.0.0.26)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.26/Ocarina-of-Tesseract-v0.0.0.26-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.26/Ocarina-of-Tesseract-v0.0.0.26-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
 | [Back inside the Temple](docs/tesseract-milestone3/Stills/classic-1426layer11-78.jpg) | [Light above the pedestal](docs/tesseract-milestone3/Stills/classic-1429light-350.jpg) |
 | --- | --- |
@@ -295,8 +301,8 @@ Bring a legally acquired, supported copy of *The Legend of Zelda: Ocarina of Tim
 
 | Platform | Start the game |
 | --- | --- |
-| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.25/Ocarina-of-Tesseract-v0.0.0.25-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
-| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.25/Ocarina-of-Tesseract-v0.0.0.25-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.25-Linux-x86_64.AppImage`. Then launch it. |
+| [Windows x64](https://github.com/McVaxius/oot/releases/download/v0.0.0.26/Ocarina-of-Tesseract-v0.0.0.26-Windows-x64.zip) | Extract the entire ZIP to a writable folder. Keep the files together and run `soh.exe`. |
+| [Linux x86-64](https://github.com/McVaxius/oot/releases/download/v0.0.0.26/Ocarina-of-Tesseract-v0.0.0.26-Linux-x86_64.AppImage) | Make the AppImage executable in your file manager or run `chmod +x Ocarina-of-Tesseract-v0.0.0.26-Linux-x86_64.AppImage`. Then launch it. |
 
 Follow the extraction prompt on first launch. Create a Tesseract file and choose a seed mode, rules, lead and outfit. If you're upgrading, keep a separate copy of your saves before opening them in the preview.
 

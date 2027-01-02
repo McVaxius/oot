@@ -2,7 +2,13 @@
 
 ## Milestone 3 · January 2, 2027
 
-**[Eight new Classic views](docs/tesseract-plan-3.md#saria-mido-and-the-courtyard-guards)** · Saria, Mido and two courtyard guards bring the review to **2,075 of 2,540 contexts across 991 of 1,091 placements**. These five visits used the published preview’s game code with Enemy Randomizer enabled for character loading. The courtyard views also used Ship’s developer camera.
+[Download v0.0.0.26 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.26) · [Rauru and Malon on Death Mountain Trail](docs/tesseract-plan-3.md#rauru-and-malon-on-death-mountain-trail) shows Rauru’s new stride and the fix for Malon’s gray arm at both ages. Adult Malon with both the Ranch Crook and Reed Buckler brings the total to 1,621 distinct starting loadouts. All 840 planned extra loadouts and all 12,333 legal equipment pairs remain covered.
+
+[Build 53301149525](https://github.com/McVaxius/oot/actions/runs/53301149525) used `131a29214` for the Windows x64 ZIP (40,159,433 bytes) and Linux x86-64 AppImage (43,828,416 bytes). Young Linkle on Windows and adult Linkle on Linux walked and turned with Rauru and Malon in the Temple of Time. Both games saved through the pause menu. Fresh launches restored the party, Channeling Rod, Star Lens, Ranch Crook and Reed Buckler. Both saves stayed byte-for-byte unchanged (Windows 89,653 bytes, Linux 89,692 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
+
+**Remaining work** · [All 465 Classic gaps](docs/tesseract-plan-3.md#what-the-465-unverified-contexts-represent) have a documented reason. We saw the same placements in other conditions for 306 of them. The other 159 cover 100 placements with no readable view. We have no confirmed route to another view in this version, so there is no reliable finish date for full visual coverage.
+
+**[Eight new Classic views](docs/tesseract-plan-3.md#saria-mido-and-the-courtyard-guards)** · Saria, Mido and two courtyard guards bring the review to **2,075 of 2,540 contexts across 991 of 1,091 placements**. These five visits used the game code from v0.0.0.25 with Enemy Randomizer enabled for character loading. The courtyard views also used Ship’s developer camera.
 
 **[Download v0.0.0.25 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.25)** · Ship’s developer shortcut now [returns control in the Temple of Time](docs/tesseract-plan-3.md#leaving-zeldas-memory-early) without crashing or leaving the screen gray. Since v0.0.0.24, 64 additional Classic views brought the total to 2,062 of 2,540 contexts across 978 of 1,091 placements.
 
@@ -93,7 +99,7 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Additional loadouts checked in motion and after saving | 840 / 840 | 100% |
 | Legal two-slot combinations recorded by form | 12,333 / 12,333 | 100% |
 | Forms with every exact starting loadout recorded (reference) | 35 / 59 | 59.3% |
-| Recorded starting loadouts by form (reference) | 1,620 / 4,106,019 | 0.0395% |
+| Recorded starting loadouts by form (reference) | 1,621 / 4,106,019 | 0.0395% |
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 158 / 158 | 100.0% |

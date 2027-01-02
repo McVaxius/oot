@@ -2,6 +2,10 @@
 
 **Individual verification open · January 2, 2027.** [Saria, Mido and the guards](#saria-mido-and-the-courtyard-guards) add eight Classic views with Enemy Randomizer enabled. [Two guards through one window](#two-guards-through-one-window), the Kakariko gate guard, the Fortress horse, the combined Twinrova and [clouds outside the Shooting Gallery](#clouds-outside-the-shooting-gallery) account for the other five views since v0.0.0.25. [See beyond the opening camera](#beyond-the-opening-camera) in the courtyard, Temple and Kakariko. [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [The stable and guest house](#when-the-clock-changes-during-entry), [Link above Kakariko](#at-the-edges-of-the-picture), [Ingo in the stable and upstairs](#ingo-on-the-day-and-night-shifts), [Darunia at night](#darunia-at-night), [young Link in the Temple memory](#young-link-in-the-temple-memory), [Malon’s prize cow at both ages](#the-cow-in-both-time-periods), [two more Kokiri during Navi’s flight](#two-kokiri-during-navis-flight), [Link at the edge of the altar shot](#what-the-classic-camera-can-show), [five daytime Gold Skulltulas](#gold-skulltulas-in-daylight) and the [daylight bridge finish](#the-runner-and-the-meadow-sky) are among the 128 Classic views added since v0.0.0.22. Earlier additions include [Twinrova after the merge](#twinrova-after-the-merge), [Ingo after the race](#ingo-after-the-race), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
 
+[Preview v0.0.0.26](https://github.com/McVaxius/oot/releases/tag/v0.0.0.26) · [Compare Rauru’s stride and Malon’s sleeves](#rauru-and-malon-on-death-mountain-trail). The review now has 1,621 distinct starting loadouts on camera, including adult Malon carrying the Ranch Crook and Reed Buckler together. [See progress by category](../TESSERACT-ETA.md).
+
+[Build 53301149525](https://github.com/McVaxius/oot/actions/runs/53301149525) used `131a29214` for the Windows x64 ZIP (40,159,433 bytes) and Linux x86-64 AppImage (43,828,416 bytes). Young Linkle on Windows and adult Linkle on Linux walked and turned with Rauru and Malon in the Temple of Time. Both games saved through the pause menu. Fresh launches restored the party, Channeling Rod, Star Lens, Ranch Crook and Reed Buckler. Both saves stayed byte-for-byte unchanged (Windows 89,653 bytes, Linux 89,692 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
+
 [Preview v0.0.0.25](https://github.com/McVaxius/oot/releases/tag/v0.0.0.25) fixes a crash and a gray screen when [leaving Zelda’s memory early](#leaving-zeldas-memory-early) with the developer shortcut. Since v0.0.0.24 the review added 64 Classic views across 38 more placements. [See progress by category](../TESSERACT-ETA.md).
 
 [Build 53284739649](https://github.com/McVaxius/oot/actions/runs/53284739649) used `388e1322c` for the Windows x64 ZIP (40,159,226 bytes) and Linux x86-64 AppImage (43,828,416 bytes). In the Temple of Time, young Linkle walked with Granny and the Lakeside Scientist on Windows. Adult Linkle walked with the Scientist and the Poe Collector on Linux. Both parties kept their Channeling Rods. Fresh launches reopened the saves byte-for-byte unchanged (Windows 89,387 bytes, Linux 89,427 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
@@ -2221,6 +2225,26 @@ Young Zelda puts her weapons away to fire a Light Arrow. In the [six side views]
 
 Zelda, Darunia, Dampé, Saria and Navi ran on `d712001ed`. The two Saria takes count together as one example. Including earlier footage, 183 of the 410 main-hand and off-hand pairings have a readable action on camera. That includes all 162 pairings across the 51 forms outside the two heroes and 21 of 248 across the eight lead and counterpart forms. All 410 appear in the equipment review. A readable action can establish the movement even when the camera hides the exact grip.
 
+#### Rauru and Malon on Death Mountain Trail
+
+**Rauru** · When Link stops by the sign, Rauru keeps moving for several steps. On the left his arms hang almost straight down. On the right his cuffs swing past the sash one at a time and settle as he stops. Compare [the cuffs at 1.70 seconds](tesseract-milestone3/Gameplay/rauru-trail.png).
+
+![Rauru follows young Link down the same slope before and after the stride change](tesseract-milestone3/Gameplay/rauru-trail.webp)
+
+These separate visits used the same route, party and inputs. The left side uses the game code from v0.0.0.25. The right uses the revised stride. Rauru has one lower robe and no foot joints. The change gives him a longer stride, counter-rotates the hem and limits the cadence as he catches up. The trailing edge still meets the slope on the turn. His movement speed, casting, guard and combat timing are unchanged.
+
+**Malon** · Equipping the Reed Buckler on Malon’s left arm turned her right arm flat gray at both ages. Removing just the buckler brought back the sleeve pattern, fingers and skin color. After drawing the buckler, the game restores the fog setting that Malon’s limbs use for shading. Both sides below have the same Ranch Crook and Reed Buckler.
+
+| [Young Malon above, adult Malon below](tesseract-milestone3/Gameplay/malon-buckler.png) | [Adult Malon beside the sign](tesseract-milestone3/Gameplay/malon-by-the-sign.png) |
+| --- | --- |
+| ![Two ages of Malon turn with gray arms on the left and shaded sleeves and hands on the right](tesseract-milestone3/Gameplay/malon-buckler.webp) | ![Malon comes to a stop with the crook in her right hand before and after the shading fix](tesseract-milestone3/Gameplay/malon-by-the-sign.webp) |
+
+[See the party from the other side](tesseract-milestone3/Gameplay/rauru-and-malon.png). The small shield with the spiral shows on Malon’s left forearm. Rauru carries the Channeling Rod and Star Lens. Link and the sign briefly pass in front of the gear.
+
+![Rauru and Malon on the downhill turn at both ages of Link](tesseract-milestone3/Gameplay/rauru-and-malon.webp)
+
+The comparisons use synchronized crops from silent Windows gameplay at normal speed. All original takes remain in the review. The earlier Malon clips use a build with only Rauru’s stride changed. The new captures use both changes in `131a29214`.
+
 #### Channeling Rods in action
 
 [Granny’s original remedy](#granny-casts-with-both-arms) and [the earlier wards and shots](tesseract-milestone3/09h-Equipped-casts-and-guards.mp4#t=7.5) all had the Channeling Rod equipped. Granny and the Scientist cast with bare hands. Only the Collector’s built-in stick was visible.
@@ -2248,7 +2272,7 @@ The [hand positions](../soh/soh/Enhancements/Tesseract/Companions.cpp#L9127) fol
 
 Watch Granny lift her hand in the first second and the Scientist run uphill. On the return at about 5.5 seconds, compare the ends of the Collector’s stick just before the sign hides it. The Scientist’s crystal crosses his hair in profile. The shaft stays with the hand through the turn.
 
-The rod creates one more visible equipment choice at rest for each of the three fighters. The review finds recorded inputs for **158 of 158** predicted groups, up from 155. The number of distinct recorded loadouts stays at **1,620**.
+The rod creates one more visible equipment choice at rest for each of the three fighters. The review finds recorded inputs for **158 of 158** predicted groups, up from 155. Those casts left the number of distinct recorded loadouts at **1,620**. The [later Malon comparison](#rauru-and-malon-on-death-mountain-trail) adds one.
 
 #### Equipment during attacks
 
@@ -3545,4 +3569,4 @@ At review, settle which dungeon bosses and affixes are compatible with scripted 
 
 Carry forward the [remaining observations](../TESSERACT-ETA.md) when relevant. These include Pierre’s redirect, Rauru’s first contact on resume, simultaneous potion windups, Fado’s route, owl attachment visibility, audible speech, the earlier bow stall and Shared Torch claim 88. Hardware controller testing is deferred.
 
-**Still in Milestone 3** · The [Classic catalog](#which-classic-appearances-remain) separates unresolved views from documented limits. In the party review, the [Goron transitions and crossings](#what-the-retakes-show) now have follow-up footage. Rauru’s [turn on the slope](tesseract-milestone3/09i-On-the-incline.mp4#t=46) shows the robe swinging as one piece. His model has no separate feet. [Granny, the Scientist and the Poe Collector](#channeling-rods-in-action) now show the equipped rod during their casts. At the pedestal, [both greetings](#a-greeting-at-the-master-sword) now wait for the heroes to separate. Intentional seated scenes stay as staged.
+**Still in Milestone 3** · The [Classic catalog](#which-classic-appearances-remain) separates unresolved views from documented limits. In the party review, the [Goron transitions and crossings](#what-the-retakes-show) now have follow-up footage. Compare [Rauru’s earlier turn](tesseract-milestone3/09i-On-the-incline.mp4#t=46) with [his new stride and Malon’s sleeve fix](#rauru-and-malon-on-death-mountain-trail). [Granny, the Scientist and the Poe Collector](#channeling-rods-in-action) now show the equipped rod during their casts. At the pedestal, [both greetings](#a-greeting-at-the-master-sword) now wait for the heroes to separate. Intentional seated scenes stay as staged.
