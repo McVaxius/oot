@@ -31,9 +31,9 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 
 **New in this preview** · A [Jabu-Jabu room fix](docs/tesseract-plan-3.md#across-the-channel-in-jabu-jabu) lets Link reach the doorway opposite Ruto without crashing in a prepared Classic scene.
 
-**Since v0.0.0.22** · 35 more Classic views. [Twinrova after the merge](docs/tesseract-plan-3.md#twinrova-after-the-merge) adds four views of one placement. See [Ingo after the race](docs/tesseract-plan-3.md#ingo-after-the-race), [the Running Man after dark and both Meadow skies](docs/tesseract-plan-3.md#the-runner-and-the-meadow-sky). [Ruto upstairs and young Link in the Tomb](docs/tesseract-plan-3.md#ruto-above-the-channel) join the [Temple rain, Ranch horses and armor](docs/tesseract-plan-3.md#blue-rain-and-the-edge-of-the-armor), [Medigoron and the Ruby](docs/tesseract-plan-3.md#medigoron-and-the-gorons-ruby) and [the six seals](docs/tesseract-plan-3.md#young-link-at-the-six-seals). [All remaining appearances](docs/tesseract-plan-3.md#which-classic-appearances-remain).
+**Since v0.0.0.22** · [Watch Link and Linkle dismount and rejoin the party](#riding-with-a-party). The Classic review added 35 views. [Twinrova after the merge](docs/tesseract-plan-3.md#twinrova-after-the-merge) adds four views of one placement. See [Ingo after the race](docs/tesseract-plan-3.md#ingo-after-the-race), [the Running Man after dark and both Meadow skies](docs/tesseract-plan-3.md#the-runner-and-the-meadow-sky). [Ruto upstairs and young Link in the Tomb](docs/tesseract-plan-3.md#ruto-above-the-channel) join the [Temple rain, Ranch horses and armor](docs/tesseract-plan-3.md#blue-rain-and-the-edge-of-the-armor), [Medigoron and the Ruby](docs/tesseract-plan-3.md#medigoron-and-the-gorons-ruby) and [the six seals](docs/tesseract-plan-3.md#young-link-at-the-six-seals). [All remaining appearances](docs/tesseract-plan-3.md#which-classic-appearances-remain).
 
-**Still in review** · The focus is how companions move and carry their equipment during play. Of 558 unseen Classic contexts, 543 have documented access or camera limits. The other 15 cover the daytime bridge finish, two alternate boss setups and twelve lesson views. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
+**Still in review** · [Compare the party retakes](docs/tesseract-plan-3.md#what-the-retakes-show), including all five Gorons standing up with their weapons and six followers clearing the Temple pillar. Of 558 unseen Classic contexts, 543 have documented access or camera limits. The other 15 cover the daytime bridge finish, two alternate boss setups and twelve lesson views. The [latest movement check](docs/tesseract-plan-3.md#walking-and-running-on-the-incline) covers both leads at both ages. The equipment review covers every legal pair of slots across the roster. Some combinations of three or more items remain untested.
 
 [Latest findings](TESSERACT-ETA.md) · [Ruto across the channel](docs/tesseract-plan-3.md#across-the-channel-in-jabu-jabu) · [13 new Classic views](docs/tesseract-plan-3.md#from-the-torch-floor-to-the-rope-bridge) · [25 more Classic views](docs/tesseract-plan-3.md#two-sides-of-the-castle-gate) · [19 new Classic views](docs/tesseract-plan-3.md#from-the-throne-room-to-the-title-screen) · [Sheik on the crater bridge](docs/tesseract-plan-3.md#sheik-on-the-crater-bridge) · [What counts as a pass](docs/tesseract-plan-3.md#what-passes) · [Weapons in motion](docs/tesseract-plan-3.md#when-the-bow-replaces-the-blade) · [Ruto’s fin before and after](docs/tesseract-plan-3.md#ruto-and-the-reed-buckler) · [Sheik by day and night](docs/tesseract-plan-3.md#sheik-at-the-bridge-and-in-the-meadow) · [The carpet merchant](docs/tesseract-plan-3.md#the-carpet-merchants-greeting)
 
@@ -222,6 +222,14 @@ Adult Epona now matches the riding horse’s size. Compare her with the foal on 
 | Adult Link and Epona | Child Link and the foal |
 | --- | --- |
 | [![Saddled Epona walks with adult Link and turns at the red carpet.](docs/tesseract-milestone3/Gameplay/adult-epona.webp)](docs/tesseract-milestone3/Gameplay/adult-epona.png) | [![Young Epona follows child Link across the same floor.](docs/tesseract-milestone3/Gameplay/young-epona.webp)](docs/tesseract-milestone3/Gameplay/young-epona.png) |
+
+#### Riding with a party
+
+Ruto and the Hyrule Guard leave play while you ride. Watch the Guard run back just ahead of Ruto as Link (left) and Linkle (right) dismount. [Both full rides](docs/tesseract-plan-3.md#riding-in-hyrule-field) start beside the bridge.
+
+[![Link and Linkle step down from Epona in separate rides. The Guard and Ruto run back into view.](docs/tesseract-milestone3/Gameplay/party-dismount.webp)](docs/tesseract-milestone3/Gameplay/party-dismount.png)
+
+#### Attacks and footwork
 
 | A freed Skulltula family member | Sheik throws a needle |
 | --- | --- |

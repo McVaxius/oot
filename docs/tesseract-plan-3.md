@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 1, 2027.** [Twinrova after the merge](#twinrova-after-the-merge) brings the total to 35 new Classic views since v0.0.0.22. Earlier additions include [Ingo after the race](#ingo-after-the-race), [the runner and the Meadow sky](#the-runner-and-the-meadow-sky), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 1, 2027.** [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [Twinrova after the merge](#twinrova-after-the-merge) brings the total to 35 new Classic views since v0.0.0.22. Earlier additions include [Ingo after the race](#ingo-after-the-race), [the runner and the Meadow sky](#the-runner-and-the-meadow-sky), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
 
 [Preview v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22) fixes a crash on the [route to Ruto](#across-the-channel-in-jabu-jabu) in a prepared Classic scene. The review adds 14 contexts since the previous preview. [See progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53191385698) use `d1fbe82ad`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Fresh processes reopened the saves byte-for-byte unchanged (Windows 89,106 bytes, Linux 89,146 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
 
@@ -1934,7 +1934,15 @@ The original raycast returned a wall as a higher surface one short step at a tim
 
 #### Riding in Hyrule Field
 
-[Watch both rides](tesseract-milestone3/09o-Riding-in-Hyrule-Field.mp4) on `c754f818c`. [Adult Linkle](tesseract-milestone3/Stills/09o-Riding-in-Hyrule-Field-m889linkle.png) mounts first. [Adult Link](tesseract-milestone3/Stills/09o-Riding-in-Hyrule-Field-m889link.png) follows at 0:19.5. Each climbs aboard from the ground, rides out from the bridge, stops and dismounts. These saves start beside the rideable Epona with no active companion. The camera follows from behind and hides the far leg.
+[Compare the dismounts](../README.md#riding-with-a-party) on Windows `d1fbe82ad`. Ruto and the Hyrule Guard stood beside each lead at the bridge. Both disappeared as the mount began, before the rider reached the saddle. At 0:17 the Guard ran back into view, followed by Ruto. Compare the return beside [Link](tesseract-milestone3/Gameplay/link-riding-party.png) and [Linkle](tesseract-milestone3/Gameplay/linkle-riding-party.png).
+
+| Link · full ride | Linkle · full ride |
+| --- | --- |
+| [![Link mounts Epona, rides out, stops and rejoins the party.](tesseract-milestone3/Gameplay/link-riding-party.webp)](tesseract-milestone3/Gameplay/link-riding-party.png) | [![Linkle rides out from the bridge and dismounts before the Guard and Ruto return.](tesseract-milestone3/Gameplay/linkle-riding-party.webp)](tesseract-milestone3/Gameplay/linkle-riding-party.png) |
+
+Both prepared saves had Ruto in slot one and the Guard in slot two, with all gambits off. The files were unchanged after closing the game. An earlier attempt caught Epona rearing and left Link on foot. Only the two completed rides count. The camera follows from behind, so the footage checks [when followers leave and return](../soh/soh/Enhancements/Tesseract/Companions.cpp#L989) within that view.
+
+[Compare the earlier rides](tesseract-milestone3/09o-Riding-in-Hyrule-Field.mp4) on `c754f818c`. [Adult Linkle](tesseract-milestone3/Stills/09o-Riding-in-Hyrule-Field-m889linkle.png) mounts first. [Adult Link](tesseract-milestone3/Stills/09o-Riding-in-Hyrule-Field-m889link.png) follows at 0:19.5. Each climbs aboard from the ground, rides out from the bridge, stops and dismounts. These saves start beside the rideable Epona with no active companion. The camera follows from behind and hides the far leg.
 
 #### Granny casts with both arms
 
@@ -3061,6 +3069,12 @@ python -B scripts/tesseract_appearances.py /path/to/oot.o2r --scene SCENE_MARKET
 
 ## Movement and combat comparisons
 
+### What the retakes show
+
+The [movement records](tesseract-milestone3/movement.csv) flag 18 original takes. All 18 forms have later views. Nine record the same starting gear, covering [Link’s tunic beside Skull Kid](#link-beside-skull-kid), [two turns on the Trail](#turning-on-death-mountain-trail) and [six followers at the Temple pillar](#how-the-party-clears-the-doorway). The other nine cover five Gorons and two pairs crossing paths. Their starting gear was unrecorded. The [equipped Gorons](#five-gorons-at-two-speeds) stand with their weapons back in hand at 0:15, 0:31 and 0:47.
+
+Of the 25 flagged [combat takes](tesseract-milestone3/combat.csv), 23 have a later readable take with the same form, action and starting gear in all eight slots. These include five of [young Zelda’s bow shots](#when-the-bow-replaces-the-blade) and [seven throws by Sheik](tesseract-milestone3/02d-Sheik-after.mp4). For the other two, [Ruto at both ages](#rescue-line-and-gambit-priority) correctly skipped Rescue Line with an empty ally slot. On the same starting saves, she spent zero Mana instead of 9. The [successful rescues](#ruto-pulls-biggoron-clear) used different gear and a real recipient.
+
 **[Watch the second travel pass · 1:14](tesseract-milestone3/00m-Turns-and-rolls.mp4)** · Windows development build `285b25f99`. All eleven sequences play at normal speed. The five Gorons now fold before their shells rotate. Nearby companions step around one another during quiet travel. The switch to a shell is still quick and the Guard’s spear briefly overlaps Pierre’s hat. Both movements read clearly after one refinement round.
 
 | Earlier take | Second pass | What changed |
@@ -3193,9 +3207,9 @@ The movement pass covers all 46 companions and both playable leads through the 1
 | 1 · Baseline | **Complete.** Keep the historical screenshot, 58 stills, 55 full studies, three gameplay reels, the cast index and the family map together. Identify the source of each comparison. |
 | 2 · Creative review | **Complete.** Apply the group direction above. Saria’s bow and Epona’s weight transfer are the references. |
 | 3 · Models and rigs | 00f and 00i show fitted legs and shield grips. Both ages drew swords. The near and far shield paths check the original geometry before changing the grip. The shield hides the fingers in some views. |
-| 4 · Walk and run | 00f, 00g and 00k show flat ground, a slope, turns, stops, rolls and hovering. Swimming and riding remain in the original motion studies. The game suspends ordinary followers while the lead swims or rides. |
+| 4 · Walk and run | 00f, 00g and 00k show flat ground, a slope, turns, stops, rolls and hovering. [All four leads swam to shore](#back-to-shore-at-lake-hylia). Followers stopped at swim depth and returned on land. [Both adult leads rode Epona](#riding-in-hyrule-field) with Ruto and the Guard active. Both companions left the view at mounting and returned on foot after dismounting. |
 | 5 · Idle and combat stance | Compare the travelling party in 00g with the braced stances and recoveries in 00e and 00h. The shield and sword changes are in 00i. |
-| 6 · Attacks and gestures | 00e, 00h and 00j cover melee, ranged and magic actions. The hammer follows through and the Guard brings the spear forward. The pond owner’s cast has no confirmed contact. |
+| 6 · Attacks and gestures | 00e, 00h and 00j cover melee, ranged and magic actions. The hammer follows through and the Guard brings the spear forward. The pond owner’s [Basic cast and Bait Hook](tesseract-milestone3/00za-Hook-and-tether.mp4) each earned 12 Power and 2 XP. The rooted target broke apart before a pull could be seen. |
 | 7 · Transitions and equipment | Both age changes passed at the pedestal. 00i shows the two ranch ages, both Linkle shields, the Link comparison and the younger court companions. The [earlier wardrobe checks](tesseract-plan-2.md#windows-and-linux-verification-so-far) remain the reference for individual accessories. |
 | 8 · Group integration | Windows and Linux both passed movement, autonomous combat and save checks. The shop and lab checks used Classic mode. See [the build results](#checks-on-the-movement-build) for details. |
 | 9 · Evidence and handoff | Seven new silent reels and 58 additional screenshots accompany the original studies. The gallery pairs the carpenters and Guard at comparable angles. The [exceptions](#technical-scope-and-milestone-4) remain visible for later review. Publication is a separate decision. |
@@ -3250,4 +3264,4 @@ At review, settle which dungeon bosses and affixes are compatible with scripted 
 
 Carry forward the [remaining observations](../TESSERACT-ETA.md) when relevant. These include Pierre’s redirect, Rauru’s first contact on resume, simultaneous potion windups, Fado’s route, owl attachment visibility, audible speech, the earlier bow stall and Shared Torch claim 88. Hardware controller testing is deferred.
 
-**Still in Milestone 3** · The following observations remain open for individual testing. The [second travel pass](tesseract-milestone3/00m-Turns-and-rolls.mp4) addresses the abrupt switch from a curled body to a shell in [00f](tesseract-milestone3/00f-Standing-and-rolling.mp4#t=33). Rauru’s robe in [00g](tesseract-milestone3/00g-Party-travel.mp4#t=22) rocks at ground level because the original robe has no separate feet. The native Talk camera can crowd the two heroes together at the pedestal in the child-to-adult greeting. The text stays legible and dismisses normally. Intentional seated scenes stay as staged.
+**Still in Milestone 3** · The [Classic catalog](#which-classic-appearances-remain) separates unresolved views from documented limits. In the party review, the [Goron transitions and crossings](#what-the-retakes-show) now have follow-up footage. Rauru’s [turn on the slope](tesseract-milestone3/09i-On-the-incline.mp4#t=46) shows the robe swinging as one piece. His model has no separate feet. The [Scientist and Poe Collector](#a-spear-in-the-palm) cast with a Channeling Rod equipped, but neither draws a separate rod. The native Talk camera can crowd the two heroes together at the pedestal in the child-to-adult greeting. The text stays legible and dismisses normally. Intentional seated scenes stay as staged.
