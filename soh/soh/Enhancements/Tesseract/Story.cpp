@@ -1087,6 +1087,8 @@ bool GreetAfterAgeChange(PlayState* play, Player* player) {
             save.ageDiscoveries |= currentAge;
             continue;
         }
+        // The other hero spawns at the player's feet. Let them walk apart before Talk freezes the party.
+        if (counterpart && Actor_WorldDistXZToActor(speaker, &player->actor) < 40.0f) continue;
         greeting = &line;
         speaker->shape.rot.y = speaker->yawTowardsPlayer;
         // Native Talk owns the dismiss input. A bare textbox also lets A pull the sword at the pedestal.
