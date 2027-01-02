@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 1, 2027.** [Ruto upstairs](#ruto-above-the-channel) and [young Link in the Royal Family’s Tomb](#what-the-classic-camera-can-show) bring the total to 27 new Classic views since v0.0.0.22, including [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 1, 2027.** [The runner and the Meadow sky](#the-runner-and-the-meadow-sky) bring the total to 30 new Classic views since v0.0.0.22, including [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
 
 [Preview v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22) fixes a crash on the [route to Ruto](#across-the-channel-in-jabu-jabu) in a prepared Classic scene. The review adds 14 contexts since the previous preview. [See progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53191385698) use `d1fbe82ad`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Fresh processes reopened the saves byte-for-byte unchanged (Windows 89,106 bytes, Linux 89,146 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
 
@@ -2124,6 +2124,8 @@ The six Windows visits on `c5b96d7d3` used both wardrobe pieces on each Goron. T
 
 All three stay visible through the descent after recall. The glow obscures the smallest accessories.
 
+The [side-by-side close-up](tesseract-milestone3/Gameplay/navi-close.webp) uses the same three recordings. Each panel shows the same section of the picture at its original pixel scale. The [Hyrule Field run](tesseract-milestone3/Gameplay/gerudo-run.webp) uses a separate prepared save on Windows `d1fbe82ad`. Adult Linkle runs toward the camera with Nabooru, the Gerudo fortress guard and humanoid Navi. The party catches up at the stop. The closed save stayed byte-identical.
+
 #### Ruto and the Reed Buckler
 
 Watch the arm nearest the camera as adult Ruto turns to cast Long Tether. The Reed Buckler used to leave the opposite arm and fin solid purple. Restoring the fog setting after drawing the buckler keeps the fin’s markings visible. This changes only the way adult Ruto is drawn.
@@ -2536,6 +2538,17 @@ A check of the original camera paths, room geometry and actor cues accounts for 
 
 The Temple, Courtyard and Colossus still have 12 views tied to lessons. Skipping a scene cannot establish what appeared in it.
 
+#### The runner and the Meadow sky
+
+On Windows `d1fbe82ad`, adult Link accepted the race in the carpenters’ tent and crossed Gerudo Valley and Hyrule Field. The [Running Man sits on the left of the bridge](tesseract-milestone3/Stills/classic-1318run-732.jpg) in the Lost Woods. [Link turns back to speak](tesseract-milestone3/Stills/classic-1318run-740.jpg) while the clock is running. This covers the night finish. The daytime attempt reached the trees outside the entrance.
+
+The two prepared Meadow scenes used a wide window. Watch the pale edge move against the roof. The small glowing motes are a separate effect.
+
+| Scene | Earlier | Later |
+| --- | --- | --- |
+| Layer 4 | [Pale edge on the left](tesseract-milestone3/Stills/classic-1317sky-20.jpg) | [Edge approaches the roof slope](tesseract-milestone3/Stills/classic-1317sky-29.jpg) |
+| Layer 5 | [Gray wedge next to the eave](tesseract-milestone3/Stills/classic-1317light-17.jpg) | [Bright cloud spreads across the wedge](tesseract-milestone3/Stills/classic-1317light-28.jpg) |
+
 #### Which Classic appearances remain
 
 The Windows review checks each combination of scene, layer, room and actor or player start against the NTSC 1.2 catalog. One placement can occur in more than one context. The catalog also lists controllers without a visible model, alternate layers that reuse the same actors and characters the game removes on entry. Those rows stay in the total and get no visual credit.
@@ -2547,10 +2560,10 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 | Interiors and Market, scenes 27–57 | 438 | 317 | 121 | 0 |
 | Tomb through Ranch buildings, scenes 65–76 | 327 | 230 | 86 | 11 |
 | Ganon’s arena | 148 | 89 | 59 | 0 |
-| Field through Fortress, scenes 81–93 | 356 | 291 | 60 | 5 |
+| Field through Fortress, scenes 81–93 | 356 | 294 | 60 | 2 |
 | Castle grounds through Ranch, scenes 95–100 | 371 | 296 | 74 | 1 |
 | All other scenes | 450 | 450 | 0 | 0 |
-| **Total** | **2,540** | **1,974** | **543** | **23** |
+| **Total** | **2,540** | **1,977** | **543** | **20** |
 
 The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
 
@@ -2558,7 +2571,7 @@ The last two columns divide the outstanding contexts without double-counting. Th
 * Inside Ganon’s Castle, seven alternate layers each repeat seven barriers, six Sages, one fairy and one player start. Breaking the seal runs [the script in the current room](../soh/src/overlays/actors/ovl_Demo_Kekkai/z_demo_kekkai.c#L247). It supplies no second set of 105 views.
 * The Market and interiors have 74 age restrictions, 23 time restrictions, four invalid rotations and 20 repeated Market placements. The next group has four [camera restrictions](#what-the-classic-camera-can-show) and 11 lesson views still to check.
 * The arena excludes 44 tower placements during ordinary play. On the collapse layer, eleven rubble actors fail the layer check and four have unsupported types.
-* In scenes 81–93, 13 ordinary placements have no visible model or suitable clock, 18 fall beyond the available alternate headers and 16 starts or actors are hidden or missing. Another 13 have no clear camera angle or necessary cue. The two Running Man finishes, two Meadow cloud views and one Colossus lesson view remain open. The Colossus effect without a draw routine is already in the preceding group.
+* In scenes 81–93, 13 ordinary placements have no visible model or suitable clock, 18 fall beyond the available alternate headers and 16 starts or actors are hidden or missing. Another 13 have no clear camera angle or necessary cue. The daytime Running Man finish and the stationary owl during the Colossus lesson remain open. The Colossus effect without a draw routine is already in the preceding group.
 * In scenes 95–100, 54 entries repeat other layers. Nine player starts, two adult Malon entries, two Crater controllers and six Trail cues give no separate view. The Trail camera also leaves the player out of view. Ingo after the races remains open.
 
 #### Across the channel in Jabu-Jabu
