@@ -2,11 +2,11 @@
 
 ## Milestone 3 · January 1, 2027
 
-[Watch Link and Linkle ride with the party](README.md#riding-with-a-party). Both Windows runs showed Ruto and the Guard leaving play and rejoining after dismount. [Compare the field run and Navi’s three forms](README.md#on-the-road-with-linkle). The [retakes](docs/tesseract-plan-3.md#what-the-retakes-show) cover 18 flagged movement takes and 25 combat takes, including two cases where Ruto should skip her rescue. The Classic catalog has 13 unresolved views and 543 with [documented limits](docs/tesseract-plan-3.md#which-classic-appearances-remain). None of those 556 has visual credit.
+[Watch Link and Linkle ride with the party](README.md#riding-with-a-party). Both Windows runs showed Ruto and the Guard leaving play and rejoining after dismount. [Compare the field run and Navi’s three forms](README.md#on-the-road-with-linkle). The [retakes](docs/tesseract-plan-3.md#what-the-retakes-show) cover 18 flagged movement takes and 25 combat takes, including two cases where Ruto should skip her rescue. The [daytime Running Man](docs/tesseract-plan-3.md#the-runner-and-the-meadow-sky) completes the bridge pair. The 555 unseen Classic contexts include 543 with [documented limits](docs/tesseract-plan-3.md#which-classic-appearances-remain) and 12 tied to song lessons. The built-in skip omits the scenes. There is no reliable ETA for those views.
 
 **Pace through January 1, 9:41 p.m. Eastern** · Since the [last December 31 commit](https://github.com/McVaxius/oot/commit/48bfcd97d42db65db8a8264b08433919be8bf2bc), Classic coverage rose from 1,715 to 1,982 contexts and from 847 to 934 placements. The eight commits after the v0.0.0.22 progress update added 35 contexts in 6 hours 10 minutes. The last five added 10 in 3 hours 55 minutes. At those rates, 15 more views would take roughly 3–6 hours if accessible. The 543 documented limits prevent a reliable estimate for full visual coverage.
 
-**Since v0.0.0.22** · 37 more Classic views. [Twinrova after the merge](docs/tesseract-plan-3.md#twinrova-after-the-merge) now covers six views across three placements, including both throne room openings. See [Ingo after the race](docs/tesseract-plan-3.md#ingo-after-the-race), [the Running Man after dark and both Meadow skies](docs/tesseract-plan-3.md#the-runner-and-the-meadow-sky). [Ruto upstairs and young Link in the Tomb](docs/tesseract-plan-3.md#ruto-above-the-channel) join the [Temple rain, Ranch horses and armor](docs/tesseract-plan-3.md#blue-rain-and-the-edge-of-the-armor), [Medigoron and the Ruby](docs/tesseract-plan-3.md#medigoron-and-the-gorons-ruby) and [the six seals](docs/tesseract-plan-3.md#young-link-at-the-six-seals). [All remaining appearances](docs/tesseract-plan-3.md#which-classic-appearances-remain).
+**Since v0.0.0.22** · 38 more Classic views. [Twinrova after the merge](docs/tesseract-plan-3.md#twinrova-after-the-merge) now covers six views across three placements, including both throne room openings. See [Ingo after the race](docs/tesseract-plan-3.md#ingo-after-the-race) and [both bridge finishes and Meadow skies](docs/tesseract-plan-3.md#the-runner-and-the-meadow-sky). [Ruto upstairs and young Link in the Tomb](docs/tesseract-plan-3.md#ruto-above-the-channel) join the [Temple rain, Ranch horses and armor](docs/tesseract-plan-3.md#blue-rain-and-the-edge-of-the-armor), [Medigoron and the Ruby](docs/tesseract-plan-3.md#medigoron-and-the-gorons-ruby) and [the six seals](docs/tesseract-plan-3.md#young-link-at-the-six-seals). [All remaining appearances](docs/tesseract-plan-3.md#which-classic-appearances-remain).
 
 **[Download v0.0.0.22 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22)** · A prepared Classic visit inside Jabu-Jabu now reaches [the channel across from Ruto](docs/tesseract-plan-3.md#across-the-channel-in-jabu-jabu). Together with [13 more views](docs/tesseract-plan-3.md#from-the-torch-floor-to-the-rope-bridge), this brings the Classic review to 1,947 of 2,540 contexts across 917 of 1,091 placements.
 
@@ -83,8 +83,8 @@ In the Temple of Time, young Linkle traveled with Epona on Windows and adult Lin
 | Recorded main-hand and off-hand pairings by form | 410 / 410 | 100.0% |
 | Recorded individual base items by form and slot | 672 / 672 | 100% |
 | Predicted idle prop groups with a recorded input | 155 / 155 | 100.0% |
-| [Readable Classic story contexts](docs/tesseract-plan-3.md#which-classic-appearances-remain) | 1,984 / 2,540 | 78.11% |
-| Ordinary scene appearances | 1,618 / 1,813 | 89.24% |
+| [Readable Classic story contexts](docs/tesseract-plan-3.md#which-classic-appearances-remain) | 1,985 / 2,540 | 78.15% |
+| Ordinary scene appearances | 1,619 / 1,813 | 89.30% |
 | Cutscene actor appearances | 298 / 598 | 49.83% |
 | Cutscene starts | 68 / 129 | 52.71% |
 | Authored placements represented by those views | 936 / 1,091 | 85.79% |
