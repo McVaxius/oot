@@ -1205,7 +1205,20 @@ The denominator stays at 2,540. Comparing the [catalog](../scripts/tesseract_app
 
 ### First meetings and route signs
 
-These Windows views use `e68a6abd8` and separate campaign saves. The two Temple introductions used the other 45 recruits. [Adult Link meets Linkle](tesseract-milestone3/Stills/campaign-meet-linkle.jpg) and [young Linkle meets Link](tesseract-milestone3/Stills/campaign-meet-link.jpg) show both directions of the same encounter. [Sheik explains the three lessons](tesseract-milestone3/Stills/campaign-sheik-lessons.jpg) in the Sacred Forest Meadow. [Sahra points out the injured guard](tesseract-milestone3/Stills/campaign-sahra.jpg) beside the Desert market.
+#### Meeting the opposite hero at both ages
+
+When the other 45 companions have joined, the [last recruit](../soh/soh/Enhancements/Tesseract/Story.cpp#L773) waits in the Temple of Time. Here is the visitor from the lead’s point of view.
+
+| Visitor | As a child | As an adult |
+| --- | --- | --- |
+| Link | ![Young Link faces Linkle](tesseract-milestone3/Stills/campaign-meet-link.jpg) | ![Adult Link introduces himself to Linkle](tesseract-milestone3/Stills/campaign-meet-adult-link.jpg) |
+| Linkle | ![Young Linkle introduces herself to Link](tesseract-milestone3/Stills/campaign-meet-young-linkle.jpg) | ![Adult Linkle faces Link](tesseract-milestone3/Stills/campaign-meet-linkle.jpg) |
+
+The Windows retakes on `d1fbe82ad` used separate prepared saves with both ally slots empty. After the introduction, the game confirmed that [young Linkle joined](tesseract-milestone3/Stills/campaign-joined-young-linkle.jpg) and [adult Link joined](tesseract-milestone3/Stills/campaign-joined-adult-link.jpg). The next line was still appearing in both frames. The earlier two views used `e68a6abd8`. These four forms count as one campaign encounter. The [pedestal greeting](#checks-on-the-movement-build) happens later with the companion already in the party.
+
+#### Sheik, Sahra and the route signs
+
+These Windows views use `e68a6abd8` and separate campaign saves. [Sheik explains the three lessons](tesseract-milestone3/Stills/campaign-sheik-lessons.jpg) in the Sacred Forest Meadow. [Sahra points out the injured guard](tesseract-milestone3/Stills/campaign-sahra.jpg) beside the Desert market.
 
 All twelve signs opened in the game. Each screenshot identifies the sign and shows the conversation. Some were taken while the text was still appearing. The visits began near the signs, so the images establish neither a complete traversal nor the outcome of a job.
 
