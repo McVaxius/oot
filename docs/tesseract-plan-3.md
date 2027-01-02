@@ -1,6 +1,6 @@
 # Tesseract Milestone 3 · Models and movement
 
-**Individual verification open · January 1, 2027.** [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [Twinrova after the merge](#twinrova-after-the-merge) brings the total to 35 new Classic views since v0.0.0.22. Earlier additions include [Ingo after the race](#ingo-after-the-race), [the runner and the Meadow sky](#the-runner-and-the-meadow-sky), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
+**Individual verification open · January 1, 2027.** [Link and Linkle rode with two active companions](#riding-in-hyrule-field). [Follow-up footage](#what-the-retakes-show) covers the movement and combat issues in the original recordings. [Twinrova after the merge](#twinrova-after-the-merge) brings the total to 37 new Classic views since v0.0.0.22. Earlier additions include [Ingo after the race](#ingo-after-the-race), [the runner and the Meadow sky](#the-runner-and-the-meadow-sky), [Ruto upstairs](#ruto-above-the-channel), [young Link in the Tomb](#what-the-classic-camera-can-show) and [the Temple rain and two Ranch horses](#blue-rain-and-the-edge-of-the-armor). The [remaining contexts](#which-classic-appearances-remain) are grouped by what prevents a clear view.
 
 [Preview v0.0.0.22](https://github.com/McVaxius/oot/releases/tag/v0.0.0.22) fixes a crash on the [route to Ruto](#across-the-channel-in-jabu-jabu) in a prepared Classic scene. The review adds 14 contexts since the previous preview. [See progress by category](../TESSERACT-ETA.md). The [Windows and Linux packages](https://github.com/McVaxius/oot/actions/runs/53191385698) use `d1fbe82ad`. Young Linkle on Windows and adult Linkle on Linux moved with Epona in the Temple of Time. Fresh processes reopened the saves byte-for-byte unchanged (Windows 89,106 bytes, Linux 89,146 bytes). The extracted AppImage ran on a pre-AVX Xeon X5670 with a GTX 960.
 
@@ -2566,7 +2566,16 @@ The four prepared Classic visits show the same room 3 actor at both ages, by day
 | Adult | [Turn](tesseract-milestone3/Stills/classic-1332mirror-419.jpg) · [Face between fire and ice](tesseract-milestone3/Stills/classic-1332mirror-423.jpg) | [Arms open](tesseract-milestone3/Stills/classic-1333mirrornight-474.jpg) · [Above the platform](tesseract-milestone3/Stills/classic-1333mirrornight-684.jpg) |
 | Young | [Combined form](tesseract-milestone3/Stills/classic-1334mirror-375.jpg) · [View from the platform](tesseract-milestone3/Stills/classic-1334mirror-383.jpg) | [Close approach](tesseract-milestone3/Stills/classic-1336mirrornight-1279.jpg) · [Both arms extended](tesseract-milestone3/Stills/classic-1336mirrornight-1292.jpg) |
 
-The Windows runs used `d1fbe82ad` and a prepared Farore’s Wind return. Young Link had the Mirror Shield assigned for this visual check. These frames establish neither regular child access nor boss defeat. All four save files stayed byte-for-byte unchanged. The two alternate cutscene setups remain unverified.
+The Windows runs used `d1fbe82ad` and a prepared Farore’s Wind return. Young Link had the Mirror Shield assigned for this visual check. These frames establish neither regular child access nor boss defeat. All four save files stayed byte-for-byte unchanged.
+
+Two more prepared visits began in the throne room with the armor fight already cleared. Adult Link went through both doors, climbed the platform and used the Mirror Shield. Both saves stayed unchanged.
+
+| Opening scene | Combined form |
+| --- | --- |
+| Layer 4 · [The witches give orders](tesseract-milestone3/Stills/classic-1341throne-34.jpg) | [Fire and ice held high](tesseract-milestone3/Stills/classic-1341throne-900.jpg) · [Back above Link’s shield](tesseract-milestone3/Stills/classic-1341throne-924.jpg) |
+| Layer 5 · [Nabooru falls free of the armor](tesseract-milestone3/Stills/classic-1340throne-12.jpg) | [Hand extended](tesseract-milestone3/Stills/classic-1340throne-557.jpg) · [Grin below the jewel](tesseract-milestone3/Stills/classic-1340throne-561.jpg) |
+
+The game [selects a layer at entry](../soh/src/code/z_play.c#L452) and [uses it for the next room](../soh/soh/z_scene_otr.cpp#L348). Each opening has its own room 3 actor list. The four ordinary visits share a third list. Together these six views cover three placements. The [title sequence](../soh/src/code/z_demo.c#L1185) has no credit.
 
 #### Which Classic appearances remain
 
@@ -2574,7 +2583,7 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 
 | Scenes | Catalog | Seen | No separate scene, model, cue or supported access | Other views outstanding |
 | --- | ---: | ---: | ---: | ---: |
-| Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 249 | 38 | 2 |
+| Jabu-Jabu, Fire and Spirit Temples, Ice Cavern and Spirit boss room | 289 | 251 | 38 | 0 |
 | Inside Ganon’s Castle | 161 | 56 | 105 | 0 |
 | Interiors and Market, scenes 27–57 | 438 | 317 | 121 | 0 |
 | Tomb through Ranch buildings, scenes 65–76 | 327 | 230 | 86 | 11 |
@@ -2582,11 +2591,11 @@ The Windows review checks each combination of scene, layer, room and actor or pl
 | Field through Fortress, scenes 81–93 | 356 | 294 | 60 | 2 |
 | Castle grounds through Ranch, scenes 95–100 | 371 | 297 | 74 | 0 |
 | All other scenes | 450 | 450 | 0 | 0 |
-| **Total** | **2,540** | **1,982** | **543** | **15** |
+| **Total** | **2,540** | **1,984** | **543** | **13** |
 
 The last two columns divide the outstanding contexts without double-counting. The older findings on [scene conditions](#classic-contexts-with-no-visible-actor), [alternate layers](#why-some-catalog-entries-stay-unseen) and [stock arrivals](#scene-layers-and-stock-arrivals) overlap. Their counts should not be added together.
 
-* In the five dungeon scenes, 30 repeated placements, six age exclusions, a removed Ice Cavern effect and the title sequence account for 38. The two remaining entries are alternate cutscene setups for [Twinrova after the merge](#twinrova-after-the-merge).
+* In the five dungeon scenes, 30 repeated placements, six age exclusions, a removed Ice Cavern effect and the title sequence account for 38. Both alternate throne room openings now have views of [Twinrova after the merge](#twinrova-after-the-merge).
 * Inside Ganon’s Castle, seven alternate layers each repeat seven barriers, six Sages, one fairy and one player start. Breaking the seal runs [the script in the current room](../soh/src/overlays/actors/ovl_Demo_Kekkai/z_demo_kekkai.c#L247). It supplies no second set of 105 views.
 * The Market and interiors have 74 age restrictions, 23 time restrictions, four invalid rotations and 20 repeated Market placements. The next group has four [camera restrictions](#what-the-classic-camera-can-show) and 11 lesson views still to check.
 * The arena excludes 44 tower placements during ordinary play. On the collapse layer, eleven rubble actors fail the layer check and four have unsupported types.
