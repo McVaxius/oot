@@ -12,7 +12,7 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 
 <br clear="right">
 
-### Milestone 3 progress · January 2, 2027
+### Milestone 3 complete · January 2, 2027
 
 **Rauru and Malon on Death Mountain Trail** · Watch Rauru’s sleeves as Link stops by the sign. Malon keeps her sleeve pattern and hand color when she equips the Reed Buckler. Both comparisons show the earlier version on the left and the update on the right.
 
@@ -40,6 +40,8 @@ The loot takes its cue from *Diablo*. Two copies of the same sword can roll diff
 | Distinct campaign appearances | 212/212 | 100% |
 | [Classic story contexts](docs/tesseract-plan-3.md#what-the-465-unverified-contexts-represent) | 2,075/2,540 | 81.69% |
 | Classic placements seen | 991/1,091 | 90.83% |
+
+The review covers all 59 forms, all 649 endgame actions and all 212 distinct campaign appearances. The [465 Classic contexts without a supported view](docs/tesseract-plan-3.md#what-the-465-unverified-contexts-represent) remain in the totals above and receive no visual credit.
 
 **[Milestone 3 preview · v0.0.0.26](https://github.com/McVaxius/oot/releases/tag/v0.0.0.26)**  ·  [Windows x64 ZIP](https://github.com/McVaxius/oot/releases/download/v0.0.0.26/Ocarina-of-Tesseract-v0.0.0.26-Windows-x64.zip)  ·  [Linux x86-64 AppImage](https://github.com/McVaxius/oot/releases/download/v0.0.0.26/Ocarina-of-Tesseract-v0.0.0.26-Linux-x86_64.AppImage)  ·  [How to play](#how-to-play)
 
