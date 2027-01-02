@@ -9127,6 +9127,15 @@ struct EquipmentMounts {
 EquipmentMounts HandMounts(const Fighter& f) {
     switch (f.kit->id) {
         case TESS_RECRUIT_RAURU: return { 5, 8, 7, 520.0f, 520.0f, 0.0f };
+        case TESS_RECRUIT_GRANNY:
+            if (f.skel.limbCount != 6 || f.skel.dListCount != 4) return {};
+            return { 4, 0, 0, 960.0f, 0.0f, 0.0f };
+        case TESS_RECRUIT_LAKESIDE_SCIENTIST:
+            if (f.skel.limbCount != 13 || f.skel.dListCount != 12) return {};
+            return { 8, 0, 0, 545.0f, 0.0f, 0.0f };
+        case TESS_RECRUIT_POE_COLLECTOR:
+            if (f.skel.limbCount != 12 || f.skel.dListCount != 10) return {};
+            return { 10, 0, 0, 425.0f, 0.0f, 0.0f };
         case TESS_RECRUIT_RUTO:
             if (ChildRuto(f)) return { ChildRutoRightHand, ChildRutoLeftHand, ChildRutoLeftFin, 225.0f, 225.0f, 275.0f };
             return { 20, 15, 14, 310.0f, 310.0f, 340.0f };
@@ -9363,8 +9372,23 @@ void Equipment(PlayState* play, s32 limb, Gfx**, Vec3s*, void* ref, Gfx** gfx) {
             DiagonalProp(play, gfx, gGiHookshotDL, childRuto ? 20.0f : 26.0f, { -13.0f, -12.0f, 13.0f });
             break;
         case TESS_CHANNELING_ROD:
-            DiagonalProp(play, gfx, gGiStickDL, 34.0f, { -15.0f, -14.0f, 16.0f });
-            Matrix_Translate(0.0f, -2000.0f, 0.0f, MTXMODE_APPLY);
+            if (f.kit->id == TESS_RECRUIT_POE_COLLECTOR) {
+                // The hand mesh already includes the shaft. Seat the crystal on its end cap.
+                Matrix_Translate(0.0f, -4634.0f, -65.0f, MTXMODE_APPLY);
+            } else {
+                if (f.kit->id == TESS_RECRUIT_GRANNY) {
+                    // Across the curled fingers of the original arm, clear of the mirrored sleeve.
+                    Matrix_Translate(0.0f, 84.0f, -45.0f, MTXMODE_APPLY);
+                    Matrix_RotateY(172.0f * M_PI / 180.0f, MTXMODE_APPLY);
+                    Matrix_RotateX(M_PI / 2, MTXMODE_APPLY);
+                    Matrix_Scale(0.5f, 0.5f, 0.5f, MTXMODE_APPLY);
+                } else if (f.kit->id == TESS_RECRUIT_LAKESIDE_SCIENTIST) {
+                    Matrix_Translate(0.0f, -80.0f, 75.0f, MTXMODE_APPLY);
+                    Matrix_Scale(0.75f, 0.75f, 0.75f, MTXMODE_APPLY);
+                }
+                DiagonalProp(play, gfx, gGiStickDL, 34.0f, { -15.0f, -14.0f, 16.0f });
+                Matrix_Translate(0.0f, -2000.0f, 0.0f, MTXMODE_APPLY);
+            }
             Matrix_Scale(14.0f, 14.0f, 14.0f, MTXMODE_APPLY);
             GetItem_Draw(play, GID_NAYRUS_LOVE);
             break;
@@ -9415,6 +9439,8 @@ void Equipment(PlayState* play, s32 limb, Gfx**, Vec3s*, void* ref, Gfx** gfx) {
     // Get-item meshes clear fog. Later limbs, including adult Ruto's opposite fin, need it for vertex alpha.
     if (f.kit->id == TESS_RECRUIT_SHEIK || f.kit->id == TESS_RECRUIT_CARPENTER_BOSS ||
         f.kit->id == TESS_RECRUIT_RESCUED_CARPENTER ||
+        (item == TESS_CHANNELING_ROD &&
+         (f.kit->id == TESS_RECRUIT_GRANNY || f.kit->id == TESS_RECRUIT_LAKESIDE_SCIENTIST)) ||
         (f.kit->id == TESS_RECRUIT_RUTO && !childRuto && item == TESS_REED_BUCKLER)) {
         gSPSetGeometryMode((*gfx)++, G_FOG);
     }
@@ -9812,6 +9838,18 @@ s32 RecruitLimb(PlayState* play, s32 limb, Gfx** list, Vec3f* position, Vec3s* r
     const auto& f = draw.fighter;
     const u8 id = f.kit->id;
     if (id == TESS_RECRUIT_LAKESIDE_SCIENTIST && limb == 1 && draw.seatedLegs) *list = nullptr;
+    if (id == TESS_RECRUIT_LAKESIDE_SCIENTIST && limb >= 6 && limb <= 8 &&
+        f.animation.mainModel == TESS_CHANNELING_ROD && HandMounts(f).mainHand == 8) {
+        // Keep the rod outside the coat during the transition from hands behind the back to a ward.
+        const auto pose = SeatedReleasePose(f);
+        if (limb == 6) {
+            *rotation = { 728, 6900, static_cast<s16>(26000 - 4500 * pose.prepare - 6900 * pose.reach) };
+        } else if (limb == 7) {
+            *rotation = { 11463, -4900, static_cast<s16>(-12329 - 3400 * pose.prepare + 6200 * pose.reach) };
+        } else {
+            *rotation = { -3000, 8000, 2000 };
+        }
+    }
     if (id == TESS_RECRUIT_HYRULE_GUARD) PoseHyruleGuardLimb(f, limb, *rotation);
     if (id == TESS_RECRUIT_KING_ZORA) PoseKingZoraBrace(f, limb, *position, *rotation);
     if (id == TESS_RECRUIT_MALON) PoseMalonLimb(f, limb, list, *position, *rotation);
@@ -9951,6 +9989,7 @@ void RecruitEquipment(PlayState* play, s32 limb, Gfx** list, Vec3s* rotation, vo
         }
     }
     Matrix_Pop();
+    if (f.animation.mainModel == TESS_CHANNELING_ROD && !*list) return;
     Equipment(play, limb, list, rotation, &draw.fighter, gfx);
 }
 
