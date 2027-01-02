@@ -1722,6 +1722,8 @@ void Cutscene_ProcessCommands(PlayState* play, CutsceneContext* csCtx, u8* cutsc
 
     if (CVarGetInteger(CVAR_DEVELOPER_TOOLS("DebugEnabled"), 0) &&
         CHECK_BTN_ALL(play->state.input[0].press.button, BTN_DRIGHT)) {
+        // Ending the script also skips the command that fades the transition back out.
+        play->envCtx.fillScreen = false;
         csCtx->state = CS_STATE_UNSKIPPABLE_INIT;
         return;
     }

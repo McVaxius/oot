@@ -418,7 +418,8 @@ void EnViewer_UpdateImpl(EnViewer* this, PlayState* play) {
                     this->state++;
                     break;
                 case 1:
-                    if (play->csCtx.npcActions[0]->action == 11) {
+                    if (play->csCtx.state != CS_STATE_IDLE && play->csCtx.npcActions[0] != NULL &&
+                        play->csCtx.npcActions[0]->action == 11) {
                         Animation_MorphToPlayOnce(&this->skin.skelAnime, &object_opening_demo1_Anim_00420C, -5.0f);
                         this->state++;
                     }
