@@ -1,5 +1,15 @@
 # Tesseract progress and ETA
 
+## Milestone 4 · January 2, 2027
+
+**[Plan complete](docs/tesseract-plan-4.md) · Paused before implementation.** The current playable release is [v0.0.0.26](https://github.com/McVaxius/oot/releases/tag/v0.0.0.26). No release date has been set for Milestone 4.
+
+The first raid is an expanded Great Deku Tree. A suspicious storyteller in Kokiri Forest offers the trip in New Game+. The three sub-bosses and the super boss each have a small gear pool with higher-tier affixes. Each raid can be cleared once per cycle. Later raids will follow the main story’s dungeon order where practical.
+
+**Resume here** · Use an existing New Game+ file to prove the trip from the stranger to the first new room and back. Check that a cleared Original file stays ineligible and the normal dungeon remains unchanged. Then defeat the first sub-boss, save and reopen the game. Confirm the boss stays defeated and the party keeps exactly one reward. Use that work to estimate the rest of the route.
+
+The remaining work covers the other three fights, save compatibility, boss affixes, pack sizes, the optional +5 cheat restriction, nicknames, companion reactions, hero appearances, alternate outfits and Windows and Linux verification. The shared adult looks still need an unlock condition.
+
 ## Milestone 3 complete · January 2, 2027
 
 [Download v0.0.0.26 for Windows or Linux](https://github.com/McVaxius/oot/releases/tag/v0.0.0.26) · [Rauru and Malon on Death Mountain Trail](docs/tesseract-plan-3.md#rauru-and-malon-on-death-mountain-trail) shows Rauru’s new stride and the fix for Malon’s gray arm at both ages. Adult Malon with both the Ranch Crook and Reed Buckler brings the total to 1,621 distinct starting loadouts. All 840 planned extra loadouts and all 12,333 legal equipment pairs remain covered.

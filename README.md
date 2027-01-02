@@ -2,13 +2,21 @@
   <img src="docs/tesseract-readme.svg" width="960" alt="Ocarina of Tesseract. An action RPG total conversion built on Ship of Harkinian.">
 </p>
 
+### [Milestone 4 · The Great Deku Tree, misremembered](docs/tesseract-plan-4.md)
+
+**We’re on Milestone 4.** The plan is ready and development is on pause. [Download the completed Milestone 3 build for Windows or Linux · v0.0.0.26](https://github.com/McVaxius/oot/releases/tag/v0.0.0.26).
+
+Our first offline raid will start with a suspicious stranger in Kokiri Forest. In New Game+ he’ll offer to take you inside the Great Deku Tree as he remembers it. His version has three sub-bosses, a super boss and a small selection of gear with higher-tier affixes. You’ll be able to clear it once per cycle. We plan to revisit every dungeon this way, roughly in story order.
+
+The [Milestone 4 plan](docs/tesseract-plan-4.md) also covers new difficulty choices, companion nicknames and story reactions, adult hero appearances and better alternate outfits.
+
 <img align="right" src="docs/tesseract-title-preview.webp" width="280" alt="A rider crosses Hyrule by moonlight beneath an older Link’s face on the animated title screen.">
 
 I originally wanted to make a *Final Fantasy XII* mod. I still might. Then someone put an idea in my head. What if you could take a party through *Ocarina of Time* and come back to Hyrule after the credits for a raid that pushed that party to its limits?
 
 That idea became **Ocarina of Tesseract**, an action RPG built on [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright). You still swing the sword and raise the shield as Link or Linkle. Your allies follow *Final Fantasy XII*–style gambits. For example, you can tell Saria to shoot ordinary enemies on sight and save her strongest volley for a boss.
 
-The loot takes its cue from *Diablo*. Two copies of the same sword can roll different bonuses, so a spare might be just what another fighter needs. Recruit **46 companions**, take two with you and unlock Navi as a fourth fighter. Raids are an idea for a future milestone.
+The loot takes its cue from *Diablo*. Two copies of the same sword can roll different bonuses, so a spare might be just what another fighter needs. Recruit **46 companions**, take two with you and unlock Navi as a fourth fighter.
 
 <br clear="right">
 
@@ -273,7 +281,7 @@ Ruto and the Hyrule Guard leave play while you ride. Watch the Guard run back ju
 | --- | --- |
 | [![The Guard and Shopkeeper climb the slope with Linkle.](docs/tesseract-milestone3/Gameplay/uphill.webp)](docs/tesseract-milestone3/Gameplay/uphill.png) | [![The Happy Mask Salesman and scientist follow Link on foot.](docs/tesseract-milestone3/Gameplay/scientist.webp)](docs/tesseract-milestone3/Gameplay/scientist.png) |
 
-[Compare the old and new movements](docs/tesseract-plan-3.md#movement-and-combat-comparisons) · [Individual verification in progress](docs/tesseract-plan-3.md#individual-verification-plan)
+[Compare the old and new movements](docs/tesseract-plan-3.md#movement-and-combat-comparisons) · [Individual review results](docs/tesseract-plan-3.md#individual-review-records)
 
 ### Linkle’s outfits
 
@@ -314,7 +322,7 @@ Follow the extraction prompt on first launch. Create a Tesseract file and choose
 | Set an ally’s priorities | Open **Tactics** and order their six gambits. Set when they may spend Power on a Burst. |
 | Fight | Use the usual Link or Linkle controls. Allies follow their gambits automatically. No battle menu or extra button presses are required. |
 
-[Build from source](docs/BUILDING.md) · [Milestone 3 plan and test results](docs/tesseract-plan-3.md) · [Progress and known limitations](TESSERACT-ETA.md)
+[Build from source](docs/BUILDING.md) · [Milestone 4 plan](docs/tesseract-plan-4.md) · [Milestone 3 plan and test results](docs/tesseract-plan-3.md) · [Progress and known limitations](TESSERACT-ETA.md)
 
 ## Credits
 
